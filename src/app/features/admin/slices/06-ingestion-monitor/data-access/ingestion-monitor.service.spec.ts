@@ -5,7 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
 
-import { INGESTION_PAGE_SIZE } from './ingestion-monitor.model';
+import { ALL_HISTORY_FROM, INGESTION_PAGE_SIZE, NO_SEARCH } from './ingestion-monitor.model';
 import {
   buildFailuresRequest,
   buildHistoryRequest,
@@ -88,16 +88,55 @@ describe('buildOverviewRequest', () => {
       params: { from: FROM },
     });
   });
+
+  it('asks for the whole history with all=true instead of a start', () => {
+    expect(buildOverviewRequest(ALL_HISTORY_FROM)).toEqual({
+      url: '/backoffice/reports/ingestion/overview',
+      params: { all: true },
+    });
+  });
 });
 
 describe('buildFailuresRequest', () => {
+  it('sends the search text with the sources, events and reasons it named, and the page size', () => {
+    // WHEN
+    const request = buildFailuresRequest({
+      from: ALL_HISTORY_FROM,
+      to: TO,
+      page: 0,
+      size: 50,
+      filters: {
+        sourceTeam: '',
+        status: '',
+        stage: '',
+        search: {
+          text: 'desafíos',
+          sourceTeams: ['T03'],
+          eventTypes: [],
+          reasons: ['INVALID_PAYLOAD'],
+        },
+      },
+    });
+
+    // THEN: an empty list is left out like any empty filter
+    expect(request.params).toEqual({
+      all: true,
+      to: TO,
+      page: 0,
+      size: 50,
+      q: 'desafíos',
+      searchSourceTeams: ['T03'],
+      searchReasons: ['INVALID_PAYLOAD'],
+    });
+  });
+
   it('leaves out every empty filter, so it means "any"', () => {
     // WHEN
     const request = buildFailuresRequest({
       from: FROM,
       to: TO,
       page: 0,
-      filters: { sourceTeam: '', status: '', stage: '' },
+      filters: { sourceTeam: '', status: '', stage: '', search: NO_SEARCH },
     });
 
     // THEN
@@ -113,7 +152,7 @@ describe('buildFailuresRequest', () => {
       from: FROM,
       to: TO,
       page: 2,
-      filters: { sourceTeam: 'T03', status: 'FAILED', stage: 'PAYLOAD' },
+      filters: { sourceTeam: 'T03', status: 'FAILED', stage: 'PAYLOAD', search: NO_SEARCH },
     });
 
     // THEN
@@ -130,13 +169,51 @@ describe('buildFailuresRequest', () => {
 });
 
 describe('buildHistoryRequest', () => {
+  it('sends the search with the sources and events it named, never the reasons', () => {
+    // WHEN
+    const request = buildHistoryRequest({
+      from: FROM,
+      to: TO,
+      page: 0,
+      size: 10,
+      filters: {
+        sourceTeam: '',
+        eventType: '',
+        order: 'DESC',
+        search: {
+          text: 'curso',
+          sourceTeams: ['T02'],
+          eventTypes: ['COURSE_CREATED'],
+          reasons: ['INVALID_PAYLOAD'],
+        },
+      },
+    });
+
+    // THEN
+    expect(request.params).toEqual({
+      from: FROM,
+      to: TO,
+      page: 0,
+      size: 10,
+      order: 'DESC',
+      q: 'curso',
+      searchSourceTeams: ['T02'],
+      searchEventTypes: ['COURSE_CREATED'],
+    });
+  });
+
   it('sends the type, the text and the order of the history', () => {
     // WHEN
     const request = buildHistoryRequest({
       from: FROM,
       to: TO,
       page: 1,
-      filters: { sourceTeam: 'T02', eventType: 'COURSE_CREATED', order: 'ASC' },
+      filters: {
+        sourceTeam: 'T02',
+        eventType: 'COURSE_CREATED',
+        order: 'ASC',
+        search: NO_SEARCH,
+      },
     });
 
     // THEN

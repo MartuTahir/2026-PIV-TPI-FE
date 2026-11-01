@@ -15,6 +15,7 @@ import {
   GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -41,10 +42,12 @@ import {
   IngestionFailureFilters,
   IngestionFailureStage,
   IngestionPeriodKey,
+  IngestionSearch,
   IngestionSourceOverview,
 } from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
-import { pageOfQuery, stableWindow } from '../../data-access/ingestion-paging';
+import { pageOfQuery, pageSizeOptions, stableWindow } from '../../data-access/ingestion-paging';
+import { debouncedText, resolveIngestionSearch } from '../../data-access/ingestion-search';
 
 /**
  * Errors of the period (backend V57), in words the admin understands: when, which source, which
@@ -63,6 +66,7 @@ import { pageOfQuery, stableWindow } from '../../data-access/ingestion-paging';
     GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
+    GenericSearchField,
     GenericSelect,
     GenericSkeleton,
     GenericStatusLabel,
@@ -93,9 +97,32 @@ export class IngestionFailuresPanelComponent {
 
   readonly status = signal<IngestionFailureFilters['status']>('FAILED');
   readonly stage = signal<IngestionFailureFilters['stage']>('');
-  /** Zero-based page; a new period or filter, here or from the sources table, starts over. */
+  /** What the admin types in the search box; the list searches once they stop typing. */
+  readonly searchText = signal('');
+  private readonly searchQuery = debouncedText(() => this.searchText());
+  /** Rows per page chosen by the admin. */
+  readonly pageSize = signal(INGESTION_PAGE_SIZE);
+
+  // The sources come back on every refresh: the search only changes when what it resolves to does,
+  // so a later page is not asked again nor sent back to the first one.
+  readonly search = computed<IngestionSearch>(
+    () => {
+      this.i18n.lang();
+      return resolveIngestionSearch(this.searchQuery(), this.sources(), this.i18n);
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
+
+  /** Zero-based page; a new period, filter, search or page size, here or from the sources table, starts over. */
   readonly page = linkedSignal({
-    source: () => [this.period(), this.sourceTeam(), this.status(), this.stage()],
+    source: () => [
+      this.period(),
+      this.sourceTeam(),
+      this.status(),
+      this.stage(),
+      this.search(),
+      this.pageSize(),
+    ],
     computation: () => 0,
   });
 
@@ -103,11 +130,17 @@ export class IngestionFailuresPanelComponent {
     sourceTeam: this.sourceTeam(),
     status: this.status(),
     stage: this.stage(),
+    search: this.search(),
   }));
 
   /** What the list shows: the polling moves the window, never the query. */
   private readonly queryKey = computed(() =>
-    JSON.stringify({ period: this.period(), page: this.page(), filters: this.filters() }),
+    JSON.stringify({
+      period: this.period(),
+      page: this.page(),
+      size: this.pageSize(),
+      filters: this.filters(),
+    }),
   );
 
   private readonly window = stableWindow(
@@ -118,6 +151,7 @@ export class IngestionFailuresPanelComponent {
   readonly resource = this.service.failuresResource(() => ({
     ...this.window(),
     page: this.page(),
+    size: this.pageSize(),
     filters: this.filters(),
   }));
 
@@ -136,7 +170,7 @@ export class IngestionFailuresPanelComponent {
   readonly hasPage = computed(() => this.lastPage() !== undefined);
   readonly reloadFailed = computed(() => this.hasPage() && Boolean(this.resource.error()));
   readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
-  readonly pageSize = INGESTION_PAGE_SIZE;
+  readonly pageSizeOptions = pageSizeOptions();
 
   /** Errors counted before V57, of the filtered source or of every source. */
   readonly withoutDetail = computed(() =>
@@ -254,6 +288,10 @@ export class IngestionFailuresPanelComponent {
 
   protected setStage(value: string): void {
     this.stage.set(value as IngestionFailureFilters['stage']);
+  }
+
+  protected setPageSize(value: string): void {
+    this.pageSize.set(Number(value) || INGESTION_PAGE_SIZE);
   }
 
   protected open(row: GenericTableRow): void {

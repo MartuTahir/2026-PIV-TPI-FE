@@ -17,6 +17,7 @@ import {
   GenericCallout,
   GenericDrawer,
   GenericEmptyState,
+  GenericSearchField,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
@@ -42,10 +43,12 @@ import {
   INGESTION_PAGE_SIZE,
   IngestionHistoryFilters,
   IngestionPeriodKey,
+  IngestionSearch,
   IngestionSourceOverview,
 } from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
-import { pageOfQuery, stableWindow } from '../../data-access/ingestion-paging';
+import { pageOfQuery, pageSizeOptions, stableWindow } from '../../data-access/ingestion-paging';
+import { debouncedText, resolveIngestionSearch } from '../../data-access/ingestion-search';
 
 /**
  * Events received in the period, newest first, filtered by source and event. Only the events that
@@ -62,6 +65,7 @@ import { pageOfQuery, stableWindow } from '../../data-access/ingestion-paging';
     GenericCallout,
     GenericDrawer,
     GenericEmptyState,
+    GenericSearchField,
     GenericSelect,
     GenericSkeleton,
     GenericStatusLabel,
@@ -93,9 +97,31 @@ export class IngestionHistoryPanelComponent {
 
   readonly eventType = signal('');
   readonly order = signal<IngestionHistoryFilters['order']>('DESC');
-  /** Zero-based page; a new period or filter, here or from the sources table, starts over. */
+  /** What the admin types in the search box; the list searches once they stop typing. */
+  readonly searchText = signal('');
+  private readonly searchQuery = debouncedText(() => this.searchText());
+  /** Rows per page chosen by the admin. */
+  readonly pageSize = signal(INGESTION_PAGE_SIZE);
+
+  // Same rule as the errors: a refresh of the sources does not change the search.
+  readonly search = computed<IngestionSearch>(
+    () => {
+      this.i18n.lang();
+      return resolveIngestionSearch(this.searchQuery(), this.sources(), this.i18n);
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
+  );
+
+  /** Zero-based page; a new period, filter, search or page size, here or from the sources table, starts over. */
   readonly page = linkedSignal({
-    source: () => [this.period(), this.sourceTeam(), this.eventType(), this.order()],
+    source: () => [
+      this.period(),
+      this.sourceTeam(),
+      this.eventType(),
+      this.order(),
+      this.search(),
+      this.pageSize(),
+    ],
     computation: () => 0,
   });
 
@@ -103,11 +129,17 @@ export class IngestionHistoryPanelComponent {
     sourceTeam: this.sourceTeam(),
     eventType: this.eventType(),
     order: this.order(),
+    search: this.search(),
   }));
 
   // Same rules as the errors: the polling moves the window, never the query.
   private readonly queryKey = computed(() =>
-    JSON.stringify({ period: this.period(), page: this.page(), filters: this.filters() }),
+    JSON.stringify({
+      period: this.period(),
+      page: this.page(),
+      size: this.pageSize(),
+      filters: this.filters(),
+    }),
   );
 
   private readonly window = stableWindow(
@@ -118,6 +150,7 @@ export class IngestionHistoryPanelComponent {
   readonly resource = this.service.historyResource(() => ({
     ...this.window(),
     page: this.page(),
+    size: this.pageSize(),
     filters: this.filters(),
   }));
 
@@ -137,7 +170,7 @@ export class IngestionHistoryPanelComponent {
   readonly hasPage = computed(() => this.lastPage() !== undefined);
   readonly reloadFailed = computed(() => this.hasPage() && Boolean(this.resource.error()));
   readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
-  readonly pageSize = INGESTION_PAGE_SIZE;
+  readonly pageSizeOptions = pageSizeOptions();
 
   readonly sourceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -265,6 +298,10 @@ export class IngestionHistoryPanelComponent {
 
   protected setOrder(value: string): void {
     this.order.set(value === 'ASC' ? 'ASC' : 'DESC');
+  }
+
+  protected setPageSize(value: string): void {
+    this.pageSize.set(Number(value) || INGESTION_PAGE_SIZE);
   }
 
   protected open(row: GenericTableRow): void {

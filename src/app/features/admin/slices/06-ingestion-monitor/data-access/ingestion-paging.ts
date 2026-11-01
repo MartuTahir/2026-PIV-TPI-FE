@@ -1,5 +1,14 @@
 import { computed, linkedSignal, Signal, WritableSignal } from '@angular/core';
 
+import { GenericSelectOption } from '@2026-p4-fe/ui';
+
+import { INGESTION_PAGE_SIZES } from './ingestion-monitor.model';
+
+/** The rows-per-page choices, as the select reads them; the number says it in every language. */
+export function pageSizeOptions(): GenericSelectOption[] {
+  return INGESTION_PAGE_SIZES.map(size => ({ value: String(size), label: String(size) }));
+}
+
 /** The period a list reads: from inclusive, to exclusive, both as ISO instants to the second. */
 export interface IngestionWindow {
   from: string;

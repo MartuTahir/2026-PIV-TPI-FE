@@ -1,8 +1,15 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { vi } from 'vitest';
+
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
-import { IngestionFailureFilters } from '../../data-access/ingestion-monitor.model';
+import {
+  INGESTION_PAGE_SIZE,
+  IngestionFailureFilters,
+  NO_SEARCH,
+} from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService, PagedQuery } from '../../data-access/ingestion-monitor.service';
+import { SEARCH_DEBOUNCE_MS } from '../../data-access/ingestion-search';
 import {
   failure,
   MonitorFakes,
@@ -75,18 +82,96 @@ describe('IngestionFailuresPanelComponent', () => {
       from: FROM,
       to: TO,
       page: 0,
-      filters: { sourceTeam: '', status: 'FAILED', stage: '' },
+      size: INGESTION_PAGE_SIZE,
+      filters: { sourceTeam: '', status: 'FAILED', stage: '', search: NO_SEARCH },
     });
   });
 
-  it('filters_haveNoFreeTextSearch', async () => {
+  it('toolbar_hasTheSearchTheFiltersAndTheRowsPerPage', async () => {
     // GIVEN / WHEN
     await createFixture();
 
     // THEN
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('generic-search-field')).toBeNull();
-    expect(host.querySelectorAll('generic-select').length).toBe(3);
+    expect(host.querySelector('generic-search-field')).not.toBeNull();
+    expect(host.querySelectorAll('generic-select').length).toBe(4);
+    expect(text()).toContain('Filas por página');
+  });
+
+  it('search_sendsTheNamesItMatchedNeverAnIdentifier', async () => {
+    // GIVEN
+    vi.useFakeTimers();
+    await createFixture();
+    fixture.componentInstance.page.set(2);
+
+    // WHEN: "Desafíos" is the name of T03 on screen
+    fixture.componentInstance.searchText.set('desafios');
+    fixture.detectChanges();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    fixture.detectChanges();
+
+    // THEN: a new search starts on the first page
+    expect(query().filters.search).toEqual({
+      text: 'desafios',
+      sourceTeams: ['T03'],
+      eventTypes: [],
+      reasons: [],
+    });
+    expect(query().page).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it('searchWithoutRows_saysNothingMatchesWhatWasTyped', async () => {
+    // GIVEN
+    vi.useFakeTimers();
+    await createFixture();
+    fixture.componentInstance.searchText.set('zzz');
+    fixture.detectChanges();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+
+    // WHEN
+    fakes.failures.set({ value: page([]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect(text()).toContain('Ninguna fila del período coincide con «zzz»');
+    vi.useRealTimers();
+  });
+
+  it('pageSize_isSentAndStartsOver', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.page.set(3);
+
+    // WHEN
+    fixture.componentInstance.pageSize.set(50);
+    fixture.detectChanges();
+
+    // THEN
+    expect(query().size).toBe(50);
+    expect(query().page).toBe(0);
+  });
+
+  it('sourcesRefresh_keepsALaterPageOfTheSameSearch', async () => {
+    // GIVEN: page 2 of a search
+    vi.useFakeTimers();
+    await createFixture();
+    fixture.componentInstance.searchText.set('desafios');
+    fixture.detectChanges();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    fixture.componentInstance.page.set(2);
+    query();
+
+    // WHEN: the page polls and hands the same sources again
+    fixture.componentRef.setInput('sources', [
+      sourceOverview({ sourceTeam: 'T03', deadLetteredWithoutDetail: 57 }),
+      sourceOverview({ sourceTeam: 'T02', topic: 'courses.events', deadLetteredWithoutDetail: 0 }),
+    ]);
+    fixture.detectChanges();
+
+    // THEN
+    expect(query().page).toBe(2);
+    vi.useRealTimers();
   });
 
   it('errorsBeforeV57_areCountedNeverListed', async () => {

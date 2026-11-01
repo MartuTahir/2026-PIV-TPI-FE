@@ -6,8 +6,13 @@ import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
-import { IngestionHistoryFilters } from '../../data-access/ingestion-monitor.model';
+import {
+  INGESTION_PAGE_SIZE,
+  IngestionHistoryFilters,
+  NO_SEARCH,
+} from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService, PagedQuery } from '../../data-access/ingestion-monitor.service';
+import { SEARCH_DEBOUNCE_MS } from '../../data-access/ingestion-search';
 import {
   acceptedEvent,
   failure,
@@ -96,8 +101,39 @@ describe('IngestionHistoryPanelComponent', () => {
       from: FROM,
       to: TO,
       page: 0,
-      filters: { sourceTeam: '', eventType: '', order: 'DESC' },
+      size: INGESTION_PAGE_SIZE,
+      filters: { sourceTeam: '', eventType: '', order: 'DESC', search: NO_SEARCH },
     });
+  });
+
+  it('search_sendsTheEventsAndSourcesItMatched', async () => {
+    // GIVEN
+    vi.useFakeTimers();
+    await createFixture();
+
+    // WHEN: "Desafío completado" is the name of an event T03 had
+    fixture.componentInstance.searchText.set('completado');
+    fixture.detectChanges();
+    vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS);
+    fixture.detectChanges();
+
+    // THEN
+    expect(query().filters.search.eventTypes).toEqual(['CHALLENGE_COMPLETED']);
+    expect(query().filters.search.text).toBe('completado');
+    vi.useRealTimers();
+  });
+
+  it('pageSize_isSentWithTheRequest', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN
+    fixture.componentInstance.pageSize.set(10);
+    fixture.detectChanges();
+
+    // THEN
+    expect(query().size).toBe(10);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Filas por página');
   });
 
   it('nextPage_keepsTheWindowOfTheFirstPageSoInsertedRowsDoNotShiftTheOffsets', async () => {

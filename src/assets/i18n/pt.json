@@ -11728,6 +11728,7 @@
           "overviewError": "Não foi possível carregar o estado dos eventos. Tente novamente em alguns segundos.",
           "period": {
             "label": "Período",
+            "all": "Tudo",
             "1h": "Última hora",
             "24h": "Últimas 24 h",
             "7d": "Últimos 7 dias",
@@ -11852,7 +11853,14 @@
             "statusRecovered": "Resolvidos",
             "statusAll": "Todos",
             "newestFirst": "Mais recentes primeiro",
-            "oldestFirst": "Mais antigos primeiro"
+            "oldestFirst": "Mais antigos primeiro",
+            "search": "Buscar",
+            "searchFailuresPlaceholder": "Fonte, evento ou motivo",
+            "searchHistoryPlaceholder": "Fonte ou evento",
+            "searchClear": "Limpar a busca",
+            "pageSize": "Linhas por página",
+            "noMatchesTitle": "Sem resultados",
+            "noMatches": "Nenhuma linha do período corresponde a «{{ text }}». Tente o nome de uma fonte, de um evento ou de um motivo."
           },
           "failures": {
             "filtersLabel": "Filtros de erros",
@@ -11916,6 +11924,12 @@
             "trace": "Histórico deste evento",
             "noFailures": "Chegou e foi guardado sem erros.",
             "traceFailed": "Falhou: {{ reason }}"
+          },
+          "views": {
+            "label": "Vistas do monitor",
+            "sources": "Fontes",
+            "failures": "Erros",
+            "history": "Eventos recebidos"
           }
         }
       },

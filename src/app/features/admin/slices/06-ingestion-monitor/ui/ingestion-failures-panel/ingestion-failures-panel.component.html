@@ -3,6 +3,15 @@
   role="search"
   [attr.aria-label]="'admin.backoffice.ingestion.monitor.failures.filtersLabel' | t"
 >
+  <!-- Searches what the list shows (source, event, reason), never an identifier or a key. -->
+  <generic-search-field
+    class="toolbar-search"
+    [showLabel]="true"
+    [label]="'admin.backoffice.ingestion.monitor.filters.search' | t"
+    [placeholder]="'admin.backoffice.ingestion.monitor.filters.searchFailuresPlaceholder' | t"
+    [clearLabel]="'admin.backoffice.ingestion.monitor.filters.searchClear' | t"
+    [(value)]="searchText"
+  />
   <generic-select
     [label]="'admin.backoffice.ingestion.monitor.filters.source' | t"
     [options]="sourceOptions()"
@@ -20,6 +29,12 @@
     [options]="stageOptions()"
     [value]="stage()"
     (valueChange)="setStage($event)"
+  />
+  <generic-select
+    [label]="'admin.backoffice.ingestion.monitor.filters.pageSize' | t"
+    [options]="pageSizeOptions"
+    [value]="'' + pageSize()"
+    (valueChange)="setPageSize($event)"
   />
 </div>
 
@@ -61,6 +76,13 @@
       {{ 'admin.backoffice.ingestion.retry' | t }}
     </generic-button>
   </generic-callout>
+} @else if (rows().length === 0 && search().text !== '') {
+  <generic-empty-state
+    [title]="'admin.backoffice.ingestion.monitor.filters.noMatchesTitle' | t"
+    [description]="
+      'admin.backoffice.ingestion.monitor.filters.noMatches' | t: { text: search().text }
+    "
+  />
 } @else if (rows().length === 0) {
   <generic-empty-state
     [title]="'admin.backoffice.ingestion.monitor.failures.emptyTitle' | t"
@@ -71,7 +93,7 @@
     [columns]="columns()"
     [rows]="rows()"
     [searchable]="false"
-    [pageSize]="pageSize"
+    [pageSize]="pageSize()"
     [total]="total()"
     [page]="page()"
     (pageChange)="page.set($event)"
