@@ -26,7 +26,15 @@ describe('ROADMAP_HELP_TOPICS', () => {
   const topics = Object.values(ROADMAP_HELP_TOPICS);
 
   it('has a help for exactly the concepts the person approved', () => {
-    expect(Object.keys(ROADMAP_HELP_TOPICS).sort()).toEqual(['nodeName']);
+    expect(Object.keys(ROADMAP_HELP_TOPICS).sort()).toEqual([
+      'combineRequirements',
+      'mandatoryNode',
+      'mentorGuide',
+      'multipleRoadmaps',
+      'nodeName',
+      'nodeUnlockMatch',
+      'requirementsPicker',
+    ]);
   });
 
   for (const topic of topics) {
