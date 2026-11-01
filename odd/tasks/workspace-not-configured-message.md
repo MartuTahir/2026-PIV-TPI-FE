@@ -22,10 +22,10 @@ Out of scope: backend, new error codes, `challengeGitAuthoringErrorKey` (profess
 
 ## Tasks
 
-- [ ] T1 `languageFailureKey` spec (both codes, lowercase/hyphen slug, `type` URL) then the copy change in 3 dictionaries x 2 keys + model fallback. Route: inline (small, understood).
-- [ ] T2 Create page spec: 503 `PRACTICAL_WORKSPACE_NOT_CONFIGURED` on `ensureFromMotor` shows message, `submitting`/`preparingPractical` false, no navigation. Route: delegated writer (reads large component spec).
-- [ ] T3 Setup/content page spec: same 503 shows `ensureError`, no navigation, `retryEnsure()` available. Route: delegated writer.
-- [ ] T4 Checks: `npm run lint`, focused specs, `npm run check:i18n`.
+- [x] T1 `languageFailureKey` spec (both codes, lowercase/hyphen slug, `type` URL) then the copy change in 3 dictionaries x 2 keys + model fallback. Route: inline (small, understood). Evidence: RED (new copy assertion failed against the old text), GREEN write-http-error + assessment-pairing-messages specs, 63 passed; commit 8f25c7e75. `dictionaries.spec` "same keys in every language" already fails on base (10 keys differ), unrelated. Native review: assessed high, candidate declined by the owner.
+- [x] T2 Create page spec: 503 `PRACTICAL_WORKSPACE_NOT_CONFIGURED` on `ensureFromMotor` shows message, `submitting`/`preparingPractical` false, no navigation. Route: delegated writer (reads large component spec). Evidence: create spec 130 passed.
+- [x] T3 Setup/content page spec: same 503 shows `ensureError`, no navigation to edit/setup, `retryEnsure()` available. Route: delegated writer. Evidence: content spec 140 passed. The page always issues `navigate([], { replaceUrl: true })` to normalise query params, so the assertion targets edit/setup URLs, not "never called".
+- [x] T4 Checks. Evidence (parent spot check): both page specs together 270 passed; `eslint` on `src/app/features/challenges` and `src/app/core/models` 0 errors (110 pre-existing warnings); `check:i18n` OK. Not run: full `npm test` and `npm run lint:all`. Known pre-existing failure: `dictionaries.spec` same-keys test.
 
 ## Acceptance
 
