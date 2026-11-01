@@ -4679,6 +4679,8 @@
         "notFound": "No hay un correo secundario",
         "mismatch": "El correo no coincide con el que pediste",
         "invalidCode": "El código no es válido",
+        "codeLength": "El código tiene 6 dígitos.",
+        "emailRequired": "Ingresá un correo.",
         "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
         "unknown": "No pudimos procesar el pedido para tu correo secundario. Revisá tu conexión o probá más tarde."
       },
@@ -14935,7 +14937,9 @@
         "timeoutMessage": "Pero la matrícula todavía no se refleja. No tenés que volver a cargar el código.",
         "retry": "Reintentar",
         "goHome": "Ir al inicio",
-        "timeoutHint": "Si el problema sigue, avisale a tu profesor."
+        "timeoutHint": "Si el problema sigue, avisale a tu profesor.",
+        "unreachableTitle": "No pudimos consultar tu matrícula",
+        "unreachableMessage": "Tu código es válido, pero el servicio de cursos no respondió. Probá de nuevo en unos minutos: no tenés que volver a cargar el código."
       }
     }
   },
@@ -18922,6 +18926,7 @@
         },
         "errors": {
           "VERIFICATION_ALREADY_OPEN": "Ya hay una verificación en curso para este curso.",
+          "statusUnavailable": "No pudimos actualizar el estado de la verificación. Lo que ves puede estar desactualizado.",
           "CALIBRATION_ACTIVATION_NOT_ACTIVE": "La calibración ya no está activa. Recargá la página.",
           "CALIBRATED_PROVIDER_UNAVAILABLE": "El modelo calibrado no está disponible ahora. Probá más tarde.",
           "CALIBRATION_VERIFICATION_PENDING": "La calibración tiene una verificación pendiente.",
@@ -18984,6 +18989,7 @@
           "CALIBRATION_GOLDEN_SET_INCOMPLETE": "El Golden Set no tiene puntajes para todas las dimensiones de la rúbrica.",
           "stale": "El borrador cambió en otro lado. Volvé a la calibración y empezá de nuevo.",
           "payloadTooLarge": "La skill pasa los límites de calibración.",
+          "loadFailed": "No pudimos cargar las versiones publicadas. Probá de nuevo.",
           "forbidden": "No tenés permiso para calibrar este curso.",
           "rejected": "El servicio de IA rechazó el pedido. Revisá lo elegido y volvé a intentar.",
           "generic": "No se pudo completar. Probá de nuevo en un rato.",

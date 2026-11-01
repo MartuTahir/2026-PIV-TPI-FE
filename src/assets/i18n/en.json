@@ -4679,6 +4679,8 @@
         "notFound": "There is no backup email",
         "mismatch": "The email does not match the one you requested",
         "invalidCode": "The code is not valid",
+        "codeLength": "The code has 6 digits.",
+        "emailRequired": "Enter an email.",
         "tooManyAttempts": "Wait a few seconds and try again",
         "unknown": "We couldn't process the request for your backup email. Check your connection or try again later."
       },
@@ -14935,7 +14937,9 @@
         "timeoutMessage": "But the enrollment is not showing yet. You do not need to enter the code again.",
         "retry": "Retry",
         "goHome": "Go to home",
-        "timeoutHint": "If the problem persists, tell your professor."
+        "timeoutHint": "If the problem persists, tell your professor.",
+        "unreachableTitle": "We could not check your enrollment",
+        "unreachableMessage": "Your code is valid, but the courses service did not answer. Try again in a few minutes: you do not need to enter the code again."
       }
     }
   },
@@ -18922,6 +18926,7 @@
         },
         "errors": {
           "VERIFICATION_ALREADY_OPEN": "A verification is already running for this course.",
+          "statusUnavailable": "We could not update the status of the verification. What you see may be out of date.",
           "CALIBRATION_ACTIVATION_NOT_ACTIVE": "The calibration is no longer active. Reload the page.",
           "CALIBRATED_PROVIDER_UNAVAILABLE": "The calibrated model is not available now. Try later.",
           "CALIBRATION_VERIFICATION_PENDING": "The calibration has a pending verification.",
@@ -18984,6 +18989,7 @@
           "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The Golden Set does not score every dimension of the rubric.",
           "stale": "The draft changed elsewhere. Go back to calibration and start again.",
           "payloadTooLarge": "The skill goes over the calibration limits.",
+          "loadFailed": "We could not load the published versions. Try again.",
           "forbidden": "You are not allowed to calibrate this course.",
           "rejected": "The AI service rejected the request. Check your choice and try again.",
           "generic": "It could not be completed. Try again in a moment.",

@@ -157,8 +157,10 @@ export class InvitationRedeemPageComponent implements OnInit {
   protected readonly fatal = signal(false);
   /** The code was redeemed (the token is spent) but the session could not be restored yet. */
   protected readonly sessionFailed = signal(false);
-  protected readonly phase = signal<'form' | 'waiting' | 'done' | 'timeout'>('form');
-  protected readonly statusPhase = computed<'waiting' | 'done' | 'timeout'>(() => {
+  protected readonly phase = signal<'form' | 'waiting' | 'done' | 'timeout' | 'unreachable'>(
+    'form',
+  );
+  protected readonly statusPhase = computed<'waiting' | 'done' | 'timeout' | 'unreachable'>(() => {
     const phase = this.phase();
     return phase === 'form' ? 'waiting' : phase;
   });
@@ -292,7 +294,7 @@ export class InvitationRedeemPageComponent implements OnInit {
           return;
         }
 
-        this.phase.set('timeout');
+        this.phase.set(outcome);
       });
   }
 
