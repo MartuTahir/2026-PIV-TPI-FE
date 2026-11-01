@@ -4567,9 +4567,9 @@
       "subtitle": "Atualize sua senha de acesso",
       "subtitleForced": "Você precisa alterar sua senha antes de continuar",
       "forcedTitle": "Mudança obrigatória",
-      "forcedBody": "Sua conta exige uma alteração obrigatória de senha antes de continuar.",
+      "forcedNoticeText": "Alterar sua senha fecha sua sessão atual.",
       "sessionNoticeTitle": "Sua sessão será encerrada",
-      "sessionNoticeText": "Alterar sua senha fecha sua sessão atual. Você terá que fazer login novamente.",
+      "sessionNoticeText": "Alterar sua senha fecha sua sessão atual.",
       "currentPassword": "Senha atual",
       "currentPasswordRequired": "Digite sua senha atual.",
       "newPassword": "Nova senha",
@@ -4679,6 +4679,8 @@
         "notFound": "Não há e-mail secundário",
         "mismatch": "O e-mail não coincide com o que você pediu",
         "invalidCode": "O código é inválido",
+        "codeLength": "O código tem 6 dígitos.",
+        "emailRequired": "Informe um e-mail.",
         "tooManyAttempts": "Aguarde alguns segundos e tente novamente",
         "unknown": "Não foi possível processar o pedido do seu e-mail secundário. Verifique sua conexão ou tente novamente mais tarde."
       },
@@ -14937,7 +14939,9 @@
         "timeoutMessage": "Mas a matrícula ainda não aparece. Você não precisa digitar o código de novo.",
         "retry": "Tentar novamente",
         "goHome": "Ir para o início",
-        "timeoutHint": "Se o problema persistir, avise seu professor."
+        "timeoutHint": "Se o problema persistir, avise seu professor.",
+        "unreachableTitle": "Não conseguimos consultar sua matrícula",
+        "unreachableMessage": "Seu código é válido, mas o serviço de cursos não respondeu. Tente de novo em alguns minutos: você não precisa digitar o código de novo."
       }
     }
   },
@@ -18933,6 +18937,7 @@
         },
         "errors": {
           "VERIFICATION_ALREADY_OPEN": "Já há uma verificação em andamento para este curso.",
+          "statusUnavailable": "Não conseguimos atualizar o status da verificação. O que você vê pode estar desatualizado.",
           "CALIBRATION_ACTIVATION_NOT_ACTIVE": "A calibração não está mais ativa. Recarregue a página.",
           "CALIBRATED_PROVIDER_UNAVAILABLE": "O modelo calibrado não está disponível agora. Tente mais tarde.",
           "CALIBRATION_VERIFICATION_PENDING": "A calibração está pendente de verificação.",
@@ -18995,6 +19000,7 @@
           "CALIBRATION_GOLDEN_SET_INCOMPLETE": "O Golden Set não possui pontuações para todas as dimensões da rubrica.",
           "stale": "O rascunho mudou em outro lugar. Volte à calibração e comece de novo.",
           "payloadTooLarge": "A skill excede os limites de calibração.",
+          "loadFailed": "Não conseguimos carregar as versões publicadas. Tente de novo.",
           "forbidden": "Você não tem permissão para calibrar este curso.",
           "rejected": "O serviço de IA rejeitou a solicitação. Revise o que você escolheu e tente novamente.",
           "generic": "Não foi possível concluir. Tente novamente daqui a pouco.",
