@@ -221,6 +221,18 @@ describe('AdminAuditService.fetchForExport', () => {
     );
   }
 
+  it('fetchForExport_withSort_asksEveryPageInTheOrderOnScreen', () => {
+    // GIVEN
+    service.fetchForExport(EMPTY_AUDIT_FILTERS, 'entity_key,asc').subscribe();
+
+    // WHEN
+    const first = expectPage(0);
+    first.flush({ items: [], total: 0, next_offset: null });
+
+    // THEN: the file keeps the order the ADMIN picked, not the newest first of the backend
+    expect(first.request.params.get('sort')).toBe('entity_key,asc');
+  });
+
   it('fetchForExport_twoPages_concatenatesThemInOrderWithTheLargestPageSize', () => {
     // GIVEN
     const filters = { ...EMPTY_AUDIT_FILTERS, resource: 'PAR-13' };

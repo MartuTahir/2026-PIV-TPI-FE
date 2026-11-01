@@ -166,6 +166,13 @@ export class UsersAuditPanelComponent {
   private readonly accountPicker = viewChild('accountPicker', { read: GenericCombobox });
   private readonly actorSearch = this.peopleSearch(() => this.actorPicker());
   private readonly accountSearch = this.peopleSearch(() => this.accountPicker());
+  /**
+   * The first accounts of the directory, asked once for both pickers: until a text is typed they
+   * list these, so the ADMIN picks a name instead of guessing one.
+   */
+  private readonly directory = rxResource({
+    stream: () => this.service.searchPeople(''),
+  });
   /** The people chosen, kept so their names stay on screen after a new search. */
   private readonly actorPerson = linkedSignal<number, AuditPerson | null>({
     source: this.scope,
@@ -177,10 +184,16 @@ export class UsersAuditPanelComponent {
   });
 
   readonly actorOptions = computed(() =>
-    this.personOptions(this.actorSearch.value() ?? [], this.actorPerson()),
+    this.personOptions(
+      this.actorSearch.value() ?? this.directory.value() ?? [],
+      this.actorPerson(),
+    ),
   );
   readonly accountOptions = computed(() =>
-    this.personOptions(this.accountSearch.value() ?? [], this.accountPerson()),
+    this.personOptions(
+      this.accountSearch.value() ?? this.directory.value() ?? [],
+      this.accountPerson(),
+    ),
   );
 
   readonly kindOptions = computed<MultiSelectOption[]>(() => {
@@ -372,14 +385,16 @@ export class UsersAuditPanelComponent {
 
   /** Filters by who wrote the states; '' for anyone. */
   setActor(id: string): void {
-    this.actorPerson.set(this.findPerson(this.actorSearch.value(), id));
+    this.actorPerson.set(this.findPerson(this.actorSearch.value() ?? this.directory.value(), id));
     this.actorId.set(id);
     this.restart();
   }
 
   /** Filters by the account whose own changes are wanted; '' for any. */
   setAccount(id: string): void {
-    this.accountPerson.set(this.findPerson(this.accountSearch.value(), id));
+    this.accountPerson.set(
+      this.findPerson(this.accountSearch.value() ?? this.directory.value(), id),
+    );
     this.accountId.set(id);
     this.restart();
   }
@@ -528,18 +543,14 @@ export class UsersAuditPanelComponent {
     picker: () => GenericCombobox | undefined,
   ): ResourceRef<AuditPerson[] | undefined> {
     return rxResource({
-      // Without enough text it asks for the first people of the directory (''), so the list is
-      // never empty: the ADMIN picks a name instead of having to guess one to type.
+      // Only a text long enough asks: before it, the picker lists the shared directory.
       params: () => {
         const text = picker()?.query().trim() ?? '';
-        return text.length >= PEOPLE_SEARCH_MIN_CHARS ? text : '';
+        return text.length >= PEOPLE_SEARCH_MIN_CHARS ? text : undefined;
       },
-      // A newer text cancels the wait, so only the last one is asked for; the starting list does
-      // not wait.
+      // A newer text cancels the wait, so only the last one is asked for.
       stream: ({ params }) =>
-        (params === '' ? of(0) : timer(PEOPLE_SEARCH_DEBOUNCE_MS)).pipe(
-          switchMap(() => this.service.searchPeople(params)),
-        ),
+        timer(PEOPLE_SEARCH_DEBOUNCE_MS).pipe(switchMap(() => this.service.searchPeople(params))),
     });
   }
 

@@ -130,8 +130,8 @@ describe('UsersAuditPanelComponent', () => {
     http.expectOne(candidate => candidate.url === API.usersAdminAudit).flush({ items: [] });
     await TestBed.inject(ApplicationRef).whenStable();
 
-    // THEN: each picker asks once, with no text, and already offers the account to choose
-    expect(requests).toHaveLength(2);
+    // THEN: one request serves both pickers (no text), and each already offers the account to choose
+    expect(requests).toHaveLength(1);
     expect(fixture.componentInstance.actorOptions()).toContainEqual(
       expect.objectContaining({ value: ADMIN, label: 'Ana Pérez' }),
     );

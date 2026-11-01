@@ -519,7 +519,7 @@ export class AdminAuditPageComponent {
       return;
     }
     this.service
-      .fetchForExport(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS)
+      .fetchForExport(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS, this.sort())
       .pipe(
         // The CSV names every actor of the export, not only the ones of the page on screen.
         switchMap(result => (format === 'csv' ? this.withNames(result) : of(result))),

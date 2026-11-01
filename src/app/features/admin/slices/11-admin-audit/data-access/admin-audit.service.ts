@@ -82,15 +82,16 @@ export class AdminAuditService {
    * offers no further page or a next offset that does not move forward.
    *
    * @param filters filters the ADMIN applied on the screen
-   * @returns the records, newest first, and whether the cap cut them short
+   * @param sort order the ADMIN picked on a header, so the file keeps the order on screen
+   * @returns the records in that order (newest first without one), and whether the cap cut them short
    */
-  fetchForExport(filters: AuditFilters): Observable<AuditExport> {
+  fetchForExport(filters: AuditFilters, sort?: string): Observable<AuditExport> {
     const start: ExportProgress = { entries: [], nextOffset: 0 };
     return of(start).pipe(
       expand(progress =>
         progress.nextOffset === null || progress.entries.length >= MAX_EXPORT_ROWS
           ? EMPTY
-          : this.readExportPage(filters, progress),
+          : this.readExportPage(filters, progress, sort),
       ),
       last(),
       map(progress => ({
@@ -104,11 +105,12 @@ export class AdminAuditService {
   private readExportPage(
     filters: AuditFilters,
     progress: ExportProgress,
+    sort?: string,
   ): Observable<ExportProgress> {
     const offset = progress.nextOffset ?? 0;
     return this.httpService
       .get<unknown>(AUDIT_URL, {
-        params: buildAuditParams({ filters, offset }, AUDIT_EXPORT_PAGE_SIZE),
+        params: buildAuditParams({ filters, offset, sort }, AUDIT_EXPORT_PAGE_SIZE),
         context: auditContext(),
       })
       .pipe(
