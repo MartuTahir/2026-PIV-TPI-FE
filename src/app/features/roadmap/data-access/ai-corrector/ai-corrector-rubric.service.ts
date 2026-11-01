@@ -20,6 +20,12 @@ export type CorrectorRubricStatus = 'ready' | 'missing' | 'failed';
  * the node editor say so while the teacher edits, instead of leaving the node asking for a
  * corrector that cannot run. It never creates or changes the rubric; a challenge without one is
  * `missing`, and a read that could not answer is `failed` so the editor offers a retry.
+ *
+ * `ready` means the rubric has criteria, which is as far as this contract goes: the grading
+ * service still needs its own prompt version approved before the corrector runs, and neither this
+ * projection (`criteria`, `rubricVersionId`, `rubricVersion`) nor any other endpoint the frontend
+ * reads exposes that approval. Do not infer it here: a wrong `missing` would block a node whose
+ * corrector works, and a wrong `ready` would promise a corrector that never runs.
  */
 @Injectable({ providedIn: 'root' })
 export class AiCorrectorRubricService {

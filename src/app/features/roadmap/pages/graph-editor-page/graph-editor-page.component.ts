@@ -2044,7 +2044,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         queryParams: {
           description: wizard.description || null,
           difficulty: wizard.difficulty,
-          usesAi: String(wizard.usesAi),
+          // An untouched switch (`null`) sends no value: the challenge keeps deciding.
+          ...(typeof wizard.usesAi === 'boolean' ? { usesAi: String(wizard.usesAi) } : {}),
           origin: 'course',
           courseCohortId: this.store.courseCohortId(),
           nodeUnitId: unitId,

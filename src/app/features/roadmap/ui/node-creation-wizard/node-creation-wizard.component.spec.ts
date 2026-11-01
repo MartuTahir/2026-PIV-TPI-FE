@@ -143,7 +143,7 @@ describe('NodeCreationWizardComponent shared editor', () => {
       difficulty: 'MEDIUM',
       isMandatory: true,
       livesPolicy: 'STANDARD',
-      usesAi: false,
+      usesAi: null,
       available: false,
       availableFromField: '',
       availableUntilField: '',
@@ -154,5 +154,62 @@ describe('NodeCreationWizardComponent shared editor', () => {
     } satisfies NodeWizardDraft);
     fixture.detectChanges();
     expect(editor(fixture).initialChallengeCreatedNotice()).toBe(true);
+  });
+
+  it('leaves a new node inheriting the challenge AI setting when the switch was not touched', async () => {
+    const fixture = await create('practical-challenge');
+    // `null`, never `false`: a false would be an own override that pins the node off for good.
+    expect(fixture.componentInstance.usesAi()).toBeNull();
+    expect(editor(fixture).initialUsesAi()).toBeNull();
+    expect(editor(fixture).aiOrigin()).toBe('inherit');
+
+    let completed: NodeWizardResult | undefined;
+    fixture.componentInstance.completed.subscribe(result => (completed = result));
+    editor(fixture).saveResult.emit({
+      title: 'Practice',
+      description: '',
+      nodeType: 'practical-challenge',
+      challengeId: 'challenge',
+    });
+    expect(completed?.node.usesAi).toBeNull();
+  });
+
+  it('keeps an explicit AI off when the teacher turned the switch off', async () => {
+    const fixture = await create('practical-challenge');
+    let completed: NodeWizardResult | undefined;
+    fixture.componentInstance.completed.subscribe(result => (completed = result));
+    editor(fixture).saveResult.emit({
+      title: 'Practice',
+      description: '',
+      nodeType: 'practical-challenge',
+      challengeId: 'challenge',
+      usesAi: false,
+    });
+    expect(completed?.node.usesAi).toBe(false);
+  });
+
+  it('keeps the inheritance when the teacher leaves to author the challenge', async () => {
+    const fixture = await create('practical-challenge');
+    fixture.componentRef.setInput('canCreateChallenge', true);
+    fixture.detectChanges();
+    const drafts: NodeWizardDraft[] = [];
+    fixture.componentInstance.createChallenge.subscribe(draft => drafts.push(draft));
+
+    editor(fixture).createChallenge.emit({
+      title: 'Practice',
+      description: '',
+      nodeType: 'practical-challenge',
+      challengeId: '',
+    });
+    expect(drafts[0]?.usesAi).toBeNull();
+
+    editor(fixture).createChallenge.emit({
+      title: 'Practice',
+      description: '',
+      nodeType: 'practical-challenge',
+      challengeId: '',
+      usesAi: false,
+    });
+    expect(drafts[1]?.usesAi).toBe(false);
   });
 });

@@ -18821,7 +18821,7 @@
         "category": {
           "NORMAL": "Normal",
           "RECOVERY": "Recuperação",
-          "LLM": "Com IA"
+          "LLM": "Sem consumo de vida"
         },
         "attemptStatus": {
           "PROVISIONING": "Preparando",
@@ -21960,7 +21960,7 @@
     "livesPolicy": {
       "STANDARD": "Comum (requer vidas)",
       "RECOVERY": "Recuperação de vida",
-      "LLM": "LLM (sem vidas)"
+      "LLM": "Não consome vida (perfil)"
     },
     "iconKey": {
       "generic_star": "Estrela",

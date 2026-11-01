@@ -62,7 +62,11 @@ export interface NodeWizardDraft {
   readonly difficulty: Difficulty;
   readonly isMandatory: boolean;
   readonly livesPolicy: LivesPolicy;
-  readonly usesAi: boolean;
+  /**
+   * Whether the node uses the platform AI; `null` means the node sets no override and the
+   * challenge's own setting decides (the teacher never touched the switch).
+   */
+  readonly usesAi: boolean | null;
   /** Assistants of the node; absent means the challenge's own. */
   readonly aiRoles?: AiRole[] | null;
   readonly available: boolean;
@@ -285,7 +289,9 @@ function isWizardDraft(value: unknown): value is NodeWizardDraft {
     isNodeType(draft['nodeType']) &&
     isDifficulty(draft['difficulty']) &&
     (draft['livesPolicy'] === 'STANDARD' || draft['livesPolicy'] === 'RECOVERY') &&
-    ['isMandatory', 'usesAi', 'available'].every(key => typeof draft[key] === 'boolean') &&
+    ['isMandatory', 'available'].every(key => typeof draft[key] === 'boolean') &&
+    // `null` is a real value here: the node inherits the challenge's AI setting.
+    (draft['usesAi'] === null || typeof draft['usesAi'] === 'boolean') &&
     Array.isArray(draft['ruleIds']) &&
     draft['ruleIds'].every(id => typeof id === 'string') &&
     (draft['ruleMode'] === 'AND' || draft['ruleMode'] === 'OR')
