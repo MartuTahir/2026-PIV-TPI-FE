@@ -31527,12 +31527,6 @@
           "action": "Completar marca",
           "actionFor": "Completar marca de {{ name }}"
         },
-        "noDomains": {
-          "title": "Sin dominios de email",
-          "hint": "Aceptan cuentas e invitaciones de cualquier dominio de email.",
-          "action": "Revisar dominios",
-          "actionFor": "Revisar dominios de {{ name }}"
-        },
         "suspended": {
           "title": "Suspendidas",
           "hint": "Sus integrantes no pueden ingresar hasta que las reactives.",

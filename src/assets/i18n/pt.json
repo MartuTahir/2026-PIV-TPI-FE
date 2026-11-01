@@ -32480,12 +32480,6 @@
           "action": "Completar marca",
           "actionFor": "Completar marca de {{ name }}"
         },
-        "noDomains": {
-          "title": "Sem domínios de email",
-          "hint": "Aceitam contas e convites de qualquer domínio de email.",
-          "action": "Revisar domínios",
-          "actionFor": "Revisar domínios de {{ name }}"
-        },
         "suspended": {
           "title": "Suspensas",
           "hint": "Seus integrantes não podem entrar até que você as reative.",
