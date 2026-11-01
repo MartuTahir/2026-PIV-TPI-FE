@@ -4,7 +4,7 @@ export type ChallengeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type ChallengeType = 'THEORETICAL' | 'PRACTICAL';
 export type ChallengeDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
 
-export type AttemptType = 'NORMAL' | 'LIVES' | 'LLM';
+export type AttemptType = 'NORMAL' | 'LIVES' | 'LLM' | 'EXAM';
 
 export interface StartAttemptRequest {
   courseId: string;

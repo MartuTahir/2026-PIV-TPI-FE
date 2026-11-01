@@ -1,3 +1,4 @@
+import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   DestroyRef,
@@ -22,6 +23,9 @@ import {
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { LoggerService } from '../../../../core/logger/logger.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
@@ -48,6 +52,7 @@ import {
 } from '../../../roadmap/embeds';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   NodeFeedbackService,
   type NodeCountedAttempt,
@@ -59,6 +64,7 @@ import {
   withSubsections,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { VisitService } from '../../../roadmap/data-access/roadmap/visit.service';
 import {
   resolveStudentNodeStatus,
@@ -118,6 +124,8 @@ export class SectionResourcesContainerComponent {
   private readonly contentService = inject(CourseContentService);
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
+  private readonly logger = inject(LoggerService);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly jump = inject(PrerequisiteJumpService);
   /** Cohort of the page: its AI switch decides whether a node may use the platform AI. */
@@ -142,6 +150,7 @@ export class SectionResourcesContainerComponent {
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
+  private readonly challenges = inject(ChallengesService);
   private readonly nodeFeedback = inject(NodeFeedbackService, { optional: true });
   private readonly visits = inject(VisitService, { optional: true });
   /** True while the gate + attempt round-trip is in flight. */
@@ -165,6 +174,7 @@ export class SectionResourcesContainerComponent {
   }
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
+  private readonly livesNotice = inject(LivesNoticeService);
 
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
 
@@ -184,7 +194,9 @@ export class SectionResourcesContainerComponent {
   readonly challengeNodes = computed<readonly Activity[]>(() =>
     (this.unit()?.activities ?? []).filter(
       node =>
-        (node.type === 'theoretical-challenge' || node.type === 'practical-challenge') &&
+        (node.type === 'theoretical-challenge' ||
+          node.type === 'practical-challenge' ||
+          node.type === 'boss') &&
         !!node.challengeId,
     ),
   );
@@ -257,6 +269,7 @@ export class SectionResourcesContainerComponent {
       nodeType: node.type ?? '',
       progressStatus: progress?.status ?? (this.isCompleted(node) ? 'completed' : 'enabled'),
       countedAttempt: counted,
+      livesPolicy: node.livesPolicy,
       isVisited,
     });
   }
@@ -448,14 +461,39 @@ export class SectionResourcesContainerComponent {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
     this.visits?.openChallenge(this.courseCohortId(), node.id);
-    this.attempts.open({
-      courseId: this.courseCohortId(),
-      nodeId: node.id,
-      challengeId: node.challengeId,
-      nodeType: node.type as 'theoretical-challenge' | 'practical-challenge',
-      sectionId: unit.id,
-      livesPolicy: node.livesPolicy,
-    });
+    // If this attempt spends the last life, the world explains it when the student comes back.
+    this.livesNotice.markAttemptOpened(
+      this.courseCohortId(),
+      unit.id,
+      this.store?.progress()?.currentLives ?? null,
+    );
+    const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
+      this.attempts.open({
+        courseId: this.courseCohortId(),
+        nodeId: node.id,
+        challengeId: node.challengeId!,
+        nodeType,
+        sectionId: unit.id,
+        livesPolicy: node.livesPolicy,
+        ...(node.type === 'boss' ? { isExam: true } : {}),
+      });
+    };
+    if (node.type === 'theoretical-challenge' || node.type === 'practical-challenge') {
+      open(node.type);
+      return;
+    }
+    // The modality of an exam lives only on the Motor, behind a staff permission: a student
+    // cannot read it. Guessing would open a practical exam as theoretical, so it is refused.
+    this.challenges
+      .getChallenge(node.challengeId, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+      .subscribe({
+        next: challenge =>
+          open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
+        error: error => {
+          this.logger.warn('Could not read the challenge type; the attempt is not opened', error);
+          this.toast.error(this.i18n.t('challengePool.modalityUnknown'));
+        },
+      });
   }
 
   /**

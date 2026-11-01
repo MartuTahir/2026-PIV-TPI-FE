@@ -73,6 +73,7 @@ const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
   'prerequisite_pending',
   'unit_prerequisite_pending',
   'no_lives',
+  'lives_available',
   'group_restricted',
   'date_restricted',
   'origin_unavailable',
@@ -335,7 +336,8 @@ export class ChallengeAttemptService {
           const payload: StartAttemptRequest = {
             courseId: command.courseId,
             nodeId: command.nodeId,
-            attemptType: eligibility?.attemptType ?? attemptKindOf(command.livesPolicy),
+            attemptType:
+              eligibility?.attemptType ?? attemptKindOf(command.livesPolicy, command.isExam),
           };
           if (practical) this.followChallenge(command, challengeId);
           this.request = { challengeId, payload };
