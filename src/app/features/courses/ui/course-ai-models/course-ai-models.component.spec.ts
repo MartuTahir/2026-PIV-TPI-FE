@@ -101,6 +101,32 @@ describe('CourseAiModelsComponent', () => {
     ]);
   });
 
+  it('movesACardWithTheKeyboardHandleAndKeepsTheOrder', () => {
+    const models = render();
+
+    models.moveCard(0, 1);
+    fixture.detectChanges();
+
+    expect(models.cards().map(card => card.spec.key)).toEqual([
+      'MODERATOR',
+      'TUTOR',
+      'EVALUATOR',
+      'GENERATOR',
+    ]);
+    expect(localStorage.getItem('tpi.order.courses.aiModels')).toContain('MODERATOR');
+    localStorage.removeItem('tpi.order.courses.aiModels');
+  });
+
+  it('switchesToTheListAndRemembersIt', () => {
+    const models = render();
+
+    models.setView('list');
+    fixture.detectChanges();
+
+    expect(host().querySelector('.grid')?.classList.contains('is-list')).toBe(true);
+    localStorage.removeItem('tpi.view.courses.aiModels');
+  });
+
   it('explainsTheSectionInAnInfoPopoverNextToItsTitle_notInAParagraph', () => {
     render();
 

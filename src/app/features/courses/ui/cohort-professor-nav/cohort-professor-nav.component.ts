@@ -290,7 +290,7 @@ export class CohortProfessorNavComponent {
       id: 'ai-consumption',
       label: 'courses.nav.aiConsumption',
       path: 'ai-consumption/providers',
-      icon: 'star',
+      icon: 'bot',
     },
   ];
 
