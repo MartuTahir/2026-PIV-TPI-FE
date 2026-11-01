@@ -75,18 +75,30 @@ describe('IntegrityReviewPageComponent', () => {
     expect(cohortId()).toBe('cohort-9');
     expect(challengeId()).toBe('challenge-2');
     expect(root.querySelector('app-theory-nav')).toBeNull();
-    expect(root.querySelector('a.back-link')?.getAttribute('href')).toBe(
-      '/courses/cohort-9/grades',
-    );
-    expect(root.querySelector('a.detail-link')?.getAttribute('href')).toContain(
-      'cohortId=cohort-9',
-    );
+    // Back to the tracking it was opened from, as the shell back link and not as a loose link.
+    const back = root.querySelector('app-back-link a');
+    expect(back?.getAttribute('href')).toBe('/challenges/challenge-2/tracking?cohortId=cohort-9');
+    expect(back?.textContent).toContain('Seguimiento de entregas');
+    // The detail is a button, not a blue word.
+    const detail = root.querySelector('.review-foot a');
+    expect(detail?.className).toContain('tpi-btn');
+    expect(detail?.getAttribute('href')).toContain('cohortId=cohort-9');
+  });
+  it('goes back to the challenge it was opened from, however the filter is changed afterwards', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?cohortId=cohort-9&challengeId=challenge-2');
+    fixture.detectChanges();
+
+    challengeId.set('challenge-1');
+    fixture.detectChanges();
+
+    const back = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+    expect(back?.getAttribute('href')).toBe('/challenges/challenge-2/tracking?cohortId=cohort-9');
   });
   it('shows the global tabs and asks for no course when opened on its own', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(cohortId()).toBe('');
     expect(root.querySelector('app-theory-nav')).not.toBeNull();
-    expect(root.querySelector('a.back-link')).toBeNull();
+    expect(root.querySelector('app-back-link')).toBeNull();
   });
   it('shows the unavailable-student label when the name is null', () => {
     result.update(

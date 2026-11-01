@@ -2,7 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import type {
+  BaseTemplate,
+  CourseCatalogManageOffer,
+} from '../../../marketplace/data-access/catalog-manage.models';
 import { ITEM_EFFECTS, type ItemEffect } from '../../data-access/roadmap/roadmap.models';
 import { itemOffer } from '../../testing/item-offer.fixtures';
 import { AllowedItemsPickerComponent } from './allowed-items-picker.component';
@@ -446,6 +449,58 @@ describe('AllowedItemsPickerComponent', () => {
       click(selectAllInput());
 
       expect(component.selected()).toEqual(['XP_MULTIPLIER', 'COIN_MULTIPLIER']);
+    });
+  });
+
+  describe('market templates (course challenge page)', () => {
+    const TEMPLATES = [
+      {
+        templateId: 'shield-base',
+        itemType: 'SHIELD',
+        name: 'Escudo Base',
+        defaultCoinPrice: 10,
+        parameters: [],
+        defaultConfiguration: { charges: 2 },
+      },
+      {
+        templateId: 'phoenix-life',
+        itemType: 'LIFE',
+        name: 'Pluma de Fénix',
+        defaultCoinPrice: 10,
+        parameters: [],
+        defaultConfiguration: { livesGranted: 1 },
+      },
+      {
+        templateId: 'xp-elixir',
+        itemType: 'BOOST_XP',
+        name: 'Elixir de Sabiduría',
+        defaultCoinPrice: 10,
+        parameters: [],
+        defaultConfiguration: { multiplier: 1.5 },
+      },
+    ] as unknown as readonly BaseTemplate[];
+
+    it('lists every item the market sells instead of the course offers, lives left out', () => {
+      fixture = TestBed.createComponent(AllowedItemsPickerComponent);
+      component = fixture.componentInstance;
+      fixture.componentRef.setInput('offers', COURSE_OFFERS);
+      fixture.componentRef.setInput('templates', TEMPLATES);
+      fixture.detectChanges();
+
+      expect(names()).toEqual(['Escudo Base', 'Elixir de Sabiduría']);
+      option('Escudo Base').click();
+      expect(component.selected()).toEqual(['ABSORB_FAILURE']);
+    });
+
+    it('leaves out the effect column when asked', () => {
+      render({ offers: COURSE_OFFERS });
+      expect(host().querySelector('.item-effect')).not.toBeNull();
+
+      fixture.componentRef.setInput('showEffect', false);
+      fixture.detectChanges();
+
+      expect(host().querySelector('.item-effect')).toBeNull();
+      expect(host().classList).toContain('no-effect');
     });
   });
 });

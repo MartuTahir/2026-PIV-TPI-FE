@@ -180,7 +180,7 @@ describe('InvitationPageComponent', () => {
 
     expect(host.textContent).toContain('La invitación no es válida o ya venció');
     expect(buttonByText(host, 'Continuar con mi invitación')).toBeUndefined();
-    expect(buttonByText(host, 'Ir al inicio de sesión')).toBeDefined();
+    expect(host.querySelector('a')?.textContent).toContain('Ir al inicio de sesión');
   });
 
   it('reports a missing token instead of offering a button that cannot work', () => {
@@ -189,6 +189,14 @@ describe('InvitationPageComponent', () => {
     expect(host.textContent).toContain('El enlace de invitación está incompleto');
     expect(buttonByText(host, 'Continuar con mi invitación')).toBeUndefined();
     expect(service.peekCalls).toBe(0);
+  });
+
+  it('names the failure in the title, announces it and drops the progress strip', () => {
+    const { host } = setup('');
+
+    expect(host.querySelector('h1')?.textContent).toContain('No pudimos abrir tu invitación');
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('enlace de invitación');
+    expect(host.querySelector('app-auth-steps')).toBeNull();
   });
 
   it('reuses an already classified invitation when coming back to this step', () => {

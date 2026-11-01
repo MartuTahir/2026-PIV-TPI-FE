@@ -146,6 +146,21 @@ npm run dev:grading-plan                       # front en :4201 con environment.
 
 Qué probar: agregar una dimensión, un criterio del catálogo o un criterio de IA; "Ajustar a 100 %"; elegir un nivel como punto de partida; guardar un plan con un criterio de IA (queda como candidato) y aprobar su prompt (se activa). El mock responde 409 si el candidato cambió, 400 `VALIDATION_ERROR` con el campo si un peso está fuera de rango y un 400 genérico si los pesos no suman 100.
 
+## 💬 Comunidad (Tema 11): navegar bajo la pestaña del curso solo con mocks
+
+Para ver la comunidad sin users-service, community-service, docker ni gateway:
+
+```bash
+npm run mock:auth      # terminal 1: login/me + mocks de curso y comunidad (:8001 y :8102)
+npm run dev:community  # terminal 2: usa proxy.conf.community-local.cjs
+```
+
+Abrí `http://localhost:4200/o/tup/courses/c-active/community` e ingresá con `profesor@utn.edu.ar` / `profesor123` (ve la comunidad como docente, con moderación) o `alumno@frc.utn.edu.ar` / `alumno123` (alumno sin moderación). El código del 2FA es `000000`.
+
+- **Lo sirve el mock-server:** login, `/me`, cohorte, membresía, foros, feed, hilos, votos y encuestas pendientes.
+- **Lo responde el propio perfil:** organización `tup`, campos de organización de `/me`, `/me/capabilities` (snapshot vacío: rige la tabla de roles), rol docente/alumno según la cuenta, tags, resumen, reportes vacíos y campana/chat vacíos.
+- **Límites:** solo existe la cohorte `c-active` (otros ids devuelven el mismo mock; `archived`/`readonly`/`409` en el id activan esos escenarios); las pestañas Participantes, Calificaciones, IA y el chat no tienen datos; los cambios viven en memoria y se pierden al reiniciar `mock:auth`.
+
 ## 🧪 Probar contra una variante de un backend
 
 Una **variante** es tu propia versión de un micro, levantada al lado de la estable. Sin header ni cookie, todo va a la estable.

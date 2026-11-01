@@ -455,7 +455,8 @@ export class ChallengeAuthoringService {
    * @param frontendKind optional frontend catalog value, sent as the current backend enum
    * @param composition the technologies the backend resolved for the challenge, with the version and
    *        execution function of that answer; the service resolves them again and refuses fields
-   *        that disagree with them
+   *        that disagree with them. It also carries the web stack the professor chose for the
+   *        backend, sent as `stack_id` only when one was chosen.
    * @returns the challenge as the service knows it. Not toasted: the setup page and the create
    *          page explain a failure in their own words.
    */
@@ -493,6 +494,7 @@ export class ChallengeAuthoringService {
               ...(composition.persistenceKind
                 ? { persistenceKind: composition.persistenceKind }
                 : {}),
+              ...(composition.stackId ? { stackId: composition.stackId } : {}),
             }
           : {}),
       },

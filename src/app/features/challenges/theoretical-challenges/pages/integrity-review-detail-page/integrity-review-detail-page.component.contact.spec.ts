@@ -88,6 +88,7 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
       id === 'challenge-1' ? 'Parcial de Java' : undefined,
     detail: vi.fn(() => ({
       value: detail,
+      hasValue: (): boolean => detail() !== undefined,
       isLoading: signal(false),
       error: signal(undefined),
       reload,
@@ -157,7 +158,10 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         provideRouter([]),
         { provide: ToastService, useValue: { error: globalError } },
-        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        {
+          provide: TokenStoreService,
+          useValue: { patchClaims: vi.fn(), roles: (): string[] => [] },
+        },
         {
           provide: ActivatedRoute,
           useValue: {

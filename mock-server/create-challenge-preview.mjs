@@ -251,6 +251,34 @@ export function registerCreateChallengePreview(app, { requireSession }) {
         max_components: 3,
         publication: 'preview',
         capabilities: [],
+        // Backend shape: a sibling of `capabilities`, omitted entirely when there is none.
+        web_stacks: [
+          {
+            stack_id: 'java-spring-boot-h2',
+            technology_id: 'java',
+            framework: 'spring-boot',
+            persistence: 'h2',
+            mode: 'server',
+            available: true,
+          },
+          {
+            stack_id: 'java-javalin-h2',
+            technology_id: 'java',
+            framework: 'javalin',
+            persistence: 'h2',
+            mode: 'server',
+            available: false,
+            unavailable_reason: 'La imagen base de Javalin no está publicada.',
+          },
+          {
+            stack_id: 'javascript-express',
+            technology_id: 'javascript',
+            framework: 'express',
+            persistence: null,
+            mode: 'server',
+            available: true,
+          },
+        ],
       });
   });
 }

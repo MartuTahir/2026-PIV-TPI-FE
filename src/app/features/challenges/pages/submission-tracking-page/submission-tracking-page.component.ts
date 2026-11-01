@@ -186,6 +186,8 @@ export class SubmissionTrackingPageComponent {
         : userErrorMessage(error, this.i18n, this.i18n.t('submissionTracking.loadError')))
     );
   });
+  /** Hook of the theoretical tracking, which extends this page: whether a row opens its delivery. */
+  readonly showsTeacherReview = computed(() => false);
   /** The variant column appears only when some attempt of the table ran on a variant. */
   readonly showsVariants = computed(() =>
     (this.snapshot()?.attempts ?? []).some(attempt => isVariantAttempt(attempt)),
@@ -196,7 +198,8 @@ export class SubmissionTrackingPageComponent {
       ? ['student', 'variant', 'state', 'started', 'score']
       : ['student', 'state', 'started', 'score'];
     // Capability-only reviewers need the action column for the evidence hand-off.
-    return (this.canWrite() || this.showsEvidence() ? [...keys, 'action'] : keys).map(key => ({
+    const hasActions = this.canWrite() || this.showsEvidence() || this.showsTeacherReview();
+    return (hasActions ? [...keys, 'action'] : keys).map(key => ({
       key,
       header: this.i18n.t(
         key === 'variant' ? 'challengeVariants.columns.label' : 'submissionTracking.columns.' + key,

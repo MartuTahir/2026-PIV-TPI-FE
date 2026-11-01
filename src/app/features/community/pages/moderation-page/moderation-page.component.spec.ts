@@ -255,6 +255,23 @@ describe('ModerationPageComponent', () => {
     expect(back?.getAttribute('href')).toBe('/courses/cohort-1/community');
   });
 
+  it('titles the screen with an h2: the course header owns the only h1', () => {
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('h1, [aria-level="1"]')).toHaveLength(0);
+    expect(host.querySelector('app-page [aria-level="2"]')?.textContent?.trim()).toBe('Moderación');
+  });
+
+  it('leaves the course crumb to the course layout', () => {
+    const bind = vi.spyOn(BreadcrumbService.prototype, 'bindPageCrumbs');
+    TestBed.createComponent(ModerationPageComponent);
+    const placements = bind.mock.calls.map(([, placement]) => placement);
+    bind.mockRestore();
+
+    // The course layout already puts the course in front of the trail.
+    expect(placements).not.toContain('before');
+  });
+
   it('keeps the status, page and search of the reports in the link to the thread', () => {
     grant();
     pageResource.set({ items: [report()], page: 0, size: 10, total: 30 });

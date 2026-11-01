@@ -7,14 +7,14 @@ import { AssessmentPairingError } from './assessment-pairing.service';
 
 const i18n = spanishI18n();
 
-it.each(['unsupported-language', 'workspace-not-configured'])(
-  'maps the backend %s problem slug',
-  slug => {
-    const view = describePairingFailure(i18n, failure(slug, 503));
-    expect(view.canRequestCode).toBe(false);
-    expect(view.message).toContain('equipo docente');
-  },
-);
+it.each([
+  ['unsupported-language', 'equipo docente'],
+  ['workspace-not-configured', 'administración del curso'],
+])('maps the backend %s problem slug', (slug, contact) => {
+  const view = describePairingFailure(i18n, failure(slug, 503));
+  expect(view.canRequestCode).toBe(false);
+  expect(view.message).toContain(contact);
+});
 
 const failure = (slug: string, status: number, retryAfter?: string): AssessmentPairingError =>
   new AssessmentPairingError(status, 'backend text', {
@@ -129,20 +129,20 @@ describe('describeSessionStatus (SWF-005)', () => {
       expect(describeSessionStatus(i18n, { session }).closed).toBe(false);
     },
   );
-  it.each(['PRACTICAL_LANGUAGE_UNSUPPORTED', 'PRACTICAL_WORKSPACE_NOT_CONFIGURED'])(
-    'maps %s to translated recovery copy',
-    code => {
-      const error = new AssessmentPairingError(503, 'raw backend message', {
-        code,
-        type: undefined,
-        title: undefined,
-        detail: undefined,
-        retryAfter: undefined,
-      });
-      const view = describePairingFailure(i18n, error);
-      expect(view.canRequestCode).toBe(false);
-      expect(view.message).toContain('equipo docente');
-      expect(view.message).not.toContain('raw backend');
-    },
-  );
+  it.each([
+    ['PRACTICAL_LANGUAGE_UNSUPPORTED', 'equipo docente'],
+    ['PRACTICAL_WORKSPACE_NOT_CONFIGURED', 'administración del curso'],
+  ])('maps %s to translated recovery copy', (code, contact) => {
+    const error = new AssessmentPairingError(503, 'raw backend message', {
+      code,
+      type: undefined,
+      title: undefined,
+      detail: undefined,
+      retryAfter: undefined,
+    });
+    const view = describePairingFailure(i18n, error);
+    expect(view.canRequestCode).toBe(false);
+    expect(view.message).toContain(contact);
+    expect(view.message).not.toContain('raw backend');
+  });
 });
