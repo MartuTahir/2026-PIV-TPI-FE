@@ -40,10 +40,6 @@
     "color": 15,
     "font-size": 3
   },
-  "src/app/features/admin/ui/otp-input/otp-input.css": {
-    "font-size": 1,
-    "color": 2
-  },
   "src/app/features/auth/pages/account-pending-page/account-pending-page.component.css": {
     "font-size": 1
   },

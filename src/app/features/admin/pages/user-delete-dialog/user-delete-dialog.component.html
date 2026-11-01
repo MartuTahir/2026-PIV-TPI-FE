@@ -13,7 +13,7 @@
       <strong>{{ user().name }}</strong>
       .
     </p>
-    <app-otp-input [(value)]="code" />
+    <generic-otp-input [(value)]="code" [length]="6" [label]="'admin.otp.label' | t" />
   } @else {
     <p class="lead">
       {{ 'admin.userDelete.confirmLead' | t }}

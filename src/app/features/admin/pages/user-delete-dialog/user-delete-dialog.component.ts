@@ -16,8 +16,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { isLoginChallenge } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { OtpInput } from '../../ui/otp-input/otp-input';
-import { GenericButton, GenericInput, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButton, GenericInput, GenericModal, GenericOtpInput } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { ErrorCopy, userFacingErrorMessage } from '../../data-access/user-facing-error';
 
@@ -48,7 +47,7 @@ export interface UserDeleteTarget {
   standalone: true,
   imports: [
     ReactiveFormsModule,
-    OtpInput,
+    GenericOtpInput,
     GenericButton,
     GenericInput,
     GenericModal,
