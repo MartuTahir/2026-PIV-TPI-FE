@@ -7,6 +7,12 @@
   gap: var(--space-3);
 }
 
+.org-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 .org-name {
   display: grid;
   gap: var(--space-1);

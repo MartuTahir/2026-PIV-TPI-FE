@@ -41,6 +41,18 @@ export function parseDisplayDate(text: string): string | null {
 }
 
 /**
+ * Adds days to a `'yyyy-mm-dd'` date. Returns `''` for an invalid date.
+ */
+export function addDaysIso(iso: string, days: number): string {
+  const match = ISO_DATE.exec(iso.trim());
+  if (!match) return '';
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCDate(date.getUTCDate() + days);
+  return toIso(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+}
+
+/**
  * Adds whole months to a `'yyyy-mm-dd'` date, clamping the day to the target month
  * (`2027-08-31` + 6 → `2028-02-29`). Returns `''` for an invalid date.
  */

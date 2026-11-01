@@ -69,7 +69,7 @@
                 {{ node?.name ?? resource?.title }}
                 <span class="sr-only">{{ 'roadmapNodes.newTab' | t }}</span>
               </a>
-            } @else if (node?.challengeId) {
+            } @else if (node?.challengeId && !node?.challengeUnavailable) {
               <button
                 genericButton
                 type="button"
@@ -85,7 +85,7 @@
             }
             @if (node) {
               <span class="node-type">
-                {{ nodeTypeLabel[node.type] | t }}
+                {{ nodeTypeText(node) }}
                 @if (resource?.kindLabel; as kind) {
                   · {{ kind }}
                 }
@@ -186,6 +186,7 @@
     <app-entity-editor-dialog
       kind="node"
       [heading]="e.heading | t"
+      [nodeId]="e.nodeId"
       [initialTitle]="e.title"
       [initialDescription]="e.description"
       [initialBiome]="e.biome"
@@ -203,6 +204,9 @@
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
       [initialDifficulty]="e.difficulty"
+      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+      [maxRetries]="courseParameters.maxRetries()"
+      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
       [initialAvailableFrom]="e.availableFrom"
       [initialAvailableUntil]="e.availableUntil"
       [initialAllowedRetries]="e.allowedRetries"
@@ -219,9 +223,6 @@
       [isNew]="e.isNew"
       [canCreateChallenge]="canAuthorChallenges()"
       [challengeAuthoring]="challengeAuthoring()"
-      [hideNodeType]="
-        e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
-      "
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
       [ruleOptions]="editingRuleOptions()"
       [initialRuleIds]="e.ruleIds ?? (e.nodeId ? savedPrerequisitesOf(e.nodeId) : [])"
@@ -229,6 +230,7 @@
       [initialRule]="e.nodeId ? savedRuleOf(e.nodeId) : undefined"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
+      [challengeDefaults]="challengeDefaultsFromMotor()"
       [canAddResource]="canLeaveToCreate()"
       [allowHtmlPage]="canAddHtmlPage()"
       [pendingLink]="e.pendingLink ?? null"
@@ -256,6 +258,9 @@
       [challengeAuthoring]="challengeAuthoring()"
       (createChallenge)="onWizardCreateChallenge($event)"
       [challengePool]="challengePoolStore.catalog()"
+      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+      [maxRetries]="courseParameters.maxRetries()"
+      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"
       [courseCohortId]="store.courseCohortId() ?? ''"

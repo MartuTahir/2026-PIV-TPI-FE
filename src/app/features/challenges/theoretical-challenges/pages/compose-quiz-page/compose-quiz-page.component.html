@@ -79,6 +79,114 @@
     }
   }
 
+  @if (!canWriteQuiz() && courseContextReady() && (!isEditing() || editLoad() === 'ready')) {
+    <generic-callout tone="info" [title]="'myQuiz.readOnly.title' | t">
+      <p>{{ 'myQuiz.readOnly.description' | t }}</p>
+      @if (currentContentId(); as contentId) {
+        <a
+          genericButton
+          variant="secondary"
+          [routerLink]="['/challenges/theoretical/quizzes', contentId, 'preview']"
+          [queryParams]="previewQuery()"
+        >
+          {{ 'quizHistory.viewVersion' | t }}
+        </a>
+      }
+      @if (isEditing()) {
+        <a
+          genericButton
+          variant="secondary"
+          [routerLink]="['/challenges/theoretical/history', challengeId()]"
+          [queryParams]="authoringContext()"
+        >
+          {{ 'quizHistory.action' | t }}
+        </a>
+        @if (canDeactivate()) {
+          <generic-button
+            variant="danger"
+            [disabled]="checkingDeactivation() || deactivating()"
+            (click)="checkDeactivation()"
+          >
+            {{ 'myQuiz.deactivation.action' | t }}
+          </generic-button>
+        }
+      } @else {
+        <generic-button variant="secondary" (click)="leaveEdit()">
+          {{ 'myQuiz.edit.backToCatalog' | t }}
+        </generic-button>
+      }
+    </generic-callout>
+  }
+  @if (deactivationError()) {
+    <generic-callout tone="danger" [title]="'myQuiz.deactivation.blockedTitle' | t">
+      <p>{{ deactivationError() }}</p>
+    </generic-callout>
+  }
+  @if (isEditing() && conflicts().length > 0) {
+    <section class="conflicts" aria-labelledby="conflicts-title">
+      <h2 id="conflicts-title">{{ 'myQuiz.conflicts.title' | t }}</h2>
+      <ol>
+        @for (conflict of conflicts(); track conflict.correctionId) {
+          <li>
+            <p>{{ conflict.statement }}</p>
+            <p>
+              {{
+                'myQuiz.conflicts.points'
+                  | t
+                    : {
+                        obtained: conflictScore(conflict.pointsObtained, conflict.gradeScale),
+                        max: conflictScore(conflict.pendingPoints, conflict.gradeScale),
+                      }
+              }}
+            </p>
+            @if (canCorrect()) {
+              @if (selectedConflict() !== conflict.correctionId) {
+                <generic-button
+                  variant="secondary"
+                  size="sm"
+                  (click)="selectConflict(conflict.correctionId)"
+                >
+                  {{ 'myQuiz.conflicts.rectify' | t }}
+                </generic-button>
+              } @else {
+                <generic-input
+                  [label]="
+                    'myQuiz.conflicts.newPoints'
+                      | t: { max: conflictScore(conflict.pendingPoints, conflict.gradeScale) }
+                  "
+                  [value]="conflictPoints()"
+                  (valueChange)="conflictPoints.set($event)"
+                />
+                <generic-textarea
+                  [label]="'myQuiz.conflicts.reason' | t"
+                  [value]="conflictReason()"
+                  (valueChange)="conflictReason.set($event)"
+                />
+                @if (conflictError()) {
+                  <p role="alert">{{ conflictError() }}</p>
+                }
+                <generic-button
+                  variant="ghost"
+                  [disabled]="correctingConflict() !== null"
+                  (click)="cancelConflict()"
+                >
+                  {{ 'common.actions.cancel' | t }}
+                </generic-button>
+                <generic-button
+                  variant="primary"
+                  [disabled]="correctingConflict() !== null"
+                  (click)="rectifyConflict(conflict)"
+                >
+                  {{ 'myQuiz.conflicts.save' | t }}
+                </generic-button>
+              }
+            }
+          </li>
+        }
+      </ol>
+    </section>
+  }
+
   @if (showComposer()) {
     <nav class="compose-stepper" [attr.aria-label]="'myQuiz.composer.steps.label' | t">
       <generic-stepper
@@ -99,6 +207,25 @@
               </h2>
             </div>
             <div class="head-buttons">
+              @if (isEditing()) {
+                @if (canDeactivate()) {
+                  <generic-button
+                    variant="danger"
+                    [disabled]="checkingDeactivation() || deactivating()"
+                    (click)="checkDeactivation()"
+                  >
+                    {{ 'myQuiz.deactivation.action' | t }}
+                  </generic-button>
+                }
+                <a
+                  genericButton
+                  variant="secondary"
+                  [routerLink]="['/challenges/theoretical/history', challengeId()]"
+                  [queryParams]="authoringContext()"
+                >
+                  {{ 'quizHistory.action' | t }}
+                </a>
+              }
               <generic-button
                 variant="secondary"
                 [attr.aria-expanded]="bankOpen()"
@@ -392,7 +519,6 @@
     [(open)]="isConfirmOpen"
     [impact]="summary"
     [studentImpact]="studentImpact()"
-    [gradeScale]="gradeScale()"
     [confirmKey]="'theoryBankUi.impact.confirmQuiz'"
     [(reason)]="reason"
     (confirmed)="confirmRecalculation()"
@@ -400,6 +526,28 @@
   />
 }
 
+@if (pointsImpactSummary(); as summary) {
+  <app-recalculation-confirm
+    [open]="true"
+    [impact]="summary"
+    [confirmKey]="'theoryBankUi.impact.confirmQuiz'"
+    [withReason]="false"
+    (confirmed)="confirmPoints()"
+    (cancelled)="cancelPoints()"
+  />
+}
+@if (confirmDeactivationOpen()) {
+  <generic-confirm-modal
+    destructive
+    [open]="true"
+    [title]="'myQuiz.deactivation.confirmTitle' | t"
+    [message]="'myQuiz.deactivation.confirmMessage' | t"
+    [confirmLabel]="'myQuiz.deactivation.confirm' | t"
+    [cancelLabel]="'myQuiz.deactivation.cancel' | t"
+    (confirmed)="deactivate()"
+    (cancelled)="confirmDeactivationOpen.set(false)"
+  />
+}
 <!-- "Crear con IA": asks for a whole quiz and brings its questions here, ready to review. It lives only while open. -->
 @if (aiQuizOpen() && aiQuizCohortId(); as aiCohortId) {
   <app-ai-quiz-dialog

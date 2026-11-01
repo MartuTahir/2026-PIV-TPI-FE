@@ -86,6 +86,27 @@ describe('ChallengeSidePanelComponent', () => {
     expect(element.querySelector('.side-panel')?.getAttribute('tabindex')).toBe('-1');
   });
 
+  describe('pool badge', () => {
+    it('shows the variant count of a pool in the details, without the base', async () => {
+      fixture.componentRef.setInput('variantCount', 3);
+      await fixture.whenStable();
+
+      const badge = element.querySelector('.pool-badge');
+      expect(badge?.textContent).toContain('2 variantes');
+      expect(element.textContent).toContain('Bolsa de variantes');
+    });
+
+    it('shows no pool badge for a challenge without variants or missing from the list', async () => {
+      fixture.componentRef.setInput('variantCount', 1);
+      await fixture.whenStable();
+      expect(element.querySelector('.pool-badge')).toBeNull();
+
+      fixture.componentRef.setInput('variantCount', undefined);
+      await fixture.whenStable();
+      expect(element.querySelector('.pool-badge')).toBeNull();
+    });
+  });
+
   describe('quiz edit action', () => {
     const theoretical: Challenge = { ...mockChallenge, type: 'THEORETICAL' };
 

@@ -217,6 +217,7 @@
               [isAdmin]="isAdmin()"
               [canViewHistory]="canViewHistory()"
               [canViewTracking]="canViewTracking()"
+              [variantCounts]="variantCounts()"
               [sharingBusyId]="sharingBusyId()"
               [publishingChallengeId]="publishingChallengeId()"
               [archivingChallengeId]="archivingChallengeId()"
@@ -258,6 +259,7 @@
           >
             <app-challenge-side-panel
               [challenge]="item"
+              [variantCount]="variantCounts().get(item.id)"
               [drawerMode]="true"
               [xpByDifficulty]="xpByDifficulty()"
               [activeTab]="activeDrawerTab()"

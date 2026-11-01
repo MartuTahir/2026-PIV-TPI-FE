@@ -7,6 +7,7 @@ import {
   AUCTION_OPEN_NOW_AVAILABLE,
   auctionActionsFor,
   auctionIsOver,
+  auctionLotName,
   auctionLotSummary,
   auctionMenuItems,
   auctionStatusFamily,
@@ -302,6 +303,16 @@ describe('auction-manage-view', () => {
       );
       expect(named({ templateId: 't', itemType: 'SHIELD', name: '  ' })).toBe('Escudo');
       expect(named(undefined)).toBe('Lote sin nombre');
+    });
+
+    it('never falls back to the internal template id for the lot name', () => {
+      expect(auctionLotName(i18n, { templateId: 'tpl-123', name: '  ' })).toBe('Lote sin nombre');
+      expect(auctionLotName(i18n, { templateId: 'tpl-123', itemType: 'SHIELD', name: '' })).toBe(
+        'Escudo',
+      );
+      expect(auctionLotName(i18n, { templateId: 'tpl-123', name: 'Escudo del final' })).toBe(
+        'Escudo del final',
+      );
     });
 
     it('shows the base and the minimum raise only when they apply', () => {

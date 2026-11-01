@@ -156,7 +156,9 @@ export class CourseMarketContextService {
         return cached;
       }
       const cohort = runInInjectionContext(this.injector, () =>
-        rxResource({ stream: () => this.courses.getCohortById(courseId) }),
+        // Quiet: a context lookup nobody asked for; the forms show their own "course failed"
+        // callout with a retry, and the header simply leaves the name out.
+        rxResource({ stream: () => this.courses.getCohortById(courseId, { quiet: true }) }),
       );
       this.cohorts.set(courseId, cohort);
       return cohort;

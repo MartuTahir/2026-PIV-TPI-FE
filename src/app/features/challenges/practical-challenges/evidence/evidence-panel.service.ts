@@ -1,7 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import { PRACTICAL_CHALLENGE_API_PATH } from '../data-access/practical-challenges.service';
 import { EvidenceDrilldown, EvidenceTutorPage } from './data-access/evidence-drilldown';
@@ -46,6 +46,10 @@ export interface EvidenceTimelineQuery extends Omit<EvidenceDrilldown, 'type'> {
  * The practical-challenge backend travels snake_case on the wire, so requests go
  * through the shared case-converter interceptor: this code keeps camelCase and
  * must NOT set SKIP_CASE_CONVERSION.
+ *
+ * No read raises the global toast: the panel shows each failure in its own state (not found,
+ * disabled, the "could not load" callouts with Retry), and the review page reads the summary only
+ * for the student's name.
  */
 @Injectable({ providedIn: 'root' })
 export class EvidencePanelService {
@@ -61,7 +65,7 @@ export class EvidencePanelService {
   private readonly summaryResource: HttpResourceRef<EvidenceSummary | undefined> =
     this.http.resource<EvidenceSummary>(() => {
       const id = this.attemptId();
-      return id ? { url: evidenceSummaryEndpoint(id) } : undefined;
+      return id ? { url: evidenceSummaryEndpoint(id), context: skipErrorToast() } : undefined;
     });
 
   /**
@@ -108,6 +112,7 @@ export class EvidencePanelService {
           ? evidenceTimelineEndpoint(id).replace(/timeline$/, 'tutor-interactions')
           : evidenceTimelineEndpoint(id),
       params: timelineParams(query),
+      context: skipErrorToast(),
     };
   });
 
@@ -176,6 +181,7 @@ export class EvidencePanelService {
                 `tutor-interactions/${selection.eventId}`,
               )
             : evidencePayloadEndpoint(selection.attemptId, selection.eventId),
+          context: skipErrorToast(),
         }
       : undefined;
   });
@@ -216,7 +222,10 @@ export class EvidencePanelService {
       if (!selection || !erasureEventId) {
         return undefined;
       }
-      return { url: evidencePayloadEndpoint(selection.attemptId, erasureEventId) };
+      return {
+        url: evidencePayloadEndpoint(selection.attemptId, erasureEventId),
+        context: skipErrorToast(),
+      };
     });
 
   /**

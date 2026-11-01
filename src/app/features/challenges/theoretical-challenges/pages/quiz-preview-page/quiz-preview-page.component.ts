@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   GenericButton,
@@ -9,8 +10,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { gradeScaleOf } from '../../data-access/grade-scale';
+import { QUIZ_RETURNS, quizReturnOf, quizReturnUrl } from '../../data-access/quiz-links';
 import { TeacherContentViewService } from '../../data-access/teacher-content-view.service';
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
 import { errorCodeMessage } from '../../../../../core/http';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theory-question-view.component';
@@ -73,9 +77,14 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
 export class QuizPreviewPageComponent {
   private readonly service = inject(TeacherContentViewService);
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   /** The content to preview, bound from the `:contentId` route segment. */
   readonly contentId = input.required<string>();
+  /** The quiz this version belongs to and the screen that linked here (`editor` or `history`). */
+  readonly challengeId = input<string>();
+  readonly from = input<string>();
 
   /** The previewed content, with its questions. */
   readonly content = this.service.content;
@@ -95,6 +104,19 @@ export class QuizPreviewPageComponent {
   readonly gradeScale = computed(() => gradeScaleOf(this.content.value()?.gradeScale));
 
   constructor() {
+    // The way back is the screen that linked here, not the list of quizzes, which says nothing of
+    // this version. Without one (a link made elsewhere) the route's own crumb stays.
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      this.i18n.lang();
+      const challengeId = this.challengeId();
+      const target = quizReturnOf(this.from());
+      if (!challengeId || !target) return null;
+      const context = readChallengeAuthoringContext(this.route.snapshot.queryParamMap);
+      return {
+        label: this.i18n.t(QUIZ_RETURNS[target].labelKey),
+        path: quizReturnUrl(this.router, target, challengeId, context),
+      };
+    });
     effect(() => this.service.view(this.contentId()));
   }
 }

@@ -305,17 +305,20 @@ export class CourseGoalsManageService {
   }
 
   /**
-   * Creates a collective goal for a course cohort (as DRAFT or published immediately).
+   * Creates a collective goal for a course cohort (as DRAFT or published immediately). Quiet on
+   * failure: the new-goal form shows the refusal above the form and on its fields.
    */
   create(courseId: string, payload: GoalCreateRequest): Observable<GoalMutationResponse> {
     return this.httpService.post<GoalMutationResponse, GoalCreateRequest>(
       this.goalsBasePath(courseId),
       payload,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
   /**
-   * Updates an existing collective goal (PATCH).
+   * Updates an existing collective goal (PATCH). Quiet on failure: the edit form shows the
+   * refusal above the form and on its fields.
    */
   update(
     courseId: string,
@@ -325,16 +328,19 @@ export class CourseGoalsManageService {
     return this.httpService.patch<GoalMutationResponse, GoalUpdateRequest>(
       `${this.goalsBasePath(courseId)}/${goalId}`,
       payload,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
   /**
-   * Publishes a draft collective goal to OPEN status.
+   * Publishes a draft collective goal to OPEN status. Quiet on failure, like `cancel` and
+   * `discard`: the goals list and the goal detail show their own message.
    */
   publish(courseId: string, goalId: number | string): Observable<GoalMutationResponse> {
     return this.httpService.post<GoalMutationResponse, void>(
       `${this.goalsBasePath(courseId)}/${goalId}/publish`,
       undefined,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
@@ -345,6 +351,7 @@ export class CourseGoalsManageService {
     return this.httpService.post<GoalMutationResponse, void>(
       `${this.goalsBasePath(courseId)}/${goalId}/cancel`,
       undefined,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
@@ -352,6 +359,8 @@ export class CourseGoalsManageService {
    * Discards a draft collective goal (DELETE).
    */
   discard(courseId: string, goalId: number | string): Observable<void> {
-    return this.httpService.delete<void>(`${this.goalsBasePath(courseId)}/${goalId}`);
+    return this.httpService.delete<void>(`${this.goalsBasePath(courseId)}/${goalId}`, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 }

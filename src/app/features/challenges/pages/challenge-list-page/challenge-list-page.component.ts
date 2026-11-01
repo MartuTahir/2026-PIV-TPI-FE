@@ -47,6 +47,7 @@ import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.compo
 import { ChallengesService } from '../../data-access/challenges.service';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
+import { ChallengePoolCountService } from '../../practical-challenges/data-access/challenge-pool-count.service';
 import {
   Challenge,
   ChallengeResponse,
@@ -155,6 +156,15 @@ export class ChallengeListPageComponent {
   private readonly authoringParameters = inject(AuthoringParametersService);
   /** Success is announced here; the callouts above the catalog are for persistent errors. */
   private readonly toast = inject(ToastService);
+  private readonly poolCounts = inject(ChallengePoolCountService);
+  /** Pool rows per challenge across the teacher's cohorts, for the variant badge of the catalog. */
+  readonly variantCounts = this.poolCounts.variantCounts;
+  /** Cohorts whose pools are counted: the teacher's own, once their list has settled. */
+  private readonly poolCohortIds = computed<readonly string[]>(() =>
+    this.poolCounts.enabled() && !this.trackingLoading()
+      ? this.trackingOptions().cohorts.map(cohort => cohort.value)
+      : [],
+  );
   /** Backoffice experience by difficulty, for the settings shown in the side panel. */
   protected readonly xpByDifficulty = computed(
     () => this.authoringParameters.parameters()?.xpByDifficulty ?? null,
@@ -337,6 +347,20 @@ export class ChallengeListPageComponent {
   );
 
   constructor() {
+    // The catalog has no cohort of its own: the pools of every cohort the teacher teaches are
+    // counted, so the badge shows as soon as the catalog does.
+    effect(() => {
+      this.poolCounts.select(this.poolCohortIds());
+    });
+
+    // The badge needs the teacher's cohorts, so they load with the catalog, not only on the
+    // first tracking open.
+    effect(() => {
+      if (this.poolCounts.enabled()) {
+        this.teaching.load();
+      }
+    });
+
     effect(() => {
       const p = this.page();
       untracked(() => {
@@ -784,8 +808,14 @@ export class ChallengeListPageComponent {
    */
   openQuestionsEditor(challenge: Challenge): void {
     void this.router.navigate(['/challenges/theoretical/authoring', challenge.id], {
-      queryParams: { edit: 1, returnUrl: '/courses' },
-      // The composer names the challenge with the title the professor already wrote.
+      // The list is filtered by the course the quiz is written for; without it the composer
+      // would decide by the global role alone. The composer names the challenge with the title
+      // the professor already wrote.
+      queryParams: {
+        edit: 1,
+        returnUrl: '/courses',
+        courseCohortId: this.queryParams().get('cohortId'),
+      },
       state: { challenge },
     });
   }

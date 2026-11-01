@@ -24,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -193,12 +194,16 @@ function writeViewPref(view: ViewMode): void {
             (modeChange)="setViewMode($event)"
           />
         </ng-container>
-        <section class="results" aria-labelledby="auctions-count">
+        <section
+          class="results"
+          aria-labelledby="auctions-count"
+          [attr.aria-busy]="auctionsResource.isLoading()"
+        >
           <p id="auctions-count" class="tpi-sr-only" role="status">
             {{ 'marketplace.studentAuctions.results' | t: { n: shown().length } }}
           </p>
 
-          @if (auctionsResource.isLoading()) {
+          @if (auctionsResource.isLoading() && !auctionsResource.hasValue()) {
             <div class="loading-grid">
               @for (item of loadingPlaceholders; track item) {
                 <generic-skeleton variant="card" />
@@ -330,14 +335,14 @@ export class CourseAuctionsStudentPageComponent {
 
   protected readonly auctionsResource = this.auctionService.openAuctions(() => this.courseId());
 
+  /** Coins available in the course, or `null` while the wallet loads or is unavailable (never 0). */
   protected readonly balance = computed(
-    () => this.headerData.walletOf(this.courseId())?.available ?? 0,
+    () => this.headerData.walletOf(this.courseId())?.available ?? null,
   );
 
-  protected readonly auctions = computed<StudentAuctionItem[]>(() => {
-    if (this.auctionsResource.error()) return [];
-    return this.auctionsResource.value() ?? [];
-  });
+  protected readonly auctions = computed<StudentAuctionItem[]>(
+    () => valueOr(this.auctionsResource, undefined) ?? [],
+  );
 
   private readonly now = signal(Date.now());
 
@@ -461,11 +466,15 @@ export class CourseAuctionsStudentPageComponent {
     const timer = setInterval(() => this.now.set(Date.now()), 5000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
 
+    // A reload (after each bid) keeps the bids on screen until their new answer arrives, so the
+    // "my bids" count does not drop to 0 in between; no auctions (another course loading) clears them.
     effect(onCleanup => {
       const items = this.auctions();
       const cid = this.courseId();
-      this.ownBids.set({});
-      if (!cid || items.length === 0) return;
+      if (!cid || items.length === 0) {
+        this.ownBids.set({});
+        return;
+      }
 
       const ids = items.map(a => a.id);
       const sub = this.auctionService.fetchOwnBids(cid, ids).subscribe({

@@ -181,6 +181,11 @@ export class ChallengesService {
     return this.httpService.get<ChallengeResponse>(this.endpoint, { ...options, params });
   }
 
+  /** Reads the identity and type of a challenge, for callers that only need its modality. */
+  getChallenge(id: string, options?: RequestOptions): Observable<ChallengeCatalog> {
+    return this.httpService.get<ChallengeCatalog>(`${this.endpoint}/${id}`, options);
+  }
+
   /**
    * Reactive identity and lifecycle lookup for a single challenge.
    * Academic content (title, instructions, material) must be read from the

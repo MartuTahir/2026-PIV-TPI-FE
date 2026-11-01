@@ -366,10 +366,11 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
   });
 
   it('uses the cohort display name when the base name is missing', () => {
+    // The case converter delivers camelCase to the component (courses refactor c1b36c53e).
     cohortResponse$ = of({
       id: 'course-1',
       courseBaseName: '',
-      settings: { display_name: 'Progamacion III' },
+      settings: { displayName: 'Progamacion III' },
     });
     const namedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     namedFixture.detectChanges();

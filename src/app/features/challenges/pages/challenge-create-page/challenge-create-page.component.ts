@@ -373,6 +373,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       [...versions].sort((left, right) => right.versionNumber - left.versionNumber)[0]
     );
   });
+  /** The read-only view of a challenge dado de baja: its data is no longer shown. */
+  readonly archivedView = computed(
+    () =>
+      (this.readOnly() || this.activatedRoute?.snapshot.data['readOnly'] === true) &&
+      this.catalogResource.value()?.status === 'ARCHIVED',
+  );
+
   readonly isReadOnly = computed(
     () =>
       this.readOnly() ||
