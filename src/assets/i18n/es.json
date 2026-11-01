@@ -11316,18 +11316,8 @@
           "formula": "Fórmula",
           "scale": "Precisión",
           "scaleValue": "{{ scale }} decimales en los créditos exactos",
-          "roundingMode": {
-            "FLOOR": "Hacia abajo",
-            "DOWN": "Hacia cero",
-            "CEILING": "Hacia arriba"
-          },
           "note": "Los créditos representan el presupuesto económico. Los tokens y el costo físico de una llamada pueden diferir del cargo imputado al alumno.",
-          "version": "Versión",
-          "roundingOf": {
-            "available": "Redondeo del disponible",
-            "amounts": "Redondeo de los importes",
-            "debt": "Redondeo de la deuda"
-          }
+          "version": "Versión"
         },
         "budget": {
           "title": "Presupuesto estudiantil del curso",
@@ -11387,6 +11377,7 @@
             "amount": "Ingresá un importe válido.",
             "amountLimit": "El importe supera el máximo permitido.",
             "amountDecimals": "Se permiten hasta cuatro decimales.",
+            "amountAmbiguous": "Usá 2 o 4 decimales: con 3 se confunden con miles.",
             "maxLength": "Usá un motivo de hasta 500 caracteres."
           },
           "distributableHint": "Lo que los profesores pueden repartir ahora entre estudiantes."

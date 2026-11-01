@@ -399,8 +399,101 @@ describe('ADMIN course budget workflow', () => {
     expect(page().budgetChange()).toBe(original);
     page().reloadBudget();
     step();
+    // Still the previous version: the write has not landed yet, so the result stays unknown.
     reads('10.0000', 1);
     await settle();
+    expect(page().budgetPhase()).toBe('uncertain');
+    expect(page().budgetChange()).toBe(original);
+    http.expectNone(PUT);
+  });
+
+  it('keeps a timed-out write uncertain until it lands, instead of calling the total different', async () => {
+    await setup();
+    await open();
+    await review();
+    page().confirmBudgetChange();
+    http.expectOne(PUT).flush({}, { status: 503, statusText: 'Unavailable' });
+    step();
+    reads('10.0000', 1);
+    await settle();
+    expect(page().budgetPhase()).toBe('uncertain');
+    expect(page().budgetNotice()).toBe('uncertain');
+    expect(text()).toContain('admin.aiConsumption.credits.budget.checkResult');
+    // The write lands later: checking again confirms it, with no second change.
+    page().reloadBudget();
+    step();
+    reads('15.0000', 2);
+    await Promise.resolve();
+    step();
+    http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
+    await settle();
+    expect(toast.info).toHaveBeenCalledWith('admin.aiConsumption.credits.budget.reconciled');
+    expect(page().budgetPhase()).toBe('idle');
+    http.expectNone(PUT);
+  });
+
+  it('tells a failed read once, through the error state of the budget', async () => {
+    await setup();
+    page().openBudgetEditor();
+    step();
+    http.expectOne(BASE).flush({}, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(BASE + '/credits').flush(poolFixture());
+    await settle();
+    expect(page().budgetNotice()).toBe('');
+    expect(text().split('admin.aiConsumption.credits.budget.readFailed')).toHaveLength(2);
+  });
+
+  it('offers a single way to check an uncertain write when its check fails too', async () => {
+    await setup();
+    await open();
+    await review();
+    page().confirmBudgetChange();
+    http.expectOne(PUT).error(new ProgressEvent('error'));
+    step();
+    http.expectOne(BASE).flush({}, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(BASE + '/credits').flush(poolFixture());
+    await settle();
+    expect(page().budgetPhase()).toBe('uncertain');
+    expect(text()).toContain('admin.aiConsumption.credits.budget.uncertain');
+    expect(text()).not.toContain('admin.aiConsumption.credits.budget.checkResult');
+  });
+
+  it('never traps the admin behind a read, and holds them only while a write is in flight', async () => {
+    await setup();
+    page().openBudgetEditor();
+    step();
+    expect(page().budgetPhase()).toBe('opening');
+    await expect(page().canLeave()).resolves.toBe(true);
+    reads();
+    await settle();
+
+    page().reviewBudget({ totalUsd: '15.0000', reason: 'Motivo' });
+    step();
+    expect(page().budgetPhase()).toBe('reviewing');
+    const leaving = page().canLeave();
+    expect(page().budgetDiscardOpen()).toBe(true);
+    page().decideBudgetDiscard(false);
+    await expect(leaving).resolves.toBe(false);
+    reads();
+    await settle();
+
+    expect(page().budgetPhase()).toBe('confirming');
+    page().confirmBudgetChange();
+    expect(page().budgetPhase()).toBe('saving');
+    await expect(page().canLeave()).resolves.toBe(false);
+    http.expectOne(PUT).flush(budgetFixture(COURSE, '15.0000', 2));
+    step();
+    reads('15.0000', 2);
+    http.expectOne(SUMMARY).flush({ ...summary, course_cohort_id: COURSE });
+    await settle();
+  });
+
+  it('closes a pending confirmation before deciding whether the admin can leave', async () => {
+    await setup();
+    await open();
+    await review();
+    expect(page().budgetPhase()).toBe('confirming');
+    await expect(page().canLeave()).resolves.toBe(true);
     expect(page().budgetPhase()).toBe('editing');
     http.expectNone(PUT);
   });

@@ -122,7 +122,8 @@
               [title]="budgetMessage()"
             />
           }
-          @if (budgetPhase() === 'uncertain') {
+          <!-- When the read failed, the error state already offers the same check as its retry. -->
+          @if (budgetPhase() === 'uncertain' && !budgetProblem()) {
             <generic-button variant="ghost" size="sm" (click)="reloadBudget()">
               {{ 'admin.aiConsumption.credits.budget.checkResult' | t }}
             </generic-button>

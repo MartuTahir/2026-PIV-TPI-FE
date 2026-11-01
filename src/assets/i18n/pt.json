@@ -10652,18 +10652,8 @@
           "formula": "Fórmula",
           "scale": "Precisão",
           "scaleValue": "{{ scale }} casas decimais nos créditos exatos",
-          "roundingMode": {
-            "FLOOR": "Para baixo",
-            "DOWN": "Em direção ao zero",
-            "CEILING": "Para cima"
-          },
           "note": "Os créditos representam o orçamento econômico. Os tokens e o custo físico de uma chamada podem diferir da cobrança imputada ao aluno.",
-          "version": "Versão",
-          "roundingOf": {
-            "available": "Arredondamento do disponível",
-            "amounts": "Arredondamento dos valores",
-            "debt": "Arredondamento da dívida"
-          }
+          "version": "Versão"
         },
         "budget": {
           "title": "Orçamento estudantil do curso",
@@ -10723,6 +10713,7 @@
             "amount": "Informe um valor válido.",
             "amountLimit": "O valor supera o máximo permitido.",
             "amountDecimals": "São permitidas até quatro casas decimais.",
+            "amountAmbiguous": "Use 2 ou 4 casas decimais: com 3 parecem milhares.",
             "maxLength": "Use um motivo de até 500 caracteres."
           },
           "distributableHint": "O que os professores podem distribuir entre os estudantes agora."

@@ -10,7 +10,8 @@ export function normalizeCourseBudgetUsd(input: unknown, rejectAmbiguous = true)
   const match = /^(\d+)(?:([.,])(\d{1,4}))?$/.exec(input.trim());
   if (!match) return null;
   const integer = match[1].replace(/^0+(?=\d)/, '');
-  // Three fractional digits after a short nonzero integer look like a thousands separator.
+  // Three fractional digits after a short nonzero integer look like a thousands separator. A longer
+  // integer cannot be a thousands group (1000,500 is no grouping), so it stays unambiguous.
   if (rejectAmbiguous && match[3]?.length === 3 && integer.length <= 3 && integer !== '0')
     return null;
   return integer.length <= 8 ? `${integer}.${(match[3] ?? '').padEnd(4, '0')}` : null;
@@ -28,12 +29,15 @@ export function courseBudgetDraftUsd(totalUsd: string, decimalSeparator: '.' | '
   return `${integer}${decimalSeparator}${shown}`;
 }
 
-export type CourseBudgetAmountError = 'amount' | 'amountLimit' | 'amountDecimals';
+export type CourseBudgetAmountError =
+  'amount' | 'amountLimit' | 'amountDecimals' | 'amountAmbiguous';
 
 /** Classifies only actionable input errors; the server still validates the submitted amount. */
 export function courseBudgetAmountError(input: string): CourseBudgetAmountError | null {
   const value = input.trim();
   if (normalizeCourseBudgetUsd(value) !== null) return null;
+  // Valid digits rejected only for reading as thousands: the admin needs to know it is the decimals.
+  if (normalizeCourseBudgetUsd(value, false) !== null) return 'amountAmbiguous';
   if (/^\d{9,}(?:[.,]\d*)?$/.test(value)) return 'amountLimit';
   if (/^\d+[.,]\d{5,}$/.test(value)) return 'amountDecimals';
   return 'amount';

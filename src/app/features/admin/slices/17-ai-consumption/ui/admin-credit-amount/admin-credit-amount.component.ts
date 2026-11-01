@@ -3,7 +3,10 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n';
-import { formatCreditDecimal } from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
+import {
+  formatCreditDecimal,
+  hasCreditFraction,
+} from '../../../../../../shared/ai-credits/data-access/ai-credit-format';
 import type {
   AdminCreditAmount,
   CreditDirection,
@@ -14,9 +17,10 @@ import { creditUsdText } from '../../data-access/admin-ai-credit-format';
 const T = 'admin.aiConsumption.credits.amount';
 
 /**
- * One amount of a credit account for the admin: the exact credits and the USD,
- * every digit as sent. Nothing is computed. A missing amount
- * reads as "no data", never as zero. It uses the formatting of the shared credit base, with the
+ * One amount of a credit account for the admin: the integer credits the service rounded, and in the
+ * hint the USD, plus the exact credits only when they carry a fraction (three zero decimals would
+ * read as a thousands separator, as in the course pool). Every digit is as sent; nothing is
+ * computed. A missing amount reads as "no data", never as zero. It uses the formatting of the shared credit base, with the
  * admin's own texts, so the screen does not depend on the student's dictionary.
  */
 @Component({
@@ -41,7 +45,7 @@ export class AdminCreditAmountComponent {
     this.i18n.lang();
     const amount = this.amount();
     return amount
-      ? formatCreditDecimal(amount.exactCredits, this.i18n.locale(), this.direction())
+      ? formatCreditDecimal(amount.credits, this.i18n.locale(), this.direction())
       : this.i18n.t(`${T}.unknown`);
   });
 
@@ -51,8 +55,13 @@ export class AdminCreditAmountComponent {
     if (!amount) {
       return this.i18n.t(`${T}.unknownHint`);
     }
-    return this.i18n.t(`${T}.usd`, {
-      usd: creditUsdText(amount.usd, this.i18n.locale(), this.i18n.t(`${T}.unknown`)),
-    });
+    const locale = this.i18n.locale();
+    const usd = creditUsdText(amount.usd, locale, this.i18n.t(`${T}.unknown`));
+    return hasCreditFraction(amount.exactCredits)
+      ? this.i18n.t(`${T}.exact`, {
+          value: formatCreditDecimal(amount.exactCredits, locale, this.direction()),
+          usd,
+        })
+      : this.i18n.t(`${T}.usd`, { usd });
   });
 }

@@ -476,19 +476,18 @@ export class AiCreditsCoursePageComponent {
         (poolError !== undefined && poolError !== read.poolError);
       const budget = this.budgetData();
       const pool = this.budgetPool();
-      if (!read) return;
       if (failed) {
         untracked(() => this.finishBudgetRead(null));
       } else if (budget && pool && budget !== read.budget && pool !== read.pool) {
         untracked(() => this.finishBudgetRead(this.budgetReady() ? budget : null));
       }
     });
-    if (!this.usageDetail) {
-      this.route.queryParamMap?.pipe(takeUntilDestroyed()).subscribe(params => {
-        const course = params.get('course') ?? '';
-        if (course !== this.courseCohortId()) this.courseCohortId.set(course);
-      });
-    }
+    // The router reuses this screen when only the course changes, so the course follows the URL.
+    const courseParams = this.usageDetail ? this.route.paramMap : this.route.queryParamMap;
+    courseParams?.pipe(takeUntilDestroyed()).subscribe(params => {
+      const course = params.get(this.usageDetail ? 'courseId' : 'course') ?? '';
+      if (course !== this.courseCohortId()) this.courseCohortId.set(course);
+    });
     // The URL keeps the course, so a reload or a shared link opens the same one.
     effect(() => {
       if (this.usageDetail) return;
@@ -516,22 +515,24 @@ export class AiCreditsCoursePageComponent {
    */
   selectCourse(courseCohortId: string): void {
     if (courseCohortId === this.courseCohortId() || this.budgetBusy()) return;
+    // The editor is reset once, by the effect that follows the course.
     if (!this.budgetDirty() && !this.budgetChange()) {
-      this.resetBudgetEditor();
       this.courseCohortId.set(courseCohortId);
     } else {
       void this.canLeave().then(allow => {
-        if (allow) {
-          this.resetBudgetEditor();
-          this.courseCohortId.set(courseCohortId);
-        }
+        if (allow) this.courseCohortId.set(courseCohortId);
       });
     }
   }
 
-  /** Uses the shared route guard; query changes also run it on this route. */
+  /**
+   * Uses the shared route guard; query changes also run it on this route. Only a write in flight
+   * holds the admin: it ends within its timeout and its result must be seen. A read has no
+   * timeout, so it never traps the screen; at most the draft is offered for discarding.
+   */
   canLeave(): Promise<boolean> {
-    if (this.budgetBusy() || this.budgetPhase() === 'confirming') return Promise.resolve(false);
+    if (this.budgetPhase() === 'saving') return Promise.resolve(false);
+    if (this.budgetPhase() === 'confirming') this.cancelBudgetConfirmation();
     if (!this.budgetDirty() && !this.budgetChange()) return Promise.resolve(true);
     if (this.leaveDecision) return Promise.resolve(false);
     this.budgetDiscardOpen.set(true);
@@ -697,7 +698,8 @@ export class AiCreditsCoursePageComponent {
       this.budgetPhase.set(
         read.purpose === 'reconciling' ? 'uncertain' : this.budgetEditorOpen() ? 'editing' : 'idle',
       );
-      this.budgetNotice.set(read.purpose === 'reconciling' ? 'uncertain' : 'readFailed');
+      // A failed read is already told by the error state of the budget, with its own retry.
+      this.budgetNotice.set(read.purpose === 'reconciling' ? 'uncertain' : '');
       if (read.purpose !== 'reconciling') this.budgetChange.set(null);
       return;
     }
@@ -707,6 +709,14 @@ export class AiCreditsCoursePageComponent {
         this.resetBudgetEditor(true);
         this.toast.info(this.i18n.t('admin.aiConsumption.credits.budget.reconciled'));
         this.reloadSummary();
+        return;
+      }
+      // The same version means the write has not landed yet, and it may still land after a
+      // timeout or a 5xx: the result stays unknown until the admin checks again.
+      if (change?.previousVersion === current.version) {
+        this.budgetBaseline.set(current);
+        this.budgetPhase.set('uncertain');
+        this.budgetNotice.set('uncertain');
         return;
       }
       this.budgetBaseline.set(current);
@@ -797,8 +807,8 @@ export class AiCreditsCoursePageComponent {
   }
 
   /**
-   * The policy as label-value pairs: the conversion with the locale's grouping, the formula, the
-   * and precision. Rounding implementation details are not part of the admin UI.
+   * The policy as label-value pairs: the conversion with the locale's grouping, the version, the
+   * formula and the precision. Rounding implementation details are not part of the admin UI.
    *
    * @param policy policy as the service sent it.
    * @returns the pairs to list.

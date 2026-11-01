@@ -8,19 +8,34 @@ import { AdminCreditAmountComponent } from './admin-credit-amount.component';
 
 describe('AdminCreditAmountComponent', () => {
   it.each([
-    ['100.000', '100,000'],
-    ['100.999', '100,999'],
-    ['-0.100', '-0,100'],
-    ['9007199254740993.123', '9.007.199.254.740.993,123'],
-  ])('shows the authoritative exact amount %s once', (exactCredits, expected) => {
+    ['250000', '250000.000', '250.000'],
+    ['9007199254740993', '9007199254740993.000', '9.007.199.254.740.993'],
+  ])('shows the rounded credits %s, never three zero decimals', (credits, exactCredits, shown) => {
     TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
     const fixture = TestBed.createComponent(AdminCreditAmountComponent);
     fixture.componentRef.setInput('label', 'Assigned');
-    fixture.componentRef.setInput('amount', { credits: '100', exactCredits, usd: '0.00100000' });
+    fixture.componentRef.setInput('amount', { credits, exactCredits, usd: '2.50000000' });
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text.split(expected)).toHaveLength(2);
+    expect(text).toContain(shown);
+    expect(text).not.toContain(shown + ',000');
+    expect(text).toContain('admin.aiConsumption.credits.amount.usd');
     expect(text).not.toContain('admin.aiConsumption.credits.amount.exact');
+  });
+
+  it('adds the exact credits to the hint only when they carry a fraction', () => {
+    TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
+    const fixture = TestBed.createComponent(AdminCreditAmountComponent);
+    fixture.componentRef.setInput('label', 'Assigned');
+    fixture.componentRef.setInput('amount', {
+      credits: '100',
+      exactCredits: '100.999',
+      usd: '0.00100999',
+    });
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('100');
+    expect(text).toContain('admin.aiConsumption.credits.amount.exact');
   });
 
   it('keeps an unknown amount distinct from zero', () => {

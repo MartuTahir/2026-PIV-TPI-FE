@@ -46,8 +46,12 @@ describe('course budget exact input', () => {
     null,
     10,
   ])('rejects invalid input %s', value => expect(normalizeCourseBudgetUsd(value)).toBeNull());
-  it('classifies invalid, over-limit and excess-decimal inputs for concise field errors', () => {
-    expect(courseBudgetAmountError('1,234')).toBe('amount');
+  it('classifies invalid, ambiguous, over-limit and excess-decimal inputs for concise field errors', () => {
+    expect(courseBudgetAmountError('1,234.5')).toBe('amount');
+    expect(courseBudgetAmountError('1,234')).toBe('amountAmbiguous');
+    expect(courseBudgetAmountError('12.345')).toBe('amountAmbiguous');
+    // A four-digit integer cannot be a thousands group, so its three decimals are accepted.
+    expect(courseBudgetAmountError('1000,500')).toBeNull();
     expect(courseBudgetAmountError('100000000')).toBe('amountLimit');
     expect(courseBudgetAmountError('1.00001')).toBe('amountDecimals');
     expect(courseBudgetAmountError('1,5')).toBeNull();

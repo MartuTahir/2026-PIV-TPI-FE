@@ -8,6 +8,7 @@ import {
 import { ApplicationRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../../core/interceptors/case-converter.interceptor';
@@ -29,7 +30,7 @@ describe('AiCreditsCoursePageComponent', () => {
   let fixture: ComponentFixture<AiCreditsCoursePageComponent>;
   let http: HttpTestingController;
 
-  function setup(query: Record<string, string> = {}): void {
+  function setup(query: Record<string, string> = {}, route?: object): void {
     TestBed.configureTestingModule({
       imports: [AiCreditsCoursePageComponent],
       providers: [
@@ -40,7 +41,7 @@ describe('AiCreditsCoursePageComponent', () => {
         { provide: PermissionsService, useValue: { can: (): boolean => true } },
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { queryParamMap: convertToParamMap(query) } },
+          useValue: route ?? { snapshot: { queryParamMap: convertToParamMap(query) } },
         },
         {
           provide: AdminCourseCatalogService,
@@ -96,6 +97,34 @@ describe('AiCreditsCoursePageComponent', () => {
   function expectOne(url: string): TestRequest {
     return http.expectOne(request => request.url === url);
   }
+
+  it('follows the course of the URL in the usage detail when the router reuses the screen', async () => {
+    const other = '99999999-9999-4999-8999-999999999999';
+    const params = new BehaviorSubject(convertToParamMap({ courseId: COURSE }));
+    setup(
+      {},
+      {
+        snapshot: {
+          data: { usageDetail: true },
+          paramMap: convertToParamMap({ courseId: COURSE }),
+          queryParamMap: convertToParamMap({}),
+        },
+        paramMap: params,
+      },
+    );
+    expectOne(SUMMARY_URL).flush(course);
+    await settle();
+    expect(fixture.componentInstance.courseCohortId()).toBe(COURSE);
+
+    params.next(convertToParamMap({ courseId: other }));
+    step();
+    expect(fixture.componentInstance.courseCohortId()).toBe(other);
+    expectOne(`/api/llm/courses/${other}/ai-consumption/credits`).flush({
+      ...course,
+      course_cohort_id: other,
+    });
+    await settle();
+  });
 
   it('asks for nothing until a course is picked, and never for a student', () => {
     setup();
@@ -165,7 +194,9 @@ describe('AiCreditsCoursePageComponent', () => {
     )!;
     expect(section.querySelectorAll('app-admin-credit-amount')).toHaveLength(5);
     expect(section.querySelector('generic-disclosure')).toBeNull();
-    expect(text()).toContain('0,000');
+    // The rounded credits, never three zero decimals that would read as thousands.
+    expect(section.textContent).toContain(' 0 ');
+    expect(section.textContent).not.toContain('0,000');
     expect(text()).not.toContain('admin.aiConsumption.credits.course.noAccountsTitle');
   });
 
@@ -179,7 +210,8 @@ describe('AiCreditsCoursePageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelectorAll('app-admin-credit-amount'),
     ).toHaveLength(5);
-    expect(text()).toContain('42.000,000');
+    expect(text()).toContain('42.000');
+    expect(text()).not.toContain('42.000,000');
   });
 
   it('warns about a required amount that came as null and never shows it as zero', async () => {

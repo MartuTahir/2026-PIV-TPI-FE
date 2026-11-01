@@ -11316,18 +11316,8 @@
           "formula": "Formula",
           "scale": "Precision",
           "scaleValue": "{{ scale }} decimals in exact credits",
-          "roundingMode": {
-            "FLOOR": "Downwards",
-            "DOWN": "Towards zero",
-            "CEILING": "Upwards"
-          },
           "note": "Credits represent the economic budget. A call's tokens and physical cost may differ from the charge posted to the student.",
-          "version": "Version",
-          "roundingOf": {
-            "available": "Rounding of the available",
-            "amounts": "Rounding of the amounts",
-            "debt": "Rounding of the debt"
-          }
+          "version": "Version"
         },
         "budget": {
           "title": "Course student budget",
@@ -11387,6 +11377,7 @@
             "amount": "Enter a valid amount.",
             "amountLimit": "The amount exceeds the allowed maximum.",
             "amountDecimals": "Up to four decimal places are allowed.",
+            "amountAmbiguous": "Use 2 or 4 decimal places: 3 read as thousands.",
             "maxLength": "Use a reason of up to 500 characters."
           },
           "distributableHint": "What teachers can distribute among students now."
