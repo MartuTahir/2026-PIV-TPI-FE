@@ -76,6 +76,7 @@ function mountFlow(
   toast: { success: ReturnType<typeof vi.fn> },
   templates: unknown[] = [],
   mode: 'ai' | 'external' = 'external',
+  catalogs?: { packs: ReturnType<typeof resource>; templates: ReturnType<typeof resource> },
 ): ComponentFixture<AuthoringFlowPageComponent> {
   TestBed.configureTestingModule({
     imports: [AuthoringFlowPageComponent],
@@ -95,6 +96,7 @@ function mountFlow(
         provide: CourseRubricPacksService,
         useValue: {
           packsResource: () =>
+            catalogs?.packs ??
             resource({
               items: [
                 {
@@ -119,7 +121,9 @@ function mountFlow(
       },
       {
         provide: CourseRubricsService,
-        useValue: { templatesResource: () => resource({ items: templates }) },
+        useValue: {
+          templatesResource: () => catalogs?.templates ?? resource({ items: templates }),
+        },
       },
       { provide: RubricAuthoringService, useValue: api },
     ],
@@ -128,6 +132,30 @@ function mountFlow(
   fixture.detectChanges();
   return fixture;
 }
+
+describe('catalog loading', () => {
+  it.each(['packs', 'templates'] as const)(
+    'retries a failed %s catalog before starting',
+    failed => {
+      const catalogs = {
+        packs: resource<unknown>({ items: [] }),
+        templates: resource<unknown>({ items: [] }),
+      };
+      catalogs[failed].value.set(undefined);
+      catalogs[failed].error.set(new Error('failed') as never);
+      const fixture = mountFlow({}, { success: vi.fn() }, [], 'external', catalogs);
+      const page = fixture.componentInstance;
+      expect(page.ready()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).toBeTruthy();
+      page.retryCatalogs();
+      expect(catalogs[failed].reload).toHaveBeenCalledOnce();
+      catalogs[failed].error.set(undefined);
+      catalogs[failed].value.set({ items: [] });
+      fixture.detectChanges();
+      expect(page.ready()).toBe(true);
+    },
+  );
+});
 
 describe('AuthoringFlowPageComponent (with another AI)', () => {
   let fixture: ComponentFixture<AuthoringFlowPageComponent>;

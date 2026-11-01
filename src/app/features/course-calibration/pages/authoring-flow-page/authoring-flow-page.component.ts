@@ -30,6 +30,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
@@ -101,6 +102,7 @@ const SHOWN_PROBLEMS = 2;
     CasesEditorComponent,
     CriteriaEditorComponent,
     ExternalAiPanelComponent,
+    ErrorStateComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -153,6 +155,13 @@ export class AuthoringFlowPageComponent {
     (this.packs.value()?.items ?? []).filter(item => item.state === 'PUBLISHED'),
   );
 
+  readonly catalogError = computed(() => !!this.packs.error() || !!this.templates.error());
+
+  retryCatalogs(): void {
+    if (this.packs.error()) this.packs.reload();
+    if (this.templates.error()) this.templates.reload();
+  }
+
   /** Ready once the course and its rubrics are known and the flow has started. */
   readonly ready = signal(false);
   private initialSignature = '';
@@ -179,9 +188,13 @@ export class AuthoringFlowPageComponent {
   constructor() {
     effect(() => {
       const courseId = this.courseId();
-      const loaded = (ref: { value: () => unknown; error: () => unknown }): boolean =>
-        !!ref.value() || !!ref.error();
-      if (!courseId || !loaded(this.packs) || !loaded(this.templates) || untracked(this.ready)) {
+      if (
+        !courseId ||
+        !this.packs.value() ||
+        !this.templates.value() ||
+        this.catalogError() ||
+        untracked(this.ready)
+      ) {
         return;
       }
       untracked(() => this.begin(courseId));
