@@ -29,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
+import { formatIsoDay } from '../../../../core/format';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -275,6 +276,15 @@ export class SubjectsPageComponent {
     return cohortDisplayName(course);
   }
 
+  /** @param course a course of a subject @returns its start and end dates, or '' without them */
+  courseDates(course: CourseBaseCourse): string {
+    const locale = this.i18n.locale();
+    const start = formatIsoDay(course.startDate, locale);
+    const end = formatIsoDay(course.endDate, locale);
+    if (!start || !end) return '';
+    return this.i18n.t('courses.subjects.courses.dates', { start, end });
+  }
+
   /** @param course a course of a subject @returns the badge tone of its status */
   courseTone(course: CourseBaseCourse): 'success' | 'gold' | 'neutral' {
     return COURSE_STATUS_TONES[course.status] ?? 'neutral';
@@ -303,8 +313,11 @@ export class SubjectsPageComponent {
     if (!isCourseBaseActive(subject)) {
       return [{ id: ACTIVATE, label: this.i18n.t('courses.subjects.actions.activate'), disabled }];
     }
+    const edit = { id: EDIT, label: this.i18n.t('courses.subjects.actions.edit'), disabled };
+    // The backend refuses it while the subject has a course: offer it only when it is free of them.
+    if (!this.canDeactivate(subject)) return [edit];
     return [
-      { id: EDIT, label: this.i18n.t('courses.subjects.actions.edit'), disabled },
+      edit,
       {
         id: DEACTIVATE,
         label: this.i18n.t('courses.subjects.actions.deactivate'),
@@ -312,6 +325,15 @@ export class SubjectsPageComponent {
         disabled,
       },
     ];
+  }
+
+  /**
+   * @param subject a subject
+   * @returns whether it can be deactivated: its courses were read and there are none. The list
+   *   holds the active courses, the same ones the backend counts to refuse the deactivation.
+   */
+  private canDeactivate(subject: CourseBaseResponse): boolean {
+    return this.coursesOf(subject)?.length === 0;
   }
 
   onAction(subject: CourseBaseResponse, item: GenericMenuItem): void {

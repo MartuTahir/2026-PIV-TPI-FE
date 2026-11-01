@@ -9,13 +9,7 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericCheckbox,
-  GenericEmptyState,
-  GenericPagination,
-  GenericTooltip,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericEmptyState, GenericPagination, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -33,6 +27,7 @@ import {
   isParticipantInactive,
   getParticipantGroups,
   isParticipantInGroup,
+  ROLE_HIERARCHY_LEVEL,
 } from '../../data-access/cohort-participant.models';
 import { ParticipantGroupsMenuComponent } from '../participant-groups-menu/participant-groups-menu.component';
 import { ParticipantRowActionsComponent } from '../participant-row-actions/participant-row-actions.component';
@@ -55,7 +50,6 @@ export type ParticipantSortDir = 'asc' | 'desc';
     AnnouncePaginationDirective,
     NgStyle,
     GenericBadge,
-    GenericCheckbox,
     GenericEmptyState,
     GenericPagination,
     GenericTooltip,
@@ -153,52 +147,6 @@ export class CohortParticipantsTableComponent {
   /** Emitted when page navigation occurs. */
   readonly pageChange = output<number>();
 
-  /** Selected participant IDs for batch actions. */
-  readonly selectedIds = input<string[]>([]);
-
-  /** Emitted when row selection changes. */
-  readonly selectionChange = output<string[]>();
-
-  /** List of participants on the current page that can be selected. */
-  readonly selectableParticipants = computed<CohortParticipant[]>(() =>
-    this.participants().filter(p => !this.isInactive(p)),
-  );
-
-  /** Whether every selectable participant on the current page is selected. */
-  readonly isAllSelected = computed<boolean>(() => {
-    const selectable = this.selectableParticipants();
-    if (selectable.length === 0) return false;
-    const selectedSet = new Set(this.selectedIds());
-    return selectable.every(p => selectedSet.has(p.id));
-  });
-
-  isSelected(participantId: string): boolean {
-    return this.selectedIds().includes(participantId);
-  }
-
-  toggleSelect(participantId: string, checked: boolean): void {
-    const current = this.selectedIds();
-    if (checked) {
-      if (!current.includes(participantId)) {
-        this.selectionChange.emit([...current, participantId]);
-      }
-    } else {
-      this.selectionChange.emit(current.filter(id => id !== participantId));
-    }
-  }
-
-  toggleSelectAll(checked: boolean): void {
-    const current = this.selectedIds();
-    const selectableIds = this.selectableParticipants().map(p => p.id);
-    if (checked) {
-      const combined = Array.from(new Set([...current, ...selectableIds]));
-      this.selectionChange.emit(combined);
-    } else {
-      const selectableSet = new Set(selectableIds);
-      this.selectionChange.emit(current.filter(id => !selectableSet.has(id)));
-    }
-  }
-
   /** Custom inline style for fixed positioning of the active dropdown. */
   readonly dropdownStyle = signal<Record<string, string>>({});
 
@@ -211,10 +159,19 @@ export class CohortParticipantsTableComponent {
   /** ID of the participant whose dropdown is open. */
   readonly openDropdownParticipantId = signal<string | null>(null);
 
-  /** Available roles list for role dropdown; labels are i18n keys. */
-  readonly availableRoles: { value: CohortParticipantRole; label: string }[] = (
-    ['STUDENT', 'PROFESSOR', 'PROFESSOR_READ_ONLY', 'GESTOR'] as const
-  ).map(value => ({ value, label: `courses.participantsTable.roles.${value}` }));
+  /** Roles the dropdown offers: those up to the rank of the current user; labels are i18n keys. */
+  readonly assignableRoles = computed<{ value: CohortParticipantRole; label: string }[]>(() => {
+    const actorLevel = ROLE_HIERARCHY_LEVEL[this.currentUserRole()?.toUpperCase() ?? ''] ?? -1;
+    const allRoles: CohortParticipantRole[] = [
+      'STUDENT',
+      'PROFESSOR_READ_ONLY',
+      'PROFESSOR',
+      'GESTOR',
+    ];
+    return allRoles
+      .filter(role => (ROLE_HIERARCHY_LEVEL[role] ?? 0) <= actorLevel)
+      .map(value => ({ value, label: `courses.participantsTable.roles.${value}` }));
+  });
 
   ariaSort(key: ParticipantSortKey): 'ascending' | 'descending' | null {
     if (this.sortKey() !== key) return null;

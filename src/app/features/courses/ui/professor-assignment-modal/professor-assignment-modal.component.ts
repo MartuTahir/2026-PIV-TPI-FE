@@ -36,6 +36,7 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 
 const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
+const MANAGER_ROLE = 'GESTOR' as const;
 
 /**
  * Presentational modal to assign one or multiple users (teachers or students) as professors
@@ -225,9 +226,13 @@ export class ProfessorAssignmentModalComponent {
   readonly submitted = output<MultiInviteProfessorRequest>();
   readonly cancelled = output<void>();
 
+  /** Whether the manager role is offered: only who may grant it, a professor assigns professors. */
+  readonly canGrantManager = input(false);
+
   readonly roleOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
-    return ROLE_VALUES.map(value => ({
+    const values = this.canGrantManager() ? [MANAGER_ROLE, ...ROLE_VALUES] : ROLE_VALUES;
+    return values.map(value => ({
       value,
       label: this.i18n.t(`courses.professorAssignment.roles.${value}`),
       description: this.i18n.t(`courses.professorAssignment.roles.${value}_DESC`),
@@ -350,7 +355,11 @@ export class ProfessorAssignmentModalComponent {
   }
 
   onRolChange(value: string | undefined): void {
-    if (value === 'PROFESSOR' || value === 'PROFESSOR_READ_ONLY') {
+    if (
+      value === 'PROFESSOR' ||
+      value === 'PROFESSOR_READ_ONLY' ||
+      (value === MANAGER_ROLE && this.canGrantManager())
+    ) {
       this.selectedRol.set(value);
     }
   }

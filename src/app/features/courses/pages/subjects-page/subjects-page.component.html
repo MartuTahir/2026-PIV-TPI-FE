@@ -131,6 +131,7 @@
                             layout="row"
                             [headingLevel]="3"
                             [title]="courseName(course)"
+                            [subtitle]="courseDates(course)"
                             [href]="courseUrl(course)"
                             [muted]="course.status === 'ARCHIVED'"
                             (opened)="openCourse($event, course)"

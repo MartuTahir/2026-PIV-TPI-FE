@@ -17823,10 +17823,13 @@
         "PROFESSOR": "Professor de redação",
         "PROFESSOR_DESC": "Pode editar o conteúdo e gerenciar o curso.",
         "PROFESSOR_READ_ONLY": "Professor somente leitura",
-        "PROFESSOR_READ_ONLY_DESC": "Você só pode visualizar o conteúdo do curso."
+        "PROFESSOR_READ_ONLY_DESC": "Você só pode visualizar o conteúdo do curso.",
+        "GESTOR": "Gestor",
+        "GESTOR_DESC": "Administra o curso e sua equipe, incluindo atribuir e remover outros gestores."
       },
       "candidateRoles": {
         "teacher": "Professor",
+        "manager": "Gestor",
         "student": "Aluno"
       },
       "assigned": "Atribuído",
@@ -20323,6 +20326,7 @@
       "courses": {
         "countOne": "1 curso",
         "countMany": "{{ count }} cursos",
+        "dates": "{{ start }} – {{ end }}",
         "empty": "Esta disciplina ainda não tem cursos.",
         "label": "Cursos de {{ name }}",
         "loading": "Carregando os cursos das disciplinas.",

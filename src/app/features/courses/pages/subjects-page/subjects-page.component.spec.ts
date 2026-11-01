@@ -332,6 +332,32 @@ describe('SubjectsPageComponent', () => {
     });
   });
 
+  describe('deactivation offered only when it can be used', () => {
+    it('hides "Dar de baja" on a subject that has courses, keeping "Editar"', async () => {
+      courseBases.listCourses.mockImplementation(id => of(id === 'piv' ? [commission] : []));
+      await render();
+
+      expect(component.actionsOf(programming).map(a => a.label)).toEqual(['Editar']);
+      expect(component.actionsOf(databases).map(a => a.label)).toEqual(['Editar', 'Dar de baja']);
+    });
+
+    it('hides "Dar de baja" while the courses of the subject are not known yet', async () => {
+      courseBases.listCourses.mockReturnValue(new Subject<CourseBaseCourse[]>());
+      await render();
+
+      expect(component.actionsOf(programming).map(a => a.label)).toEqual(['Editar']);
+    });
+  });
+
+  describe('dates of the courses of a subject', () => {
+    it('writes the start and end dates of each course', async () => {
+      courseBases.listCourses.mockReturnValue(of([commission]));
+      await render();
+
+      expect(component.courseDates(commission)).toBe('01/03/2026 – 31/07/2026');
+    });
+  });
+
   describe('creating a subject', () => {
     beforeEach(async () => {
       await render();

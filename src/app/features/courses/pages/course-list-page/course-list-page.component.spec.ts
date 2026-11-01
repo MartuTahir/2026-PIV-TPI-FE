@@ -351,13 +351,13 @@ describe('CourseListPageComponent', () => {
       expect(component.newCourseBaseId()).toBe('course-1');
     });
 
-    it('renders "Crear materia" to a gestor with the subjects permission', () => {
+    it('has no "Crear materia" button in the header: subjects are created from "Materias"', () => {
       expect(component.isGestor()).toBe(true);
 
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
         btn => btn.textContent?.includes('Crear materia'),
       );
-      expect(createBtn).toBeTruthy();
+      expect(createBtn).toBeFalsy();
     });
 
     it('links whoever may write subjects to the subjects screen', () => {
@@ -425,7 +425,7 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateModalOpen()).toBe(false);
     });
 
-    it('shows "Crear materia" to a non-gestor whose permission snapshot grants course base write', () => {
+    it('keeps "Crear materia" out of the header even when the permission snapshot grants course base write', () => {
       authService.currentUser.set({
         id: 'user-admin',
         email: 'admin@utn.edu.ar',
@@ -440,7 +440,7 @@ describe('CourseListPageComponent', () => {
       const createBtn = Array.from(compiled.querySelectorAll('.page-header generic-button')).find(
         btn => btn.textContent?.includes('Crear materia'),
       );
-      expect(createBtn).toBeTruthy();
+      expect(createBtn).toBeFalsy();
     });
 
     it('blocks createCourseBase if user is not a gestor', () => {
@@ -921,14 +921,6 @@ describe('CourseListPageComponent', () => {
       button.triggerEventHandler('click', undefined);
       fixture.detectChanges();
     }
-
-    it('opens the create modal through the template button click', () => {
-      component.institutionId.set('institution-1');
-
-      clickButtonByText('Crear materia');
-
-      expect(component.isCreateModalOpen()).toBe(true);
-    });
 
     it('switches the tab through the tabs component event', () => {
       fixture.debugElement
