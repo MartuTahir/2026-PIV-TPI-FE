@@ -148,6 +148,7 @@
     [capabilitiesFailed]="capabilitiesFailed()"
     [submitting]="isCreating()"
     [requestError]="createError()"
+    [existingKeys]="registeredKeys()"
     (created)="createParameter($event)"
     (retryCapabilities)="retryCapabilities()"
     (cancelled)="closeCreateDrawer()"

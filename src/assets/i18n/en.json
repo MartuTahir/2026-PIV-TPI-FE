@@ -12024,8 +12024,9 @@
           "subtitle": "Select and configure a platform setting.",
           "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",
           "errorTitle": "Could not create parameter",
-          "forbidden": "You do not have permissions to create parameter definitions.",
-          "conflict": "A parameter definition with this key already exists.",
+          "forbidden": "The parameter could not be created in this context. Check your permissions and the active organization.",
+          "conflict": "A definition with this key already exists. To change its value, edit the parameter from the catalog.",
+          "alreadyCreatedTag": "Already created",
           "successToast": "Parameter {{ key }} was created successfully.",
           "keyLabel": "Unique code",
           "keyHint": "Enter a code that is not already in use. For example, t10.unit.characters_limit.",
@@ -12174,7 +12175,7 @@
           "clearSearch": "Clear search",
           "adjustmentInfo": "Setting information",
           "confirmTitle": "Create this system parameter?",
-          "confirmMessage": "This setting may affect everyone on the platform. Review the initial value before continuing."
+          "confirmMessage": "This is a system parameter. Review the initial value before continuing."
         },
         "help": {
           "catalog": {
@@ -12740,8 +12741,8 @@
         },
         "filters": {
           "label": "Audit filters",
-          "searchLabel": "Search by parameter key",
-          "searchPlaceholder": "Exact key, e.g. PAR-13",
+          "searchLabel": "Search the audit",
+          "searchPlaceholder": "Key, name or author, e.g. PAR-13",
           "eventType": "Event type",
           "allEvents": "All events",
           "selectedOne": "1 selected",

@@ -12024,8 +12024,9 @@
           "subtitle": "Seleccioná y configurá un ajuste de la plataforma.",
           "discardMessage": "Si salís ahora, se pierde lo que cargaste en los tres pasos. Para crear el parámetro, volvé al formulario y presioná “Crear parámetro”.",
           "errorTitle": "No se pudo crear el parámetro",
-          "forbidden": "No tenés permisos para crear definiciones de parámetros.",
-          "conflict": "Ya existe una definición de parámetro con esta clave.",
+          "forbidden": "No se pudo crear el parámetro en este contexto. Verificá tus permisos y la organización activa.",
+          "conflict": "Ya existe una definición con esta clave. Para cambiar su valor, editá el parámetro desde el catálogo.",
+          "alreadyCreatedTag": "Ya creado",
           "successToast": "El parámetro {{ key }} fue creado exitosamente.",
           "keyLabel": "Código único",
           "keyHint": "Escribí un código que no se repita. Por ejemplo, t10.unit.characters_limit.",
@@ -12174,7 +12175,7 @@
           "clearSearch": "Limpiar búsqueda",
           "adjustmentInfo": "Información del ajuste",
           "confirmTitle": "¿Crear este parámetro del sistema?",
-          "confirmMessage": "Este ajuste puede afectar a todas las personas de la plataforma. Revisá el valor inicial antes de continuar."
+          "confirmMessage": "Es un parámetro del sistema. Revisá el valor inicial antes de continuar."
         },
         "help": {
           "catalog": {
@@ -12740,8 +12741,8 @@
         },
         "filters": {
           "label": "Filtros de la auditoría",
-          "searchLabel": "Buscar por clave de parámetro",
-          "searchPlaceholder": "Clave exacta, p. ej. PAR-13",
+          "searchLabel": "Buscar en la auditoría",
+          "searchPlaceholder": "Clave, nombre o responsable, p. ej. PAR-13",
           "eventType": "Tipo de evento",
           "allEvents": "Todos los eventos",
           "selectedOne": "1 seleccionado",

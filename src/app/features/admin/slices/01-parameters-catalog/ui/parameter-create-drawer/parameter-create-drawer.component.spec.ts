@@ -454,6 +454,41 @@ describe('ParameterCreateDrawerComponent catalog-only creation', () => {
     expect(component.defaultValue()).toBe('402');
   });
 
+  it('hides a stale request error once the selection or the value changes', () => {
+    const other: ParameterCapability = { ...offered, param_key: 't01.other', name: 'Otro ajuste' };
+    fixture.componentRef.setInput('capabilities', [offered, other]);
+    select();
+    fixture.componentRef.setInput('requestError', 'Fallo previo');
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Fallo previo');
+
+    component.onDefaultValueChange('400');
+    fixture.detectChanges();
+    expect(element.textContent).not.toContain('Fallo previo');
+
+    fixture.componentRef.setInput('requestError', null);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('requestError', 'Fallo previo');
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Fallo previo');
+
+    select(other);
+    expect(element.textContent).not.toContain('Fallo previo');
+  });
+
+  it('shows already registered definitions as taken and refuses to select them', () => {
+    fixture.componentRef.setInput('existingKeys', [offered.param_key]);
+    fixture.detectChanges();
+    expect(component.visibleCapabilityOptions()[0]).toMatchObject({
+      value: offered.param_key,
+      disabled: true,
+      tag: 'Ya creado',
+    });
+    select();
+    expect(component.selectedCapabilityKey()).toBe('');
+    expect(component.isStep0Valid()).toBe(false);
+  });
+
   it('keeps PLANNED offered definitions selectable with their warning', () => {
     fixture.componentRef.setInput('capabilities', [{ ...offered, readiness: 'PLANNED' }]);
     select();

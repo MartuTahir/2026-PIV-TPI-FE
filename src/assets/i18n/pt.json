@@ -12060,8 +12060,9 @@
           "subtitle": "Escolha um ajuste e o valor com que ele vai começar.",
           "discardMessage": "Se você sair agora, o que preencheu nas três etapas será perdido. Para criar o parâmetro, volte ao formulário e pressione “Criar parâmetro”.",
           "errorTitle": "Não foi possível criar o parâmetro",
-          "forbidden": "Você não tem permissão para criar definições de parâmetros.",
-          "conflict": "Já existe uma definição de parâmetro com esta chave.",
+          "forbidden": "Não foi possível criar o parâmetro neste contexto. Verifique suas permissões e a organização ativa.",
+          "conflict": "Já existe uma definição com esta chave. Para alterar o valor, edite o parâmetro no catálogo.",
+          "alreadyCreatedTag": "Já criado",
           "successToast": "O parâmetro {{ key }} foi criado com sucesso.",
           "keyLabel": "Código único",
           "keyHint": "Digite um código que ainda não esteja em uso. Por exemplo, t10.unit.characters_limit.",
@@ -12203,7 +12204,14 @@
           "next": "Próximo",
           "previous": "Anterior",
           "lockedCourseHint": "Você pode mudar este ajuste para cada curso.",
-          "lockedSystemHint": "Este ajuste vale para toda a plataforma."
+          "lockedSystemHint": "Este ajuste vale para toda a plataforma.",
+          "selectionHint": "Busque e selecione o ajuste que você precisa configurar.",
+          "configureStepTitle": "Configurar e criar",
+          "searchLabel": "Buscar parâmetro",
+          "clearSearch": "Limpar busca",
+          "adjustmentInfo": "Informações do ajuste",
+          "confirmTitle": "Criar este parâmetro do sistema?",
+          "confirmMessage": "É um parâmetro do sistema. Revise o valor inicial antes de continuar."
         },
         "help": {
           "catalog": {

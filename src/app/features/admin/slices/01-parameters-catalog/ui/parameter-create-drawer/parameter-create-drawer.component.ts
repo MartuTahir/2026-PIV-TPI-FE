@@ -89,6 +89,8 @@ export class ParameterCreateDrawerComponent {
   readonly organizationMode = input<boolean>(false);
   readonly submitting = input(false);
   readonly requestError = input<string | null>(null);
+  /** Keys already registered: they stay visible but cannot be picked again (the API answers 409). */
+  readonly existingKeys = input<readonly string[]>([]);
   readonly ownerMicroservice = model('T12_BACKOFFICE');
   readonly capabilities = input<readonly ParameterCapability[]>([]);
   readonly catalogVersion = input<number | null>(null);
@@ -107,6 +109,12 @@ export class ParameterCreateDrawerComponent {
   readonly catalogBooleanValue = signal(false);
   readonly touched = signal(false);
   private readonly pendingConfirmation = signal<{ key: string; owner: string } | null>(null);
+  /** The last request error is stale once the person changes the selection or the value. */
+  private readonly errorDismissed = signal(false);
+  readonly visibleRequestError = computed(() =>
+    this.errorDismissed() ? null : this.requestError(),
+  );
+  private readonly existingKeySet = computed(() => new Set(this.existingKeys()));
 
   readonly catalogAvailable = computed(
     () =>
@@ -165,9 +173,11 @@ export class ParameterCreateDrawerComponent {
         value: cap.param_key,
         title: cap.name,
         description: cap.description,
-        disabled: this.submitting() || !this.catalogAvailable(),
-        tag:
-          cap.readiness === 'PLANNED'
+        disabled:
+          this.submitting() || !this.catalogAvailable() || this.existingKeySet().has(cap.param_key),
+        tag: this.existingKeySet().has(cap.param_key)
+          ? this.i18n.t('admin.backoffice.parameters.create.alreadyCreatedTag')
+          : cap.readiness === 'PLANNED'
             ? this.i18n.t('admin.backoffice.parameters.create.plannedSuffix')
             : undefined,
       }));
@@ -278,6 +288,21 @@ export class ParameterCreateDrawerComponent {
         this.pendingConfirmation.set(null);
       }
     });
+    // A new error from the host is shown; any later edit of the selection or value hides it.
+    effect(() => {
+      this.requestError();
+      untracked(() => this.errorDismissed.set(false));
+    });
+  }
+
+  onDefaultValueChange(value: string): void {
+    this.defaultValue.set(value);
+    this.errorDismissed.set(true);
+  }
+
+  onBooleanValueChange(value: boolean): void {
+    this.catalogBooleanValue.set(value);
+    this.errorDismissed.set(true);
   }
 
   onOwnerMicroserviceChange(owner: string): void {
@@ -300,8 +325,9 @@ export class ParameterCreateDrawerComponent {
       this.cancelConfirmation();
       return;
     }
-    if (this.selectedCapabilityKey() === key) return;
+    if (this.selectedCapabilityKey() === key || this.existingKeySet().has(key)) return;
     this.selectedCapabilityKey.set(key);
+    this.errorDismissed.set(true);
     this.defaultValue.set(stringifyDefaultValue(capability.default_value));
     this.catalogBooleanValue.set(capability.default_value === true);
     this.confirmationOpen.set(false);

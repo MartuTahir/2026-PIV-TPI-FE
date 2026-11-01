@@ -2062,7 +2062,7 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(drawerInstance.requestError()).toContain('No tenés permisos');
+      expect(drawerInstance.requestError()).toContain('Verificá tus permisos');
       expect(drawerInstance.open()).toBe(true);
     });
   });

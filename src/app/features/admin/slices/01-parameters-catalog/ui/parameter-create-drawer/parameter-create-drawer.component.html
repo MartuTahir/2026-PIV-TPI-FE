@@ -20,9 +20,9 @@
     class="create-form-body"
     (submit)="$event.preventDefault(); onFormSubmit()"
   >
-    @if (requestError()) {
+    @if (visibleRequestError(); as errorText) {
       <generic-callout tone="danger" [title]="'admin.backoffice.parameters.create.errorTitle' | t">
-        <p>{{ requestError() }}</p>
+        <p>{{ errorText }}</p>
       </generic-callout>
     }
 
@@ -219,7 +219,7 @@
               [label]="'admin.backoffice.parameters.create.defaultValueBooleanLabel' | t"
               [checked]="catalogBooleanValue()"
               [disabled]="submitting()"
-              (checkedChange)="catalogBooleanValue.set($event)"
+              (checkedChange)="onBooleanValueChange($event)"
             />
             <p class="field-span-2 empty-caps-hint">
               {{ 'admin.backoffice.parameters.create.defaultValueBooleanHint' | t }}
@@ -232,7 +232,8 @@
               [required]="true"
               [error]="touched() ? catalogDefaultError() : ''"
               [disabled]="submitting()"
-              [(value)]="defaultValue"
+              [value]="defaultValue()"
+              (valueChange)="onDefaultValueChange($event)"
             />
           } @else {
             <generic-input
@@ -243,7 +244,8 @@
               [required]="!catalogAllowsBlank()"
               [error]="touched() ? catalogDefaultError() : ''"
               [disabled]="submitting()"
-              [(value)]="defaultValue"
+              [value]="defaultValue()"
+              (valueChange)="onDefaultValueChange($event)"
             />
           }
         }
@@ -317,7 +319,6 @@
 @if (confirmationOpen()) {
   <generic-confirm-modal
     [(open)]="confirmationOpen"
-    destructive
     [title]="'admin.backoffice.parameters.create.confirmTitle' | t"
     [message]="'admin.backoffice.parameters.create.confirmMessage' | t"
     [confirmLabel]="'admin.backoffice.parameters.create.submit' | t"
