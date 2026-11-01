@@ -22448,6 +22448,7 @@
       "aiInherited": "Herdado do desafio",
       "aiOwn": "Somente este nó · {{ roles }}",
       "aiOwnEmpty": "Somente este nó · nenhum assistente escolhido",
+      "aiCorrectorNoRubric": "Corretor sem rubrica no desafio",
       "itemsInherited": "Sem restrição · todos os itens",
       "itemsOwn": "{{ count }} de {{ total }} permitidos",
       "groups": {
@@ -22479,7 +22480,16 @@
           "description": "Avalia a entrega e propõe um retorno quando o aluno termina."
         }
       },
-      "rolesPending": "Os assistentes são salvos com o nó: o desafio os usa quando o estudante o abre."
+      "rolesPending": "Os assistentes são salvos com o nó: o desafio os usa quando o estudante o abre.",
+      "correctorRubric": {
+        "trigger": "Corretor sem rubrica: ver opções",
+        "missingShort": "Corretor sem rubrica",
+        "title": "Este desafio ainda não tem rubrica",
+        "body": "O corretor com IA precisa de uma rubrica aprovada. Você pode configurá-la no desafio e voltar, ou continuar editando o nó: a tentativa abre do mesmo jeito e é corrigida sem IA.",
+        "openRubric": "Ir para a rubrica do desafio",
+        "keepEditing": "Continuar editando",
+        "recheck": "Verificar novamente"
+      }
     },
     "prerequisites": {
       "heading": "Pré-requisitos para desbloquear",
@@ -23795,6 +23805,8 @@
     "openedLateBody": "Ele foi criado enquanto você saía da tela anterior. Abra-o sempre que quiser continuar com o desafio.",
     "openedLateAction": "Abrir a tentativa",
     "openedLateDismiss": "Fechar aviso",
+    "aiUnavailableTitle": "Esta tentativa abre sem o assistente",
+    "aiUnavailableBody": "O curso ou o nó não habilitam a IA para este desafio, então o tutor não vai estar disponível durante a tentativa.",
     "failures": {
       "session": "Não foi possível preparar a tentativa porque sua sessão expirou. Entre novamente.",
       "forbidden": "Você não tem permissão para abrir este desafio. Retorne ao curso e consulte o professor responsável.",
