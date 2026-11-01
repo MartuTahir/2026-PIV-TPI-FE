@@ -14150,7 +14150,8 @@
         "activeEnrollments": "Active enrollments",
         "totalProfessors": "Total professors",
         "activeEnrollmentRate": "Active enrollment rate",
-        "avgEnrollmentsPerCourse": "Average students per course"
+        "avgEnrollmentsPerCourse": "Average students per course",
+        "studentsPerProfessor": "Students per Professor"
       },
       "userStatuses": {
         "ACTIVE": "Active",
@@ -14190,7 +14191,9 @@
         "studentsCount": "Total students",
         "professorsCount": "Total professors",
         "gestorsCount": "Total managers",
-        "adminsCount": "Total administrators"
+        "adminsCount": "Total administrators",
+        "stickinessRatio": "Daily Adoption Rate (DAU/MAU)",
+        "signupsChart": "Signup Trend"
       },
       "accounting": {
         "title": "Economy Metrics",
@@ -14209,7 +14212,9 @@
         "error": "Could not load economy metrics.",
         "coinsReserved": "Reserved coins",
         "avgCoinsPerStudent": "Average coins per student",
-        "livesLost": "Total lost lives"
+        "livesLost": "Total lost lives",
+        "studentsWithoutLivesPct": "% At-Risk Students (No Lives)",
+        "coinsVelocity": "Spent / Earned Ratio"
       },
       "filters": {
         "label": "Date filter",
@@ -14264,7 +14269,8 @@
         "error": "Failed to load market metrics.",
         "confirmedOrders": "Confirmed orders",
         "failedOrders": "Failed orders",
-        "orderSuccessRate": "Order success rate"
+        "orderSuccessRate": "Order success rate",
+        "avgTicket": "Average Order Value"
       },
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmed",

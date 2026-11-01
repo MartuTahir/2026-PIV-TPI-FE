@@ -131,6 +131,14 @@
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">
+              {{ 'admin.dashboards.courses.studentsPerProfessor' | t }}
+            </div>
+            <div class="kpi-value" [class.kpi-value-unavailable]="studentsPerProfessor() === null">
+              {{ figure(studentsPerProfessor()) }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">
               {{ 'admin.dashboards.courses.avgEnrollmentsPerCourse' | t }}
             </div>
             <div
@@ -239,6 +247,12 @@
             <div class="kpi-value">{{ adminsCount() }}</div>
           </generic-card>
           <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.users.stickinessRatio' | t }}</div>
+            <div class="kpi-value" [class.kpi-value-unavailable]="stickinessRatio() === null">
+              {{ figure(stickinessRatio(), '%') }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">{{ 'admin.dashboards.users.twoFactorEnabledPct' | t }}</div>
             <div
               class="kpi-value"
@@ -250,6 +264,17 @@
         </section>
 
         <section class="charts-grid">
+          @if (userSignupChartPoints().length > 0) {
+            <generic-card class="chart-card" fill stack>
+              <app-dashboard-accessible-chart
+                chartType="donut"
+                [heading]="'admin.dashboards.users.signupsChart' | t"
+                [caption]="'admin.dashboards.users.caption' | t"
+                [chartData]="userSignupChartPoints()"
+                [height]="280"
+              />
+            </generic-card>
+          }
           <generic-card class="chart-card" fill stack>
             <app-dashboard-accessible-chart
               chartType="donut"
@@ -381,6 +406,25 @@
           </generic-card>
           <generic-card class="kpi-card" fill stack>
             <div class="kpi-header">
+              {{ 'admin.dashboards.accounting.studentsWithoutLivesPct' | t }}
+            </div>
+            <div
+              class="kpi-value"
+              [class.kpi-value-unavailable]="studentsWithoutLivesPct() === null"
+            >
+              {{ figure(studentsWithoutLivesPct(), '%') }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">
+              {{ 'admin.dashboards.accounting.coinsVelocity' | t }}
+            </div>
+            <div class="kpi-value" [class.kpi-value-unavailable]="coinsVelocity() === null">
+              {{ figure(coinsVelocity(), '%') }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">
               {{ 'admin.dashboards.accounting.studentsWithoutLives' | t }}
             </div>
             <div
@@ -463,6 +507,12 @@
             <div class="kpi-header">{{ 'admin.dashboards.market.orderSuccessRate' | t }}</div>
             <div class="kpi-value" [class.kpi-value-unavailable]="orderSuccessRate() === null">
               {{ figure(orderSuccessRate(), '%') }}
+            </div>
+          </generic-card>
+          <generic-card class="kpi-card" fill stack>
+            <div class="kpi-header">{{ 'admin.dashboards.market.avgTicket' | t }}</div>
+            <div class="kpi-value" [class.kpi-value-unavailable]="avgTicket() === null">
+              {{ figure(avgTicket()) }}
             </div>
           </generic-card>
         </section>

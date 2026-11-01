@@ -509,9 +509,11 @@ describe('AdminDashboardsPageComponent', () => {
       const values = Array.from(host().querySelectorAll('.kpi-value')).map(el =>
         el.textContent?.trim(),
       );
-      expect(values).toEqual(['0', '0', '0', '0', '0', '0', '0', '0', '0']);
+      const unavailable = i18n.t('admin.dashboards.unavailable');
+      expect(values).toEqual(['0', '0', '0', '0', '0', '0', '0', '0', '0%', unavailable, '0']);
       expect(host().querySelector('[data-testid="accounting-error"]')).toBeNull();
-      expect(host().querySelector('.kpi-value-unavailable')).toBeNull();
+      // coinsVelocity is unavailable when earned is 0
+      expect(host().querySelectorAll('.kpi-value-unavailable').length).toBe(1);
     });
 
     it('aFieldTheBackendOmits_isShownAsUnavailableNotZero', () => {
@@ -535,8 +537,10 @@ describe('AdminDashboardsPageComponent', () => {
         unavailable,
         '2',
         unavailable,
+        unavailable,
+        unavailable,
       ]);
-      expect(host().querySelectorAll('.kpi-value-unavailable').length).toBe(7);
+      expect(host().querySelectorAll('.kpi-value-unavailable').length).toBe(9);
     });
   });
 
@@ -574,6 +578,7 @@ describe('AdminDashboardsPageComponent', () => {
         '0',
         '0',
         '0',
+        unavailable,
         unavailable,
       ]);
     });

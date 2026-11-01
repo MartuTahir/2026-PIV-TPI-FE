@@ -343,6 +343,13 @@ export class AdminDashboardsPageComponent {
     return Math.round((total / courses) * 10) / 10;
   });
 
+  readonly studentsPerProfessor = computed<number | null>(() => {
+    const profs = this.courseMetrics().totalProfessors;
+    if (!profs || profs <= 0) return null;
+    const enrollments = this.courseMetrics().totalEnrollments;
+    return Math.round((enrollments / profs) * 10) / 10;
+  });
+
   readonly studentsCount = computed<number>(() => {
     const item = this.userMetrics().roleDistribution.find(r => r.label.toUpperCase() === 'STUDENT');
     return item ? item.value : 0;
@@ -365,6 +372,40 @@ export class AdminDashboardsPageComponent {
     return item ? item.value : 0;
   });
 
+  readonly stickinessRatio = computed<number | null>(() => {
+    const last30d = this.userMetrics().activeLast30d;
+    const last24h = this.userMetrics().activeLast24h;
+    if (last30d === null || last24h === null || last30d <= 0) return null;
+    return Math.round((last24h / last30d) * 100);
+  });
+
+  readonly userSignupChartPoints = computed<GenericChartPoint[]>(() => {
+    return this.userMetrics().signups.map(s => ({
+      label: s.period,
+      value: s.count,
+    }));
+  });
+
+  readonly studentsWithoutLivesPct = computed<number | null>(() => {
+    const withoutLives = this.accountingMetrics().studentsWithoutLives;
+    const students = this.studentsCount();
+    if (withoutLives === null || students <= 0) return null;
+    return Math.round((withoutLives / students) * 100);
+  });
+
+  readonly coinsVelocity = computed<number | null>(() => {
+    const spent = this.accountingMetrics().coinsSpent;
+    const earned = this.accountingMetrics().coinsEarned;
+    if (spent === null || earned === null || earned <= 0) return null;
+    return Math.round((spent / earned) * 100);
+  });
+
+  readonly avgTicket = computed<number | null>(() => {
+    const rev = this.marketMetrics().grossRevenue;
+    const sales = this.marketMetrics().totalSales;
+    if (!sales || sales <= 0) return null;
+    return Math.round((rev / sales) * 10) / 10;
+  });
   readonly orderSuccessRate = computed<number | null>(() => {
     const confirmed = this.marketMetrics().confirmedOrders;
     const failed = this.marketMetrics().failedOrders;

@@ -14150,7 +14150,8 @@
         "activeEnrollments": "Inscrições ativas",
         "totalProfessors": "Total de professores",
         "activeEnrollmentRate": "Taxa de inscrições ativas",
-        "avgEnrollmentsPerCourse": "Média de alunos por curso"
+        "avgEnrollmentsPerCourse": "Média de alunos por curso",
+        "studentsPerProfessor": "Alunos por Professor"
       },
       "userStatuses": {
         "ACTIVE": "Ativo",
@@ -14190,7 +14191,9 @@
         "studentsCount": "Total de estudantes",
         "professorsCount": "Total de docentes",
         "gestorsCount": "Total de gestores",
-        "adminsCount": "Total de administradores"
+        "adminsCount": "Total de administradores",
+        "stickinessRatio": "Taxa de Adoção Diária (DAU/MAU)",
+        "signupsChart": "Evolução de Cadastros"
       },
       "accounting": {
         "title": "Métricas Econômicas",
@@ -14209,7 +14212,9 @@
         "error": "Não foi possível carregar as métricas de economia.",
         "coinsReserved": "Moedas reservadas",
         "avgCoinsPerStudent": "Média de moedas por aluno",
-        "livesLost": "Total de vidas perdidas"
+        "livesLost": "Total de vidas perdidas",
+        "studentsWithoutLivesPct": "% Alunos em Risco (Sem Vidas)",
+        "coinsVelocity": "Proporção Gasto / Ganho"
       },
       "filters": {
         "label": "Filtragem por data",
@@ -14264,7 +14269,8 @@
         "error": "Não foi possível carregar as métricas de mercado.",
         "confirmedOrders": "Pedidos confirmados",
         "failedOrders": "Pedidos com falha",
-        "orderSuccessRate": "Taxa de sucesso de pedidos"
+        "orderSuccessRate": "Taxa de sucesso de pedidos",
+        "avgTicket": "Ticket Médio por Venda"
       },
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmada",
