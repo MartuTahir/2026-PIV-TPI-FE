@@ -49,12 +49,15 @@ function appliesTo(row: BagRow, { content, exam }: ChallengeContext): boolean {
   }
 }
 
+/** What the selection order reads of a unit. */
+type SelectionKey = Pick<EquippedUnit, 'id' | 'bought' | 'usesLeft'>;
+
 /**
  * The order a challenge picks equipped units in: bought first, then fewer uses left, then id
  * (Accounting `ChallengeItemSelector.SELECTION_ORDER`). Accounting compares ids as UUIDs; two units
  * bought in the same millisecond with the same uses left are the only case this may read apart.
  */
-function pickedFirst(a: EquippedUnit, b: EquippedUnit): number {
+function pickedFirst(a: SelectionKey, b: SelectionKey): number {
   return a.bought - b.bought || a.usesLeft - b.usesLeft || a.id.localeCompare(b.id);
 }
 
@@ -83,9 +86,14 @@ export function unitsForChallenge<T extends OwnedUnit>(
   content: ChallengeContext['content'],
   exam = false,
 ): T[] {
-  const time = (unit: T): number => {
+  // The same order the backpack uses to tell the spare units apart (pickedFirst).
+  const key = (unit: T): SelectionKey => {
     const parsed = Date.parse(unit.createdDatetime ?? '');
-    return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed;
+    return {
+      id: unit.itemInstanceId,
+      bought: Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed,
+      usesLeft: unit.remainingUses ?? 0,
+    };
   };
   const seen = new Set<string>();
   return units
@@ -95,12 +103,7 @@ export function unitsForChallenge<T extends OwnedUnit>(
         unit.equippedRow != null &&
         appliesTo(unit.equippedRow, { content, exam }),
     )
-    .sort(
-      (a, b) =>
-        time(a) - time(b) ||
-        (a.remainingUses ?? 0) - (b.remainingUses ?? 0) ||
-        a.itemInstanceId.localeCompare(b.itemInstanceId),
-    )
+    .sort((a, b) => pickedFirst(key(a), key(b)))
     .filter(unit => {
       if (!unit.itemEffect) return true;
       if (seen.has(unit.itemEffect)) return false;
