@@ -52,15 +52,21 @@ export class OrganizationLogoPickerComponent {
       : 'organization.platform.brand.logoChoose';
   });
 
-  /** Text for the live region: the change in progress, then whether it left a logo or removed it. */
-  protected readonly announcement = linkedSignal<boolean, string>({
-    source: this.uploading,
-    computation: (uploading, previous) => {
-      if (uploading) return 'organization.platform.brand.logoUploading';
-      if (!previous?.source || this.error()) return '';
-      return this.logoUrl()
-        ? 'organization.platform.brand.logoUpdated'
-        : 'organization.platform.brand.logoRemoved';
+  /**
+   * Text for the live region: the upload in progress, then whether it left a logo; and a removal,
+   * detected as the logo going from set to empty (no page raises `uploading` while deleting).
+   */
+  protected readonly announcement = linkedSignal<{ uploading: boolean; hasLogo: boolean }, string>({
+    source: () => ({ uploading: this.uploading(), hasLogo: !!this.logoUrl() }),
+    computation: (state, previous) => {
+      if (state.uploading) return 'organization.platform.brand.logoUploading';
+      if (!previous || this.error()) return '';
+      if (previous.source.uploading && state.hasLogo) {
+        return 'organization.platform.brand.logoUpdated';
+      }
+      return previous.source.hasLogo && !state.hasLogo
+        ? 'organization.platform.brand.logoRemoved'
+        : '';
     },
   });
 

@@ -75,7 +75,7 @@ describe('OrganizationLogoPickerComponent', () => {
 
   it('announces the upload and its completion in a live region', () => {
     const live = (): string =>
-      root().querySelector('[role="status"].visually-hidden')?.textContent ?? '';
+      root().querySelector('[role="status"].tpi-sr-only')?.textContent ?? '';
     fixture.componentRef.setInput('uploading', true);
     fixture.detectChanges();
     expect(live()).toContain('Subiendo logo');
@@ -88,7 +88,7 @@ describe('OrganizationLogoPickerComponent', () => {
 
   it('announces a removal, not an update, when the change leaves no logo', () => {
     const live = (): string =>
-      root().querySelector('[role="status"].visually-hidden')?.textContent ?? '';
+      root().querySelector('[role="status"].tpi-sr-only')?.textContent ?? '';
     fixture.componentRef.setInput('logoUrl', '/logo/1');
     fixture.componentRef.setInput('uploading', true);
     fixture.detectChanges();
@@ -100,6 +100,17 @@ describe('OrganizationLogoPickerComponent', () => {
     expect(live()).not.toContain('quedó actualizado');
   });
 
+  it('announces a removal when the logo goes from set to empty without an upload', () => {
+    fixture.componentRef.setInput('logoUrl', '/logo/1');
+    fixture.detectChanges();
+    fixture.componentRef.setInput('logoUrl', '');
+    fixture.detectChanges();
+
+    expect(root().querySelector('[role="status"].tpi-sr-only')?.textContent).toContain(
+      'El logo se quitó',
+    );
+  });
+
   it('does not announce completion when the upload failed', () => {
     fixture.componentRef.setInput('uploading', true);
     fixture.detectChanges();
@@ -107,7 +118,7 @@ describe('OrganizationLogoPickerComponent', () => {
     fixture.componentRef.setInput('uploading', false);
     fixture.detectChanges();
 
-    expect(root().querySelector('[role="status"].visually-hidden')?.textContent).not.toContain(
+    expect(root().querySelector('[role="status"].tpi-sr-only')?.textContent).not.toContain(
       'quedó actualizado',
     );
   });

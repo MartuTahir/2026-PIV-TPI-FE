@@ -52,6 +52,10 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     isLoading: signal(false),
     reload: vi.fn(),
     set: vi.fn((value: PlatformOrganization) => resource.value.set(value)),
+    update: vi.fn(
+      (fn: (value: PlatformOrganization | undefined) => PlatformOrganization | undefined) =>
+        resource.value.set(fn(resource.value())),
+    ),
   };
 
   beforeEach(() => {
@@ -61,6 +65,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     resource.isLoading.set(false);
     resource.reload.mockClear();
     resource.set.mockClear();
+    resource.update.mockClear();
     toast.success.mockClear();
     toast.error.mockClear();
     suspendPermission.set(true);
@@ -465,8 +470,67 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     fixture.detectChanges();
 
     expect(deleteLogo).toHaveBeenCalledWith('org-1');
-    expect(resource.set).toHaveBeenCalledWith(expect.objectContaining({ logoUrl: null }));
+    expect(resource.value()?.logoUrl).toBeNull();
     expect(picker().logoUrl()).toBe('');
     expect(toast.success).toHaveBeenCalledWith('El logo se quitó.');
+  });
+
+  it('removes the logo from the organization as it is when the answer arrives', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, logoUrl: '/logo/1' });
+    const removal = new Subject<void>();
+    deleteLogo.mockReturnValueOnce(removal);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    picker().removed.emit();
+    resource.value.set({ ...activeOrganization, displayName: 'Newer name', logoUrl: '/logo/1' });
+    removal.next();
+
+    expect(resource.value()).toEqual(
+      expect.objectContaining({ displayName: 'Newer name', logoUrl: null }),
+    );
+  });
+
+  it('keeps save and cancel disabled while a logo request runs', () => {
+    brandPermission.set(true);
+    const upload = new Subject<PlatformOrganization>();
+    uploadLogo.mockReturnValueOnce(upload);
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    pickLogo();
+    const disabledButtons = (): boolean[] =>
+      Array.from(root().querySelectorAll<HTMLElement>('generic-button'))
+        .filter(b => /Guardar|Cancelar/.test(b.textContent ?? ''))
+        .map(b => b.querySelector('button')?.disabled ?? false);
+    expect(disabledButtons().length).toBeGreaterThan(0);
+    expect(disabledButtons().every(Boolean)).toBe(true);
+
+    internals().save();
+    internals().cancelEdit();
+    expect(updateBranding).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.editing()).toBe(true);
+
+    upload.next({ ...activeOrganization, logoUrl: '/logo/2' });
+    fixture.detectChanges();
+    expect(disabledButtons().some(Boolean)).toBe(false);
+  });
+
+  it('clears the logo error when the page moves to another organization', () => {
+    brandPermission.set(true);
+    uploadLogo.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+    pickLogo();
+    expect(picker().error()).not.toBe('');
+
+    fixture.componentRef.setInput('organizationId', 'org-2');
+    fixture.detectChanges();
+
+    expect(picker().error()).toBe('');
   });
 });

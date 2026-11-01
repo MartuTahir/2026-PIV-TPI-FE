@@ -98,10 +98,25 @@ export class PlatformOrganizationDetailPageComponent {
   readonly allowedDomainDraft = signal('');
   readonly allowedDomainDraftError = signal<string | null>(null);
   readonly brandServerFields = signal<readonly string[]>([]);
-  /** The logo is saved on its own as soon as it is picked, apart from the rest of the form. */
-  readonly logoUploading = signal(false);
-  readonly logoRemoving = signal(false);
-  readonly logoError = signal('');
+  /**
+   * The logo is saved on its own as soon as it is picked, apart from the rest of the form. These
+   * follow the organization shown: they reset when the id changes, and a request that finishes
+   * for another organization never touches them (see `isCurrent`).
+   */
+  readonly logoUploading = linkedSignal<string | undefined, boolean>({
+    source: this.organizationId,
+    computation: () => false,
+  });
+  readonly logoRemoving = linkedSignal<string | undefined, boolean>({
+    source: this.organizationId,
+    computation: () => false,
+  });
+  readonly logoError = linkedSignal<string | undefined, string>({
+    source: this.organizationId,
+    computation: () => '',
+  });
+  /** A logo request is running: save, cancel and lifecycle actions wait so their reload cannot race it. */
+  protected readonly logoBusy = computed(() => this.logoUploading() || this.logoRemoving());
   protected readonly organization = this.organizations.organization(() => this.organizationId());
   readonly displayName = this.draftOf(organization => organization?.displayName ?? '');
   readonly allowedEmailDomains = this.draftOf(organization => [
@@ -216,6 +231,7 @@ export class PlatformOrganizationDetailPageComponent {
   }
 
   protected cancelEdit(): void {
+    if (this.logoBusy()) return;
     const organization = this.organization.value();
     this.displayName.set(organization?.displayName ?? '');
     this.allowedEmailDomains.set([...(organization?.allowedEmailDomains ?? [])]);
@@ -267,7 +283,7 @@ export class PlatformOrganizationDetailPageComponent {
   /** Validates the picked image, then uploads and confirms it; the page shows the response. */
   protected uploadLogo(file: File): void {
     const id = this.organizationId();
-    if (!id || this.logoUploading() || this.logoRemoving() || !this.canEditBrand()) return;
+    if (!id || this.logoBusy() || !this.canEditBrand()) return;
     const problem = logoFileProblem(file);
     if (problem) {
       this.logoError.set(
@@ -284,24 +300,22 @@ export class PlatformOrganizationDetailPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: updated => {
+          if (!this.isCurrent(id)) return;
           this.logoUploading.set(false);
-          if (this.organizationId() !== id) return;
           this.organization.set(updated);
           this.toast.success(this.i18n.t('organization.platform.brand.logoUpdated'));
         },
         error: (error: unknown) => {
+          if (!this.isCurrent(id)) return;
           this.logoUploading.set(false);
-          if (this.organizationId() === id) this.logoError.set(logoUploadErrorKey(error));
+          this.logoError.set(logoUploadErrorKey(error));
         },
       });
   }
 
   protected removeLogo(): void {
     const id = this.organizationId();
-    const current = this.organization.value();
-    if (!id || !current || this.logoUploading() || this.logoRemoving() || !this.canEditBrand()) {
-      return;
-    }
+    if (!id || !this.organization.value() || this.logoBusy() || !this.canEditBrand()) return;
     this.logoError.set('');
     this.logoRemoving.set(true);
     this.organizations
@@ -309,19 +323,29 @@ export class PlatformOrganizationDetailPageComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          if (!this.isCurrent(id)) return;
           this.logoRemoving.set(false);
-          if (this.organizationId() !== id) return;
-          this.organization.set({ ...current, logoUrl: null });
+          // Read the organization as it is now: a save or reload may have landed meanwhile.
+          this.organization.update(
+            organization => organization && { ...organization, logoUrl: null },
+          );
           this.toast.success(this.i18n.t('organization.platform.brand.logoRemoved'));
         },
         error: (error: unknown) => {
+          if (!this.isCurrent(id)) return;
           this.logoRemoving.set(false);
-          if (this.organizationId() === id) this.logoError.set(logoUploadErrorKey(error));
+          this.logoError.set(logoUploadErrorKey(error));
         },
       });
   }
 
+  /** Whether the page still shows organization `id`, so a late logo response may update it. */
+  private isCurrent(id: string): boolean {
+    return this.organizationId() === id;
+  }
+
   protected save(): void {
+    if (this.logoBusy()) return;
     this.attempted.set(true);
     const id = this.organizationId();
     if (this.allowedDomainDraft().trim()) this.addAllowedDomain();
@@ -380,19 +404,20 @@ export class PlatformOrganizationDetailPageComponent {
 
   // ---- Lifecycle --------------------------------------------------------------------------
   protected openSuspendConfirmation(): void {
-    if (!this.canSuspend() || this.mutationLoading()) return;
+    if (!this.canSuspend() || this.mutationLoading() || this.logoBusy()) return;
     this.suspendConfirmationOpen.set(true);
   }
 
   protected confirmSuspend(): void {
     const id = this.organizationId();
     if (!this.organization.value() || !id || !this.canSuspend() || this.mutationLoading()) return;
+    if (this.logoBusy()) return;
     this.runLifecycle(this.organizations.suspend(id), 'suspend');
   }
 
   protected reactivate(): void {
     const id = this.organizationId();
-    if (!id || !this.canSuspend() || this.mutationLoading()) return;
+    if (!id || !this.canSuspend() || this.mutationLoading() || this.logoBusy()) return;
     this.runLifecycle(this.organizations.reactivate(id), 'reactivate');
   }
 
