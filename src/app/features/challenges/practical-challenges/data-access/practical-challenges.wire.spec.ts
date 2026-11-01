@@ -247,7 +247,7 @@ describe('practical-challenge wire contract (snake_case)', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
       files: [{ path: 'Main.java', content: 'class Main {}' }],
-      testSource: 'draft',
+      test_source: 'draft',
     });
     request.flush({
       preview_id: 'preview-1',
