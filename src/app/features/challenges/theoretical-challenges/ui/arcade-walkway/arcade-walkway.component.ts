@@ -130,6 +130,9 @@ import { ArcadeCemeteryFinaleComponent } from './arcade-cemetery-finale.componen
 import { ArcadeSnowFinaleComponent } from './arcade-snow-finale.component';
 import { ArcadePirateFinaleComponent } from './arcade-pirate-finale.component';
 import { ArcadeJapanFinaleComponent } from './arcade-japan-finale.component';
+import { ArcadeLavaFinaleComponent } from './arcade-lava-finale.component';
+import { ArcadeLavaCurtainComponent } from './arcade-lava-curtain.component';
+import { ArcadeSpaceFinaleComponent } from './arcade-space-finale.component';
 import { cemeteryShoreOffset } from './cemetery-ferryman';
 import { ArcadeHudComponent } from './arcade-hud.component';
 import { gapColor } from './gap-colors';
@@ -400,6 +403,9 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeSnowFinaleComponent,
     ArcadePirateFinaleComponent,
     ArcadeJapanFinaleComponent,
+    ArcadeLavaFinaleComponent,
+    ArcadeLavaCurtainComponent,
+    ArcadeSpaceFinaleComponent,
     ArcadeHudComponent,
     ArcadePromptComponent,
     ArcadeSentMarkComponent,
@@ -633,7 +639,7 @@ export class ArcadeWalkwayComponent {
 
   /** The step the delivery sign shows: the question at the door, then the page's delivery. */
   readonly deliveryPhase = computed<DeliveryPhase | null>(() => {
-    if (this.rescueActive()) return null;
+    if (this.rescueActive() || (this.art().key === 'LAVA' && this.tourDone())) return null;
     if (!this.autopilot()) {
       return null;
     }
@@ -1252,7 +1258,7 @@ export class ArcadeWalkwayComponent {
   }
 
   readonly worldWidth = computed(() =>
-    ['DESERT', 'CEMETERY', 'SNOW', 'JAPAN'].includes(this.art().key)
+    ['DESERT', 'CEMETERY', 'SNOW', 'JAPAN', 'LAVA'].includes(this.art().key)
       ? Math.max(worldWidthFor(this.doorX()), this.doorX() + this.viewportWidth() * 0.72)
       : worldWidthFor(this.doorX()),
   );
@@ -1476,9 +1482,10 @@ export class ArcadeWalkwayComponent {
       if (!this.rescuePending()) return;
       if (this.delivery() === 'sending') this.rescueSawSending = true;
       if (this.submitted()) {
+        if (this.art().key === 'LAVA' && this.outcomes() === null) return;
         untracked(() => {
           this.rescuePending.set(false);
-          if (this.prefersReducedMotion()) this.finishSpecialFinale();
+          if (this.prefersReducedMotion() || this.lavaCurtainSkipped()) this.finishSpecialFinale();
           else {
             this.rescueActive.set(true);
             afterNextRender(() => this.rescueSkipButton()?.nativeElement.focus(), {
@@ -1489,6 +1496,8 @@ export class ArcadeWalkwayComponent {
       } else if (this.delivery() === 'idle' && this.rescueSawSending) {
         untracked(() => {
           this.rescuePending.set(false);
+          this.rescueActive.set(false);
+          this.lavaCurtainSkipped.set(false);
           this.closing.set(false);
         });
       }
@@ -2550,9 +2559,12 @@ export class ArcadeWalkwayComponent {
 
   readonly rescuePending = signal(false);
   readonly hasSpecialFinale = computed(() =>
-    ['ZOMBIE', 'DESERT', 'CEMETERY', 'SNOW', 'PIRATE_ISLAND', 'JAPAN'].includes(this.art().key),
+    ['ZOMBIE', 'DESERT', 'CEMETERY', 'SNOW', 'PIRATE_ISLAND', 'JAPAN', 'LAVA', 'SPACE'].includes(
+      this.art().key,
+    ),
   );
   readonly rescueActive = signal(false);
+  private readonly lavaCurtainSkipped = signal(false);
   private rescueSawSending = false;
   private readonly rescueSkipButton = viewChild<ElementRef<HTMLButtonElement>>('rescueSkip');
   /** Whole art pixels, capped so the helicopter fits narrow viewports. */
@@ -2561,6 +2573,16 @@ export class ArcadeWalkwayComponent {
   );
 
   finishSpecialFinale(): void {
+    if (
+      this.art().key === 'LAVA' &&
+      this.rescuePending() &&
+      (!this.submitted() || this.outcomes() === null)
+    ) {
+      this.lavaCurtainSkipped.set(true);
+      this.rescueActive.set(false);
+      this.scene()?.nativeElement.focus();
+      return;
+    }
     this.rescueActive.set(false);
     this.rescuePending.set(false);
     this.entering.set(true);
@@ -2615,11 +2637,20 @@ export class ArcadeWalkwayComponent {
       this.rescueSawSending = false;
       this.closing.set(true);
       this.rescuePending.set(true);
+      this.lavaCurtainSkipped.set(false);
+      if (this.art().key === 'LAVA' && !this.prefersReducedMotion()) {
+        this.rescueActive.set(true);
+        afterNextRender(() => this.rescueSkipButton()?.nativeElement.focus(), {
+          injector: this.injector,
+        });
+      }
       this.exit.emit();
       afterNextRender(
         () => {
           if (this.rescuePending() && !this.submitted() && this.delivery() === 'idle') {
             this.rescuePending.set(false);
+            this.rescueActive.set(false);
+            this.lavaCurtainSkipped.set(false);
             this.closing.set(false);
           }
         },
@@ -3203,7 +3234,8 @@ export class ArcadeWalkwayComponent {
 
   /** Abre las respuestas enviadas encima de la escena, desde el cartel final. */
   seeDetail(): void {
-    if (this.tourDone() && this.questions().length > 0) this.reviewIndex.set(0);
+    if (!this.rescueActive() && this.tourDone() && this.questions().length > 0)
+      this.reviewIndex.set(0);
   }
 
   /** Cierra el panel; la directiva de foco devuelve el teclado al cartel final. */

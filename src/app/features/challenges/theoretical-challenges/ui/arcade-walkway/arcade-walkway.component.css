@@ -1083,3 +1083,8 @@
 
   top: -3rem;
 }
+
+/* The curtain covers scene UI; its existing skip action remains reachable above it. */
+.scene[data-scene='LAVA'] .rescue-skip {
+  z-index: 1001;
+}

@@ -21,11 +21,12 @@
   (blur)="direction.set(0); climb.set(0)"
 >
   <!-- The page puts its own control here (the switch to the classic view), over the scene. -->
-  <div class="scene-corner">
+  <div class="scene-corner" [attr.inert]="art().key === 'LAVA' && rescueActive() ? '' : null">
     <ng-content select="[sceneCorner]" />
   </div>
   <div
     class="scene-corner end"
+    [attr.inert]="art().key === 'LAVA' && rescueActive() ? '' : null"
     [style.--sign-edge]="art().sign.edge"
     [style.--sign-paper]="reading().paper"
     [style.--sign-paper-ink]="reading().ink"
@@ -46,6 +47,7 @@
 
   <div
     class="world"
+    [attr.inert]="art().key === 'LAVA' && rescueActive() ? '' : null"
     [class.panning]="panning()"
     [style.width.px]="worldWidth()"
     [style.transform]="parallax(1)"
@@ -405,6 +407,30 @@
           [sprite]="spriteStyle(player().idle)"
           (finished)="finishSpecialFinale()"
         />
+      } @else if (art().key === 'LAVA') {
+        <app-arcade-lava-finale
+          [style.left.px]="doorX()"
+          [style.bottom]="'var(--floor)'"
+          [active]="rescueActive() || submitted()"
+          [sceneHeight]="viewportHeight()"
+          [petSize]="(playerSize() * viewportHeight()) / 100"
+        />
+      } @else if (art().key === 'SPACE') {
+        <app-arcade-space-finale
+          [style.left.px]="doorX()"
+          [style.bottom]="'var(--floor)'"
+          [active]="rescueActive()"
+          [submitted]="submitted()"
+          [sceneWidth]="viewportWidth()"
+          [sceneHeight]="viewportHeight()"
+          [floorPercent]="art().floor"
+          [anchorScreenX]="doorX() - cameraX()"
+          [petOffset]="playerX() - doorX()"
+          [petSize]="(playerSize() * viewportHeight()) / 100"
+          [ground]="playerGround()"
+          [sprite]="spriteStyle(player().idle)"
+          (finished)="finishSpecialFinale()"
+        />
       } @else {
         <img
           class="finale"
@@ -469,10 +495,14 @@
     <div
       arcadeActor
       class="actor player"
-      [style.visibility]="rescueActive() || (hasSpecialFinale() && playerGone()) ? 'hidden' : null"
-      [class.entering]="playerGone()"
-      [class.cheer]="playerReaction() === 'cheer'"
-      [class.shake]="playerReaction() === 'shake'"
+      [style.visibility]="
+        art().key !== 'LAVA' && (rescueActive() || (hasSpecialFinale() && playerGone()))
+          ? 'hidden'
+          : null
+      "
+      [class.entering]="art().key !== 'LAVA' && playerGone()"
+      [class.cheer]="!rescueActive() && playerReaction() === 'cheer'"
+      [class.shake]="!rescueActive() && playerReaction() === 'shake'"
       [style.left.px]="screenLeft(playerX(), playerLevel())"
       [style.bottom]="screenLift(playerX(), playerLevel())"
       [style.--sprite]="playerSize() + 'cqh'"
@@ -782,6 +812,7 @@
   <!-- With a question open only the question is on screen: no counter, chips or speed. -->
   @if (interactive() && openIndex() === null) {
     <app-arcade-hud
+      [attr.inert]="art().key === 'LAVA' && rescueActive() ? '' : null"
       [disabled]="disabled()"
       [busy]="busy()"
       [submitted]="submitted()"
@@ -840,8 +871,11 @@
       [style.--sign-ribbon-ink]="art().sign.art?.ribbonInk"
       [style.--sign-ribbon-outline]="art().sign.art?.ribbonOutline"
       (detail)="seeDetail()"
-      (back)="leave.emit()"
+      (back)="!rescueActive() && leave.emit()"
     ></section>
+  }
+  @if (art().key === 'LAVA' && rescueActive()) {
+    <app-arcade-lava-curtain [active]="rescueActive()" (finished)="finishSpecialFinale()" />
   }
   @if (rainCoins() > 0) {
     <app-arcade-coin-rain [amount]="rainCoins()" />
