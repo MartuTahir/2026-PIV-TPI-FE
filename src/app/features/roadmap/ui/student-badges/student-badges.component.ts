@@ -17,6 +17,7 @@ import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
   AccentService,
+  AppearanceService,
   type GenericAchievementBadge,
   type InsigniaKind,
   GenericBadgeShowcase,
@@ -104,12 +105,15 @@ export class StudentBadgesComponent {
   private readonly regional = inject(RegionalFormatService);
   private readonly uiTheme = inject(UiThemeService);
   private readonly accent = inject(AccentService);
+  /** The sober style keeps its own palette, so it draws the images apart too. */
+  private readonly appearance = inject(AppearanceService);
   private readonly vision = inject(VisionService);
   private readonly roadmapTheme = inject(RoadmapThemeService);
 
   private insigniaThemeKey(): string {
     return [
       this.uiTheme.theme(),
+      this.appearance.appearance(),
       this.accent.active(),
       this.vision.mode(),
       this.roadmapTheme.environment(),

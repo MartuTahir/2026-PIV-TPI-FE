@@ -29,6 +29,7 @@ import {
 
 import {
   AccentService,
+  AppearanceService,
   type GenericAchievementBadge,
   GenericBadge,
   GenericButton,
@@ -300,6 +301,8 @@ export class BadgesCatalogPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly uiTheme = inject(UiThemeService);
   private readonly accent = inject(AccentService);
+  /** The sober style keeps its own palette, so it draws the images apart too. */
+  private readonly appearance = inject(AppearanceService);
   private readonly vision = inject(VisionService);
   private readonly roadmapTheme = inject(RoadmapThemeService);
   private readonly injector = inject(Injector);
@@ -1425,6 +1428,7 @@ export class BadgesCatalogPageComponent {
   protected insigniaImage(code: string, tier?: BadgeIconTier | null): string | undefined {
     const themeKey = [
       this.uiTheme.theme(),
+      this.appearance.appearance(),
       this.accent.active(),
       this.vision.mode(),
       this.roadmapTheme.environment(),

@@ -6,6 +6,7 @@ import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import {
   AccentService,
+  AppearanceService,
   GenericAvatar,
   GenericBadge,
   GenericBadgeShowcase,
@@ -118,12 +119,15 @@ export class RankingDetailComponent {
   private readonly regional = inject(RegionalFormatService);
   private readonly uiTheme = inject(UiThemeService);
   private readonly accent = inject(AccentService);
+  /** The sober style keeps its own palette, so it draws the images apart too. */
+  private readonly appearance = inject(AppearanceService);
   private readonly vision = inject(VisionService);
   private readonly roadmapTheme = inject(RoadmapThemeService);
 
   private insigniaThemeKey(): string {
     return [
       this.uiTheme.theme(),
+      this.appearance.appearance(),
       this.accent.active(),
       this.vision.mode(),
       this.roadmapTheme.environment(),
