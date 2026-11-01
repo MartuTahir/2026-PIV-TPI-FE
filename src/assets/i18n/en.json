@@ -7290,6 +7290,7 @@
         "today": "today",
         "averagePerOrder": "Average per order",
         "byType": "Units by item type",
+        "byTypeUnavailable": "We could not read the catalog, so the units cannot be split by type.",
         "unitsOf": "Units of {{ type }}",
         "preset": {
           "week": "Last 7 days",

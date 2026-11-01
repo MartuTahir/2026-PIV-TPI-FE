@@ -7290,6 +7290,7 @@
         "today": "hoje",
         "averagePerOrder": "Média por pedido",
         "byType": "Unidades por tipo de item",
+        "byTypeUnavailable": "Não foi possível ler o catálogo, então não dá para separar as unidades por tipo.",
         "unitsOf": "Unidades de {{ type }}",
         "preset": {
           "week": "Últimos 7 dias",
