@@ -16,6 +16,8 @@ export const MAX_AUCTION_AMOUNT = MAX_OFFER_COIN_PRICE;
 export const MAX_CHEST_PURCHASE_LIMIT = 999;
 /** Mirrors tpi-market: `ChestLimits.MAX_RARITY_WEIGHT`. */
 export const MAX_CHEST_RARITY_WEIGHT = 1000;
+/** Mirrors tpi-market: `ChestLimits.MAX_COIN_PRIZE`, the most coins one coins prize gives (DEC-035 H6). */
+export const MAX_CHEST_COIN_PRIZE = 999_999;
 
 /** One character of a whole number, for `appCodeField`. */
 export const DIGIT_CHAR = /[0-9]/;
