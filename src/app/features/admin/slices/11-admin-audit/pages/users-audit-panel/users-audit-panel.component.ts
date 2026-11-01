@@ -36,7 +36,11 @@ import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CsvColumn, ExportService } from '../../../../../../core/services/export.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
-import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
+import {
+  AUDIT_PAGE_SIZE_OPTIONS,
+  AuditExportFormat,
+  MAX_EXPORT_ROWS,
+} from '../../data-access/admin-audit.models';
 import { MISSING_VALUE } from '../../data-access/audit-entry.view';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -140,7 +144,9 @@ export class UsersAuditPanelComponent {
   private readonly exportTruncated = signal(false);
   private readonly exportError = signal<unknown>(null);
 
-  readonly pageSize = USERS_AUDIT_PAGE_SIZE;
+  /** Rows per page the ADMIN picked; users-service pages by number, so changing it starts over. */
+  readonly pageSize = signal(USERS_AUDIT_PAGE_SIZE);
+  readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
   /** Modules chosen; none means every module. */
   readonly kinds = signal<string[]>([]);
   readonly period = signal(DEFAULT_PERIOD);
@@ -213,6 +219,7 @@ export class UsersAuditPanelComponent {
       from,
       to,
       page: this.page(),
+      pageSize: this.pageSize(),
       actor: this.actorId(),
       account: this.accountId(),
     };
@@ -287,7 +294,7 @@ export class UsersAuditPanelComponent {
     if (count === 0) {
       return '';
     }
-    const first = this.page() * this.pageSize + 1;
+    const first = this.page() * this.pageSize() + 1;
     this.i18n.lang();
     if (this.total() === 1) {
       return this.i18n.t('admin.backoffice.audit.table.rangeSingle');
@@ -435,6 +442,16 @@ export class UsersAuditPanelComponent {
     this.page.set(Math.max(0, index));
   }
 
+  /** Changes the rows per page and goes back to the first page: the old page number has no meaning. */
+  setPageSize(size: number): void {
+    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+      return;
+    }
+    this.openRowId.set(null);
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
   showDetail(rowId: string): void {
     this.openRowId.set(rowId);
   }
@@ -511,13 +528,18 @@ export class UsersAuditPanelComponent {
     picker: () => GenericCombobox | undefined,
   ): ResourceRef<AuditPerson[] | undefined> {
     return rxResource({
+      // Without enough text it asks for the first people of the directory (''), so the list is
+      // never empty: the ADMIN picks a name instead of having to guess one to type.
       params: () => {
         const text = picker()?.query().trim() ?? '';
-        return text.length >= PEOPLE_SEARCH_MIN_CHARS ? text : undefined;
+        return text.length >= PEOPLE_SEARCH_MIN_CHARS ? text : '';
       },
-      // A newer text cancels the wait, so only the last one is asked for.
+      // A newer text cancels the wait, so only the last one is asked for; the starting list does
+      // not wait.
       stream: ({ params }) =>
-        timer(PEOPLE_SEARCH_DEBOUNCE_MS).pipe(switchMap(() => this.service.searchPeople(params))),
+        (params === '' ? of(0) : timer(PEOPLE_SEARCH_DEBOUNCE_MS)).pipe(
+          switchMap(() => this.service.searchPeople(params)),
+        ),
     });
   }
 

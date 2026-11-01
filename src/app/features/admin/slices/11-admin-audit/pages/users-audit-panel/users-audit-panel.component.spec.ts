@@ -55,6 +55,7 @@ describe('UsersAuditPanelComponent', () => {
     body: Record<string, unknown> = { items: [ROLE_CHANGE_WIRE], total: 1 },
   ): Promise<URLSearchParams> {
     TestBed.tick();
+    answerDirectory();
     // The list, not the previous state of an open detail (which asks for a single entry)
     const request = http.expectOne(
       candidate => candidate.url === API.usersAdminAudit && candidate.params.get('size') !== '1',
@@ -63,6 +64,17 @@ describe('UsersAuditPanelComponent', () => {
     await TestBed.inject(ApplicationRef).whenStable();
     fixture.detectChanges();
     return new URLSearchParams(request.request.params.toString());
+  }
+
+  /**
+   * The two people pickers list the first accounts of the directory as soon as the tab opens, so
+   * the ADMIN never faces an empty list. Their requests are answered here, empty, unless a test
+   * looks at them itself.
+   */
+  function answerDirectory(): void {
+    http
+      .match(candidate => candidate.url === API.users && !candidate.params.has('q'))
+      .forEach(request => request.flush({ items: [] }));
   }
 
   let exportService: {
@@ -99,7 +111,58 @@ describe('UsersAuditPanelComponent', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    answerDirectory();
     http.verify();
+  });
+
+  it('pickers_beforeAnythingIsTyped_listTheFirstAccountsOfTheDirectory', async () => {
+    // GIVEN / WHEN: the tab opens
+    TestBed.tick();
+    const requests = http.match(
+      candidate => candidate.url === API.users && !candidate.params.has('q'),
+    );
+    requests.forEach(request =>
+      request.flush({
+        items: [{ id: ADMIN, first_names: 'Ana', last_names: 'Pérez', email: 'ana@utn.edu.ar' }],
+      }),
+    );
+    // The history is answered too: a request on its way keeps the app from settling.
+    http.expectOne(candidate => candidate.url === API.usersAdminAudit).flush({ items: [] });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    // THEN: each picker asks once, with no text, and already offers the account to choose
+    expect(requests).toHaveLength(2);
+    expect(fixture.componentInstance.actorOptions()).toContainEqual(
+      expect.objectContaining({ value: ADMIN, label: 'Ana Pérez' }),
+    );
+    expect(fixture.componentInstance.accountOptions()).toContainEqual(
+      expect.objectContaining({ value: ADMIN, label: 'Ana Pérez' }),
+    );
+  });
+
+  it('pageSize_changed_asksThatManyRowsFromTheFirstPage', async () => {
+    // GIVEN: on the second page
+    await answer({ items: [ROLE_CHANGE_WIRE], total: 40 });
+    fixture.componentInstance.goToPage(1);
+    await answer({ items: [ROLE_CHANGE_WIRE], total: 40 });
+
+    // WHEN
+    fixture.componentInstance.setPageSize(25);
+    const params = await answer({ items: [ROLE_CHANGE_WIRE], total: 40 });
+
+    // THEN
+    expect(params.get('size')).toBe('25');
+    expect(params.get('page')).toBe('0');
+  });
+
+  it('pager_fewEntries_stillShowsTheRowsPerPageSelect', async () => {
+    // GIVEN / WHEN: one entry, fewer than one page
+    await answer();
+
+    // THEN
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-pagination'),
+    ).not.toBeNull();
   });
 
   it('firstLoad_asksTheFirstPageOfTheLast7DaysOfEveryKind', async () => {
@@ -359,6 +422,7 @@ describe('UsersAuditPanelComponent', () => {
     // WHEN
     fixture.componentInstance.exportHistory('csv');
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.params.get('size') === '100')
       .flush({ items: [ROLE_CHANGE_WIRE], total: 1 });
@@ -400,6 +464,7 @@ describe('UsersAuditPanelComponent', () => {
     // WHEN the history is exported as JSON; users-service sends traces and internal ids too
     fixture.componentInstance.exportHistory('json');
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.params.get('size') === '100')
       .flush({
@@ -463,6 +528,7 @@ describe('UsersAuditPanelComponent', () => {
     // WHEN the history is exported as JSON and an older page has another actor
     fixture.componentInstance.exportHistory('json');
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.params.get('size') === '100')
       .flush({ items: [{ ...ROLE_CHANGE_WIRE, actor_user: OTHER_ADMIN }], total: 1 });
@@ -493,6 +559,7 @@ describe('UsersAuditPanelComponent', () => {
     fixture.detectChanges();
     vi.advanceTimersByTime(AUDIT_REFRESH_MS);
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.url === API.usersAdminAudit)
       .flush({ items: [ROLE_CHANGE_WIRE], total: 1 });
@@ -501,6 +568,7 @@ describe('UsersAuditPanelComponent', () => {
   it('listFails_wordsTheErrorForTheUsersServiceAndNotTheBackoffice', async () => {
     // GIVEN / WHEN the users history cannot be read
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.url === API.usersAdminAudit)
       .flush('unavailable', { status: 503, statusText: 'Service Unavailable' });
@@ -518,6 +586,7 @@ describe('UsersAuditPanelComponent', () => {
   /** Answers the open request for the users history with a failure and renders it. */
   async function fail(status: number): Promise<void> {
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(
         candidate => candidate.url === API.usersAdminAudit && candidate.params.get('size') !== '1',
@@ -608,6 +677,7 @@ describe('UsersAuditPanelComponent', () => {
     // WHEN the export is refused
     fixture.componentInstance.exportHistory('json');
     TestBed.tick();
+    answerDirectory();
     http
       .expectOne(candidate => candidate.params.get('size') === '100')
       .flush('forbidden', { status: 403, statusText: 'Forbidden' });

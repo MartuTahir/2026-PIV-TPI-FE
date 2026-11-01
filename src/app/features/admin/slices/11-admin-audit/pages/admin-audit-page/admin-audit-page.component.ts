@@ -42,6 +42,7 @@ import {
   AuditExport,
   AuditExportFormat,
   AUDIT_PAGE_SIZE,
+  AUDIT_PAGE_SIZE_OPTIONS,
   AuditFilters,
   AuditPage,
   AuditQuery,
@@ -220,15 +221,33 @@ export class AdminAuditPageComponent {
    */
   readonly appliedFilters = signal<AuditFilters | null>(null);
   readonly offset = linkedSignal({ source: this.scope, computation: () => 0 });
-  readonly pageSize = AUDIT_PAGE_SIZE;
+  /** Rows per page the ADMIN picked; the backend pages by offset, so changing it starts over. */
+  readonly pageSize = signal(AUDIT_PAGE_SIZE);
+  readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
 
   /** What the page asks for; nothing in a platform session or before the filters are known. */
   private readonly query = computed<AuditQuery | undefined>(() => {
     // Another session asks again even with the same filters: the history is of its organization.
     this.scope();
     const filters = this.appliedFilters();
-    return filters && !this.platformScope() ? { filters, offset: this.offset() } : undefined;
+    return filters && !this.platformScope()
+      ? { filters, offset: this.offset(), pageSize: this.pageSize(), sort: this.sort() }
+      : undefined;
   });
+
+  /**
+   * Order the ADMIN picked on a header, as the backend names it (`entity_key,asc`); `undefined`
+   * is the newest first the backend answers by itself. It starts over with the session.
+   */
+  readonly sort = linkedSignal<number, string | undefined>({
+    source: this.scope,
+    computation: () => undefined,
+  });
+
+  /** The PDF is a Backoffice report that does not take the free text, so it is offered without it. */
+  readonly exportFormats = computed<AuditExportFormat[]>(() =>
+    (this.appliedFilters()?.q ?? '') === '' ? ['json', 'csv', 'pdf'] : ['json', 'csv'],
+  );
 
   readonly auditResource = this.service.auditResource(() => this.query());
 
@@ -369,7 +388,7 @@ export class AdminAuditPageComponent {
   }
 
   /** Zero-based page of the library paginator, derived from the offset on screen. */
-  readonly pageIndex = computed(() => Math.floor(this.offset() / AUDIT_PAGE_SIZE));
+  readonly pageIndex = computed(() => Math.floor(this.offset() / this.pageSize()));
 
   /**
    * Records the paginator counts. Without a backend total it knows only what was read so far,
@@ -381,7 +400,7 @@ export class AdminAuditPageComponent {
       return total;
     }
     const seen = this.offset() + this.entries().length;
-    return this.nextOffset() === null ? seen : seen + AUDIT_PAGE_SIZE;
+    return this.nextOffset() === null ? seen : seen + this.pageSize();
   });
 
   readonly rangeLabel = computed(() => {
@@ -447,7 +466,27 @@ export class AdminAuditPageComponent {
    */
   goToPage(index: number): void {
     this.closeChange();
-    this.offset.set(Math.max(0, index) * AUDIT_PAGE_SIZE);
+    this.offset.set(Math.max(0, index) * this.pageSize());
+  }
+
+  /** Orders the whole history on the server by a column and goes back to the first page. */
+  setSort(sort: string): void {
+    if (sort === this.sort()) {
+      return;
+    }
+    this.closeChange();
+    this.sort.set(sort);
+    this.offset.set(0);
+  }
+
+  /** Changes the rows per page and goes back to the first page: the old offset has no meaning. */
+  setPageSize(size: number): void {
+    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+      return;
+    }
+    this.closeChange();
+    this.pageSize.set(size);
+    this.offset.set(0);
   }
 
   /** Asks for the page on screen again, unless the filters are not known or it is on its way. */

@@ -132,7 +132,7 @@ export class AdminAuditService {
 export function buildAuditRequest(query: AuditQuery): HttpResourceRequest {
   return {
     url: AUDIT_URL,
-    params: buildAuditParams(query, AUDIT_PAGE_SIZE),
+    params: buildAuditParams(query, query.pageSize ?? AUDIT_PAGE_SIZE),
     context: auditContext(),
   };
 }
@@ -152,11 +152,13 @@ function auditContext(): HttpContext {
  * @param limit page size, between 1 and 100
  */
 export function buildAuditParams(
-  { filters, offset }: AuditQuery,
+  { filters, offset, sort }: AuditQuery,
   limit: number,
 ): Record<string, string | number> {
   const params: Record<string, string | number> = { limit, offset };
   addText(params, 'resource', filters.resource);
+  addText(params, 'q', filters.q ?? '');
+  addText(params, 'sort', sort ?? '');
   addText(params, 'actorId', filters.actorId);
   addText(params, 'eventType', filters.eventType);
   addInstant(params, 'from', toIsoInstant(filters.from));
