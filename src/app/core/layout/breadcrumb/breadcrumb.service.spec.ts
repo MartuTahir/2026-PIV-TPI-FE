@@ -376,6 +376,27 @@ describe('BreadcrumbService', () => {
       await vi.waitFor(() => expect(router.url).toBe('/courses/7/general'));
     });
 
+    it('replaces the route crumb above the page with multiple crumbs when an array is provided', async () => {
+      const { service, router } = grouped();
+      await router.navigateByUrl('/area/detalle');
+      TestBed.runInInjectionContext(() =>
+        service.bindParentCrumb(() => [
+          { label: 'Cursos', path: '/courses' },
+          { label: 'Programación IV', path: '/courses/7/general' },
+        ]),
+      );
+
+      expect(service.items().map(item => item.label)).toEqual([
+        'Cursos',
+        'Programación IV',
+        'Detalle',
+      ]);
+      expect(service.parent()).toEqual({ label: 'Programación IV', path: '/courses/7/general' });
+
+      service.go(service.items()[1]);
+      await vi.waitFor(() => expect(router.url).toBe('/courses/7/general'));
+    });
+
     it('keeps the route crumb while the page does not know its parent yet', async () => {
       const { service, router } = grouped();
       await router.navigateByUrl('/area/detalle');
@@ -449,6 +470,31 @@ describe('BreadcrumbService', () => {
 
     service.go(service.items()[0]);
     await vi.waitFor(() => expect(router.url).toBe('/area/lista'));
+  });
+
+  it('leaves a grouping route out of the trail when it is marked breadcrumbHidden', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'area',
+            children: [
+              {
+                path: '',
+                title: 'Grupo',
+                data: { breadcrumbHidden: true },
+                children: [{ path: 'detalle', component: PageStub, title: 'Detalle' }],
+              },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/area/detalle');
+
+    expect(service.items().map(item => item.label)).toEqual(['Detalle']);
   });
 
   it('builds the breadcrumbPath of a grouping route from the route when it is a function', async () => {

@@ -20,6 +20,10 @@ import { EVIDENCE_TELEMETRY_CONFIG } from '../../data-access/evidence-telemetry-
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
 import { CohortGradesService } from '../../../../../courses/data-access/cohort-grades.service';
 import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
+import {
   CourseGradeBreakdown,
   CourseGradeAttempt,
   GradeBreakdownContext,
@@ -675,10 +679,48 @@ describe('EvidencePanelPageComponent', () => {
     expect(component.markFact()).toBeNull();
   });
 
+  it('gives the observation back when the same fact is marked again, and drops it once saved', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(ReviewMarksService), 'create').mockReturnValue(of({} as ReviewMark));
+    const fact = { eventId: 'evt-1', type: 'FILE_CHANGED' } as TimelineItem;
+    const other = { eventId: 'evt-2', type: 'FILE_CHANGED' } as TimelineItem;
+
+    component.onMarkRequested(fact);
+    component.closeQuickMark('Pegó la respuesta del tutor sin adaptarla.');
+    component.onMarkRequested(other);
+    expect(component.markDraft()).toBe('');
+    component.closeQuickMark('');
+    component.onMarkRequested(fact);
+    expect(component.markDraft()).toBe('Pegó la respuesta del tutor sin adaptarla.');
+
+    component.saveQuickMark('Pegó la respuesta del tutor sin adaptarla.');
+    component.onMarkRequested(fact);
+    expect(component.markDraft()).toBe('');
+  });
+
   it('counts the marks on the "Mis marcas" tab', () => {
     serviceStub.summaryValue = summary;
     fixture.detectChanges();
     fixture.componentInstance.markCount.set(2);
     expect(fixture.componentInstance.tabs().find(tab => tab.id === 'marks')?.count).toBe(2);
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds breadcrumbs when standalone with cohortId', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      const fixture = TestBed.createComponent(EvidencePanelPageComponent);
+      fixture.componentRef.setInput('intentoId', 'intento-1');
+      fixture.componentRef.setInput('embedded', false);
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.detectChanges();
+
+      expect(bound).toBeDefined();
+    });
   });
 });

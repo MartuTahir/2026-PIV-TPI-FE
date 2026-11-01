@@ -18,8 +18,10 @@
     />
     <div class="field-with-hint">
       <generic-input
+        #telegramThreadField
         [label]="'notifications.externalGroups.telegramThreadId' | t"
         [placeholder]="'notifications.externalGroups.telegramThreadIdPlaceholder' | t"
+        [error]="telegramThreadIdError() ? (telegramThreadIdError() | t) : ''"
         [value]="telegramThreadId()"
         (valueChange)="telegramThreadId.set($event)"
         [disabled]="disabled() || saving()"
@@ -64,7 +66,11 @@
       } @else {
         <span>{{ 'notifications.personalPreferences.telegram.botMissing' | t }}</span>
       }
-      <span>{{ 'notifications.externalGroups.expiresAt' | t: { date: result.expires_at } }}</span>
+      <span>
+        {{
+          'notifications.externalGroups.expiresAt' | t: { date: (result.expires_at | appDateTime) }
+        }}
+      </span>
     </p>
   }
 </form>

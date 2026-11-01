@@ -144,6 +144,21 @@ describe('practical challenge authorization', () => {
     expect(runGuard(guards[0])).toBeInstanceOf(UrlTree);
   });
 
+  it('restricts the grade recalculation page to the professors and loads it lazily', () => {
+    const recalculationRoute = PRACTICAL_CHALLENGES_ROUTES.find(
+      route => route.path === 'recalculation/:challengeId',
+    );
+    const guards = recalculationRoute?.canMatch ?? [];
+    expect(guards).toHaveLength(1);
+    expect(recalculationRoute?.loadComponent).toBeDefined();
+
+    role.set('PROFESSOR');
+    expect(runGuard(guards[0])).toBe(true);
+
+    role.set('STUDENT');
+    expect(runGuard(guards[0])).toBeInstanceOf(UrlTree);
+  });
+
   it('asks the setup page before leaving it with unsaved work', () => {
     const setupRoute = PRACTICAL_CHALLENGES_ROUTES.find(
       route => route.path === 'setup/:challengeId',

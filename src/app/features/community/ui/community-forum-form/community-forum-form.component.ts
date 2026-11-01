@@ -183,6 +183,19 @@ export class CommunityForumFormComponent {
     computation: () => false,
   });
 
+  /**
+   * Whether the draft differs from the forum being edited (or from the empty form), so the host can
+   * ask before closing and losing it.
+   */
+  readonly dirty = computed(() => {
+    const forum = this.forum();
+    return (
+      this.title() !== (forum?.title ?? '') ||
+      this.description() !== (forum?.description ?? '') ||
+      this.orderText() !== String(forum?.displayOrder ?? 0)
+    );
+  });
+
   /** Server errors still on screen: a new `fieldErrors` replaces them, editing a field drops its own. */
   private readonly activeServerErrors = linkedSignal(() => this.fieldErrors());
 

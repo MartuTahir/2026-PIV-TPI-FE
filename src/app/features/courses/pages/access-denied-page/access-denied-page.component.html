@@ -1,0 +1,15 @@
+<section class="access-denied">
+  <span class="icon" aria-hidden="true">
+    <generic-icon name="lock" [size]="48" />
+  </span>
+
+  <h1 tabindex="-1" #heading>{{ 'courses.accessDenied.title' | t }}</h1>
+
+  <p>{{ 'courses.accessDenied.body' | t }}</p>
+
+  <div class="actions">
+    <generic-button variant="primary" size="md" (click)="goToCourses()">
+      {{ 'courses.accessDenied.back' | t }}
+    </generic-button>
+  </div>
+</section>

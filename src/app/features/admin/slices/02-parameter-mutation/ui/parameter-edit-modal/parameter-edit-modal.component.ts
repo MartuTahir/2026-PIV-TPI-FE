@@ -18,6 +18,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericDrawer,
+  GenericInput,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -46,9 +47,12 @@ import { PARAMETER_MUTATION_HELP_TOPICS } from '../../help-topics';
  * Longest reason the panel accepts.
  */
 const REASON_MAX_LENGTH = 500;
+const NAME_MAX_LENGTH = 100;
 
-/** Values of the form: only the reason is typed; the value lives in `ParameterValueDraft`. */
+/** Values of the form: name, description and reason. */
 interface ParameterEditFormModel {
+  name: string;
+  description: string;
   reason: string;
 }
 
@@ -60,8 +64,8 @@ type PendingDialog =
 /**
  * Edit form for a single global parameter (HU01 CA1/CA2/CA4, Slice 2).
  *
- * Shows the parameter key, name and description (all read-only), affected consumer
- * microservices, visual editor for value and reason textarea.
+ * Shows the parameter key (read-only), affected consumer microservices,
+ * name, description, visual editor for value and reason textarea.
  */
 @Component({
   selector: 'app-parameter-edit-modal',
@@ -72,6 +76,7 @@ type PendingDialog =
     GenericButton,
     GenericCallout,
     GenericDrawer,
+    GenericInput,
     GenericTextarea,
     HelpHintComponent,
     OverlayFocusDirective,
@@ -90,8 +95,7 @@ type PendingDialog =
       [subtitle]="parameter().key"
       [closeLabel]="'admin.backoffice.parameters.edit.close' | t"
       [dismissable]="!submitting()"
-      [confirmClose]="true"
-      (closeRequested)="onDismiss()"
+      (closed)="onDismiss()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         <!-- While a question is open, the fields are inert: the admin answers it first. -->
@@ -139,31 +143,22 @@ type PendingDialog =
             </div>
           </div>
 
-          <!--
-            Name and description are read-only: the backend persists only the value and the reason
-            today (tpi-backoffice GlobalParameterServiceImpl.update). Make them editable again, and
-            send them in the PUT, once it stores them.
-          -->
+          <!-- Parameter Name and Description fields -->
           <div class="metadata-fields">
-            @if (parameter().name) {
-              <div class="metadata-field">
-                <span class="section-label">
-                  {{ 'admin.backoffice.parameters.edit.nameLabel' | t }}
-                </span>
-                <span class="metadata-text">{{ parameter().name }}</span>
-              </div>
-            }
-            @if (parameter().description) {
-              <div class="metadata-field">
-                <span class="section-label">
-                  {{ 'admin.backoffice.parameters.edit.descriptionLabel' | t }}
-                </span>
-                <span class="metadata-text">{{ parameter().description }}</span>
-              </div>
-            }
-            <p class="metadata-hint">
-              {{ 'admin.backoffice.parameters.edit.metadataReadOnlyHint' | t }}
-            </p>
+            <generic-input
+              [label]="'admin.backoffice.parameters.edit.nameLabel' | t"
+              [placeholder]="'admin.backoffice.parameters.edit.namePlaceholder' | t"
+              [maxlength]="100"
+              [error]="nameError()"
+              [formField]="editForm.name"
+            />
+
+            <generic-textarea
+              [label]="'admin.backoffice.parameters.edit.descriptionLabel' | t"
+              [placeholder]="'admin.backoffice.parameters.edit.descriptionPlaceholder' | t"
+              [rows]="2"
+              [formField]="editForm.description"
+            />
           </div>
 
           <!-- Current parameter value presentation -->
@@ -262,12 +257,13 @@ export class ParameterEditModalComponent {
   /** Error message from the last failed submit attempt, if any. */
   readonly requestError = input('');
 
-  /** Emits the new value and the reason once validated. */
+  /** Emits the new value, reason, and updated metadata once validated. */
   readonly confirmed = output<UpdateParameterPayload>();
   /** Emits when the admin cancels or dismisses the modal. */
   readonly cancelled = output<void>();
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly drawer = viewChild.required(GenericDrawer);
   private readonly valueEditor = viewChild(ParameterValueEditorComponent);
   private readonly injector = inject(Injector);
   private readonly i18n = inject(I18nPort);
@@ -275,16 +271,27 @@ export class ParameterEditModalComponent {
   /** Form model linked to the current parameter. */
   private readonly formModel = linkedSignal<ParameterToEdit, ParameterEditFormModel>({
     source: this.parameter,
-    computation: () => ({ reason: '' }),
+    computation: param => ({
+      name: param.name ?? '',
+      description: param.description ?? '',
+      reason: '',
+    }),
   });
 
-  /** Signal form for the reason. */
+  /** Signal form for name, description and reason. */
   readonly editForm = form(this.formModel, path => {
+    disabled(path.name, () => this.isLocked());
+    maxLength(path.name, NAME_MAX_LENGTH);
+
+    disabled(path.description, () => this.isLocked());
+
     disabled(path.reason, () => this.isLocked());
     maxLength(path.reason, REASON_MAX_LENGTH);
   });
 
   /** Field accessors. */
+  readonly nameValue = computed(() => this.formModel().name);
+  readonly descriptionValue = computed(() => this.formModel().description);
   readonly reason = computed(() => this.formModel().reason);
 
   /** Formatted affected consumer microservices list. */
@@ -323,6 +330,23 @@ export class ParameterEditModalComponent {
   /** Fields and buttons are locked while saving or while a question is open in the panel. */
   readonly isLocked = computed(() => this.submitting() || this.dialog() !== null);
 
+  readonly nameError = computed(() => {
+    this.i18n.lang();
+    if (!this.hasSubmitted()) return '';
+    // Name is required only if user explicitly cleared an existing name
+    if (this.parameter().name && !this.nameValue().trim()) {
+      return this.i18n.t('admin.backoffice.parameters.edit.nameRequired');
+    }
+    const kinds = this.editForm
+      .name()
+      .errors()
+      .map(err => err.kind);
+    if (kinds.includes('maxLength')) {
+      return this.i18n.t('admin.backoffice.parameters.edit.nameTooLong');
+    }
+    return '';
+  });
+
   readonly reasonError = computed(() => {
     this.i18n.lang();
     const kinds = this.editForm
@@ -338,15 +362,30 @@ export class ParameterEditModalComponent {
   /** Whether the reason is within allowed limits (optional, max length). */
   private readonly isReasonValid = computed(() => this.reason().length <= REASON_MAX_LENGTH);
 
-  /** Closing the panel now would lose a changed value or a reason already typed. */
-  private readonly hasUnsavedWork = computed(() =>
-    hasUnsavedChanges(this.parameter().value, this.valueDraft.finalValue(), this.reason()),
-  );
+  /** Whether the name is valid. If parameter originally had a name, it cannot be cleared to empty. */
+  private readonly isNameValid = computed(() => {
+    const val = this.nameValue().trim();
+    if (this.parameter().name && !val) return false;
+    return val.length <= NAME_MAX_LENGTH;
+  });
+
+  /** Closing the panel now would lose a changed value, metadata or a reason already typed. */
+  private readonly hasUnsavedWork = computed(() => {
+    const baseChanged = hasUnsavedChanges(
+      this.parameter().value,
+      this.valueDraft.finalValue(),
+      this.reason(),
+    );
+    const nameChanged = (this.parameter().name ?? '') !== this.nameValue();
+    const descChanged = (this.parameter().description ?? '') !== this.descriptionValue();
+    return baseChanged || nameChanged || descChanged;
+  });
 
   readonly canSubmit = computed(() => {
     if (this.isLocked()) return false;
     if (!this.hasUnsavedWork()) return false;
     if (!this.isReasonValid()) return false;
+    if (!this.isNameValid()) return false;
     return this.valueDraft.hasValidLevelCount();
   });
 
@@ -377,10 +416,14 @@ export class ParameterEditModalComponent {
 
   submit(event: SubmitEvent): void {
     event.preventDefault();
-    // Enter inside a field submits the form even with Save disabled: nothing changed, nothing to send.
-    if (this.isLocked() || !this.hasUnsavedWork()) return;
+    if (this.isLocked()) return;
     this.hasSubmitted.set(true);
-    if (this.valueDraft.valueError() || this.valueDraft.extrasError() || this.reasonError()) {
+    if (
+      this.nameError() ||
+      this.valueDraft.valueError() ||
+      this.valueDraft.extrasError() ||
+      this.reasonError()
+    ) {
       return;
     }
 
@@ -431,14 +474,8 @@ export class ParameterEditModalComponent {
     );
   }
 
-  /**
-   * Esc, the drawer's X and the backdrop. The drawer hands the decision over (`confirmClose`), so
-   * the panel decides as with the Cancel button: Esc answers the open question as "go back", and
-   * the panel only closes when no question is open and nothing would be lost. With the discard
-   * question open, X, backdrop and Esc all mean "keep editing" (the "Seguir editando" button);
-   * leaving with unsaved changes takes the explicit "Salir sin guardar" button.
-   */
   protected onDismiss(): void {
+    this.drawer().open.set(true);
     if (this.dialog()) {
       this.dismissDialog();
       return;
@@ -451,6 +488,16 @@ export class ParameterEditModalComponent {
       value: this.valueDraft.finalValue(),
       reason: this.reason().trim(),
     };
+    const nameTrimmed = this.nameValue().trim();
+    if (nameTrimmed) {
+      payload.name = nameTrimmed;
+    }
+    const descTrimmed = this.descriptionValue().trim();
+    if (descTrimmed) {
+      payload.description = descTrimmed;
+    } else if (this.parameter().description) {
+      payload.description = '';
+    }
     this.confirmed.emit(payload);
   }
 }

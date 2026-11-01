@@ -68,3 +68,58 @@ export function newlyEarned<T extends { badgeId: string }>(
 ): T[] {
   return seen ? earned.filter(b => !seen.has(b.badgeId)) : [];
 }
+
+/** Margin for a browser clock a little behind the server's when telling what was just earned. */
+export const CLOCK_SKEW_MS = 2 * 60 * 1000;
+
+/**
+ * The badges earned since a moment that the student was not told about yet. Unlike
+ * {@link newlyEarned} it needs no earlier reading to compare with: a badge awarded after the
+ * session began is new whether or not the browser has any history, and one awarded before is not.
+ * @param earned the badges the student has earned, with the instant each was awarded
+ * @param seen the ids already celebrated
+ * @param sinceMs epoch milliseconds the badge must have been awarded at or after
+ * @returns the new ones, in the order they came
+ */
+export function earnedSince<T extends { badgeId: string; grantedIn?: string }>(
+  earned: readonly T[],
+  seen: ReadonlySet<string>,
+  sinceMs: number,
+): T[] {
+  return earned.filter(badge => {
+    if (seen.has(badge.badgeId) || !badge.grantedIn) return false;
+    const at = Date.parse(badge.grantedIn);
+    return !Number.isNaN(at) && at >= sinceMs;
+  });
+}
+
+/** The badges of one course waiting to be celebrated, with the roadmap nodes that name them. */
+export interface PendingCelebration<B extends { badgeId: string }, N> {
+  courseId: string;
+  badges: B[];
+  nodes: N;
+}
+
+/**
+ * Adds badges to the celebrations waiting. Badges of a course stay together with their own
+ * course and nodes, so one course's badges are never taken to another course's page: a new
+ * course gets a celebration of its own, which comes after the ones already waiting.
+ * @param queue the celebrations waiting, the first being the one on screen
+ * @param courseId course the badges belong to
+ * @param badges the badges to add
+ * @param nodes the nodes of that course
+ * @returns the queue with the badges added
+ */
+export function enqueueCelebration<B extends { badgeId: string }, N>(
+  queue: readonly PendingCelebration<B, N>[],
+  courseId: string,
+  badges: readonly B[],
+  nodes: N,
+): PendingCelebration<B, N>[] {
+  const existing = queue.find(item => item.courseId === courseId);
+  if (!existing) return [...queue, { courseId, badges: [...badges], nodes }];
+  const added = badges.filter(b => !existing.badges.some(item => item.badgeId === b.badgeId));
+  return queue.map(item =>
+    item === existing ? { ...item, badges: [...item.badges, ...added], nodes } : item,
+  );
+}

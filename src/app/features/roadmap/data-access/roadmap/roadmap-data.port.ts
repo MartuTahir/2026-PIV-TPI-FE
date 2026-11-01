@@ -1,3 +1,7 @@
+import type {
+  RoadmapLayoutDocument,
+  VersionedRoadmapLayout,
+} from '../../domain/roadmap-layout.models';
 import { Observable } from 'rxjs';
 import {
   Activity,
@@ -11,6 +15,7 @@ import {
   NewActivity,
   NewSection,
   NodeDetail,
+  NodeEditLogEntry,
   NodeRules,
   RuleGroup,
   PrerequisiteMode,
@@ -62,6 +67,17 @@ export interface RoadmapReadOptions {
 }
 
 export abstract class RoadmapDataPort {
+  /** Loads the shared layout, or null when none exists. */
+  abstract loadLayout(roadmapId: string): Observable<VersionedRoadmapLayout | null>;
+  /** Atomically replaces the document using its current strong ETag. */
+  abstract saveLayout(
+    roadmapId: string,
+    document: RoadmapLayoutDocument,
+    etag: string,
+  ): Observable<VersionedRoadmapLayout>;
+  /** Restores the automatic layout if the ETag is current. */
+  abstract resetLayout(roadmapId: string, etag: string): Observable<void>;
+
   /** `groupId`: group the student chose, when the backend asks for one (HU-44, T-33.1). */
   abstract getRoadmap(
     courseCohortId: string,
@@ -108,6 +124,7 @@ export abstract class RoadmapDataPort {
     dto: NewActivity,
     /** 1-based position inside the unit; the backend shifts the following nodes. Absent appends. */
     sortOrder?: number,
+    rule?: RuleGroup,
   ): Observable<Activity>;
   abstract updateActivity(
     courseCohortId: string,
@@ -182,7 +199,7 @@ export abstract class RoadmapDataPort {
   abstract updateAiUsage(
     courseCohortId: string,
     nodeId: string,
-    usesAi: boolean,
+    usesAi: boolean | null,
   ): Observable<Activity>;
 
   /** Effects of the items the challenge allows; empty means none. */
@@ -247,6 +264,16 @@ export abstract class RoadmapDataPort {
    * backend deletes it logically; `requires` is removed through the rules, not here.
    */
   abstract removeRelation(courseCohortId: string, relationId: string): Observable<void>;
+
+  /**
+   * Replaces the relation types the student does not see — mirrors PUT
+   * /roadmaps/{roadmapId}/hidden-relation-types (HU-65 CA3). Hiding `REQUIRES` only changes the
+   * drawing, not the unlock.
+   */
+  abstract setHiddenRelationTypes(
+    courseCohortId: string,
+    types: readonly CatalogRelationType[],
+  ): Observable<void>;
 
   /**
    * Replaces the rules of a unit — mirrors PATCH /sections/{sectionId}/rules: saves the mode and
@@ -337,6 +364,8 @@ export abstract class RoadmapDataPort {
    * The student comes from the session, never from a parameter. A locked unit answers
    * `status: 'locked'` with no title nor material; a node of another course fails with 403.
    */
+  abstract getNodeEditLog(nodeId: string): Observable<NodeEditLogEntry[]>;
+
   abstract getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail>;
   /**
    * Real theory material of the course grouped by unit (T-46.2) — mirrors

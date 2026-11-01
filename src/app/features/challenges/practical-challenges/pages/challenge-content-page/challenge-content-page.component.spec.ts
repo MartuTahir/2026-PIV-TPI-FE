@@ -51,6 +51,7 @@ import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
 
@@ -233,6 +234,19 @@ describe('ChallengeContentPageComponent', () => {
         { provide: TeachingOptionsService, useValue: teachingStub },
         { provide: ChallengesService, useValue: engineStub },
         provideSpanishI18n(),
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: vi.fn((id: string) =>
+              of({
+                id,
+                name: 'Programming',
+                courseBaseName: 'Programming',
+                code: '101',
+              }),
+            ),
+          },
+        },
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -982,11 +996,8 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveContent();
     fixture.detectChanges();
 
-    // The save failure goes to the toast at the bottom right, like the other errors.
-    expect(toastError).toHaveBeenCalledWith(
-      'No se pudo guardar el contenido',
-      fixture.componentInstance.statementError(),
-    );
+    // The field error is the one message: no toast repeats it.
+    expect(toastError).not.toHaveBeenCalled();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.save-area generic-callout'),
     ).toBeNull();
@@ -997,9 +1008,7 @@ describe('ChallengeContentPageComponent', () => {
     const field = (fixture.nativeElement as HTMLElement).querySelector('generic-textarea textarea');
     expect(field?.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(field);
-    expect(fixture.componentInstance.contentError()).toBe(
-      fixture.componentInstance.statementError(),
-    );
+    expect(fixture.componentInstance.contentError()).toBeUndefined();
     expect(nativeText()).toContain('Escribí la consigna antes de guardar');
 
     fixture.componentInstance.onStatementChange('Consigna nueva');
@@ -1012,6 +1021,7 @@ describe('ChallengeContentPageComponent', () => {
     );
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
 
     fixture.componentInstance.onStatementChange('Nueva consigna');
     fixture.componentInstance.saveContent();
@@ -1019,6 +1029,8 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
     expect(fixture.componentInstance.savingContent()).toBe(false);
     expect(fixture.componentInstance.contentError()).toContain('guardar la consigna');
+    // Outside the SQL wizard the page's own toast is the one message (the request is quiet).
+    expect(toastError).toHaveBeenCalledTimes(1);
   });
 
   it('shows a small missing hint near the save button instead of a prominent banner', () => {
@@ -2126,7 +2138,7 @@ describe('ChallengeContentPageComponent', () => {
     params.next(convertToParamMap({}));
     fixture.detectChanges();
 
-    expect(back?.getAttribute('href')).toBe('/challenges');
+    expect(back?.getAttribute('href')).toBe('/courses');
     expect(fixture.componentInstance.backLabelKey()).toBe('contentPage.back');
   });
 
@@ -2189,7 +2201,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.contentError()).toBeTruthy();
   });
 
-  it('keeps the challenge catalog as the return destination when standalone', () => {
+  it('returns to the courses when standalone', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
     fixture.componentInstance.onFileContent(
@@ -2198,11 +2210,30 @@ describe('ChallengeContentPageComponent', () => {
     );
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
 
     fixture.componentInstance.saveAndReturnToCatalog();
 
     expect(navigateByUrl).not.toHaveBeenCalledWith(RETURN_URL);
-    expect(navigate).toHaveBeenCalledWith(['/challenges']);
+    expect(navigate).toHaveBeenCalledWith(['/courses']);
+    // The page is left at once: the toast is the visible confirmation of the save.
+    expect(success).toHaveBeenCalledWith('Contenido guardado.');
+  });
+
+  it('asks a name only for a test file, whose path is not fixed', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+    const form = fixture.componentInstance.addForm;
+
+    form.controls.kind.setValue('readme');
+    fixture.componentInstance.onKindChange();
+    expect(form.valid).toBe(true);
+
+    form.controls.kind.setValue('test-public');
+    fixture.componentInstance.onKindChange();
+    expect(form.valid).toBe(false);
+    form.controls.name.setValue('SumaTest');
+    expect(form.valid).toBe(true);
   });
   it.each([false, true])(
     'rejects invalid inline content before any HTTP write (duplicate blanks: %s)',
@@ -2229,11 +2260,15 @@ describe('ChallengeContentPageComponent', () => {
               ],
             }),
       });
+      const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
       page.saveContent();
+      fixture.detectChanges();
       expect(serviceStub.updateStatement).not.toHaveBeenCalled();
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
       expect(page.savingContent()).toBe(false);
-      expect(page.contentError()).toContain(duplicate ? 'identificador' : 'comparten líneas');
+      // The key editor lists the problem under it; no toast repeats it.
+      expect(nativeText()).toContain(duplicate ? 'identificador' : 'comparten líneas');
+      expect(toastError).not.toHaveBeenCalled();
     },
   );
 
@@ -2545,6 +2580,7 @@ describe('ChallengeContentPageComponent', () => {
     });
 
     it('rejects an incomplete SQL setup before any HTTP mutation', () => {
+      const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
       seedSql([]);
       const page = fixture.componentInstance;
       page.onStatementChange('');
@@ -2553,6 +2589,28 @@ describe('ChallengeContentPageComponent', () => {
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
       expect(page.contentError()).toBeTruthy();
       expect(page.savingContent()).toBe(false);
+      // The wizard's danger callout says it; no toast repeats it.
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed SQL save only in the wizard callout', () => {
+      const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+      serviceStub.syncTemplate.mockReturnValue(
+        throwError(() => new ChallengeAuthoringWriteError(503, 'unavailable')),
+      );
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        reference: 'SELECT id FROM a',
+      });
+      page.saveSqlSetup();
+      fixture.detectChanges();
+
+      expect(page.contentError()).toBeTruthy();
+      expect(nativeText()).toContain(page.contentError() ?? '');
+      expect(toastError).not.toHaveBeenCalled();
     });
 
     it('does not silently replace a cleared exercise name', () => {
@@ -2824,6 +2882,32 @@ describe('ChallengeContentPageComponent', () => {
       vi.advanceTimersByTime(100);
       fixture.detectChanges();
       expect(previewElement()?.querySelector('h2')?.textContent).toBe('Dos');
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course hierarchy when opened from course context', () => {
+      setChallenge();
+      useContext();
+      fixture.detectChanges();
+
+      const crumbs = fixture.componentInstance.parentCrumb();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programming', path: RETURN_URL },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
+    });
+
+    it('returns null when standalone without course context', () => {
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.componentRef.setInput('courseId', undefined);
+      fixture.componentRef.setInput('cohortId', undefined);
+      params.next(convertToParamMap({}));
+      fixture.detectChanges();
+
+      const crumbs = fixture.componentInstance.parentCrumb();
+      expect(crumbs).toBeNull();
     });
   });
 });

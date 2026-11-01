@@ -52,9 +52,9 @@ describe('newNodeFromEditor', () => {
     expect(dto.isMandatory).toBe(false);
   });
 
-  it('keeps a boss mandatory whatever the dialog says (the dialog does not offer it)', () => {
+  it('reads mandatory from the dialog for a boss too', () => {
     const dto = newNodeFromEditor(result({ nodeType: 'boss', isMandatory: false }));
-    expect(dto.isMandatory).toBe(true);
+    expect(dto.isMandatory).toBe(false);
   });
 
   it('reads the lives policy from the dialog for a challenge node (T-41.3)', () => {
@@ -103,9 +103,17 @@ describe('newNodeFromEditor', () => {
     );
   });
 
-  it('carries whether the new node uses the AI, off when the dialog does not say', () => {
+  it('carries whether the new node uses the AI, inheriting when the dialog does not say', () => {
     expect(newNodeFromEditor(result({ usesAi: true })).usesAi).toBe(true);
-    expect(newNodeFromEditor(result({})).usesAi).toBe(false);
+    expect(newNodeFromEditor(result({ usesAi: false })).usesAi).toBe(false);
+    // No override: the challenge and the cohort decide, which is not the same as «off».
+    expect(newNodeFromEditor(result({})).usesAi).toBeNull();
+  });
+
+  it('carries the AI assistants of the new node, and no override when absent', () => {
+    expect(newNodeFromEditor(result({ aiRoles: ['TUTOR'] })).aiRoles).toEqual(['TUTOR']);
+    expect(newNodeFromEditor(result({ aiRoles: [] })).aiRoles).toEqual([]);
+    expect('aiRoles' in newNodeFromEditor(result({}))).toBe(false);
   });
 });
 
@@ -128,7 +136,7 @@ describe('editedNodeFromEditor', () => {
   it('keeps the current value for a non-content node regardless of the dialog', () => {
     const current = activity({ type: 'boss', isMandatory: true });
     const dto = editedNodeFromEditor(result({ nodeType: 'boss', isMandatory: false }), current);
-    expect(dto.isMandatory).toBe(true);
+    expect(dto.isMandatory).toBe(false);
   });
 
   it('updates the lives policy from the dialog for a challenge node (T-41.3)', () => {

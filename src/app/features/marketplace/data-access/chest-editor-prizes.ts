@@ -1,0 +1,79 @@
+import { ItemKind } from '@2026-p4-fe/ui';
+
+import { auctionItemKind } from './auction-manage-view';
+import { ItemType } from './catalog-manage.models';
+import type { mapOffer } from './catalog-manage.service';
+import { ChestEditorPrize } from './chest-editor-form';
+import { ChestPrizeBlock, savedChestPrizeBlock } from './chest-prize-offers';
+import { ChestPrizeResponse, ChestRarity } from './chest.models';
+import { ItemIcon, itemIconOf } from './item-icon';
+
+/** A course offer as the manage catalog sends it (`CatalogManageService.catalogResource`). */
+export type ChestCatalogOffer = Parameters<typeof mapOffer>[0];
+
+/** What the editor knows of a course offer to name and draw a prize of it. */
+export interface ChestEditorOfferInfo {
+  readonly id: number;
+  readonly name: string;
+  readonly itemType: ItemType;
+  readonly icon: ItemIcon;
+  /** Why it cannot be picked; `null` when it can. */
+  readonly blockedReason: ChestPrizeBlock | null;
+}
+
+/** One prize of the editor as the lists draw it. */
+export interface ChestEditorPrizeItem {
+  /** Editor id of the prize. */
+  readonly id: number;
+  readonly sourceOfferId: number | null;
+  readonly name: string;
+  readonly kind: ItemKind;
+  readonly icon: ItemIcon;
+  readonly rarity: ChestRarity;
+  /** Why the prize cannot stay in the chest; `null` when it can. */
+  readonly blockedReason: ChestPrizeBlock | null;
+}
+
+/**
+ * The editor prizes, in their order, with the name and icon to show. A prize of the saved chest is
+ * shown, and judged, by its frozen copy: tpi-market keeps it while the offer is sent again
+ * (`ChestPrizeMerger`, DEC-032), so a paused, edited or deleted offer does not matter. Any other
+ * prize is shown by the offer as it is today.
+ * @param prizes the editor prizes
+ * @param savedPrizes prizes of the chest being edited; empty when creating
+ * @param offers the course offers
+ * @returns one item per prize
+ */
+export function chestEditorPrizeItems(
+  prizes: readonly ChestEditorPrize[],
+  savedPrizes: readonly ChestPrizeResponse[],
+  offers: readonly ChestEditorOfferInfo[],
+): ChestEditorPrizeItem[] {
+  const saved = new Map(savedPrizes.map(prize => [prize.sourceOfferId, prize]));
+  const current = new Map(offers.map(offer => [offer.id, offer]));
+  return prizes.map(prize => {
+    const offerId = prize.sourceOfferId;
+    const copy = offerId == null ? undefined : saved.get(offerId);
+    if (copy) {
+      return {
+        id: prize.id,
+        sourceOfferId: offerId,
+        name: copy.name,
+        kind: auctionItemKind(copy.itemType),
+        icon: itemIconOf(copy.itemType, copy, copy),
+        rarity: prize.rarity,
+        blockedReason: savedChestPrizeBlock(copy),
+      };
+    }
+    const offer = offerId == null ? undefined : current.get(offerId);
+    return {
+      id: prize.id,
+      sourceOfferId: offerId,
+      name: offer?.name ?? '',
+      kind: auctionItemKind(offer?.itemType),
+      icon: offer?.icon ?? itemIconOf(undefined, null),
+      rarity: prize.rarity,
+      blockedReason: offer?.blockedReason ?? null,
+    };
+  });
+}

@@ -74,6 +74,15 @@ import { EvidenceChallengeInfoComponent } from '../evidence-challenge-info/evide
 import { EvidenceAttemptInfoService } from '../../data-access/evidence-attempt-info.service';
 import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-link.component';
 import { CohortGradesService } from '../../../../../courses/data-access/cohort-grades.service';
+import { CoursesService } from '../../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../../courses/data-access/cohort-settings.models';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { rxResource } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
 import {
   EvidenceAttemptTab,
   EvidenceAttemptTabsComponent,
@@ -329,8 +338,9 @@ type SignalTarget = { readonly value: string; readonly action: string } & (
                 [context]="markContext()"
                 [saving]="markSaving()"
                 [failed]="markFailed()"
+                [draft]="markDraft()"
                 (saved)="saveQuickMark($event)"
-                (closed)="closeQuickMark()"
+                (closed)="closeQuickMark($event)"
               />
             </section>
             @if (!embedded()) {
@@ -741,6 +751,52 @@ export class EvidencePanelPageComponent {
   private readonly snapshot = inject(EvidenceTimelineSnapshot);
   private readonly i18n = inject(I18nPort);
   private readonly grades = inject(CohortGradesService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  readonly courseCohortId = computed(
+    () => this.cohortId() ?? this.studentIdentity()?.cohortId ?? null,
+  );
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const cohortId = this.courseCohortId();
+    if (cohortId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(cohortId)}/general`,
+        });
+      }
+      const studentId = this.studentId() ?? this.studentIdentity()?.studentId;
+      const challengeId = this.challengeId();
+      const studentName = this.studentName();
+      if (studentId && challengeId) {
+        const query = new URLSearchParams({ studentId, challengeId }).toString();
+        crumbs.push({
+          label: studentName ?? this.i18n.t('courses.routes.grades.title'),
+          path: `/courses/${encodeURIComponent(cohortId)}/grades?${query}`,
+        });
+      } else {
+        crumbs.push({
+          label: this.i18n.t('courses.routes.grades.title'),
+          path: `/courses/${encodeURIComponent(cohortId)}/grades`,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
   private readonly recordsTitle = viewChild<ElementRef<HTMLElement>>('recordsTitle');
   readonly chartSelection = signal<EvidenceDrilldown | null>(null);
   /** Stream/origin are not in timeline metadata; never infer their predicates locally. */
@@ -787,6 +843,16 @@ export class EvidencePanelPageComponent {
   readonly markFact = signal<TimelineItem | null>(null);
   readonly markSaving = signal(false);
   readonly markFailed = signal(false);
+  /**
+   * Observations written and left without saving, by fact: closing the dialog (Cancel, X or
+   * Escape) keeps the text, and marking the same fact again gives it back.
+   */
+  private readonly markDrafts = new Map<string, string>();
+  /** What was written before for the fact being marked. */
+  readonly markDraft = computed(() => {
+    const fact = this.markFact();
+    return fact ? (this.markDrafts.get(fact.eventId) ?? '') : '';
+  });
   /** How many marks the attempt has, shown on the "Mis marcas" tab. */
   readonly markCount = signal(0);
   /** What the dialog is about, as the inspector names it: the subject and its time. */
@@ -954,8 +1020,8 @@ export class EvidencePanelPageComponent {
       Date.parse(attempt.startedAt ?? attempt.submittedAt ?? '') || Number.MAX_SAFE_INTEGER;
     const ordered = [...challenge.attempts].sort(
       repeated
-        ? (a, b) => started(a) - started(b)
-        : (a, b) =>
+        ? (a, b): number => started(a) - started(b)
+        : (a, b): number =>
             (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
             (b.attemptNumber ?? Number.MAX_SAFE_INTEGER),
     );
@@ -1043,6 +1109,7 @@ export class EvidencePanelPageComponent {
   );
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => (this.embedded() ? null : this.parentCrumb()));
     afterRenderEffect(() => {
       if (!this.pendingRecordsFocus() || this.activeTab() !== 'summary') return;
       const title = this.recordsTitle()?.nativeElement;
@@ -1393,8 +1460,13 @@ export class EvidencePanelPageComponent {
     this.markFact.set(item);
   }
 
-  closeQuickMark(): void {
+  closeQuickMark(written = ''): void {
     if (this.markSaving()) return;
+    const fact = this.markFact();
+    if (fact) {
+      if (written.trim()) this.markDrafts.set(fact.eventId, written);
+      else this.markDrafts.delete(fact.eventId);
+    }
     this.markFact.set(null);
     this.markFailed.set(false);
   }
@@ -1425,6 +1497,7 @@ export class EvidencePanelPageComponent {
       .subscribe({
         next: () => {
           this.markSaving.set(false);
+          this.markDrafts.delete(fact.eventId);
           this.markFact.set(null);
           this.reviewMarks()?.reload();
           this.toast.success(
