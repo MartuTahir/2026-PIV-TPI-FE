@@ -343,7 +343,8 @@ describe('SubjectsPageComponent', () => {
 
     it('hides "Dar de baja" while the courses of the subject are not known yet', async () => {
       courseBases.listCourses.mockReturnValue(new Subject<CourseBaseCourse[]>());
-      await render();
+      await render(false);
+      fixture.detectChanges();
 
       expect(component.actionsOf(programming).map(a => a.label)).toEqual(['Editar']);
     });
@@ -679,10 +680,10 @@ describe('SubjectsPageComponent', () => {
       expect(component.courseName(archivedCourse)).toBe('Programación IV');
     });
 
-    it('colours the status of each course and leaves its dates out', async () => {
+    it('colours the status of each course and writes its dates', async () => {
       await render();
 
-      expect(container('piv')).not.toMatch(/\d{2}\/\d{2}\/\d{4}/);
+      expect(container('piv')).toContain('01/03/2026 – 31/07/2026');
       expect(component.courseTone(commission)).toBe('success');
       expect(component.courseTone(course({ status: 'DRAFT' }))).toBe('gold');
       expect(component.courseTone(archivedCourse)).toBe('neutral');
