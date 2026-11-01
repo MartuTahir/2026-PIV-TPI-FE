@@ -1,12 +1,5 @@
 <div class="scene" aria-hidden="true" [style]="look()">
-  <i class="ripple"></i>
-  <i class="ripple ripple-2"></i>
-  <i class="ripple ripple-3"></i>
   <div class="island">
-    <div class="side"></div>
-    <div class="rim"></div>
-    <div class="top"></div>
-    <div class="shade"></div>
     <div class="badge" [class.with-image]="!!imageUrl()" [style.--badge-shape]="shape()">
       @if (imageUrl()) {
         <img class="badge-image" [src]="imageUrl()" alt="" />

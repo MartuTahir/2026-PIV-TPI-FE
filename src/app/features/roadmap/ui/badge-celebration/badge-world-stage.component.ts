@@ -6,9 +6,9 @@ import { biomeMotion, biomeStyle } from '../../data-access/badges/badge-biome';
 import type { Biome } from '../../data-access/roadmap/biomes';
 
 /**
- * The stage a badge is celebrated on: a hexagon tile like the ones of the 3D world, in the water
- * or the sky of the biome of its unit, with the badge standing on it. Purely decorative: the
- * celebration says everything it shows in words.
+ * The stage a badge is celebrated on: the medal in rays of light, over a backdrop of the biome of
+ * its unit (stars, snow, dunes, mist, waves). Purely decorative: the celebration says everything
+ * it shows in words.
  */
 @Component({
   selector: 'app-badge-world-stage',
