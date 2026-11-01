@@ -324,7 +324,8 @@ export class ChallengeAuthoringService {
   /**
    * Runs the hidden tests against the original code of the selected bug-fixing challenge again,
    * whatever the state of the last run. Saving the template already requests one by itself; this
-   * is the way out of a run that failed or stayed pending.
+   * is the way out of a run that failed or stayed pending. Not toasted: the page explains the
+   * failure in its own words.
    * @returns the new run, still pending
    */
   retryStoredBugFixBaseline(): Observable<BugFixBaseline> {
@@ -342,7 +343,8 @@ export class ChallengeAuthoringService {
    * Runs the tests against the editor files without saving them. With `draft` (the default) the
    * files are the complete authoring snapshot (sources, visible tests, private tests and
    * `tests/grading.yml`) and nothing is read from the saved tests; with `saved` they are the
-   * sources only and the saved private tests run. It never changes the saved validation.
+   * sources only and the saved private tests run. It never changes the saved validation. Not
+   * toasted: the page explains the failure in its own words.
    * @param files the files of the snapshot
    * @param testSource where the executed tests come from
    * @returns the preview, still pending
@@ -450,8 +452,10 @@ export class ChallengeAuthoringService {
    * @param frontendKind optional frontend catalog value, sent as the current backend enum
    * @param composition the technologies the backend resolved for the challenge, with the version and
    *        execution function of that answer; the service resolves them again and refuses fields
-   *        that disagree with them
-   * @returns the challenge as the service knows it
+   *        that disagree with them. It also carries the web stack the professor chose for the
+   *        backend, sent as `stack_id` only when one was chosen.
+   * @returns the challenge as the service knows it. Not toasted: the setup page and the create
+   *          page explain a failure in their own words.
    */
   ensureFromMotor(
     challengeId: string,
@@ -463,30 +467,36 @@ export class ChallengeAuthoringService {
     composition?: ChallengeComposition,
   ): Observable<PracticalChallengeResponse> {
     const selectedFrontend = frontendKind?.toUpperCase();
-    return this.writeJson<PracticalChallengeResponse>('POST', challengeListEndpoint(), {
-      challengeId,
-      courseId,
-      type,
-      ...(courseCohortId ? { courseCohortId } : {}),
-      ...(language ? { language } : {}),
-      ...(selectedFrontend && selectedFrontend !== 'NONE'
-        ? { frontendKind: selectedFrontend }
-        : {}),
-      ...(composition
-        ? {
-            technologies: composition.technologies,
-            ...(composition.compositionVersion != null
-              ? { compositionVersion: composition.compositionVersion }
-              : {}),
-            ...(composition.executionFunction
-              ? { executionFunction: composition.executionFunction }
-              : {}),
-            ...(composition.persistenceKind
-              ? { persistenceKind: composition.persistenceKind }
-              : {}),
-          }
-        : {}),
-    }).pipe(
+    return this.writeJson<PracticalChallengeResponse>(
+      'POST',
+      challengeListEndpoint(),
+      {
+        challengeId,
+        courseId,
+        type,
+        ...(courseCohortId ? { courseCohortId } : {}),
+        ...(language ? { language } : {}),
+        ...(selectedFrontend && selectedFrontend !== 'NONE'
+          ? { frontendKind: selectedFrontend }
+          : {}),
+        ...(composition
+          ? {
+              technologies: composition.technologies,
+              ...(composition.compositionVersion != null
+                ? { compositionVersion: composition.compositionVersion }
+                : {}),
+              ...(composition.executionFunction
+                ? { executionFunction: composition.executionFunction }
+                : {}),
+              ...(composition.persistenceKind
+                ? { persistenceKind: composition.persistenceKind }
+                : {}),
+              ...(composition.stackId ? { stackId: composition.stackId } : {}),
+            }
+          : {}),
+      },
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+    ).pipe(
       tap(created => {
         this.provisioningHintState.set(
           created.provisioningStatus
@@ -514,7 +524,9 @@ export class ChallengeAuthoringService {
   }
 
   /**
-   * Asks the backend to retry the repository creation of a FAILED challenge.
+   * Asks the backend to retry the repository creation of a FAILED challenge. Not toasted: the
+   * provisioning banner says when the retry failed, and its 409 `challenge-not-failed` only means
+   * the repository already moved on.
    * @param challengeId challenge identifier
    * @returns the provisioning status after the retry was accepted
    */
@@ -523,6 +535,7 @@ export class ChallengeAuthoringService {
       'POST',
       provisioningRetryEndpoint(challengeId),
       {},
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
@@ -586,7 +599,8 @@ export class ChallengeAuthoringService {
 
   /**
    * Edits the statement of the selected challenge. The backend re-derives the
-   * `consigna.md` file on the challenge template.
+   * `consigna.md` file on the challenge template. Not toasted: the setup page reports the
+   * failure of its save itself.
    * @param statement new statement written by the professor
    * @returns the challenge updated
    */
@@ -596,13 +610,16 @@ export class ChallengeAuthoringService {
       return throwError(() => new Error('No challenge selected: call select() first'));
     }
     const body: PracticalChallengeUpdateRequest = { statement };
-    return this.writeJson<PracticalChallengeResponse>('PATCH', challengeEndpoint(id), body);
+    return this.writeJson<PracticalChallengeResponse>('PATCH', challengeEndpoint(id), body, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /**
    * Commits the professor content of the selected challenge and removes the
    * given paths. Removing the only required piece is rejected by the backend
-   * with a `400`. A save without a nonblank message is never sent.
+   * with a `400`. A save without a nonblank message is never sent. Not toasted (the save and
+   * the reads of its validation): every caller shows the failure of the save itself.
    * @param files current content of every authoring file
    * @param deletedPaths repository relative paths to remove
    * @param commitMessage message the professor wrote for this save
@@ -631,12 +648,14 @@ export class ChallengeAuthoringService {
       commitMessage,
     };
     const path = templateSyncEndpoint(id);
-    const options = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    const quiet = (): RequestOptions => ({
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
     return this.writeJson<WorkspaceSyncResult | TemplateSavePending>(
       'POST',
       path,
       body,
-      options,
+      quiet(),
     ).pipe(
       switchMap(result => {
         if (!('validationId' in result)) return of(result);
@@ -644,7 +663,7 @@ export class ChallengeAuthoringService {
           exhaustMap(() =>
             this.httpService.get<BugFixPreview>(
               bugFixPreviewEndpoint(id, result.validationId),
-              options,
+              quiet(),
             ),
           ),
           filter(validation => validation.status !== 'PENDING'),
@@ -654,11 +673,8 @@ export class ChallengeAuthoringService {
             this.writeJson<WorkspaceSyncResult>(
               'POST',
               path,
-              {
-                ...body,
-                operationId: result.operationId,
-              },
-              options,
+              { ...body, operationId: result.operationId },
+              quiet(),
             ),
           ),
           catchError((failure: unknown) => {

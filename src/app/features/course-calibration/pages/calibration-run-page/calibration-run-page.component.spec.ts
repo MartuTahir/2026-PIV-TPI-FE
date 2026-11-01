@@ -292,7 +292,7 @@ describe('CalibrationRunPageComponent', () => {
     expect(corrections.publishCorrections).toHaveBeenCalledWith('c1', 'gs1', expect.any(Array));
     expect(toast.success).toHaveBeenCalled();
     expect(page.pending()).toHaveLength(0);
-    expect(navigate).toHaveBeenCalledWith(['/courses', 'c1', 'settings', 'calibration'], {
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'c1', 'ai-consumption', 'calibration'], {
       queryParams: { tab: 'calibration' },
     });
   });

@@ -259,7 +259,31 @@ describe('OfferFormComponent', () => {
       component.onIntFieldChange('livesGranted', component.livesGranted, '2.5');
 
       expect(component.livesGranted()).toBe('2.5');
-      expect(component.livesGrantedRawError()).toContain('entero positivo');
+      expect(component.livesGrantedRawError()).toContain('número entero de 1 a 10');
+    });
+
+    it('flags item mechanics above the caps of the form', () => {
+      fillCommonFields();
+      component.itemType.set('LIFE');
+      component.onIntFieldChange('livesGranted', component.livesGranted, '10');
+      expect(component.livesGrantedRawError()).toBe('');
+      component.onIntFieldChange('livesGranted', component.livesGranted, '11');
+      expect(component.livesGrantedRawError()).toContain('de 1 a 10');
+
+      component.itemType.set('SHIELD');
+      component.onIntFieldChange('charges', component.charges, '100');
+      expect(component.chargesRawError()).toContain('a 99');
+
+      component.itemType.set('BOOST_XP');
+      component.boostMode.set('TTL');
+      component.onDecimalFieldChange('multiplier', component.multiplier, '10.01');
+      expect(component.multiplierRawError()).toContain('x10');
+      component.onIntFieldChange('durationMinutes', component.durationMinutes, '20161');
+      expect(component.durationMinutesRawError()).toContain('20160');
+
+      component.boostMode.set('PER_EXAM');
+      component.onIntFieldChange('attempts', component.attempts, '100');
+      expect(component.attemptsRawError()).toContain('a 99');
     });
   });
 

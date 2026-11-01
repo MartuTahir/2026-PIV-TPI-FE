@@ -72,7 +72,7 @@ export interface PendingCorrection extends ScoreCorrection {
 }
 
 /**
- * Detail of one calibration run (`/courses/:cohortId/settings/calibration/runs/:runId`).
+ * Detail of one calibration run (`/courses/:cohortId/ai-consumption/calibration/runs/:runId`).
  *
  * Follows the run until it finishes (every 3 s for a minute, then every 10 s), shows its PAR-14
  * numbers and its results case by case. A teacher who can write may correct a human reference
@@ -198,7 +198,7 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   );
 
   readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration/history`,
+    () => `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/history`,
   );
 
   /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
@@ -452,7 +452,7 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
           this.toast.success(
             this.i18n.t('courses.calibration.runDetail.published', { version: version.version }),
           );
-          void this.router.navigate(['/courses', courseId, 'settings', 'calibration'], {
+          void this.router.navigate(['/courses', courseId, 'ai-consumption', 'calibration'], {
             queryParams: { tab: 'calibration' },
           });
         },

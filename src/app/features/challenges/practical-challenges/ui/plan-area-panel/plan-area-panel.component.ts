@@ -11,6 +11,7 @@ import {
   RubricArea,
 } from '../../data-access/rubric-document.models';
 import { CriterionDraft } from '../../data-access/rubric-draft';
+import { DimensionExplanationComponent } from '../dimension-explanation/dimension-explanation.component';
 import {
   CriterionChange,
   RubricCriteriaPanelComponent,
@@ -29,6 +30,7 @@ import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weig
   imports: [
     GenericBadge,
     GenericDisclosure,
+    DimensionExplanationComponent,
     RubricCriteriaPanelComponent,
     RubricStyleCriteriaComponent,
     RubricWeightSliderComponent,
@@ -73,16 +75,10 @@ import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weig
         [summary]="looksAtSummary()"
         [open]="true"
       >
+        <app-dimension-explanation [area]="area()" [applicable]="applicable()" />
+
         @switch (area()) {
           @case ('correctness') {
-            <p class="line">
-              {{
-                (applicable()
-                  ? 'rubricAuthoring.dimensionHints.correctness'
-                  : 'rubricAuthoring.notApplicable'
-                ) | t
-              }}
-            </p>
             @if (applicable() && threshold() !== '-') {
               <p class="line">
                 <strong>{{ 'rubricAuthoring.plan.thresholdNote' | t: { n: threshold() } }}</strong>
@@ -119,11 +115,6 @@ import { RubricWeightSliderComponent } from '../rubric-weight-slider/rubric-weig
                 (policyChange)="policyChange.emit($event)"
               />
             }
-          }
-          @default {
-            <p class="line">
-              {{ 'rubricAuthoring.dimensionHints.' + area() | t }}
-            </p>
           }
         }
       </generic-disclosure>

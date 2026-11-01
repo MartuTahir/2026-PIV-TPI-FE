@@ -71,6 +71,20 @@ describe('CommunityDiscoveryStore', () => {
     ]);
   });
 
+  it('does not ask again when the selected forum is replaced by an updated copy', () => {
+    community.setSelectedForumId('f2');
+    previews();
+
+    community.upsertForum({ id: 'f2', isArchived: true } as Forum);
+    expect(previews()).toEqual([]);
+
+    community.replaceForums([
+      { id: 'f1', isArchived: false },
+      { id: 'f2', isArchived: true },
+    ] as Forum[]);
+    expect(previews()).toEqual([]);
+  });
+
   it('asks nothing while the page shows results instead of the discovery sections', () => {
     isDiscovery.set(false);
 

@@ -13,7 +13,14 @@ import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericSelect } from '@2026-p4-fe/ui';
 import { ChallengesService } from '../../../data-access/challenges.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { AuthService } from '../../../../../core/auth/auth.service';
+import { providePermissionsFromAuthRole } from '../../testing-permissions';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { PendingAppeal } from '../../data-access/appeal.models';
 import {
@@ -167,6 +174,16 @@ describe('RectifyAnswersPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: SettledCorrectionsService, useValue: service },
+        { provide: AuthService, useValue: { currentUser: signal({ role: 'PROFESSOR' }) } },
+        providePermissionsFromAuthRole(),
+        {
+          provide: CohortContextFacade,
+          useValue: {
+            cohort: signal({ id: 'cohort-1' }),
+            canWrite: signal(true),
+            loadCohort: vi.fn(),
+          },
+        },
         {
           provide: ChallengesService,
           useValue: {
@@ -193,6 +210,16 @@ describe('RectifyAnswersPageComponent', () => {
     fixture.detectChanges();
     return fixture;
   }
+
+  it('oculta las acciones de rectificación al GESTOR', () => {
+    TestBed.inject(AuthService).currentUser.set({ role: 'GESTOR' } as never);
+    const fixture = render();
+    expect(fixture.componentInstance.canCorrect()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.bulk-action-area')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('app-correction-card .grade-row'),
+    ).toBeNull();
+  });
 
   it('combina filtros de URL, anuncia el conteo y conserva el orden y el anonimato', () => {
     const privateAnswer = Object.assign(answer({ questionNumber: 3 }), {
@@ -309,17 +336,18 @@ describe('RectifyAnswersPageComponent', () => {
     });
   });
 
-  it('con apelación muestra solo las apelaciones de este contenido y oculta lo demás', () => {
+  it('con apelación pide las apelaciones de todas las versiones del desafío y oculta lo demás', () => {
     const pending = signal<PendingAppeal[]>([
       appeal({ appealId: 'ap-here', contentId: 'content-1' }),
-      appeal({ appealId: 'ap-elsewhere', contentId: 'content-9' }),
     ]);
-    TestBed.overrideProvider(AppealQueueService, {
-      useValue: {
-        pending: { value: pending, isLoading: signal(false), error: signal(undefined) },
-        reload: vi.fn(),
-      },
-    });
+    const pendingOf = vi.fn((_challengeId: () => string | undefined) => ({
+      value: pending,
+      hasValue: () => pending() !== undefined,
+      isLoading: signal(false),
+      error: signal(undefined),
+      reload: vi.fn(),
+    }));
+    TestBed.overrideProvider(AppealQueueService, { useValue: { pending: pendingOf } });
     queryParams.next(convertToParamMap({ cohortId: 'cohort-1', status: 'appealed' }));
     const fixture = render();
     const host = fixture.nativeElement as HTMLElement;
@@ -331,7 +359,43 @@ describe('RectifyAnswersPageComponent', () => {
       .queryAll(By.directive(GenericSelect))
       .map(element => (element.componentInstance as GenericSelect).label());
     expect(labels).toEqual(['Estado']);
-    expect(host.innerHTML).not.toContain('ap-elsewhere');
+    expect(pendingOf.mock.calls[0]?.[0]()).toBe('challenge-1');
+  });
+
+  it('sin cuestionario vigente deja elegir "Con apelación" y muestra la bandeja', () => {
+    const pending = signal<PendingAppeal[]>([
+      appeal({ appealId: 'ap-old', contentId: 'old-content' }),
+    ]);
+    TestBed.overrideProvider(AppealQueueService, {
+      useValue: {
+        pending: () => ({
+          value: pending,
+          hasValue: () => true,
+          isLoading: signal(false),
+          error: signal(undefined),
+          reload: vi.fn(),
+        }),
+      },
+    });
+    versionsValue.set([{ versionNumber: 1, contentReference: 'old-content' }]);
+    // Entra como lo abre el seguimiento: con el curso y sin estado.
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1' }));
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('Este desafío no tiene un cuestionario asociado.');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const selects = fixture.debugElement
+      .queryAll(By.directive(GenericSelect))
+      .map(element => element.componentInstance as GenericSelect);
+    expect(selects.map(select => select.label())).toEqual(['Estado']);
+
+    selects[0].value.set('appealed');
+    expect(navigate.mock.lastCall?.[1]?.queryParams).toMatchObject({ status: 'appealed' });
+    queryParams.next(convertToParamMap({ cohortId: 'cohort-1', status: 'appealed' }));
+    fixture.detectChanges();
+
+    expect(host.querySelector('[data-appeal="ap-old"]')).not.toBeNull();
+    expect(host.textContent).not.toContain('Este desafío no tiene un cuestionario asociado.');
   });
 
   it('ignora parámetros inválidos y reacciona al historial de navegación', () => {
@@ -388,6 +452,14 @@ describe('RectifyAnswersPageComponent', () => {
     );
   });
 
+  it('deja los cuatro filtros en su lugar, deshabilitados, mientras carga', () => {
+    contentLoading.set(true);
+    const host = render().nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.filters generic-select')).toHaveLength(4);
+    expect(host.querySelector('.loading generic-spinner')).not.toBeNull();
+    contentLoading.set(false);
+  });
+
   it('muestra carga y error del contenido con un reintento propio', () => {
     contentLoading.set(true);
     const fixture = render();
@@ -399,7 +471,7 @@ describe('RectifyAnswersPageComponent', () => {
       'No se pudo cargar el cuestionario',
     );
     (fixture.nativeElement as HTMLElement)
-      .querySelector('app-error-state generic-button')
+      .querySelector('generic-callout generic-button')
       ?.dispatchEvent(new Event('click'));
     expect(contentReload).toHaveBeenCalledTimes(2);
   });
@@ -591,8 +663,8 @@ describe('RectifyAnswersPageComponent', () => {
     expect(host.textContent).toContain('Sin respuestas para rectificar');
     error.set(new Error('Error de red'));
     fixture.detectChanges();
-    expect(host.querySelector('app-error-state')).not.toBeNull();
-    host.querySelector('app-error-state generic-button')?.dispatchEvent(new Event('click'));
+    expect(host.querySelector('generic-callout')).not.toBeNull();
+    host.querySelector('generic-callout generic-button')?.dispatchEvent(new Event('click'));
     expect(reload).toHaveBeenCalledOnce();
   });
 
@@ -1070,5 +1142,17 @@ describe('RectifyAnswersPageComponent', () => {
     ).not.toBeNull();
     page.bulkConfirmOpen.set(false);
     expect(service.bulkRectify).not.toHaveBeenCalled();
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds parent breadcrumb trail connecting to tracking and course', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      render();
+      expect(bound).toBeDefined();
+    });
   });
 });

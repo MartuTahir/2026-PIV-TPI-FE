@@ -26,7 +26,7 @@ describe('PostAttachmentsComponent', () => {
     'community.thread.attachments.preview.open': 'Ver {{ filename }} en grande',
     'community.thread.attachments.preview.loading': 'Cargando vista previa',
     'community.thread.attachments.preview.thumbnailError': 'Sin vista previa',
-    'community.thread.attachments.preview.viewPdf': 'Ver PDF',
+    'community.thread.attachments.preview.viewPdf': 'Previsualizar',
     'community.thread.attachments.preview.viewPdfAria': 'Abrir vista previa de {{ filename }}',
     'community.thread.attachments.preview.openInNewTab': 'Abrir en pestaña nueva',
     'community.thread.attachments.preview.pdfError': 'No se pudo mostrar el PDF',
@@ -280,7 +280,7 @@ describe('PostAttachmentsComponent', () => {
     expect(component.formatFileSize(0)).toBe('0 B');
   });
 
-  it('renders a "Ver PDF" button and opens the pdf modal for pdf attachments with safe preview url', () => {
+  it('renders an eye icon button for pdf attachments, and and opens the pdf modal for pdf attachments with safe preview url', () => {
     const pdfAttachment: PostAttachment = {
       id: 'att-pdf-1',
       postId: 'post-1',
@@ -293,9 +293,12 @@ describe('PostAttachmentsComponent', () => {
     fixture.componentRef.setInput('attachments', [pdfAttachment]);
     fixture.detectChanges();
 
-    const pdfBtn = host().querySelector<HTMLButtonElement>('.pdf-preview-trigger');
+    const pdfBtn = host().querySelector<HTMLButtonElement>(
+      'button[aria-label="Abrir vista previa de document.pdf"]',
+    );
     expect(pdfBtn).not.toBeNull();
-    expect(pdfBtn?.textContent).toContain('Ver PDF');
+    expect(pdfBtn?.querySelector('generic-icon[name="eye"]')).not.toBeNull();
+    expect(pdfBtn?.textContent?.trim()).toBe('');
 
     pdfBtn?.click();
     fixture.detectChanges();

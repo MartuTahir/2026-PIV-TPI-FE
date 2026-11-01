@@ -67,7 +67,7 @@ export class CommunityFeedStore {
 
   readonly feed = this.http.resource<FeedPage>(() => {
     const cohortId = this.community.currentCohortId();
-    const forumId = this.community.selectedForum()?.id;
+    const forumId = this.community.selectedForumKey();
     if (!cohortId || this.isDiscovery()) return undefined;
     const query = this.query();
     const params: Record<string, string | number> = {

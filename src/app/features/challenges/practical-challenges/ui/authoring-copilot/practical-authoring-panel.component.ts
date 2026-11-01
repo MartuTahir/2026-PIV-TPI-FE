@@ -185,6 +185,11 @@ export class PracticalAuthoringPanelComponent {
     this.fileIncludedChange.emit({ path, included });
   }
 
+  /** The file name opens the editor diff for its full path, even when basenames repeat. */
+  preview(path: string): void {
+    this.previewFile.emit(path);
+  }
+
   selectAllFiles(): void {
     this.selectAll.emit();
   }

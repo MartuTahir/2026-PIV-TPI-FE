@@ -222,6 +222,129 @@ describe('CohortSettingsPageComponent', () => {
     ).toBeTruthy();
   });
 
+  describe('subject', () => {
+    function form(): CohortSettingsFormComponent {
+      return fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+        .componentInstance as CohortSettingsFormComponent;
+    }
+
+    function recreate(): void {
+      fixture = TestBed.createComponent(CohortSettingsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    it('hands the active subjects and the current one to the form', async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(service.getInstitutionByName).toHaveBeenCalledWith(
+        'Universidad Tecnológica Nacional',
+        { quiet: true },
+      );
+      expect(service.getCourseBasesByInstitution).toHaveBeenCalledWith('institution-1', {
+        quiet: true,
+      });
+      expect(form().initialCourseBaseId()).toBe('base-1');
+      expect(form().courseBases()).toEqual([{ id: 'base-1', name: 'Programación IV' }]);
+      expect(form().courseBasesUnavailable()).toBe(false);
+    });
+
+    it('does not read the subjects while the course is read only', async () => {
+      service.getCourseBasesByInstitution.mockClear();
+      service.getInstitutionByName.mockClear();
+      withMembership(false);
+      recreate();
+      await fixture.whenStable();
+
+      expect(service.getInstitutionByName).not.toHaveBeenCalled();
+      expect(service.getCourseBasesByInstitution).not.toHaveBeenCalled();
+      expect(component.subjects()).toEqual([]);
+    });
+
+    it('tells the form when the subjects could not be read', async () => {
+      service.getCourseBasesByInstitution.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      recreate();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(form().courseBasesUnavailable()).toBe(true);
+      expect(form().subjectOptions()).toEqual([{ value: 'base-1', label: 'Programación IV' }]);
+    });
+
+    it('reads the subjects again when the form retries', async () => {
+      service.getCourseBasesByInstitution.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      recreate();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(form().courseBasesUnavailable()).toBe(true);
+
+      form().subjectsRetry.emit();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(form().courseBasesUnavailable()).toBe(false);
+      expect(form().courseBases()).toEqual([{ id: 'base-1', name: 'Programación IV' }]);
+    });
+
+    it('tells the form while the subjects are being read', async () => {
+      const pending = new Subject<{ id: string; name: string }[]>();
+      service.getCourseBasesByInstitution.mockReturnValueOnce(pending.asObservable());
+      recreate();
+      fixture.detectChanges();
+
+      expect(form().courseBasesLoading()).toBe(true);
+
+      pending.next([]);
+      pending.complete();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(form().courseBasesLoading()).toBe(false);
+    });
+
+    it('moves the course to the new subject and shows its name right away', () => {
+      const moved = { ...cohort, courseBaseId: 'base-2', courseBaseName: 'Inglés I' };
+      service.updateCohortConfiguration.mockReturnValueOnce(of(moved));
+      service.getCohortById.mockReturnValueOnce(of(moved));
+
+      component.save({ courseBaseId: 'base-2' });
+
+      expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+        courseBaseId: 'base-2',
+      });
+      expect(facade.cohort()?.courseBaseId).toBe('base-2');
+      expect(facade.cohort()?.courseBaseName).toBe('Inglés I');
+      expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
+      expect(cohortList.reload).toHaveBeenCalled();
+      expect(component.saveSuccess()).toBe(true);
+    });
+
+    it('explains that the chosen subject is no longer available', () => {
+      service.updateCohortConfiguration.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 404,
+              error: { status: 404, code: 'COURSE_BASE_NOT_FOUND' },
+            }),
+        ),
+      );
+
+      component.save({ courseBaseId: 'base-gone' });
+      fixture.detectChanges();
+
+      expect(component.saveError()).toBe(
+        'La materia elegida ya no está disponible: puede que la hayan dado de baja. Elegí otra.',
+      );
+      expect(facade.cohort()?.courseBaseId).toBe('base-1');
+    });
+  });
+
   it('shows the activate button only while the cohort is a draft', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const activateButton = (): Element | null =>
@@ -248,7 +371,7 @@ describe('CohortSettingsPageComponent', () => {
     const form = fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
       .componentInstance as CohortSettingsFormComponent;
 
-    form.aiSwitch.set(false);
+    form.displayName.set('Edited course');
     fixture.detectChanges();
 
     expect(component.hasUnsavedChanges()).toBe(true);
@@ -380,13 +503,11 @@ describe('CohortSettingsPageComponent', () => {
 
       openAnotherInstance();
 
-      expect(component.aiCalibrationHint()).toBe('');
       expect(text()).not.toContain('Sin una calibración aprobada');
 
       response.next(draft);
       response.complete();
       fixture.detectChanges();
-      expect(component.aiCalibrationHint()).toContain('calibración');
     });
 
     it('explains the pending check in the modal and keeps confirmation disabled', () => {
@@ -456,7 +577,7 @@ describe('CohortSettingsPageComponent', () => {
     expect(component.headerMenuItems().map(item => item.label)).toEqual(['Clonar curso']);
   });
 
-  it('projects integrations, AI and the destructive actions into their sections', () => {
+  it('projects integrations and destructive actions and leaves AI in its own area', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const section = (id: string): Element =>
       compiled.querySelector(`app-cohort-settings-section[data-section="${id}"]`)!;
@@ -466,9 +587,7 @@ describe('CohortSettingsPageComponent', () => {
     // Notifications retired the course alert rules, so their card is gone.
     expect(section('integrations').querySelector('app-course-alert-rules')).toBeNull();
     expect(section('integrations').querySelector('app-cohort-git-integration')).toBeTruthy();
-    expect(
-      section('ai').querySelector('a[routerLink="calibration"], a[href$="calibration"]'),
-    ).toBeTruthy();
+    expect(compiled.querySelector('app-cohort-settings-section[data-section="ai"]')).toBeNull();
     expect(section('danger').querySelector('app-cohort-archive-card')).toBeTruthy();
     expect(section('danger').textContent).toContain('Dar de baja este curso');
   });
@@ -1064,24 +1183,23 @@ describe('CohortSettingsPageComponent', () => {
     expect(facade.cohort()?.aiEnabled).toBe(false);
   });
 
-  it('passes the saved authoring preference to the form and applies the canonical response', () => {
+  it('preserves AI and authoring preferences when saving other settings', () => {
     facade.setCohort({ ...cohort, aiEnabled: false, authoringEnabled: true });
     fixture.detectChanges();
-    const form = fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
-      .componentInstance as CohortSettingsFormComponent;
-    expect(form.authoringSwitch()).toBe(true);
-    expect(component.authoringEnabled()).toBe(true);
-
     service.updateCohortConfiguration.mockReturnValueOnce(
-      of({ ...cohort, aiEnabled: false, authoringEnabled: false }),
+      of({
+        ...cohort,
+        aiEnabled: false,
+        authoringEnabled: true,
+        settings: { displayName: 'Edited course' },
+      }),
     );
-    component.save({ authoringEnabled: false });
+    component.save({ settings: { displayName: 'Edited course' } });
     fixture.detectChanges();
-
     expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
-      authoringEnabled: false,
+      settings: { displayName: 'Edited course' },
     });
-    expect(facade.cohort()?.authoringEnabled).toBe(false);
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
     expect(facade.cohort()?.aiEnabled).toBe(false);
   });
 
@@ -1131,35 +1249,6 @@ describe('CohortSettingsPageComponent', () => {
     component.save({ authoringEnabled: true });
 
     expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
-  });
-
-  it('lets an active cohort request AI before the calibration', () => {
-    facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'PENDING' });
-    fixture.detectChanges();
-
-    expect(component.aiSwitchOn()).toBe(false);
-    expect(component.aiCalibrationHint()).toBe(
-      'Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.',
-    );
-
-    facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'APPROVED' });
-    fixture.detectChanges();
-
-    expect(component.aiCalibrationHint()).toBe('');
-  });
-
-  it('lets a draft request AI before the calibration', () => {
-    facade.setCohort({
-      ...cohort,
-      status: 'DRAFT',
-      aiEnabled: false,
-      calibrationStatus: 'PENDING',
-    });
-    fixture.detectChanges();
-
-    expect(component.aiCalibrationHint()).toBe(
-      'Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.',
-    );
   });
 
   it('explains a calibration conflict returned when saving AI on', () => {

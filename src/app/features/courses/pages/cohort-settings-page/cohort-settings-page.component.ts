@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 
 import { Observable, catchError, finalize, forkJoin, map, of, switchMap, throwError } from 'rxjs';
@@ -27,6 +28,7 @@ import {
   toLocalIsoDate,
 } from '../../data-access/cohort-archive.models';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { cohortIdFromRoute } from '../../data-access/cohort-route';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import {
@@ -34,6 +36,7 @@ import {
   cohortDisplayName,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
+import { configurationErrorMessage } from '../../data-access/cohort-configuration-error';
 import { cohortReadOnlyReasonKey } from '../../data-access/cohort-read-only';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -43,13 +46,7 @@ import {
   CourseCohortResponse,
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
-import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
-import {
-  courseCodeMessage,
-  errorDetail,
-  errorStatus,
-  nameConflictOf,
-} from '../../data-access/http-error.utils';
+import { courseCodeMessage, errorStatus } from '../../data-access/http-error.utils';
 import { CohortArchiveCardComponent } from '../../ui/cohort-archive-card/cohort-archive-card.component';
 import {
   CohortGitIntegrationComponent,
@@ -91,15 +88,6 @@ function gitLinkResultFrom(query: ParamMap): GitLinkResult | null {
   return status === 'linked' || status === 'cancelled' ? { status } : null;
 }
 
-/** The cohort id belongs to the layout route, which is an ancestor of settings. */
-function cohortIdFromRoute(route: ActivatedRoute): string | null {
-  for (const current of route.pathFromRoot) {
-    const id = current.snapshot.paramMap.get('cohortId');
-    if (id) return id;
-  }
-  return null;
-}
-
 /**
  * Message for a failed activation: the text of the backend `code` when it has one, otherwise the
  * screen text for its status. The backend text is never matched nor shown: it is English and may
@@ -123,43 +111,9 @@ function activationErrorKey(status: number): string {
  */
 const UNCERTAIN_ACTIVATION_STATUSES: ReadonlySet<number> = new Set([0, 503, 504]);
 
-/**
- * Message for a failed configuration update. The backend `code` decides, through the shared
- * dictionary (`errors.byCode`); for deployments that do not send the code yet, the detail is only
- * matched (never shown) to pick a key.
- */
-function configurationErrorMessage(error: unknown, i18n: I18nPort): string {
-  return courseCodeMessage(error, i18n) ?? i18n.t(configurationErrorKey(error));
-}
-
 /** Message for a failed clone operation, distinct from saving configuration. */
 function cloneErrorMessage(error: unknown, i18n: I18nPort): string {
   return courseCodeMessage(error, i18n) ?? i18n.t('courses.settings.cloneError');
-}
-
-/** Key for a configuration failure without a known code, by status and legacy detail wording. */
-function configurationErrorKey(error: unknown): string {
-  const detail = errorDetail(error, '');
-  switch (errorStatus(error)) {
-    case 400:
-      return detail.includes('enrollmentDeadline')
-        ? 'courses.settings.configErrors.enrollmentPeriod'
-        : 'courses.settings.configErrors.invalidFormat';
-    case 403:
-      return 'courses.settings.configErrors.forbidden';
-    case 409:
-      if (detail.includes('calibration')) {
-        return 'courses.settings.configErrors.calibration';
-      }
-      if (nameConflictOf(error) === 'COURSE_COHORT_NAME_TAKEN') {
-        return errorCodeMessageKey('COURSE_COHORT_NAME_TAKEN');
-      }
-      return detail.includes('maxStudents')
-        ? 'courses.settings.configErrors.maxStudents'
-        : 'courses.settings.configErrors.archived';
-    default:
-      return 'courses.settings.configErrors.generic';
-  }
 }
 
 /**
@@ -270,14 +224,15 @@ function deleteCohortErrorKey(status: number): string {
           [initialStartDate]="current.startDate"
           [initialEndDate]="current.endDate"
           [courseBaseName]="current.courseBaseName"
+          [initialCourseBaseId]="current.courseBaseId"
+          [courseBases]="subjects()"
+          [courseBasesUnavailable]="!!subjectsResource.error()"
+          [courseBasesLoading]="subjectsResource.isLoading()"
+          (subjectsRetry)="subjectsResource.reload()"
           [readOnly]="readOnlyReason() !== ''"
           [submitting]="isSaving()"
           [connectedGroups]="connectedGroups()"
           [gitConnected]="gitConnected()"
-          [aiEnabled]="aiSwitchOn()"
-          [aiRequested]="aiRequested()"
-          [authoringEnabled]="authoringEnabled()"
-          [aiCalibrationHint]="aiCalibrationHint()"
           [saveError]="saveError()"
           [saveSuccess]="saveSuccess()"
           (saved)="save($event)"
@@ -293,15 +248,6 @@ function deleteCohortErrorKey(status: number): string {
             (linkedChange)="gitConnected.set($event)"
             (linkRequested)="startGitLink(current.id)"
           />
-
-          <div settingsAi class="slot-stack">
-            <div class="links">
-              <a class="ai-link" routerLink="ai">{{ 'courses.settings.aiKeysLink' | t }} →</a>
-              <a class="ai-link" routerLink="calibration">
-                {{ 'courses.calibration.settingsLink' | t }} →
-              </a>
-            </div>
-          </div>
 
           <div settingsDanger class="slot-stack">
             <app-cohort-archive-card
@@ -395,7 +341,10 @@ function deleteCohortErrorKey(status: number): string {
                     {{ 'courses.settings.requirementState.' + calibrationRequirement() | t }}
                   </span>
                 }
-                <a class="ai-link" routerLink="calibration">
+                <a
+                  class="ai-link"
+                  [routerLink]="['/courses', cohort()?.id, 'ai-consumption', 'calibration']"
+                >
                   {{ 'courses.calibration.settingsLink' | t }}
                 </a>
               </span>
@@ -505,6 +454,24 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
     );
   });
   readonly settings = computed(() => readCohortSettings(this.cohort()?.settings));
+  /**
+   * Active subjects the course can move to. They are only read while the form can be edited,
+   * and quietly: a failure leaves the current subject as the only option until the form retries.
+   */
+  readonly subjectsResource = rxResource({
+    params: () => (this.cohort() && !this.readOnlyReason() ? DEFAULT_INSTITUTION_NAME : undefined),
+    stream: ({ params: institutionName }) =>
+      this.service
+        .getInstitutionByName(institutionName, { quiet: true })
+        .pipe(
+          switchMap(institution =>
+            this.service.getCourseBasesByInstitution(institution.id, { quiet: true }),
+          ),
+        ),
+  });
+  readonly subjects = computed<CourseBaseResponse[]>(() =>
+    this.subjectsResource.hasValue() ? this.subjectsResource.value() : [],
+  );
   /** Git link outcome from the callback redirect, shown once and then removed from the URL. */
   readonly gitLinkResult = signal<GitLinkResult | null>(null);
   /** Canonical linked state published by the Git panel, counted in the integrations summary. */
@@ -522,11 +489,7 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
   readonly aiEnabled = computed(() => this.cohort()?.aiEnabled ?? true);
   /** A saved request waits for calibration while effective AI remains off. */
   readonly aiRequested = computed(() => !this.aiEnabled() && !!this.cohort()?.aiRequestedAt);
-  /** The switch represents the saved preference, including a request that is still pending. */
-  readonly aiSwitchOn = computed(() => this.aiEnabled() || this.aiRequested());
-  /** Persisted authoring preference; a missing value means off, never a default true. */
-  readonly authoringEnabled = computed(() => this.cohort()?.authoringEnabled === true);
-  /** Activation uses the saved configuration, so an unsaved AI switch would not apply. */
+  /** Activation uses the saved configuration: any unsaved change in the form leaves this requirement unmet. */
   readonly savedRequirement = computed<RequirementState>(() =>
     this.hasUnsavedChanges() ? 'unmet' : 'met',
   );
@@ -543,20 +506,6 @@ export class CohortSettingsPageComponent implements LeaveConfirmable {
       this.savedRequirement() !== 'met' ||
       (this.aiEnabled() && this.calibrationRequirement() !== 'met'),
   );
-
-  /** Whether the cohort has a calibration that is not approved yet. */
-  private readonly calibrationPending = computed(() => {
-    const status = this.cohort()?.calibrationStatus;
-    return !!status && status !== 'APPROVED';
-  });
-  /** Explains the saved AI request and the calibration it needs before becoming effective. */
-  readonly aiCalibrationHint = computed(() => {
-    this.i18n.lang();
-    if (this.facade.isLoading()) return '';
-    if (this.aiRequested()) return this.i18n.t('courses.settings.aiRequested');
-    if (!this.calibrationPending()) return '';
-    return this.i18n.t('courses.settings.aiRequestOnSave');
-  });
 
   readonly isArchiveConfirmationOpen = signal(false);
   readonly isArchiving = signal(false);

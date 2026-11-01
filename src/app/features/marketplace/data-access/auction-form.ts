@@ -13,6 +13,13 @@ import {
 } from './auction-manage.models';
 import { minutesFromParts, partsFromMinutes } from './auction-manage-view';
 import { toLocalDateTimeInput, toMarketDateTime } from './goal-closes-at';
+import {
+  isBoostMultiplierWithinCap,
+  MAX_AUCTION_AMOUNT,
+  MAX_BOOST_DURATION_MINUTES,
+  MAX_ITEM_ATTEMPTS,
+  MAX_ITEM_CHARGES,
+} from './market-input-limits';
 
 /** How the professor wants the auction to start. */
 export type AuctionLaunch = 'DRAFT' | 'SCHEDULED' | 'OPEN';
@@ -112,16 +119,24 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
     if (value.description.length > 500) errors.description = 'description';
     if (value.itemType === 'SHIELD') {
       const charges = wholeOf(value.charges);
-      if (charges === null || charges < 1) errors.charges = 'charges';
+      if (charges === null || charges < 1 || charges > MAX_ITEM_CHARGES) {
+        errors.charges = 'charges';
+      }
     } else {
       const multiplier = numberOf(value.multiplier);
-      if (multiplier === null || multiplier < 1.1) errors.multiplier = 'multiplier';
+      if (multiplier === null || multiplier < 1.1 || !isBoostMultiplierWithinCap(multiplier)) {
+        errors.multiplier = 'multiplier';
+      }
       if (value.boostMode === 'TTL') {
         const minutes = wholeOf(value.boostDuration);
-        if (minutes === null || minutes < 1) errors.boostDuration = 'boostDuration';
+        if (minutes === null || minutes < 1 || minutes > MAX_BOOST_DURATION_MINUTES) {
+          errors.boostDuration = 'boostDuration';
+        }
       } else {
         const attempts = wholeOf(value.attempts);
-        if (attempts === null || attempts < 1) errors.attempts = 'attempts';
+        if (attempts === null || attempts < 1 || attempts > MAX_ITEM_ATTEMPTS) {
+          errors.attempts = 'attempts';
+        }
       }
     }
   }
@@ -130,11 +145,16 @@ export function auctionFormErrors(value: AuctionFormValue, step: number): Auctio
     if (duration === null || duration < AUCTION_MIN_MINUTES || duration > AUCTION_MAX_MINUTES) {
       errors.duration = 'duration';
     }
-    const base = numberOf(value.base);
-    if (value.base.trim() !== '' && (base === null || base < 0)) errors.base = 'base';
+    const base = wholeOf(value.base);
+    if (value.base.trim() !== '' && (base === null || base < 0 || base > MAX_AUCTION_AMOUNT)) {
+      errors.base = 'base';
+    }
     if (value.mode === 'VISIBLE') {
       const increment = wholeOf(value.increment);
-      if (value.increment.trim() !== '' && (increment === null || increment < 1)) {
+      if (
+        value.increment.trim() !== '' &&
+        (increment === null || increment < 1 || increment > MAX_AUCTION_AMOUNT)
+      ) {
         errors.increment = 'increment';
       }
       const finalPhase = wholeOf(value.finalPhase);

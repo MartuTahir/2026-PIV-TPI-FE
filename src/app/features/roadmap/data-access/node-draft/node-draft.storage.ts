@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 
 import {
-  DIFFICULTIES,
   ITEM_EFFECTS,
+  type AiRole,
   type ItemEffect,
   ICON_KEYS,
   LIVES_POLICIES,
@@ -11,6 +11,7 @@ import {
   type IconKey,
   type LivesPolicy,
   type NodeType,
+  type RuleGroup,
 } from '../roadmap/roadmap.models';
 
 /** Why the node dialog was left: uploading a resource, or authoring the selected challenge. */
@@ -31,8 +32,13 @@ export interface NodeDraftForm {
   readonly livesPolicy?: LivesPolicy;
   readonly available?: boolean;
   readonly iconKey?: IconKey;
-  /** Whether the node uses the platform AI; absent means off (a draft saved before this field). */
-  readonly usesAi?: boolean;
+  /**
+   * Whether the node uses the platform AI; `null` means it inherits the challenge's own and absent
+   * is a draft saved before this field.
+   */
+  readonly usesAi?: boolean | null;
+  /** Assistants of the node; `null` means it inherits the challenge's own. */
+  readonly aiRoles?: AiRole[] | null;
   readonly availableFrom?: string;
   readonly availableUntil?: string;
   readonly allowedRetries?: number | null;
@@ -52,17 +58,24 @@ export interface NodeWizardDraft {
   readonly description: string;
   readonly contentId: string;
   readonly challengeId: string;
+  readonly challengeTitle?: string;
   readonly difficulty: Difficulty;
   readonly isMandatory: boolean;
-  readonly livesPolicy: 'STANDARD' | 'RECOVERY';
+  readonly livesPolicy: LivesPolicy;
   readonly usesAi: boolean;
   readonly available: boolean;
   readonly availableFromField: string;
   readonly availableUntilField: string;
   readonly allowedRetriesField: string;
   readonly timeLimitField: string;
+  readonly prerequisiteId?: string;
+  readonly prerequisiteKind?: 'node' | 'section';
+  readonly iconKey?: IconKey;
+  readonly allowedItemEffects?: ItemEffect[];
+  readonly rule?: RuleGroup;
   readonly ruleIds: string[];
   readonly ruleMode: 'AND' | 'OR';
+  readonly challengeCreatedNotice?: boolean;
 }
 
 /**
@@ -195,7 +208,13 @@ function isNodeDraft(value: unknown): value is NodeDraft {
     (form['livesPolicy'] === undefined || isLivesPolicy(form['livesPolicy'])) &&
     (form['iconKey'] === undefined || isIconKey(form['iconKey'])) &&
     (form['available'] === undefined || typeof form['available'] === 'boolean') &&
-    (form['usesAi'] === undefined || typeof form['usesAi'] === 'boolean') &&
+    (form['usesAi'] === undefined ||
+      form['usesAi'] === null ||
+      typeof form['usesAi'] === 'boolean') &&
+    (form['aiRoles'] === undefined ||
+      form['aiRoles'] === null ||
+      (Array.isArray(form['aiRoles']) &&
+        form['aiRoles'].every(role => typeof role === 'string'))) &&
     optionalString(form['availableFrom']) &&
     optionalString(form['availableUntil']) &&
     (form['ruleIds'] === undefined ||
@@ -218,7 +237,7 @@ function isNodeType(value: unknown): value is NodeType {
 }
 
 function isDifficulty(value: unknown): value is Difficulty {
-  return isOneOf(DIFFICULTIES, value);
+  return typeof value === 'string' && /^[\p{L}][\p{L}0-9_]{0,31}$/u.test(value);
 }
 
 function isLivesPolicy(value: unknown): value is LivesPolicy {
@@ -257,6 +276,10 @@ function isWizardDraft(value: unknown): value is NodeWizardDraft {
       'allowedRetriesField',
       'timeLimitField',
     ].every(key => typeof draft[key] === 'string') &&
+    optionalString(draft['prerequisiteId']) &&
+    (draft['prerequisiteKind'] === undefined ||
+      draft['prerequisiteKind'] === 'node' ||
+      draft['prerequisiteKind'] === 'section') &&
     isNodeType(draft['nodeType']) &&
     isDifficulty(draft['difficulty']) &&
     (draft['livesPolicy'] === 'STANDARD' || draft['livesPolicy'] === 'RECOVERY') &&

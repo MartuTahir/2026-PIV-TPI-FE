@@ -261,6 +261,20 @@ describe('CommunityService', () => {
     expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
+  it('deletes a forum with DELETE on the forum resource and silences the global toast', () => {
+    httpMock.delete.mockReturnValue(of(undefined));
+    let completed = false;
+
+    service.deleteForum('f-1').subscribe(() => (completed = true));
+
+    expect(completed).toBe(true);
+    expect(httpMock.delete).toHaveBeenCalledTimes(1);
+    const [url, options] = httpMock.delete.mock.calls[0] as [string, { context: HttpContext }];
+    expect(url).toBe('/community/forums/f-1');
+    // The page explains the failure, so the global toast must not fire as well
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
   it('calls PUT /community/posts/{postId}/vote with expected value', () => {
     const mockVoteResponse: VoteResponse = {
       score: 1,
@@ -1068,6 +1082,7 @@ describe('CommunityService', () => {
       getForums: () => service.getForums(mockCohortId),
       createForum: () => service.createForum(mockCohortId, BODY),
       updateForum: () => service.updateForum('f-1', BODY),
+      deleteForum: () => service.deleteForum('f-1'),
       reportPage: () => service.reportPage(pageQuery),
       moderationAuditPage: () => service.moderationAuditPage(pageQuery),
       stats: () => service.stats(cohort),

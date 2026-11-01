@@ -62,6 +62,8 @@ export class CourseRoadmapsListComponent {
 
   readonly edit = output<CourseRoadmap>();
   readonly makePrimary = output<CourseRoadmap>();
+  readonly archive = output<CourseRoadmap>();
+  readonly toggleHidden = output<CourseRoadmap>();
   /** Clone it into another course; allowed even when this course is archived. */
   readonly clone = output<CourseRoadmap>();
 
@@ -78,6 +80,7 @@ export class CourseRoadmapsListComponent {
       roadmapId: roadmap.roadmapId,
       name: roadmap.name,
       primary: roadmap.isPrimary,
+      hidden: !!roadmap.isHidden,
       progressScope: roadmap.progressScope,
       audience: this.audienceOf(roadmap),
       actions: '',

@@ -252,6 +252,12 @@
   min-width: 0;
   justify-content: flex-start;
   text-align: left;
+
+  /* The row stacks three lines; the button kit pins .tpi-btn to a 38px height that clips them. */
+  height: auto;
+  min-height: 38px;
+  padding-block: var(--space-2);
+  gap: 2px;
 }
 
 .difusion-rail-open.tpi-btn > span {

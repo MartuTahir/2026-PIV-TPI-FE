@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ChestCatalogOffer } from '../../data-access/chest-editor-prizes';
 import { ChestResponse } from '../../data-access/chest.models';
 import { ChestEditorComponent } from './chest-editor.component';
 
@@ -67,7 +68,7 @@ describe('ChestEditorComponent', () => {
     expect(component.step()).toBe(1);
     expect(component.prevStepLabel()).toBe('Volver a Datos');
     expect(component.nextStepLabel()).toBe('Siguiente: Rarezas');
-    expect(text()).toContain('Acá vas a elegir los premios del cofre.');
+    expect(host().querySelector('app-chest-step-prizes')).not.toBeNull();
     expect(text()).not.toContain('Task #');
 
     component.back();
@@ -139,5 +140,175 @@ describe('ChestEditorComponent', () => {
     expect(text()).toContain(
       'Los premios y pesos de rareza quedan fijos porque este cofre ya fue publicado.',
     );
+  });
+
+  describe('prizes step (#14154)', () => {
+    /** A course offer as the manage catalog sends it. */
+    const rawOffer = (
+      id: number,
+      coinPrice: number,
+      overrides: Partial<ChestCatalogOffer> = {},
+    ): ChestCatalogOffer => ({
+      id,
+      courseId: 'c-prog4',
+      templateId: 'shield-basic',
+      itemType: 'SHIELD',
+      name: `Escudo ${id}`,
+      coinPrice,
+      unitsSold: 0,
+      limitedStock: false,
+      active: true,
+      configuration: { charges: 1, applicableChallenges: 'ALL' },
+      ...overrides,
+    });
+    const ttlBoost = (id: number): ChestCatalogOffer =>
+      rawOffer(id, 80, {
+        itemType: 'BOOST_XP',
+        templateId: 'xp-boost',
+        name: `Boost ${id}`,
+        configuration: { multiplier: 2, boostMode: 'TTL', durationMinutes: 60 },
+      });
+
+    const toStep1 = (): void => {
+      component.patch({ name: 'Cofre', coinPrice: '100' });
+      component.next();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('catalog', [rawOffer(1, 50), rawOffer(2, 300), ttlBoost(3)]);
+    });
+
+    it('does not move on to Rarezas without a prize, and says why', () => {
+      fixture.detectChanges();
+      toStep1();
+
+      component.next();
+      fixture.detectChanges();
+
+      expect(component.step()).toBe(1);
+      expect(text()).toContain('Elegí al menos un premio para el cofre.');
+    });
+
+    it('adds and removes a prize with the suggested rarity, then moves on', () => {
+      fixture.detectChanges();
+      toStep1();
+
+      component.toggleOffer(2);
+      expect(component.value().prizes).toEqual([
+        {
+          id: 1,
+          sourceOfferId: 2,
+          rarity: 'LEGENDARY',
+          suggestedRarity: 'LEGENDARY',
+          isCustomRarity: false,
+        },
+      ]);
+
+      component.toggleOffer(2);
+      expect(component.value().prizes).toEqual([]);
+
+      component.toggleOffer(1);
+      component.next();
+      expect(component.step()).toBe(2);
+    });
+
+    it('suggests the rarities again when the price changes', () => {
+      fixture.detectChanges();
+      toStep1();
+      component.toggleOffer(2);
+
+      component.patch({ coinPrice: '250' });
+
+      expect(component.value().prizes[0]).toMatchObject({
+        rarity: 'RARE',
+        suggestedRarity: 'RARE',
+      });
+    });
+
+    it('does not let the stepper jump past an empty prizes step', () => {
+      fixture.detectChanges();
+      component.patch({ name: 'Cofre', coinPrice: '100' });
+
+      component.goTo(3);
+
+      expect(component.step()).toBe(1);
+      expect(component.prizesStepTouched()).toBe(true);
+    });
+
+    it('lists the prizes in the preview and takes one out from there', () => {
+      fixture.detectChanges();
+      toStep1();
+      component.toggleOffer(1);
+      component.toggleOffer(2);
+      fixture.detectChanges();
+
+      const preview = host().querySelector('app-chest-preview')!;
+      expect(preview.textContent).toContain('Escudo 1');
+      expect(preview.textContent).toContain('Escudo 2');
+
+      preview.querySelector<HTMLButtonElement>('.prize-remove button')!.click();
+      fixture.detectChanges();
+
+      expect(component.value().prizes.map(p => p.sourceOfferId)).toEqual([2]);
+    });
+
+    it('blocks a saved prize whose copy is a boost by duration until it is removed', () => {
+      const draft: ChestResponse = {
+        chestId: 7,
+        courseId: 'c-prog4',
+        name: 'Borrador',
+        coinPrice: 100,
+        showProbabilities: true,
+        status: 'DRAFT',
+        version: 1,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+        rarityWeights: { common: 60, rare: 25, epic: 12, legendary: 3 },
+        prizes: [
+          {
+            prizeId: 70,
+            rewardKind: 'ITEM',
+            position: 0,
+            rarity: 'COMMON',
+            suggestedRarity: 'COMMON',
+            probability: 100,
+            sourceOfferId: 3,
+            itemValue: 80,
+            itemType: 'BOOST_XP',
+            boostMode: 'TTL',
+            multiplier: 2,
+            name: 'XP de fin de semana',
+          },
+        ],
+        warnings: [],
+      };
+      fixture.componentRef.setInput('initialChest', draft);
+      fixture.detectChanges();
+      component.next();
+
+      component.next();
+      fixture.detectChanges();
+
+      expect(component.step()).toBe(1);
+      expect(text()).toContain(
+        'Quitá XP de fin de semana: los boosts por tiempo no pueden ser premio.',
+      );
+
+      component.toggleOffer(3);
+      component.toggleOffer(1);
+      component.next();
+      expect(component.step()).toBe(2);
+    });
+
+    it('changes nothing in a published chest', () => {
+      fixture.componentRef.setInput('isFrozen', true);
+      fixture.detectChanges();
+
+      component.toggleOffer(1);
+      component.removePrize(1);
+
+      expect(component.value().prizes).toEqual([]);
+    });
   });
 });

@@ -69,7 +69,8 @@ export class CommunityService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Retrieves the cohort community, auto-provisioning it on first visit.
+   * Retrieves the cohort community, auto-provisioning it on first visit. The pages show their own
+   * error state (or the access-denied page) when it fails, so there is no global toast.
    */
   getCommunity(cohortId: string): Observable<CohortCommunity> {
     return this.http.get<CohortCommunity>(`${COMMUNITY_BASE}/cohorts/${cohortId}`, {
@@ -79,6 +80,7 @@ export class CommunityService {
 
   /**
    * Retrieves the effective role and D8 permission matrix of the authenticated user in the cohort.
+   * The pages show their own error state (or the access-denied page) when it fails.
    */
   getMe(cohortId: string): Observable<CohortMe> {
     return this.http.get<CohortMe>(`${COMMUNITY_BASE}/cohorts/${cohortId}/me`, {
@@ -87,7 +89,8 @@ export class CommunityService {
   }
 
   /**
-   * Lists the official forums of the cohort community.
+   * Lists the official forums of the cohort community. The pages show their own error state, and
+   * the refresh after saving a forum falls back to the saved one, so there is no global toast.
    */
   getForums(cohortId: string): Observable<Forum[]> {
     return this.http.get<Forum[]>(`${COMMUNITY_BASE}/cohorts/${cohortId}/forums`, {
@@ -116,6 +119,16 @@ export class CommunityService {
       request,
       { context: skipErrorToast() },
     );
+  }
+
+  /**
+   * Deletes a forum that has no posts. The backend answers 409 `conflict` if it still has any, and
+   * the forum then can only be archived.
+   */
+  deleteForum(forumId: string): Observable<void> {
+    return this.http.delete<void>(`${COMMUNITY_BASE}/forums/${forumId}`, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -322,7 +335,8 @@ export class CommunityService {
 
   /**
    * Casts or toggles a vote on a post.
-   * Sending the same vote value cancels it.
+   * Sending the same vote value cancels it. The screen explains a refused vote (own post, read-only
+   * community, no permission), so there is no global toast.
    */
   votePost(postId: string, value: VoteValue): Observable<VoteResponse> {
     return this.http.put<VoteResponse, VoteRequest>(
@@ -334,7 +348,8 @@ export class CommunityService {
 
   /**
    * Casts or toggles a vote on an answer.
-   * Sending the same vote value cancels it.
+   * Sending the same vote value cancels it. The thread explains a refused vote, so there is no
+   * global toast.
    */
   voteAnswer(answerId: string, value: VoteValue): Observable<VoteResponse> {
     return this.http.put<VoteResponse, VoteRequest>(
@@ -360,7 +375,9 @@ export class CommunityService {
   }
 
   /**
-   * Retrieves the full thread of a post with ordered answers.
+   * Retrieves the full thread of a post with ordered answers. Every caller shows its own failure
+   * (the load callout, the load-more message) or absorbs it (the agent notes poll), so there is no
+   * global toast.
    */
   getPostThread(postId: string, page = 0, size = 50): Observable<PostDetail> {
     return this.http.get<PostDetail>(`${COMMUNITY_BASE}/posts/${postId}`, {
@@ -370,7 +387,8 @@ export class CommunityService {
   }
 
   /**
-   * Posts an answer to an existing question post thread.
+   * Posts an answer to an existing question post thread. The thread explains a refusal, so there
+   * is no global toast.
    */
   createAnswer(postId: string, contentMarkdown: string): Observable<ThreadAnswer> {
     return this.http.post<ThreadAnswer, CreateAnswerRequest>(
@@ -381,7 +399,8 @@ export class CommunityService {
   }
 
   /**
-   * Accepts, toggles off, or replaces the accepted answer of a question.
+   * Accepts, toggles off, or replaces the accepted answer of a question. The thread explains a
+   * refusal, so there is no global toast.
    */
   acceptAnswer(answerId: string, page = 0, size = 50): Observable<PostDetail> {
     return this.http.post<PostDetail, null>(`${COMMUNITY_BASE}/answers/${answerId}/accept`, null, {
@@ -391,7 +410,8 @@ export class CommunityService {
   }
 
   /**
-   * Retrieves a signed download URL valid for 1 hour for the specified attachment.
+   * Retrieves a signed download URL valid for 1 hour for the specified attachment. The download
+   * shows its own failure and the preview keeps the file as a chip, so there is no global toast.
    *
    * @param attachmentId UUID of the attachment.
    * @returns Observable with the download URL and expiration timestamp.
@@ -405,7 +425,7 @@ export class CommunityService {
 
   /**
    * Deletes an attachment permanently from Garage storage and database.
-   * Only the author can perform this operation.
+   * Only the author can perform this operation. The thread shows its own failure.
    *
    * @param attachmentId UUID of the attachment to delete.
    * @returns Observable completing when deleted.
@@ -416,7 +436,8 @@ export class CommunityService {
     });
   }
   /**
-   * Officially validates a post (challenge resolution) as teacher/docente.
+   * Officially validates a post (challenge resolution) as teacher/docente. The thread explains a
+   * refusal, so there is no global toast.
    */
   validatePost(postId: string): Observable<void> {
     return this.http.post<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`, null, {
@@ -425,7 +446,7 @@ export class CommunityService {
   }
 
   /**
-   * Removes official teacher validation from a post.
+   * Removes official teacher validation from a post. The thread explains a refusal.
    */
   invalidatePost(postId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}/validation`, {
@@ -434,7 +455,7 @@ export class CommunityService {
   }
 
   /**
-   * Officially validates an answer as teacher/docente.
+   * Officially validates an answer as teacher/docente. The thread explains a refusal.
    */
   validateAnswer(answerId: string): Observable<void> {
     return this.http.post<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`, null, {
@@ -443,7 +464,7 @@ export class CommunityService {
   }
 
   /**
-   * Removes official teacher validation from an answer.
+   * Removes official teacher validation from an answer. The thread explains a refusal.
    */
   invalidateAnswer(answerId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}/validation`, {
@@ -647,7 +668,7 @@ export class CommunityService {
   }
 
   /**
-   * Soft deletes a post by marking is_deleted = true.
+   * Soft deletes a post by marking is_deleted = true. The thread explains a refusal.
    */
   deletePost(postId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/posts/${postId}`, {
@@ -656,7 +677,8 @@ export class CommunityService {
   }
 
   /**
-   * Partially updates an answer (markdown content, and optional reason).
+   * Partially updates an answer (markdown content, and optional reason). The thread explains a
+   * refusal, so there is no global toast.
    */
   updateAnswer(answerId: string, request: UpdateAnswerRequest): Observable<ThreadAnswer> {
     return this.http.patch<ThreadAnswer, UpdateAnswerRequest>(
@@ -667,7 +689,7 @@ export class CommunityService {
   }
 
   /**
-   * Soft deletes an answer by marking is_deleted = true.
+   * Soft deletes an answer by marking is_deleted = true. The thread explains a refusal.
    */
   deleteAnswer(answerId: string): Observable<void> {
     return this.http.delete<void>(`${COMMUNITY_BASE}/answers/${answerId}`, {

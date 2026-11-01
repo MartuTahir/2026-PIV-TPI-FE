@@ -5,10 +5,13 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
-import { Observable, of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
@@ -766,6 +769,80 @@ describe('SectionResourcesContainerComponent', () => {
         ['/courses', 'cohort-1', 'general', 'resources', 'new'],
         { queryParams: { returnUrl: router.url } },
       );
+    });
+
+    it('asks for the repository of a unit of its own roadmap in a side sheet, not another page', () => {
+      const router = TestBed.inject(Router);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      fixture.componentRef.setInput('roadmapOnly', true);
+
+      fixture.componentInstance.openSectionResources('repository');
+
+      expect(navigate).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.repositoryDrawerOpen()).toBe(true);
+
+      fixture.componentInstance.onRepositoryFinished();
+
+      expect(fixture.componentInstance.repositoryDrawerOpen()).toBe(false);
+    });
+  });
+  describe('exam modality of a boss node', () => {
+    const bossNode = {
+      id: 'node-boss',
+      name: 'Examen final',
+      type: 'boss',
+      challengeId: 'challenge-boss',
+    } as Activity;
+
+    /** The unit the boss belongs to, before the component reads it. */
+    function prepareBoss(): ChallengeAttemptService {
+      const store = TestBed.inject(RoadmapStore);
+      vi.spyOn(store, 'unitOfCourseSection').mockReturnValue({
+        id: 'unit-1',
+        name: 'Unidad 1',
+        xpThreshold: 0,
+        order: 1,
+        activities: [bossNode],
+      });
+      fixture.destroy();
+      fixture = TestBed.createComponent(SectionResourcesContainerComponent);
+      fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+      fixture.componentRef.setInput('courseSectionId', 'section-1');
+      fixture.componentRef.setInput('sectionTitle', 'Unidad 1');
+      fixture.detectChanges();
+      return TestBed.inject(ChallengeAttemptService);
+    }
+
+    function catalogOf(type: ChallengeCatalog['type']): ChallengeCatalog {
+      return { id: 'challenge-boss', status: 'PUBLISHED', currentVersion: 1, type };
+    }
+
+    it('opens a practical exam with the practical screen, not the theoretical one', () => {
+      const attempts = prepareBoss();
+      const read = vi
+        .spyOn(TestBed.inject(ChallengesService), 'getChallenge')
+        .mockReturnValue(of(catalogOf('PRACTICAL')));
+
+      fixture.componentInstance.openChallenge(bossNode);
+
+      expect(read).toHaveBeenCalledWith('challenge-boss', expect.anything());
+      expect(attempts.open).toHaveBeenCalledWith(
+        expect.objectContaining({ nodeType: 'practical-challenge', isExam: true }),
+      );
+    });
+
+    it('refuses to open when the modality cannot be read instead of guessing', () => {
+      const attempts = prepareBoss();
+      const toast = TestBed.inject(ToastService);
+      const warn = vi.spyOn(toast, 'error');
+      vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
+        throwError(() => new Error('403')),
+      );
+
+      fixture.componentInstance.openChallenge(bossNode);
+
+      expect(attempts.open).not.toHaveBeenCalled();
+      expect(warn.mock.calls[0][0]).toContain('modalidad');
     });
   });
 });
