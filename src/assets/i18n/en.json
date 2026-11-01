@@ -13774,6 +13774,7 @@
       "fields": {
         "organizationLogo": {
           "label": "Organization logo",
+          "menu": "Change logo",
           "hint": "SVG, PNG or WebP, up to 512 KB. It shows in the sidebar and the top bar.",
           "upload": "Upload logo",
           "change": "Change logo",
@@ -13782,6 +13783,7 @@
         },
         "organizationFavicon": {
           "label": "Organization favicon",
+          "menu": "Change favicon",
           "hint": "ICO, SVG, PNG or WebP, up to 512 KB. Shown in the browser tab.",
           "upload": "Upload favicon",
           "change": "Change favicon",
@@ -13885,7 +13887,6 @@
         "globalGit": "GitHub connection",
         "globalGitLinked": "Linked",
         "globalGitUnlinked": "Not linked",
-        "brandCaption": "Educational platform",
         "faviconTab": "Browser tab",
         "description": "This is how the settings will look on the platform.",
         "organizationGit": "GitHub connection",

@@ -13810,6 +13810,7 @@
       "fields": {
         "organizationLogo": {
           "label": "Logotipo da organização",
+          "menu": "Alterar logotipo",
           "hint": "SVG, PNG ou WebP, até 512 KB. Ele é exibido na barra lateral e na barra superior.",
           "upload": "Carregar logotipo",
           "change": "Alterar logotipo",
@@ -13818,6 +13819,7 @@
         },
         "organizationFavicon": {
           "label": "Favicon da organização",
+          "menu": "Alterar favicon",
           "hint": "ICO, SVG, PNG ou WebP, até 512 KB. Ele é exibido na guia do navegador.",
           "upload": "Carregar favicon",
           "change": "Alterar favicon",
@@ -13921,7 +13923,6 @@
         "globalGit": "Conexão com o GitHub",
         "globalGitLinked": "Vinculada",
         "globalGitUnlinked": "Não vinculada",
-        "brandCaption": "Plataforma educacional",
         "faviconTab": "Aba do navegador",
         "description": "É assim que a configuração será exibida na plataforma.",
         "organizationGit": "Conexão com o GitHub",
