@@ -165,8 +165,9 @@
   }
 }
 
-/* Short windows (e.g. 1360x760): the backpack shrinks, with the slots in use and their meter
-   under it, and the card and its compartments tighten their padding so the three rows fit the screen. */
+/* Short windows (e.g. 1360x760): the backpack shrinks, with the title and the slots in use beside
+   it instead of under it, and the card and its compartments tighten their padding so the three
+   rows and the status line fit the screen. */
 @media (width >= 900px) and (height < 840px) {
   .suitcase-body {
     gap: var(--space-2);
@@ -174,7 +175,13 @@
   }
 
   .pack-head {
-    gap: var(--space-1);
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--space-3);
+  }
+
+  .pack-meta {
+    align-items: flex-start;
   }
 
   .pack-art {
