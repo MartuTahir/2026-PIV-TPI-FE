@@ -19,7 +19,7 @@ const ACCENTS: readonly RegionAccent[] = [
 ];
 
 const NEUTRAL_ICON = '🗺️';
-const FALLBACK_GLYPH = '◆';
+const FALLBACK_GLYPH = 'map';
 
 // Region identity on the learning map: each unit is drawn as a region whose icon and accent come
 // only from its stored biome. If this mapping drifts, the teacher sees a unit with the wrong icon

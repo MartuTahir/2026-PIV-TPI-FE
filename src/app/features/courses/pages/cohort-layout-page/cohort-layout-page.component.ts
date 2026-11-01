@@ -22,8 +22,9 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { isCohortGitConfigured } from '../../data-access/cohort-git.models';
 import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
-import { cohortDisplayName } from '../../data-access/cohort-settings.models';
+import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { courseCodeMessage, errorCode, errorStatus } from '../../data-access/http-error.utils';
 import {
@@ -56,6 +57,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
  * Container layout page acting as the shell wrapper for a course cohort (professor view).
  * Integrates persistent header metadata, internal navigation, and the router outlet.
  */
+
 @Component({
   selector: 'app-cohort-layout-page',
   standalone: true,
@@ -98,6 +100,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [isStudent]="isStudent()"
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
+          [hasGitOrganization]="hasGitOrganization()"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
@@ -117,16 +120,17 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [hiddenTabs]="hiddenTabs()"
           [isArchived]="isArchived()"
           [canViewDashboard]="canViewDashboard()"
+          [canViewIntegrity]="canViewIntegrity()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
             @if (isArchived()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.archivedTitle' | t">
+              <generic-callout tone="info" [title]="'courses.layout.archivedTitle' | t">
                 <p>{{ 'courses.layout.archivedBody' | t }}</p>
               </generic-callout>
             } @else if (isReadOnly() && !isStudent()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.readOnlyTitle' | t">
+              <generic-callout tone="info" [title]="'courses.layout.readOnlyTitle' | t">
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
@@ -234,9 +238,34 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
+  /** The integrity board is the evidence of the attempts of the course: teachers only. */
+  readonly canViewIntegrity = computed(
+    () => !this.facade.isStudent() && this.permissions.can('viewAttemptEvidence'),
+  );
   readonly isStudent = this.facade.isStudent;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
+
+  /**
+   * Whether the course works with GitHub. Without an organization no practical challenge can
+   * create its repository, so only these courses offer the download of the practical environment.
+   * The call stays quiet and a response that is not available falls back to the settings key.
+   *
+   * A course with practical authoring enabled also counts: students cannot read the Git
+   * configuration yet (that endpoint answers 403 to them), so without this a student of a course
+   * with practical work would never see the download. Drop it once that read is open to members.
+   */
+  private readonly gitConfig = this.coursesService.getCohortGitConfigResource(() =>
+    // A student's session is answered 403 by that endpoint: their visibility comes from the
+    // settings and the authoring flags, so there is no point in a request that always fails.
+    this.isStudent() ? undefined : this.cohort()?.id,
+  );
+  readonly hasGitOrganization = computed(
+    () =>
+      isCohortGitConfigured(this.gitConfig.hasValue() ? this.gitConfig.value() : undefined) ||
+      readCohortSettings(this.cohort()?.settings).gitOrganization !== '' ||
+      this.facade.authoringAvailable(),
+  );
 
   /** The same permissions the tab routes check (cohortCapabilityGuard), so no tab opens on a 403. */
   readonly hiddenTabs = computed(() => {
@@ -457,7 +486,8 @@ export class CohortLayoutPageComponent {
           const successful = results.filter(r => r.success);
           const failed = results.filter(r => !r.success);
 
-          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately
+          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately,
+          // and the participants table of the child route, which loads its own list.
           if (successful.length > 0) {
             this.rosterResource.reload();
             this.facade.loadCohort(cohortId);

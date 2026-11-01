@@ -81,7 +81,6 @@ import {
   toTrendFilter,
   trendFilterItems,
 } from '../../data-access/teacher-panel.view';
-import { ManualNoticeModalComponent } from '../../ui/manual-notice-modal/manual-notice-modal.component';
 import { TeacherPanelCourseFormComponent } from '../../ui/course-form/course-form.component';
 import { TeacherPanelFilterMenuComponent } from '../../ui/filter-menu/filter-menu.component';
 import { TeacherPanelLivesHeartsComponent } from '../../ui/lives-hearts/lives-hearts.component';
@@ -142,7 +141,6 @@ const PLATFORM_SCOPE = '*platform*';
     TeacherPanelRiskSummaryComponent,
     TeacherPanelStudentComparatorComponent,
     TeacherPanelStudentDetailComponent,
-    ManualNoticeModalComponent,
     TPipe,
   ],
   providers: [UserLookupService],
@@ -438,17 +436,8 @@ export class TeacherPanelPageComponent {
     computation: () => null,
   });
 
-  /** Student whose reminder notice modal is open. */
-  readonly remindStudent = signal<StudentRowView | null>(null);
-
-  /** Whether the reminder modal is open. */
-  readonly remindModalOpen = signal(false);
-
   /** Whether a notice submission is in flight. */
   readonly remindSending = signal(false);
-
-  /** Idempotency key generated when the modal opens and kept across retries. */
-  readonly remindIdempotencyKey = signal('');
 
   /** Idempotency key generated for inline notices and kept across retries. */
   readonly inlineNoticeIdempotencyKey = signal('');
@@ -769,24 +758,7 @@ export class TeacherPanelPageComponent {
   }
 
   closeDetail(): void {
-    if (this.remindModalOpen()) {
-      return;
-    }
     this.selectedStudentId.set(null);
-  }
-
-  openRemindModal(student: StudentRowView): void {
-    this.remindStudent.set(student);
-    this.remindIdempotencyKey.set(crypto.randomUUID());
-    this.remindModalOpen.set(true);
-  }
-
-  closeRemindModal(): void {
-    if (this.remindSending()) {
-      return;
-    }
-    this.remindModalOpen.set(false);
-    this.remindIdempotencyKey.set('');
   }
 
   /** Whether the cross-student comparator drawer is open (Taiga #11598). */
@@ -842,36 +814,6 @@ export class TeacherPanelPageComponent {
           this.toastService.error(
             `${this.i18n.t('admin.teacherPanel.notice.failed')} ${backofficeErrorText(error, this.i18n).message}`,
           );
-        },
-      });
-  }
-
-  confirmRemindNotice(reason: string): void {
-    const student = this.remindStudent();
-    const currentCourse = student ? this.noticeCourseOf(student) : undefined;
-    if (!student || !currentCourse || this.remindSending()) {
-      return;
-    }
-
-    this.remindSending.set(true);
-    let idempotencyKey = this.remindIdempotencyKey();
-    if (!idempotencyKey) {
-      idempotencyKey = crypto.randomUUID();
-      this.remindIdempotencyKey.set(idempotencyKey);
-    }
-
-    this.teacherPanel
-      .sendManualNotice(currentCourse, student.studentId, reason, idempotencyKey)
-      .subscribe({
-        next: () => {
-          this.remindSending.set(false);
-          this.remindModalOpen.set(false);
-          this.remindIdempotencyKey.set('');
-          this.toastService.success(this.i18n.t('admin.teacherPanel.notice.sent'));
-        },
-        error: () => {
-          this.remindSending.set(false);
-          this.toastService.error(this.i18n.t('admin.teacherPanel.notice.failed'));
         },
       });
   }

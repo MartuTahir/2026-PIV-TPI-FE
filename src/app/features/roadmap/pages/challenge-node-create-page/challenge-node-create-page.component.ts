@@ -127,11 +127,12 @@ import type {
   BaseTemplate,
   CourseCatalogManageOffer,
 } from '../../../marketplace/data-access/catalog-manage.models';
+import { toNodeDifficulty } from '../../data-access/challenge-pool/challenge-pool-mapper';
 import { ChallengePoolStore } from '../../data-access/challenge-pool/challenge-pool.store';
 import type { ChallengePoolItem } from '../../data-access/challenge-pool/challenge-pool.models';
 import {
   ICON_KEYS,
-  XP_BY_DIFFICULTY,
+  FALLBACK_XP_BY_DIFFICULTY,
   type Activity,
   type IconKey,
   type ItemEffect,
@@ -588,7 +589,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly defaultXp = computed(
     () =>
       baseXpFor(this.courseXp(), this.form.difficulty()) ??
-      XP_BY_DIFFICULTY[this.form.difficulty()],
+      FALLBACK_XP_BY_DIFFICULTY[toNodeDifficulty(this.form.difficulty())],
   );
   /** The rules card reads the XP default and range of this page, not the engine's PAR-01 window. */
   readonly rulesContext = computed<SettingsContext>(() => ({
@@ -1264,6 +1265,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     // The description opens as rich text, the editor teachers use most.
     this.form.descriptionMode.set('rich');
     effect(() => this.store.ensureOpen(this.cohortId()));
+    // The pool of existing challenges is read only by screens that ask for it.
+    untracked(() => this.pool.enable());
     effect(() => {
       if (this.source() === 'new' && this.form.type() === 'PRACTICAL') this.teaching.load();
     });
@@ -1832,7 +1835,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         this.source() === 'new'
           ? htmlToPlain(this.form.description()).trim() || undefined
           : undefined,
-      difficulty: existing?.difficulty ?? challenge?.difficulty ?? this.form.difficulty(),
+      // The node keeps the PAR-01 key of the challenge's difficulty, as the course map reads it.
+      difficulty: toNodeDifficulty(
+        existing?.difficulty ?? challenge?.difficulty ?? this.form.difficulty(),
+      ),
       challengeId: existing?.challengeId ?? challenge?.id,
       livesPolicy: this.livesPolicy(),
       // A new challenge is a draft until its content is written: the node waits hidden for it.

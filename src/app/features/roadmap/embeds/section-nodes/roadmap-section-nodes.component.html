@@ -45,7 +45,7 @@
             <generic-icon [name]="iconOf(row)" [size]="20" />
           </span>
           <div class="node-copy">
-            @if (resource?.kind === 'FILE' && resource) {
+            @if (resource && (resource.kind === 'FILE' || resource.richContentFormat)) {
               <button
                 genericButton
                 type="button"
@@ -69,7 +69,7 @@
                 {{ node?.name ?? resource?.title }}
                 <span class="sr-only">{{ 'roadmapNodes.newTab' | t }}</span>
               </a>
-            } @else if (node?.challengeId) {
+            } @else if (node?.challengeId && !node?.challengeUnavailable) {
               <button
                 genericButton
                 type="button"
@@ -85,7 +85,7 @@
             }
             @if (node) {
               <span class="node-type">
-                {{ nodeTypeLabel[node.type] | t }}
+                {{ nodeTypeText(node) }}
                 @if (resource?.kindLabel; as kind) {
                   · {{ kind }}
                 }
@@ -93,20 +93,24 @@
             } @else if (resource?.kindLabel; as kind) {
               <span class="node-type node-kind">{{ kind }}</span>
             }
-            @if (node && prerequisiteChips().get(node.id); as dependencies) {
-              <app-prerequisite-chips
-                [prerequisites]="dependencies.chips"
-                [modeKey]="dependencies.modeKey"
-                (chosen)="goToPrerequisite($event)"
-              />
+            @if (node && savedConnections().get(node.id); as connections) {
+              @if (!node.rule && prerequisiteChips().get(node.id); as dependencies) {
+                <app-prerequisite-chips
+                  [prerequisites]="dependencies.chips"
+                  [modeKey]="dependencies.modeKey"
+                  (chosen)="goToPrerequisite($event)"
+                />
+              } @else if (connections.requirements.length) {
+                <generic-badge tone="neutral" size="sm">
+                  {{ 'roadmap.sectionNodes.requirements.label' | t }}:
+                  {{ connections.requirements.join(', ') }}
+                </generic-badge>
+              }
             }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
                 {{ 'roadmapNodes.challengeUnavailable' | t }}
               </generic-badge>
-            }
-            @if (node) {
-              <span class="sr-only dep-sr">{{ dependencyTexts().get(node.id) }}</span>
             }
           </div>
           @if (canWrite()) {
@@ -186,6 +190,7 @@
     <app-entity-editor-dialog
       kind="node"
       [heading]="e.heading | t"
+      [nodeId]="e.nodeId"
       [initialTitle]="e.title"
       [initialDescription]="e.description"
       [initialBiome]="e.biome"
@@ -193,6 +198,7 @@
       [initialUrl]="e.url"
       [initialChallengeId]="e.challengeId ?? ''"
       [initialChallengeTitle]="e.challengeTitle ?? ''"
+      [initialChallengeCreatedNotice]="e.challengeCreatedNotice ?? false"
       [initialIsMandatory]="e.isMandatory ?? true"
       [initialLivesPolicy]="e.livesPolicy ?? 'STANDARD'"
       [initialAvailable]="e.available ?? true"
@@ -202,6 +208,9 @@
       [initialIconKey]="e.iconKey"
       [initialContentId]="e.contentId"
       [initialDifficulty]="e.difficulty"
+      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+      [maxRetries]="courseParameters.maxRetries()"
+      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
       [initialAvailableFrom]="e.availableFrom"
       [initialAvailableUntil]="e.availableUntil"
       [initialAllowedRetries]="e.allowedRetries"
@@ -219,9 +228,6 @@
       [canCreateChallenge]="canAuthorChallenges()"
       [offersNewChallenge]="false"
       [challengeAuthoring]="challengeAuthoring()"
-      [hideNodeType]="
-        e.nodeType === 'theoretical-challenge' || e.nodeType === 'practical-challenge'
-      "
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
       [ruleOptions]="editingRuleOptions()"
       [initialRuleIds]="e.ruleIds ?? (e.nodeId ? savedPrerequisitesOf(e.nodeId) : [])"
@@ -229,6 +235,7 @@
       [initialRule]="e.nodeId ? savedRuleOf(e.nodeId) : undefined"
       [rulesCombined]="!!e.nodeId && !!savedRuleOf(e.nodeId)"
       [retriesFromMotor]="retriesFromMotor()"
+      [challengeDefaults]="challengeDefaultsFromMotor()"
       [canAddResource]="canLeaveToCreate()"
       [allowHtmlPage]="canAddHtmlPage()"
       [pendingLink]="e.pendingLink ?? null"
@@ -256,6 +263,9 @@
       [challengeAuthoring]="challengeAuthoring()"
       (createChallenge)="onWizardCreateChallenge($event)"
       [challengePool]="challengePoolStore.catalog()"
+      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+      [maxRetries]="courseParameters.maxRetries()"
+      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
       [materialsOf]="materialsOf"
       [aiEnabled]="aiEnabled()"
       [courseCohortId]="store.courseCohortId() ?? ''"
@@ -329,30 +339,18 @@
         </div>
       </generic-modal>
     } @else {
-      <!-- A material without node is deleted from Courses: it always asks first. -->
+      <!-- A simple destructive action gets the kit's two-choice confirmation. -->
       @let removal = removalTexts(row);
-      <generic-modal
+      <generic-confirm-modal
         [open]="true"
         [title]="removal.title | t"
-        [subtitle]="titleOf(row)"
-        size="sm"
-        [closeLabel]="'courses.common.close' | t"
-        (closed)="cancelRemoval()"
-      >
-        <p class="remove-confirm-lead">{{ removal.lead | t }}</p>
-        <div class="modal-actions" footer>
-          <generic-button variant="ghost" cdkFocusInitial (click)="cancelRemoval()">
-            {{ 'courses.common.cancel' | t }}
-          </generic-button>
-          <generic-button
-            variant="danger"
-            [attr.aria-label]="removal.aria | t: { name: titleOf(row) }"
-            (click)="confirmRemoval()"
-          >
-            {{ removal.confirm | t }}
-          </generic-button>
-        </div>
-      </generic-modal>
+        [message]="removal.lead | t"
+        [confirmLabel]="removal.confirm | t"
+        [cancelLabel]="'courses.common.cancel' | t"
+        [destructive]="true"
+        (confirmed)="confirmRemoval()"
+        (cancelled)="cancelRemoval()"
+      />
     }
   }
 </ng-template>

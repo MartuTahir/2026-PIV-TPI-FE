@@ -37,6 +37,7 @@ import {
 } from '../../types/challenge-response';
 import { ChallengeSettings, resolveChallengeSettings } from '../../types/challenge-settings';
 import { TeachingDestination, TeachingOptions } from '../../data-access/teaching-options.models';
+import { poolBadgeOf } from '../../practical-challenges/data-access/challenge-pool-count.service';
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import { QuizEditActionComponent } from '../quiz-edit-action/quiz-edit-action.component';
 import {
@@ -91,6 +92,8 @@ export class ChallengeSidePanelComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly challenge = input.required<Challenge>();
+  /** Pool rows of the challenge, base included; undefined when the list has no row for it. */
+  readonly variantCount = input<number | undefined>(undefined);
   readonly drawerMode = input(false);
   readonly readOnlyView = input(false);
   readonly activeTab = model<'details' | 'history'>('details');
@@ -291,6 +294,9 @@ export class ChallengeSidePanelComponent {
   }
 
   readonly statusTone = computed(() => challengeStatusTone(this.challenge().status));
+
+  /** Pool badge of the challenge, or null when it is not a pool. */
+  readonly pool = computed(() => poolBadgeOf(this.variantCount()));
 
   readonly sortedVersions = computed<readonly ChallengeVersion[]>(() => {
     const list = this.versions();

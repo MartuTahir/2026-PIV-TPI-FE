@@ -132,11 +132,13 @@ describe('ChallengeNodeCreatePageComponent', () => {
   const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
   const urls = new DefaultUrlSerializer();
   const success = vi.fn();
+  const poolEnable = vi.fn();
 
   beforeEach(async () => {
     store = new RoadmapStoreStub();
     createChallenge = vi.fn(() => of(CREATED));
     navigate.mockReset().mockResolvedValue(true);
+    poolEnable.mockReset();
     navigateByUrl.mockReset().mockResolvedValue(true);
     ensureFromMotor.mockClear();
     provisioningStatus.mockClear();
@@ -168,7 +170,10 @@ describe('ChallengeNodeCreatePageComponent', () => {
         provideFakeAuthoringParameters(),
         provideSpanishI18n(),
         { provide: RoadmapStore, useValue: store },
-        { provide: ChallengePoolStore, useValue: { catalog: signal(EMPTY_POOL), reload: vi.fn() } },
+        {
+          provide: ChallengePoolStore,
+          useValue: { catalog: signal(EMPTY_POOL), reload: vi.fn(), enable: poolEnable },
+        },
         { provide: ChallengesService, useValue: { createChallenge } },
         { provide: ChallengeAuthoringService, useValue: { ensureFromMotor, provisioningStatus } },
         {
@@ -448,6 +453,10 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(createChallenge).toHaveBeenCalledTimes(1);
     expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(2);
     expect(navigateByUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the pool of existing challenges of the course', () => {
+    expect(poolEnable).toHaveBeenCalled();
   });
 
   it('saves the chosen prerequisites as the unlock rule of the new node', async () => {

@@ -49,21 +49,32 @@ export class AdminUsersService {
       .pipe(map(page => page.totalElements));
   }
 
+  /** The delete modal explains every failure itself, so there is no global toast. */
   deleteUser(id: string, body: DeleteUserRequest): Observable<void> {
-    return this.http.deleteWithBody<void, DeleteUserRequest>(API.userById(id), body);
+    return this.http.deleteWithBody<void, DeleteUserRequest>(API.userById(id), body, {
+      context: skipErrorToast(),
+    });
   }
 
+  /** The role drawer explains every failure itself, so there is no global toast. */
   changeRole(id: string, body: ChangeRoleRequest): Observable<AdminUser> {
-    return this.http.patch<AdminUser, ChangeRoleRequest>(API.userRole(id), body);
+    return this.http.patch<AdminUser, ChangeRoleRequest>(API.userRole(id), body, {
+      context: skipErrorToast(),
+    });
   }
 
   createWhitelistRequest(body: CreateWhitelistRequest): Observable<WhitelistRequest> {
     return this.http.post<WhitelistRequest, CreateWhitelistRequest>(API.whitelistRequests, body);
   }
 
-  /** ADMIN/GESTOR direct add — POST /api/users/whitelist (DEC-29). */
+  /**
+   * ADMIN/GESTOR direct add — POST /api/users/whitelist (DEC-29). Both callers (the new user
+   * drawer and the whitelist page) explain every failure themselves, so there is no global toast.
+   */
   addEmailToWhitelist(body: AddEmailRequest): Observable<{ id: string }> {
-    return this.http.post<{ id: string }, AddEmailRequest>(API.whitelist, body);
+    return this.http.post<{ id: string }, AddEmailRequest>(API.whitelist, body, {
+      context: skipErrorToast(),
+    });
   }
 
   /**
@@ -92,9 +103,12 @@ export class AdminUsersService {
     });
   }
 
-  /** ADMIN/GESTOR remove from whitelist — DELETE /api/users/whitelist/{id}. */
+  /**
+   * ADMIN/GESTOR remove from whitelist — DELETE /api/users/whitelist/{id}. The whitelist page
+   * words the failure in its own toast, so the global one would repeat it.
+   */
   removeWhitelistEntry(id: string): Observable<void> {
-    return this.http.delete<void>(`${API.whitelist}/${id}`);
+    return this.http.delete<void>(`${API.whitelist}/${id}`, { context: skipErrorToast() });
   }
 
   /** Reissues an expired invitation for an existing whitelist entry. */
@@ -116,19 +130,31 @@ export class AdminUsersService {
    * One page of the review queue, newest first, optionally narrowed to one status —
    * GET /api/users/whitelist/requests/paged. Its `totalElements` counts the whole filtered
    * queue, so a caller can show "N pending" without downloading every request.
+   * `quiet` skips the interceptor's error toast, for a caller that explains the failure itself.
    */
   listWhitelistRequestsPage(
-    options: { status?: WhitelistRequestStatus; page?: number; size?: number } = {},
+    options: {
+      status?: WhitelistRequestStatus;
+      page?: number;
+      size?: number;
+      quiet?: boolean;
+    } = {},
   ): Observable<WhitelistRequestPageResponse> {
     const params: Record<string, string | number> = {
       page: options.page ?? 0,
       size: options.size ?? 10,
     };
     if (options.status) params['status'] = options.status;
-    return this.http.get<WhitelistRequestPageResponse>(API.whitelistRequestsPaged, { params });
+    return this.http.get<WhitelistRequestPageResponse>(API.whitelistRequestsPaged, {
+      params,
+      context: new HttpContext().set(SKIP_ERROR_TOAST, options.quiet ?? false),
+    });
   }
 
+  /** The whitelist page words the failure in its own toast, so the global one would repeat it. */
   reviewWhitelistRequest(id: string, body: ReviewWhitelistRequest): Observable<void> {
-    return this.http.patch<void, ReviewWhitelistRequest>(API.whitelistRequestById(id), body);
+    return this.http.patch<void, ReviewWhitelistRequest>(API.whitelistRequestById(id), body, {
+      context: skipErrorToast(),
+    });
   }
 }

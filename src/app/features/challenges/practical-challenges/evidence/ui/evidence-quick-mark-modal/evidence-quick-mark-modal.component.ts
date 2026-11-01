@@ -102,16 +102,21 @@ export class EvidenceQuickMarkModalComponent {
   readonly saving = input(false);
   /** Whether the last attempt to store it failed; the text stays so it can be sent again. */
   readonly failed = input(false);
+  /** What was written for this fact before the dialog was closed without saving. */
+  readonly draft = input('');
   /** Emitted with the trimmed observation once it is long enough. */
   readonly saved = output<string>();
-  /** Emitted when the professor leaves without saving. */
-  readonly closed = output<void>();
+  /**
+   * Emitted when the professor leaves without saving, with what was written, so the container can
+   * give it back when the same fact is marked again.
+   */
+  readonly closed = output<string>();
 
   readonly maxLength = QUICK_MARK_MAX_LENGTH;
-  /** A new fact starts a blank observation. */
-  readonly rationale = linkedSignal(() => {
-    this.context();
-    return '';
+  /** A new fact starts from what was written for it before, or blank. */
+  readonly rationale = linkedSignal({
+    source: () => [this.context(), this.draft()] as const,
+    computation: ([, draft]) => draft,
   });
   private readonly attempted = linkedSignal(() => {
     this.context();
@@ -137,6 +142,6 @@ export class EvidenceQuickMarkModalComponent {
 
   cancel(): void {
     if (this.saving()) return;
-    this.closed.emit();
+    this.closed.emit(this.rationale());
   }
 }

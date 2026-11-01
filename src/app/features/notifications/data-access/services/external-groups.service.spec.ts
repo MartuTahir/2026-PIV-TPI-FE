@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import {
   DiscordBotInviteResponse,
@@ -108,6 +109,8 @@ describe('ExternalGroupsService', () => {
     const watched = request as HttpResourceRequest;
     expect(watched.url).toBe('/notifications/courses/course%201/external-groups');
     expect(watched.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    // The panel shows its own load error; the course settings summary absorbs a 403.
+    expect(watched.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('skips the query when the course id is empty', () => {
@@ -140,6 +143,7 @@ describe('ExternalGroupsService', () => {
       discord_channel_id: '99',
     });
     expect(httpStub.options?.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
+    expect(httpStub.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(httpStub.postEndpoint).toBe(
       '/notifications/courses/course-1/external-groups/telegram/bind-code',
     );
@@ -184,5 +188,6 @@ describe('ExternalGroupsService', () => {
     expect(httpStub.postEndpoint).toBe('/notifications/courses/course-1/external-groups/reopen');
     service.purge('course-1').subscribe();
     expect(httpStub.deleteEndpoint).toBe('/notifications/courses/course-1/external-groups');
+    expect(httpStub.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 });

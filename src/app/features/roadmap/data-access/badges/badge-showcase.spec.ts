@@ -99,6 +99,21 @@ describe('badge showcase', () => {
       );
     });
 
+    it('removes terminal punctuation before the award-date separator', () => {
+      const item = badgeShowcaseItem(
+        i18n,
+        format,
+        badge({
+          criterion: undefined,
+          description: 'Completaste el nodo.',
+          grantedIn: '2026-10-12T15:00:00Z',
+        }),
+        true,
+      );
+
+      expect(item.description).toBe('Completaste el nodo · Obtenida el 12/10/2026');
+    });
+
     it('a pending badge says what earns it, never a date', () => {
       const item = badgeShowcaseItem(
         i18n,

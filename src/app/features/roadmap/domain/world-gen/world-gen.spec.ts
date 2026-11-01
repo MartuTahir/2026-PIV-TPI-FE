@@ -842,7 +842,18 @@ describe('world-gen v2 (world per section)', () => {
     expect(towersOf(lava).map(x => [x.moduleId, x.q, x.r, x.rotY])).toEqual(
       towersOf(desert).map(x => [x.moduleId, x.q, x.r, x.rotY]),
     );
-    for (const biome of ['meadow', 'snow'] as const) {
+    const snow = genSectionWorld(section({ biome: 'snow' }), 'a1');
+    const snowDir = '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/snow';
+    expect(towersOf(snow).length).toBeGreaterThan(0);
+    expect(towersOf(snow).every(t => t.model === `${snowDir}/desafio_hielo.glb`)).toBe(true);
+    expect(snow.attachments.length).toBeGreaterThan(0);
+    expect(snow.attachments.every(a => a.model === `${snowDir}/anexo_hielo.glb`)).toBe(true);
+    expect(snow.castle.model).toBe(`${snowDir}/fortaleza_hielo.glb`);
+    expect(snow.attachments.map(x => [x.q, x.r])).toEqual(moon.attachments.map(x => [x.q, x.r]));
+    expect(towersOf(snow).map(x => [x.moduleId, x.q, x.r, x.rotY])).toEqual(
+      towersOf(lava).map(x => [x.moduleId, x.q, x.r, x.rotY]),
+    );
+    for (const biome of ['meadow'] as const) {
       expect(BIOME_BUILDINGS[biome]).toBeUndefined();
       const w = genSectionWorld(section({ biome }), 'a1');
       expect(towersOf(w).every(t => t.model.includes('/buildings/green/building_tower_A_'))).toBe(

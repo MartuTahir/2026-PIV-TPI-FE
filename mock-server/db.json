@@ -101,6 +101,18 @@
       "created_at": "2026-01-09T10:00:00Z"
     }
   ],
+  "organizations": [
+    {
+      "id": "6f1c2a40-7d3b-4c8e-9a51-0b2e7f4d1a10",
+      "slug": "tup",
+      "name": "Tecnológica Universitaria Provincial",
+      "display_name": null,
+      "logo_url": null,
+      "primary_color": null,
+      "access_methods": ["PASSWORD"],
+      "self_registration": false
+    }
+  ],
   "whitelist": [
     {
       "id": "w1",

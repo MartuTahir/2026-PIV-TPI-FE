@@ -14,7 +14,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SRC_ROOT = fileURLToPath(new URL('../src/app', import.meta.url));
-const OVERLAY_TAG_PATTERN = /generic-modal|generic-drawer/;
+// A tag, not a string reference: a component may name the selectors inside code (`closest(...)`).
+const OVERLAY_TAG_PATTERN = /<generic-(?:modal|drawer)[\s>/]/;
 const DIRECTIVE_IMPORT_PATTERN = /OverlayFocusDirective/;
 
 async function collectComponentFiles(dir, out = []) {

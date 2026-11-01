@@ -12,6 +12,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { skipErrorToast } from '../../../../core/http';
 import { TPipe } from '../../../../core/i18n';
 import { CourseStudentStatsService } from '../../../courses/data-access/course-student-stats.service';
 import { MyAttemptsService } from '../../../challenges/data-access/my-attempts.service';
@@ -160,13 +161,17 @@ export class StudentHomeComponent {
     this.cohorts().map(cohort => toStudentCourse(cohort, this.stats().get(cohort.id))),
   );
 
-  protected readonly attempts = inject(MyAttemptsService).resource(() => ({
-    page: 0,
-    size: 10,
-    search: '',
-    status: '',
-    type: '',
-  }));
+  // Quiet: the results card shows its own error with a retry.
+  protected readonly attempts = inject(MyAttemptsService).resource(
+    () => ({
+      page: 0,
+      size: 10,
+      search: '',
+      status: '',
+      type: '',
+    }),
+    skipErrorToast,
+  );
   protected readonly completed = computed(() =>
     (this.attempts.hasValue() ? this.attempts.value().data : []).filter(
       attempt => attempt.detail.status === 'COMPLETED' && attempt.detail.score !== null,

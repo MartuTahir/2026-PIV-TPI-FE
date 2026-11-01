@@ -16,11 +16,16 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
-import { Observable, Subscription, of, switchMap, tap } from 'rxjs';
+import { Observable, Subscription, catchError, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -43,6 +48,13 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
 import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcile';
 import { isChallengeProvisioningError } from '../../data-access/challenge-authoring.models';
@@ -133,6 +145,18 @@ const isChallengeType = (value: string | undefined): value is ChallengeType =>
 /**
  * Pause in typing, in milliseconds, before the statement preview is refreshed.
  */
+/**
+ * The name of a file to add is only asked for a test: README, the descriptor and Main have a fixed
+ * path, and their name input is hidden, so requiring it would keep "Add" disabled for good.
+ */
+const nameRequiredForTests: ValidatorFn = control => {
+  const kind: unknown = control.parent?.get('kind')?.value;
+  const blank = String(control.value ?? '').trim() === '';
+  return typeof kind === 'string' && isTestKind(kind as TemplateFileKind) && blank
+    ? { required: true }
+    : null;
+};
+
 const PREVIEW_DEBOUNCE_MS = 400;
 
 /**
@@ -889,7 +913,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                   <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
                 }
                 <generic-button
-                  variant="primary"
+                  variant="secondary"
                   size="md"
                   [disabled]="savingContent()"
                   (click)="saveContent()"
@@ -1562,6 +1586,39 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly themeService = inject(ThemeService);
+  private readonly courses = inject(CoursesService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+
+  readonly effectiveCourseCohortId = computed(() => {
+    return this.cohortId() ?? this.authoringContext().courseCohortId ?? this.courseId() ?? null;
+  });
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.effectiveCourseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.effectiveCourseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const returnPath =
+        this.authoringContext().returnUrl ?? `/courses/${encodeURIComponent(courseId)}/general`;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: returnPath,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
 
   /** Query parameters of the entry URL, so the authoring context stays current. */
   private readonly queryParams = toSignal(this.route.queryParamMap, {
@@ -1576,7 +1633,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   /** Back destination: the safe course return URL, or the catalog standalone. */
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
     const returnUrl = this.authoringContext().returnUrl;
-    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+    if (returnUrl) {
+      return this.router.parseUrl(returnUrl);
+    }
+    const cohortId = this.effectiveCourseCohortId();
+    return cohortId ? this.router.createUrlTree(['/courses', cohortId, 'general']) : ['/courses'];
   });
 
   /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
@@ -2081,7 +2142,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   readonly addForm = this.fb.group({
     kind: ['readme' as TemplateFileKind, [Validators.required]],
-    name: ['', [Validators.required]],
+    name: ['', [nameRequiredForTests]],
     content: [''],
   });
 
@@ -2307,6 +2368,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       read: ElementRef,
     },
   );
+  /** The answer key editor, whose problem list explains a key that cannot be saved. */
+  private readonly keyEditor = viewChild<InlineKeyEditorComponent, ElementRef<HTMLElement>>(
+    InlineKeyEditorComponent,
+    { read: ElementRef },
+  );
 
   /**
    * Observers that persist each editor pane height while it is resized.
@@ -2354,6 +2420,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly leaveScope = signal<'statement' | 'saving'>('statement');
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     this.teaching.load();
 
     // The browser asks before the tab is closed or reloaded with work that is only in memory.
@@ -2661,6 +2728,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * Pre-fills the content with the template of the chosen kind when the kind changes.
    */
   onKindChange(): void {
+    // Only a test file takes a name: README, the descriptor and Main have a fixed path.
+    this.addForm.controls.name.updateValueAndValidity();
     this.addForm.controls.content.setValue(
       this.language().setupContent(this.addForm.controls.kind.value),
     );
@@ -2833,7 +2902,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   saveAndReturnToCatalog(): void {
     if (this.savingContent()) return;
     this.savingContent.set(true);
-    this.commitContent(() => this.returnToOrigin());
+    this.commitContent(() => {
+      // The page is left at once, so the saved hint would never be seen: the toast says it.
+      this.toast.success(this.i18n.t('contentPage.contentSaved'));
+      this.returnToOrigin();
+    });
   }
 
   /**
@@ -2848,7 +2921,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         this.router.navigateByUrl(returnUrl, { state: this.backState() }),
       );
     } else {
-      void this.leave.runUnguarded(() => this.router.navigate(['/challenges']));
+      void this.leave.runUnguarded(() => this.router.navigate(['/courses']));
     }
   }
 
@@ -2865,13 +2938,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @param onSaved callback run after a successful commit
    */
   /**
-   * Reports why the content could not be saved in the toast at the bottom right, like the
-   * other errors of the app, and keeps it as the last save failure.
+   * Reports why the content could not be saved, once: the SQL wizard shows it in its danger
+   * callout, and the inline editor, which has no such place, in a toast. The requests of the save
+   * do not toast it themselves.
    * @param message what stopped the save
    */
   private failContent(message: string): void {
     this.contentError.set(message);
-    this.toast.error(this.i18n.t('contentPage.contentFailedTitle'), message);
+    if (!this.sqlWizard()) {
+      this.toast.error(this.i18n.t('contentPage.contentFailedTitle'), message);
+    }
   }
 
   private commitContent(onSaved?: () => void): void {
@@ -2888,10 +2964,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
     }
     if (!statement) {
+      // The field says it and takes the focus: no toast repeats it.
       this.savingContent.set(false);
-      const message = this.i18n.t('contentPage.statementRequired');
-      this.statementError.set(message);
-      this.failContent(message);
+      this.statementError.set(this.i18n.t('contentPage.statementRequired'));
       this.setStatementEditing(true);
       return;
     }
@@ -2899,8 +2974,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     if (this.isInline() && this.inlineKeyEditable()) {
       const problems = answerKeyProblems(this.inlineKey(), this.inlineSource());
       if (problems.length) {
+        // The key editor lists the problems under it: bring the list into view, no toast.
         this.savingContent.set(false);
-        this.failContent(problems.map(problem => this.i18n.t(problem)).join(' '));
+        this.keyEditor()
+          ?.nativeElement.querySelector('.problems')
+          ?.scrollIntoView?.({ block: 'nearest' });
         return;
       }
     }

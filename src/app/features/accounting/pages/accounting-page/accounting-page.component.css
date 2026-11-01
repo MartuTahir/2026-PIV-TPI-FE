@@ -90,6 +90,11 @@ generic-page-loading {
   min-width: 0;
 }
 
+/* The XP moved up to the stats row, so the latest movements take their own row whole. */
+.wallet .lower-row {
+  grid-column: 1 / -1;
+}
+
 .wallet ::ng-deep generic-card,
 .wallet ::ng-deep .tpi-card {
   height: 100%;
@@ -131,6 +136,13 @@ generic-page-loading {
 
 .ico.lives {
   --cf: var(--accent-danger-fill);
+}
+
+/* The XP is Roadmap's, and its row reads with the same accent as its cell of the row above. */
+.ico.xp {
+  --cf: var(--accent-primary-fill);
+
+  color: var(--accent-primary);
 }
 
 .recent-main {

@@ -15,6 +15,8 @@ export interface ChallengeAuthoringContext {
   readonly returnUrl?: string;
   /** Roadmap unit whose new challenge node waits for this challenge: created back on the course. */
   readonly nodeUnitId?: string;
+  /** Reusable Motor challenge title, optionally inherited from the roadmap node name. */
+  readonly title?: string;
   /**
    * Roadmap node already created and linked to this challenge, hidden until it is ready. The course
    * then only reports the challenge and opens the node; no node editor waits for it.
@@ -68,6 +70,7 @@ export function readChallengeAuthoringContext(
   const sectionId = readUuid(params, 'sectionId');
   const nodeUnitId = params.get('nodeUnitId')?.trim() ?? '';
   const nodeId = params.get('nodeId')?.trim() ?? '';
+  const title = params.get('title')?.trim() ?? '';
   const language = params.get('language')?.trim().toUpperCase() ?? '';
   const usesAi = params.get('usesAi')?.trim();
   const publishVisible = params.get('publishVisible')?.trim();
@@ -88,6 +91,7 @@ export function readChallengeAuthoringContext(
     ...(returnUrl ? { returnUrl } : {}),
     ...(ID_PATTERN.test(nodeUnitId) ? { nodeUnitId } : {}),
     ...(ID_PATTERN.test(nodeId) ? { nodeId } : {}),
+    ...(title.length > 0 && title.length <= 100 ? { title } : {}),
     ...(usesAi === 'true' || usesAi === 'false' ? { usesAi: usesAi === 'true' } : {}),
     ...(publishVisible === 'true' || publishVisible === 'false'
       ? { publishVisible: publishVisible === 'true' }

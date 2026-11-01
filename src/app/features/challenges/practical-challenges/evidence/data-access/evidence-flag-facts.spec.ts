@@ -52,6 +52,40 @@ describe('evidenceFlagFacts', () => {
     });
   });
 
+  it('turns the details of the integrity signals into the numbers of their sentences', () => {
+    expect(
+      evidenceFlagFacts(flag('EGRESS_TO_WATCHED_HOST', { count: 3, host: 'api.chatgpt.com' })),
+    ).toEqual({ count: 3, host: 'api.chatgpt.com' });
+    expect(evidenceFlagFacts(flag('LARGE_INSERTION', { chars: 900, file: 'Main.java' }))).toEqual({
+      chars: 900,
+      file: 'Main.java',
+    });
+    expect(
+      evidenceFlagFacts(flag('CUMULATIVE_EXTERNAL_PASTE', { totalChars: 3200, events: 7 })),
+    ).toEqual({ total: 3200, events: 7 });
+    expect(
+      evidenceFlagFacts(flag('SHARED_EXTERNAL_PASTE', { chars: 500, otherAttempts: 2 })),
+    ).toEqual({ chars: 500, others: 2 });
+    expect(evidenceFlagFacts(flag('SHARED_DEVICE', { otherAttempts: 1 }))).toEqual({ others: 1 });
+    expect(
+      evidenceFlagFacts(flag('LINEAR_AUTHORSHIP', { addedChars: 2500, removedChars: 40 })),
+    ).toEqual({ added: 2500, removed: 40 });
+    expect(evidenceFlagFacts(flag('FIRST_RUN_SUCCESS', { addedChars: 1800 }))).toEqual({
+      added: 1800,
+    });
+    expect(
+      evidenceFlagFacts(
+        flag('RETURN_THEN_BURST', { chars: 900, windowSeconds: 120, absenceSeconds: 900 }),
+      ),
+    ).toEqual({ chars: 900, window: 120, absence: 900 });
+  });
+
+  it('returns nothing for an integrity signal whose detail lacks what the sentence needs', () => {
+    expect(evidenceFlagFacts(flag('SHARED_DEVICE', {}))).toBeNull();
+    expect(evidenceFlagFacts(flag('LARGE_INSERTION', { chars: 900 }))).toBeNull();
+    expect(evidenceFlagFacts(flag('RETURN_THEN_BURST', null))).toBeNull();
+  });
+
   it('returns nothing when the detail is missing or the code has no sentence', () => {
     expect(evidenceFlagFacts(flag('EXTERNAL_PASTE', null))).toBeNull();
     expect(evidenceFlagFacts(flag('EXTERNAL_PASTE', { chars: 800 }))).toBeNull();

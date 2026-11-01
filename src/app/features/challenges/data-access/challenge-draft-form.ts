@@ -156,6 +156,9 @@ export function createChallengeDraftForm() {
     pendingType.set(null);
   };
 
+  /** Keeps the current modality: the author changes the pick instead. */
+  const cancelTypeReplacement = (): void => pendingType.set(null);
+
   /** Score scale of the form: the threshold has to stay inside it. */
   const maximumThreshold = computed(() => settings().maxScore);
 
@@ -418,6 +421,7 @@ export function createChallengeDraftForm() {
     composition,
     technologiesFor,
     confirmTypeReplacement,
+    cancelTypeReplacement,
     practicalTypeHint,
     practicalChoiceValid,
     maximumThreshold,
