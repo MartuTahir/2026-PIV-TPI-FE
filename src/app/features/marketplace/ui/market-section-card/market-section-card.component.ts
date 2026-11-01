@@ -172,8 +172,8 @@ export class MarketSectionCardComponent {
   readonly link = input<readonly (string | number)[] | null>(null);
   /** Text of the link, e.g. "Ver metas". */
   readonly linkLabel = input('');
-  /** Visual variant of the section link button; defaults to primary for clear call-to-action visibility. */
-  readonly buttonVariant = input<ButtonVariant>('primary');
+  /** Visual variant of the section link button; secondary unless a section needs to stand out. */
+  readonly buttonVariant = input<ButtonVariant>('secondary');
   /** The section's standout item; without it the card shows its general description. */
   readonly featured = input<MarketFeaturedItem | null>(null);
   /** The section's data is still on its way: the card draws a skeleton instead of its text. */

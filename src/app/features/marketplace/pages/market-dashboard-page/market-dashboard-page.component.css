@@ -47,7 +47,7 @@
 @container (width >= 67rem) {
   .dashboard {
     grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr);
-    grid-template-rows: repeat(3, minmax(min-content, 1fr));
+    grid-template-rows: repeat(3, auto);
   }
 
   .shop-widget {
@@ -78,7 +78,7 @@
 :host-context(.market-fixed-viewport) .dashboard {
   flex: 1;
   grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
-  grid-template-rows: repeat(3, minmax(min-content, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
   min-height: 0;
   max-height: 41rem;
 }

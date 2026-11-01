@@ -72,20 +72,21 @@ describe('MarketSectionCardComponent', () => {
     expect(link).not.toBeNull();
     expect(link?.getAttribute('href')).toBe('/courses/123/market/goals');
     expect(link?.textContent?.trim()).toBe('Ver metas');
-    expect(link?.classList.contains('tpi-btn-primary')).toBe(true);
+    expect(link?.classList.contains('tpi-btn-secondary')).toBe(true);
     expect(el.querySelector('generic-badge')).toBeNull();
   });
 
   it('honors a custom buttonVariant input', async () => {
     const fixture = await createComponent({
-      link: ['/courses', '123', 'market', 'auctions'],
-      linkLabel: 'Ver subastas',
-      buttonVariant: 'gold',
+      link: ['/courses', '123', 'market', 'goals'],
+      linkLabel: 'Ver metas',
+      buttonVariant: 'primary',
     });
     const el = fixture.nativeElement as HTMLElement;
     const link = el.querySelector<HTMLAnchorElement>('a[genericButton]');
 
-    expect(link?.classList.contains('tpi-btn-gold')).toBe(true);
+    expect(link?.classList.contains('tpi-btn-primary')).toBe(true);
+    expect(link?.classList.contains('tpi-btn-secondary')).toBe(false);
   });
 
   it('renders a featured item with its name and facts', async () => {
