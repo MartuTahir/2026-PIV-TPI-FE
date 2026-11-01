@@ -166,13 +166,22 @@
                   <div class="proposal-file-controls" role="group" [attr.aria-label]="file.path">
                     <generic-checkbox
                       data-testid="copilot-file-checkbox"
-                      [label]="file.basename"
+                      [label]="'practicalAuthoringCopilot.includeFile' | t: { name: file.basename }"
                       [description]="file.kindKey | t"
                       [checked]="selected().has(file.path)"
                       [disabled]="deciding() || readOnly()"
-                      (click)="previewFileFromFileLabel($event, file.path)"
                       (checkedChange)="setFileIncluded(file.path, $event)"
                     />
+                    <generic-button
+                      data-testid="copilot-file-preview"
+                      variant="link"
+                      size="sm"
+                      type="button"
+                      [ariaLabel]="'practicalAuthoringCopilot.previewOf' | t: { path: file.path }"
+                      (click)="preview(file.path)"
+                    >
+                      {{ file.basename }}
+                    </generic-button>
                   </div>
                 </li>
               }

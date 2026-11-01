@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
   computed,
   effect,
   inject,
@@ -100,8 +99,14 @@ export class GitLocalCloneComponent {
   private readonly now = signal(Date.now());
 
   constructor() {
-    const timer = setInterval(() => this.now.set(Date.now()), EXPIRY_CLOCK_INTERVAL_MS);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    effect(onCleanup => {
+      if (!this.open() || !this.authorization()) {
+        return;
+      }
+      this.now.set(Date.now());
+      const timer = setInterval(() => this.now.set(Date.now()), EXPIRY_CLOCK_INTERVAL_MS);
+      onCleanup(() => clearInterval(timer));
+    });
   }
 
   private readonly resetOnContextChange = effect(() => {

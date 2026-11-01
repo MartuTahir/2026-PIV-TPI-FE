@@ -33288,7 +33288,7 @@
     "securityHint": "Não compartilhe este comando: ele dá acesso ao repositório até expirar.",
     "explanationTitle": "Passo a passo",
     "steps": {
-      "copy": "Copie o comando rápido com o botão Copiar.",
+      "copy": "Copie o comando com o botão Copiar.",
       "terminal": "Abra o PowerShell no Windows ou o Terminal no Linux/macOS.",
       "run": "Cole o comando e pressione Enter. O script baixa a configuração de acesso e clona o repositório.",
       "authorize": "Se o script pedir, entre na sua conta e autorize o acesso pelo navegador.",
@@ -33314,7 +33314,7 @@
     "notReadyTitle": "O ambiente ainda não está pronto",
     "notReadyBody": "Aguarde a preparação do desafio terminar e tente novamente.",
     "noPermissionTitle": "Você não tem permissão para clonar",
-    "noPermissionBody": "Você precisa de permissão de edição no desafio para gerar o comando."
+    "noPermissionBody": "Você precisa da permissão de autorização Git do desafio para gerar o comando."
   },
   "quizHistory": {
     "title": "Histórico do questionário",

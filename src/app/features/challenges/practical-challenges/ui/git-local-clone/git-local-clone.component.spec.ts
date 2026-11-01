@@ -141,6 +141,7 @@ describe('GitLocalCloneComponent', () => {
 
     expect(host.textContent).toContain(i18n.t('gitLocalClone.noPermissionTitle'));
     expect(host.textContent).toContain(i18n.t('gitLocalClone.noPermissionBody'));
+    expect(i18n.t('gitLocalClone.noPermissionBody')).toContain('autorización Git');
     expect(submitButton()?.disabled).toBe(true);
 
     submitForm();
@@ -357,6 +358,41 @@ describe('GitLocalCloneComponent', () => {
     }
   });
 
+  it('runs the expiry clock only while the drawer is open with an authorization', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      fixture = TestBed.createComponent(GitLocalCloneComponent);
+      fixture.componentRef.setInput('open', false);
+      fixture.componentRef.setInput('ready', true);
+      fixture.componentRef.setInput('canWrite', true);
+      fixture.componentRef.setInput(
+        'authorization',
+        authorization({ expiresAt: '2026-01-01T00:00:02Z' }),
+      );
+      fixture.detectChanges();
+      host = fixture.nativeElement as HTMLElement;
+
+      expect(vi.getTimerCount()).toBe(0);
+
+      fixture.componentRef.setInput('open', true);
+      fixture.detectChanges();
+      expect(vi.getTimerCount()).toBeGreaterThan(0);
+      expect(host.textContent).toContain(i18n.t('gitLocalClone.status.active'));
+
+      vi.advanceTimersByTime(3_000);
+      fixture.detectChanges();
+      expect(host.textContent).toContain(i18n.t('gitLocalClone.status.expired'));
+
+      fixture.componentRef.setInput('open', false);
+      fixture.detectChanges();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
+  });
+
   it('shows an expired status and offers a new command instead of copying the old one', () => {
     const regenerate = vi.fn();
     fixture.componentInstance.regenerate.subscribe(regenerate);
@@ -430,6 +466,7 @@ describe('GitLocalCloneComponent', () => {
       i18n.t('gitLocalClone.fallbackNote'),
     );
     expect(host.querySelector('[data-testid="full-command"]')).toBeNull();
+    expect(host.querySelector('.explanation-steps')?.textContent).not.toContain('comando rápido');
   });
 
   it('does not show the fallback note when the server published the short command', () => {

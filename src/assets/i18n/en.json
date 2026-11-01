@@ -33239,7 +33239,7 @@
     "securityHint": "Do not share this command: it grants repository access until it expires.",
     "explanationTitle": "Step by step",
     "steps": {
-      "copy": "Copy the quick command with the Copy button.",
+      "copy": "Copy the command with the Copy button.",
       "terminal": "Open PowerShell on Windows or Terminal on Linux/macOS.",
       "run": "Paste the command and press Enter. The script downloads the access configuration and clones the repository.",
       "authorize": "If the script asks, sign in and authorize the access from your browser.",
@@ -33265,6 +33265,6 @@
     "notReadyTitle": "The environment is not ready yet",
     "notReadyBody": "Wait for the challenge preparation to finish and try again.",
     "noPermissionTitle": "You cannot clone this challenge",
-    "noPermissionBody": "You need permission to edit the challenge to generate the command."
+    "noPermissionBody": "You need the challenge's Git authorization permission to generate the command."
   }
 }
