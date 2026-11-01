@@ -215,9 +215,11 @@ const RULES = {
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
   /**
-   * The teacher panel of one course. The front only opens the door: the Backoffice answers each
-   * request after asking T02 whether the PROFESSOR teaches that course (403 when not), and its
-   * row-level security keeps the rest out. A GESTOR is left out: the endpoint is ADMIN or PROFESSOR.
+   * The teacher panel of one course: Backoffice `GET /reports/courses/{id}/teacher` is
+   * `@RequirePermission(backoffice.reports.read, legacyRoles = {ADMIN, PROFESSOR})`, and the
+   * catalogue gives that code to the ADMIN and PROFESSOR packs. The front only opens the door: the
+   * Backoffice asks T02 whether the PROFESSOR teaches that course (403 when not) and its row-level
+   * security keeps the rest out. A GESTOR is left out, as in the endpoint's legacy roles.
    */
   viewTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Route, Router, Routes, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
+import { Observable, of } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -57,6 +58,8 @@ interface Account {
   readonly organizationId?: string | null;
   readonly roles?: readonly string[];
   readonly permissions?: readonly string[];
+  /** State of the permission snapshot when the navigation starts; `loading` settles on `ready`. */
+  readonly snapshot?: 'ready' | 'loading' | 'error';
 }
 
 /** Navigates the real router so `canMatch` receives the segments it gets in the application. */
@@ -70,6 +73,7 @@ async function navigate(
   const organizationId = account.organizationId === undefined ? 'org-a' : account.organizationId;
   const roles = account.roles ?? ['ADMIN'];
   const permissions = new Set(account.permissions ?? []);
+  let state = account.snapshot ?? 'ready';
 
   TestBed.configureTestingModule({
     providers: [
@@ -87,8 +91,12 @@ async function navigate(
       {
         provide: UserCapabilitiesService,
         useValue: {
-          state: (): 'ready' => 'ready',
+          state: (): 'ready' | 'loading' | 'error' => state,
           has: (permission: string): boolean => permissions.has(permission),
+          ensureLoaded: (): Observable<'ready'> => {
+            state = 'ready';
+            return of('ready' as const);
+          },
         },
       },
     ],
@@ -281,6 +289,38 @@ describe('teacherPanelOutsideBackofficeGuard', () => {
         teacherPanelRoutes(),
       ),
     ).toBe('/o/slug-a/dashboard');
+  });
+
+  it('waits for the permission snapshot, so the staff is not sent outside by a role fallback', async () => {
+    // GIVEN: staff known only by its pack (no legacy role), whose snapshot is still loading when
+    // the navigation starts: the role table alone would send it to the professor's route
+    const admin: Account = {
+      roles: [],
+      permissions: ['users.users.write', 'backoffice.reports.read'],
+      snapshot: 'loading',
+    };
+
+    // WHEN
+    await navigate('/o/slug-a/admin/reports/teacher/CURS-1', admin, teacherPanelRoutes());
+
+    // THEN
+    expect(openedIn()).toBe('backoffice');
+  });
+
+  it('keeps the panel of a PROFESSOR while the snapshot failed, from the role table', async () => {
+    // GIVEN: Users is down; the organization capabilities fall back to the role table
+    const professor: Account = { roles: ['PROFESSOR'], permissions: [], snapshot: 'error' };
+
+    // WHEN
+    const url = await navigate(
+      '/o/slug-a/admin/reports/teacher/CURS-1',
+      professor,
+      teacherPanelRoutes(),
+    );
+
+    // THEN
+    expect(url).toBe('/o/slug-a/admin/reports/teacher/CURS-1');
+    expect(openedIn()).toBe('outside');
   });
 
   it('opens nothing else of the Backoffice to a PROFESSOR', async () => {
