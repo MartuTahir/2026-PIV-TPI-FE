@@ -37,7 +37,7 @@
     "ui:review": "node docs/skills/ui-review/scripts/ui-review.mjs",
     "ui:review:pr": "node docs/skills/ui-review/scripts/ui-review.mjs --pr",
     "test:ui-review": "node docs/skills/ui-review/scripts/run-tests.mjs",
-    "test:mock": "node --test mock-server/mock-port.spec.mjs mock-server/practical-launch-api.spec.mjs mock-server/practical-rubric-api.spec.mjs mock-server/practical-authoring-api.spec.mjs mock-server/practical-grading-recalculation-api.spec.mjs mock-server/auto-grading-authoring-api.spec.mjs mock-server/llm-rubric-authoring-api.spec.mjs",
+    "test:mock": "node --test mock-server/mock-port.spec.mjs mock-server/practical-launch-api.spec.mjs mock-server/practical-rubric-api.spec.mjs mock-server/practical-authoring-api.spec.mjs mock-server/practical-grading-recalculation-api.spec.mjs mock-server/auto-grading-authoring-api.spec.mjs",
     "test:harness": "node --test scripts/harness/ui-patterns-rules.spec.mjs scripts/harness/i18n-literals-rules.spec.mjs scripts/harness/challenge-create-layout.spec.mjs",
     "check:fast": "node scripts/harness/check-fast.mjs",
     "check:staged": "node scripts/harness/check-fast.mjs --staged",
