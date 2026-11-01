@@ -6,6 +6,7 @@ import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { API } from '../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { PlatformAccountsService } from './platform-accounts.service';
 
@@ -99,5 +100,25 @@ describe('PlatformAccountsService', () => {
     const reactivate = http.expectOne(API.reactivatePlatformAccount('account-1'));
     expect(reactivate.request.method).toBe('POST');
     reactivate.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('keeps the global toast out of every change, since the page names the failure itself', () => {
+    service.invite({ email: 'new@example.edu', packIds: [] }).subscribe();
+    service.resendInvitation('invitation-1').subscribe();
+    service.revokeInvitation('invitation-1').subscribe();
+    service.suspend('account-1').subscribe();
+    service.reactivate('account-1').subscribe();
+
+    const requests = [
+      http.expectOne(API.platformAccountInvitations),
+      http.expectOne(API.resendPlatformAccountInvitation('invitation-1')),
+      http.expectOne(API.platformAccountInvitation('invitation-1')),
+      http.expectOne(API.suspendPlatformAccount('account-1')),
+      http.expectOne(API.reactivatePlatformAccount('account-1')),
+    ];
+    for (const request of requests) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush(null, { status: 204, statusText: 'No Content' });
+    }
   });
 });
