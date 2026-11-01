@@ -54,6 +54,11 @@ import {
   consumeReturnPosition,
   saveReturnPosition,
 } from '../../data-access/roadmap/return-position';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
+import { MARKET_RETURN_PARAM } from '../../../marketplace/data-access/market-return.service';
 import { isMaterialUrlExpired, openableUrlOf } from '../../domain/material-access';
 import {
   worldUnlockOf,
@@ -161,10 +166,6 @@ import {
 import { UnlockBannerComponent } from '../../ui/unlock-banner/unlock-banner.component';
 import { OutOfLivesModalComponent } from '../../ui/out-of-lives-modal/out-of-lives-modal.component';
 import { recoveryNodeOf } from '../../domain/lives-recovery';
-import {
-  organizationPathPrefix,
-  scopeOrganizationPath,
-} from '../../../../core/organization/organization-route.util';
 import {
   LivesNoticeService,
   type OutOfLivesNotice,
@@ -2472,9 +2473,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playClick();
     this.world3d.finishReading();
     const courseId = this.aid();
+    // The market opens inside the organization of the route (`/o/:slug`), like the way back.
+    const market = scopeOrganizationPath(organizationPathPrefix(this.router.url), MARKET_ROUTE);
+    if (!courseId) {
+      void this.router.navigate([market]);
+      return;
+    }
+    // #1369: like the other exits of the world, keep the pose so coming back places the student
+    // where they stood, and tell the market which unit to offer the way back to.
+    const pose = this.world3d.characterPose?.();
+    if (pose) saveReturnPosition(courseId, this.activeUnitId(), pose);
     // The world belongs to one course: its shop opens that course's market showcase, not the
     // list of every course's showcase.
-    void this.router.navigate(courseId ? [MARKET_ROUTE, 'course', courseId] : [MARKET_ROUTE]);
+    void this.router.navigate([market, 'course', courseId], {
+      queryParams: { [MARKET_RETURN_PARAM]: this.router.url },
+    });
   }
 
   /**
