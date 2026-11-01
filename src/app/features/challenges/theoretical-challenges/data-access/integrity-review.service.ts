@@ -1,7 +1,7 @@
 import type { HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 
-import { HttpGenericService, skipErrorToast } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast, valueOr } from '../../../../core/http';
 import { CohortGradesService } from '../../../courses/data-access/cohort-grades.service';
 import { ChallengeResponse } from '../../types/challenge-response';
 
@@ -45,9 +45,8 @@ export class IntegrityReviewService {
    * pending ones: going back to the last page that exists keeps the queue reviewable.
    */
   private readonly keepPageInRange = effect(() => {
-    // A failed read makes `value()` throw: leave it to the queue, which shows its error state.
-    if (!this.list.hasValue()) return;
-    const result = this.list.value();
+    // A failed read makes `value()` throw: `valueOr` leaves it to the queue, which shows its error state.
+    const result = valueOr(this.list, undefined);
     if (!result || result.items.length > 0 || result.total === 0) return;
     const lastPage = Math.max(0, Math.ceil(result.total / this.size()) - 1);
     if (this.page() > lastPage) this.page.set(lastPage);
