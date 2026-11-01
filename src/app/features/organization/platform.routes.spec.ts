@@ -68,7 +68,7 @@ describe('platform feature routes', () => {
 describe('platform console with the terms owed', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('sends the account to the terms before the capability checks can deny the console', async () => {
+  function setup(gates: { password: boolean; terms: boolean }): Router {
     const root = PLATFORM_ROUTES.find(route => route.path === '');
     const shell = (root?.children ?? []).find(
       route => route.path === '' && route.component === MainLayoutComponent,
@@ -78,12 +78,14 @@ describe('platform console with the terms owed', () => {
     class StubPage {}
     TestBed.configureTestingModule({
       providers: [
+        // Same sibling order as PLATFORM_ROUTES: access-denied, the console shell, then the auth screens.
         provideRouter([
           {
             path: 'platform',
             children: [
               { path: 'access-denied', component: StubPage },
               { ...shell, component: StubPage },
+              { path: 'change-password', component: StubPage },
               { path: 'accept-terms', component: StubPage },
             ],
           },
@@ -94,11 +96,12 @@ describe('platform console with the terms owed', () => {
             isAuthenticated: (): boolean => true,
             organizationSlug: (): null => null,
             organizationId: (): null => null,
-            termsReacceptanceRequired: (): boolean => true,
+            mustChangePassword: (): boolean => gates.password,
+            termsReacceptanceRequired: (): boolean => gates.terms,
           },
         },
         { provide: ToastService, useValue: { toasts: (): unknown[] => [], info: vi.fn() } },
-        // The backend refuses the snapshot while the terms are owed: every capability is denied.
+        // The backend refuses the snapshot while a gate is pending: every capability is denied.
         { provide: PermissionsService, useValue: { can: (): boolean => false } },
         {
           provide: UserCapabilitiesService,
@@ -109,14 +112,31 @@ describe('platform console with the terms owed', () => {
         },
       ],
     });
-    const router = TestBed.inject(Router);
+    return TestBed.inject(Router);
+  }
+
+  it('sends the account to the terms before the capability checks can deny the console', async () => {
+    const router = setup({ password: false, terms: true });
 
     await router.navigateByUrl('/platform');
-
     expect(router.url).toBe('/platform/accept-terms');
 
     await router.navigateByUrl('/platform/accept-terms');
+    expect(router.url).toBe('/platform/accept-terms');
+  });
 
+  it('asks for the password change before the terms when the account owes both', async () => {
+    const gates = { password: true, terms: true };
+    const router = setup(gates);
+
+    await router.navigateByUrl('/platform');
+    expect(router.url).toBe('/platform/change-password');
+
+    await router.navigateByUrl('/platform/change-password');
+    expect(router.url).toBe('/platform/change-password');
+
+    gates.password = false;
+    await router.navigateByUrl('/platform');
     expect(router.url).toBe('/platform/accept-terms');
   });
 });

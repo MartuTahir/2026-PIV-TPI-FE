@@ -7,20 +7,38 @@ import { TokenStoreService } from '../services/token-store.service';
 import { announceGate } from './gates.guard';
 
 /**
+ * The screens of `PLATFORM_AUTH_ROUTES`: siblings of the console shell, not part of the console.
+ * They fall through to their own route; the guard only decides about console destinations.
+ */
+const PLATFORM_AUTH_PATHS: ReadonlySet<string> = new Set([
+  'login',
+  'verify-code',
+  'forgot-password',
+  'resend-activation',
+  'reset',
+  'account-pending',
+  'change-password',
+  'accept-terms',
+]);
+
+/**
  * The platform console does not run `gatesGuard` (it has no onboarding screen to send people to),
  * but a platform account can still owe the terms: the recovered ADMIN never accepted any version
  * (DEC-T08). Declared as CanMatchFn on the console shell on purpose: the router evaluates it during
  * recognition, before the `canMatch` capability checks of the pages below it. Those checks read
  * `/me/capabilities`, which the backend refuses while the terms are owed, and would otherwise send
- * the person to access-denied before any `canActivate` could send them to the terms. Only the
- * terms gate is applied here; the rest is left to the backend.
+ * the person to access-denied before any `canActivate` could send them to the terms.
+ *
+ * PASSWORD comes before TERMS, as in `gatesGuard` and the backend: an account that owes both is
+ * sent to the password change first. Only those two gates are applied here; the rest is left to
+ * the backend.
  */
 export const platformTermsGuard: CanMatchFn = (_route, segments) => {
   const tokenStore = inject(TokenStoreService);
   if (!tokenStore.termsReacceptanceRequired()) return true;
-  // The terms screen is a sibling of the console shell: let it fall through to its own route
-  // instead of redirecting to itself forever.
-  if (segments[0]?.path === 'accept-terms') return true;
-  announceGate('/accept-terms', inject(ToastService), inject(I18nPort, { optional: true }));
-  return inject(Router).createUrlTree(['/platform', 'accept-terms']);
+  const first = segments[0]?.path;
+  if (first !== undefined && PLATFORM_AUTH_PATHS.has(first)) return true;
+  const gate = tokenStore.mustChangePassword() ? 'change-password' : 'accept-terms';
+  announceGate(`/${gate}`, inject(ToastService), inject(I18nPort, { optional: true }));
+  return inject(Router).createUrlTree(['/platform', gate]);
 };
