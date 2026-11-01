@@ -231,6 +231,17 @@ describe('LaunchCalibrationPageComponent', () => {
     expect(page.detail()?.id).toBe('old');
   });
 
+  it('offers a retry for a failed run lookup without claiming it is missing', () => {
+    create({ run: 'old' });
+    offPage.error.set(new HttpErrorResponse({ status: 500 }));
+    fixture.detectChanges();
+    expect(page.runNotFound()).toBe(false);
+    expect(page.runLoadError()).toBe(true);
+    expect(host().textContent).not.toContain('No encontramos esa calibraci?n en el curso.');
+    page.retryRun();
+    expect(offPage.reload).toHaveBeenCalled();
+  });
+
   it('says so when the run of ?run= does not exist', () => {
     create({ run: 'missing' });
     offPage.error.set(new HttpErrorResponse({ status: 404 }));

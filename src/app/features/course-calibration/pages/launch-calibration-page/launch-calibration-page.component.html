@@ -62,6 +62,14 @@
       </generic-callout>
     }
 
+    @if (runLoadError()) {
+      <generic-callout tone="danger" [title]="'calibrationFlow.history.loadError' | t">
+        <generic-button variant="ghost" size="sm" (click)="retryRun()">
+          {{ 'calibrationFlow.common.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
+
     <section class="history" aria-labelledby="history-title">
       <div class="title-row">
         <h3 id="history-title">{{ 'calibrationFlow.history.title' | t }}</h3>

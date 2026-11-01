@@ -47,7 +47,12 @@ import {
   runStatus,
   StatusTone,
 } from '../../data-access/calibration-history-view';
-import { calibrationErrorCode, HistoryRun, isFinalRun } from '../../data-access/calibration.models';
+import {
+  calibrationErrorCode,
+  HistoryRun,
+  isFinalRun,
+  isNotFound,
+} from '../../data-access/calibration.models';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import {
   ChallengeCalibrationService,
@@ -276,7 +281,14 @@ export class LaunchCalibrationPageComponent {
     () => this.onPage() ?? this.offPage.value() ?? null,
   );
   /** The run of `?run=` does not exist (any more) in this course. */
-  readonly runNotFound = computed(() => !!this.offPage.error() && !this.onPage());
+  readonly runNotFound = computed(() => isNotFound(this.offPage.error()) && !this.onPage());
+  readonly runLoadError = computed(
+    () => !!this.offPage.error() && !this.runNotFound() && !this.onPage(),
+  );
+
+  retryRun(): void {
+    this.offPage.reload();
+  }
   private openedFromQuery: string | null = null;
   private readonly metrics = this.runs.metricsResource(() => {
     const courseId = this.courseId();
