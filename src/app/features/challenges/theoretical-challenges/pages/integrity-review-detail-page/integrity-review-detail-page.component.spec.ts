@@ -184,12 +184,14 @@ describe('IntegrityReviewDetailPageComponent', () => {
   // The course context the page reads to know whether this professor can write in it.
   const cohort = signal<{ id: string } | null>(null);
   const canWrite = signal(true);
+  const failed = signal(false);
   // The query of the link, so a test can say which course (if any) the alert was opened from.
   let queryMap: BehaviorSubject<ParamMap>;
 
   beforeEach(() => {
     cohort.set(null);
     canWrite.set(true);
+    failed.set(false);
     queryMap = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     detail = signal<IntegrityReviewDetail | undefined>(buildDetail());
     reload = vi.fn();
@@ -200,10 +202,15 @@ describe('IntegrityReviewDetailPageComponent', () => {
       cohortId: signal(''),
       titleOf: (id: string | null): string | undefined =>
         id === 'challenge-1' ? 'Parcial de Java' : undefined,
+      // Like a real resource: reading `value()` in error throws, and `hasValue()` says if it can be read.
       detail: vi.fn(() => ({
-        value: detail,
+        value: (): IntegrityReviewDetail | undefined => {
+          if (failed()) throw new Error('resource in error');
+          return detail();
+        },
+        hasValue: (): boolean => !failed() && detail() !== undefined,
         isLoading: signal(false),
-        error: signal(undefined),
+        error: (): Error | undefined => (failed() ? new Error('boom') : undefined),
         reload,
       })),
     };
@@ -312,6 +319,13 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect(host.querySelector('.quiet-questions')?.textContent).toContain(
       'Sin nada registrado para revisar: Pregunta 2, Pregunta 3.',
     );
+  });
+
+  it('shows the retry state instead of breaking when the detail fails to load', () => {
+    failed.set(true);
+    expect(() => fixture.detectChanges()).not.toThrow();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('No pudimos cargar el detalle de este intento');
   });
 
   it('shows the unavailable-student label when the name is null', () => {

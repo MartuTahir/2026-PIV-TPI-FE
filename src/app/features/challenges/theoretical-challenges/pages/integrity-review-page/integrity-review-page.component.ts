@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import {
   GenericBadge,
@@ -94,9 +94,10 @@ const savedViewMode = (): ViewMode => {
       }
       <!-- The same header as the correction list: the page title, the way back and the view on one line. -->
       <app-page
+        focusTitle
         [title]="'integrity.title' | t"
         [backLink]="backLink()"
-        [backLabel]="backLabelKey() | t"
+        [backLabel]="backLabel()"
       >
         <!-- What the queue is, behind the "i" beside the title, as in the correction list. -->
         <app-help-hint titleAside [topic]="helpTopic" />
@@ -358,20 +359,42 @@ export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
   protected readonly helpTopic = THEORY_HELP_TOPICS.integrityQueue;
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly query = inject(ActivatedRoute).queryParamMap;
   /** The course the professor came from (`?cohortId=`); empty when the review is opened on its own. */
   protected readonly cohortId = toSignal(
     this.query.pipe(map(params => params.get('cohortId') ?? '')),
     { initialValue: '' },
   );
-  /** The way back: the gradebook of the course it was opened from, or the challenges. */
+  /**
+   * The challenge the review was opened from (`?challengeId=`), not the one the filter shows: the
+   * filter only changes what the list holds, so the way back must not follow it.
+   */
+  private readonly originChallengeId = toSignal(
+    this.query.pipe(map(params => params.get('challengeId') ?? '')),
+    { initialValue: '' },
+  );
+  /**
+   * Back to where the professor came from: the tracking of the challenge in that course, or the
+   * corrections of the course; opened on its own, the crumb above decides. A tree, not a path: the
+   * tracking carries its course in the query.
+   */
   protected readonly backLink = computed(() => {
     const cohortId = this.cohortId();
-    return cohortId ? `/courses/${cohortId}/grades` : '/challenges';
+    if (!cohortId) return undefined;
+    const challengeId = this.originChallengeId();
+    return challengeId
+      ? this.router.createUrlTree(['/challenges', challengeId, 'tracking'], {
+          queryParams: { cohortId },
+        })
+      : this.router.createUrlTree(['/courses', cohortId, 'grades', 'corrections']);
   });
-  protected readonly backLabelKey = computed(() =>
-    this.cohortId() ? 'submissionTracking.backToCourse' : 'navbar.items.challenges',
-  );
+  protected readonly backLabel = computed(() => {
+    if (!this.cohortId()) return undefined;
+    return this.i18n.t(
+      this.originChallengeId() ? 'submissionTracking.title' : 'manualCorrection.title',
+    );
+  });
   /** The queue takes what the window leaves, so the pager stays at the bottom however many attempts. */
   protected readonly frameHeight = windowFitHeight();
   /** Cards or table; the choice is remembered for the next visit. */
@@ -387,7 +410,7 @@ export class IntegrityReviewPageComponent {
     inject(BreadcrumbService).bindParentCrumb(() => {
       const cohortId = this.cohortId();
       if (!cohortId) return null;
-      const challengeId = this.service.challengeId();
+      const challengeId = this.originChallengeId();
       return challengeId
         ? {
             label: this.i18n.t('submissionTracking.title'),

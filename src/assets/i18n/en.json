@@ -6533,6 +6533,17 @@
       "loadFailed": "We could not load this section."
     },
     "studentAuctions": {
+      "minHintShort": "Minimum: {{ n }} coins",
+      "minHintShortOne": "Minimum: 1 coin",
+      "bidActiveShort": "Total: {{ total }} coins",
+      "bidActiveShortOne": "Total: 1 coin",
+      "listColumns": { "item": "Item", "status": "Your status" },
+      "minHintOne": "Minimum bid: 1 coin",
+      "bidActiveOne": "Total to bid: 1 coin",
+      "raiseActiveOne": "1 additional coin will be deducted",
+      "newBidLabel": "Your new bid",
+      "decreaseBid": "Decrease bid",
+      "increaseBid": "Increase bid",
       "title": "Course auctions",
       "subtitle": "Bid coins on exclusive items before the deadline closes.",
       "searchLabel": "Search auctions or items",
@@ -6575,27 +6586,26 @@
       "loadBidsPartialDescription": "Some auctions might not display your current bid state.",
       "retry": "Retry",
       "headline": {
-        "VISIBLE": "Highest bid",
-        "FINAL": "Highest bid",
+        "VISIBLE": "Current bid",
+        "FINAL": "Current bid",
         "BLIND": "Bids"
       },
       "hiddenShort": "Hidden",
-      "closesLabel": "Closes in",
+      "closesLabel": "Ends in",
       "closed": "Closed",
       "minutesLeft": "Under {{ count }} min",
       "hoursLeft": "{{ count }} h",
       "daysLeft": "{{ count }} d",
       "myBid": "Your bid",
       "my": {
-        "NONE": "No bid yet",
-        "LEADING": "Winning",
-        "OUTBID": "Outbid",
+        "NONE_SHORT": "Not taking part",
+        "NONE": "You haven't taken part yet",
+        "LEADING": "You're winning",
+        "OUTBID": "You've been outbid",
         "SENT": "Bid submitted"
       },
       "lockedFinal": "Only students who bid before the final phase may raise",
-      "rules": "Base {{ base }} · +{{ inc }} minimum",
       "finalRule": "Final blind phase: bids are hidden until closing",
-      "blindRule": "Bids are hidden until closing",
       "explain": {
         "VISIBLE": "Highest bid wins. Current best amount is public, bidder identities are never shown.",
         "BLIND": "Nobody sees who is leading or what others bid. Highest bid wins at closing."
@@ -6605,8 +6615,7 @@
       "raise": "Raise bid",
       "withdraw": "Withdraw bid",
       "notEnough": "Insufficient balance (available: {{ n }})",
-      "raiseHint": "Your bid: {{ held }} · Min. total: {{ n }} (+{{ diff }} from balance)",
-      "raiseActive": "New total: {{ total }} (+{{ extra }} from balance)",
+      "raiseActive": "{{ extra }} additional coins will be deducted",
       "bidActive": "Total to bid: {{ total }} coins",
       "details": {
         "open": "View auction details",
@@ -6620,7 +6629,7 @@
         "mySituationTitle": "Your participation",
         "myBidAmount": "{{ n }} coins"
       },
-      "minHint": "Minimum {{ n }} coins",
+      "minHint": "Minimum bid: {{ n }} coins",
       "errorMin": "Minimum bid allowed is {{ n }}",
       "errorMax": "Maximum bid allowed with your balance is {{ n }}",
       "bidPendingTitle": "Bid submitted",
@@ -15324,17 +15333,18 @@
         "xp": "XP"
       },
       "withChallenge": {
+        "gradeCorrection": "Grade correction - {{ challenge }}",
         "CHALLENGE_CREDIT": "Challenge completed - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Life lost - {{ challenge }}",
         "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}",
         "xp": {
           "APPROVED": "Challenge passed - {{ challenge }}",
           "DISAPPROVED": "Challenge failed - {{ challenge }}",
-          "RECTIFICATION": "Grade correction - {{ challenge }}",
           "POST_PASS_REPEAT": "Repeat, no XP - {{ challenge }}"
         }
       },
       "kinds": {
+        "gradeCorrection": "Grade correction",
         "otherCoins": "Other coins movement",
         "otherLives": "Other lives movement",
         "coins": {
@@ -15355,7 +15365,6 @@
         "xp": {
           "APPROVED": "Challenge passed",
           "DISAPPROVED": "Challenge failed",
-          "RECTIFICATION": "Grade correction",
           "POST_PASS_REPEAT": "Repeat, no XP"
         },
         "otherXp": "Other XP movement"
@@ -21342,17 +21351,10 @@
     },
     "focus": {
       "back": "Back",
-      "answerColumn": "Student's answer",
       "criteriaColumn": "How to grade it",
       "rubric": "Your rubric",
       "position": "Answer {{ position }} of {{ total }}",
-      "navLabel": "Move between the answers",
-      "previous": "Previous",
-      "next": "Next",
-      "number": "Answer {{ position }}",
-      "stateGraded": "graded",
-      "statePending": "to grade",
-      "stateCurrent": "the one you are viewing",
+      "student": "Student: {{ name }}",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
       "nextChallenge": "Continue with {{ title }}"
@@ -33060,6 +33062,7 @@
   "teacherAttempt": {
     "title": "Attempt delivery",
     "back": "Back to grades",
+    "backToTracking": "Back to submission tracking",
     "loading": "Loading the delivery...",
     "loadErrorTitle": "We could not open the delivery",
     "loadError": "The theoretical challenges service did not respond. Try again in a while.",
@@ -33067,6 +33070,12 @@
     "summary": "Delivery summary",
     "student": "Student",
     "studentUnknown": "Student without a name available",
+    "attemptsNav": "Attempts of the student",
+    "readOnlyTitle": "Read only",
+    "readOnly": "You have read-only access in this course: you can see the delivery and its history, but not correct it.",
+    "permissionsErrorTitle": "We could not check your permissions",
+    "permissionsError": "We could not load the course, so we do not know whether you can correct this delivery. Try again to find out.",
+    "attemptN": "Attempt {{ number }}",
     "status": {
       "OPEN": "In progress",
       "DEADLINE_PASSED": "Expired without delivery",
@@ -33085,7 +33094,7 @@
     "answerHidden": "This delivery does not show the answer key.",
     "question": "Question {{ number }}",
     "studentAnswer": "Student answer",
-    "answerKey": "Key",
+    "answerKey": "Correct answer",
     "points": "{{ obtained }} of {{ possible }}",
     "pointsPending": "No points out of {{ possible }}",
     "noCorrection": "This question has no correction that can be changed from here.",
@@ -33117,6 +33126,7 @@
       "change": "{{ previous }} → {{ next }}",
       "noReason": "no reason given",
       "actor": "Teacher",
+      "author": "Changed by",
       "origin": {
         "MANUAL_UPDATE": "Question points",
         "TOTAL_ADJUSTMENT": "Total grade adjusted",

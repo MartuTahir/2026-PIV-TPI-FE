@@ -134,6 +134,7 @@ const isQuiet = (view: QuestionView): boolean =>
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-page
+      focusTitle
       [title]="pageTitle()"
       [subtitle]="pageSubtitle()"
       backLink="/challenges/theoretical/integrity"
