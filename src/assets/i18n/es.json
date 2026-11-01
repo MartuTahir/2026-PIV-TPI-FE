@@ -12021,7 +12021,13 @@
           "noMicroBadge": "Aún sin conexión",
           "plannedBadge": "Esperando a {{ micro }}",
           "driftBadge": "Difiere de lo que declaró",
-          "deprecatedBadge": "En desuso"
+          "deprecatedBadge": "En desuso",
+          "columns": {
+            "key": "Clave",
+            "name": "Parámetro",
+            "value": "Valor vigente",
+            "actions": "Acciones"
+          }
         },
         "create": {
           "button": "Crear parámetro",
@@ -12227,6 +12233,10 @@
           "successToast": "El parámetro {{ key }} fue eliminado exitosamente.",
           "requestErrorTitle": "No se pudo eliminar el parámetro",
           "forbidden": "No tenés permisos para eliminar parámetros."
+        },
+        "tabs": {
+          "course": "Parámetros globales de cursos",
+          "system": "Parámetros de sistema"
         }
       },
       "home": {
@@ -14039,7 +14049,8 @@
           "expired": "La vinculación venció o ya se usó. Iniciá una nueva.",
           "failed": "No pudimos completar la vinculación. Intentá de nuevo."
         }
-      }
+      },
+      "createConfigButton": "Crear configuración"
     },
     "goldenSetCases": {
       "readOnlyPermission": "Tu acceso permite consultar los casos de referencia, pero no crear, editar, eliminar ni publicar versiones.",

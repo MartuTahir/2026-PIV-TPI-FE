@@ -1802,4 +1802,88 @@ describe('ParameterCatalogPageComponent', () => {
       expect(fixture.componentInstance.openDeleteConfirm('PAR-03')).toBe(false);
     });
   });
+
+  describe('Tabs and Pagination', () => {
+    it('initializes on course tab with course parameters and course columns', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+
+      // THEN
+      expect(comp.activeTab()).toBe('course');
+      expect(comp.columns().map(c => c.key)).toEqual(['key', 'name', 'value', 'actions']);
+      expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
+      // All filtered parameters in course tab are not system parameters
+      expect(
+        comp.filteredParameters().every(p => !['PAR-06', 'PAR-07', 'PAR-24'].includes(p.key)),
+      ).toBe(true);
+    });
+
+    it('switches to system tab and renders system parameters without key column', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+
+      // WHEN
+      comp.selectTab('system');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.activeTab()).toBe('system');
+      expect(comp.columns().map(c => c.key)).toEqual(['name', 'value', 'actions']);
+      expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
+      expect(comp.filteredParameters().some(p => p.key === 'PAR-06')).toBe(true);
+      expect(comp.filteredParameters().every(p => p.key !== 'PAR-01')).toBe(true);
+    });
+
+    it('resets page to 0 when tab changes or search query changes', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.onPageChange(2);
+      expect(comp.page()).toBe(2);
+
+      // WHEN - tab changes
+      comp.selectTab('system');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.page()).toBe(0);
+
+      // WHEN - page changed again and search query typed
+      comp.onPageChange(1);
+      expect(comp.page()).toBe(1);
+      comp.searchQuery.set('precio');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.page()).toBe(0);
+    });
+
+    it('updates page size and resets page to 0 onPageSizeChange', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.onPageChange(1);
+
+      // WHEN
+      comp.onPageSizeChange(25);
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.pageSize()).toBe(25);
+      expect(comp.page()).toBe(0);
+    });
+
+    it('renders generic-tabs and generic-pagination in template', async () => {
+      // GIVEN
+      await createFixture();
+
+      // THEN
+      const tabsEl = element().querySelector('generic-tabs');
+      const paginationEl = element().querySelector('generic-pagination');
+      expect(tabsEl).not.toBeNull();
+      expect(paginationEl).not.toBeNull();
+    });
+  });
 });

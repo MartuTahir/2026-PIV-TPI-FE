@@ -30,6 +30,13 @@
     </div>
   </header>
 
+  <generic-tabs
+    idPrefix="parameters-tabs"
+    [tabs]="tabs()"
+    [activeId]="activeTab()"
+    (activeIdChange)="selectTab($event)"
+  />
+
   <div class="table-area">
     @if (parametersResource.isLoading() && !parametersResource.value()) {
       <div class="loading-state">
@@ -50,10 +57,10 @@
     } @else {
       <generic-table
         [caption]="'admin.backoffice.parameters.catalog.caption' | t"
-        [columns]="columns"
-        [rows]="rows()"
+        [columns]="columns()"
+        [rows]="pagedRows()"
         [searchable]="false"
-        [pageSize]="pageSize"
+        [pageSize]="pageSize()"
         [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"
       >
         <ng-template genericTableCell="key" let-row>
@@ -114,6 +121,18 @@
           />
         </ng-template>
       </generic-table>
+
+      <div class="pager-row">
+        <generic-pagination
+          appAnnouncePagination
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          [total]="filteredParameters().length"
+          (pageChange)="onPageChange($event)"
+          (pageSizeChange)="onPageSizeChange($event)"
+        />
+      </div>
     }
   </div>
 
@@ -138,7 +157,7 @@
 
   <app-parameter-create-drawer
     [open]="isCreateDrawerOpen()"
-    defaultClassification="COURSE"
+    [defaultClassification]="activeTab() === 'system' ? 'SYSTEM' : 'COURSE'"
     [lockClassification]="true"
     [organizationMode]="organizationMode()"
     [(ownerMicroservice)]="capabilityOwner"

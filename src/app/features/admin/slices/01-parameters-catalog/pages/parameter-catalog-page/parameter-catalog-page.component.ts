@@ -22,7 +22,10 @@ import {
   GenericConfirmModal,
   GenericDropdown,
   GenericMenuItem,
+  GenericPagination,
   GenericSearchField,
+  GenericTabs,
+  GenericTabItem,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -51,6 +54,7 @@ import {
   GlobalParameter,
   PARAMETERS_EDITED_IN_SETTINGS,
   isDynamicParameterKey,
+  isSystemParameter,
 } from '../../data-access/global-parameter.model';
 import {
   PARAMETER_CSV_COLUMNS,
@@ -81,13 +85,6 @@ import { PARAMETER_CATALOG_HELP_TOPICS } from '../../help-topics';
 /** Rows per page of the catalog table. */
 const PAGE_SIZE = 10;
 
-const COLUMNS: GenericTableColumn[] = [
-  { key: 'key', header: 'Clave', width: '6rem' },
-  { key: 'name', header: 'Parámetro', width: '42%' },
-  { key: 'value', header: 'Valor vigente', width: '46%' },
-  { key: 'actions', header: 'Acciones', align: 'right', width: '1%' },
-];
-
 /**
  * Global parameters catalog (Slice 01, HU01): every parameter of the Backoffice registry merged
  * with the external ones, searchable by key, name and description. It does not split them by
@@ -105,6 +102,8 @@ const COLUMNS: GenericTableColumn[] = [
     GenericDropdown,
     GenericSearchField,
     GenericSpinner,
+    GenericPagination,
+    GenericTabs,
     GenericTable,
     GenericTableCell,
     GenericTitle,
@@ -190,16 +189,84 @@ export class ParameterCatalogPageComponent {
   /** What a download contains: the registry the backend returned, without the static references. */
   readonly exportableRows = computed(() => toExportRows(this.registryParameters()));
 
-  readonly columns = COLUMNS;
-  readonly pageSize = PAGE_SIZE;
+  readonly activeTab = signal<'course' | 'system'>('course');
+
+  readonly tabs = computed<GenericTabItem[]>(() => [
+    {
+      id: 'course',
+      label: this.i18n.t('admin.backoffice.parameters.tabs.course'),
+    },
+    {
+      id: 'system',
+      label: this.i18n.t('admin.backoffice.parameters.tabs.system'),
+    },
+  ]);
+
+  readonly courseColumns = computed<GenericTableColumn[]>(() => [
+    {
+      key: 'key',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.key'),
+      width: '6rem',
+      sortable: true,
+    },
+    {
+      key: 'name',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.name'),
+      width: '42%',
+      sortable: true,
+    },
+    {
+      key: 'value',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.value'),
+      width: '46%',
+      sortable: true,
+    },
+    {
+      key: 'actions',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.actions'),
+      align: 'right',
+      width: '1%',
+    },
+  ]);
+
+  readonly systemColumns = computed<GenericTableColumn[]>(() => [
+    {
+      key: 'name',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.name'),
+      width: '48%',
+      sortable: true,
+    },
+    {
+      key: 'value',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.value'),
+      width: '51%',
+      sortable: true,
+    },
+    {
+      key: 'actions',
+      header: this.i18n.t('admin.backoffice.parameters.catalog.columns.actions'),
+      align: 'right',
+      width: '1%',
+    },
+  ]);
+
+  readonly columns = computed(() =>
+    this.activeTab() === 'system' ? this.systemColumns() : this.courseColumns(),
+  );
+
+  readonly pageSize = signal(PAGE_SIZE);
+  readonly pageSizeOptions = [5, 10, 25, 50];
+  readonly page = signal(0);
 
   readonly tableRef = viewChild(GenericTable);
 
   readonly searchQuery = signal('');
 
-  /** Resets table pagination to page 1 whenever the search query changes. */
+  /** Resets table pagination to page 0 whenever the search query or tab changes. */
   private readonly resetPageOnFilterChange = effect(() => {
     this.searchQuery();
+    this.activeTab();
+    this.page.set(0);
     this.tableRef()?.page.set(1);
   });
 
@@ -222,9 +289,10 @@ export class ParameterCatalogPageComponent {
   readonly capabilities = computed<ParameterCapability[]>(() => {
     if (this.capabilitiesLoading() || this.capabilitiesFailed()) return [];
     const response = this.capabilitiesResource.value();
+    const targetType = this.activeTab() === 'system' ? 'SYSTEM' : 'COURSE';
     return response?.owner_microservice === this.capabilityOwner()
       ? response.parameters.filter(
-          capability => capability.status === 'OFFERED' && capability.parameter_type === 'COURSE',
+          capability => capability.status === 'OFFERED' && capability.parameter_type === targetType,
         )
       : [];
   });
@@ -372,9 +440,16 @@ export class ParameterCatalogPageComponent {
     return combined.sort((a, b) => keyNumber(a.key) - keyNumber(b.key));
   });
 
+  readonly tabParameters = computed<GlobalParameter[]>(() => {
+    const isSystem = this.activeTab() === 'system';
+    return this.allParameters().filter(param =>
+      isSystem ? isSystemParameter(param) : !isSystemParameter(param),
+    );
+  });
+
   readonly filteredParameters = computed<GlobalParameter[]>(() => {
     const query = this.searchQuery().toLowerCase().trim();
-    return this.allParameters().filter(param => matchesQuery(param, query));
+    return this.tabParameters().filter(param => matchesQuery(param, query));
   });
 
   /** Rows of the table: the filtered parameters flattened for `generic-table`. */
@@ -394,6 +469,28 @@ export class ParameterCatalogPageComponent {
       isDeprecated: param.status === 'DEPRECATED',
     })),
   );
+
+  /** Paged slice of rows rendered in `generic-table`. */
+  readonly pagedRows = computed<GenericTableRow[]>(() => {
+    const start = this.page() * this.pageSize();
+    return this.rows().slice(start, start + this.pageSize());
+  });
+
+  selectTab(tabId: string): void {
+    if (tabId === 'course' || tabId === 'system') {
+      this.activeTab.set(tabId);
+      this.page.set(0);
+    }
+  }
+
+  onPageChange(newPage: number): void {
+    this.page.set(newPage);
+  }
+
+  onPageSizeChange(newSize: number): void {
+    this.pageSize.set(newSize);
+    this.page.set(0);
+  }
 
   /** Names a pending area without exposing internal codes or leaving an empty badge. */
   private plannedLabel(owner: string | null | undefined): string {

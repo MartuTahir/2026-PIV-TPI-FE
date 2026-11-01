@@ -1829,7 +1829,7 @@ describe('SystemSettingsPageComponent', () => {
 
     const openDrawer = (): ParameterCreateDrawerComponent => {
       Array.from(element.querySelectorAll<HTMLElement>('generic-button'))
-        .find(button => button.textContent?.includes('Crear parámetro'))
+        .find(button => button.textContent?.includes('Crear configuración'))
         ?.click();
       fixture.detectChanges();
       return fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))
@@ -1944,7 +1944,7 @@ describe('SystemSettingsPageComponent', () => {
     it('opens and closes the create parameter drawer from header action', () => {
       // GIVEN
       const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
-        b => b.textContent?.includes('Crear parámetro'),
+        b => b.textContent?.includes('Crear configuración'),
       );
       expect(createBtn).toBeDefined();
 
@@ -2003,7 +2003,7 @@ describe('SystemSettingsPageComponent', () => {
         ),
       );
       const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
-        b => b.textContent?.includes('Crear parámetro'),
+        b => b.textContent?.includes('Crear configuración'),
       );
       createBtn?.click();
       fixture.detectChanges();
@@ -2041,7 +2041,7 @@ describe('SystemSettingsPageComponent', () => {
         ),
       );
       const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
-        b => b.textContent?.includes('Crear parámetro'),
+        b => b.textContent?.includes('Crear configuración'),
       );
       createBtn?.click();
       fixture.detectChanges();
@@ -2071,7 +2071,7 @@ describe('SystemSettingsPageComponent', () => {
   describe('organization parameter creation', () => {
     const createButton = (): HTMLElement | undefined =>
       Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(button =>
-        button.textContent?.includes('Crear parámetro'),
+        button.textContent?.includes('Crear configuración'),
       );
     const drawer = (): ParameterCreateDrawerComponent =>
       fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))

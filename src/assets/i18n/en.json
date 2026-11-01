@@ -12021,7 +12021,13 @@
           "noMicroBadge": "Not connected yet",
           "plannedBadge": "Waiting for {{ micro }}",
           "driftBadge": "Differs from declared",
-          "deprecatedBadge": "Deprecated"
+          "deprecatedBadge": "Deprecated",
+          "columns": {
+            "key": "Key",
+            "name": "Parameter",
+            "value": "Current value",
+            "actions": "Actions"
+          }
         },
         "create": {
           "button": "Create parameter",
@@ -12227,6 +12233,10 @@
           "successToast": "Parameter {{ key }} was successfully deleted.",
           "requestErrorTitle": "Could not delete parameter",
           "forbidden": "You do not have permission to delete parameters."
+        },
+        "tabs": {
+          "course": "Course global parameters",
+          "system": "System parameters"
         }
       },
       "home": {
@@ -14039,7 +14049,8 @@
           "expired": "The connection expired or was already used. Start a new one.",
           "failed": "We couldn't complete the connection. Try again."
         }
-      }
+      },
+      "createConfigButton": "Create configuration"
     },
     "goldenSetCases": {
       "readOnlyPermission": "Your access allows you to view reference cases, but not create, edit, delete or publish versions.",
