@@ -27669,10 +27669,7 @@
       "unsupportedTitle": "Este grading.yml possui testes que o formulário não pode editar",
       "unsupportedDescription": "Edite-o no arquivo tests/grading.yml; o formulário não o sobrescreverá.",
       "header": "Teste {{ i }} de {{ n }}: {{ name }}",
-      "points": {
-        "one": "{{ count }} ponto",
-        "many": "{{ count }} pontos"
-      },
+      "points": "{{ n }} pontos",
       "pointsUnset": "sem pontuação",
       "errorCount": "{{ n }} erros",
       "errorCountOne": "1 erro",
@@ -33871,7 +33868,10 @@
       "detail": "Detalhe",
       "open": "Ver detalhe",
       "openLabel": "Ver o detalhe da calibração de {{ date }}",
-      "points": "{{ n }} pontos",
+      "points": {
+        "one": "{{ count }} ponto",
+        "many": "{{ count }} pontos"
+      },
       "unknownRubric": "Rubrica que já não aparece no curso",
       "loadError": "Não foi possível carregar o histórico",
       "emptyTitle": "Ainda não há calibrações",
