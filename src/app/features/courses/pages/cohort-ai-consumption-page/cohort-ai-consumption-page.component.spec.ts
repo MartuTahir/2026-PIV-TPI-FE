@@ -129,7 +129,7 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
     cohort.set({ id: 'c1', aiEnabled: false });
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(7);
+    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(5);
     expect(host.querySelector('app-course-ai-settings')).not.toBeNull();
     expect(host.textContent).toContain('Este curso no tiene IA habilitada');
     expect(service.summaryResource.mock.calls[0][0]()).toBeUndefined();

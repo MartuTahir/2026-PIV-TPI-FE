@@ -97,6 +97,13 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
     'readCohortAiConsumption',
+    'viewCourseCalibration',
+    'readCourseRubrics',
+    'readCourseGoldenSets',
+    'authorCourseRubric',
+    'createCourseRubric',
+    'writeCourseGoldenSets',
+    'startCourseCalibration',
   ],
   GESTOR: [
     'editRoadmap',
@@ -195,6 +202,9 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageOrganizationAccess',
     'readOrganizationEmailDomains',
     'manageOrganizationEmailDomains',
+    'viewCourseCalibration',
+    'readCourseRubrics',
+    'readCourseGoldenSets',
     'manageOrganizationGitLinkSettings',
   ],
 };
@@ -738,6 +748,12 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewAiModels', 'llm.catalog.read'],
     ['viewAiConsumption', 'llm.consumption.read'],
     ['viewAiCalibration', 'llm.calibrations.read'],
+    ['viewCourseCalibration', 'llm.calibrations.read'],
+    ['readCourseRubrics', 'llm.rubric.read'],
+    ['readCourseGoldenSets', 'llm.golden-set.read'],
+    ['authorCourseRubric', 'llm.rubric.write'],
+    ['writeCourseGoldenSets', 'llm.golden-set.write'],
+    ['startCourseCalibration', 'llm.calibration.write'],
     ['readParameters', 'backoffice.parameter.read'],
     ['manageParameters', 'backoffice.parameters.write'],
     ['manageSystemSettings', 'backoffice.settings.write'],
@@ -783,6 +799,21 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
   ];
+
+  it('requires all confirmation permissions to create a course rubric', () => {
+    const codes = ['llm.rubric.write', 'llm.golden-set.write', 'llm.calibration.write'];
+    for (const missing of codes) {
+      expect(
+        permissionsFor(
+          'PROFESSOR',
+          'ready',
+          codes.filter(code => code !== missing),
+        ).can('createCourseRubric'),
+      ).toBe(false);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('PROFESSOR', 'ready', codes).can('createCourseRubric')).toBe(true);
+  });
 
   it('follows the challenge-pool code once the snapshot is ready', () => {
     // The current code is `roadmap.challenge-pool.read`, the same one the pool controller

@@ -291,6 +291,21 @@ describe('TrustedDevicesCardComponent', () => {
     expect(field().getAttribute('maxlength')).toBe('40');
   });
 
+  it('puts the ghost cancel on the left of the primary save in the row editor', () => {
+    create(LIST);
+    renameButton('d2').click();
+    fixture.detectChanges();
+
+    const actions = Array.from(host.querySelectorAll<HTMLButtonElement>('.edit-actions button'));
+    const save = actions.find(item => item.textContent?.includes('Guardar'));
+    const cancel = actions.find(item => item.textContent?.includes('Cancelar'));
+
+    expect(actions).toHaveLength(2);
+    expect(save?.classList.contains('tpi-btn-primary')).toBe(true);
+    expect(cancel?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(cancel?.compareDocumentPosition(save!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('gives the rename button an accessible name with the device', () => {
     create({ maxDevices: 5, trimmed: 0, items: [device('d1', { name: 'Notebook de casa' })] });
 
