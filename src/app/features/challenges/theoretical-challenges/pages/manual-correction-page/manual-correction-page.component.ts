@@ -360,7 +360,11 @@ interface GroupDeadline {
               </div>
             </header>
 
-            @for (question of questions(); track question.statement; let questionIndex = $index) {
+            @for (
+              question of questions();
+              track question.first.correctionId;
+              let questionIndex = $index
+            ) {
               <section class="question" [attr.aria-labelledby]="'question-' + questionIndex">
                 <header class="question-head">
                   <h3 [id]="'question-' + questionIndex">

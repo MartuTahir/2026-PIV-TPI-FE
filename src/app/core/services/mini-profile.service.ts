@@ -49,6 +49,8 @@ export class MiniProfileService {
   private readonly cards = new Map<string, CachedCard>();
   // shortcut: a name is kept until the page reloads, so a renamed account shows its old name until then.
   private readonly fullNames = new Map<string, string>();
+  // Accounts the back answered `found: false` for: not asked again, they are not going to have a name.
+  private readonly unnamed = new Set<string>();
 
   /** The card of `id`; concurrent callers share one request. */
   get(id: string): Observable<MiniProfile> {
@@ -84,7 +86,7 @@ export class MiniProfileService {
           return name ? [[id, name] as const] : [];
         }),
       );
-    const missing = wanted.filter(id => !this.fullNames.has(id));
+    const missing = wanted.filter(id => !this.fullNames.has(id) && !this.unnamed.has(id));
     if (!missing.length) return of(known());
     const chunks: string[][] = [];
     for (let start = 0; start < missing.length; start += MINI_PROFILES_BATCH_SIZE) {
@@ -106,6 +108,7 @@ export class MiniProfileService {
         for (const row of rows.flat()) {
           const name = [row.firstNames, row.lastNames].filter(Boolean).join(' ').trim();
           if (row.found && name) this.fullNames.set(row.id, name);
+          else this.unnamed.add(row.id);
         }
         return known();
       }),

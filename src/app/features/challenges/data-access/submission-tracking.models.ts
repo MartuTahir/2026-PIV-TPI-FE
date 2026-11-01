@@ -143,6 +143,32 @@ export function trackingState(attempt: TrackingAttempt | null): TrackingState {
   }
 }
 
+/** The statuses of an attempt not yet delivered: `teacher-review` answers 404 for them. */
+const NOT_DELIVERED = new Set(['PROVISIONING', 'STARTED']);
+
+/** The reasons an attempt can be closed without the student delivering it. */
+const CLOSED_WITHOUT_DELIVERY = new Set(['CANCELLED', 'EXPIRED', 'ABANDONED']);
+
+/**
+ * Whether the student delivered the attempt, so the professor has a view of it (`teacher-review`
+ * answers 404 otherwise). A failed attempt closed by cancellation, expiry or abandonment is only
+ * delivered when it carries a delivery date: `submittedAt` is null when it never was.
+ * @param attempt the status of the attempt, why it was closed and when it was delivered
+ * @returns false while the attempt has no delivery to open
+ */
+export function isDelivered(attempt: {
+  status: string;
+  closureReason?: string | null;
+  submittedAt?: string | null;
+}): boolean {
+  if (NOT_DELIVERED.has(attempt.status)) return false;
+  return !(
+    attempt.status === 'FAILED' &&
+    CLOSED_WITHOUT_DELIVERY.has(attempt.closureReason ?? '') &&
+    attempt.submittedAt === null
+  );
+}
+
 export function canAnnulAttempt(attempt: TrackingAttempt | null): boolean {
   return (
     !!attempt &&

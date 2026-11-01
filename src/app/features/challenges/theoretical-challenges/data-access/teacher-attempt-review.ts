@@ -1,4 +1,4 @@
-import { CourseAttemptItem } from '../../data-access/submission-tracking.models';
+import { CourseAttemptItem, isDelivered } from '../../data-access/submission-tracking.models';
 import { I18nPort } from '../../../../core/i18n';
 import { describeCriterion, describeResponse } from './attempt-review';
 import { ReviewAnswerLine, ReviewOutcome } from './attempt-review.models';
@@ -32,16 +32,6 @@ export const STANDARD_ADJUSTMENT_REASON = 'Ajuste del docente sin motivo indicad
 export const teacherReviewEndpoint = (attemptId: string): string =>
   `${THEORY_PATH}/attempts/${encodeURIComponent(attemptId)}/teacher-review`;
 
-/** The statuses of an attempt not yet delivered: `teacher-review` answers 404 for them. */
-const NOT_DELIVERED = new Set(['PROVISIONING', 'STARTED']);
-
-/**
- * Whether the professor can open the attempt: only a delivered one has a view.
- * @param status the status of the attempt
- * @returns false while the student has not delivered it
- */
-export const isDelivered = (status: string): boolean => !NOT_DELIVERED.has(status);
-
 /**
  * The delivered attempts of one student, first to last: by their number, and by start when a number is missing.
  * @param items the attempts of the whole course
@@ -53,7 +43,7 @@ export const attemptsOfStudent = (
   studentId: string,
 ): CourseAttemptItem[] =>
   items
-    .filter(item => item.studentId === studentId && isDelivered(item.status))
+    .filter(item => item.studentId === studentId && isDelivered(item))
     .sort(
       (a, b) =>
         (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -

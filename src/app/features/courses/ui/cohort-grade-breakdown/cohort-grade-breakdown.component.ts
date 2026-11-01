@@ -29,6 +29,7 @@ import {
   myAttemptAction,
   MyAttemptAction,
 } from '../../../challenges/data-access/my-attempts.models';
+import { isDelivered } from '../../../challenges/data-access/submission-tracking.models';
 import {
   AttemptCategory,
   CourseGradeAttempt,
@@ -393,7 +394,7 @@ export class CohortGradeBreakdownComponent {
       closureLabel: attempt.closureReason ? t('closure.' + attempt.closureReason) : null,
       counted,
       pendingManual: attempt.status === 'PENDING_MANUAL',
-      delivered: attempt.status !== 'PROVISIONING' && attempt.status !== 'STARTED',
+      delivered: isDelivered(attempt),
       action: null,
     };
   }

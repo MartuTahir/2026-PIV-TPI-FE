@@ -141,6 +141,15 @@ describe('MiniProfileService.names', () => {
     expect(again.get('a')).toBe('Ana Perez');
   });
 
+  it('does not ask again for an account the back could not find', () => {
+    post.mockReturnValue(of([{ id: 'b', found: false }]));
+    names(['b']);
+
+    names(['b']);
+
+    expect(post).toHaveBeenCalledOnce();
+  });
+
   it('splits the ids into requests of 200', () => {
     post.mockReturnValue(of([]));
 
