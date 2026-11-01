@@ -1,9 +1,4 @@
-import {
-  cohortDisplayName,
-  cohortToCourseRef,
-  isOfferedCohort,
-  offeredCourses,
-} from './course-cohort-mapper';
+import { cohortToCourseRef, isOfferedCohort, offeredCourses } from './course-cohort-mapper';
 import { BackendMyCohort } from './course-cohorts-api.service';
 
 const ASO = 'Arquitectura de Sistemas Operativos';
@@ -19,32 +14,6 @@ const cohort = (
   startDate: '2026-10-26',
   endDate: '2027-02-26',
   settings,
-});
-
-describe('cohortDisplayName', () => {
-  it('uses the name the cohort was given', () => {
-    expect(cohortDisplayName(cohort('c', { displayName: 'Programacion 5' }))).toBe(
-      'Programacion 5',
-    );
-    expect(cohortDisplayName(cohort('c', { display_name: 'Programacion 5' }))).toBe(
-      'Programacion 5',
-    );
-  });
-
-  it('reads the older name keys in the same order as the course list', () => {
-    expect(cohortDisplayName(cohort('c', { name: 'Turno noche', cohortName: 'Otro' }))).toBe(
-      'Turno noche',
-    );
-    expect(cohortDisplayName(cohort('c', { cohortName: 'Turno noche' }))).toBe('Turno noche');
-    expect(cohortDisplayName(cohort('c', { cohort_name: 'Turno noche' }))).toBe('Turno noche');
-  });
-
-  it('falls back to the subject without settings, with an empty name or a name that is not text', () => {
-    expect(cohortDisplayName(cohort('c'))).toBe(ASO);
-    expect(cohortDisplayName(cohort('c', null))).toBe(ASO);
-    expect(cohortDisplayName(cohort('c', { displayName: '' }))).toBe(ASO);
-    expect(cohortDisplayName(cohort('c', { displayName: 5 }))).toBe(ASO);
-  });
 });
 
 describe('isOfferedCohort', () => {

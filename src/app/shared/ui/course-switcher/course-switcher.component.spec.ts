@@ -155,9 +155,10 @@ describe('CourseSwitcherComponent', () => {
   describe('trigger width', () => {
     /**
      * Gives the trigger label a font, measures every name at 8px per character, and makes the
-     * trigger `around` px wider than its label (icon, chevron and padding).
+     * trigger `around` px wider than its label (icon, chevron and padding). A `letterSpacing`
+     * adds that many px per character, as the canvas does once it is set.
      */
-    function measureNames(around: number, viewport = 1280): void {
+    function measureNames(around: number, viewport = 1280, letterSpacing = 'normal'): void {
       const view = TestBed.inject(DOCUMENT).defaultView!;
       vi.spyOn(view, 'getComputedStyle').mockReturnValue({
         font: '',
@@ -165,12 +166,21 @@ describe('CourseSwitcherComponent', () => {
         fontWeight: '600',
         fontSize: '14px',
         fontFamily: 'sans-serif',
+        letterSpacing,
+        wordSpacing: 'normal',
         minWidth: '220px',
       } as CSSStyleDeclaration);
-      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      const context = {
         font: '',
-        measureText: (text: string) => ({ width: text.length * 8 }),
-      } as unknown as CanvasRenderingContext2D);
+        letterSpacing: '0px',
+        wordSpacing: '0px',
+        measureText: (text: string) => ({
+          width: text.length * (8 + parseFloat(context.letterSpacing)),
+        }),
+      };
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+        context as unknown as CanvasRenderingContext2D,
+      );
       const label = trigger().querySelector<HTMLElement>('.label')!;
       vi.spyOn(label, 'getBoundingClientRect').mockReturnValue({ width: 100 } as DOMRect);
       vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue({
@@ -188,6 +198,17 @@ describe('CourseSwitcherComponent', () => {
 
       // 35 characters * 8px + 60px around the label.
       expect(trigger().style.minWidth).toBe('340px');
+    });
+
+    it('counts the letter spacing of the label, so a spaced name is not cut', async () => {
+      const longName = { id: 'c-4', name: 'Arquitectura de Sistemas Operativos' };
+      await render([PROGRAMMING, longName]);
+      measureNames(60, 1280, '2px');
+
+      FakeResizeObserver.latest?.report();
+
+      // 35 characters * (8px + 2px) + 60px around the label.
+      expect(trigger().style.minWidth).toBe('410px');
     });
 
     it('never goes below the kit menu minimum, so short names line up with the menu', async () => {

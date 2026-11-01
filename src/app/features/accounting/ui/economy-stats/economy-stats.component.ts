@@ -124,6 +124,11 @@ export type EconomyStatsParts = 'all' | 'balance';
               <p class="res-sub">{{ 'accounting.stats.xpUnavailable' | t }}</p>
             </div>
           } @else {
+            <!--
+              ui-review: GenericXpBar renders the amount, the bar and its caption as one block, so
+              the strip cannot place the amount beside the total and the level line beside the
+              name. GenericProgress draws the same bar, and the amount goes through i18n.
+            -->
             <div class="xp-body">
               <div class="res-v">
                 <span class="res-num">{{ totalXp() }}</span>

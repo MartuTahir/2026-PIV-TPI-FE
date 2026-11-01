@@ -159,9 +159,10 @@ export class CourseSwitcherComponent {
   }
 
   /**
-   * Widens the trigger to the longest course name (its label in the trigger's own font, plus the
-   * icon, chevron and padding around it) and to the kit's menu minimum, capped to the viewport.
-   * The label is measured with no minimum set, so the result never feeds on the last one.
+   * Widens the trigger to the longest course name (its label in the trigger's own font and
+   * spacing, plus the icon, chevron and padding around it) and to the kit's menu minimum, capped
+   * to the viewport. The label is measured with no minimum set, so the result never feeds on the
+   * last one.
    */
   private sizeTrigger(): void {
     const host = this.pickerHost()?.nativeElement as HTMLElement | undefined;
@@ -180,6 +181,11 @@ export class CourseSwitcherComponent {
     button.style.minWidth = '';
     const around = button.getBoundingClientRect().width - label.getBoundingClientRect().width;
     context.font = font;
+    // The canvas reads spacing apart from the font. It cannot take `font-size-adjust`, which
+    // dyslexia mode uses to shrink OpenDyslexic: there the measure errs wide, never short.
+    const spacing = (value?: string): string => (value && value !== 'normal' ? value : '0px');
+    context.letterSpacing = spacing(style?.letterSpacing);
+    context.wordSpacing = spacing(style?.wordSpacing);
     const longest = Math.max(
       0,
       ...this.courses().map(course => context.measureText(course.name).width),

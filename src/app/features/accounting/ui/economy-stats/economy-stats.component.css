@@ -217,9 +217,14 @@
   /*
    * The XP cell has more to say: the level line goes up beside the name, on the right, and the
    * link stays under it, on the row of the value like in the other cells. Two rows, so the name
-   * and the value stay as tall as the icon, in line with the other cells. The level line spans
-   * the value column too, so its length never narrows the column of the value and the bar.
+   * and the value stay as tall as the icon, in line with the other cells. The name takes a column
+   * of its own and the level line the ones after it, so a long level line (another language,
+   * dyslexia mode) wraps instead of running over the name, and it never narrows the value.
    */
+  .xp {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+
   .xp .xp-body {
     display: contents;
   }
@@ -230,17 +235,19 @@
 
   .xp .res-v {
     grid-row: 2;
-    grid-column: 2;
+    grid-column: 2 / 4;
   }
 
   .xp-level {
     grid-row: 1;
-    grid-column: 2 / -1;
+    grid-column: 3 / -1;
     justify-self: end;
+    min-width: 0;
     text-align: end;
   }
 
   .xp .res-top generic-button {
+    grid-column: 4;
     justify-self: end;
   }
 }
