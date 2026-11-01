@@ -45,10 +45,12 @@ Frontend: `mock-server/community-api.mjs`, `$F/data-access/{feed-view,feed-filte
 ### Task B1: Repeated `tag` param with AND filtering
 
 **Files:**
+
 - Modify: `$B/dtos/FeedRequest.java`, `$B/domain/FeedFilter.java`, `$B/services/FeedService.java:86-89,165-176`, `$B/repositories/FeedRepository.java:52-55,205,230-232`, `$B/controllers/FeedController.java` (OpenAPI)
 - Test: `src/test/java/.../posts/FeedEndpointIT.java`; fix the `new FeedFilter(...)` callers in `FeedRepositoryIT.java:114-117,138-139` and `FeedAuthorScopeRepositoryIT.java:88,108` (pass `List.of()` instead of `null`)
 
 **Interfaces:**
+
 - Produces: `FeedRequest(UUID forumId, String tab, List<String> tag, String q, Integer page, Integer size, String authorScope)`, with `MAX_TAGS = 5`. `FeedFilter(UUID cohortId, UUID forumId, FeedTab tab, List<String> tags, String query, int page, int size, FeedAuthorScope authorScope)`. `FeedService.canonicalTags(List<String>) -> List<String>` (private static): drops null/blank, normalizes, deduplicates keeping order, and throws `CommunityException.validationFailed` on an element that normalizes to empty.
 
 - [ ] **Step 1: Write failing tests in `FeedEndpointIT`** (seed with the existing `tag(postId, name)` helper: one post with `java`+`parcial`, one with only `java`, one with only `parcial`)
@@ -85,10 +87,12 @@ Frontend: `mock-server/community-api.mjs`, `$F/data-access/{feed-view,feed-filte
 ### Task F2: `FeedQuery.tags` model, URL parse and serialize
 
 **Files:**
+
 - Modify: `$F/data-access/feed-view.ts` (`FeedQuery` at 23-29, `ParamReader` at 92-94, `parseFeedQuery` at 111-118, `toFeedQueryParams` at 128-134)
 - Test: `$F/data-access/feed-view.spec.ts` (`DEFAULTS` at 21, tests at 45, 74, 82-86)
 
 **Interfaces:**
+
 - Produces: `export const MAX_FEED_TAGS = 5`; `FeedQuery.tags: string[]` (replaces `tag: string`); `ParamReader` gains `getAll(name: string): string[]`; `toFeedQueryParams` returns `Record<string, string | number | string[] | null>` with `tags: []` serialized as `null` under the key `tag`.
 - Consumes: nothing.
 
@@ -106,10 +110,12 @@ Frontend: `mock-server/community-api.mjs`, `$F/data-access/{feed-view,feed-filte
 ### Task F3: Active-filter chips and store
 
 **Files:**
+
 - Modify: `$F/data-access/feed-filters.ts` (8, 29, 36-38, 47-55, 67), `$F/data-access/community-feed.store.ts` (74-82, 140-151, 170)
 - Test: `$F/data-access/feed-filters.spec.ts`, `$F/data-access/community-feed.store.spec.ts` (150-159, 212-219, 239-255)
 
 **Interfaces:**
+
 - Consumes: `FeedQuery.tags`, `MAX_FEED_TAGS`, `normalizeTagList` (F2).
 - Produces on the store: `addTag(tag: string): void` (no-op if already present or at `MAX_FEED_TAGS`; resets page to 0), `toggleTag(tag: string): void` (remove if present, else `addTag`), `removeTag(tag: string): void`, `clearTags(): void` (replaces `clearTag`), plus `isTagLimitReached` as a `computed<boolean>` (`tags.length >= MAX_FEED_TAGS`). `setTag` and `clearTag` are removed. `ActiveFilter` for tags is one chip per tag: `{ kind: 'tag', value: <tag> }`.
 
@@ -124,10 +130,12 @@ Frontend: `mock-server/community-api.mjs`, `$F/data-access/{feed-view,feed-filte
 ### Task F4: UI wiring (page, hero chips, feed header, emitters)
 
 **Files:**
+
 - Modify: `pages/community-page/community-page.component.{ts,html}` (ts:301, html:74,79,118,261,290-291,320), `ui/community-hero-search/community-hero-search.component.{ts,html}` (ts:60,69; html:50-51), `ui/community-feed/community-feed.component.{ts,html}` (ts:143; html:6-18,156), and the emitters `community-post-card` (`.html:198`), `community-tag-explorer` (`pick`, ts:69), `community-side-blocks` (ts:47), `community-discovery` (ts:82)
 - Test: `community-page.component.spec.ts` (532, 1674, 1697, 1708), `community-page.integration.spec.ts`, `community-feed.component.spec.ts`, `community-post-card`, `community-tag-explorer`, `community-side-blocks`, `community-discovery` specs, and a new `community-hero-search.component.spec.ts` if none covers the chips
 
 **Interfaces:**
+
 - Consumes: store API from F3.
 - Produces: `community-hero-search`: `tags = input<string[]>([])` (replaces `tag`), `limitReached = input(false)`; the existing `tagSelected` output keeps its `string` payload and now means **toggle**; chips are `disabled` when `limitReached()` and not pressed. `community-feed`: shows the list of active tags with a remove action per tag (`tagRemoved = output<string>()`, replaces `tagCleared`). Card, explorer, side-block and discovery emitters are unchanged (`output<string>()`); the page maps them to `feed.addTag($event)`.
 
