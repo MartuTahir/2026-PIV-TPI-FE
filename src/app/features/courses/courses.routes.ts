@@ -711,16 +711,50 @@ export const COURSES_ROUTES: Routes = [
             title: titleOf('courses.routes.calibration.title'),
             children: [
               {
+                // The hub: state, the course AI choices and the four ways to calibrate.
                 path: '',
                 pathMatch: 'full',
                 canDeactivate: [courseAiUnsavedChangesGuard],
                 loadComponent: () =>
-                  import('../course-calibration/pages/course-calibration-page/course-calibration-page.component').then(
-                    m => m.CourseCalibrationPageComponent,
+                  import('../course-calibration/pages/calibration-hub-page/calibration-hub-page.component').then(
+                    m => m.CalibrationHubPageComponent,
                   ),
                 data: {
                   title: 'courses.routes.calibration.title',
                   description: 'courses.routes.calibration.description',
+                },
+              },
+              {
+                // Creating a rubric with the platform AI or another AI (`?mode=ai|external`).
+                path: 'create',
+                title: titleOf('calibrationFlow.routes.create'),
+                canActivate: [
+                  cohortCapabilityGuard('createCourseRubric', 'ai-consumption/calibration'),
+                ],
+                // Leaving in the middle asks first, from any link or the Back button.
+                canDeactivate: [leaveConfirmationGuard],
+                loadComponent: () =>
+                  import('../course-calibration/pages/authoring-flow-page/authoring-flow-page.component').then(
+                    m => m.AuthoringFlowPageComponent,
+                  ),
+                data: {
+                  title: 'calibrationFlow.routes.create',
+                  description: 'calibrationFlow.routes.createDescription',
+                },
+              },
+              {
+                path: 'launch',
+                title: titleOf('calibrationFlow.routes.launch'),
+                canActivate: [
+                  cohortCapabilityGuard('viewCourseCalibration', 'ai-consumption/providers'),
+                ],
+                loadComponent: () =>
+                  import('../course-calibration/pages/launch-calibration-page/launch-calibration-page.component').then(
+                    m => m.LaunchCalibrationPageComponent,
+                  ),
+                data: {
+                  title: 'calibrationFlow.routes.launch',
+                  description: 'calibrationFlow.routes.launchDescription',
                 },
               },
               {
