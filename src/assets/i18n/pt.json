@@ -390,6 +390,7 @@
       "COURSE_ENROLLMENT_PERIOD_INVALID": "Verifique o período de inscrição: ele deve encerrar após a abertura e antes do término do curso.",
       "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "O limite de vagas não pode ser menor que os {{ enrolled }} alunos que já estão matriculados ou aguardando aprovação.",
       "COURSE_BASE_NAME_TAKEN": "Já existe uma disciplina ativa com esse nome na instituição. Escolha outro nome.",
+      "COURSE_BASE_NOT_FOUND": "A disciplina escolhida não está mais disponível: pode ter sido desativada. Escolha outra.",
       "COURSE_BASE_SHORT_NAME_TAKEN": "Já existe uma disciplina ativa com essa sigla na instituição. Escolha outra sigla.",
       "COURSE_COHORT_NAME_TAKEN": "Já existe um curso com esse nome. Escolha outro nome.",
       "DUPLICATE_LETTER": "Essa letra já é usada por outro estado. Escolha outra.",
@@ -16835,6 +16836,12 @@
       "aiRequestOnSave": "Sem uma calibração aprovada, ao salvar registra-se o pedido de IA e ela se liga quando a calibração ficar ativa."
     },
     "settingsForm": {
+      "subject": "Disciplina",
+      "subjectHint": "Você pode passar o curso para outra disciplina ativa. Os alunos, professores e conteúdo são mantidos.",
+      "subjectChangeHint": "Ao salvar, o curso passa para “{{ name }}” com seus alunos, professores e conteúdo.",
+      "subjectUnavailable": "Não foi possível carregar as disciplinas. Por enquanto o curso continua na disciplina atual.",
+      "subjectLoading": "Carregando as disciplinas…",
+      "subjectRetry": "Tentar novamente",
       "identification": "Identificação",
       "displayName": "Nome do curso",
       "displayNameHint": "Se deixar vazio, mostra-se o nome da disciplina{{ suffix }}.",
