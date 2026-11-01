@@ -5,12 +5,14 @@
 .stage {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+
+  /* The grid floor runs past the edges: `hidden` would leave the stage scrollable sideways. */
+  overflow: clip;
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
   place-items: start center;
-  padding: 72px 16px 56px;
+  padding: 72px 16px 40px;
   background: color-mix(in srgb, var(--accent-primary-fill) 7%, var(--bg-app));
 }
 
@@ -64,9 +66,11 @@
   margin-top: clamp(0px, 3vh, 28px);
 }
 
-/* Steps with two columns of fields (the invitation flows) ask for a roomier card. */
+/* Steps with two columns of fields (the invitation flows) ask for a roomier card.
+   ui-kit#341: 720px only keeps the six-step GenericStepper and its lines inside the card; drop it
+   to 600px once the stepper collapses its labels by container width. */
 .wrap.wide {
-  width: min(600px, 100%);
+  width: min(720px, 100%);
 }
 
 /* The card and the hanging mascot spin a full turn together between steps. */
@@ -125,6 +129,14 @@ app-mascot {
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
+}
+
+/* Every step of an invitation flow keeps the height of the tallest one, so the card does not jump.
+   Two rows: the empty router-outlet, then the routed page, which takes all the height. */
+.wrap.wide .card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 39rem;
 }
 
 .organization-brand {

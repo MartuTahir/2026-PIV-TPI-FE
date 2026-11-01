@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
+import { GenericButton, GenericEmptyState, GenericEmptyStateAppearance } from '@2026-p4-fe/ui';
 
 /**
  * Error of a region that has nothing else to show: a failed load or a denied access. It wraps
@@ -38,7 +38,11 @@ import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
   imports: [GenericButton, GenericEmptyState],
   template: `
     <div class="error-state" role="alert">
-      <generic-empty-state [title]="title()" [description]="description()">
+      <generic-empty-state
+        [appearance]="appearance()"
+        [title]="title()"
+        [description]="description()"
+      >
         <div action class="actions">
           @if (retryLabel(); as label) {
             <generic-button
@@ -62,6 +66,8 @@ import { GenericButton, GenericEmptyState } from '@2026-p4-fe/ui';
 export class ErrorStateComponent {
   readonly title = input.required<string>();
   readonly description = input.required<string>();
+  /** `plain` drops the dashed frame, for a container that already frames the content. */
+  readonly appearance = input<GenericEmptyStateAppearance>('boxed');
   /** Text of the retry button; without it no retry is offered. */
   readonly retryLabel = input<string | null>(null);
   /** Keeps the retry disabled, e.g. while the server asks to wait. */
