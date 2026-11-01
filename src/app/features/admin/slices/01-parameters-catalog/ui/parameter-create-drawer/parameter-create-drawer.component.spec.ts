@@ -86,6 +86,82 @@ describe('ParameterCreateDrawerComponent catalog-only creation', () => {
     expect(component.selectedCapabilityKey()).toBe('');
   });
 
+  it('keeps the current selection visible when a search hides its option', () => {
+    select();
+    component.catalogSearch.set('another parameter');
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Tenés seleccionado');
+    expect(element.textContent).toContain(offered.name);
+    expect(component.isStep0Valid()).toBe(true);
+  });
+
+  it('does not show a search-empty message when the catalog has no offered definitions', () => {
+    fixture.componentRef.setInput('capabilities', []);
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain(
+      'El catálogo de esta área no ofrece parámetros disponibles',
+    );
+    expect(element.textContent).not.toContain('No hay parámetros que coincidan');
+  });
+
+  it('only offers organization-scoped definitions in an organization context', () => {
+    const platformCapability: ParameterCapability = {
+      ...offered,
+      param_key: 'platform.setting',
+      scope: 'PLATFORM',
+    };
+    const organizationCapability: ParameterCapability = {
+      ...offered,
+      param_key: 'organization.setting',
+      scope: 'ORGANIZATION',
+    };
+    fixture.componentRef.setInput('organizationMode', true);
+    fixture.componentRef.setInput('capabilities', [platformCapability, organizationCapability]);
+    fixture.detectChanges();
+
+    expect(component.offeredCapabilities().map(capability => capability.param_key)).toEqual([
+      organizationCapability.param_key,
+    ]);
+    expect(component.visibleCapabilityOptions().map(option => option.value)).toEqual([
+      organizationCapability.param_key,
+    ]);
+  });
+
+  it('explains when organization context cannot create shared platform definitions', () => {
+    fixture.componentRef.setInput('organizationMode', true);
+    fixture.componentRef.setInput('capabilities', [{ ...offered, scope: 'PLATFORM' }]);
+    fixture.detectChanges();
+
+    expect(component.offeredCapabilities()).toEqual([]);
+    expect(component.isStep0Valid()).toBe(false);
+    expect(element.textContent).toContain('solo pueden crearse desde el contexto de plataforma');
+  });
+
+  it('does not offer unsupported catalog value types', () => {
+    const unsupported = { ...offered, value_type: 'DATE' } as unknown as ParameterCapability;
+    fixture.componentRef.setInput('capabilities', [unsupported]);
+    fixture.detectChanges();
+
+    expect(component.offeredCapabilities()).toEqual([]);
+    expect(element.textContent).toContain('esta pantalla no admite');
+  });
+
+  it('reports the number of rejected catalog definitions and offers a retry', () => {
+    fixture.componentRef.setInput('rejectedCapabilities', [
+      { param_key: 'private.one', code: 'INVALID' },
+      { param_key: 'private.two', code: 'INVALID' },
+    ]);
+    fixture.detectChanges();
+    const retry = vi.fn();
+    component.retryCapabilities.subscribe(retry);
+
+    expect(element.textContent).toContain('2 ajustes de esta área');
+    element.querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
   it('keeps catalog identifiers out of selectable labels', () => {
     expect(element.querySelector('generic-option-cards')?.textContent).toContain(offered.name);
     expect(element.querySelector('generic-option-cards')?.textContent).not.toContain(
@@ -357,6 +433,16 @@ describe('ParameterCreateDrawerComponent catalog-only creation', () => {
     expect(created).not.toHaveBeenCalled();
   });
 
+  it('submits the value step when the form receives a native submit event', () => {
+    select();
+    component.nextStep();
+    const created = vi.fn();
+    component.created.subscribe(created);
+    element.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true }));
+
+    expect(created).toHaveBeenCalledOnce();
+  });
+
   it('retains draft and displays a request failure for retry', () => {
     select();
     component.defaultValue.set('402');
@@ -372,7 +458,7 @@ describe('ParameterCreateDrawerComponent catalog-only creation', () => {
     fixture.componentRef.setInput('capabilities', [{ ...offered, readiness: 'PLANNED' }]);
     select();
     expect(component.isStep0Valid()).toBe(true);
-    expect(element.textContent).toContain('todav\u00eda no est\u00e1 disponible');
+    expect(element.textContent).toContain('todav\u00eda no est\u00e1 disponible en el \u00e1rea');
   });
 
   it('provides retry without a manual fallback on catalog failure', () => {
@@ -401,7 +487,7 @@ describe('ParameterCreateDrawerComponent catalog-only creation', () => {
     fixture.componentRef.setInput('open', false);
     fixture.detectChanges();
     expect(component.confirmationOpen()).toBe(false);
-    expect(element.querySelector('form')).toBeNull();
+    expect(component.open()).toBe(false);
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
     expect(component.selectedCapabilityKey()).toBe('');

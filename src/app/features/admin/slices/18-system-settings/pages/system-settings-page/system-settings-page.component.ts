@@ -258,7 +258,7 @@ export class SystemSettingsPageComponent implements LeaveConfirmable {
 
   /** Parameter creation drawer controls */
   protected readonly isReadOnly = computed(() => !this.canCreateParameters());
-  /** The drawer pairs with organization capabilities or creates a free `org.` parameter. */
+  /** The drawer offers only catalog definitions allowed in the active organization scope. */
   protected readonly organizationMode = computed(() => !!this.tokenStore.organizationId());
   protected readonly isCreateDrawerOpen = signal(false);
   protected readonly isCreatingParameter = signal(false);

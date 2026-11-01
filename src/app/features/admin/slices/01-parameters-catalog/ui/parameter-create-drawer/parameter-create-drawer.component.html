@@ -1,4 +1,4 @@
-﻿<generic-drawer
+<generic-drawer
   [open]="open()"
   side="right"
   size="lg"
@@ -65,10 +65,24 @@
             [value]="selectedCapabilityKey()"
             (valueChange)="onCapabilityChange($event ?? '')"
           />
-        } @else if (!capabilitiesLoading() && !capabilitiesFailed()) {
+        } @else if (
+          !capabilitiesLoading() &&
+          !capabilitiesFailed() &&
+          (offeredCapabilities().length > 0 || hasCatalogSearch())
+        ) {
           <p class="field-span-2 empty-caps-hint" role="status">
             {{ 'admin.backoffice.parameters.create.capabilitySearchEmpty' | t }}
           </p>
+        }
+        @if (selectedCapabilityHiddenBySearch(); as isHidden) {
+          @if (isHidden && selectedCapability(); as selected) {
+            <p class="field-span-2 empty-caps-hint" role="status" aria-live="polite">
+              {{
+                'admin.backoffice.parameters.create.selectedCapabilityFiltered'
+                  | t: { name: selected.name }
+              }}
+            </p>
+          }
         }
         <span class="selection-announcement" aria-live="polite" aria-atomic="true">
           {{ selectedCapability()?.description ?? '' }}
@@ -98,13 +112,38 @@
             </generic-callout>
           </div>
         } @else if (catalogVersion() === null) {
-          <p class="field-span-2 empty-caps-hint" role="status">
-            {{ 'admin.backoffice.parameters.create.catalogNotReceived' | t }}
-          </p>
+          <div class="field-span-2" role="status">
+            <p class="empty-caps-hint">
+              {{ 'admin.backoffice.parameters.create.catalogNotReceived' | t }}
+            </p>
+            <generic-button action variant="ghost" size="sm" (click)="retryCapabilities.emit()">
+              {{ 'admin.backoffice.parameters.create.capabilitiesRetry' | t }}
+            </generic-button>
+          </div>
         } @else if (offeredCapabilities().length === 0) {
-          <p class="field-span-2 empty-caps-hint">
-            {{ 'admin.backoffice.parameters.create.emptyCapabilitiesHint' | t }}
+          <p class="field-span-2 empty-caps-hint" role="status">
+            {{
+              (platformOnlyCapabilities().length > 0
+                ? 'admin.backoffice.parameters.create.platformContextRequired'
+                : 'admin.backoffice.parameters.create.emptyCapabilitiesHint'
+              ) | t
+            }}
           </p>
+        }
+        @if (unsupportedCapabilitiesCount() > 0) {
+          <div class="field-span-2">
+            <generic-callout
+              tone="warning"
+              [title]="'admin.backoffice.parameters.create.unsupportedCapabilitiesTitle' | t"
+            >
+              <p>
+                {{
+                  'admin.backoffice.parameters.create.unsupportedCapabilitiesBody'
+                    | t: { count: unsupportedCapabilitiesCount() }
+                }}
+              </p>
+            </generic-callout>
+          </div>
         }
 
         @if (rejectedCapabilities().length > 0) {
@@ -113,14 +152,15 @@
               tone="warning"
               [title]="'admin.backoffice.parameters.create.rejectedCalloutTitle' | t"
             >
-              <ul>
-                @for (rej of rejectedCapabilities(); track rej.param_key) {
-                  <li>
-                    <strong>{{ 'admin.backoffice.parameters.create.rejectedSetting' | t }}</strong>
-                    : {{ 'admin.backoffice.parameters.create.rejectedReason' | t }}
-                  </li>
-                }
-              </ul>
+              <p>
+                {{
+                  'admin.backoffice.parameters.create.rejectedCapabilitiesBody'
+                    | t: { count: rejectedCapabilities().length }
+                }}
+              </p>
+              <generic-button action variant="ghost" size="sm" (click)="retryCapabilities.emit()">
+                {{ 'admin.backoffice.parameters.create.capabilitiesRetry' | t }}
+              </generic-button>
             </generic-callout>
           </div>
         }
@@ -221,8 +261,10 @@
         }
       </div>
     </div>
+    <generic-button class="form-submit-proxy" type="submit" aria-hidden="true" tabindex="-1">
+      {{ 'admin.backoffice.parameters.create.submit' | t }}
+    </generic-button>
   </form>
-
   <!-- Footer Actions Slot -->
   <div footer class="drawer-actions">
     @if (currentStep() > 0) {

@@ -8,6 +8,10 @@
   gap: var(--space-4, 1rem);
 }
 
+.form-submit-proxy {
+  display: none;
+}
+
 .drawer-stepper {
   display: block;
   margin-bottom: var(--space-4, 1rem);

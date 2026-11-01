@@ -43,6 +43,7 @@ import {
   type ParameterClassification,
   type ParameterDefinitionRequest,
   type ParameterRejection,
+  allowsOrganizationScope,
 } from '../../data-access/parameter-definition-creation.models';
 import { parseCatalogDefaultValue } from '../../data-access/catalog-default-value';
 
@@ -86,8 +87,6 @@ export class ParameterCreateDrawerComponent {
   readonly open = input.required<boolean>();
   readonly defaultClassification = input<ParameterClassification>('COURSE');
   readonly organizationMode = input<boolean>(false);
-  /** Retained as a parent integration input; catalog classification is always immutable. */
-  readonly lockClassification = input<boolean>(false);
   readonly submitting = input(false);
   readonly requestError = input<string | null>(null);
   readonly ownerMicroservice = model('T12_BACKOFFICE');
@@ -116,10 +115,36 @@ export class ParameterCreateDrawerComponent {
       !this.capabilitiesLoading() &&
       !this.capabilitiesFailed(),
   );
-  readonly offeredCapabilities = computed(() =>
+  readonly catalogCandidates = computed(() =>
     this.capabilities().filter(
-      cap => cap.status === 'OFFERED' && cap.parameter_type === this.defaultClassification(),
+      capability =>
+        capability.status === 'OFFERED' &&
+        capability.parameter_type === this.defaultClassification(),
     ),
+  );
+  readonly offeredCapabilities = computed(() =>
+    this.catalogCandidates().filter(
+      capability =>
+        (!this.organizationMode() || allowsOrganizationScope(capability)) &&
+        this.isSupportedValueType(capability.value_type),
+    ),
+  );
+  readonly platformOnlyCapabilities = computed(() =>
+    this.organizationMode()
+      ? this.catalogCandidates().filter(
+          capability =>
+            !allowsOrganizationScope(capability) &&
+            this.isSupportedValueType(capability.value_type),
+        )
+      : [],
+  );
+  readonly unsupportedCapabilitiesCount = computed(
+    () =>
+      this.catalogCandidates().filter(
+        capability =>
+          (!this.organizationMode() || allowsOrganizationScope(capability)) &&
+          !this.isSupportedValueType(capability.value_type),
+      ).length,
   );
   readonly selectedCapability = computed(() =>
     this.offeredCapabilities().find(cap => cap.param_key === this.selectedCapabilityKey()),
@@ -147,6 +172,14 @@ export class ParameterCreateDrawerComponent {
             : undefined,
       }));
   });
+  readonly selectedCapabilityHiddenBySearch = computed(
+    () =>
+      !!this.selectedCapability() &&
+      !this.visibleCapabilityOptions().some(
+        option => option.value === this.selectedCapabilityKey(),
+      ),
+  );
+  readonly hasCatalogSearch = computed(() => this.catalogSearch().trim().length > 0);
   readonly ownerMicroserviceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return OWNER_MICROSERVICE_KEYS.map(option => ({
@@ -189,9 +222,8 @@ export class ParameterCreateDrawerComponent {
       BOOLEAN: 'defaultValueBooleanHint',
     };
     const type = this.valueType();
-    const hint = this.i18n.t(
-      `admin.backoffice.parameters.create.${type ? keys[type] : 'defaultValueHint'}`,
-    );
+    const hintKey = type && this.isSupportedValueType(type) ? keys[type] : 'defaultValueHint';
+    const hint = this.i18n.t(`admin.backoffice.parameters.create.${hintKey}`);
     const rules = this.selectedCapability()?.validation_rules;
     return rules && Object.keys(rules).length > 0
       ? `${hint} ${this.formatCapabilityRules(rules)}`
@@ -209,7 +241,9 @@ export class ParameterCreateDrawerComponent {
       },
       {
         label: this.i18n.t('admin.backoffice.parameters.create.valueTypeLabel'),
-        value: type ? this.i18n.t(type.labelKey) : '',
+        value: type
+          ? this.i18n.t(type.labelKey)
+          : this.i18n.t('admin.backoffice.parameters.create.unknownValueTypeLabel'),
       },
       {
         label: this.i18n.t('admin.backoffice.parameters.create.rulesTitle'),
@@ -408,6 +442,10 @@ export class ParameterCreateDrawerComponent {
       );
     }
     return parts.join(' · ');
+  }
+
+  private isSupportedValueType(value: string): value is ParameterCapability['value_type'] {
+    return VALUE_TYPE_KEYS.some(option => option.value === value);
   }
 
   private focusFirstInvalid(): void {
