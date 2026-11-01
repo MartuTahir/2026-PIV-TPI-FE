@@ -108,7 +108,7 @@ export class AttemptLifeComponent {
 
   /**
    * `lost` once the deduction shows up, `kept` when the retries ran out without it, `unknown` when
-   * the ledger could not be read.
+   * the ledger could not be read, or was read cut and the deduction may be in the rest.
    */
   protected readonly life = computed((): 'lost' | 'kept' | 'unknown' | null => {
     if (!this.ready()) return null;
@@ -116,8 +116,10 @@ export class AttemptLifeComponent {
     if (this.lives.isLoading()) return null;
     if (this.lives.error()) return 'unknown';
     if (!this.lives.hasValue()) return null;
-    if (lostALife(this.lives.value()?.content, this.attemptId())) return 'lost';
-    return this.retries() >= SETTLE_RETRY_MS.length ? 'kept' : null;
+    const page = this.lives.value();
+    if (lostALife(page?.content, this.attemptId())) return 'lost';
+    if (this.retries() < SETTLE_RETRY_MS.length) return null;
+    return page && page.content.length < page.totalElements ? 'unknown' : 'kept';
   });
 
   constructor() {

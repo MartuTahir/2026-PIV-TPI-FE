@@ -142,4 +142,32 @@ describe('AttemptLifeComponent', () => {
     vi.advanceTimersByTime(60_000);
     http.expectNone(req => req.url === LIVES_URL);
   });
+
+  it('does not claim no life was lost when the ledger read was cut', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    render(true);
+    // More movements than were read: the deduction may be among the ones left out.
+    const cut = (): void =>
+      http
+        .expectOne(req => req.url === LIVES_URL)
+        .flush({
+          content: [deduction('another-attempt')],
+          page: 0,
+          size: 100,
+          totalElements: 2000,
+          totalPages: 1,
+        });
+    cut();
+    await fixture.whenStable();
+    for (const wait of SETTLE_RETRY_MS) {
+      vi.advanceTimersByTime(wait);
+      fixture.detectChanges();
+      cut();
+      await fixture.whenStable();
+    }
+    fixture.detectChanges();
+
+    expect(text()).not.toContain('No perdiste vidas');
+    expect(text()).toContain('No pudimos revisar si el intento te costó una vida');
+  });
 });
