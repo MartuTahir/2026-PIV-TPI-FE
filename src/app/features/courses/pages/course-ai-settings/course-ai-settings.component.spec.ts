@@ -73,6 +73,19 @@ describe('CourseAiSettingsComponent', () => {
       isLoading,
     };
   }
+  it('shows Discard and Save only while a switch has changed, right under the switches', () => {
+    const { fixture, component } = render();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.actions')).toBeNull();
+
+    component.aiSwitch.set(true);
+    fixture.detectChanges();
+
+    const actions = host.querySelector('.actions');
+    expect(actions?.querySelectorAll('generic-button').length).toBe(2);
+    expect(host.querySelector('.switches')?.nextElementSibling).not.toBeNull();
+    expect(host.textContent).not.toContain('Con un cambio sin guardar');
+  });
   it('saves changed switches and updates the shared cohort', () => {
     const { component, update, cohort, reload } = render();
     component.aiSwitch.set(true);

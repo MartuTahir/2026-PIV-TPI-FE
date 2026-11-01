@@ -1,12 +1,22 @@
 <section class="page" aria-labelledby="course-ai-title">
   <header class="header">
-    <h2 id="course-ai-title">{{ 'courses.aiSettings.title' | t }}</h2>
-    <p class="intro">{{ 'courses.aiSettings.intro' | t }}</p>
+    <div class="title-row">
+      <h2 id="course-ai-title">{{ 'courses.aiSettings.title' | t }}</h2>
+      <app-help-hint
+        [title]="'courses.aiSettings.title' | t"
+        [steps]="['courses.aiSettings.intro' | t]"
+        placement="bottom"
+      />
+    </div>
+    @if (scope(); as courseScope) {
+      @if (courseScope.kind === 'course') {
+        <app-course-ai-settings />
+      }
+    }
   </header>
 
   @if (scope(); as courseScope) {
     @if (courseScope.kind === 'course') {
-      <app-course-ai-settings />
       <app-course-ai-section-nav [cohortId]="courseScope.courseId" [active]="section" />
     }
     @if (section === 'providers') {

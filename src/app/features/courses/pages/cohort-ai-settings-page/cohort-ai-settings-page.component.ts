@@ -5,6 +5,7 @@ import { GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   LlmScope,
   MINE_SCOPE,
@@ -23,6 +24,7 @@ import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.compo
   imports: [
     CourseAiPanelComponent,
     GenericSkeleton,
+    HelpHintComponent,
     CourseAiSectionNavComponent,
     CourseAiSettingsComponent,
     LlmFunctionsPanelComponent,
