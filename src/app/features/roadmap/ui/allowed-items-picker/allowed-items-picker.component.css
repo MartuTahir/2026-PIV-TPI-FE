@@ -165,3 +165,21 @@
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--tpi-border);
 }
+
+/* Filling its host: the filters and "select all" keep their height, the list takes the rest. */
+:host(.fill) {
+  flex: 1;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+:host(.fill) .item-table {
+  max-height: none;
+}
+
+/* Without the effect column the table keeps four: tick, icon, name and type. */
+@media (width >= 40rem) {
+  :host(.no-effect) .item-table {
+    grid-template-columns: 1.25rem 2.5rem minmax(0, 1fr) max-content;
+  }
+}

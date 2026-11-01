@@ -226,6 +226,7 @@
       [challengePool]="challengePoolStore.catalog()"
       [isNew]="e.isNew"
       [canCreateChallenge]="canAuthorChallenges()"
+      [offersNewChallenge]="false"
       [challengeAuthoring]="challengeAuthoring()"
       [ruleCandidates]="e.nodeId ? nodeCandidates(e.nodeId) : []"
       [ruleOptions]="editingRuleOptions()"

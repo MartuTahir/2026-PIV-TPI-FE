@@ -71,7 +71,7 @@ describe('FaviconService', () => {
     expect(service.isCustom()).toBe(true);
   });
 
-  it('falls back to organizationLogo if organizationFavicon is null', () => {
+  it('ignores organizationLogo when organizationFavicon is null', () => {
     const customLogo = 'data:image/png;base64,iVBORw0KGgo=';
     stubSettings.settings.set({
       ...stubSettings.settings(),
@@ -81,10 +81,10 @@ describe('FaviconService', () => {
     TestBed.flushEffects();
 
     const iconLink = documentRef.querySelector<HTMLLinkElement>("link[rel='icon']");
-    expect(iconLink?.href).toBe(customLogo);
-    expect(iconLink?.type).toBe('image/png');
-    expect(service.currentFavicon()).toBe(customLogo);
-    expect(service.isCustom()).toBe(true);
+    expect(iconLink?.href).toContain(DEFAULT_FAVICON_SVG);
+    expect(iconLink?.type).toBe('image/svg+xml');
+    expect(service.currentFavicon()).toBe(DEFAULT_FAVICON_SVG);
+    expect(service.isCustom()).toBe(false);
   });
 
   it('reverts to default favicon when both are removed', () => {
