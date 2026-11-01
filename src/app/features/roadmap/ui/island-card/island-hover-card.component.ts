@@ -60,12 +60,13 @@ import type { Section } from '../../domain/world-gen/world-types';
       }
 
       @if (lockMessage(); as message) {
-        <p class="hover-lock" role="status">🔒 {{ message }}</p>
+        <p class="hover-lock" role="status">
+          {{ message }}
+        </p>
       }
 
       <div class="hover-stats">
         <span class="hover-stat">
-          🏰
           @if (towerCount() > 0 || total() === 0) {
             {{
               'islandCard.towers'
@@ -92,7 +93,7 @@ import type { Section } from '../../domain/world-gen/world-types';
             }}
           }
         </span>
-        <span class="hover-stars">⭐ {{ visited() }}/{{ total() }}</span>
+        <span class="hover-stars">{{ visited() }}/{{ total() }}</span>
       </div>
 
       <div class="hover-cta">{{ 'islandCard.hoverCta' | t }}</div>

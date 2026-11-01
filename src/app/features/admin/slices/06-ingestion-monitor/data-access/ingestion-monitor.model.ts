@@ -130,8 +130,12 @@ export interface IngestedEventDetail {
   failures: IngestionFailure[];
 }
 
-/** Periods the screen offers, as the length of the window that ends now. */
+/**
+ * Periods the screen offers, as the length of the window that ends now; `all` is the whole history,
+ * which the backend reads with `all=true` instead of a start.
+ */
 export const INGESTION_PERIODS = {
+  all: null,
   '1h': 60 * 60 * 1000,
   '24h': 24 * 60 * 60 * 1000,
   '7d': 7 * 24 * 60 * 60 * 1000,
@@ -141,22 +145,58 @@ export const INGESTION_PERIODS = {
 /** Key of a period the screen offers. */
 export type IngestionPeriodKey = keyof typeof INGESTION_PERIODS;
 
-/** Period shown when the screen opens. */
-export const DEFAULT_INGESTION_PERIOD: IngestionPeriodKey = '24h';
+/** Period shown when the screen opens: everything the Backoffice ever received. */
+export const DEFAULT_INGESTION_PERIOD: IngestionPeriodKey = 'all';
 
-/** Rows of a page of the failures and the history. */
+/** Start the screen gives the whole history; the requests send `all=true` in its place. */
+export const ALL_HISTORY_FROM = '1970-01-01T00:00:00.000Z';
+
+/** Rows of a page of the failures and the history when the admin chose none. */
 export const INGESTION_PAGE_SIZE = 20;
+
+/** Rows per page the admin can choose; the backend accepts up to 100. */
+export const INGESTION_PAGE_SIZES: readonly number[] = [10, 20, 50, 100];
+
+/**
+ * What the admin searched, resolved to codes: the text itself goes as `q` (the backend looks for it
+ * in the event type), and the sources, events and reasons whose visible name contains it widen the
+ * search. Never an identifier or a key.
+ */
+export interface IngestionSearch {
+  text: string;
+  sourceTeams: string[];
+  eventTypes: string[];
+  reasons: IngestionFailureReason[];
+}
+
+/** No search. */
+export const NO_SEARCH: IngestionSearch = {
+  text: '',
+  sourceTeams: [],
+  eventTypes: [],
+  reasons: [],
+};
 
 /** Filters of the failures list; an empty text means "any". */
 export interface IngestionFailureFilters {
   sourceTeam: string;
   status: '' | IngestionFailureStatus;
   stage: '' | IngestionFailureStage;
+  search: IngestionSearch;
 }
 
 /** Filters of the history; an empty text means "any". */
 export interface IngestionHistoryFilters {
   sourceTeam: string;
   eventType: string;
-  order: 'DESC' | 'ASC';
+  search: IngestionSearch;
+}
+
+/**
+ * Column a list is sorted by, as the backend names it (`failedAt`, `receivedAt`, `sourceTeam`,
+ * `eventType`, `reasonCode`, `status`), and its direction. Without one the newest row comes first.
+ */
+export interface IngestionSort {
+  column: string;
+  direction: 'ASC' | 'DESC';
 }

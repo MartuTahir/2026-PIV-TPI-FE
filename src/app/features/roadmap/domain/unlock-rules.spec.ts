@@ -340,6 +340,65 @@ describe('unitLockOf (the student cannot enter a unit yet)', () => {
     expect(lock).toEqual({ mode: 'AND', pendingNames: [], missingXp: 0 });
   });
 
+  it('locks a section on a typed node until that node is completed', () => {
+    const target: Section = {
+      ...u2,
+      prerequisiteSectionIds: [],
+      rule: {
+        op: 'AND',
+        operands: [{ elementId: 'a', elementType: 'NODE' }],
+      },
+    };
+    expect(unitLockOf([u1, target], progress([]), 'u2')?.pendingNames).toEqual(['a']);
+    expect(
+      unitLockOf([u1, target], progress([{ nodeId: 'a', status: 'completed' }]), 'u2'),
+    ).toBeNull();
+  });
+
+  it('respects nested alternatives and typed identities in section rules', () => {
+    const sameId = section('a', ['z']);
+    const target: Section = {
+      ...u2,
+      prerequisiteSectionIds: [],
+      rule: {
+        op: 'AND',
+        operands: [
+          {
+            op: 'OR',
+            operands: [
+              { elementId: 'a', elementType: 'NODE' },
+              { elementId: 'a', elementType: 'SECTION' },
+            ],
+          },
+        ],
+      },
+    };
+    expect(unitLockOf([u1, sameId, target], progress([]), 'u2')).not.toBeNull();
+    expect(
+      unitLockOf([u1, sameId, target], progress([{ nodeId: 'z', status: 'completed' }]), 'u2'),
+    ).toBeNull();
+  });
+
+  it('keeps the backend lock even when a typed node requirement is met locally', () => {
+    const target: Section = {
+      ...u2,
+      prerequisiteSectionIds: [],
+      rule: {
+        op: 'AND',
+        operands: [{ elementId: 'a', elementType: 'NODE' }],
+      },
+    };
+    const lock = unitLockOf(
+      [u1, target],
+      progress([
+        { nodeId: 'a', status: 'completed' },
+        { nodeId: 'c', status: 'locked', blockReason: 'unit_prerequisite_pending' },
+      ]),
+      'u2',
+    );
+    expect(lock).toEqual({ mode: 'AND', pendingNames: [], missingXp: 0 });
+  });
+
   it('does not lock without progress (a teacher, or not loaded yet)', () => {
     expect(unitLockOf([u1, u2], undefined, 'u2')).toBeNull();
   });
@@ -749,5 +808,25 @@ describe('unitLockNextStep (what the student has to do next)', () => {
       'worldsPage.unitLocked.nextStep.generic',
     );
     expect(unitLockNextStep(null, 'unknown').key).toBe('worldsPage.unitLocked.nextStep.generic');
+  });
+});
+
+describe('mixed rule candidate kinds', () => {
+  it('does not list a saved section leaf as a missing node', () => {
+    const first = section('u1', ['a']);
+    first.activities[0].rule = {
+      op: 'AND',
+      operands: [{ elementId: 'u2', elementType: 'SECTION' }],
+    };
+    expect(
+      nodeRuleCandidates([first, section('u2', [])], [], 'a').some(item => item.id === 'u2'),
+    ).toBe(false);
+  });
+
+  it('does not list a saved node leaf as a missing section', () => {
+    const first = section('u1', ['a']);
+    const second = section('u2', []);
+    second.rule = { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] };
+    expect(unitRuleCandidates([first, second], 'u2').some(item => item.id === 'a')).toBe(false);
   });
 });

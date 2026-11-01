@@ -1,27 +1,27 @@
 import { DOCUMENT } from '@angular/common';
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
-  ElementRef,
+  effect,
   inject,
-  Injector,
   input,
   linkedSignal,
   signal,
-  viewChild,
+  untracked,
 } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
   GenericCallout,
+  GenericNavTabItem,
+  GenericNavTabLink,
+  GenericNavTabs,
   GenericSegmented,
   GenericSegmentedOption,
   GenericSkeleton,
-  GenericTabItem,
-  GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -34,6 +34,7 @@ import { CourseLookupService } from '../../../../data-access/course-lookup.servi
 import { MONITOR_KEY } from '../../data-access/ingestion-guidance';
 import { sourceLabel } from '../../data-access/ingestion-labels';
 import {
+  ALL_HISTORY_FROM,
   DEFAULT_INGESTION_PERIOD,
   INGESTION_PERIODS,
   IngestionOverview,
@@ -53,14 +54,39 @@ import { IngestionSummaryComponent } from '../../ui/ingestion-summary/ingestion-
 /** How often the overview and the first page of the open list are read again while visible. */
 export const MONITOR_REFRESH_MS = 10_000;
 
-/** Tabs below the sources table. */
-export type MonitorTab = 'failures' | 'history';
+/** Views of the monitor: the sources, their errors and the received events. */
+export type MonitorView = 'sources' | 'failures' | 'history';
+
+/** Value of the `view` query parameter of each view; the sources need none. */
+const VIEW_PARAM: Readonly<Record<MonitorView, string | null>> = {
+  sources: null,
+  failures: 'errors',
+  history: 'events',
+};
+
+/** The view a `view` query parameter names; anything else is the sources. */
+export function viewOf(param: string): MonitorView {
+  if (param === VIEW_PARAM.failures) {
+    return 'failures';
+  }
+  return param === VIEW_PARAM.history ? 'history' : 'sources';
+}
+
+function periodOf(param: string): IngestionPeriodKey {
+  return param in INGESTION_PERIODS ? (param as IngestionPeriodKey) : DEFAULT_INGESTION_PERIOD;
+}
 
 /**
  * Ingestion monitor (S7, HU08/HU10/HU21; period, failures and history since backend V57): the
  * state of every source the Backoffice knows, the failures of the period with their reason, and
  * the accepted events. Everything on screen comes from the backend over one explicit period that
- * ends now; nothing is estimated here.
+ * ends now, or over the whole history; nothing is estimated here.
+ *
+ * The sources, the errors and the received events are three views of the same screen, each with
+ * the whole width: the summary stays on top and the view travels in the URL (`?view=errors`,
+ * `?view=events`) with the period and the source, so a view can be linked to and the browser's
+ * back button returns to the previous one. Staying on the same route keeps the polling and the
+ * figures already loaded when the admin switches views.
  */
 @Component({
   selector: 'app-ingestion-monitor-page',
@@ -68,15 +94,17 @@ export type MonitorTab = 'failures' | 'history';
   imports: [
     GenericButton,
     GenericCallout,
+    GenericNavTabLink,
+    GenericNavTabs,
     GenericSegmented,
     GenericSkeleton,
-    GenericTabs,
     GenericTitle,
     HelpHintComponent,
     IngestionFailuresPanelComponent,
     IngestionHistoryPanelComponent,
     IngestionSourcesTableComponent,
     IngestionSummaryComponent,
+    RouterLink,
     TPipe,
   ],
   providers: [CourseLookupService],
@@ -89,31 +117,42 @@ export class IngestionMonitorPageComponent {
   private readonly format = inject(RegionalFormatService);
   private readonly service = inject(IngestionMonitorService);
   private readonly document = inject(DOCUMENT);
-  private readonly injector = inject(Injector);
-  /** Panel of the open tab: a source action takes the reader down to it. */
-  private readonly tabPanel = viewChild<ElementRef<HTMLElement>>('tabPanel');
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private timer: ReturnType<typeof setInterval> | undefined;
   /** True when a refresh was skipped with the tab hidden: coming back reads everything at once. */
   private missedWhileHidden = false;
 
-  /** Source from the `ingestion/:team` route: the lists open filtered by it. */
+  /** Source from the old `ingestion/:team` route: it opens the received events of that source. */
   readonly team = input('', { transform: (value: string | undefined) => value ?? '' });
+  /** `view` query parameter: `errors`, `events`, or none for the sources. */
+  readonly view = input('', { transform: (value: string | undefined) => value ?? '' });
+  /** `source` query parameter: the lists open filtered by it. */
+  readonly source = input('', { transform: (value: string | undefined) => value ?? '' });
+  /** `period` query parameter; the whole history when absent or unknown. */
+  readonly period = input('', { transform: (value: string | undefined) => value ?? '' });
 
-  readonly period = signal<IngestionPeriodKey>(DEFAULT_INGESTION_PERIOD);
+  /** View on screen; the old team route opens the received events. */
+  readonly activeView = computed<MonitorView>(() =>
+    this.view() === '' && this.team() !== '' ? 'history' : viewOf(this.view()),
+  );
+
+  /** Period on screen: the URL's at first, then the one the admin picks. */
+  readonly selectedPeriod = linkedSignal<IngestionPeriodKey>(() => periodOf(this.period()));
   /** Instant the period ends at; each refresh moves it to now. */
   private readonly now = signal(Date.now());
   /** End of the period (exclusive), to the second, as the backend reads it. */
   readonly to = computed(() => new Date(Math.floor(this.now() / 1000) * 1000).toISOString());
-  /** Start of the period, to the second. */
-  readonly from = computed(() =>
-    new Date(Date.parse(this.to()) - INGESTION_PERIODS[this.period()]).toISOString(),
-  );
+  /** Start of the period, to the second; the whole history has a fixed start the requests replace. */
+  readonly from = computed(() => {
+    const length = INGESTION_PERIODS[this.selectedPeriod()];
+    return length === null
+      ? ALL_HISTORY_FROM
+      : new Date(Date.parse(this.to()) - length).toISOString();
+  });
 
-  /** Source the lists are filtered by: the route's at first, then the one the admin picks. */
-  readonly sourceTeam = linkedSignal(() => this.team());
-  readonly activeTab = linkedSignal<MonitorTab>(() =>
-    this.team() === '' ? 'failures' : 'history',
-  );
+  /** Source the lists are filtered by: the URL's at first, then the one the admin picks. */
+  readonly sourceTeam = linkedSignal(() => this.source() || this.team());
 
   readonly overviewResource = this.service.overviewResource(() => this.from());
 
@@ -121,7 +160,7 @@ export class IngestionMonitorPageComponent {
   // the polling: read it only through hasValue(). A reload of the same period, even a failed one,
   // keeps the last data; another period never shows the figures of the previous one.
   private readonly lastOverview = pageOfQuery<IngestionOverview>(
-    () => this.period(),
+    () => this.selectedPeriod(),
     () => (this.overviewResource.hasValue() ? this.overviewResource.value() : undefined),
   );
 
@@ -143,21 +182,37 @@ export class IngestionMonitorPageComponent {
     }));
   });
 
-  readonly tabs = computed<GenericTabItem[]>(() => {
+  /** One link per view; the period and the source go with them, so the admin keeps what they chose. */
+  readonly views = computed<GenericNavTabItem[]>(() => {
     this.i18n.lang();
-    return [
-      { id: 'failures', label: this.i18n.t(`${MONITOR_KEY}.tabs.failures`) },
-      { id: 'history', label: this.i18n.t(`${MONITOR_KEY}.tabs.history`) },
-    ];
+    const label = (view: MonitorView): string => this.i18n.t(`${MONITOR_KEY}.views.${view}`);
+    return (['sources', 'failures', 'history'] as MonitorView[]).map(view => ({
+      id: view,
+      label: label(view),
+      href: '',
+      queryParams: this.queryParams(view),
+    }));
   });
 
   protected readonly help = INGESTION_MONITOR_HELP_TOPICS;
 
   constructor() {
-    // The route names no source's label: the page adds it after the "Ingestión" crumb.
+    // The breadcrumb names the source of the old team route after the "Ingestión" crumb.
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const team = this.team();
       return team ? [{ label: sourceLabel(team, this.i18n) }] : [];
+    });
+    // The period and the source live in the URL too, so a reload or a shared link opens the same
+    // thing. Replacing the entry keeps the back button for the views.
+    effect(() => {
+      const params = this.queryParams(this.activeView());
+      untracked(() => {
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: params,
+          replaceUrl: true,
+        });
+      });
     });
     this.startPolling();
     const onVisibilityChange = (): void => {
@@ -180,7 +235,7 @@ export class IngestionMonitorPageComponent {
   refresh(): void {
     const before = this.from();
     this.now.set(Date.now());
-    // Twice within the same second the period does not move: ask again anyway.
+    // Twice within the same second, or over the whole history, the start does not move: ask again.
     if (this.from() === before) {
       this.overviewResource.reload();
     }
@@ -188,29 +243,28 @@ export class IngestionMonitorPageComponent {
 
   protected setPeriod(value: string): void {
     if (value in INGESTION_PERIODS) {
-      this.period.set(value as IngestionPeriodKey);
+      this.selectedPeriod.set(value as IngestionPeriodKey);
       this.refresh();
     }
   }
 
-  protected setTab(value: string): void {
-    this.activeTab.set(value === 'history' ? 'history' : 'failures');
-  }
-
-  /** A source row asks for its failures or its events: the list opens filtered by it. */
-  // After the next render the panel already shows the chosen list: scrolling sooner would land
-  // on the old one. The focus moves with it, so a keyboard user lands on the list as well.
+  /** A source row asks for its failures or its events: that view opens filtered by it. */
   protected onSourceAction(event: { sourceTeam: string; action: SourceAction }): void {
     this.sourceTeam.set(event.sourceTeam);
-    this.activeTab.set(event.action);
-    afterNextRender(
-      () => {
-        const panel = this.tabPanel()?.nativeElement;
-        panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        panel?.focus({ preventScroll: true });
-      },
-      { injector: this.injector },
-    );
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: this.queryParams(event.action),
+    });
+  }
+
+  // The defaults (sources, whole history, every source) are left out of the URL.
+  private queryParams(view: MonitorView): Record<string, string | null> {
+    const period = this.selectedPeriod();
+    return {
+      view: VIEW_PARAM[view],
+      period: period === DEFAULT_INGESTION_PERIOD ? null : period,
+      source: this.sourceTeam() || null,
+    };
   }
 
   // A tab in the background skips the refresh: nobody is looking at it.

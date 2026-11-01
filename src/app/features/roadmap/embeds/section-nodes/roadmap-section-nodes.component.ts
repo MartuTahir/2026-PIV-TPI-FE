@@ -86,7 +86,13 @@ import {
   withSubsections,
   BASE_DIFFICULTIES,
 } from '../../data-access/roadmap/roadmap.models';
-import { combinedRuleOf, describeRuleTree, flatRule, isRuleGroup } from '../../domain/rule-tree';
+import {
+  combinedRuleOf,
+  describeRuleTree,
+  flatRule,
+  isRuleGroup,
+  ruleLeavesTyped,
+} from '../../domain/rule-tree';
 import {
   NO_PREREQUISITE_OPTIONS,
   prerequisiteOptionsForNewNode,
@@ -932,6 +938,49 @@ export class RoadmapSectionNodesComponent {
     return { activities, prerequisites };
   });
 
+  /** Saved rules only: typed references distinguish a section from a node with the same id. */
+  readonly savedConnections = computed(() => {
+    this.i18n.lang();
+    const sections = withSubsections(this.store.sections());
+    const nodes = new Map(
+      sections.flatMap(section => section.activities.map(node => [node.id, node] as const)),
+    );
+    const units = new Map(sections.map(section => [section.id, section] as const));
+    const edges = connectionsWithoutBoundary(this.store.sections(), this.store.connections());
+    const result = new Map<string, { requirements: string[]; dependents: string[] }>();
+    const references = (node: Activity): { kind: 'node' | 'section'; id: string }[] =>
+      node.rule
+        ? ruleLeavesTyped(node.rule, 'node')
+        : edges
+            .filter(edge => edge.nodeDestinationId === node.id)
+            .map(edge => ({ kind: 'node' as const, id: edge.nodeOriginId }));
+    for (const row of this.rows()) {
+      if (row.kind !== 'node') continue;
+      const requirements = references(row.node).flatMap(ref => {
+        const entity = ref.kind === 'node' ? nodes.get(ref.id) : units.get(ref.id);
+        return entity
+          ? [this.i18n.t(`roadmap.sectionNodes.requirements.${ref.kind}`, { name: entity.name })]
+          : [];
+      });
+      const dependents: string[] = [];
+      for (const node of nodes.values()) {
+        if (references(node).some(ref => ref.kind === 'node' && ref.id === row.node.id))
+          dependents.push(node.name);
+      }
+      for (const section of sections) {
+        if (
+          section.rule &&
+          ruleLeavesTyped(section.rule, 'section').some(
+            ref => ref.kind === 'node' && ref.id === row.node.id,
+          )
+        )
+          dependents.push(section.name);
+      }
+      result.set(row.node.id, { requirements, dependents });
+    }
+    return result;
+  });
+
   /** Prerequisites of the node in focus; null at rest, when nothing is highlighted. */
   readonly dependencyFocus = computed<Dependencies | null>(() => {
     const nodeId = this.focusedNodeId();
@@ -1424,13 +1473,26 @@ export class RoadmapSectionNodesComponent {
   }
 
   /**
-   * «Añadir contenido → Desafío» of the section: the node dialog, with everything it
-   * offers, for a new node of the unit (a theoretical challenge to start with).
+   * «Añadir contenido → Desafío» of the section: the page that sets the challenge and its node once
+   * and leaves the content for last. It comes back here with the node already created.
    */
   addChallenge(): void {
-    this.ensureUnit(unit =>
-      this.newNode(unit.id, 'theoretical-challenge', 'roadmapNodes.newChallengeHeading'),
-    );
+    this.ensureUnit(unit => {
+      const cohortId = this.store.courseCohortId();
+      if (!cohortId) return;
+      const courseSectionId = this.roadmapOnly() ? '' : this.courseSectionId();
+      void this.router.navigate(
+        [
+          '/courses',
+          cohortId,
+          'general',
+          ...(courseSectionId ? ['sections', courseSectionId] : []),
+          'challenge',
+          'new',
+        ],
+        { queryParams: { nodeUnitId: unit.id, returnUrl: this.router.url } },
+      );
+    });
   }
 
   /**
@@ -1823,12 +1885,47 @@ export class RoadmapSectionNodesComponent {
    * The state is cleared first, so a reload never applies it twice. A draft challenge arrives with
    * the node unavailable: students cannot start it until the professor turns it on.
    */
+  /**
+   * Back from writing the content of a challenge whose node the creation page already made: no
+   * dialog waits for it. The node shows the challenge's name and state; a published challenge
+   * becomes visible when the teacher asked for it, a draft keeps its node hidden until then.
+   */
+  private reportLinkedChallenge(
+    nodeId: string,
+    challengeId: string,
+    publishVisible: boolean | undefined,
+  ): void {
+    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
+      next: page => {
+        const challenge = page.content.find(c => c.id === challengeId);
+        if (!challenge || challenge.status === 'ARCHIVED') {
+          this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
+          return;
+        }
+        const published = challenge.status === 'PUBLISHED';
+        this.feedback.ok(
+          this.i18n.t(
+            published ? 'roadmapNodes.linkedChallengeReady' : 'roadmapNodes.linkedChallengeDraft',
+            { name: challenge.title },
+          ),
+        );
+        if (published && publishVisible) this.store.updateAvailability(nodeId, true);
+        else this.store.reload();
+      },
+      error: () => this.store.reload(),
+    });
+  }
+
   private assignCreatedChallenge(unitId: string): void {
     const state = this.location.getState() as Record<string, unknown> | null;
     const created = state?.[CREATED_CHALLENGE_STATE_KEY] as CreatedChallengeForNode | undefined;
     if (!state || created?.nodeUnitId !== unitId) return;
     const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state;
     this.location.replaceState(this.location.path(true), '', rest);
+    if (created.nodeId) {
+      this.reportLinkedChallenge(created.nodeId, created.challengeId, created.publishVisible);
+      return;
+    }
     const missing = (): void =>
       this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
     this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
@@ -1870,6 +1967,7 @@ export class RoadmapSectionNodesComponent {
                   wizard: {
                     ...waiting.wizard,
                     challengeId: challenge.id,
+                    challengeTitle: challenge.title ?? '',
                     name: edited ? waiting.wizard.name : challenge.title.trim().slice(0, 80),
                     nodeType: type,
                     difficulty: challenge.difficulty ?? waiting.wizard.difficulty,
@@ -1886,6 +1984,7 @@ export class RoadmapSectionNodesComponent {
             ...wizard,
             nodeType: type,
             challengeId: challenge.id,
+            challengeTitle: challenge.title ?? '',
             name: wizardEdited ? wizard.name : challenge.title.trim().slice(0, 80),
             difficulty: challenge.difficulty ?? wizard.difficulty,
             available: challenge.status === 'PUBLISHED' ? wizard.available : false,

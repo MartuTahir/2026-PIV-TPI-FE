@@ -87,7 +87,9 @@ export const API = {
   adminTermsAudit: `${API_BASE}/api/users/admin/legal/terms-audit`,
   adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
   adminOrganizationGitIntegration: `${API_BASE}/api/backoffice/git-integrations/organization-repository`,
-  adminGitLinkSettings: `${API_BASE}/api/users/admin/settings/git-link`,
+  // `git_link_required` of the signed-in organization (Users). The organization comes from the
+  // session; there is no platform-wide switch any more.
+  myOrganizationGitLinkSettings: `${API_BASE}/api/users/me/organization/settings/git-link`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
   invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,
@@ -117,7 +119,6 @@ export const API = {
   miniProfilesByIds: `${API_BASE}/api/users/profile/mini/by-ids`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
-  myOrganizationEmailDomains: `${API_BASE}/api/users/me/organization/allowed-email-domains`,
   myOrganizationEmailDomainsImpact: `${API_BASE}/api/users/me/organization/allowed-email-domains/impact`,
   platformOrganizations: `${API_BASE}/api/users/platform/organizations`,
   platformOrganization: (id: string) =>
