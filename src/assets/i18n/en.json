@@ -15369,6 +15369,11 @@
     "staffEconomy": {
       "title": "Course economy",
       "subtitle": "All the coin, life and item activity of the cohort",
+      "screensLabel": "Movements screens",
+      "screens": {
+        "economy": "Economy",
+        "ranking": "Ranking"
+      },
       "period": {
         "month": "This month",
         "week": "This week",
@@ -15382,9 +15387,8 @@
       "filter": {
         "all": "All types",
         "coins": "Coins (all)",
-        "market": "Market purchases",
         "challenge": "Challenges",
-        "purchase": "Direct purchase",
+        "purchase": "Purchases",
         "auction": "Auction",
         "goal": "Group goal",
         "lives": "Lives",

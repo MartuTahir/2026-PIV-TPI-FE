@@ -1,17 +1,21 @@
 <aside aria-labelledby="staff-economy-summary-title">
-  <h3 id="staff-economy-summary-title" class="aside-title">
+  <p id="staff-economy-summary-title" class="aside-title">
     {{ 'accounting.staffEconomy.summary.title' | t }}
-  </h3>
+  </p>
   @for (card of cards(); track card.key) {
     <div class="card" [class]="card.key">
-      <generic-card padding="sm">
-        <div class="card-head">
-          <span class="dot" aria-hidden="true"></span>
-          <h4>{{ card.title }}</h4>
-          @if (card.help; as help) {
-            <app-help-hint [topic]="help" />
-          }
-        </div>
+      <generic-disclosure
+        [title]="card.title"
+        [summary]="card.rows[0].label"
+        [open]="openCard() === card.key"
+        (openChange)="toggle(card.key, $event)"
+      >
+        <span disclosureLead class="dot" aria-hidden="true"></span>
+        @if (openCard() !== card.key) {
+          <span disclosureStats class="main-figure" [class]="card.rows[0].tone ?? ''">
+            {{ figure(card.rows[0]) }}
+          </span>
+        }
         @if (card.failed) {
           <generic-callout
             tone="danger"
@@ -56,7 +60,14 @@
             <generic-icon name="arrow-right" [size]="14" />
           </button>
         </div>
-      </generic-card>
+      </generic-disclosure>
+      @if (card.help; as help) {
+        <app-help-hint
+          class="title-hint"
+          appHelpHintBesideTitle="generic-disclosure .title-text"
+          [topic]="help"
+        />
+      }
     </div>
   }
 </aside>

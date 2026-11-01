@@ -164,13 +164,30 @@ describe('StaffEconomyPageComponent', () => {
     expect(table?.textContent).toContain('152');
   });
 
-  it('asks every figure for the same course and period', async () => {
+  it('does not cancel and repeat its first reads when the debounce applies unchanged filters', async () => {
+    await settle();
+    const isEconomy = (url: string): boolean =>
+      url.endsWith('/economy/movements') || url.endsWith('/economy/summary');
+    const first = http.match(request => isEconomy(request.url));
+    expect(first.length).toBe(2);
+
+    await new Promise(resolve => setTimeout(resolve, 350));
+    await settle();
+
+    expect(first.filter(request => request.cancelled).length).toBe(0);
+    expect(http.match(request => isEconomy(request.url)).length).toBe(0);
+  });
+
+  it('asks every figure for the same course, and for the whole course by default', async () => {
     await settle();
     const urls = http.match(() => true).map(request => request.request);
     const movements = urls.find(request => request.url.endsWith('/economy/movements'));
     const summary = urls.find(request => request.url.endsWith('/economy/summary'));
     expect(movements?.url).toContain('/courses/c1/');
-    expect(summary?.params.get('from')).toBe(movements?.params.get('from'));
-    expect(summary?.params.get('from')).toMatch(/T00:00:00-03:00$/);
+    // The whole course by default: a screen that opens on this month looks empty when it starts.
+    for (const request of [movements, summary]) {
+      expect(request?.params.has('from')).toBe(false);
+      expect(request?.params.has('to')).toBe(false);
+    }
   });
 });

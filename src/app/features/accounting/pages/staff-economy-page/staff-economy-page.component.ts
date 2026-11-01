@@ -38,7 +38,6 @@ import {
 } from '../../../marketplace/data-access/catalog-manage.service';
 import { isMarketForbidden } from '../../../marketplace/data-access/market-api-error';
 import { publicationState } from '../../../marketplace/data-access/offer-publication';
-import { ManageMarketNavComponent } from '../../../marketplace/pages/manage-market-nav/manage-market-nav.component';
 import { ManageForbiddenStateComponent } from '../../../marketplace/ui/manage-forbidden-state';
 import { generalErrorMessageKey, toAccountingLoadError } from '../../data-access/accounting-error';
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
@@ -92,7 +91,6 @@ const DEBOUNCE_MS = 300;
     GenericSelect,
     GenericSkeleton,
     ManageForbiddenStateComponent,
-    ManageMarketNavComponent,
     StaffEconomySummaryComponent,
     StaffMovementsTableComponent,
     TPipe,
@@ -118,18 +116,18 @@ export class StaffEconomyPageComponent {
 
   // --- Filters ---
 
-  protected readonly period = signal<EconomyPeriod>('month');
-  protected readonly fromDay = signal(periodDays('month').from);
-  protected readonly toDay = signal(periodDays('month').to);
+  protected readonly period = signal<EconomyPeriod>('course');
+  protected readonly fromDay = signal('');
+  protected readonly toDay = signal('');
   protected readonly search = signal('');
   protected readonly filter = signal<MovementFilter>('all');
 
   /** Search and dates once typing has paused. */
-  private readonly applied = signal({
-    search: '',
-    from: this.fromDay(),
-    to: this.toDay(),
-  });
+  private readonly applied = signal(
+    { search: '', from: this.fromDay(), to: this.toDay() },
+    // Unchanged filters must not cancel and repeat what is being read.
+    { equal: (a, b) => a.search === b.search && a.from === b.from && a.to === b.to },
+  );
 
   protected readonly periodOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();

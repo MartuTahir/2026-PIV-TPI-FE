@@ -216,6 +216,11 @@ export class StaffMovementsTableComponent {
 
   protected unit(movement: StaffMovementRow): string {
     const one = Math.abs(movement.amount ?? 0) === 1;
+    if (movement.item) {
+      return this.i18n.t(
+        `accounting.itemLedger.units.${movement.item.unit}${one ? 'One' : 'Other'}`,
+      );
+    }
     const name = movement.resource === 'lives' ? 'life' : 'coin';
     return this.i18n.t(`accounting.movements.units.${name}${one ? 'One' : 'Other'}`);
   }

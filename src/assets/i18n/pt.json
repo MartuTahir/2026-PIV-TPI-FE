@@ -15369,6 +15369,11 @@
     "staffEconomy": {
       "title": "Economia do curso",
       "subtitle": "Toda a atividade de moedas, vidas e itens da turma",
+      "screensLabel": "Telas de movimentos",
+      "screens": {
+        "economy": "Economia",
+        "ranking": "Ranking"
+      },
       "period": {
         "month": "Este mês",
         "week": "Esta semana",
@@ -15382,9 +15387,8 @@
       "filter": {
         "all": "Todos os tipos",
         "coins": "Moedas (todas)",
-        "market": "Compras do Mercado",
         "challenge": "Desafios",
-        "purchase": "Compra direta",
+        "purchase": "Compras",
         "auction": "Leilão",
         "goal": "Meta coletiva",
         "lives": "Vidas",

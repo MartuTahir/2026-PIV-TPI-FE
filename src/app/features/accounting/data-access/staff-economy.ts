@@ -13,7 +13,12 @@ import {
   localDay,
   normalize,
 } from './accounting-movements';
-import { UNKNOWN_ITEM_MOVEMENT_KEY } from './item-ledger';
+import { itemArt, type ItemArt } from './item-art';
+import {
+  ITEM_MOVEMENT_MEANINGS,
+  UNKNOWN_ITEM_MOVEMENT_KEY,
+  type ItemLedgerUnit,
+} from './item-ledger';
 
 /** One row of `GET /accounting/courses/{courseId}/economy/movements`. */
 export interface BackendStaffMovement {
@@ -64,18 +69,11 @@ export interface StaffStudent {
   studentNumber: string | null;
 }
 
-const MARKET_TYPES = [
-  'DIRECT_PURCHASE_DEBIT',
-  'AUCTION_WIN_DEBIT',
-  'COLLECTIVE_PURCHASE_DEBIT',
-  'COLLECTIVE_FORFEIT_DEBIT',
-];
-
 /** Query params of each option of the "Tipo" filter. */
 export const MOVEMENT_FILTERS = {
   all: {},
   coins: { resource: ['COINS'] },
-  market: { movement_type: MARKET_TYPES },
+  purchase: { movement_type: ['DIRECT_PURCHASE_DEBIT'] },
   challenge: {
     movement_type: [
       'CHALLENGE_CREDIT',
@@ -83,7 +81,6 @@ export const MOVEMENT_FILTERS = {
       'CHALLENGE_ADJUSTMENT_DEBIT',
     ],
   },
-  purchase: { movement_type: ['DIRECT_PURCHASE_DEBIT'] },
   auction: { movement_type: ['AUCTION_WIN_DEBIT'] },
   goal: { movement_type: ['COLLECTIVE_PURCHASE_DEBIT', 'COLLECTIVE_FORFEIT_DEBIT'] },
   lives: { resource: ['LIVES'] },
@@ -159,8 +156,10 @@ export interface StaffMovement {
   /** i18n key of the title; an item title takes `{{ item }}`. */
   titleKey: string;
   itemName: string | null;
-  /** Signed change; null in an item movement, which moves charges and not an amount. */
+  /** Signed change, of coins, lives or item units and charges; null for an unknown item type. */
   amount: number | null;
+  /** Sprite of the item and what its amount counts, in an item movement. */
+  item: { art: ItemArt; unit: ItemLedgerUnit } | null;
   /** Coins or lives after the movement; null in an item movement. */
   after: number | null;
   occurredAt: Date;
@@ -194,7 +193,7 @@ function ledgerFields(
   row: BackendStaffMovement,
   resource: 'coins' | 'lives',
   entry: BackendCoinsMovement | BackendLivesMovement,
-): Omit<StaffMovement, 'chip' | 'titleKey' | 'amount' | 'after' | 'orderRef'> {
+): Omit<StaffMovement, 'chip' | 'titleKey' | 'amount' | 'after' | 'orderRef' | 'item'> {
   const reversal = REVERSALS.has(entry.movementType);
   const rowId = (id: string | null): string | null => (id ? `${resource}-${id}` : null);
   const reason = entry.description?.trim();
@@ -222,6 +221,7 @@ function fromCoins(row: BackendStaffMovement, entry: BackendCoinsMovement): Staf
     titleKey: lookup(COIN_KIND_KEYS, entry.movementType) ?? UNKNOWN_KIND_KEYS.coins,
     amount: entry.amount,
     after: entry.balanceAfter,
+    item: null,
     orderRef: entry.movementType === 'DIRECT_PURCHASE_DEBIT' ? entry.sourceReferenceId : null,
   };
 }
@@ -236,6 +236,7 @@ function fromLives(row: BackendStaffMovement, entry: BackendLivesMovement): Staf
     titleKey: lookup(LIFE_KIND_KEYS, entry.movementType) ?? UNKNOWN_KIND_KEYS.lives,
     amount: entry.quantity,
     after: entry.livesAfter,
+    item: null,
     orderRef: null,
   };
 }
@@ -250,6 +251,7 @@ const ITEM_TITLES: ReadonlySet<string> = new Set([
 ]);
 
 function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffMovement {
+  const meaning = lookup(ITEM_MOVEMENT_MEANINGS, entry.movementType);
   return {
     id: `items-${entry.id}`,
     resource: 'items',
@@ -260,7 +262,8 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
       ? `accounting.staffEconomy.itemTitle.${entry.movementType}`
       : UNKNOWN_ITEM_MOVEMENT_KEY,
     itemName: entry.itemName,
-    amount: null,
+    amount: meaning?.amount ?? null,
+    item: { art: itemArt(entry.itemType, entry.maxCharges), unit: meaning?.unit ?? 'unit' },
     after: null,
     occurredAt: new Date(entry.createdDatetime),
     attemptId: entry.challengeId,

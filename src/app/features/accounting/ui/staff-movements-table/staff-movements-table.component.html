@@ -132,11 +132,20 @@
       [class.zero]="m.amount === 0"
     >
       {{ signed(m.amount) }}
-      <generic-item-icon
-        [kind]="m.resource === 'lives' ? 'heart' : 'coin'"
-        [size]="14"
-        aria-hidden="true"
-      />
+      @if (m.item; as item) {
+        <generic-item-icon
+          [kind]="item.art.kind"
+          [tier]="item.art.tier"
+          [size]="14"
+          aria-hidden="true"
+        />
+      } @else {
+        <generic-item-icon
+          [kind]="m.resource === 'lives' ? 'heart' : 'coin'"
+          [size]="14"
+          aria-hidden="true"
+        />
+      }
       <span class="tpi-sr-only">{{ unit(m) }}</span>
     </span>
   }

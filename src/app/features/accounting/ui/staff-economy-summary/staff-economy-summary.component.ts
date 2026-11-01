@@ -1,16 +1,25 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
 import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
-  GenericCard,
+  GenericDisclosure,
   GenericIcon,
   GenericItemIcon,
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import { MARKET_CATALOG_HELP_TOPICS } from '../../../marketplace/help-topics';
@@ -48,8 +57,9 @@ interface SummaryCard {
 }
 
 /**
- * Cards beside the movements: coins, lives, items and the catalog. Each one narrows the table to
- * its movements. A missing figure reads as a dash, never as 0.
+ * Cards beside the movements: coins, lives, items and the catalog. Closed, each one shows its main
+ * figure, the first of its rows; open, all of them and a link that narrows the table to its
+ * movements. A missing figure reads as a dash, never as 0.
  */
 @Component({
   selector: 'app-staff-economy-summary',
@@ -57,9 +67,10 @@ interface SummaryCard {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
-    GenericCard,
+    GenericDisclosure,
     GenericIcon,
     GenericItemIcon,
+    HelpHintBesideTitleDirective,
     HelpHintComponent,
     TPipe,
   ],
@@ -78,6 +89,14 @@ export class StaffEconomySummaryComponent {
   readonly filterPicked = output<MovementFilter>();
   readonly retrySummary = output<void>();
   readonly retryCatalog = output<void>();
+
+  /** The card showing its detail: one at a time, so all of them fit beside the table. */
+  protected readonly openCard = signal<SummaryCard['key'] | null>('coins');
+
+  protected toggle(key: SummaryCard['key'], open: boolean): void {
+    if (open) this.openCard.set(key);
+    else if (this.openCard() === key) this.openCard.set(null);
+  }
 
   protected readonly cards = computed<SummaryCard[]>(() => {
     this.i18n.lang();
@@ -137,7 +156,7 @@ export class StaffEconomySummaryComponent {
         key: 'catalog',
         title: this.i18n.t('marketplace.professor.catalogHelp.catalog.title'),
         help: MARKET_CATALOG_HELP_TOPICS.catalog,
-        filter: 'market',
+        filter: 'purchase',
         link: text('seeMarket'),
         failed: this.catalogFailed(),
         rows: [

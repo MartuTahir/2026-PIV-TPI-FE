@@ -83,7 +83,7 @@ describe('toStaffMovements', () => {
     expect(row.chip.label).toBe('coins');
   });
 
-  it('reads an item movement with no amount, its charges and the attempt', () => {
+  it('reads an item movement with its signed amount, its sprite, its charges and the attempt', () => {
     const [row] = toStaffMovements([
       {
         resource: 'ITEMS',
@@ -106,7 +106,8 @@ describe('toStaffMovements', () => {
       },
     ]);
     expect(row).toMatchObject({
-      amount: null,
+      amount: -1,
+      item: { unit: 'use', art: { kind: 'shield' } },
       itemName: 'Escudo',
       attemptId: 'attempt-9',
       charges: { left: 0, max: 2 },
