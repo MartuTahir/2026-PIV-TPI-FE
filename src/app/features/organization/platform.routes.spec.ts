@@ -1,6 +1,15 @@
 import '@angular/compiler';
 
-import { describe, expect, it } from 'vitest';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { Observable, of } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ToastService } from '../../core/services/toast.service';
+import { PermissionsService } from '../../core/services/permissions.service';
+import { TokenStoreService } from '../../core/services/token-store.service';
+import { UserCapabilitiesService } from '../../core/services/user-capabilities.service';
 
 import { MainLayoutComponent } from '../../core/layout/main-layout/main-layout.component';
 import { AdminAuditPageComponent } from '../admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component';
@@ -23,6 +32,7 @@ describe('platform feature routes', () => {
 
   it('mounts the organization directory, creation, detail, account access, and permissions screens', () => {
     expect(shell?.canActivate).toBeDefined();
+    expect(shell?.canMatch).toBeDefined();
     expect(pages.map(route => route.path)).toEqual([
       'profile',
       'organizations/new',
@@ -52,5 +62,61 @@ describe('platform feature routes', () => {
 
     expect(route?.canMatch).toBeDefined();
     expect(await route?.loadComponent?.()).toBe(AdminAuditPageComponent);
+  });
+});
+
+describe('platform console with the terms owed', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('sends the account to the terms before the capability checks can deny the console', async () => {
+    const root = PLATFORM_ROUTES.find(route => route.path === '');
+    const shell = (root?.children ?? []).find(
+      route => route.path === '' && route.component === MainLayoutComponent,
+    );
+    if (!shell) throw new Error('The platform console shell is missing');
+    @Component({ template: '' })
+    class StubPage {}
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'platform',
+            children: [
+              { path: 'access-denied', component: StubPage },
+              { ...shell, component: StubPage },
+              { path: 'accept-terms', component: StubPage },
+            ],
+          },
+        ]),
+        {
+          provide: TokenStoreService,
+          useValue: {
+            isAuthenticated: (): boolean => true,
+            organizationSlug: (): null => null,
+            organizationId: (): null => null,
+            termsReacceptanceRequired: (): boolean => true,
+          },
+        },
+        { provide: ToastService, useValue: { toasts: (): unknown[] => [], info: vi.fn() } },
+        // The backend refuses the snapshot while the terms are owed: every capability is denied.
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            state: (): string => 'error',
+            ensureLoaded: (): Observable<string> => of('error'),
+          },
+        },
+      ],
+    });
+    const router = TestBed.inject(Router);
+
+    await router.navigateByUrl('/platform');
+
+    expect(router.url).toBe('/platform/accept-terms');
+
+    await router.navigateByUrl('/platform/accept-terms');
+
+    expect(router.url).toBe('/platform/accept-terms');
   });
 });

@@ -25,7 +25,8 @@ export const PLATFORM_ROUTES: Routes = [
       },
       {
         path: '',
-        canActivate: [platformGuard, platformTermsGuard],
+        canMatch: [platformTermsGuard],
+        canActivate: [platformGuard],
         component: MainLayoutComponent,
         children: [
           {
