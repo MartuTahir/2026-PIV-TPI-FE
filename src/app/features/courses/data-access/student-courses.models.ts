@@ -128,7 +128,7 @@ export function toStudentCourse(
   const rawCohortName =
     typeof nameVal === 'string' && nameVal.trim().length > 0 ? nameVal.trim() : undefined;
 
-  const shortDescVal = rawCohort['shortDescription'] ?? rawCohort['short_description'];
+  const shortDescVal = rawCohort['shortDescription'];
   const rawShortDesc =
     typeof shortDescVal === 'string' && shortDescVal.trim().length > 0
       ? shortDescVal.trim()

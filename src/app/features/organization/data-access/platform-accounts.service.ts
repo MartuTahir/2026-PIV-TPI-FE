@@ -5,10 +5,11 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import {
-  CreatePlatformAccountRequest,
-  CreatedPlatformAccount,
+  InvitePlatformAccountRequest,
+  PlatformAccountInvitation,
   PlatformAccountPage,
   PlatformAccountsQuery,
 } from './access-admin.models';
@@ -16,6 +17,10 @@ import { readAllItems } from './read-all-items';
 
 /** Rows asked per request when the whole directory is read. */
 const READ_SIZE = 100;
+/** The page names every failed change in its own toast, so the global one would say it twice. */
+const mutation = (): { context: ReturnType<typeof skipErrorToast> } => ({
+  context: skipErrorToast(),
+});
 
 /** Users API for platform account invitations, pagination and lifecycle changes. */
 @Injectable({ providedIn: 'root' })
@@ -44,18 +49,35 @@ export class PlatformAccountsService {
     });
   }
 
-  create(body: CreatePlatformAccountRequest): Observable<CreatedPlatformAccount> {
-    return this.http.post<CreatedPlatformAccount, CreatePlatformAccountRequest>(
-      API.platformAccounts,
+  /** Sends the mail that lets a person register their own platform account. */
+  invite(body: InvitePlatformAccountRequest): Observable<PlatformAccountInvitation> {
+    return this.http.post<PlatformAccountInvitation, InvitePlatformAccountRequest>(
+      API.platformAccountInvitations,
       body,
+      mutation(),
     );
   }
 
+  /** Invitations that can still be redeemed, newest first. */
+  invitations(
+    enabled: () => boolean,
+  ): HttpResourceRef<readonly PlatformAccountInvitation[] | undefined> {
+    return this.http.resource(() => (enabled() ? API.platformAccountInvitations : undefined));
+  }
+
+  resendInvitation(id: string): Observable<void> {
+    return this.http.post<void>(API.resendPlatformAccountInvitation(id), {}, mutation());
+  }
+
+  revokeInvitation(id: string): Observable<void> {
+    return this.http.delete<void>(API.platformAccountInvitation(id), mutation());
+  }
+
   suspend(id: string): Observable<void> {
-    return this.http.post<void>(API.suspendPlatformAccount(id), {});
+    return this.http.post<void>(API.suspendPlatformAccount(id), {}, mutation());
   }
 
   reactivate(id: string): Observable<void> {
-    return this.http.post<void>(API.reactivatePlatformAccount(id), {});
+    return this.http.post<void>(API.reactivatePlatformAccount(id), {}, mutation());
   }
 }

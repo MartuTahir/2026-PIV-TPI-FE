@@ -13,6 +13,20 @@
   min-height: 34rem;
 }
 
+/* Embedded, the composer takes the height its step leaves, not the window's. */
+:host(.is-embedded) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.quiz-page.is-embedded {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
 /* The title, with the back button of the step. */
 .page-header {
   display: grid;

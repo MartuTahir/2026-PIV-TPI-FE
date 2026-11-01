@@ -1,6 +1,6 @@
 import type { Activity, Connection, Section } from '../data-access/roadmap/roadmap.models';
 import { isEditableActivity, withSubsections } from '../data-access/roadmap/roadmap.models';
-import { ruleLeaves } from './rule-tree';
+import { ruleLeavesTyped } from './rule-tree';
 
 /** Typed identities prevent a section and a node with the same id from being conflated. */
 export interface PrerequisiteRef {
@@ -133,12 +133,11 @@ export function prerequisitePolicy(
   /** Records that `owner` requires `prerequisite` directly. */
   const add = (owner: PrerequisiteRef, prerequisite: PrerequisiteRef): void =>
     link(key(owner), key(prerequisite));
-  // Existing wire leaves are untyped: their kind follows their owner until the adapter
-  // explicitly supports mixed references. Never guess a leaf's type from its identifier.
+  // Untyped wire leaves inherit their owner kind; typed identities never collide.
   for (const { activity, sectionId } of nodes.values()) {
     if (activity.rule) {
-      for (const id of ruleLeaves(activity.rule)) {
-        add({ kind: 'node', id: activity.id }, { kind: 'node', id });
+      for (const ref of ruleLeavesTyped(activity.rule, 'node')) {
+        add({ kind: 'node', id: activity.id }, ref);
       }
     }
     // Every node, optional or not, opens only once the section that lists it is open.
@@ -157,8 +156,10 @@ export function prerequisitePolicy(
     const gate = gateKey(section.id);
     // As for nodes, a saved tree is authoritative over the legacy flat list of required sections.
     // The rule opens the section, and a section is complete only once it is open.
-    const ids = section.rule ? ruleLeaves(section.rule) : (section.prerequisiteSectionIds ?? []);
-    for (const id of ids) link(gate, key({ kind: 'section', id }));
+    const refs = section.rule
+      ? ruleLeavesTyped(section.rule, 'section')
+      : (section.prerequisiteSectionIds ?? []).map(id => ({ kind: 'section' as const, id }));
+    for (const ref of refs) link(gate, key(ref));
     link(key({ kind: 'section', id: section.id }), gate);
     // A zone opens only inside an open parent; cyclic parent metadata only loops gates together.
     const parent = parents.get(section.id);

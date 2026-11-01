@@ -6,6 +6,7 @@ import {
 } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
@@ -371,23 +372,19 @@ describe('CoursesService', () => {
     expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
   });
 
-  it('omits status when no filter callback is supplied for the student cohorts query', () => {
-    service.getMyCohortsResource(undefined, undefined, () => 100);
+  it('skips the global error toast in getMyCohortsResource only when asked to be quiet', () => {
+    service.getMyCohortsResource(() => 'ALL');
+    expect(httpService.resourceContext).toBeUndefined();
 
-    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=100');
+    service.getMyCohortsResource(
+      () => 'ALL',
+      () => 0,
+      () => 10,
+      { quiet: true },
+    );
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
-
-  for (const status of [undefined, null]) {
-    it(`omits status when the cohorts filter returns ${status}`, () => {
-      service.getMyCohortsResource(
-        () => status,
-        () => 0,
-        () => 100,
-      );
-
-      expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=100');
-    });
-  }
 
   it('builds the roster resource with pagination and search parameters', () => {
     service.getCohortRosterResource(
@@ -463,6 +460,23 @@ describe('CoursesService', () => {
     service.getCohortById('cohort-99').subscribe(c => (result = c));
 
     expect(result).toEqual(mockDetail);
+  });
+
+  it('skips the global error toast of the cohort detail only when asked to be quiet', () => {
+    const detailUrl = '/course/course-cohorts/cohort-99';
+    httpService.getResponses.set(
+      detailUrl,
+      of({ id: 'cohort-99', courseBaseName: 'Algoritmos', settings: { displayName: 'K1' } }),
+    );
+    const get = vi.spyOn(httpService, 'get');
+    const detailContext = (): HttpContext | undefined =>
+      get.mock.calls.filter(([url]) => url === detailUrl).at(-1)?.[1]?.context;
+
+    service.getCohortById('cohort-99').subscribe();
+    expect(detailContext()?.get(SKIP_ERROR_TOAST)).toBeFalsy();
+
+    service.getCohortById('cohort-99', { quiet: true }).subscribe();
+    expect(detailContext()?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   describe('teaching staff', () => {
@@ -723,6 +737,19 @@ describe('CoursesService', () => {
     expect(httpService.resourceEndpoint).toBe(
       '/course/course-cohorts/cohort-1/enrollments?page=0&size=20&status=PENDING',
     );
+  });
+
+  it('skips the global error toast of the enrollments resource', () => {
+    service.getCohortEnrollmentsResource(
+      () => 'cohort-1',
+      () => 'PENDING',
+      () => 0,
+      () => 1,
+    );
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/cohort-1/enrollments?page=0&size=1&status=PENDING',
+    );
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('skips the enrollments request when the cohort id is not available yet', () => {

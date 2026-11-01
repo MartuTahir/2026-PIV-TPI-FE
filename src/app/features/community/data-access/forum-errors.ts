@@ -7,9 +7,9 @@ import {
 } from '../../../core/models/problem-details.model';
 import type { ForumFieldErrors, ForumFieldKey } from './community-forum-form.models';
 
-/** How a failed forum create / edit / archive call is explained to the person. */
+/** How a failed forum create / edit / archive / delete call is explained to the person. */
 export type ForumMutationErrorKind =
-  'validation' | 'read-only' | 'forbidden' | 'not-found' | 'unavailable' | 'unknown';
+  'validation' | 'read-only' | 'has-posts' | 'forbidden' | 'not-found' | 'unavailable' | 'unknown';
 
 /** A failed forum mutation reduced to i18n keys; the backend text is never exposed. */
 export interface ForumMutationError {
@@ -95,6 +95,8 @@ export function toForumMutationError(error: unknown): ForumMutationError {
     };
   }
   if (status === 409 && slug === 'community-read-only') return general('read-only', 'readOnly');
+  // Only deleting a forum answers `conflict`: it still holds posts, so it can only be archived.
+  if (status === 409 && slug === 'conflict') return general('has-posts', 'hasPosts');
   if (status === 403) return general('forbidden', 'forbidden');
   if (status === 404) return general('not-found', 'notFound');
   if (status === 0 || status >= 500) return general('unavailable', 'unavailable');

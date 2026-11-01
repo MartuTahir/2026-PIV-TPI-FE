@@ -100,6 +100,7 @@ const RESEND_COOLDOWN_SECONDS = 30;
             type="submit"
             variant="primary"
             size="lg"
+            [block]="true"
             [disabled]="!codeComplete() || loading() || fatal()"
           >
             {{ (loading() ? 'invitation.verify.verifying' : 'invitation.verify.verify') | t }}

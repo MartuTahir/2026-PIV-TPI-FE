@@ -246,17 +246,25 @@ export class CatalogManageService {
     );
   }
 
-  /** Publishes a new catalog offer for a course. */
+  /**
+   * Publishes a new catalog offer for a course. Quiet on failure: the publish form shows the
+   * refusal above the form and on its fields.
+   */
   publish(
     courseId: string,
     payload: CatalogOfferPublishRequest,
   ): Observable<CourseCatalogManageOffer> {
     return this.httpService
-      .post<RawManageOffer, CatalogOfferPublishRequest>(this.catalogPath(courseId), payload)
+      .post<RawManageOffer, CatalogOfferPublishRequest>(this.catalogPath(courseId), payload, {
+        context: this.quiet(),
+      })
       .pipe(map(offer => mapOffer(offer)));
   }
 
-  /** Updates an existing catalog offer. Only mutable fields are sent. */
+  /**
+   * Updates an existing catalog offer. Only mutable fields are sent. Quiet on failure: the
+   * pause/activate toggle and the edit form show their own message.
+   */
   update(
     courseId: string,
     offerId: number,
@@ -266,6 +274,7 @@ export class CatalogManageService {
       .patch<RawManageOffer, CatalogOfferUpdateRequest>(
         `${this.catalogPath(courseId)}/${offerId}`,
         payload,
+        { context: this.quiet() },
       )
       .pipe(map(offer => mapOffer(offer)));
   }

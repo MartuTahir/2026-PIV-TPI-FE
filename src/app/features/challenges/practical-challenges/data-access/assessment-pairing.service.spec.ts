@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 
-import { HttpGenericService, RequestOptions } from '../../../../core/http';
+import { HttpGenericService, RequestOptions, SKIP_ERROR_TOAST } from '../../../../core/http';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
@@ -31,14 +31,15 @@ describe('AssessmentPairingService error branches', () => {
 
   let postResult$: Observable<unknown>;
   let lastPost: CapturedRequest | undefined;
-  const resourceCallbacks: (() => string | undefined)[] = [];
+  type ResourceRequest = string | { url: string; context?: HttpContext } | undefined;
+  const resourceCallbacks: (() => ResourceRequest)[] = [];
 
   const httpStub = {
     post: (path: string, body: unknown, options?: RequestOptions): Observable<unknown> => {
       lastPost = { path, body, options };
       return postResult$;
     },
-    resource: (urlOrRequestFn: () => string | undefined): { reload: () => void } => {
+    resource: (urlOrRequestFn: () => ResourceRequest): { reload: () => void } => {
       resourceCallbacks.push(urlOrRequestFn);
       return { reload: (): void => undefined };
     },
@@ -82,11 +83,20 @@ describe('AssessmentPairingService error branches', () => {
 
     expect(error).toBeInstanceOf(WriteHttpResponseError);
     expect((error as WriteHttpResponseError).reason).toBe('empty-body');
-    expect(lastPost).toEqual({
-      path: pairingCodesEndpoint('attempt-1'),
-      body: {},
-      options: undefined,
-    });
+    expect(lastPost?.path).toBe(pairingCodesEndpoint('attempt-1'));
+    expect(lastPost?.body).toEqual({});
+  });
+
+  it('does not toast a failed code request or status read: the launch page explains both', () => {
+    const service = TestBed.inject(AssessmentPairingService);
+
+    service.requestCode('attempt-1').subscribe({ error: () => undefined });
+    service.sessionStatusResource(() => 'attempt-1');
+
+    expect(lastPost?.options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    const status = resourceCallbacks[0]?.();
+    expect(typeof status === 'object' && status.url).toBe(sessionStatusEndpoint('attempt-1'));
+    expect(typeof status === 'object' && status.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('maps a raw network HttpErrorResponse to a status-0 pairing error', async () => {

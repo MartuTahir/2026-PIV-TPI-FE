@@ -71,8 +71,14 @@ interface FakeResource<T> {
 function stubResource<T>(state: FakeResourceState<T>): FakeResource<T> {
   const value = signal<T | undefined>(state.value);
   const fake: FakeResource<T> = {
-    value: (): T | undefined => value(),
-    hasValue: (): boolean => state.error === undefined && value() !== undefined,
+    // As a real httpResource: value() throws while the resource is in error.
+    value: (): T | undefined => {
+      if (state.error) {
+        throw new Error('Resource is currently in an error state', { cause: state.error });
+      }
+      return value();
+    },
+    hasValue: (): boolean => !state.error && value() !== undefined,
     isLoading: (): boolean => state.isLoading ?? false,
     error: (): unknown => state.error,
     reload: (): boolean => {
@@ -210,8 +216,9 @@ describe('AdminAuditPageComponent', () => {
     // THEN the query is the one the filter bar shows, not the whole history
     const { from, to } = calculatePeriodBounds('7d', '', '');
     expect(capturedQuery?.()).toEqual({
-      filters: { ...EMPTY_AUDIT_FILTERS, from, to },
+      filters: { ...EMPTY_AUDIT_FILTERS, q: '', from, to },
       offset: 0,
+      pageSize: AUDIT_PAGE_SIZE,
     });
     expect(element().querySelector('.table-card[aria-busy="true"]')).not.toBeNull();
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
@@ -694,6 +701,22 @@ describe('AdminAuditPageComponent', () => {
     expect(element().querySelector('app-admin-audit-table')).toBeNull();
   });
 
+  it('failedReload_pageHeldBefore_showsTheErrorAndReadsNoEntries', async () => {
+    // GIVEN / WHEN: a page was read, then the next read failed (value() throws from then on)
+    await createFixture({
+      value: { items: [entry], total: 1, nextOffset: null },
+      error: backendError(503, 'Service Unavailable'),
+    });
+    fixture.componentInstance.showChange('evt-1');
+    fixture.detectChanges();
+
+    // THEN
+    expect(element().textContent).toContain('El Backoffice no está disponible.');
+    expect(fixture.componentInstance.entries()).toEqual([]);
+    expect(fixture.componentInstance.openChange()).toBeNull();
+    expect(element().querySelector('app-admin-audit-table')).toBeNull();
+  });
+
   it('unavailable_503_retryClicked_reloadsTheResource', async () => {
     // GIVEN
     await createFixture({ error: backendError(503, 'Service Unavailable') });
@@ -774,8 +797,67 @@ describe('AdminAuditPageComponent', () => {
     fixture.componentInstance.applyFilters(filters);
 
     // THEN
-    expect(capturedQuery?.()).toEqual({ filters, offset: 0 });
+    expect(capturedQuery?.()).toEqual({ filters, offset: 0, pageSize: AUDIT_PAGE_SIZE });
     expect(fixture.componentInstance.pageIndex()).toBe(0);
+  });
+
+  it('setPageSize_validOption_asksThatManyRowsFromTheFirstPage', async () => {
+    // GIVEN: on the third page
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 20 } });
+    fixture.componentInstance.goToPage(2);
+
+    // WHEN
+    fixture.componentInstance.setPageSize(25);
+
+    // THEN: the old offset meant 10-row pages, so it starts over
+    expect(capturedQuery?.()?.pageSize).toBe(25);
+    expect(capturedQuery?.()?.offset).toBe(0);
+    expect(fixture.componentInstance.pageIndex()).toBe(0);
+  });
+
+  it('setSort_headerPicked_asksTheBackendFromTheFirstPage', async () => {
+    // GIVEN: on the second page
+    await createFixture({ value: { items: [entry], total: 45, nextOffset: AUDIT_PAGE_SIZE } });
+    fixture.componentInstance.goToPage(1);
+
+    // WHEN
+    fixture.componentInstance.setSort('entity_key,asc');
+
+    // THEN: the whole history is ordered by the backend, so the page starts over
+    expect(capturedQuery?.()?.sort).toBe('entity_key,asc');
+    expect(capturedQuery?.()?.offset).toBe(0);
+  });
+
+  it('exportFormats_withFreeText_leavesOutThePdfThatDoesNotTakeIt', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+    // WHEN: no text, then a text
+    const without = fixture.componentInstance.exportFormats();
+    fixture.componentInstance.applyFilters({ ...EMPTY_AUDIT_FILTERS, q: 'umbral' });
+
+    // THEN
+    expect(without).toEqual(['json', 'csv', 'pdf']);
+    expect(fixture.componentInstance.exportFormats()).toEqual(['json', 'csv']);
+  });
+
+  it('setPageSize_valueOutsideTheOptions_isIgnored', async () => {
+    // GIVEN
+    await createFixture({ value: { items: [entry], total: 120, nextOffset: 10 } });
+
+    // WHEN: the backend accepts up to 100, but the screen offers only its options
+    fixture.componentInstance.setPageSize(500);
+
+    // THEN
+    expect(fixture.componentInstance.pageSize()).toBe(AUDIT_PAGE_SIZE);
+  });
+
+  it('pager_fewRecords_stillShowsTheRowsPerPageSelect', async () => {
+    // GIVEN / WHEN: one record, fewer than one page
+    await createFixture({ value: { items: [entry], total: 1, nextOffset: null } });
+
+    // THEN: the pager stays so the rows per page can be changed
+    expect(element().querySelector('generic-pagination')).not.toBeNull();
   });
 
   it('applyFilters_afterAnError_queriesTheNewFiltersFromTheFirstPage', async () => {
@@ -789,7 +871,7 @@ describe('AdminAuditPageComponent', () => {
     fixture.componentInstance.applyFilters(filters);
 
     // THEN
-    expect(capturedQuery?.()).toEqual({ filters, offset: 0 });
+    expect(capturedQuery?.()).toEqual({ filters, offset: 0, pageSize: AUDIT_PAGE_SIZE });
   });
   it('exportHistory_pdf_asksTheBackofficeForTheFilteredAuditAndSavesTheFile', async () => {
     // GIVEN the history filtered by a parameter on screen

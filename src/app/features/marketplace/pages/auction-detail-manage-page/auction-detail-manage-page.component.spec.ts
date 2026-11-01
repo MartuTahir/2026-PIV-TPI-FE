@@ -1,13 +1,24 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpInterceptorFn,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { catchError, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
@@ -47,13 +58,38 @@ describe('AuctionDetailManagePageComponent', () => {
   let fixture: ComponentFixture<AuctionDetailManagePageComponent>;
   let http: HttpTestingController;
 
-  async function render(readOnly = false, bids: object = NO_BIDS): Promise<void> {
+  /** Like the auth interceptor: a problem+json failure reaches the screen as an ApiError. */
+  const asApiError: HttpInterceptorFn = (request, next) =>
+    next(request).pipe(
+      catchError((error: HttpErrorResponse) => {
+        const problem: ProblemDetails = {
+          type: 'https://tpi.utn.frc/errors/auction-not-found',
+          title: 'Not Found',
+          status: error.status,
+          detail: 'detail',
+          instance: request.url,
+          requestId: 'request-1',
+        };
+        return throwError(() => new ApiError(problem, problemTypeSlug(problem)));
+      }),
+    );
+
+  async function render(
+    readOnly = false,
+    bidsOrProblemJson: object | boolean = NO_BIDS,
+  ): Promise<void> {
+    const bids = typeof bidsOrProblemJson === 'object' ? bidsOrProblemJson : NO_BIDS;
+    const problemJson = typeof bidsOrProblemJson === 'boolean' ? bidsOrProblemJson : false;
     await TestBed.configureTestingModule({
       imports: [AuctionDetailManagePageComponent],
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClient(
+          withInterceptors(
+            problemJson ? [asApiError, caseConverterInterceptor] : [caseConverterInterceptor],
+          ),
+        ),
         provideHttpClientTesting(),
         courseMarketContextDouble(signal(false), {
           name: signal('Programación II'),
@@ -513,6 +549,15 @@ describe('AuctionDetailManagePageComponent', () => {
     await settle();
 
     expect(text()).toContain('No encontramos esta subasta');
+  });
+
+  it('says the auction does not exist on a problem+json 404, with a way out and no retry', async () => {
+    await render(false, true);
+    http.expectOne(DETAIL_URL).flush({}, { status: 404, statusText: 'Not Found' });
+    await settle();
+
+    expect(text()).toContain('No encontramos esta subasta');
+    expect(text()).not.toContain('Reintentar');
   });
 
   for (const failure of [

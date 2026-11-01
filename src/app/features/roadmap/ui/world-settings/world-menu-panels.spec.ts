@@ -132,7 +132,8 @@ describe('WorldMenu wellbeing', () => {
     expect(panel.getAttribute('aria-labelledby')).toBe(tabs[1].id);
     tabs[2].click();
     fixture.detectChanges();
-    expect(root.querySelectorAll('.world-menu-wellbeing-pillar')).toHaveLength(4);
+    expect(root.querySelectorAll('.world-menu-wellbeing-pillar')).toHaveLength(1);
+    expect(root.querySelectorAll('.world-menu-page-number')).toHaveLength(4);
     tabs[3].click();
     fixture.detectChanges();
     expect(root.querySelector('.world-menu-improvement')?.textContent).toContain(
@@ -351,11 +352,11 @@ describe('WorldMenu ranking', () => {
     TestBed.configureTestingModule({
       providers: [
         i18n,
-        { provide: AuthService, useValue: { roles: () => 'teacher' } },
+        { provide: AuthService, useValue: { roles: (): string => 'teacher' } },
         {
           provide: CourseRoadmapsService,
           useValue: {
-            listResource: () =>
+            listResource: (): unknown =>
               resource([
                 { roadmapId: 'roadmap-b', visibleToAll: false, progressScope: 'ROADMAP' },
                 { roadmapId: 'another-roadmap', visibleToAll: false, progressScope: 'ROADMAP' },

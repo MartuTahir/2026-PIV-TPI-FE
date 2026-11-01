@@ -196,8 +196,24 @@ describe('AUTH_ROUTES', () => {
 
     expect(result).toBeInstanceOf(UrlTree);
     if (!(result instanceof UrlTree)) throw new Error('The anonymous route should redirect');
-    expect(router.serializeUrl(result)).toBe(
-      '/platform/login?reason=not-authenticated&returnUrl=%2Fdashboard',
-    );
+    expect(router.serializeUrl(result)).toBe('/platform/login?returnUrl=%2Fdashboard');
+  });
+
+  it('opens the platform staff invitation without a guard, so the token fragment survives', () => {
+    const route = PLATFORM_AUTH_ROUTES.find(entry => entry.path === 'staff-invitation');
+
+    expect(route).toBeDefined();
+    expect(route?.canActivate).toBeUndefined();
+    expect(route?.children?.[0]?.canActivate).toBeUndefined();
+    expect(route?.children?.[0]?.data).toEqual({ authWide: true });
+  });
+});
+
+describe('PLATFORM_AUTH_ROUTES', () => {
+  it('gives platform accounts their own terms screen, behind the session guard', () => {
+    const terms = PLATFORM_AUTH_ROUTES.find(route => route.path === 'accept-terms');
+
+    expect(terms?.loadComponent).toBeDefined();
+    expect(terms?.canActivate).toHaveLength(1);
   });
 });

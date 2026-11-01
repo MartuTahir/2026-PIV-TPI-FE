@@ -5,6 +5,7 @@ import { GenericButtonStyle, GenericIcon, GenericProgress, GenericTooltip } from
 
 import { RegionalFormatService } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
+import { PracticalEnvironmentButtonComponent } from '../practical-environment-button/practical-environment-button.component';
 import {
   StudentCourseStats,
   hasXpMetrics,
@@ -13,12 +14,21 @@ import {
 
 /**
  * The student's panel of the course header: lives, coins and level/XP when the economy answered,
- * and always the links to the course backpack and to the student's badges of the course.
+ * and always the links to the course backpack and to the student's badges of the course. A course
+ * with a Git organization also offers the download of the practical environment (the IDE).
  */
 @Component({
   selector: 'app-cohort-student-panel',
   standalone: true,
-  imports: [RouterLink, GenericButtonStyle, GenericIcon, GenericProgress, GenericTooltip, TPipe],
+  imports: [
+    RouterLink,
+    GenericButtonStyle,
+    GenericIcon,
+    GenericProgress,
+    GenericTooltip,
+    PracticalEnvironmentButtonComponent,
+    TPipe,
+  ],
   templateUrl: './cohort-student-panel.component.html',
   styleUrl: './cohort-student-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,6 +38,8 @@ export class CohortStudentPanelComponent {
   readonly stats = input<StudentCourseStats | null>(null);
   /** Course the backpack and badges links open. */
   readonly courseId = input.required<string>();
+  /** The course has a Git organization, so its practical challenges run the desktop app. */
+  readonly hasGitOrganization = input(false);
 
   private readonly regionalFormat = inject(RegionalFormatService);
 
