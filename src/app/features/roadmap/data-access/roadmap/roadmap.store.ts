@@ -11,6 +11,7 @@ import {
   type Observable,
   type Subscription,
 } from 'rxjs';
+import { BadgeAwardAnnouncer } from '../badges/badge-award-announcer';
 import { RoadmapDataPort, type RelationPatch } from './roadmap-data.port';
 import { roadmapErrorMessage, roadmapPartialErrorMessage } from './roadmap-error-message';
 import {
@@ -266,6 +267,7 @@ export class RoadmapStore {
     }
   >();
   private readonly port = inject(RoadmapDataPort);
+  private readonly badgeAwards = inject(BadgeAwardAnnouncer);
   private readonly i18n = inject(I18nPort);
   private readonly feedback = inject(SaveFeedbackService);
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
@@ -531,6 +533,7 @@ export class RoadmapStore {
    */
   open(courseCohortId: string, roadmapId: string | null = null): void {
     this._hasOpened.set(true);
+    this.badgeAwards.setActiveCourse(courseCohortId);
     // Reopening the same course keeps previous data (stale-while-revalidate) to prevent blank flashes
     const sameCourse = this._courseCohortId() === courseCohortId && this._roadmapId() === roadmapId;
     if (!sameCourse) {
