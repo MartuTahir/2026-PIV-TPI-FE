@@ -28,7 +28,6 @@ import {
 } from 'rxjs';
 
 import {
-  AccentService,
   type GenericAchievementBadge,
   GenericBadge,
   GenericButton,
@@ -56,12 +55,10 @@ import {
   GenericTextarea,
   GenericTitle,
   GenericViewToggle,
-  ThemeService as UiThemeService,
   type ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { VisionService } from '../../../../core/a11y/vision.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -99,7 +96,6 @@ import {
 } from '../../data-access/badges/badge-text';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
-import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { BadgeCatalogCardComponent } from '../../ui/badge-catalog-card/badge-catalog-card.component';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
@@ -115,6 +111,7 @@ import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
 import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
 import { insignia3dImageOf } from '../../ui/badge-icons/insignia-3d';
+import { injectInsigniaThemeKey } from '../../ui/badge-icons/insignia-theme-key';
 import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { BadgeStatsComponent } from '../../ui/badge-stats/badge-stats.component';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
@@ -298,10 +295,8 @@ function createErrorKey(err: unknown, editing = false): string {
 export class BadgesCatalogPageComponent {
   protected readonly help = BADGES_CATALOG_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
-  private readonly uiTheme = inject(UiThemeService);
-  private readonly accent = inject(AccentService);
-  private readonly vision = inject(VisionService);
-  private readonly roadmapTheme = inject(RoadmapThemeService);
+  /** What the drawn badge images depend on; shared by every screen that draws them. */
+  private readonly insigniaThemeKey = injectInsigniaThemeKey();
   private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
   /** A student sees «Mis insignias» instead of the catalog. */
@@ -1423,12 +1418,7 @@ export class BadgesCatalogPageComponent {
   });
 
   protected insigniaImage(code: string, tier?: BadgeIconTier | null): string | undefined {
-    const themeKey = [
-      this.uiTheme.theme(),
-      this.accent.active(),
-      this.vision.mode(),
-      this.roadmapTheme.environment(),
-    ].join('|');
+    const themeKey = this.insigniaThemeKey();
     return insignia3dImageOf(code, themeKey, tier);
   }
 

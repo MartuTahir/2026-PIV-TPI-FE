@@ -25830,7 +25830,7 @@
       "previewStatus": "Draft: {{ status }}",
       "preview": "Test the draft",
       "previewRunning": "Testing the draft…",
-      "previewHint": "Testing the draft runs the tests and computes the metrics against the unsaved editor code: it changes neither the baseline nor the attempt gate.",
+      "previewHint": "Testing the draft runs the tests (visible and private) and computes the metrics against the complete editor content, saved or not: it changes neither the baseline nor the attempt gate.",
       "retryStored": "Validate again",
       "retryRead": "Retry read",
       "status": {
@@ -25883,7 +25883,7 @@
       "previewInvalid": "The draft does not pass every regression test or its metrics could not be computed. Check the failing tests and test it again.",
       "previewLoadFailed": "The result of the draft test could not be read. Test it again.",
       "previewRequestFailed": "The draft test could not be requested. Try again.",
-      "previewRejected": "The draft was rejected. Check the file paths and limits; this preview uses the saved private tests.",
+      "previewRejected": "The draft was rejected. Check that it has code, the private test, tests/grading.yml and tests/refactoring.yml, and the file paths and limits. Nothing was saved.",
       "previewUnsafePath": "The file {{ path }} does not have a safe path for the draft preview. Check its name and location.",
       "previewTestPath": "The file {{ path }} is inside a tests folder, which the backend reserves for tests. Move it outside tests/ before testing the draft.",
       "previewBaselineNotReady": "Save the challenge content, including the private tests, before testing the draft.",
@@ -26072,7 +26072,15 @@
     "exitChallenges": "Back to editing",
     "exitChallengesHint": "Closes the editor and returns to the basic data of the challenge. If there are unsaved changes, it asks first.",
     "exitContent": "Back to «Content»",
-    "exitContentHint": "Closes the editor and goes back to the «Content» step of the new challenge. With unsaved changes, it asks first."
+    "exitContentHint": "Closes the editor and goes back to the «Content» step of the new challenge. With unsaved changes, it asks first.",
+    "previewErrors": {
+      "gitConfiguration": "The cohort Git configuration could not be resolved. Ask the person responsible to check the integration, then try again.",
+      "snapshotCreation": "A private copy of the draft could not be prepared in Git. Try again; if it persists, ask for the integration permissions to be checked.",
+      "snapshotPersistence": "The draft copy could not be registered. Try again; if it persists, contact support.",
+      "sandboxDispatch": "The draft could not be sent to the execution environment. Try again; no evaluation result is available.",
+      "localDraftUnsupported": "This environment cannot run complete drafts. Use an environment connected to Sandbox to test them. Nothing was saved and no evaluation result is available.",
+      "compilationFailed": "The draft does not compile: there is an error in the code or in the tests. Fix it and try again. This is not a server failure and no evaluation result is available."
+    }
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",

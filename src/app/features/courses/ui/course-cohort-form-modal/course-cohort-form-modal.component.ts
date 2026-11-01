@@ -12,6 +12,7 @@ import {
   signal,
   untracked,
   viewChild,
+  type WritableSignal,
 } from '@angular/core';
 
 import {
@@ -65,6 +66,7 @@ import {
 } from '../../data-access/course-cohort.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import {
+  normalize as normalizeSearch,
   SearchableSelectComponent,
   SearchableSelectOption,
 } from '../../../../shared/ui/searchable-select/searchable-select.component';
@@ -1371,6 +1373,18 @@ export class CourseCohortFormModalComponent {
     const roadmap = this.originRoadmap();
     return roadmap ? withSubsections(roadmap.sections) : [];
   });
+
+  /** The signal of each setting the user can inherit one by one. */
+  private readonly inheritedSetting: Readonly<Record<InheritableSetting, WritableSignal<boolean>>> =
+    {
+      modality: this.inheritModality,
+      schedule: this.inheritSchedule,
+      capacity: this.inheritCapacity,
+      description: this.inheritDescription,
+      color: this.inheritColor,
+      tags: this.inheritTags,
+      visibility: this.inheritVisibility,
+    };
   readonly inheritableSettings = INHERITABLE_SETTINGS;
 
   readonly modalTitle = computed(() => {
@@ -1624,13 +1638,17 @@ export class CourseCohortFormModalComponent {
   readonly filteredOriginCohorts = computed(() => {
     const selected = this.selectedOriginCohort();
     const enteredText = this.originCohortSearch().trim();
+    const normalizedEnteredText = normalizeSearch(enteredText);
+    const normalizedSelectedName = selected
+      ? normalizeSearch(this.getCohortDisplayName(selected))
+      : '';
     const query =
-      selected && enteredText === this.getCohortDisplayName(selected)
+      selected && normalizedEnteredText === normalizedSelectedName
         ? ''
-        : enteredText.toLowerCase();
+        : normalizedEnteredText;
     return this.existingCohorts().filter(cohort => {
-      const dispName = this.getCohortDisplayName(cohort).toLowerCase();
-      const baseName = (cohort.courseBaseName || '').toLowerCase();
+      const dispName = normalizeSearch(this.getCohortDisplayName(cohort));
+      const baseName = normalizeSearch(cohort.courseBaseName || '');
       return !query || dispName.includes(query) || baseName.includes(query);
     });
   });
@@ -1654,13 +1672,7 @@ export class CourseCohortFormModalComponent {
     if (this.inheritSettings()) {
       keys.push('allSettings');
     } else {
-      if (this.inheritModality()) keys.push('modality');
-      if (this.inheritSchedule()) keys.push('schedule');
-      if (this.inheritCapacity()) keys.push('capacity');
-      if (this.inheritDescription()) keys.push('description');
-      if (this.inheritColor()) keys.push('color');
-      if (this.inheritTags()) keys.push('tags');
-      if (this.inheritVisibility()) keys.push('visibility');
+      keys.push(...INHERITABLE_SETTINGS.filter(setting => this.inheritedSetting[setting]()));
     }
     if (this.inheritProfessors()) keys.push('professors');
     if (this.inheritSections()) keys.push('sections');
@@ -1673,7 +1685,7 @@ export class CourseCohortFormModalComponent {
   });
 
   readonly filteredProfessors = computed(() => {
-    const query = this.professorSearch().toLowerCase().trim();
+    const query = normalizeSearch(this.professorSearch().trim());
     const assignedIds = new Set(this.assignedProfessors().map(p => p.id));
     const currentUser = this.authService?.currentUser();
     const currentUserId = currentUser?.id;
@@ -1684,8 +1696,8 @@ export class CourseCohortFormModalComponent {
         (!currentUserId || prof.id !== currentUserId) &&
         (!currentUserEmail || prof.email?.toLowerCase() !== currentUserEmail) &&
         (!query ||
-          prof.name.toLowerCase().includes(query) ||
-          Boolean(prof.email?.toLowerCase().includes(query))),
+          normalizeSearch(prof.name).includes(query) ||
+          Boolean(prof.email && normalizeSearch(prof.email).includes(query))),
     );
   });
 
@@ -1970,50 +1982,13 @@ export class CourseCohortFormModalComponent {
   }
 
   isSettingInherited(setting: InheritableSetting): boolean {
-    switch (setting) {
-      case 'modality':
-        return this.inheritModality();
-      case 'schedule':
-        return this.inheritSchedule();
-      case 'capacity':
-        return this.inheritCapacity();
-      case 'description':
-        return this.inheritDescription();
-      case 'color':
-        return this.inheritColor();
-      case 'tags':
-        return this.inheritTags();
-      case 'visibility':
-        return this.inheritVisibility();
-    }
+    return this.inheritedSetting[setting]();
   }
 
   setSettingInheritance(setting: InheritableSetting, checked: boolean): void {
     this.settingsInheritanceMode.set('CUSTOM');
     this.inheritSettings.set(false);
-    switch (setting) {
-      case 'modality':
-        this.inheritModality.set(checked);
-        break;
-      case 'schedule':
-        this.inheritSchedule.set(checked);
-        break;
-      case 'capacity':
-        this.inheritCapacity.set(checked);
-        break;
-      case 'description':
-        this.inheritDescription.set(checked);
-        break;
-      case 'color':
-        this.inheritColor.set(checked);
-        break;
-      case 'tags':
-        this.inheritTags.set(checked);
-        break;
-      case 'visibility':
-        this.inheritVisibility.set(checked);
-        break;
-    }
+    this.inheritedSetting[setting].set(checked);
   }
 
   setSettingsInheritanceMode(mode: 'ALL' | 'CUSTOM'): void {
