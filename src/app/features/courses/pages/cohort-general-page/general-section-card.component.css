@@ -21,36 +21,18 @@
   border: 0;
 }
 
-/* The kit's tpi-card/tpi-studs carry the look of each appearance: square with studs and a hard
-   shadow in arcade, rounded in sober. The unit keeps its own padding and the accent on the left. */
+/* One flat sheet, as in Moodle: a divider below each unit instead of a card. */
 .section-card {
   --section-accent: var(--tpi-primary);
 
   position: relative;
   padding: 0;
-  border: 1px solid var(--tpi-border);
-  border-left: 5px solid var(--section-accent);
-  border-radius: var(--radius-card);
-  background-color: var(--tpi-bg);
+  border-bottom: 1px solid var(--tpi-border);
   overflow: visible;
 }
 
 .section-card:focus-within {
   z-index: 10;
-}
-
-/* Arcade adopts the kit's square geometry, studs and hard shadow while the sober
-   appearance keeps the existing rounded, low-emphasis surface. */
-:root:not([data-appearance='sober']) .section-card {
-  border: var(--border-width) solid var(--section-accent);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
-
-:root:not([data-appearance='sober']) .section-card:focus-within {
-  box-shadow:
-    var(--shadow-card),
-    0 0 0 3px var(--focus-glow);
 }
 
 .section-card.banner {

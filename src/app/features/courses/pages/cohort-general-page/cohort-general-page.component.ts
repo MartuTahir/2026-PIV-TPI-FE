@@ -447,11 +447,6 @@ function errorCode(error: unknown): string | undefined {
       gap: var(--space-4);
     }
 
-    /* One flat sheet, as in Moodle: each section brings its divider instead of a card. */
-    .student-view .section-list {
-      gap: 0;
-    }
-
     .general-page-container {
       display: flex;
       flex-direction: column;
@@ -491,10 +486,10 @@ function errorCode(error: unknown): string | undefined {
       scroll-margin-top: var(--shell-header-height);
     }
 
+    /* One flat sheet, as in Moodle: each section brings its divider instead of a card. */
     .section-list {
       display: flex;
       flex-direction: column;
-      gap: 0.6rem;
     }
     .section-item {
       border-radius: 9px;

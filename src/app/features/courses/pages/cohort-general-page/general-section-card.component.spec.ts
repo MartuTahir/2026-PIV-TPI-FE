@@ -81,12 +81,12 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('.section-index').trim()).toBe('01');
   });
 
-  it('frames the unit with the kit card, which changes its look with the appearance', () => {
+  it('draws the unit flat, without the kit card', () => {
     fixture.detectChanges();
     const card = host().querySelector('article.section-card');
 
-    expect(card?.classList).toContain('tpi-card');
-    expect(card?.classList).toContain('tpi-studs');
+    expect(card?.classList).not.toContain('tpi-card');
+    expect(card?.classList).not.toContain('tpi-studs');
   });
 
   it('shows a student the locked unit as a kit disclosure, with what unlocks it', () => {
@@ -114,10 +114,9 @@ describe('GeneralSectionCardComponent', () => {
     expect(host().querySelector('generic-status-label')).toBeNull();
   });
 
-  it('uses the kit arcade studs and numeric treatment without changing disclosure semantics', () => {
+  it('keeps the numeric treatment without changing disclosure semantics', () => {
     fixture.detectChanges();
 
-    expect(host().querySelector('.section-card.tpi-studs')).toBeTruthy();
     expect(host().querySelector('.section-index.tpi-num')).toBeTruthy();
   });
 
