@@ -33271,6 +33271,64 @@
       "action": "Reavaliar tentativas"
     }
   },
+  "gitLocalClone": {
+    "title": "Clonar no meu PC",
+    "subtitle": "Gere um comando de uso único para clonar o repositório no seu computador.",
+    "deviceLabel": "Nome do dispositivo",
+    "deviceHint": "Serve para reconhecer este acesso na lista de dispositivos.",
+    "platform": "Sistema operacional",
+    "generate": "Gerar comando",
+    "generating": "Gerando…",
+    "noCommand": "Nenhum comando disponível ainda.",
+    "noCommandBody": "Gere o comando novamente ou escolha outro sistema operacional.",
+    "device": "Dispositivo: {{ device }}",
+    "expires": "Expira: {{ expiresAt }}",
+    "expiredTitle": "A autorização expirou",
+    "expiredBody": "Gere um novo comando para clonar o repositório novamente; o anterior não funciona mais.",
+    "regenerate": "Gerar novo comando",
+    "fallbackNote": "O servidor não oferece um comando rápido para este sistema: mostramos o comando completo.",
+    "error": "Não foi possível gerar o comando",
+    "errorBody": "Não foi possível gerar o acesso ao repositório. Verifique sua conexão e tente novamente.",
+    "retry": "Tentar novamente",
+    "open": "Clonar",
+    "status": {
+      "active": "Ativa",
+      "expired": "Expirada"
+    },
+    "windows": "Windows (PowerShell)",
+    "bash": "Linux / macOS (Bash)",
+    "copyErrorBody": "Verifique as permissões do navegador ou copie o texto manualmente.",
+    "securityHint": "Não compartilhe este comando: ele dá acesso ao repositório até expirar.",
+    "explanationTitle": "Passo a passo",
+    "steps": {
+      "copy": "Copie o comando com o botão Copiar.",
+      "terminal": "Abra o PowerShell no Windows ou o Terminal no Linux/macOS.",
+      "run": "Cole o comando e pressione Enter. O script baixa a configuração de acesso e clona o repositório.",
+      "authorize": "Se o script pedir, entre na sua conta e autorize o acesso pelo navegador.",
+      "folder": "O repositório fica na pasta {{ folder }}. Abra-a no seu editor e trabalhe nela."
+    },
+    "commandExplanationTitle": "O que o comando faz",
+    "commandExplanationSummary": "Abra esta seção para entender cada parte do comando completo.",
+    "commandSteps": {
+      "shell": "Prepara o PowerShell ou o Bash e silencia avisos e erros não críticos para manter a saída legível.",
+      "dependencies": "Verifica se o Git e o gerenciador de credenciais necessário estão instalados. Se faltar uma dependência, interrompe e explica como corrigir.",
+      "destination": "Define a pasta de destino usando o slug do desafio e verifica se ela já existe para evitar sobrescrever arquivos.",
+      "environment": "Salva e limpa temporariamente variáveis do Git ou de depuração que poderiam abrir solicitações interativas; restaura o ambiente original no final.",
+      "exchange": "Envia o bootstrap de uso único para o intercâmbio indicado pelo servidor e recebe uma autorização temporária. Se estiver expirado ou já tiver sido usado, interrompe a execução.",
+      "credentials": "Entrega a autorização temporária ao Git Credential Manager para que o Git possa se autenticar sem pedir a senha em cada operação.",
+      "clone": "Clona o repositório autorizado dentro da pasta de destino e mantém o resultado local mesmo que uma etapa posterior falhe.",
+      "configure": "Ajusta a configuração do repositório recém-clonado para reutilizar o gerenciador de credenciais e o transporte indicado pelo servidor.",
+      "cleanup": "Remove os valores sensíveis da memória e restaura as variáveis de ambiente tanto em caso de sucesso quanto de erro."
+    },
+    "fullCommand": {
+      "title": "Comando completo",
+      "summary": "Use-o apenas se o comando rápido não funcionar."
+    },
+    "notReadyTitle": "O ambiente ainda não está pronto",
+    "notReadyBody": "Aguarde a preparação do desafio terminar e tente novamente.",
+    "noPermissionTitle": "Você não tem permissão para clonar",
+    "noPermissionBody": "Você precisa da permissão de autorização Git do desafio para gerar o comando."
+  },
   "quizHistory": {
     "title": "Histórico do questionário",
     "action": "Histórico",

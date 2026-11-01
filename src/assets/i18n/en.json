@@ -33221,5 +33221,63 @@
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
       "action": "Retest attempts"
     }
+  },
+  "gitLocalClone": {
+    "title": "Clone on my PC",
+    "subtitle": "Generate a one-use command to clone the repository on your computer.",
+    "deviceLabel": "Device name",
+    "deviceHint": "It helps you recognise this access in the device list.",
+    "platform": "Operating system",
+    "generate": "Generate command",
+    "generating": "Generating…",
+    "noCommand": "No command is available yet.",
+    "noCommandBody": "Generate the command again or choose another operating system.",
+    "device": "Device: {{ device }}",
+    "expires": "Expires: {{ expiresAt }}",
+    "expiredTitle": "This authorization expired",
+    "expiredBody": "Generate a new command to clone the repository again; the previous one no longer works.",
+    "regenerate": "Generate new command",
+    "fallbackNote": "The server does not offer a quick command for this system: the full command is shown.",
+    "error": "Could not generate the command",
+    "errorBody": "The repository access could not be generated. Check your connection and try again.",
+    "retry": "Retry",
+    "open": "Clone",
+    "status": {
+      "active": "Active",
+      "expired": "Expired"
+    },
+    "windows": "Windows (PowerShell)",
+    "bash": "Linux / macOS (Bash)",
+    "copyErrorBody": "Check your browser permissions or copy the text by hand.",
+    "securityHint": "Do not share this command: it grants repository access until it expires.",
+    "explanationTitle": "Step by step",
+    "steps": {
+      "copy": "Copy the command with the Copy button.",
+      "terminal": "Open PowerShell on Windows or Terminal on Linux/macOS.",
+      "run": "Paste the command and press Enter. The script downloads the access configuration and clones the repository.",
+      "authorize": "If the script asks, sign in and authorize the access from your browser.",
+      "folder": "The repository is placed in the {{ folder }} folder. Open it with your editor and work there."
+    },
+    "commandExplanationTitle": "What the command does",
+    "commandExplanationSummary": "Open this section to understand each part of the full command.",
+    "commandSteps": {
+      "shell": "Prepares PowerShell or Bash and silences non-critical warnings and errors so the output stays readable.",
+      "dependencies": "Checks that Git and the required credential manager are installed. If a dependency is missing, it stops and explains how to fix it.",
+      "destination": "Sets the destination folder from the challenge slug and checks that it does not already exist to avoid overwriting files.",
+      "environment": "Temporarily saves and clears Git or debugging variables that could open interactive prompts; it restores the original environment at the end.",
+      "exchange": "Sends the one-use bootstrap to the exchange endpoint provided by the server and receives temporary authorization. If it is expired or already used, execution stops.",
+      "credentials": "Passes the temporary authorization to Git Credential Manager so Git can authenticate without asking for a password on every operation.",
+      "clone": "Clones the authorized repository into the destination folder and keeps the local result even if a later operation fails.",
+      "configure": "Adjusts the newly cloned repository configuration to reuse the credential manager and transport specified by the server.",
+      "cleanup": "Removes sensitive values from memory and restores environment variables whether the command succeeds or fails."
+    },
+    "fullCommand": {
+      "title": "Full command",
+      "summary": "Use it only if the quick command does not work."
+    },
+    "notReadyTitle": "The environment is not ready yet",
+    "notReadyBody": "Wait for the challenge preparation to finish and try again.",
+    "noPermissionTitle": "You cannot clone this challenge",
+    "noPermissionBody": "You need the challenge's Git authorization permission to generate the command."
   }
 }
