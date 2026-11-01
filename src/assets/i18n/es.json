@@ -21418,6 +21418,10 @@
       "termsSource": "Por términos clave:",
       "rubricMet": "Cumple la rúbrica",
       "rubricNotMet": "No cumple la rúbrica",
+      "criteria": {
+        "title": "Desglose por criterio",
+        "numbers": "peso {{ weight }} % · logra {{ score }} %"
+      },
       "correct": "Correcta",
       "incorrect": "Incorrecta",
       "points": "sugiere {{ points }} / {{ scale }}",

@@ -21453,6 +21453,10 @@
       "termsSource": "Por termos-chave:",
       "rubricMet": "Atende à rubrica",
       "rubricNotMet": "Não atende à rubrica",
+      "criteria": {
+        "title": "Detalhamento por critério",
+        "numbers": "peso {{ weight }}% · atinge {{ score }}%"
+      },
       "correct": "Correta",
       "incorrect": "Incorreta",
       "points": "sugere {{ points }} / {{ scale }}",

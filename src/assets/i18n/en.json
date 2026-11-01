@@ -21418,6 +21418,10 @@
       "termsSource": "By key terms:",
       "rubricMet": "Meets the rubric",
       "rubricNotMet": "Does not meet the rubric",
+      "criteria": {
+        "title": "Breakdown by criterion",
+        "numbers": "weight {{ weight }}% · meets {{ score }}%"
+      },
       "correct": "Correct",
       "incorrect": "Incorrect",
       "points": "suggests {{ points }} / {{ scale }}",
