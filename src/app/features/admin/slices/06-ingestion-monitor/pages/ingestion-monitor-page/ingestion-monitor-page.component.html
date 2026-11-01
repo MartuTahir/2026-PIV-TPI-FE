@@ -34,8 +34,10 @@
   @if (overview(); as current) {
     <app-ingestion-summary [overview]="current" />
 
-    <!-- Each view is a page of its own (a link in the URL), not a panel under the sources. -->
+    <!-- Each view is a page of its own (a link in the URL), not a panel under the sources. Centred
+         like the section tabs of the Backoffice. -->
     <generic-nav-tabs
+      align="center"
       [items]="views()"
       [activeId]="activeView()"
       [navLabel]="'admin.backoffice.ingestion.monitor.views.label' | t"

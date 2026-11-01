@@ -12,6 +12,7 @@ import {
   buildOverviewRequest,
   IngestionMonitorService,
 } from './ingestion-monitor.service';
+import { sortOf } from './ingestion-paging';
 
 class HttpGenericServiceStub {
   readonly capturedRequestFns: (() => string | HttpResourceRequest | undefined)[] = [];
@@ -179,7 +180,6 @@ describe('buildHistoryRequest', () => {
       filters: {
         sourceTeam: '',
         eventType: '',
-        order: 'DESC',
         search: {
           text: 'curso',
           sourceTeams: ['T02'],
@@ -189,29 +189,28 @@ describe('buildHistoryRequest', () => {
       },
     });
 
-    // THEN
+    // THEN: no sort, so the backend's own (newest first)
     expect(request.params).toEqual({
       from: FROM,
       to: TO,
       page: 0,
       size: 10,
-      order: 'DESC',
       q: 'curso',
       searchSourceTeams: ['T02'],
       searchEventTypes: ['COURSE_CREATED'],
     });
   });
 
-  it('sends the type, the text and the order of the history', () => {
-    // WHEN
+  it('sends the type and the column the history is sorted by', () => {
+    // WHEN: the arrow of "Recibido", oldest first
     const request = buildHistoryRequest({
       from: FROM,
       to: TO,
       page: 1,
+      sort: { column: 'receivedAt', direction: 'ASC' },
       filters: {
         sourceTeam: 'T02',
         eventType: 'COURSE_CREATED',
-        order: 'ASC',
         search: NO_SEARCH,
       },
     });
@@ -226,8 +225,32 @@ describe('buildHistoryRequest', () => {
         size: INGESTION_PAGE_SIZE,
         sourceTeam: 'T02',
         eventType: 'COURSE_CREATED',
+        sort: 'receivedAt',
         order: 'ASC',
       },
+    });
+  });
+});
+
+describe('sorting the failures', () => {
+  it('sends the column of the arrow and its direction', () => {
+    // WHEN
+    const request = buildFailuresRequest({
+      from: FROM,
+      to: TO,
+      page: 0,
+      sort: sortOf({ key: 'reasonCode', direction: 'desc' }),
+      filters: { sourceTeam: '', status: '', stage: '', search: NO_SEARCH },
+    });
+
+    // THEN
+    expect(request.params).toEqual({
+      from: FROM,
+      to: TO,
+      page: 0,
+      size: INGESTION_PAGE_SIZE,
+      sort: 'reasonCode',
+      order: 'DESC',
     });
   });
 });

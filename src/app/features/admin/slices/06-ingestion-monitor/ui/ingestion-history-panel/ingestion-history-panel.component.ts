@@ -17,6 +17,7 @@ import {
   GenericCallout,
   GenericDrawer,
   GenericEmptyState,
+  GenericPagination,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
@@ -29,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -41,13 +43,15 @@ import {
 import { eventLabel, sourceLabel } from '../../data-access/ingestion-labels';
 import {
   INGESTION_PAGE_SIZE,
+  INGESTION_PAGE_SIZES,
   IngestionHistoryFilters,
   IngestionPeriodKey,
   IngestionSearch,
+  IngestionSort,
   IngestionSourceOverview,
 } from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
-import { pageOfQuery, pageSizeOptions, stableWindow } from '../../data-access/ingestion-paging';
+import { pageOfQuery, sortOf, stableWindow } from '../../data-access/ingestion-paging';
 import { debouncedText, resolveIngestionSearch } from '../../data-access/ingestion-search';
 
 /**
@@ -65,6 +69,7 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
     GenericCallout,
     GenericDrawer,
     GenericEmptyState,
+    GenericPagination,
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
@@ -72,6 +77,7 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
     GenericTable,
     GenericTableCell,
     OverlayFocusDirective,
+    AnnouncePaginationDirective,
     TPipe,
   ],
   templateUrl: './ingestion-history-panel.component.html',
@@ -96,12 +102,13 @@ export class IngestionHistoryPanelComponent {
   readonly sourceTeam = model('');
 
   readonly eventType = signal('');
-  readonly order = signal<IngestionHistoryFilters['order']>('DESC');
   /** What the admin types in the search box; the list searches once they stop typing. */
   readonly searchText = signal('');
   private readonly searchQuery = debouncedText(() => this.searchText());
-  /** Rows per page chosen by the admin. */
+  /** Rows per page chosen by the admin in the pager. */
   readonly pageSize = signal(INGESTION_PAGE_SIZE);
+  /** Column chosen with the arrow of its header; the newest event first while none. */
+  readonly sort = signal<IngestionSort | undefined>(undefined);
 
   // Same rule as the errors: a refresh of the sources does not change the search.
   readonly search = computed<IngestionSearch>(
@@ -112,23 +119,30 @@ export class IngestionHistoryPanelComponent {
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
 
-  /** Zero-based page; a new period, filter, search or page size, here or from the sources table, starts over. */
+  /**
+   * Zero-based page; a new period, filter, search, sort or page size, here or from the sources
+   * table, starts over.
+   */
   readonly page = linkedSignal({
     source: () => [
       this.period(),
       this.sourceTeam(),
       this.eventType(),
-      this.order(),
       this.search(),
+      this.sort(),
       this.pageSize(),
     ],
     computation: () => 0,
   });
 
+  /** Whether anything narrows the list. */
+  readonly hasFilters = computed(
+    () => this.searchText() !== '' || this.sourceTeam() !== '' || this.eventType() !== '',
+  );
+
   private readonly filters = computed<IngestionHistoryFilters>(() => ({
     sourceTeam: this.sourceTeam(),
     eventType: this.eventType(),
-    order: this.order(),
     search: this.search(),
   }));
 
@@ -138,6 +152,7 @@ export class IngestionHistoryPanelComponent {
       period: this.period(),
       page: this.page(),
       size: this.pageSize(),
+      sort: this.sort(),
       filters: this.filters(),
     }),
   );
@@ -151,6 +166,7 @@ export class IngestionHistoryPanelComponent {
     ...this.window(),
     page: this.page(),
     size: this.pageSize(),
+    sort: this.sort(),
     filters: this.filters(),
   }));
 
@@ -170,7 +186,7 @@ export class IngestionHistoryPanelComponent {
   readonly hasPage = computed(() => this.lastPage() !== undefined);
   readonly reloadFailed = computed(() => this.hasPage() && Boolean(this.resource.error()));
   readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
-  readonly pageSizeOptions = pageSizeOptions();
+  readonly pageSizes = [...INGESTION_PAGE_SIZES];
 
   readonly sourceOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
@@ -203,33 +219,31 @@ export class IngestionHistoryPanelComponent {
     ];
   });
 
-  readonly orderOptions = computed<GenericSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: 'DESC', label: this.i18n.t(`${MONITOR_KEY}.filters.newestFirst`) },
-      { value: 'ASC', label: this.i18n.t(`${MONITOR_KEY}.filters.oldestFirst`) },
-    ];
-  });
-
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`${MONITOR_KEY}.history.${key}`);
+    // The keys are the backend's columns: the arrow of a header sorts the whole list by it. The
+    // scope is a course name only this screen knows, so it has no arrow.
     return [
-      { key: 'receivedAt', header: header('colReceivedAt'), priority: 'primary' },
-      { key: 'source', header: header('colSource') },
-      { key: 'eventType', header: header('colEventType'), priority: 'primary' },
+      { key: 'receivedAt', header: header('colReceivedAt'), priority: 'primary', sortable: true },
+      { key: 'sourceTeam', header: header('colSource'), sortable: true },
+      { key: 'eventType', header: header('colEventType'), priority: 'primary', sortable: true },
       { key: 'scope', header: header('colScope'), priority: 'secondary' },
     ];
   });
 
+  // Same as the errors: each sortable cell holds what the backend sorts by, its template the words.
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const names = this.courses.names();
     return (this.lastPage()?.content ?? []).map((event, index) => ({
       id: event.id ?? `row-${index}`,
-      receivedAt: this.format.dateTime(event.receivedAt),
-      source: sourceLabel(event.sourceTeam, this.i18n),
-      eventType: eventLabel(event.eventType, this.i18n),
+      receivedAt: event.receivedAt,
+      receivedAtLabel: this.format.dateTime(event.receivedAt),
+      sourceTeam: event.sourceTeam,
+      sourceLabel: sourceLabel(event.sourceTeam, this.i18n),
+      eventType: event.eventType,
+      eventLabel: eventLabel(event.eventType, this.i18n),
       scopeKind: eventScope(event),
       scope: this.scopeText(event, names),
     }));
@@ -296,12 +310,19 @@ export class IngestionHistoryPanelComponent {
     this.eventType.set(value);
   }
 
-  protected setOrder(value: string): void {
-    this.order.set(value === 'ASC' ? 'ASC' : 'DESC');
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size || INGESTION_PAGE_SIZE);
   }
 
-  protected setPageSize(value: string): void {
-    this.pageSize.set(Number(value) || INGESTION_PAGE_SIZE);
+  protected setSort(event: { key: string; direction: 'asc' | 'desc' }): void {
+    this.sort.set(sortOf(event));
+  }
+
+  /** Back to every event of every source, no search. */
+  protected clearFilters(): void {
+    this.searchText.set('');
+    this.sourceTeam.set('');
+    this.eventType.set('');
   }
 
   protected open(row: GenericTableRow): void {

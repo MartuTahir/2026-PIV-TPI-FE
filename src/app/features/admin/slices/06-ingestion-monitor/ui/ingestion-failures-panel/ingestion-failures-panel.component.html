@@ -3,39 +3,44 @@
   role="search"
   [attr.aria-label]="'admin.backoffice.ingestion.monitor.failures.filtersLabel' | t"
 >
-  <!-- Searches what the list shows (source, event, reason), never an identifier or a key. -->
+  <!-- Same toolbar as users and the audit: the search first, then the filters and "clear". It
+       searches what the list shows (source, event, reason), never an identifier or a key. -->
   <generic-search-field
     class="toolbar-search"
-    [showLabel]="true"
     [label]="'admin.backoffice.ingestion.monitor.filters.search' | t"
     [placeholder]="'admin.backoffice.ingestion.monitor.filters.searchFailuresPlaceholder' | t"
     [clearLabel]="'admin.backoffice.ingestion.monitor.filters.searchClear' | t"
     [(value)]="searchText"
   />
   <generic-select
+    class="toolbar-filter"
     [label]="'admin.backoffice.ingestion.monitor.filters.source' | t"
     [options]="sourceOptions()"
     [value]="sourceTeam()"
     (valueChange)="setSource($event)"
   />
   <generic-select
+    class="toolbar-filter"
     [label]="'admin.backoffice.ingestion.monitor.filters.status' | t"
     [options]="statusOptions()"
     [value]="status()"
     (valueChange)="setStatus($event)"
   />
   <generic-select
+    class="toolbar-filter"
     [label]="'admin.backoffice.ingestion.monitor.filters.stage' | t"
     [options]="stageOptions()"
     [value]="stage()"
     (valueChange)="setStage($event)"
   />
-  <generic-select
-    [label]="'admin.backoffice.ingestion.monitor.filters.pageSize' | t"
-    [options]="pageSizeOptions"
-    [value]="'' + pageSize()"
-    (valueChange)="setPageSize($event)"
-  />
+  <!-- Always rendered, so the row does not shift when the button appears. -->
+  <div class="toolbar-clear">
+    @if (hasFilters()) {
+      <generic-button variant="ghost" size="md" (click)="clearFilters()">
+        {{ 'common.actions.clearFilters' | t }}
+      </generic-button>
+    }
+  </div>
 </div>
 
 <!-- Errors counted before V57 exist only as a number: said, never shown as rows. -->
@@ -89,33 +94,49 @@
     [description]="'admin.backoffice.ingestion.monitor.failures.emptyDescription' | t"
   />
 } @else {
+  <!-- The table holds one page as it came: the pager below asks the backend for the others. -->
   <generic-table
     [columns]="columns()"
     [rows]="rows()"
     [searchable]="false"
-    [pageSize]="pageSize()"
-    [total]="total()"
-    [page]="page()"
-    (pageChange)="page.set($event)"
+    [pageSize]="rows().length"
     rowKey="id"
     [selectedRowKey]="selected()?.id ?? null"
     [expandOnRowClick]="false"
     [caption]="'admin.backoffice.ingestion.monitor.failures.caption' | t"
-    [paginationLabels]="{
-      noun: 'admin.backoffice.ingestion.monitor.failures.noun' | t,
-      showingLabel: 'common.pagination.showing' | t,
-      ofLabel: 'common.pagination.of' | t,
-      navLabel: 'admin.backoffice.ingestion.monitor.failures.navLabel' | t,
-      previousLabel: 'common.pagination.previous' | t,
-      nextLabel: 'common.pagination.next' | t,
-      pageLabel: 'common.pagination.page' | t,
-    }"
+    (sortChange)="setSort($event)"
     (rowClick)="open($event)"
   >
+    <ng-template genericTableCell="failedAt" let-row>{{ row.failedAtLabel }}</ng-template>
+    <ng-template genericTableCell="sourceTeam" let-row>{{ row.sourceLabel }}</ng-template>
+    <ng-template genericTableCell="eventType" let-row>{{ row.eventLabel }}</ng-template>
+    <ng-template genericTableCell="reasonCode" let-row>{{ row.reasonLabel }}</ng-template>
     <ng-template genericTableCell="status" let-row>
-      <generic-status-label [label]="row.status" [tone]="row.tone" />
+      <generic-status-label [label]="row.statusLabel" [tone]="row.tone" />
     </ng-template>
   </generic-table>
+
+  <!-- Full width, as in users and the audit: the summary left, the pages in the middle and the
+       rows per page right. -->
+  <div class="pager-row">
+    <generic-pagination
+      appAnnouncePagination
+      [noun]="'admin.backoffice.ingestion.monitor.failures.noun' | t"
+      [navLabel]="'admin.backoffice.ingestion.monitor.failures.navLabel' | t"
+      [showingLabel]="'common.pagination.showing' | t"
+      [ofLabel]="'common.pagination.of' | t"
+      [pageSizeLabel]="'admin.backoffice.ingestion.monitor.filters.pageSize' | t"
+      [previousLabel]="'common.pagination.previous' | t"
+      [nextLabel]="'common.pagination.next' | t"
+      [pageLabel]="'common.pagination.page' | t"
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="pageSizes"
+      [total]="total()"
+      (pageChange)="page.set($event)"
+      (pageSizeChange)="setPageSize($event)"
+    />
+  </div>
 }
 
 <generic-drawer

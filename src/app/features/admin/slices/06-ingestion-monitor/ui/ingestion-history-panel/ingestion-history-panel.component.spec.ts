@@ -102,8 +102,32 @@ describe('IngestionHistoryPanelComponent', () => {
       to: TO,
       page: 0,
       size: INGESTION_PAGE_SIZE,
-      filters: { sourceTeam: '', eventType: '', order: 'DESC', search: NO_SEARCH },
+      filters: { sourceTeam: '', eventType: '', search: NO_SEARCH },
     });
+  });
+
+  it('headerArrow_sortsByTheColumnInsteadOfAnOrderSelect', async () => {
+    // GIVEN
+    await createFixture();
+    const toolbar = (fixture.nativeElement as HTMLElement).querySelector('.toolbar');
+    expect(toolbar?.querySelectorAll('generic-select').length).toBe(2);
+
+    // WHEN: the arrow of "Recibido", oldest first
+    (
+      fixture.componentInstance as unknown as {
+        setSort: (event: { key: string; direction: 'asc' | 'desc' }) => void;
+      }
+    ).setSort({ key: 'receivedAt', direction: 'asc' });
+    fixture.detectChanges();
+
+    // THEN: the scope is a name only this screen knows, so it has no arrow
+    expect(query().sort).toEqual({ column: 'receivedAt', direction: 'ASC' });
+    expect(
+      fixture.componentInstance
+        .columns()
+        .filter(column => column.sortable)
+        .map(column => column.key),
+    ).toEqual(['receivedAt', 'sourceTeam', 'eventType']);
   });
 
   it('search_sendsTheEventsAndSourcesItMatched', async () => {
@@ -130,10 +154,14 @@ describe('IngestionHistoryPanelComponent', () => {
     // WHEN
     fixture.componentInstance.pageSize.set(10);
     fixture.detectChanges();
+    // The answer to the new query arrives after it was asked
+    fakes.history.set({ value: page([acceptedEvent()]) });
+    fixture.detectChanges();
 
     // THEN
     expect(query().size).toBe(10);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Filas por página');
+    const pager = (fixture.nativeElement as HTMLElement).querySelector('.pager-row');
+    expect(pager?.textContent).toContain('Filas por página');
   });
 
   it('nextPage_keepsTheWindowOfTheFirstPageSoInsertedRowsDoNotShiftTheOffsets', async () => {

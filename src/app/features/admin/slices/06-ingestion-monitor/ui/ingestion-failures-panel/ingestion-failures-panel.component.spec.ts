@@ -87,15 +87,76 @@ describe('IngestionFailuresPanelComponent', () => {
     });
   });
 
-  it('toolbar_hasTheSearchTheFiltersAndTheRowsPerPage', async () => {
+  it('toolbar_isTheSearchAndTheFiltersOfTheOtherLists', async () => {
     // GIVEN / WHEN
     await createFixture();
 
+    // THEN: the rows per page belong to the pager, not to the toolbar
+    const toolbar = (fixture.nativeElement as HTMLElement).querySelector('.toolbar');
+    expect(toolbar?.querySelector('generic-search-field')).not.toBeNull();
+    expect(toolbar?.querySelectorAll('generic-select').length).toBe(3);
+    expect(toolbar?.textContent).not.toContain('Filas por página');
+  });
+
+  it('clearFilters_appearsOnceSomethingNarrowsTheListAndGoesBack', async () => {
+    // GIVEN
+    await createFixture();
+    expect(text()).not.toContain('Limpiar filtros');
+    fixture.componentRef.setInput('sourceTeam', 'T02');
+    fixture.componentInstance.stage.set('PAYLOAD');
+    fixture.detectChanges();
+    expect(text()).toContain('Limpiar filtros');
+
+    // WHEN
+    (fixture.componentInstance as unknown as { clearFilters: () => void }).clearFilters();
+    fixture.detectChanges();
+
+    // THEN: back to the unresolved errors of every source
+    expect(query().filters).toEqual({
+      sourceTeam: '',
+      status: 'FAILED',
+      stage: '',
+      search: NO_SEARCH,
+    });
+    expect(text()).not.toContain('Limpiar filtros');
+  });
+
+  it('rows_showThePagerWithTheRowsPerPage', async () => {
+    // GIVEN
+    await createFixture();
+
+    // WHEN
+    fakes.failures.set({ value: page([failure()]) });
+    fixture.detectChanges();
+
     // THEN
-    const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('generic-search-field')).not.toBeNull();
-    expect(host.querySelectorAll('generic-select').length).toBe(4);
-    expect(text()).toContain('Filas por página');
+    const pager = (fixture.nativeElement as HTMLElement).querySelector('.pager-row');
+    expect(pager?.textContent).toContain('Filas por página');
+    expect([...(pager?.querySelectorAll('option') ?? [])].map(option => option.value)).toEqual([
+      '10',
+      '20',
+      '50',
+      '100',
+    ]);
+  });
+
+  it('headerArrow_sortsTheWholeListOnTheBackendAndStartsOver', async () => {
+    // GIVEN
+    await createFixture();
+    fixture.componentInstance.page.set(2);
+
+    // WHEN: the arrow of "Motivo", as the kit table emits it
+    (
+      fixture.componentInstance as unknown as {
+        setSort: (event: { key: string; direction: 'asc' | 'desc' }) => void;
+      }
+    ).setSort({ key: 'reasonCode', direction: 'asc' });
+    fixture.detectChanges();
+
+    // THEN
+    expect(query().sort).toEqual({ column: 'reasonCode', direction: 'ASC' });
+    expect(query().page).toBe(0);
+    expect(fixture.componentInstance.columns().every(column => column.sortable)).toBe(true);
   });
 
   it('search_sendsTheNamesItMatchedNeverAnIdentifier', async () => {
@@ -320,16 +381,19 @@ describe('IngestionFailuresPanelComponent', () => {
     fixture.detectChanges();
 
     // THEN
+    // Each cell keeps the code the backend sorts by, and shows its words
     const row = fixture.componentInstance.rows()[0];
-    expect(row['reason']).toBe('Datos con formato incorrecto');
-    expect(row['status']).toBe('Sin resolver');
+    expect(row['reasonLabel']).toBe('Datos con formato incorrecto');
+    expect(row['statusLabel']).toBe('Sin resolver');
+    expect(text()).toContain('Datos con formato incorrecto');
+    expect(text()).not.toContain('INVALID_PAYLOAD');
     expect(Object.values(row)).not.toContain('evt-1');
     expect(text()).not.toContain('evt-1');
     expect(fixture.componentInstance.columns().map(column => column.key)).toEqual([
       'failedAt',
-      'source',
+      'sourceTeam',
       'eventType',
-      'reason',
+      'reasonCode',
       'status',
     ]);
   });

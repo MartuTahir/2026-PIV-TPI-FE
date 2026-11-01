@@ -1,12 +1,10 @@
 import { computed, linkedSignal, Signal, WritableSignal } from '@angular/core';
 
-import { GenericSelectOption } from '@2026-p4-fe/ui';
+import { IngestionSort } from './ingestion-monitor.model';
 
-import { INGESTION_PAGE_SIZES } from './ingestion-monitor.model';
-
-/** The rows-per-page choices, as the select reads them; the number says it in every language. */
-export function pageSizeOptions(): GenericSelectOption[] {
-  return INGESTION_PAGE_SIZES.map(size => ({ value: String(size), label: String(size) }));
+/** The sort a header arrow of the kit's table asks for, as the backend reads it. */
+export function sortOf(event: { key: string; direction: 'asc' | 'desc' }): IngestionSort {
+  return { column: event.key, direction: event.direction === 'asc' ? 'ASC' : 'DESC' };
 }
 
 /** The period a list reads: from inclusive, to exclusive, both as ISO instants to the second. */

@@ -15,6 +15,7 @@ import {
   GenericDisclosure,
   GenericDrawer,
   GenericEmptyState,
+  GenericPagination,
   GenericSearchField,
   GenericSelect,
   GenericSelectOption,
@@ -27,6 +28,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import {
@@ -38,15 +40,17 @@ import {
 import { eventLabel, sourceLabel } from '../../data-access/ingestion-labels';
 import {
   INGESTION_PAGE_SIZE,
+  INGESTION_PAGE_SIZES,
   IngestionFailure,
   IngestionFailureFilters,
   IngestionFailureStage,
   IngestionPeriodKey,
   IngestionSearch,
+  IngestionSort,
   IngestionSourceOverview,
 } from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
-import { pageOfQuery, pageSizeOptions, stableWindow } from '../../data-access/ingestion-paging';
+import { pageOfQuery, sortOf, stableWindow } from '../../data-access/ingestion-paging';
 import { debouncedText, resolveIngestionSearch } from '../../data-access/ingestion-search';
 
 /**
@@ -66,6 +70,7 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
     GenericDisclosure,
     GenericDrawer,
     GenericEmptyState,
+    GenericPagination,
     GenericSearchField,
     GenericSelect,
     GenericSkeleton,
@@ -73,6 +78,7 @@ import { debouncedText, resolveIngestionSearch } from '../../data-access/ingesti
     GenericTable,
     GenericTableCell,
     OverlayFocusDirective,
+    AnnouncePaginationDirective,
     TPipe,
   ],
   templateUrl: './ingestion-failures-panel.component.html',
@@ -100,8 +106,10 @@ export class IngestionFailuresPanelComponent {
   /** What the admin types in the search box; the list searches once they stop typing. */
   readonly searchText = signal('');
   private readonly searchQuery = debouncedText(() => this.searchText());
-  /** Rows per page chosen by the admin. */
+  /** Rows per page chosen by the admin in the pager. */
   readonly pageSize = signal(INGESTION_PAGE_SIZE);
+  /** Column chosen with the arrow of its header; the newest error first while none. */
+  readonly sort = signal<IngestionSort | undefined>(undefined);
 
   // The sources come back on every refresh: the search only changes when what it resolves to does,
   // so a later page is not asked again nor sent back to the first one.
@@ -113,7 +121,10 @@ export class IngestionFailuresPanelComponent {
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) },
   );
 
-  /** Zero-based page; a new period, filter, search or page size, here or from the sources table, starts over. */
+  /**
+   * Zero-based page; a new period, filter, search, sort or page size, here or from the sources
+   * table, starts over.
+   */
   readonly page = linkedSignal({
     source: () => [
       this.period(),
@@ -121,10 +132,20 @@ export class IngestionFailuresPanelComponent {
       this.status(),
       this.stage(),
       this.search(),
+      this.sort(),
       this.pageSize(),
     ],
     computation: () => 0,
   });
+
+  /** Whether anything narrows the list beyond what it opens with (the unresolved errors). */
+  readonly hasFilters = computed(
+    () =>
+      this.searchText() !== '' ||
+      this.sourceTeam() !== '' ||
+      this.status() !== 'FAILED' ||
+      this.stage() !== '',
+  );
 
   private readonly filters = computed<IngestionFailureFilters>(() => ({
     sourceTeam: this.sourceTeam(),
@@ -139,6 +160,7 @@ export class IngestionFailuresPanelComponent {
       period: this.period(),
       page: this.page(),
       size: this.pageSize(),
+      sort: this.sort(),
       filters: this.filters(),
     }),
   );
@@ -152,6 +174,7 @@ export class IngestionFailuresPanelComponent {
     ...this.window(),
     page: this.page(),
     size: this.pageSize(),
+    sort: this.sort(),
     filters: this.filters(),
   }));
 
@@ -170,7 +193,7 @@ export class IngestionFailuresPanelComponent {
   readonly hasPage = computed(() => this.lastPage() !== undefined);
   readonly reloadFailed = computed(() => this.hasPage() && Boolean(this.resource.error()));
   readonly total = computed(() => this.lastPage()?.totalElements ?? 0);
-  readonly pageSizeOptions = pageSizeOptions();
+  readonly pageSizes = [...INGESTION_PAGE_SIZES];
 
   /** Errors counted before V57, of the filtered source or of every source. */
   readonly withoutDetail = computed(() =>
@@ -211,24 +234,32 @@ export class IngestionFailuresPanelComponent {
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (key: string): string => this.i18n.t(`${MONITOR_KEY}.failures.${key}`);
+    // The keys are the backend's columns: the arrow of a header sorts the whole list by it.
     return [
-      { key: 'failedAt', header: header('colFailedAt'), priority: 'primary' },
-      { key: 'source', header: header('colSource') },
-      { key: 'eventType', header: header('colEventType') },
-      { key: 'reason', header: header('colReason'), priority: 'primary' },
-      { key: 'status', header: header('colStatus'), priority: 'primary' },
+      { key: 'failedAt', header: header('colFailedAt'), priority: 'primary', sortable: true },
+      { key: 'sourceTeam', header: header('colSource'), sortable: true },
+      { key: 'eventType', header: header('colEventType'), sortable: true },
+      { key: 'reasonCode', header: header('colReason'), priority: 'primary', sortable: true },
+      { key: 'status', header: header('colStatus'), priority: 'primary', sortable: true },
     ];
   });
 
+  // The table also sorts the rows of the page it shows, so each sortable cell holds what the
+  // backend sorts by (an instant, a code) and its template shows the words.
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     return (this.lastPage()?.content ?? []).map(failure => ({
       id: failure.id,
-      failedAt: this.format.dateTime(failure.failedAt),
-      source: sourceLabel(failure.sourceTeam, this.i18n),
-      eventType: this.eventName(failure),
-      reason: this.i18n.t(reasonGuide(failure.reasonCode).labelKey),
-      status: this.i18n.t(FAILURE_STATUS_GUIDE[failure.status].labelKey),
+      failedAt: failure.failedAt,
+      failedAtLabel: this.format.dateTime(failure.failedAt),
+      sourceTeam: failure.sourceTeam,
+      sourceLabel: sourceLabel(failure.sourceTeam, this.i18n),
+      eventType: failure.eventType,
+      eventLabel: this.eventName(failure),
+      reasonCode: failure.reasonCode,
+      reasonLabel: this.i18n.t(reasonGuide(failure.reasonCode).labelKey),
+      status: failure.status,
+      statusLabel: this.i18n.t(FAILURE_STATUS_GUIDE[failure.status].labelKey),
       tone: FAILURE_STATUS_GUIDE[failure.status].tone,
     }));
   });
@@ -290,8 +321,20 @@ export class IngestionFailuresPanelComponent {
     this.stage.set(value as IngestionFailureFilters['stage']);
   }
 
-  protected setPageSize(value: string): void {
-    this.pageSize.set(Number(value) || INGESTION_PAGE_SIZE);
+  protected setPageSize(size: number): void {
+    this.pageSize.set(size || INGESTION_PAGE_SIZE);
+  }
+
+  protected setSort(event: { key: string; direction: 'asc' | 'desc' }): void {
+    this.sort.set(sortOf(event));
+  }
+
+  /** Back to what the list opens with: the unresolved errors of every source, no search. */
+  protected clearFilters(): void {
+    this.searchText.set('');
+    this.sourceTeam.set('');
+    this.status.set('FAILED');
+    this.stage.set('');
   }
 
   protected open(row: GenericTableRow): void {

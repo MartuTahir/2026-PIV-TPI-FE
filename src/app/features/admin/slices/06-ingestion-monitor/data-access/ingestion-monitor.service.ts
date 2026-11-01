@@ -14,6 +14,7 @@ import {
   IngestionOverview,
   IngestionPage,
   IngestionSearch,
+  IngestionSort,
 } from './ingestion-monitor.model';
 
 /** Base path of the ingestion monitor endpoints. */
@@ -81,6 +82,8 @@ export interface PagedQuery<F> {
   page: number;
   /** Rows per page; the default when omitted. */
   size?: number;
+  /** Column the list is sorted by; the newest row first when omitted. */
+  sort?: IngestionSort;
   filters: F;
 }
 
@@ -106,6 +109,7 @@ export function buildFailuresRequest(
       sourceTeam: query.filters.sourceTeam,
       status: query.filters.status,
       stage: query.filters.stage,
+      ...sortParams(query.sort),
       ...searchParams(search),
       searchReasons: search.text === '' ? [] : search.reasons,
     }),
@@ -125,10 +129,15 @@ export function buildHistoryRequest(
       size: query.size ?? INGESTION_PAGE_SIZE,
       sourceTeam: query.filters.sourceTeam,
       eventType: query.filters.eventType,
-      order: query.filters.order,
+      ...sortParams(query.sort),
       ...searchParams(query.filters.search),
     }),
   };
+}
+
+// No sort is the backend's own: the newest row first.
+function sortParams(sort: IngestionSort | undefined): QueryParams {
+  return sort === undefined ? {} : { sort: sort.column, order: sort.direction };
 }
 
 // The whole history has no start: the backend reads it as `all=true`, without the 31-day limit.

@@ -189,6 +189,14 @@ export interface IngestionFailureFilters {
 export interface IngestionHistoryFilters {
   sourceTeam: string;
   eventType: string;
-  order: 'DESC' | 'ASC';
   search: IngestionSearch;
+}
+
+/**
+ * Column a list is sorted by, as the backend names it (`failedAt`, `receivedAt`, `sourceTeam`,
+ * `eventType`, `reasonCode`, `status`), and its direction. Without one the newest row comes first.
+ */
+export interface IngestionSort {
+  column: string;
+  direction: 'ASC' | 'DESC';
 }
