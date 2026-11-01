@@ -194,3 +194,8 @@ h3 {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* GenericTextarea does not expose content-based sizing. */
+:host ::ng-deep .message-field textarea {
+  field-sizing: content;
+}

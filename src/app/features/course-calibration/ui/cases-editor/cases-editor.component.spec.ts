@@ -118,8 +118,8 @@ describe('CasesEditorComponent', () => {
     const fields = fixture.debugElement
       .queryAll(By.directive(GenericTextarea))
       .map(item => item.componentInstance as GenericTextarea);
-    expect(fields[0].rows()).toBeGreaterThan(2);
-    expect(fields[1].rows()).toBe(3);
+    expect(fields.map(field => field.rows())).toEqual([2, 2]);
+    expect(host().querySelectorAll('.message-field')).toHaveLength(2);
     expect(fields.every(field => field.resize() === 'none')).toBe(true);
   });
 });
