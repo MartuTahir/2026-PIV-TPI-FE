@@ -1,3 +1,4 @@
+import { previewExecutionErrorKey } from './preview-execution-error';
 import {
   RefactoringBaseline,
   RefactoringMetrics,
@@ -294,6 +295,35 @@ const isUnsafePreviewPath = (path: string): boolean => {
 };
 
 /**
+ * Checks the complete draft snapshot (sources, visible and private tests, grading configuration
+ * and refactoring policy) against the limits and path rules the backend enforces. Unlike
+ * {@link refactoringPreviewProblem}, test paths are expected.
+ * @param files the complete editor files the preview would send
+ * @param language the challenge language definition
+ * @returns the problem, or null when the backend accepts the files
+ */
+export function refactoringDraftPreviewProblem(
+  files: readonly WorkspaceFileDto[],
+  language: LanguageDefinition,
+): RefactoringPreviewIssue | null {
+  if (files.length === 0 || files.length > REFACTORING_PREVIEW_MAX_FILES) {
+    return { key: `${KEY}.previewLimits.files`, params: {} };
+  }
+  const encoder = new TextEncoder();
+  const bytes = files.reduce((total, file) => total + encoder.encode(file.content).length, 0);
+  if (bytes > REFACTORING_PREVIEW_MAX_BYTES) {
+    return { key: `${KEY}.previewLimits.size`, params: {} };
+  }
+  const unsafe = files.find(file => isUnsafePreviewPath(file.path));
+  if (unsafe) {
+    return { key: `${KEY}.previewUnsafePath`, params: { path: unsafe.path } };
+  }
+  return files.some(file => isLanguageSource(file.path, language))
+    ? null
+    : { key: `${KEY}.previewLimits.source`, params: {} };
+}
+
+/**
  * Checks a draft preview against the limits and path rules the backend enforces, so the
  * professor is told what to change instead of a generic failure: between 1 and 100 files, at
  * most 512 KiB of source, at least one source file of the challenge language, no test path and no
@@ -491,7 +521,7 @@ export function refactoringPreviewNotice(
         key,
         kind: 'error',
         titleKey: `${KEY}.previewFailedTitle`,
-        detailKey: `${KEY}.previewFailed`,
+        detailKey: previewExecutionErrorKey(preview.errorCode) ?? `${KEY}.previewFailed`,
         params: {},
       };
   }
