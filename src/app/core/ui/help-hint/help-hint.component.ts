@@ -57,7 +57,7 @@ const POP_WIDTH = 288;
  * the 3D mascot flies in from the info button to stand beside the popover and reacts to each step.
  *
  * The step-by-step help with the mascot is for the student. Whoever has a staff role (professor,
- * manager or admin) gets `StaffHintComponent` instead: the first step as one sentence in a quiet
+ * manager or admin) gets `StaffHintComponent` instead: all the steps joined in one text, in a quiet
  * tooltip. The screens do not choose: they all write `<app-help-hint>` and this decides by role.
  */
 @Component({
@@ -188,8 +188,13 @@ export class HelpHintComponent {
     this.i18n.lang();
     return this.buttonLabel() || this.i18n.t('core.helpHint.trigger', { topic: this.titleText() });
   });
-  /** What staff reads in the tooltip: the first step, which is the definition of the concept. */
-  protected readonly staffText = computed(() => this.stepTexts()[0] ?? '');
+  /** What staff reads in the tooltip: every step of the topic joined in one text, in order. */
+  protected readonly staffText = computed(() =>
+    this.stepTexts()
+      .map(text => text.trim())
+      .filter(text => text.length > 0)
+      .join(' '),
+  );
   protected readonly total = computed(() => this.stepTexts().length);
   protected readonly stepText = computed(() => this.stepTexts()[this.index()]);
   protected readonly isFirst = computed(() => this.index() === 0);

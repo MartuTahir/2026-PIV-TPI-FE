@@ -1036,13 +1036,21 @@ describe('HelpHintComponent', () => {
       });
     }
 
-    it('gives the tooltip the first step (the definition) and the usual button name', () => {
+    it('gives the tooltip every step joined in one text, and the usual button name', () => {
       create({ roles: ['PROFESSOR'], topic: COINS });
       const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
         .componentInstance as StaffHintComponent;
 
-      expect(staff.text()).toBe('Primer paso.');
+      expect(staff.text()).toBe('Primer paso. Segundo paso. Tercer paso.');
       expect(staff.label()).toBe('Ayuda: Monedas');
+    });
+
+    it('keeps a topic of one step as it is', () => {
+      create({ roles: ['PROFESSOR'], topic: XP });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.text()).toBe('Un solo paso.');
     });
 
     it('follows the params of the topic in the tooltip text', () => {
