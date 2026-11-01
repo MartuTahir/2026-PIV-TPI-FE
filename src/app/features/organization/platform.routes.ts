@@ -4,6 +4,7 @@ import { Routes } from '@angular/router';
 import { platformGuard } from '../../core/auth/auth.guard';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { platformAccessDeniedGuard } from '../../core/guards/platform-access-denied.guard';
+import { platformGatesGuard } from '../../core/guards/platform-gates.guard';
 import { MainLayoutComponent } from '../../core/layout/main-layout/main-layout.component';
 import { I18nPort } from '../../core/i18n';
 import { platformContextGuard } from '../../core/organization/organization-context.guard';
@@ -24,6 +25,7 @@ export const PLATFORM_ROUTES: Routes = [
       },
       {
         path: '',
+        canMatch: [platformGatesGuard],
         canActivate: [platformGuard],
         component: MainLayoutComponent,
         children: [

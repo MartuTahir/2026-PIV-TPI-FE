@@ -1,6 +1,15 @@
 import '@angular/compiler';
 
-import { describe, expect, it } from 'vitest';
+import { Component } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { Observable, of } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { ToastService } from '../../core/services/toast.service';
+import { PermissionsService } from '../../core/services/permissions.service';
+import { TokenStoreService } from '../../core/services/token-store.service';
+import { UserCapabilitiesService } from '../../core/services/user-capabilities.service';
 
 import { MainLayoutComponent } from '../../core/layout/main-layout/main-layout.component';
 import { AdminAuditPageComponent } from '../admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component';
@@ -23,6 +32,7 @@ describe('platform feature routes', () => {
 
   it('mounts the organization directory, creation, detail, account access, and permissions screens', () => {
     expect(shell?.canActivate).toBeDefined();
+    expect(shell?.canMatch).toBeDefined();
     expect(pages.map(route => route.path)).toEqual([
       'profile',
       'organizations/new',
@@ -52,5 +62,97 @@ describe('platform feature routes', () => {
 
     expect(route?.canMatch).toBeDefined();
     expect(await route?.loadComponent?.()).toBe(AdminAuditPageComponent);
+  });
+});
+
+describe('platform console with a gate pending', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  function setup(gates: { password: boolean; terms: boolean }): Router {
+    const root = PLATFORM_ROUTES.find(route => route.path === '');
+    const shell = (root?.children ?? []).find(
+      route => route.path === '' && route.component === MainLayoutComponent,
+    );
+    if (!shell) throw new Error('The platform console shell is missing');
+    @Component({ template: '' })
+    class StubPage {}
+    TestBed.configureTestingModule({
+      providers: [
+        // Same sibling order as PLATFORM_ROUTES: access-denied, the console shell, then the auth screens.
+        provideRouter([
+          {
+            path: 'platform',
+            children: [
+              { path: 'access-denied', component: StubPage },
+              { ...shell, component: StubPage },
+              { path: 'change-password', component: StubPage },
+              { path: 'accept-terms', component: StubPage },
+            ],
+          },
+        ]),
+        {
+          provide: TokenStoreService,
+          useValue: {
+            isAuthenticated: (): boolean => true,
+            organizationSlug: (): null => null,
+            organizationId: (): null => null,
+            mustChangePassword: (): boolean => gates.password,
+            termsReacceptanceRequired: (): boolean => gates.terms,
+          },
+        },
+        { provide: ToastService, useValue: { toasts: (): unknown[] => [], info: vi.fn() } },
+        // The backend refuses the snapshot while a gate is pending: every capability is denied.
+        { provide: PermissionsService, useValue: { can: (): boolean => false } },
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            state: (): string => 'error',
+            ensureLoaded: (): Observable<string> => of('error'),
+          },
+        },
+      ],
+    });
+    return TestBed.inject(Router);
+  }
+
+  it('sends the account to the terms before the capability checks can deny the console', async () => {
+    const router = setup({ password: false, terms: true });
+
+    await router.navigateByUrl('/platform');
+    expect(router.url).toBe('/platform/accept-terms');
+
+    await router.navigateByUrl('/platform/accept-terms');
+    expect(router.url).toBe('/platform/accept-terms');
+  });
+
+  it('asks for the password change even when the terms are accepted and the capabilities fail', async () => {
+    const router = setup({ password: true, terms: false });
+
+    await router.navigateByUrl('/platform');
+
+    expect(router.url).toBe('/platform/change-password');
+  });
+
+  it('evaluates the capabilities normally once no gate is pending', async () => {
+    const router = setup({ password: false, terms: false });
+
+    await router.navigateByUrl('/platform');
+
+    expect(router.url).toBe('/platform/access-denied?returnUrl=%2Fplatform');
+  });
+
+  it('asks for the password change before the terms when the account owes both', async () => {
+    const gates = { password: true, terms: true };
+    const router = setup(gates);
+
+    await router.navigateByUrl('/platform');
+    expect(router.url).toBe('/platform/change-password');
+
+    await router.navigateByUrl('/platform/change-password');
+    expect(router.url).toBe('/platform/change-password');
+
+    gates.password = false;
+    await router.navigateByUrl('/platform');
+    expect(router.url).toBe('/platform/accept-terms');
   });
 });

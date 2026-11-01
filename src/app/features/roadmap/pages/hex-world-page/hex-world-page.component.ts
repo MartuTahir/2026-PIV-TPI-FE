@@ -717,10 +717,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly unitQuery = computed(() => {
     const rid = this.roadmapId();
     const groupId = this.route.snapshot.queryParamMap.get('group');
-    if (!rid && !groupId) return undefined;
+    const from = this.route.snapshot.queryParamMap.get('from');
+    if (!rid && !groupId && !from) return undefined;
     return {
       ...(rid ? { roadmap: rid } : {}),
       ...(groupId ? { group: groupId } : {}),
+      ...(from ? { from } : {}),
     };
   });
   /** Whether the panel with the unit's content list is shown. */

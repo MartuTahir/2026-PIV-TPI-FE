@@ -8,22 +8,9 @@ export type ParameterValueType = 'INTEGER' | 'DECIMAL' | 'BOOLEAN' | 'STRING' | 
 export type ParameterScope = 'PLATFORM' | 'ORGANIZATION';
 
 /**
- * Prefix reserved for the free parameters an organization creates for itself. The Backoffice
- * rejects an `org.` key outside an organization session and any other key for a free parameter.
- */
-export const ORGANIZATION_KEY_PREFIX = 'org.';
-
-/** Owner the Backoffice assigns to a free organization parameter; the front never has to send it. */
-export const ORGANIZATION_PARAMETER_OWNER = 'T12_BACKOFFICE';
-
-/** A free organization parameter is always classified COURSE (overridable per cohort). */
-export const ORGANIZATION_PARAMETER_TYPE: ParameterClassification = 'COURSE';
-
-/**
  * Wire request payload sent to POST /api/backoffice/parameters.
  *
- * `owner_microservice` is required to pair with a declared capability or to create a platform
- * definition; a free `org.` parameter of an organization leaves it out.
+ * Every creation pairs with a capability offered by the owning microservice's catalog.
  */
 export interface ParameterDefinitionRequest {
   param_key: string;

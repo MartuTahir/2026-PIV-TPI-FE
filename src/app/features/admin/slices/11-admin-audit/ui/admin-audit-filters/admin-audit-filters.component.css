@@ -155,11 +155,13 @@
   cursor: pointer;
 }
 
+/* The actions share the height of a field, so Clear and Export line up with the inputs. */
 .toolbar-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
+  min-height: var(--control-height);
 }
 
 /* Custom Date Row: label above each date, like every other field, all on the same baseline. */

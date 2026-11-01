@@ -4292,7 +4292,6 @@
     "login": {
       "title": "Sign in to TPI 2026",
       "subtitle": "Continue with your institutional email.",
-      "platformOrganizationHelp": "If you belong to an organization, sign in from its address, for example /o/tup.",
       "email": "Institutional email",
       "emailPlaceholder": "name.surname@frc.utn.edu.ar",
       "password": "Password",
@@ -4387,6 +4386,7 @@
       "loading": "Validating invitation…",
       "confirm": "Press the button to continue. For security, we do not validate the link when it opens.",
       "registerTitle": "Invitation for {{ role }}",
+      "platformRole": "the platform",
       "expires": "The link expires on {{ date }}.",
       "emailLabel": "Institutional email",
       "emailHint": "This is the email address that received the invitation and cannot be changed.",
@@ -12080,11 +12080,12 @@
         "create": {
           "button": "Create parameter",
           "title": "New parameter",
-          "subtitle": "Choose a setting and the value it will start with.",
+          "subtitle": "Select and configure a platform setting.",
           "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",
           "errorTitle": "Could not create parameter",
-          "forbidden": "You do not have permissions to create parameter definitions.",
-          "conflict": "A parameter definition with this key already exists.",
+          "forbidden": "The parameter could not be created in this context. Check your permissions and the active organization.",
+          "conflict": "A definition with this key already exists. To change its value, edit the parameter from the catalog.",
+          "alreadyCreatedTag": "Already created",
           "successToast": "Parameter {{ key }} was created successfully.",
           "keyLabel": "Unique code",
           "keyHint": "Enter a code that is not already in use. For example, t10.unit.characters_limit.",
@@ -12182,20 +12183,13 @@
           "minItemsPlaceholder": "E.g. 1",
           "maxItemsLabel": "Maximum number of items",
           "maxItemsPlaceholder": "E.g. 10",
-          "capabilitySelectLabel": "Setting",
-          "sourceStepTitle": "What do you want to configure?",
-          "catalogDetailsTitle": "Setting details",
-          "catalogDetailsHint": "These details are already set. You can choose the initial value in the next step.",
-          "selectedSettingTitle": "What does this do?",
-          "declaredLimitsTitle": "Limits for this value",
-          "declaredLimitsHint": "These limits are already set. You can choose the initial value, but you cannot change the limits here.",
-          "capabilitySelectHint": "Choose a setting from the list. If you cannot find it, you can create your own. The new setting will work when the chosen area supports it.",
-          "capabilitySearchPlaceholder": "Find a setting",
-          "capabilitySearchEmpty": "No settings match your search",
-          "freeEntryOption": "Create your own setting",
-          "freeEntryOrganizationOption": "Create your own organization setting",
+          "capabilitySelectLabel": "Available parameters",
+          "sourceStepTitle": "Select parameter",
+          "capabilitySearchPlaceholder": "Search by name or purpose...",
+          "capabilitySearchEmpty": "No matching parameters. Try another name or select another area.",
+          "selectedCapabilityFiltered": "You have selected “{{ name }}”, but it does not match the current search.",
           "plannedSuffix": "Not available yet",
-          "catalogNotReceived": "There are no settings from this area in the list yet. You can create your own.",
+          "catalogNotReceived": "The catalog for this area was not received. Try loading it again or select another area.",
           "catalogNoDescription": "There is no explanation for this setting yet.",
           "catalogNoRules": "No limits",
           "catalogRequiredKeys": "Required keys",
@@ -12207,32 +12201,40 @@
           "catalogNo": "No",
           "catalogAdditionalRules": "{{ count }} additional rules from the area",
           "capabilityUnavailableTitle": "This setting is no longer available",
-          "capabilityUnavailableBody": "Choose another setting or create a new one before continuing.",
-          "emptyCapabilitiesHint": "This area has no settings available to create. You can create your own setting.",
+          "capabilityUnavailableBody": "Select another parameter available in the catalog before continuing.",
+          "emptyCapabilitiesHint": "This area's catalog has no parameters available to create. Select another area.",
+          "platformContextRequired": "These settings are shared by all organizations and can only be created from the platform context.",
+          "unsupportedCapabilitiesTitle": "Some settings cannot be configured",
+          "unsupportedCapabilitiesBody": "{{ count }} catalog settings use a value type this screen does not support. Contact the platform team.",
+          "unknownValueTypeLabel": "Unsupported format",
           "capabilitiesOwnerRequired": "Select an area to see its available settings.",
           "capabilitiesLoading": "Loading the available settings of this area…",
           "capabilitiesLoadErrorTitle": "Couldn't load the available settings",
-          "capabilitiesLoadErrorBody": "You can try again or continue with a setting of your own.",
+          "capabilitiesLoadErrorBody": "You can try loading the catalog again. Only settings offered by the catalog can be created.",
           "capabilitiesRetry": "Try again",
-          "rejectedCalloutTitle": "Settings the area could not accept",
-          "rejectedReason": "This definition could not be loaded. You can register it manually.",
+          "rejectedCalloutTitle": "Some settings could not be loaded",
+          "rejectedCapabilitiesBody": "{{ count }} settings from this area could not be loaded. Try again to check the latest catalog.",
           "plannedCalloutTitle": "Setting not available yet",
-          "plannedCalloutMessage": "This setting is not available in the area yet. You can register the parameter, but it won't be applied until the area enables it.",
-          "detailsStepTitle": "Setting details",
-          "initialValueStepTitle": "Initial value",
-          "catalogInitialValueHint": "Choose the value this setting will start with.",
-          "manualInitialValueHint": "Choose the value this setting will start with.",
-          "defaultValueBooleanLabel": "Enable by default (check to activate)",
-          "defaultValueBooleanHint": "Defines whether the parameter starts enabled or disabled in the system.",
+          "plannedCalloutMessage": "This setting is not available in the area yet. You can create the catalog parameter, but it will not apply until the area enables it.",
+          "catalogInitialValueHint": "Define the initial value for this setting.",
+          "defaultValueBooleanLabel": "Initial value",
+          "defaultValueBooleanHint": "Turn this setting on or off to define its initial value.",
           "defaultValueIntegerHint": "Enter a whole number without decimals.",
           "defaultValueDecimalHint": "Enter a number with decimal point (e.g. 10.5).",
           "defaultValueStringHint": "Text with which the parameter is initialized.",
           "defaultValueArrayHint": "List of items in brackets (e.g. [\"option1\", \"option2\"]).",
           "defaultValueObjectHint": "Configuration structure in key-value format (JSON).",
-          "next": "Next",
+          "next": "Continue",
           "previous": "Previous",
           "lockedCourseHint": "You can change this setting for each course.",
-          "lockedSystemHint": "This setting applies to the whole platform."
+          "lockedSystemHint": "This setting applies to the whole platform.",
+          "selectionHint": "Search and select the setting you need to configure.",
+          "configureStepTitle": "Configure and create",
+          "searchLabel": "Search parameters",
+          "clearSearch": "Clear search",
+          "adjustmentInfo": "Setting information",
+          "confirmTitle": "Create this system parameter?",
+          "confirmMessage": "This is a system parameter. Review the initial value before continuing."
         },
         "help": {
           "catalog": {
@@ -12798,8 +12800,8 @@
         },
         "filters": {
           "label": "Audit filters",
-          "searchLabel": "Search by parameter key",
-          "searchPlaceholder": "Exact key, e.g. PAR-13",
+          "searchLabel": "Search the audit",
+          "searchPlaceholder": "Key, name or author, e.g. PAR-13",
           "eventType": "Event type",
           "allEvents": "All events",
           "selectedOne": "1 selected",
@@ -23176,6 +23178,8 @@
     "groupPickBody": "You are in more than one group: pick the one to see the roadmap with. Your XP is the same in all of them.",
     "back": "← My courses",
     "backTitle": "Back to My courses",
+    "backHarbor": "← Harbor",
+    "backHarborTitle": "Back to harbor",
     "title": "{{ name }} Archipelago",
     "titleUnknown": "Subject archipelago",
     "hint": "Click or drag on the water to sail · Approach an island to select it",
@@ -24190,9 +24194,9 @@
       "dismissTitle": "Dismiss this alert?",
       "dismissMessage": "The grade does not change. The alert is dismissed.",
       "annulItemTitle": "Void this question?",
-      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. All its open alerts are confirmed. If the grade changes, it is recorded as a rectification with your reason.",
       "annulAttemptTitle": "Void this attempt?",
-      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. All open alerts of the attempt are confirmed. If the grade changes, it is recorded as a rectification with your reason.",
       "confirm": "Confirm",
       "cancel": "Cancel"
     },
@@ -24209,7 +24213,10 @@
       "notFound": "This alert is not available for resolution from this account.",
       "generic": "We could not confirm the alert resolution. Refresh alert status before trying again.",
       "operationFailed": "The request to resolve the alert could not be completed."
-    }
+    },
+    "actionOn": "{{ action }}: {{ subject }}",
+    "questionActionsLabel": "Resolve question {{ order }}",
+    "attemptActionsLabel": "Resolve the whole attempt"
   },
   "theoryBankUi": {
     "searchTooShort": "Type at least {{ n }} letters to search.",
@@ -27287,6 +27294,32 @@
       "triggerSuccess": "The alert was generated in your notification bell.",
       "triggerError": "The test alert could not be generated.",
       "validationError": "Check the values: days must be between 1 and 90, and the percentage between 1 and 100."
+    },
+    "codes": {
+      "CHAT_MESSAGE_SENT": {
+        "direct": "{{ name }} sent you a message",
+        "group": "{{ name }} posted in the group channel"
+      },
+      "CHALLENGE_COMPLETED": {
+        "title": "Challenge completed",
+        "body": "You completed a challenge. Check your results on the platform."
+      },
+      "CHALLENGE_PUBLISHED": {
+        "title": "New challenge published",
+        "body": "A new challenge has been published: {{ title }}."
+      },
+      "CURSO_NUEVO": {
+        "title": "New course assigned",
+        "body": "You have a new course available."
+      },
+      "COURSE_NEW": {
+        "title": "New course assigned",
+        "body": "You have a new course available."
+      },
+      "RANKING_PERCENTILE_REACHED": {
+        "title": "Ranking alert",
+        "body": "Reached the {{ percentile }} percentile of the ranking."
+      }
     }
   },
   "challenges": {
@@ -29501,7 +29534,8 @@
     "iaAlerts": "AI alerts",
     "iaCalibration": "Course calibration",
     "notificationTriggers": "Notification triggers",
-    "chest": "Chest"
+    "chest": "Chest",
+    "harbor": "Harbor"
   },
   "surveys": {
     "header": {
@@ -29604,6 +29638,11 @@
   },
   "integrity": {
     "title": "Integrity review",
+    "quietQuestions": "Nothing recorded to review: {{ questions }}.",
+    "help": {
+      "title": "Integrity review",
+      "step1": "Review attempts with open alerts. The student name is shown only in this review."
+    },
     "backToList": "Back to the integrity review",
     "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
@@ -29612,7 +29651,7 @@
     "challengeFilterAll": "All challenges",
     "untitledChallenge": "Untitled challenge",
     "studentNameLabel": "Student:",
-    "studentUnavailable": "Student unavailable",
+    "studentUnavailable": "Name unavailable",
     "loading": "Loading integrity alerts…",
     "errorTitle": "We couldn't load the review",
     "errorDescription": "Try again in a few seconds.",
@@ -29656,7 +29695,9 @@
       "input": "Added {{ count }} characters without typing",
       "VISIBILITY_VISIBLE": "Returned to the tab",
       "WINDOW_BLUR": "The window lost focus",
-      "WINDOW_FOCUS": "The window regained focus"
+      "WINDOW_FOCUS": "The window regained focus",
+      "answerSnapshot": "A copy of the text was saved",
+      "unknown": "Recorded activity"
     },
     "player": {
       "label": "Answer playback",
@@ -29666,6 +29707,39 @@
       "pause": "Pause",
       "progress": "Answer playback progress",
       "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved."
+    },
+    "alertsTitle": "Alerts",
+    "evidence": "Evidence",
+    "evidenceOf": "Evidence for: {{ alerts }}",
+    "noEvidence": "No linked events in the recorded activity.",
+    "flagStatus": {
+      "OPEN": "Open",
+      "CONTACTED": "Student contacted",
+      "DISMISSED": "Dismissed",
+      "CONFIRMED": "Confirmed"
+    },
+    "contactHint": "The message is recorded on the first open alert of this question.",
+    "view": {
+      "label": "Integrity queue view",
+      "cards": "Cards",
+      "cardsTitle": "Show the attempts as cards",
+      "list": "List",
+      "listTitle": "Show the attempts in a table"
+    },
+    "table": {
+      "challenge": "Challenge",
+      "attempt": "Attempt",
+      "student": "Student",
+      "alerts": "Open alerts",
+      "questions": "Flagged questions",
+      "submittedAt": "Submitted",
+      "action": "Action"
+    },
+    "reviewed": "Reviewed",
+    "allReviewed": {
+      "title": "Attempt reviewed",
+
+      "back": "Back to the integrity review"
     },
     "flagsExplanation": "Open integrity alerts on this answer, such as text pasted from outside or leaving the exam. They do not change the grade: review them in Integrity review.",
     "refreshState": "Refresh alert status",
@@ -31867,28 +31941,19 @@
       "manageAccess": "Manage permissions",
       "lifecycleErrorTitle": "We could not apply the change",
       "reactivateSuccess": "The account was reactivated. The person must sign in again.",
-      "creating": "Creating account…",
       "lifecycleError": "We could not change the account status. Try again.",
       "listTitle": "Registered accounts",
       "status": {
         "suspended": "Suspended",
         "active": "Active"
       },
-      "createErrorTitle": "We could not create the account",
-      "lastNamesLabel": "Last name",
-      "createdTitle": "Account created",
       "suspendAction": "Suspend account",
       "emptyTitle": "There are no platform accounts yet",
-      "mustChangePassword": "The person must change it before continuing.",
       "createdAt": "Created:",
       "firstPage": "Return to the first page",
-      "firstNamesRequired": "Enter a first name.",
-      "passwordOneTime": "Copy this password now: it is shown only once.",
       "noun": "accounts",
       "accessTitle": "Account permissions",
       "pageOutOfRangeTitle": "This page is no longer available",
-      "createdDescription": "The account for {{email}} was created.",
-      "createDescription": "The account is created as active and must change its temporary password on first sign-in.",
       "emailInvalid": "Enter a valid email address.",
       "readDeniedTitle": "You cannot view accounts",
       "pageOutOfRangeDescription": "The list changed and there are no accounts on this page.",
@@ -31897,27 +31962,19 @@
       "readDeniedDescription": "Ask a platform administrator to grant you access.",
       "emptyDescription": "New accounts will appear in this list.",
       "listDescription": "Manage the status and permissions of each account.",
-      "defaultPackDescription": "The default pack {{ pack }} will be used when the account is created.",
       "description": "Manage accounts that can access the platform console.",
-      "createTitle": "Create a platform account",
       "duplicateEmail": "An account already uses this email address.",
       "superAdmin": "Platform super administrator",
       "actionFailed": "We could not apply the change",
       "loading": "Loading platform accounts…",
-      "createError": "Review the details and try again.",
       "suspendConfirmDescription": "This person will not be able to sign in to the platform until you reactivate the account.",
-      "defaultPackTitle": "Initial pack for new accounts",
       "errorTitle": "We could not load the accounts",
       "listLabel": "Platform accounts",
       "lastAdmin": "The last active platform administrator cannot be suspended.",
       "title": "Platform accounts",
       "suspendSuccess": "The account was suspended and its active sessions were revoked.",
       "reactivateAction": "Reactivate account",
-      "createAction": "Create account",
-      "dismissCredential": "I saved the password",
       "emailLabel": "Email",
-      "firstNamesLabel": "First name",
-      "lastNamesRequired": "Enter a last name.",
       "errorDescription": "Check your connection and try again.",
       "table": {
         "email": "Email",
@@ -31925,8 +31982,30 @@
         "createdAt": "Created",
         "search": "Search by email"
       },
-      "nameTooLong": "Use up to 100 characters.",
-      "emailTooLong": "Use up to 255 characters."
+      "emailTooLong": "Use up to 255 characters.",
+      "inviteAction": "Invite account",
+      "inviting": "Sending invitation…",
+      "inviteTitle": "Invite a platform account",
+      "inviteDescription": "We email the person so they can register and choose their own name and password.",
+      "inviteError": "We couldn't send the invitation. Check the details and try again.",
+      "invitedToast": "Invitation sent to {{email}}.",
+      "packsLabel": "Initial permissions",
+      "packsHint": "They are assigned once the person finishes registering. You can change them later.",
+      "packsError": "We could not load the permissions to choose from. Retry before inviting.",
+      "invitations": {
+        "title": "Pending invitations",
+        "expires": "Expires:",
+        "resend": "Resend",
+        "resendAria": "Resend the invitation to {{email}}",
+        "revoke": "Revoke",
+        "revokeAria": "Revoke the invitation to {{email}}",
+        "resent": "We sent the invitation to {{email}} again.",
+        "revoked": "We revoked the invitation to {{email}}.",
+        "gone": "This invitation is no longer valid: it was used, revoked or it expired.",
+        "resendError": "We could not resend the invitation. Try again in a few minutes.",
+        "revokeError": "We could not revoke the invitation. Try again in a few minutes."
+      },
+      "packIncludes": "What it includes"
     },
     "domains": {
       "confirmDescription": "{{ count }} active accounts use email addresses that would fall outside the new list. Existing accounts will not be changed.",
