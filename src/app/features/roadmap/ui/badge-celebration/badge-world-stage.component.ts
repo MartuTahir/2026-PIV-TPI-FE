@@ -25,6 +25,11 @@ export class BadgeWorldStageComponent {
 
   protected readonly look = computed(() => biomeStyle(this.biome()));
   protected readonly falling = computed(() => biomeMotion(this.biome()) === 'fall');
+  /** The shape of the badge's image, so the shine crosses the medal and nothing around it. */
+  protected readonly shape = computed(() => {
+    const url = this.imageUrl();
+    return url ? `url("${url}")` : null;
+  });
   /** The specks around the badge. */
   protected readonly motes = Array.from({ length: 12 }, (_, index) => index);
 }

@@ -55,6 +55,21 @@ describe('BadgeWorldPanelComponent', () => {
     );
   });
 
+  it('cuts the shine with the shape of the badge image, so it never shows as a square', () => {
+    const withImage = { ...badge('b-1', 'Primera'), imageUrl: '/assets/medal.png' };
+    const el = show([withImage]);
+
+    const medal = el.querySelector<HTMLElement>('.badge');
+    expect(medal?.classList.contains('with-image')).toBe(true);
+    expect(medal?.style.getPropertyValue('--badge-shape')).toContain('/assets/medal.png');
+  });
+
+  it('has no shine for a badge drawn without an image', () => {
+    const el = show([badge('b-1', 'Primera')]);
+
+    expect(el.querySelector('.badge')?.classList.contains('with-image')).toBe(false);
+  });
+
   it('uses the forest for a badge whose unit has no biome', () => {
     const el = show([badge('b-1', 'Primera')]);
 

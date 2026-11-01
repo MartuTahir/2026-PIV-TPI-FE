@@ -111,12 +111,18 @@
   object-fit: contain;
 }
 
+/* The shine crosses the medal only: it is cut with the shape of the badge's own image. */
 .shine {
   position: absolute;
   inset: 0;
+  display: none;
   overflow: hidden;
-  border-radius: var(--radius-card);
+  mask: var(--badge-shape) center / contain no-repeat;
   pointer-events: none;
+}
+
+.with-image .shine {
+  display: block;
 }
 
 .shine::after {

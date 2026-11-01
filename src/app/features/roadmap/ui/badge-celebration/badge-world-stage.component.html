@@ -7,7 +7,7 @@
     <div class="rim"></div>
     <div class="top"></div>
     <div class="shade"></div>
-    <div class="badge">
+    <div class="badge" [class.with-image]="!!imageUrl()" [style.--badge-shape]="shape()">
       @if (imageUrl()) {
         <img class="badge-image" [src]="imageUrl()" alt="" />
       } @else if (art()) {
