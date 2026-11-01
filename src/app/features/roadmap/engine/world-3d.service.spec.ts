@@ -218,6 +218,31 @@ describe('World3dService zombie biome teardown', () => {
 
       expect(logger.error).toHaveBeenCalledWith('Zombie skyline could not be built', boom);
     });
+
+    it('restores the tabletop environment and room lighting on FX OFF and apocalyptic skyline on FX ON', () => {
+      const state = world as unknown as {
+        biome: string;
+        environmentGroup: THREE.Group | null;
+        applyZombieEffectsState(on: boolean): void;
+      };
+      state.biome = 'zombie';
+      state.environmentGroup = new THREE.Group();
+      internals.scene.add(state.environmentGroup);
+
+      internals.applyZombieBackdrop();
+      expect(state.environmentGroup.visible).toBe(false);
+      expect(internals.zombieSkyline?.visible).toBe(true);
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
+
+      world.setEffectsEnabled(false);
+      expect(state.environmentGroup.visible).toBe(true);
+      expect(internals.zombieSkyline?.visible).toBe(false);
+
+      world.setEffectsEnabled(true);
+      expect(state.environmentGroup.visible).toBe(false);
+      expect(internals.zombieSkyline?.visible).toBe(true);
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
+    });
   });
 
   describe('buildZombieSkyline', () => {
@@ -506,6 +531,32 @@ describe('World3dService zombie biome teardown', () => {
       expect(internals.zombieSkyline).toBeNull();
       expect(root.parent).toBeNull();
       expect(assets.dispose).toHaveBeenCalled();
+    });
+    it('does not let a delayed room texture overwrite the active zombie sky when FX is ON', () => {
+      const state = world as unknown as {
+        biome: string;
+        effectsOn: boolean;
+        loadBackground(theme: string): void;
+      };
+      state.biome = 'zombie';
+      internals.applyZombieBackdrop();
+      world.setEffectsEnabled(true);
+
+      let finishLoad: Parameters<THREE.TextureLoader['load']>[1];
+      vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((_url, onLoad) => {
+        finishLoad = onLoad;
+        return new THREE.Texture();
+      });
+
+      state.loadBackground('tabletop');
+      const loadedTexture = new THREE.Texture(document.createElement('img'));
+      expect(finishLoad).toBeDefined();
+      finishLoad!(loadedTexture);
+
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
+
+      world.setEffectsEnabled(false);
+      expect(internals.scene.background).toBe(loadedTexture);
     });
   });
 });

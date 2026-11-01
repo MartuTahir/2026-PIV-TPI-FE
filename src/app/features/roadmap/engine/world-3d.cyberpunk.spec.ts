@@ -361,4 +361,79 @@ describe('World3dService cyberpunk effects', () => {
     );
     expect(otherShader.fragmentShader).not.toContain('totalEmissiveRadiance +=');
   });
+
+  it('restores the tabletop environment on FX OFF and cyberpunk night city on FX ON', () => {
+    const world = createWorld();
+    const table = new THREE.Group();
+    const shell = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshBasicMaterial(),
+      1,
+    );
+    const state = world as unknown as {
+      biome: string;
+      environmentGroup: THREE.Group | null;
+      cyberpunkSkylineShell: THREE.InstancedMesh | null;
+      scene: THREE.Scene;
+      islandBounds(): { cx: number; cz: number; radius: number };
+      applyBiome(): void;
+    };
+    state.biome = 'cyberpunk';
+    state.environmentGroup = table;
+    state.cyberpunkSkylineShell = shell;
+    state.islandBounds = (): { cx: number; cz: number; radius: number } => ({
+      cx: 0,
+      cz: 0,
+      radius: 20,
+    });
+    state.applyBiome();
+
+    expect(table.visible).toBe(false);
+    expect(shell.visible).toBe(true);
+    expect(state.scene.background).toEqual(new THREE.Color(0x0a0221));
+
+    world.setEffectsEnabled(false);
+    expect(table.visible).toBe(true);
+    expect(shell.visible).toBe(false);
+
+    world.setEffectsEnabled(true);
+    expect(table.visible).toBe(false);
+    expect(shell.visible).toBe(true);
+    expect(state.scene.background).toEqual(new THREE.Color(0x0a0221));
+  });
+  it('does not let a delayed room texture overwrite the active cyberpunk night sky when FX is ON', () => {
+    const world = createWorld();
+    const state = world as unknown as {
+      biome: string;
+      effectsOn: boolean;
+      scene: THREE.Scene;
+      islandBounds(): { cx: number; cz: number; radius: number };
+      applyBiome(): void;
+      loadBackground(theme: string): void;
+    };
+    state.biome = 'cyberpunk';
+    state.islandBounds = (): { cx: number; cz: number; radius: number } => ({
+      cx: 0,
+      cz: 0,
+      radius: 20,
+    });
+    state.applyBiome();
+    world.setEffectsEnabled(true);
+
+    let finishLoad: Parameters<THREE.TextureLoader['load']>[1];
+    vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((_url, onLoad) => {
+      finishLoad = onLoad;
+      return new THREE.Texture();
+    });
+
+    state.loadBackground('tabletop');
+    const loadedTexture = new THREE.Texture(document.createElement('img'));
+    expect(finishLoad).toBeDefined();
+    finishLoad!(loadedTexture);
+
+    expect(state.scene.background).toEqual(new THREE.Color(0x0a0221));
+
+    world.setEffectsEnabled(false);
+    expect(state.scene.background).toBe(loadedTexture);
+  });
 });
