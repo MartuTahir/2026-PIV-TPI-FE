@@ -9423,6 +9423,28 @@
       "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
     }
   },
+  "webStackSelector": {
+    "legend": "Backend stack",
+    "hint": "Choose the stack the challenge backend runs on. Greyed-out options are not available now.",
+    "framework": "Framework: {{ framework }}",
+    "persistence": "Persistence: {{ persistence }}",
+    "noPersistence": "No persistence",
+    "noStack": "No specific stack",
+    "noStackDescription": "The platform uses its default stack for the backend.",
+    "notOffered": "Not offered for this challenge type",
+    "unavailable": "Not available now",
+    "loading": "Loading the backend stacks…",
+    "failed": "The backend stacks could not be loaded",
+    "failedHint": "Nothing was changed. Try again before creating the challenge.",
+    "retry": "Try again",
+    "empty": "The platform offers no backend stack",
+    "emptyHint": "The challenge uses the default stack of the platform.",
+    "reasons": {
+      "STACK_NOT_ENABLED": "The platform has not enabled this stack yet.",
+      "TEMPLATE_PIN_MISSING": "The stack is missing its verified template.",
+      "GRADING_PROFILE_MISMATCH": "The grading profile of the stack does not match the one of the challenge."
+    }
+  },
   "teachingDestination": {
     "title": "Template destination",
     "loading": "Loading courses and cohorts…",
