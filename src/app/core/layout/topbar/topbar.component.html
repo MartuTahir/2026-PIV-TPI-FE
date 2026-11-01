@@ -138,6 +138,18 @@
                 </a>
               </li>
             }
+            @if (viewsGitCredentials()) {
+              <li>
+                <a
+                  class="menu-item"
+                  [routerLink]="scopePath('/profile/git-credentials')"
+                  (click)="closeMenu()"
+                >
+                  <generic-icon name="terminal" [size]="18" />
+                  {{ 'navbar.account.gitCredentials' | t }}
+                </a>
+              </li>
+            }
             @if (isStudent()) {
               <li>
                 <a

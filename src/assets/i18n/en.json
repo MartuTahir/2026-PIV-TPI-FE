@@ -497,7 +497,10 @@
       "COURSE_ENROLLMENT_NOT_FINALIZABLE": "A final status can only be set for a student with an approved enrollment in this course. Reload the list.",
       "COURSE_PARTICIPANT_NOT_FOUND": "That person is no longer part of the course. Reload the list.",
       "COURSE_TEACHING_ASSIGNMENT_NOT_FOUND": "That teacher is no longer assigned to the course. Reload the list.",
-      "COURSE_INVITATION_NOTHING_TO_RESEND": "None of those invitations can be sent again in their current status. Reload the list."
+      "COURSE_INVITATION_NOTHING_TO_RESEND": "None of those invitations can be sent again in their current status. Reload the list.",
+      "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "A group with this name already exists. Choose another name.",
+      "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "You cannot increase the permission of an issued credential. Create a new one from the challenge.",
+      "GIT_CREDENTIAL_INACTIVE": "The credential is expired or revoked, so its permission cannot be changed."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -4211,7 +4214,8 @@
       "theme": "Theme",
       "dark": "Dark",
       "light": "Light",
-      "equipment": "Equipment"
+      "equipment": "Equipment",
+      "gitCredentials": "My Git credentials"
     },
     "roles": {
       "STUDENT": "Student",
@@ -5303,6 +5307,351 @@
       "noActivity": "No activity recorded",
       "hint": "This is the public profile: it only shows name, last name, GitHub username and photo.",
       "adminDataFailed": "We could not load all the data of this user. Some may be missing; reload the page to try again."
+    },
+    "gitCredentials": {
+      "title": "My Git credentials",
+      "intro": "These credentials let you clone your challenge repositories on your own computer. Create them from the Clone button of a practical challenge.",
+      "summary": {
+        "label": "Credential summary",
+        "total": "Total",
+        "active": "Active",
+        "expired": "Expired",
+        "revoked": "Revoked",
+        "groups": "Groups",
+        "pendingBootstrap": "Pending bootstraps"
+      },
+      "tabs": {
+        "label": "Credential sections",
+        "credentials": "Credentials",
+        "groups": "Groups",
+        "history": "History"
+      },
+      "view": {
+        "label": "Credential view",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "search": {
+        "label": "Search credentials",
+        "placeholder": "Search by name, challenge, group or prefix",
+        "clear": "Clear search"
+      },
+      "filters": {
+        "label": "Filters",
+        "status": {
+          "label": "Status",
+          "all": "All statuses",
+          "active": "Active",
+          "expired": "Expired",
+          "revoked": "Revoked"
+        },
+        "mode": {
+          "label": "Permissions",
+          "all": "All permissions",
+          "readOnly": "Read only",
+          "readWrite": "Read and write"
+        },
+        "group": {
+          "label": "Group",
+          "all": "All groups",
+          "ungrouped": "No group"
+        },
+        "challenge": {
+          "label": "Challenge",
+          "all": "All challenges"
+        },
+        "sort": {
+          "label": "Sort by",
+          "createdDesc": "Newest first",
+          "createdAsc": "Oldest first",
+          "lastUsedDesc": "Most recently used",
+          "expiresAsc": "Expiring soonest",
+          "nameAsc": "Name A–Z"
+        },
+        "clear": "Clear filters"
+      },
+      "pagination": {
+        "credentials": "credentials",
+        "groups": "groups",
+        "history": "events"
+      },
+      "status": {
+        "active": "Active",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "mode": {
+        "readOnly": "Read only",
+        "readWrite": "Read and write"
+      },
+      "group": {
+        "none": "No group",
+        "deleted": "{{ name }} (deleted group)"
+      },
+      "credential": {
+        "prefix": "Prefix {{ prefix }}",
+        "legacyPrefix": "Identifier unavailable",
+        "challenge": "Challenge: {{ title }}",
+        "group": "Group: {{ name }}",
+        "createdAt": "Created: {{ date }}",
+        "lastUsedAt": "Last used: {{ date }}",
+        "neverUsed": "No recorded uses",
+        "expiresAt": "Expires: {{ date }}",
+        "neverExpires": "No expiration",
+        "revokedAt": "Revoked: {{ date }}",
+        "openChallenge": "Open challenge",
+        "details": "View details",
+        "select": "Select {{ name }}",
+        "selectPage": "Select the whole page",
+        "clearPage": "Clear page selection",
+        "selected": "{{ count }} selected",
+        "selectionLimit": "You can select up to {{ max }} credentials.",
+        "emptyFilteredTitle": "No credentials match",
+        "emptyFilteredBody": "Try another search or clear the filters.",
+        "emptyTitle": "You do not have Git credentials yet",
+        "emptyBody": "Create one from the Clone button of a practical challenge. Then you can manage it here.",
+        "loadErrorTitle": "Your credentials could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "retry": "Retry",
+        "challengeUnavailable": "Challenge unavailable"
+      },
+      "actions": {
+        "edit": "Edit",
+        "reduce": "Reduce to read only",
+        "revoke": "Revoke",
+        "revokeSelected": "Revoke selected",
+        "revokeAll": "Revoke all my credentials",
+        "clearSelection": "Clear selection"
+      },
+      "edit": {
+        "title": "Edit credential",
+        "name": "Name",
+        "nameHint": "Up to 255 characters. It is the name you use to recognize this access.",
+        "group": "Group",
+        "groupHint": "The group is optional and private to your account in this organization.",
+        "noGroup": "No group",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "saved": "Changes saved.",
+        "error": "The changes could not be saved",
+        "errorBody": "Check the fields and try again."
+      },
+      "reduce": {
+        "title": "Reduce access to read only?",
+        "message": "Credential {{ name }} will no longer allow pushes. Read and write cannot be restored on this same credential; if you need it, create a new one from the challenge.",
+        "privateTests": "Read access still includes cloning the repository and its private tests.",
+        "confirm": "Reduce to read only",
+        "cancel": "Cancel",
+        "done": "Access reduced to read only.",
+        "error": "Access could not be reduced",
+        "unavailable": "Unavailable for expired or revoked credentials."
+      },
+      "revoke": {
+        "title": "Revoke the credential?",
+        "message": "Credential {{ name }} will stop working on every computer. This action cannot be undone.",
+        "confirm": "Revoke",
+        "cancel": "Cancel",
+        "done": "Credential revoked.",
+        "error": "The credential could not be revoked",
+        "selectedAction": "Revoke selected",
+        "allAction": "Revoke all my credentials",
+        "none": "There were no credentials left to revoke.",
+        "bootstrapCancelled": "{{ count }} pending bootstraps were cancelled."
+      },
+      "revokeSelected": {
+        "title": "Revoke the selected credentials?",
+        "message": "The {{ count }} currently selected credentials will be revoked. This action cannot be undone.",
+        "confirm": "Revoke selected",
+        "done": "{{ count }} credentials were revoked.",
+        "error": "The selected credentials could not be revoked"
+      },
+      "revokeAll": {
+        "title": "Revoke all your Git credentials?",
+        "message": "All your credentials in this organization will be revoked, regardless of filters or pages: there are currently {{ count }} active or expired. Groups are kept. This action cannot be undone.",
+        "confirm": "Revoke all",
+        "done": "{{ count }} credentials were revoked.",
+        "error": "Your credentials could not be revoked"
+      },
+      "detail": {
+        "title": "Credential details",
+        "fields": {
+          "name": "Name",
+          "id": "Identifier",
+          "prefix": "Prefix",
+          "challenge": "Challenge",
+          "group": "Group",
+          "mode": "Permissions",
+          "status": "Status",
+          "createdAt": "Created",
+          "lastUsedAt": "Last used",
+          "expiresAt": "Expiration",
+          "revokedAt": "Revoked"
+        },
+        "neverUsed": "No recorded uses",
+        "readOnlyNotice": "Read-only credentials can clone and update the repository, including the teacher's private tests. They cannot push.",
+        "historyTitle": "History of this credential",
+        "historyEmpty": "There are no events for this credential yet.",
+        "historyIncomplete": "Records from before history was introduced are unavailable.",
+        "close": "Close",
+        "noSecret": "For security, the secret is not shown and cannot be copied from the profile."
+      },
+      "groups": {
+        "search": {
+          "label": "Search groups",
+          "placeholder": "Search by name",
+          "clear": "Clear search"
+        },
+        "create": "Create group",
+        "emptyTitle": "You do not have groups yet",
+        "emptyBody": "Create a group to organize your credentials. You can also create one while generating a credential from a challenge.",
+        "emptyFilteredTitle": "No groups match",
+        "emptyFilteredBody": "Try another search or clear the filters.",
+        "loadErrorTitle": "Your groups could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "counts": "{{ total }} credentials · {{ active }} active · {{ expired }} expired · {{ revoked }} revoked",
+        "pendingBootstrap": "Pending bootstraps: {{ count }}",
+        "rename": "Rename",
+        "revoke": "Revoke credentials",
+        "delete": "Delete group",
+        "form": {
+          "name": "Group name",
+          "nameHint": "Up to 80 characters. It is used to group your credentials.",
+          "create": "Create group",
+          "save": "Save",
+          "saving": "Saving…",
+          "cancel": "Cancel"
+        },
+        "createTitle": "Create group",
+        "renameTitle": "Rename group",
+        "created": "Group created.",
+        "renamed": "Group renamed.",
+        "nameConflict": "You already have a group with that name.",
+        "createError": "The group could not be created",
+        "renameError": "The group could not be renamed",
+        "revokeTitle": "Revoke the credentials of group {{ name }}?",
+        "revokeMessage": "The {{ count }} credentials of this group will be revoked and its pending bootstraps cancelled. The group is kept. This action cannot be undone.",
+        "revokeConfirm": "Revoke credentials",
+        "revoked": "{{ revoked }} credentials were revoked and {{ cancelled }} bootstraps cancelled.",
+        "revokeError": "The group credentials could not be revoked",
+        "deleteTitle": "Delete group {{ name }}?",
+        "deleteMessage": "Its {{ count }} credentials will be revoked and its {{ cancelled }} pending bootstraps cancelled. The group will be deleted and its history kept. This action cannot be undone.",
+        "deleteConfirm": "Delete group",
+        "deleted": "Group deleted: {{ revoked }} credentials revoked and {{ cancelled }} bootstraps cancelled.",
+        "deleteError": "The group could not be deleted",
+        "revokeAction": "Revoke credentials",
+        "deleteCancelled": "{{ count }} pending bootstraps were cancelled."
+      },
+      "history": {
+        "emptyTitle": "There are no events yet",
+        "emptyBody": "Activity from your credentials and groups will appear here.",
+        "loadErrorTitle": "History could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "filters": {
+          "label": "History filters",
+          "action": "Action",
+          "allActions": "All actions",
+          "outcome": "Outcome",
+          "allOutcomes": "All outcomes",
+          "from": "From",
+          "to": "To",
+          "clear": "Clear filters"
+        },
+        "unknownAction": "Unknown action",
+        "unknownReason": "Reason unavailable",
+        "device": "Device: {{ device }}",
+        "group": "Group: {{ group }}",
+        "reason": "Reason"
+      },
+      "error": {
+        "mutationTitle": "The action could not be completed",
+        "mutationBody": "No change was saved. Check your connection and try again."
+      },
+      "activity": {
+        "actions": {
+          "created": "Credential created",
+          "renamed": "Credential renamed",
+          "groupChanged": "Credential group changed",
+          "accessReduced": "Access reduced",
+          "revoked": "Credential revoked",
+          "groupCreated": "Group created",
+          "groupRenamed": "Group renamed",
+          "groupDeleted": "Group deleted",
+          "gitDiscovery": "Git discovery",
+          "gitRead": "Repository read",
+          "gitWrite": "Repository push",
+          "gitAuthentication": "Git authentication",
+          "unknown": "Unknown action"
+        },
+        "outcomes": {
+          "succeeded": "Succeeded",
+          "rejected": "Rejected",
+          "failed": "Technical failure",
+          "unknown": "Unconfirmed result"
+        },
+        "reasons": {
+          "readOnly": "The credential is read only",
+          "expired": "The credential expired",
+          "revoked": "The credential was revoked",
+          "challengeAccessDenied": "No current challenge access",
+          "repositoryMismatch": "The repository does not match the challenge",
+          "wrongChallenge": "The challenge does not match",
+          "refPolicy": "A branch rule rejected the push",
+          "preReceive": "A repository hook rejected the push",
+          "casConflict": "Conflict while updating the branch",
+          "invalidProtocol": "Invalid Git request",
+          "upstream": "Git server failure",
+          "interrupted": "Operation interrupted",
+          "unverifiedResult": "The result could not be confirmed",
+          "unknown": "Reason unavailable"
+        },
+        "changes": {
+          "device_label": "Name",
+          "group": "Group",
+          "access_mode": "Permissions",
+          "name": "Group name",
+          "value": "{{ old }} → {{ new }}",
+          "none": "—"
+        }
+      },
+      "list": {
+        "viewDetails": "View details",
+        "edit": "Edit",
+        "revoke": "Revoke",
+        "selectRow": "Select {{ name }}"
+      },
+      "expiration": {
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "openCalendar": "Open calendar",
+        "permissionsHint": "Read only allows cloning, updating and accessing private tests. Read and write also allows pushes.",
+        "groupHint": "Optional. Group this credential with others to manage them together.",
+        "expirationHint": "It cannot be changed after the credential is issued.",
+        "label": "Expiration",
+        "presets": {
+          "d7": "7 days",
+          "d15": "15 days",
+          "d30": "30 days",
+          "d90": "90 days",
+          "d180": "180 days"
+        },
+        "custom": "Custom",
+        "never": "No expiration",
+        "dateLabel": "Date",
+        "timeZone": "Time zone: {{ zone }}",
+        "dateHint": "It is valid through the end of that day in your time zone.",
+        "daysHint": "The duration starts when the credential is issued.",
+        "neverHint": "It does not expire by time; you can revoke it whenever you want.",
+        "invalidDate": "Choose a valid date after today."
+      },
+      "feedback": {
+        "retry": "Retry",
+        "loading": "Loading…",
+        "unavailable": "Your Git credentials could not be loaded.",
+        "retryHint": "Try again in a moment.",
+        "error": "The action could not be completed. Check the message and try again.",
+        "saved": "Changes saved."
+      }
     }
   },
   "levelHud": {
@@ -33511,6 +33860,59 @@
     "notReadyTitle": "The environment is not ready yet",
     "notReadyBody": "Wait for the challenge preparation to finish and try again.",
     "noPermissionTitle": "You cannot clone this challenge",
-    "noPermissionBody": "You need the challenge's Git authorization permission to generate the command."
+    "noPermissionBody": "You need the challenge's Git authorization permission to generate the command.",
+    "accessMode": {
+      "label": "Permissions",
+      "readOnly": "Read only",
+      "readWrite": "Read and write",
+      "hint": "Read only allows cloning, updating and accessing private tests. Read and write also allows pushes.",
+      "readOnlyHint": "Allows cloning, updating and accessing private tests. It does not allow pushes."
+    },
+    "group": {
+      "label": "Group",
+      "hint": "Optional. Group this credential with others to manage them together.",
+      "search": "Search groups",
+      "placeholder": "Search and choose a group",
+      "none": "No group",
+      "empty": "No groups match.",
+      "loading": "Loading groups…",
+      "errorTitle": "Groups could not be loaded",
+      "errorBody": "You can retry or continue without a group.",
+      "retry": "Retry",
+      "create": "Create group",
+      "selected": "Group: {{ name }}",
+      "page": "Page {{ page }} of {{ pages }}"
+    },
+    "groupForm": {
+      "title": "Create group",
+      "name": "Group name",
+      "nameHint": "Up to 80 characters.",
+      "create": "Create and select",
+      "cancel": "Cancel",
+      "saving": "Creating…",
+      "created": "Group created and selected.",
+      "error": "The group could not be created",
+      "nameConflict": "You already have a group with that name."
+    },
+    "expiration": {
+      "label": "Expiration",
+      "hint": "Expiration cannot be changed after the credential is issued.",
+      "days": "{{ days }} days",
+      "custom": "Custom",
+      "never": "No expiration",
+      "date": "Expiration date",
+      "dateHint": "The credential works through the end of that day in your time zone: {{ timeZone }}.",
+      "dateRequired": "Choose a date to continue.",
+      "dateInvalid": "Choose a valid date after today.",
+      "timeZone": "Time zone: {{ timeZone }}",
+      "summary": "Expires on {{ date }} ({{ timeZone }}).",
+      "neverSummary": "It does not expire by time.",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "invalidDate": "Invalid date",
+      "outOfRange": "Date outside the allowed range",
+      "picker": "Open calendar",
+      "today": "Today"
+    }
   }
 }
