@@ -127,6 +127,27 @@ describe('summarizeGradebook', () => {
     expect(view.finalScore.median).toBe(60);
   });
 
+  it('summarizeGradebook_scoreStatsIgnoreStudentsWithUndefinedFinalScore', () => {
+    const rowWithUndefined = {
+      studentId: 'c',
+      status: 'IN_PROGRESS' as const,
+      finalScore: undefined as unknown as number,
+      cells: [],
+    };
+    const view = summarizeGradebook(
+      'cohort-1',
+      snapshot(
+        ['a', 'b', 'c'],
+        [column('c1')],
+        [row('a', 'APPROVED', 90), row('b', 'FAILED', 30), rowWithUndefined],
+      ),
+    );
+
+    expect(view.finalScore.average).toBe(60);
+    expect(view.finalScore.median).toBe(60);
+    expect(view.finalScore.distribution['80-100']).toBe(1);
+  });
+
   it('summarizeGradebook_medianOfOddCountIsTheMiddleValue', () => {
     const view = summarizeGradebook(
       'cohort-1',

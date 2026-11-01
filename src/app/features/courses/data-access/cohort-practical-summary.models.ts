@@ -106,7 +106,10 @@ export function parseCohortPracticalSummary(raw: unknown): CohortPracticalSummar
           ? [
               {
                 challengeId: challenge['challengeId'],
-                title: typeof challenge['title'] === 'string' ? challenge['title'] : null,
+                title:
+                  typeof challenge['title'] === 'string' && challenge['title'].trim() !== ''
+                    ? challenge['title'].trim()
+                    : null,
                 submitted: numberOf(challenge['submitted']),
                 late: numberOf(challenge['late']),
                 averageScore: numberOf(challenge['averageScore']),

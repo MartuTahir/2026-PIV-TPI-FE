@@ -30,7 +30,7 @@ const KEYS = 'dashboards.course.summary.practical';
 
 /** Minutes as "2 h 22 min", "1 h" or "45 min", rounded to the minute. */
 function formatMinutes(minutes: number): string {
-  const total = Math.round(minutes);
+  const total = Math.max(0, Math.round(minutes));
   const hours = Math.floor(total / 60);
   const rest = total % 60;
   if (hours === 0) {
@@ -130,17 +130,18 @@ export class CohortPracticalSummaryComponent {
   protected readonly challengeRows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const locale = this.i18n.locale();
+    const whole = new Intl.NumberFormat(locale);
     const oneDecimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
     const noData = this.i18n.t(`${KEYS}.challenges.noData`);
     const titles = this.titles();
     return (this.summary()?.challenges ?? []).map((challenge, index) => ({
       id: challenge.challengeId,
       title:
-        challenge.title ??
+        (challenge.title && challenge.title.trim() !== '' ? challenge.title.trim() : null) ??
         titles[challenge.challengeId] ??
         this.i18n.t(`${KEYS}.challenges.untitled`, { number: index + 1 }),
-      submitted: challenge.submitted ?? noData,
-      late: challenge.late ?? noData,
+      submitted: challenge.submitted === null ? noData : whole.format(challenge.submitted),
+      late: challenge.late === null ? noData : whole.format(challenge.late),
       score: challenge.averageScore === null ? noData : oneDecimal.format(challenge.averageScore),
     }));
   });

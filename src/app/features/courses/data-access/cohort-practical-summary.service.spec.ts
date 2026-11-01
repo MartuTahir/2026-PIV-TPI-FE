@@ -141,6 +141,15 @@ describe('CohortPracticalSummaryService', () => {
     expect(summary.value()?.timeToSubmitMinutes).toEqual({ average: null, median: null });
   });
 
+  it('summaryResource_emptyChallengeTitle_normalizesToNull', async () => {
+    const summary = await answered({
+      ...WIRE_SUMMARY,
+      challenges: [{ challenge_id: 'ch-empty', title: '   ', submitted: 5 }],
+    });
+
+    expect(summary.value()?.challenges[0].title).toBeNull();
+  });
+
   it('summaryResource_challengeWithoutId_isDropped', async () => {
     const summary = await answered({
       ...WIRE_SUMMARY,

@@ -157,7 +157,11 @@ export function summarizeGradebook(
       ),
     },
     finalScore: finalScoreOf(
-      rows.flatMap(row => (row && row.finalScore !== null ? [row.finalScore] : [])),
+      rows.flatMap(row =>
+        typeof row?.finalScore === 'number' && Number.isFinite(row.finalScore)
+          ? [row.finalScore]
+          : [],
+      ),
     ),
     challenges,
   };

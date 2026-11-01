@@ -96,9 +96,11 @@
             {{ 'dashboards.course.summary.grades.largeCohort' | t: { limit: limit } }}
           </generic-callout>
         }
-        @if (summary()?.source === 'local') {
+        @if (summary()?.source === 'local' || generatedAt()) {
           <p class="note">
-            {{ 'dashboards.course.summary.grades.sourceLocal' | t }}
+            @if (summary()?.source === 'local') {
+              {{ 'dashboards.course.summary.grades.sourceLocal' | t }}
+            }
             @if (generatedAt(); as updated) {
               {{ 'dashboards.course.summary.grades.updatedAt' | t: { date: updated } }}
             }
