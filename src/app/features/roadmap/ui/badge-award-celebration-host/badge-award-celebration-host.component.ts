@@ -61,9 +61,14 @@ import { ThemeService as RoadmapThemeService } from '../../data-access/theme/the
 import { insignia3dImageOf } from '../badge-icons/insignia-3d';
 import { BadgeCelebrationComponent } from '../badge-celebration/badge-celebration.component';
 
-/** How often, and how many times, a finished challenge is checked for a new badge. */
+/**
+ * How often, and how many times, a finished challenge is checked for a new badge: about a minute
+ * and a half, because the result reaches the roadmap through Kafka and can take a while.
+ */
 const WATCH_INTERVAL_MS = 3000;
-const WATCH_ATTEMPTS = 10;
+const WATCH_ATTEMPTS = 30;
+/** Between two looks for new badges when the student moves around the app, in ms. */
+const CHECK_EVERY_MS = 20_000;
 
 /** Every node of the course by its id, with the unit it belongs to. */
 function nodeRefsOf(sections: readonly Section[]): Map<string, BadgeNodeRef> {
@@ -128,6 +133,7 @@ export class BadgeAwardCelebrationHostComponent {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private challengeWatch: Subscription | undefined;
+  private lastCheck = 0;
   /** When this session began: a badge awarded after it is new, with or without browser history. */
   private readonly sessionStart = Date.now();
   /** Badges already celebrated in this session, for a browser that cannot remember them. */
@@ -190,6 +196,7 @@ export class BadgeAwardCelebrationHostComponent {
         const next = viewOf(event.urlAfterRedirects);
         if (next) this.view.set(next);
         if (next === 'world') this.worldUrl = event.urlAfterRedirects;
+        if (next) this.checkOnNavigation();
       });
     // A finished challenge reaches the roadmap through Kafka, so its badges are not in the
     // submit response: look for them for a few seconds in the course the student is playing.
@@ -241,21 +248,53 @@ export class BadgeAwardCelebrationHostComponent {
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(result => {
-        // New is what was awarded after the session began and was not celebrated yet. It needs no
-        // earlier reading to compare with, so a badge Kafka already granted by the first answer is
-        // announced too, in a browser with no history.
-        const seen = new Set([
-          ...(readSeen(this.storage(), seenKey(courseId, studentId)) ?? []),
-          ...this.announced,
-        ]);
-        const fresh = earnedSince(result.earned, seen, this.sessionStart - CLOCK_SKEW_MS);
-        if (!fresh.length) return;
-        this.challengeWatch?.unsubscribe();
-        this.announcer.announce(
-          courseId,
-          fresh.map(badge => badge.badgeId),
-        );
+        if (this.announceFresh(courseId, studentId, result.earned))
+          this.challengeWatch?.unsubscribe();
       });
+  }
+
+  /**
+   * Announces the badges earned in this session that were not celebrated yet. New is what was
+   * awarded after the session began, so it needs no earlier reading to compare with: a badge Kafka
+   * already granted by the first answer is announced too, in a browser with no history.
+   * @returns whether there was something to announce
+   */
+  private announceFresh(
+    courseId: string,
+    studentId: string,
+    earned: readonly StudentBadge[],
+  ): boolean {
+    const seen = new Set([
+      ...(readSeen(this.storage(), seenKey(courseId, studentId)) ?? []),
+      ...this.announced,
+    ]);
+    const fresh = earnedSince(earned, seen, this.sessionStart - CLOCK_SKEW_MS);
+    if (!fresh.length) return false;
+    this.announcer.announce(
+      courseId,
+      fresh.map(badge => badge.badgeId),
+    );
+    return true;
+  }
+
+  /**
+   * A badge can arrive after the watch of a finished challenge gave up, so moving around the app
+   * looks once more, at most every few seconds and never while that watch is still running.
+   */
+  private checkOnNavigation(): void {
+    const courseId = this.announcer.activeCourseId();
+    const studentId = this.auth.currentUser()?.id;
+    if (!courseId || !studentId || (this.challengeWatch && !this.challengeWatch.closed)) return;
+    const now = Date.now();
+    if (now - this.lastCheck < CHECK_EVERY_MS) return;
+    this.lastCheck = now;
+    this.badgesData
+      .getStudentBadges(courseId, studentId)
+      .pipe(
+        catchError(() => EMPTY),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe(result => this.announceFresh(courseId, studentId, result.earned));
   }
 
   private storage(): Storage | undefined {

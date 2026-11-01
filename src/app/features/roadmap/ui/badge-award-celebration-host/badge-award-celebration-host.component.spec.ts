@@ -87,6 +87,20 @@ describe('BadgeAwardCelebrationHostComponent', () => {
     expect(announce).toHaveBeenCalledWith('course-1', ['first']);
   });
 
+  it('still finds a badge that reaches the roadmap a while after the challenge', () => {
+    // The result goes through Kafka and the grading can take a while: the watch lasts long enough.
+    const announce = vi.spyOn(announcer, 'announce');
+    announcer.setActiveCourse('course-1');
+    TestBed.inject(SyncChannelService).broadcast({ type: 'roadmap_updated' });
+    vi.advanceTimersByTime(45_000);
+    expect(announce).not.toHaveBeenCalled();
+
+    earnedOf['course-1'] = [badge('late', new Date().toISOString())];
+    vi.advanceTimersByTime(30_000);
+
+    expect(announce).toHaveBeenCalledWith('course-1', ['late']);
+  });
+
   it('does not announce the badges the student had long before', () => {
     const announce = vi.spyOn(announcer, 'announce');
     earnedOf['course-1'] = [badge('old', '2026-01-01T10:00:00Z')];
