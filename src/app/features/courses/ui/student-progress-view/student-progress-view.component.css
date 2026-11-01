@@ -9,6 +9,17 @@
   color: var(--tpi-text-secondary);
 }
 
+.level-max {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.level-max-number {
+  font-weight: 600;
+}
+
 /* The game card: level and map (plus the economy for staff) as columns split by a hairline. */
 .game {
   --columns: 2;

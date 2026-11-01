@@ -703,6 +703,9 @@ describe('StudentProgressViewComponent', () => {
     const level = gamePart(0);
     expect(level.querySelector('generic-xp-bar')).toBeNull();
     expect(level.querySelector('generic-badge')?.textContent).toContain('Nivel máximo');
+    expect(level.querySelector('.level-max-number')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Nivel 10',
+    );
     expect(facts(level)[0]).toEqual(['XP total', '500']);
     expect(text()).not.toContain('Faltan');
   });

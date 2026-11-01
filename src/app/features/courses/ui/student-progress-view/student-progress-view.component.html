@@ -48,9 +48,15 @@
                 </div>
               }
               @if (level.maxLevel) {
-                <generic-badge tone="gold" size="sm">
-                  {{ 'dashboard.studentProgress.level.max' | t }}
-                </generic-badge>
+                <!-- At the maximum level there is no XP bar, so the level number is shown here. -->
+                <div class="level-max">
+                  <span class="level-max-number">
+                    {{ 'dashboard.studentProgress.level.label' | t }} {{ level.level }}
+                  </span>
+                  <generic-badge tone="gold" size="sm">
+                    {{ 'dashboard.studentProgress.level.max' | t }}
+                  </generic-badge>
+                </div>
               } @else if (level.xpToNextLevel !== null) {
                 <p class="hint">
                   {{ 'dashboard.studentProgress.level.next' | t: { xp: level.xpToNextLevel } }}
