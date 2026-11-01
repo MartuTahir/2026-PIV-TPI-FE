@@ -1014,6 +1014,73 @@ describe('HelpHintComponent', () => {
     expect(['1.5rem', '24px']).toContain(getComputedStyle(glyph()).minHeight);
   });
 
+  describe('alignment of the pop', () => {
+    function popover(): GenericPopover {
+      return fixture.debugElement.query(By.directive(GenericPopover))
+        .componentInstance as GenericPopover;
+    }
+
+    function placeButtonAt(top: number): void {
+      vi.spyOn(trigger()!, 'getBoundingClientRect').mockReturnValue({
+        top,
+        bottom: top + 24,
+        left: 100,
+        right: 124,
+        width: 24,
+        height: 24,
+        x: 100,
+        y: top,
+        toJSON: () => ({}),
+      });
+    }
+
+    it('grows downwards from a button in the upper part of the window', () => {
+      create();
+      placeButtonAt(window.innerHeight * 0.2);
+
+      trigger()!.dispatchEvent(new Event('focusin', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(popover().alignment()).toBe('start');
+    });
+
+    it('grows upwards from a button in the lower part, so it does not flip above it', () => {
+      create();
+      placeButtonAt(window.innerHeight * 0.9);
+
+      trigger()!.dispatchEvent(new Event('focusin', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(popover().alignment()).toBe('end');
+    });
+
+    it('measures again each time, because the button moves when the page scrolls', () => {
+      create();
+      placeButtonAt(window.innerHeight * 0.2);
+      trigger()!.dispatchEvent(new Event('focusin', { bubbles: true }));
+      fixture.detectChanges();
+      expect(popover().alignment()).toBe('start');
+
+      placeButtonAt(window.innerHeight * 0.8);
+      // pointerenter does not bubble: in a browser it reaches the host when the pointer enters it.
+      (fixture.nativeElement as HTMLElement).dispatchEvent(new Event('pointerenter'));
+      fixture.detectChanges();
+
+      expect(popover().alignment()).toBe('end');
+    });
+
+    it('respects an alignment asked for by the screen', () => {
+      create();
+      fixture.componentRef.setInput('alignment', 'center');
+      placeButtonAt(window.innerHeight * 0.9);
+
+      trigger()!.dispatchEvent(new Event('focusin', { bubbles: true }));
+      fixture.detectChanges();
+
+      expect(popover().alignment()).toBe('center');
+    });
+  });
+
   describe('by role', () => {
     function staffHint(): HTMLElement | null {
       return (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('app-staff-hint');

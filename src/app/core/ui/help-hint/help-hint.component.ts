@@ -73,6 +73,13 @@ const POP_WIDTH = 288;
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The pop is opened by a click or a key press, and a mouse over, a touch or the focus always come
+  // first: that is when the position of the button is read.
+  host: {
+    '(pointerenter)': 'refreshAlignment()',
+    '(pointerdown)': 'refreshAlignment()',
+    '(focusin)': 'refreshAlignment()',
+  },
   templateUrl: './help-hint.component.html',
   styleUrl: './help-hint.component.css',
 })
@@ -127,15 +134,16 @@ export class HelpHintComponent {
   /** Alignment along the side: 'auto' (default) picks 'end' when in the bottom half of the viewport so side placement fits without falling back to top. */
   readonly alignment = input<'start' | 'center' | 'end' | 'auto'>('auto');
 
+  /**
+   * Where the button sits when the person is about to open the help: 'end' in the lower part of the
+   * window, 'start' in the upper part. It is measured at that moment (see `refreshAlignment`)
+   * because the position of a button is not a signal: it changes with the scroll and the layout.
+   */
+  private readonly autoAlignment = signal<'start' | 'end'>('start');
+
   protected readonly effectiveAlignment = computed<'start' | 'center' | 'end'>(() => {
     const align = this.alignment();
-    if (align !== 'auto') return align;
-    this.open();
-    const button = this.buttonRect();
-    if (!button) return 'start';
-    const view = this.document.defaultView;
-    if (!view) return 'start';
-    return button.top > view.innerHeight * 0.55 ? 'end' : 'start';
+    return align === 'auto' ? this.autoAlignment() : align;
   });
 
   protected readonly open = signal(false);
@@ -302,6 +310,15 @@ export class HelpHintComponent {
     });
 
     inject(DestroyRef).onDestroy(() => this.takeMascotDown());
+  }
+
+  /** Reads where the button is now and keeps the side the pop should grow towards. */
+  protected refreshAlignment(): void {
+    if (this.alignment() !== 'auto') return;
+    const button = this.buttonRect();
+    const view = this.document.defaultView;
+    if (!button || !view) return;
+    this.autoAlignment.set(button.top > view.innerHeight * 0.55 ? 'end' : 'start');
   }
 
   /** Forward; on the last step it closes (the Enter key; the right arrow is disabled there). */
