@@ -42,6 +42,8 @@
         <app-chest-editor
           [courseId]="courseId()"
           [initialChest]="chest"
+          [catalog]="catalogOffers()"
+          [createOfferLink]="createOfferLink()"
           [serverErrors]="serverErrors()"
           (cancelled)="goBack()"
         />

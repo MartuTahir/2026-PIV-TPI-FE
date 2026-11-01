@@ -1,7 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -13,6 +16,7 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
+  AccentService,
   type GenericAchievementBadge,
   type InsigniaKind,
   GenericBadgeShowcase,
@@ -25,24 +29,19 @@ import {
   GenericTableCell,
   type GenericTableColumn,
   type GenericTableRow,
-  GenericViewToggle,
   type ViewMode,
   GenericSpinner,
   GenericSubtitle,
   ThemeService as UiThemeService,
 } from '@2026-p4-fe/ui';
 
-import { AccentService } from '../../../../core/accent/accent.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { VisionService } from '../../../../core/a11y/vision.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
-import {
-  persistViewMode,
-  readPersistedViewMode,
-} from '../../../../core/utils/persisted-view-mode.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
+import { BadgeSpotlight } from '../../data-access/badges/badge-spotlight';
 import {
   newlyEarned,
   readSeen,
@@ -54,14 +53,17 @@ import {
   type BadgeNodeRef,
   badgeDescription,
   badgeName,
+  nodeOfBadge,
 } from '../../data-access/badges/badge-text';
 import type { StudentBadge } from '../../data-access/badges/badges.models';
 import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { insignia3dImageOf } from '../badge-icons/insignia-3d';
 import { insigniaArtOf, insigniaColorOf } from '../badge-icons/insignia-art';
+import { BadgeCelebrationComponent } from '../badge-celebration/badge-celebration.component';
+import { flyBadges, type BadgeFlightHandle } from './badge-fly';
 
-/** Where the student's choice of cards or list is remembered. */
-const VIEW_KEY = 'tpi.view.roadmap.mybadges';
+/** Wait for the scroll to a card before its badge flies in, in ms. */
+const SCROLL_SETTLE_MS = 450;
 
 /**
  * «Mis insignias» of a course for the student: the earned ones, saying why each was earned and
@@ -79,13 +81,14 @@ const VIEW_KEY = 'tpi.view.roadmap.mybadges';
     GenericModal,
     GenericTable,
     GenericTableCell,
-    GenericViewToggle,
     GenericSpinner,
     GenericSubtitle,
+    BadgeCelebrationComponent,
     OverlayFocusDirective,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(window:resize)': 'placePills()' },
   templateUrl: './student-badges.component.html',
   styleUrl: './student-badges.component.css',
 })
@@ -115,7 +118,7 @@ export class StudentBadgesComponent {
 
   /** The badge with its node, when the roadmap of the course has it. */
   private withNode(badge: StudentBadge): StudentBadge & { node?: BadgeNodeRef } {
-    return { ...badge, node: badge.nodeId ? this.nodes().get(badge.nodeId) : undefined };
+    return { ...badge, node: nodeOfBadge(badge, this.nodes()) };
   }
 
   /** The signed-in student's badges of the course (never another student's). */
@@ -138,17 +141,14 @@ export class StudentBadgesComponent {
         this.withNode(b),
         true,
         insignia3dImageOf(b.code, themeKey, b.iconTier),
+        false,
       ),
     );
   });
 
   // ── cards or list, as in the teacher's catalog
-  protected readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
-
-  protected onViewChange(mode: ViewMode): void {
-    this.view.set(mode);
-    persistViewMode(VIEW_KEY, mode);
-  }
+  /** Cards or list, chosen in the header of the page. */
+  readonly view = input<ViewMode>('cards');
 
   /** Columns of the list of earned badges; a pending one has no date yet. */
   protected readonly earnedColumns = computed<GenericTableColumn[]>(() => {
@@ -240,6 +240,7 @@ export class StudentBadgesComponent {
   }
 
   protected showDetail(id: string): void {
+    this.clearPill(id);
     this.detailId.set(id);
     this.detailOpen.set(true);
   }
@@ -251,8 +252,6 @@ export class StudentBadgesComponent {
   /** The badges earned since the student last looked, shown in the celebration. */
   protected readonly celebrated = signal<StudentBadge[]>([]);
   protected readonly celebrationOpen = signal(false);
-  /** Pieces of confetti; drawn only with CSS and hidden for who asked for less motion. */
-  protected readonly confetti = Array.from({ length: 18 }, (_, i) => i);
 
   protected readonly celebratedItems = computed(() => {
     this.i18n.lang();
@@ -264,16 +263,9 @@ export class StudentBadgesComponent {
         this.withNode(b),
         true,
         insignia3dImageOf(b.code, themeKey, b.iconTier),
+        false,
       ),
     );
-  });
-
-  protected readonly celebrationTitle = computed(() => {
-    this.i18n.lang();
-    const n = this.celebrated().length;
-    return n === 1
-      ? this.i18n.t('badges.celebration.titleOne')
-      : this.i18n.t('badges.celebration.titleMany', { n });
   });
 
   constructor() {
@@ -282,6 +274,94 @@ export class StudentBadgesComponent {
       const earned = this.badges.hasValue() ? this.badges.value().earned : undefined;
       if (earned) untracked(() => this.celebrateNew(earned));
     });
+    // The badges of a celebration the student asked to see: point them out once they are drawn.
+    effect(() => {
+      const request = this.spotlight.request();
+      if (request?.courseId !== this.courseCohortId() || !this.badges.hasValue()) return;
+      untracked(() => {
+        this.spotlight.clear();
+        afterNextRender(() => this.pointOut(request.badgeIds), { injector: this.injector });
+      });
+    });
+    this.destroyRef.onDestroy(() => {
+      this.flight?.cancel();
+      if (this.settleTimer) clearTimeout(this.settleTimer);
+    });
+  }
+
+  // ── pointing out the badges just earned: scroll to them, fly them in, mark them «new»
+  private readonly spotlight = inject(BadgeSpotlight);
+  private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
+  private flight: BadgeFlightHandle | undefined;
+  private settleTimer: ReturnType<typeof setTimeout> | undefined;
+  private spotlighted: readonly string[] = [];
+
+  /** «New» marks over the cards of the badges just earned, placed against the earned section. */
+  protected readonly newPills = signal<{ id: string; top: number; right: number }[]>([]);
+
+  /** Cards of the earned badges, by badge id, as the showcase drew them. */
+  private cardsOf(ids: readonly string[]): { id: string; card: HTMLElement }[] {
+    const section = this.earnedSection()?.nativeElement;
+    if (!section || this.view() !== 'cards' || !this.badges.hasValue()) return [];
+    const cards = section.querySelectorAll<HTMLElement>('.tpi-badge-tile');
+    const earned = this.badges.value().earned;
+    return ids.flatMap(id => {
+      const card = cards[earned.findIndex(badge => badge.badgeId === id)];
+      return card ? [{ id, card }] : [];
+    });
+  }
+
+  private reducedMotion(): boolean {
+    return (
+      this.document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    );
+  }
+
+  /**
+   * Shows where the badges just earned are: scrolls to the first one, makes each card say «new»
+   * and, unless the student prefers reduced motion, flies each badge in from the middle of the
+   * screen. In the list view, or without cards, it only scrolls to the earned section.
+   */
+  private pointOut(ids: readonly string[]): void {
+    this.flight?.cancel();
+    this.spotlighted = ids;
+    const targets = this.cardsOf(ids);
+    const behavior = this.reducedMotion() ? 'auto' : 'smooth';
+    if (targets.length === 0) {
+      this.earnedSection()?.nativeElement.scrollIntoView({ block: 'start', behavior });
+      return;
+    }
+    targets[0].card.scrollIntoView({ block: 'center', behavior });
+    this.placePills();
+    if (this.reducedMotion()) return;
+    if (this.settleTimer) clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(() => {
+      const earned = this.earned();
+      const flights = this.cardsOf(ids).flatMap(({ id, card }) => {
+        const item = earned.find(badge => badge.id === id);
+        const target = card.querySelector<HTMLElement>('.art');
+        return item?.imageUrl && target ? [{ imageUrl: item.imageUrl, target }] : [];
+      });
+      this.flight = flyBadges(this.document, flights);
+    }, SCROLL_SETTLE_MS);
+  }
+
+  /** Puts a «new» mark on the corner of each card of the badges just earned. */
+  protected placePills(): void {
+    const section = this.earnedSection()?.nativeElement.getBoundingClientRect();
+    if (!section) return;
+    this.newPills.set(
+      this.cardsOf(this.spotlighted).map(({ id, card }) => {
+        const rect = card.getBoundingClientRect();
+        return { id, top: rect.top - section.top, right: section.right - rect.right };
+      }),
+    );
+  }
+
+  protected clearPill(id: string): void {
+    this.spotlighted = this.spotlighted.filter(item => item !== id);
+    this.newPills.update(pills => pills.filter(pill => pill.id !== id));
   }
 
   /**
@@ -310,13 +390,11 @@ export class StudentBadgesComponent {
 
   /** Closes the celebration and takes the student to their earned badges. */
   protected viewEarned(): void {
+    const ids = this.celebrated().map(badge => badge.badgeId);
     this.celebrationOpen.set(false);
     const section = this.earnedSection()?.nativeElement;
     if (!section) return;
-    const reduced = this.document.defaultView?.matchMedia?.(
-      '(prefers-reduced-motion: reduce)',
-    ).matches;
-    section.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+    this.pointOut(ids);
     section.focus({ preventScroll: true });
   }
 

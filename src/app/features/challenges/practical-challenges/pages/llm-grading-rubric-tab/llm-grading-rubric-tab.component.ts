@@ -226,11 +226,6 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
                       [required]="true"
                       (valueChange)="changeDescription(index, $event)"
                     />
-                    <div class="criterion-footer">
-                      <span class="criterion-id">
-                        {{ 'llmGradingRubric.criteria.id' | t: { id: criterionIdAt(index) } }}
-                      </span>
-                    </div>
                   </article>
                 }
               </fieldset>
@@ -270,9 +265,6 @@ import { PlanTotalComponent } from '../../ui/plan-total/plan-total.component';
                       (valueChange)="changeSectionContent(index, $event)"
                     />
                     <div class="section-footer">
-                      <span class="criterion-id">
-                        {{ 'llmGradingRubric.sections.id' | t: { id: sectionIdAt(index) } }}
-                      </span>
                       <generic-button
                         variant="quiet"
                         size="sm"

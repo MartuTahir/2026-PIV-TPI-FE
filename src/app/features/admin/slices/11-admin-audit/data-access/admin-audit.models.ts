@@ -1,6 +1,9 @@
 /** Page size requested to `GET /backoffice/audit` (the backend accepts 1 to 100): 10 rows, the default of every Backoffice table. */
 export const AUDIT_PAGE_SIZE = 10;
 
+/** Rows per page the ADMIN can pick on both audit tabs; every value is within the backend range (1 to 100). */
+export const AUDIT_PAGE_SIZE_OPTIONS: number[] = [10, 25, 50];
+
 /** Page size of the export requests: the largest one the backend accepts. */
 export const AUDIT_EXPORT_PAGE_SIZE = 100;
 
@@ -81,7 +84,10 @@ export interface AuditPageWire {
  * (`yyyy-MM-ddTHH:mm`, local time); an empty string means "no filter".
  */
 export interface AuditFilters {
+  /** Exact parameter key (`PAR-13`); the search box sends {@link AuditFilters.q} instead. */
   resource: string;
+  /** Free text the backend matches in part against the key, the name and the author. */
+  q?: string;
   actorId: string;
   eventType: string;
   /** UI entity / topic grouping; optional for backward compatibility with dashboard widgets. */
@@ -104,7 +110,17 @@ export const EMPTY_AUDIT_FILTERS: AuditFilters = {
 export interface AuditQuery {
   filters: AuditFilters;
   offset: number;
+  /** Rows per page; {@link AUDIT_PAGE_SIZE} when missing. */
+  pageSize?: number;
+  /** Order asked to the backend (`entity_key,asc`); newest first when missing. */
+  sort?: string;
 }
+
+/** Columns of the parameter history the backend can order by, by the name of its wire field. */
+export const AUDIT_SORT_FIELDS: Readonly<Record<string, string>> = {
+  occurredAt: 'occurred_at',
+  resourceKey: 'entity_key',
+};
 
 /**
  * File format of an audit export. JSON and CSV are saved in the browser from the records on

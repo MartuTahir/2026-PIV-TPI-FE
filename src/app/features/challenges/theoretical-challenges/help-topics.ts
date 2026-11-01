@@ -42,6 +42,7 @@ export const THEORY_HELP_TOPICS: Readonly<
     | 'draftVersion'
     | 'draftImport'
     | 'correctionQueue'
+    | 'integrityQueue'
     | 'quizComposer'
     | 'quizBankPicker'
     | 'quizNavigationMode'
@@ -54,6 +55,11 @@ export const THEORY_HELP_TOPICS: Readonly<
     id: 'correctionQueue',
     titleKey: 'manualCorrection.help.title',
     stepKeys: ['manualCorrection.help.step1', 'manualCorrection.help.step2'],
+  },
+  integrityQueue: {
+    id: 'integrityQueue',
+    titleKey: 'integrity.help.title',
+    stepKeys: ['integrity.help.step1'],
   },
   categories: {
     id: 'categories',

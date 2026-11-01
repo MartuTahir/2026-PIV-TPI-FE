@@ -1125,7 +1125,7 @@ describe('CohortParticipantsPageComponent', () => {
       selected: true,
     });
 
-    expect(toastService.lastMessage).toContain('Agregado a Grupo Beta');
+    expect(toastService.lastMessage).toContain('Se agregó al grupo Grupo Beta.');
     expect(participantsService.reloaded).toBe(true);
   });
 

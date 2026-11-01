@@ -2,10 +2,11 @@ import '@angular/compiler';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../core/http/http-generic.service';
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
+import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import type { Role } from '../../../core/models/auth.model';
 import { TokenStoreService } from '../../../core/services/token-store.service';
@@ -47,11 +48,13 @@ class CoursesServiceStub {
 
 class HttpGenericServiceStub {
   readonly calls: string[] = [];
+  readonly options: (RequestOptions | undefined)[] = [];
   handler: (endpoint: string) => Observable<unknown> = (): Observable<unknown> =>
     of({ content: [] });
 
-  get<T>(endpoint: string): Observable<T> {
+  get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.calls.push(endpoint);
+    this.options.push(options);
     return this.handler(endpoint) as Observable<T>;
   }
 }
@@ -59,6 +62,11 @@ class HttpGenericServiceStub {
 class ChatServiceStub {
   reloadCalls = 0;
   unreadCalls = 0;
+  sentCalls = 0;
+  sentMessageRequests = (): Observable<{ content: never[]; totalElements: number }> => {
+    this.sentCalls += 1;
+    return of({ content: [], totalElements: 0 });
+  };
   markReadCalls: string[] = [];
   markReadHandler: (channelId: string) => Observable<unknown> = (): Observable<unknown> => of({});
   openRequests: OpenConversationRequest[] = [];
@@ -77,11 +85,16 @@ class ChatServiceStub {
   private readonly conversationError = signal<Error | undefined>(undefined);
   private readonly conversationLoading = signal(false);
   private readonly conversationHasValue = signal(true);
+  /** Like `httpResource`, `value()` throws while the resource is in error. */
   readonly conversations = {
-    value: this.conversationRows.asReadonly(),
+    value: (): readonly Conversation[] => {
+      const error = this.conversationError();
+      if (error) throw error;
+      return this.conversationRows();
+    },
+    hasValue: (): boolean => this.conversationHasValue() && this.conversationError() === undefined,
     error: this.conversationError.asReadonly(),
     isLoading: this.conversationLoading.asReadonly(),
-    hasValue: this.conversationHasValue.asReadonly(),
     reload: (): void => {
       this.reloadCalls += 1;
     },
@@ -345,6 +358,13 @@ describe('ChatPanelDataService', () => {
     expect(chatStub.unreadCalls).toBe(unreadBefore + 1);
   });
 
+  it('reads the rosters without the global toast, since a refused one only leaves names out', () => {
+    loadOneCourse();
+
+    expect(httpStub.options.length).toBeGreaterThan(0);
+    expect(httpStub.options.every(options => options?.context?.get(SKIP_ERROR_TOAST))).toBe(true);
+  });
+
   it('tolerates one roster failing and still ends ready', () => {
     httpStub.handler = (endpoint: string): Observable<unknown> =>
       endpoint.includes('role=STUDENT')
@@ -458,6 +478,14 @@ describe('ChatPanelDataService', () => {
     expect(chatStub.reloadCalls).toBe(reloadsBefore);
   });
 
+  it('reads the requests the caller sent with every refresh of the counts', () => {
+    const before = chatStub.sentCalls;
+
+    service.refreshUnread();
+
+    expect(chatStub.sentCalls).toBe(before + 1);
+  });
+
   it('stays loading until the last parallel request finishes, then turns ready', () => {
     httpStub.handler = (): Observable<unknown> => of({ content: [] });
     chatStub.channelHandler = (courseId: string): Observable<CourseChannel> =>
@@ -548,6 +576,22 @@ describe('ChatPanelDataService', () => {
 
     expect(service.conversations()).toEqual([]);
     expect(service.conversationsFailed()).toBe(true);
+  });
+
+  it('lists no conversations instead of throwing while the conversations resource failed', () => {
+    chatStub.setConversations([direct('conv-1', 'c-1', ['me', 'ana'])]);
+    chatStub.setConversationsError(new Error('conversations down'));
+
+    expect(service.conversations()).toEqual([]);
+    expect(service.conversationsFailed()).toBe(true);
+  });
+
+  it('asks for the cohorts of the panel quietly, since it shows its own error state', () => {
+    const quiet = vi.spyOn(coursesStub, 'getMyCohorts');
+
+    service.load();
+
+    expect(quiet).toHaveBeenCalledWith('ACTIVE', undefined, { quiet: true });
   });
 
   it('keeps conversationsFailed false after a successful conversations resource', () => {
@@ -694,6 +738,9 @@ describe('ChatPanelDataService', () => {
     expect(directory.roleOf('luis')).toBe('PROFESSOR');
     // Only staff is kept: a student of the directory is not offered to a professor here.
     expect(directory.roleOf('ana')).toBeNull();
+    // A refused list only leaves the staff out: no global toast.
+    const staff = httpStub.calls.findIndex(url => url.startsWith('/notifications/chat/directory'));
+    expect(httpStub.options[staff]?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('never calls the admin users service during a student search', () => {

@@ -22,7 +22,6 @@ import {
   GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
-  GenericSwitch,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
@@ -50,6 +49,7 @@ import {
   UpdateCohortConfigurationRequest,
 } from '../../data-access/cohort-settings.models';
 import { toLocalIsoDate } from '../../data-access/cohort-archive.models';
+import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CohortModality } from '../../data-access/course-cohort.models';
 import { CohortColorPickerComponent } from '../cohort-color-picker/cohort-color-picker.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
@@ -61,7 +61,7 @@ import {
 
 /** Collapsible sections of the settings screen, in display order. */
 export type CohortSettingsSection =
-  'general' | 'appearance' | 'schedule' | 'enrollment' | 'links' | 'integrations' | 'ai' | 'danger';
+  'general' | 'appearance' | 'schedule' | 'enrollment' | 'links' | 'integrations' | 'danger';
 
 /** Icon shown next to the title of each section. */
 const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = {
@@ -71,7 +71,6 @@ const SECTION_ICONS: Readonly<Record<CohortSettingsSection, GenericIconName>> = 
   enrollment: 'users',
   links: 'chat',
   integrations: 'link',
-  ai: 'bot',
   danger: 'alert',
 };
 
@@ -80,6 +79,7 @@ const SECTION_ORDER = Object.keys(SECTION_ICONS) as CohortSettingsSection[];
 
 /** Section that holds each field the form can send, so a pending change marks it. */
 const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
+  courseBaseId: 'general',
   displayName: 'general',
   visibility: 'general',
   description: 'general',
@@ -99,16 +99,13 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
   maxStudents: 'enrollment',
   invitationLinkTtlHours: 'enrollment',
   registrationAlertDays: 'enrollment',
-  aiEnabled: 'ai',
-  authoringEnabled: 'ai',
 };
 
 /**
  * Presentational form to edit the configurable data of a Course Cohort, split in
  * collapsible sections of which only one stays open. It only emits the fields
  * that changed, so untouched settings are never overwritten. The page projects
- * the integrations panel (`[settingsIntegrations]`), the AI links
- * (`[settingsAi]`) and the destructive actions (`[settingsDanger]`).
+ * the integrations panel (`[settingsIntegrations]`) and destructive actions (`[settingsDanger]`).
  *
  * The container is not a `<form>`: the projected integrations panel has its own
  * form, and nesting them would submit this one too.
@@ -122,7 +119,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
     GenericInput,
     GenericRadioGroup,
     GenericSelect,
-    GenericSwitch,
     GenericTextarea,
     CohortColorPickerComponent,
     CohortGeneralLinksComponent,
@@ -143,7 +139,25 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
           (openChange)="toggleSection('general', $event)"
         >
           <div class="group">
-            <div class="two-columns">
+            <!-- Subject, name and audience side by side: the three things that identify the course. -->
+            <div class="three-columns">
+              <div>
+                <generic-select
+                  class="subject-select"
+                  [label]="'courses.settingsForm.subject' | t"
+                  [hint]="subjectHint()"
+                  [options]="subjectOptions()"
+                  [disabled]="locked() || courseBasesLoading() || subjectOptions().length < 2"
+                  [value]="selectsReady() ? courseBaseId() : ''"
+                  (valueChange)="courseBaseId.set($event)"
+                />
+                @if (courseBasesUnavailable() && !locked()) {
+                  <generic-button variant="link" size="sm" (click)="subjectsRetry.emit()">
+                    {{ 'courses.settingsForm.subjectRetry' | t }}
+                  </generic-button>
+                }
+              </div>
+
               <div>
                 <generic-input
                   [label]="'courses.settingsForm.displayName' | t"
@@ -159,7 +173,10 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
                       <span class="tpi-hint">
                         {{
                           'courses.settingsForm.displayNameHint'
-                            | t: { suffix: courseBaseName() ? ' (' + courseBaseName() + ')' : '' }
+                            | t
+                              : {
+                                  suffix: subjectName() ? ' (' + subjectName() + ')' : '',
+                                }
                         }}
                       </span>
                     </span>
@@ -232,7 +249,7 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         >
           <app-cohort-color-picker
             [disabled]="locked()"
-            [courseName]="displayName() || courseBaseName()"
+            [courseName]="displayName() || subjectName()"
             [(color)]="color"
           />
         </app-cohort-settings-section>
@@ -417,35 +434,6 @@ const FIELD_SECTIONS: Readonly<Record<string, CohortSettingsSection>> = {
         </app-cohort-settings-section>
 
         <app-cohort-settings-section
-          data-section="ai"
-          [state]="sectionState('ai')"
-          [icon]="icons.ai"
-          [title]="'courses.settings.sections.ai.title' | t"
-          [summary]="summaries().ai"
-          [open]="openSection() === 'ai'"
-          (openChange)="toggleSection('ai', $event)"
-        >
-          <div class="group ai-group">
-            <p class="hint">{{ 'courses.settings.aiDesc' | t }}</p>
-            <generic-switch
-              [label]="'courses.settings.aiSwitch' | t"
-              [disabled]="locked()"
-              [(checked)]="aiSwitch"
-            />
-            @if (aiSwitch() && aiCalibrationHint()) {
-              <p class="hint">{{ aiCalibrationHint() }}</p>
-            }
-            <generic-switch
-              [label]="'courses.settings.authoringSwitch' | t"
-              [hint]="authoringHint()"
-              [disabled]="locked() || aiSwitch() !== true"
-              [(checked)]="authoringSwitch"
-            />
-            <ng-content select="[settingsAi]" />
-          </div>
-        </app-cohort-settings-section>
-
-        <app-cohort-settings-section
           data-section="danger"
           tone="danger"
           [icon]="icons.danger"
@@ -519,26 +507,28 @@ export class CohortSettingsFormComponent {
   readonly initialStartDate = input.required<string>();
   readonly initialEndDate = input.required<string>();
   readonly courseBaseName = input('');
+  /** Subject the cohort belongs to, as saved. */
+  readonly initialCourseBaseId = input('');
+  /** Active subjects the cohort can move to. */
+  readonly courseBases = input<CourseBaseResponse[]>([]);
+  /** The subjects could not be read: only the current one is offered. */
+  readonly courseBasesUnavailable = input(false);
+  /** The subjects are still being read: the select waits for them. */
+  readonly courseBasesLoading = input(false);
   readonly readOnly = input(false);
   readonly submitting = input(false);
   /** External groups (Telegram, Discord) that are already linked. */
   readonly connectedGroups = input(0);
   /** Whether the cohort has a GitHub organization linked (canonical GET state). */
   readonly gitConnected = input(false);
-  /** Whether the cohort uses AI or has a pending AI request, as saved. */
-  readonly aiEnabled = input(true);
-  /** The saved preference is waiting for an active calibration. */
-  readonly aiRequested = input(false);
-  /** Whether the cohort keeps the practical-authoring preference, as saved. Missing means off. */
-  readonly authoringEnabled = input(false);
-  /** Reminder shown while AI is turned on and the calibration is not approved yet. */
-  readonly aiCalibrationHint = input('');
   /** Message of the last failed save, shown in the save bar. */
   readonly saveError = input('');
   /** Whether the last save succeeded, shown in the save bar until something changes. */
   readonly saveSuccess = input(false);
 
   readonly saved = output<UpdateCohortConfigurationRequest>();
+  /** Asks to read the subjects again after they failed. */
+  readonly subjectsRetry = output<void>();
   /**
    * Whether the form holds unsaved changes. Emitted from an effect, which runs once the
    * inputs are bound: a parent reading `hasChanges()` through a query could run first.
@@ -572,9 +562,41 @@ export class CohortSettingsFormComponent {
     }));
   });
 
+  /**
+   * Subjects offered, sorted by name. The current subject is always one of them, even when it
+   * was deactivated or the list could not be read, so the select never shows an empty value.
+   */
+  readonly subjectOptions = computed<GenericSelectOption[]>(() => {
+    const options = this.courseBases()
+      .map(base => ({ value: base.id, label: base.name }))
+      .sort((a, b) => a.label.localeCompare(b.label, 'es', { sensitivity: 'base' }));
+    const currentId = this.initialCourseBaseId();
+    if (currentId && !options.some(option => option.value === currentId)) {
+      options.unshift({ value: currentId, label: this.courseBaseName() });
+    }
+    return options;
+  });
+
   /** The only open section; all of them start closed so the screen opens on the summaries. */
   readonly openSection = signal<CohortSettingsSection | null>(null);
 
+  readonly courseBaseId = linkedSignal(() => this.initialCourseBaseId());
+  /** Name of the subject picked in the form, which the name hint and the summary show. */
+  readonly subjectName = computed(
+    () =>
+      this.subjectOptions().find(option => option.value === this.courseBaseId())?.label ??
+      this.courseBaseName(),
+  );
+  /** Tells what moving the course keeps, or why there is nothing else to pick. */
+  readonly subjectHint = computed(() => {
+    this.i18n.lang();
+    if (this.courseBasesLoading()) return this.i18n.t('courses.settingsForm.subjectLoading');
+    if (this.courseBasesUnavailable())
+      return this.i18n.t('courses.settingsForm.subjectUnavailable');
+    return this.courseBaseId() !== this.initialCourseBaseId()
+      ? this.i18n.t('courses.settingsForm.subjectChangeHint', { name: this.subjectName() })
+      : this.i18n.t('courses.settingsForm.subjectHint');
+  });
   readonly displayName = linkedSignal(() => this.settings().displayName);
   readonly shortDescription = linkedSignal(() => this.settings().shortDescription);
   readonly longDescription = linkedSignal(() => this.settings().longDescription);
@@ -598,22 +620,9 @@ export class CohortSettingsFormComponent {
   readonly invitationLinkTtlHours = linkedSignal(() =>
     String(this.settings().invitationLinkTtlHours ?? DEFAULT_INVITATION_LINK_TTL_HOURS),
   );
-  readonly aiSwitch = linkedSignal(() => this.aiEnabled());
-  readonly authoringSwitch = linkedSignal(() => this.authoringEnabled());
   readonly registrationAlertDays = linkedSignal(() =>
     String(this.settings().registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
   );
-
-  /**
-   * Explains that authoring needs the course AI. The saved preference stays as is when AI
-   * is off, so the hint tells the effective availability without resetting it.
-   */
-  readonly authoringHint = computed(() => {
-    this.i18n.lang();
-    return this.authoringSwitch() && !this.aiSwitch()
-      ? this.i18n.t('courses.settings.authoringNeedsAiHint')
-      : this.i18n.t('courses.settings.authoringHint');
-  });
 
   readonly submitHint = signal('');
 
@@ -839,12 +848,11 @@ export class CohortSettingsFormComponent {
       }
     }
     const changes: UpdateCohortConfigurationRequest = {};
+    if (this.courseBaseId() && this.courseBaseId() !== this.initialCourseBaseId()) {
+      changes.courseBaseId = this.courseBaseId();
+    }
     if (this.startDate() !== this.initialStartDate()) changes.startDate = this.startDate();
     if (this.endDate() !== this.initialEndDate()) changes.endDate = this.endDate();
-    if (this.aiSwitch() !== this.aiEnabled()) changes.aiEnabled = this.aiSwitch();
-    if (this.authoringSwitch() !== this.authoringEnabled()) {
-      changes.authoringEnabled = this.authoringSwitch();
-    }
     if (Object.keys(settings).length > 0) changes.settings = settings;
     return changes;
   });
@@ -903,29 +911,15 @@ export class CohortSettingsFormComponent {
       enrollment: withPending('enrollment', this.enrollmentSummary()),
       links: withPending('links', this.linksSummary()),
       integrations: withPending('integrations', this.integrationsSummary()),
-      ai: withPending('ai', [
-        this.i18n.t(
-          this.aiSwitch()
-            ? this.aiRequested()
-              ? 'courses.settings.sections.ai.pending'
-              : 'courses.settings.sections.ai.on'
-            : 'courses.settings.sections.ai.off',
-        ),
-        this.i18n.t(
-          this.authoringSwitch()
-            ? this.aiSwitch()
-              ? 'courses.settings.sections.ai.authoringOn'
-              : 'courses.settings.sections.ai.authoringNeedsAi'
-            : 'courses.settings.sections.ai.authoringOff',
-        ),
-      ]),
     };
   });
 
   private generalSummary(): string[] {
     const tags = this.parsedTags().length;
     return [
-      this.displayName().trim() || this.courseBaseName(),
+      // With a name of its own the subject goes beside it, so a pending move shows here too.
+      this.displayName().trim(),
+      this.subjectName(),
       this.i18n.t('courses.settings.sections.general.visibleFor', {
         audience: this.i18n.t(`courses.settings.sections.general.audience.${this.visibility()}`),
       }),
@@ -1037,6 +1031,7 @@ export class CohortSettingsFormComponent {
 
   discard(): void {
     const saved = this.settings();
+    this.courseBaseId.set(this.initialCourseBaseId());
     this.displayName.set(saved.displayName);
     this.shortDescription.set(saved.shortDescription);
     this.longDescription.set(saved.longDescription);
@@ -1059,8 +1054,6 @@ export class CohortSettingsFormComponent {
     this.registrationAlertDays.set(
       String(saved.registrationAlertDays ?? DEFAULT_REGISTRATION_ALERT_DAYS),
     );
-    this.aiSwitch.set(this.aiEnabled());
-    this.authoringSwitch.set(this.authoringEnabled());
     this.submitHint.set('');
   }
 

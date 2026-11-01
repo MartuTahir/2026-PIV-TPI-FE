@@ -4,6 +4,7 @@ import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,6 +24,7 @@ import {
   PostDetail,
   PostResponse,
 } from '../../data-access/community.models';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { PostEditorComponent, SubmitPostEvent } from '../../ui/post-editor/post-editor.component';
@@ -39,6 +41,7 @@ describe('PostEditorPageComponent', () => {
   let cohortChallengesMock: { list: ReturnType<typeof vi.fn> };
   let permissionsMock: { can: ReturnType<typeof vi.fn> };
   let store: InstanceType<typeof CommunityStore>;
+  const cohortLoader = { retry: vi.fn() };
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
   let toastMock: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   const agentAvailable = signal(true);
@@ -290,10 +293,12 @@ describe('PostEditorPageComponent', () => {
         },
         CommunityStore,
         { provide: CommunityService, useValue: communityServiceMock },
+        { provide: CommunityCohortLoader, useValue: cohortLoader },
         { provide: MyAttemptsService, useValue: myAttemptsServiceMock },
         { provide: CohortChallengesService, useValue: cohortChallengesMock },
         { provide: PermissionsService, useValue: permissionsMock },
         { provide: Router, useValue: routerMock },
+        { provide: BreadcrumbService, useValue: { bindPageCrumbs: vi.fn() } },
         { provide: ActivatedRoute, useValue: activatedRouteMock },
         { provide: ToastService, useValue: toastMock },
       ],
@@ -317,6 +322,31 @@ describe('PostEditorPageComponent', () => {
     fixture = TestBed.createComponent(PostEditorPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('titles the editor with an h2: the course header owns the only h1', () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelectorAll('h1, [aria-level="1"]')).toHaveLength(0);
+    expect(root.querySelector('app-post-editor [aria-level="2"]')?.textContent?.trim()).toBe(
+      'Hacer una pregunta',
+    );
+  });
+
+  it('adds only Comunidad in front of the trail and leaves the course to the layout', () => {
+    const [crumbs, placement] = vi.mocked(TestBed.inject(BreadcrumbService).bindPageCrumbs).mock
+      .calls[0];
+
+    // The course layout already puts the course in front of the trail.
+    expect(placement).toBe('before');
+    expect(crumbs()).toEqual([{ label: 'Comunidad', path: '/courses/cohort-100/community' }]);
+  });
+
+  it('adds no crumb when the feed hosts the editor in its drawer', () => {
+    fixture.componentRef.setInput('embedded', true);
+    const [crumbs] = vi.mocked(TestBed.inject(BreadcrumbService).bindPageCrumbs).mock.calls[0];
+
+    expect(crumbs()).toEqual([]);
   });
 
   it('asks for the agent of its cohort and tells the editor when it is turned off', () => {
@@ -594,7 +624,7 @@ describe('PostEditorPageComponent', () => {
       expect(routerMock.navigate).not.toHaveBeenCalled();
     });
 
-    it('tells the host when the post is published, then opens the feed as on the page', () => {
+    it('does not navigate after publishing from the feed drawer', () => {
       const published = vi.fn();
       component.published.subscribe(published);
 
@@ -608,10 +638,21 @@ describe('PostEditorPageComponent', () => {
       });
 
       expect(published).toHaveBeenCalledTimes(1);
-      expect(routerMock.navigate).toHaveBeenCalledWith(['/courses', 'cohort-100', 'community'], {
-        queryParams: { foro: 'f-1' },
-      });
+      expect(routerMock.navigate).not.toHaveBeenCalled();
     });
+  });
+
+  it('retries through the cohort loader with the selected forum, unless it is already loading', () => {
+    store.setLoading(true);
+    component.retry();
+    expect(cohortLoader.retry).not.toHaveBeenCalled();
+
+    store.setLoading(false);
+    component.retry();
+    expect(cohortLoader.retry).toHaveBeenCalledWith(
+      'cohort-100',
+      component.selectedForumId() || null,
+    );
   });
 
   it('shows a back link to the community above the editor', () => {

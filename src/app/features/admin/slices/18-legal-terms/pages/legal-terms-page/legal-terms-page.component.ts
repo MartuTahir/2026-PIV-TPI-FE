@@ -41,6 +41,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { FillDrawerHeightDirective } from '../../../../../../core/ui/fill-drawer-height/fill-drawer-height.directive';
 import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { valueOr } from '../../../../../../core/http';
 import {
   I18nParams,
   I18nPort,
@@ -294,7 +295,7 @@ export class LegalTermsPageComponent {
   protected readonly supportedLangs = SUPPORTED_LANGS;
 
   protected readonly versionsResource = this.adminTerms.versionsResource();
-  protected readonly versions = computed(() => this.versionsResource.value() ?? []);
+  protected readonly versions = computed(() => valueOr(this.versionsResource, undefined) ?? []);
   protected readonly scheduledVersion = computed(
     () => this.versions().find(version => version.status === 'SCHEDULED') ?? null,
   );
@@ -366,8 +367,13 @@ export class LegalTermsPageComponent {
   );
 
   protected readonly settingsResource = this.adminTerms.settingsResource();
+  /**
+   * The legal settings; none while their read failed (value() throws then): the defaults below
+   * apply and the backend still enforces the real ones.
+   */
+  private readonly settings = computed(() => valueOr(this.settingsResource, undefined));
   protected readonly fallbackLocale = computed<LangCode>(
-    () => this.settingsResource.value()?.fallbackLocale ?? 'es',
+    () => this.settings()?.fallbackLocale ?? 'es',
   );
 
   protected readonly editing = signal<Draft | null>(null);
@@ -449,7 +455,7 @@ export class LegalTermsPageComponent {
     const tomorrow = dateInputDaysFromNow(1);
     const active = this.activeVersion();
     if (!active?.effectiveFrom) return tomorrow;
-    const cooldownDays = this.settingsResource.value()?.minDaysBetweenVersions ?? 0;
+    const cooldownDays = this.settings()?.minDaysBetweenVersions ?? 0;
     const cooldownFloor = dateInputDaysAfterIso(active.effectiveFrom, cooldownDays);
     return cooldownFloor > tomorrow ? cooldownFloor : tomorrow;
   }
@@ -513,9 +519,7 @@ export class LegalTermsPageComponent {
   }
 
   /** The configured cooldown (DEC-T05), to spell it out in the date field's hint. */
-  protected readonly cooldownDays = computed(
-    () => this.settingsResource.value()?.minDaysBetweenVersions ?? 0,
-  );
+  protected readonly cooldownDays = computed(() => this.settings()?.minDaysBetweenVersions ?? 0);
 
   /** Highest semantic version among the versions that went out (`v0.0.0` when none parse). */
   private readonly maxSemVer = computed<SemVer>(() =>

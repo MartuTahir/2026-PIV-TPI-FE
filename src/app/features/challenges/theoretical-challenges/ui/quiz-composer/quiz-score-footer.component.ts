@@ -84,6 +84,8 @@ export class QuizScoreFooterComponent {
   /** The question the reason talks about, to jump to it; null when it is about the whole quiz. */
   readonly blockedPosition = input<number | null>(null);
   readonly submitError = input<string | null>(null);
+  /** Leaves out «Revisar y guardar»: a page that embeds the composer reviews and saves it itself. */
+  readonly reviewHidden = input(false);
 
   /**
    * The bar's colour follows how much of the full score is given out: under half it is red, up to

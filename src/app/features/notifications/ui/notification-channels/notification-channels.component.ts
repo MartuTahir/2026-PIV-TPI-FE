@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -77,7 +78,7 @@ export class NotificationChannelsComponent {
 
   /** Personal channels and their categories, as the backend has them. */
   readonly preferencesResource = this.preferencesService.createPreferencesResource();
-  readonly preferences = computed(() => this.preferencesResource.value());
+  readonly preferences = computed(() => valueOr(this.preferencesResource, undefined));
 
   readonly isTelegramLinked = computed(() => this.preferences()?.telegram_linked ?? false);
   readonly telegramChatIdMasked = computed(
@@ -122,9 +123,20 @@ export class NotificationChannelsComponent {
       error: () => undefined,
     });
     effect(() => {
-      const data = this.preferencesResource.value();
+      const data = this.preferences();
       if (!data) return;
       untracked(() => this.resetFrom(data.telegram_categories));
+    });
+    // Warns before the tab is closed or reloaded with unsaved changes. Leaving the page or the tab
+    // is covered by the notifications page; the browser shows its own text for this event.
+    effect(onCleanup => {
+      if (!this.isDirty() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
     });
   }
 
@@ -143,7 +155,7 @@ export class NotificationChannelsComponent {
   setSoundEnabled(on: boolean): void {
     const prev = this.isSoundEnabled();
     this.webPreferencesService.setSoundEnabled(on);
-    this.webPreferencesService.updatePreferences({ sound_enabled: on }).subscribe({
+    this.webPreferencesService.updatePreferences({ sound_enabled: on }, { quiet: true }).subscribe({
       next: () => this.toast.success(this.i18n.t('notifications.preferences.soundSavedSuccess')),
       error: () => {
         this.webPreferencesService.setSoundEnabled(prev);

@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -83,6 +91,16 @@ export interface RequirementRow {
   readonly name: string;
   /** Why the policy refuses a prerequisite, or the mode and size of a subgroup; may be empty. */
   readonly note: string;
+}
+
+/** One prerequisite connection, directed from leaf to owner. */
+export interface InspectorConnection {
+  readonly ownerId: string;
+  readonly ownerKind: 'node' | 'section';
+  readonly leafId: string;
+  readonly leafKind: 'node' | 'section';
+  /** Name of the other endpoint relative to the inspected element. */
+  readonly name: string;
 }
 
 /** A minimum XP typed for one group. */
@@ -175,11 +193,58 @@ export class NodeInspectorComponent {
   readonly dataSaving = input(false);
   /** Failure of the last «Datos» save; empty when none. */
   readonly dataError = input('');
+  readonly canMoveUp = input(false);
+  readonly canMoveDown = input(false);
+  readonly moveUp = output<void>();
+  readonly moveDown = output<void>();
+  readonly connectRequested = output<void>();
+  readonly moveSectionOptions = input<GenericSelectOption[]>([]);
+  readonly moveSectionValue = input('');
+  readonly moveSectionBusy = input(false);
+  readonly moveSectionReason = input('');
+  readonly moveSectionBlocked = input(false);
+  readonly moveSectionValueChange = output<string>();
+  readonly moveSectionRequested = output<void>();
 
   /** Every change of the name. */
   readonly dataNameChange = output<string>();
   /** The mandatory checkbox ticked or unticked. */
   readonly dataMandatoryChange = output<boolean>();
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** Saved prerequisite and dependent connections, without informational relations. */
+  readonly prerequisites = input<readonly InspectorConnection[]>([]);
+  readonly dependents = input<readonly InspectorConnection[]>([]);
+  readonly pickMode = input(false);
+  readonly pickModeRequested = output<void>();
+  readonly removeConnectionLeaf = output<Omit<InspectorConnection, 'name'>>();
+  protected readonly confirming = signal<InspectorConnection | null>(null);
+  private returnFocus: HTMLElement | null = null;
+
+  protected requestRemoval(connection: InspectorConnection, event: Event): void {
+    this.returnFocus = event.currentTarget as HTMLElement;
+    this.confirming.set(connection);
+    setTimeout(() =>
+      this.host.nativeElement.querySelector<HTMLElement>('[data-confirm-removal]')?.focus(),
+    );
+  }
+
+  protected cancelRemoval(): void {
+    this.confirming.set(null);
+    const trigger = this.returnFocus;
+    setTimeout(() => trigger?.focus());
+    this.returnFocus = null;
+  }
+
+  protected confirmRemoval(connection: InspectorConnection): void {
+    this.confirming.set(null);
+    const { ownerId, ownerKind, leafId, leafKind } = connection;
+    this.removeConnectionLeaf.emit({ ownerId, ownerKind, leafId, leafKind });
+    const trigger = this.returnFocus;
+    setTimeout(() => trigger?.focus());
+    this.returnFocus = null;
+  }
 
   // --- «Desbloqueo» ---------------------------------------------------------------------------
 

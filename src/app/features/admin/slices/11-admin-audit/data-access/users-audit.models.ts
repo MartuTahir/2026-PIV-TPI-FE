@@ -77,6 +77,8 @@ export interface UserAuditQuery {
   actor?: string;
   /** Account id whose own changes are asked for (`entity_id`); empty or missing for any. */
   account?: string;
+  /** Rows per page; {@link USERS_AUDIT_PAGE_SIZE} when missing. */
+  pageSize?: number;
 }
 
 /** An active account found by the people search, to filter the history by it. */
@@ -89,6 +91,9 @@ export interface AuditPerson {
 
 /** Most accounts one people search offers. */
 export const PEOPLE_SEARCH_SIZE = 8;
+
+/** Accounts a picker lists before anything is typed, so the ADMIN can choose without guessing a name. */
+export const PEOPLE_PRELOAD_SIZE = 20;
 
 /** Query parameters of `GET /api/users/admin/audit`, by their wire names. */
 export interface UsersAuditParams {

@@ -32,6 +32,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import {
   BaseTemplate,
   CourseCatalogManageOffer,
@@ -52,7 +53,9 @@ import {
   GoalFormErrors,
   goalMaxClosesAt,
   isRewardItemAllowed,
+  MAX_DESCRIPTION_LENGTH,
   MAX_GOAL_COIN_AMOUNT,
+  MAX_TITLE_LENGTH,
   parseGoalAmountText,
   toDateTimeLocalValue,
   validateGoalCreate,
@@ -60,6 +63,11 @@ import {
 } from '../../data-access/course-goals-manage-rules';
 import { GoalApiFieldErrors } from '../../data-access/course-goals-manage.service';
 import { toLocalDateTimeInput, toMarketDateTime } from '../../data-access/goal-closes-at';
+import {
+  DECIMAL_CHAR,
+  DIGIT_CHAR,
+  MARKET_FIELD_LENGTH,
+} from '../../data-access/market-input-limits';
 import { publicationState } from '../../data-access/offer-publication';
 
 let nextGoalFormId = 0;
@@ -83,6 +91,7 @@ function parseAmount(raw: string): number | undefined {
   standalone: true,
   imports: [
     HelpHintComponent,
+    CodeFieldDirective,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -113,6 +122,7 @@ function parseAmount(raw: string): number | undefined {
 
           <generic-input
             [label]="'marketplace.goals.manage.form.title' | t"
+            [maxlength]="maxTitleLength"
             [placeholder]="'marketplace.goals.manage.form.titlePlaceholder' | t"
             [error]="fieldError('title')"
             [disabled]="submitting()"
@@ -121,6 +131,8 @@ function parseAmount(raw: string): number | undefined {
 
           <generic-textarea
             [label]="'marketplace.goals.manage.form.description' | t"
+            [maxLength]="maxDescriptionLength"
+            [showCount]="true"
             [placeholder]="'marketplace.goals.manage.form.descriptionPlaceholder' | t"
             [error]="fieldError('description')"
             [disabled]="submitting()"
@@ -131,11 +143,14 @@ function parseAmount(raw: string): number | undefined {
             type="text"
             inputmode="numeric"
             class="tpi-num"
+            [maxlength]="fieldLength.goalAmount"
             [label]="'marketplace.goals.manage.form.targetAmount' | t"
             [placeholder]="'marketplace.goals.manage.form.targetAmountPlaceholder' | t"
             [error]="fieldError('targetAmount')"
             [hint]="
-              hasContributions() ? ('marketplace.goals.manage.form.studentFavorHelp' | t) : ''
+              hasContributions()
+                ? ('marketplace.goals.manage.form.studentFavorHelp' | t)
+                : ('marketplace.goals.manage.form.amountMaxHint' | t)
             "
             [disabled]="submitting()"
             [value]="targetAmountStr()"
@@ -242,6 +257,7 @@ function parseAmount(raw: string): number | undefined {
                 />
 
                 <generic-input
+                  [maxlength]="maxTitleLength"
                   [label]="'marketplace.goals.manage.form.customName' | t"
                   [error]="fieldError('rewardCustomName')"
                   [hint]="
@@ -254,6 +270,8 @@ function parseAmount(raw: string): number | undefined {
                 />
 
                 <generic-textarea
+                  [maxLength]="maxDescriptionLength"
+                  [showCount]="true"
                   [label]="'marketplace.goals.manage.form.customDescription' | t"
                   [placeholder]="templateDescription()"
                   [error]="fieldError('rewardCustomDescription')"
@@ -268,13 +286,17 @@ function parseAmount(raw: string): number | undefined {
 
                 @if (selectedTemplateItemType() === 'SHIELD') {
                   <generic-input
-                    type="number"
+                    type="text"
+                    inputmode="numeric"
+                    class="tpi-num"
+                    [appCodeField]="digitChar"
+                    [maxlength]="fieldLength.charges"
                     [label]="'marketplace.goals.manage.form.charges' | t"
                     [error]="fieldError('rewardCharges')"
                     [hint]="
                       hasContributions()
                         ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ''
+                        : ('marketplace.goals.manage.form.chargesHint' | t)
                     "
                     [disabled]="submitting() || hasContributions()"
                     [(value)]="rewardChargesStr"
@@ -284,27 +306,33 @@ function parseAmount(raw: string): number | undefined {
                   selectedTemplateItemType() === 'BOOST_COINS'
                 ) {
                   <generic-input
-                    type="number"
+                    type="text"
+                    inputmode="decimal"
+                    class="tpi-num"
+                    [appCodeField]="decimalChar"
+                    [maxlength]="fieldLength.multiplier"
                     [label]="'marketplace.goals.manage.form.multiplier' | t"
                     [error]="fieldError('rewardMultiplier')"
                     [hint]="
                       hasContributions()
                         ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ''
+                        : ('marketplace.goals.manage.form.multiplierHint' | t)
                     "
                     [disabled]="submitting() || hasContributions()"
-                    [min]="1.1"
-                    [step]="0.01"
                     [(value)]="rewardMultiplierStr"
                   />
                   <generic-input
-                    type="number"
+                    type="text"
+                    inputmode="numeric"
+                    class="tpi-num"
+                    [appCodeField]="digitChar"
+                    [maxlength]="fieldLength.attempts"
                     [label]="'marketplace.goals.manage.form.attempts' | t"
                     [error]="fieldError('rewardAttempts')"
                     [hint]="
                       hasContributions()
                         ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                        : ''
+                        : ('marketplace.goals.manage.form.attemptsHint' | t)
                     "
                     [disabled]="submitting() || hasContributions()"
                     [(value)]="rewardAttemptsStr"
@@ -315,6 +343,7 @@ function parseAmount(raw: string): number | undefined {
           } @else {
             <div class="nested-fields">
               <generic-input
+                [maxlength]="maxTitleLength"
                 [label]="'marketplace.goals.manage.form.externalBenefit' | t"
                 [placeholder]="'marketplace.goals.manage.form.externalBenefitPlaceholder' | t"
                 [error]="fieldError('externalBenefitTitle') || fieldError('externalBenefit')"
@@ -328,6 +357,8 @@ function parseAmount(raw: string): number | undefined {
               />
 
               <generic-textarea
+                [maxLength]="maxDescriptionLength"
+                [showCount]="true"
                 [label]="'marketplace.goals.manage.form.externalDesc' | t"
                 [placeholder]="'marketplace.goals.manage.form.externalDescPlaceholder' | t"
                 [error]="fieldError('externalBenefitDescription')"
@@ -384,6 +415,7 @@ function parseAmount(raw: string): number | undefined {
                   type="text"
                   inputmode="numeric"
                   class="tpi-num"
+                  [maxlength]="fieldLength.goalAmount"
                   [label]="'marketplace.goals.manage.form.minContribution' | t"
                   [placeholder]="'marketplace.goals.manage.form.minContributionPlaceholder' | t"
                   [error]="fieldError('minContribution')"
@@ -392,7 +424,7 @@ function parseAmount(raw: string): number | undefined {
                       ? initialMinContribution() !== undefined
                         ? ('marketplace.goals.manage.form.studentFavorHelp' | t)
                         : ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                      : ''
+                      : ('marketplace.goals.manage.form.amountMaxHint' | t)
                   "
                   [disabled]="
                     submitting() || (hasContributions() && initialMinContribution() === undefined)
@@ -411,6 +443,7 @@ function parseAmount(raw: string): number | undefined {
                   type="text"
                   inputmode="numeric"
                   class="tpi-num"
+                  [maxlength]="fieldLength.goalAmount"
                   [label]="'marketplace.goals.manage.form.maxPerStudent' | t"
                   [placeholder]="'marketplace.goals.manage.form.maxPerStudentPlaceholder' | t"
                   [error]="fieldError('maxPerStudent')"
@@ -419,7 +452,7 @@ function parseAmount(raw: string): number | undefined {
                       ? initialMaxPerStudent() !== undefined
                         ? ('marketplace.goals.manage.form.studentFavorHelp' | t)
                         : ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
-                      : ''
+                      : ('marketplace.goals.manage.form.amountMaxHint' | t)
                   "
                   [disabled]="
                     submitting() || (hasContributions() && initialMaxPerStudent() === undefined)
@@ -439,11 +472,14 @@ function parseAmount(raw: string): number | undefined {
               type="text"
               inputmode="numeric"
               class="tpi-num"
+              [maxlength]="fieldLength.goalAmount"
               [label]="'marketplace.goals.manage.form.fixedAmount' | t"
               [placeholder]="'marketplace.goals.manage.form.fixedAmountPlaceholder' | t"
               [error]="fieldError('fixedAmount')"
               [hint]="
-                hasContributions() ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t) : ''
+                hasContributions()
+                  ? ('marketplace.goals.manage.form.restrictedLockedHelp' | t)
+                  : ('marketplace.goals.manage.form.amountMaxHint' | t)
               "
               [disabled]="submitting() || hasContributions()"
               [(value)]="fixedAmountStr"
@@ -607,6 +643,12 @@ export class GoalFormComponent {
   // Form signals
   readonly title = signal('');
   readonly description = signal('');
+  protected readonly maxTitleLength = MAX_TITLE_LENGTH;
+  protected readonly maxDescriptionLength = MAX_DESCRIPTION_LENGTH;
+  protected readonly fieldLength = MARKET_FIELD_LENGTH;
+  protected readonly digitChar = DIGIT_CHAR;
+  protected readonly decimalChar = DECIMAL_CHAR;
+
   readonly targetAmountStr = signal('');
   readonly benefitType = signal<string>('ITEM');
 
@@ -1064,7 +1106,7 @@ export class GoalFormComponent {
         charges: itemType === 'SHIELD' ? Number(this.rewardChargesStr()) || undefined : undefined,
         multiplier:
           itemType === 'BOOST_XP' || itemType === 'BOOST_COINS'
-            ? Number(this.rewardMultiplierStr()) || undefined
+            ? Number(this.rewardMultiplierStr().replace(',', '.')) || undefined
             : undefined,
         attempts:
           itemType === 'BOOST_XP' || itemType === 'BOOST_COINS'

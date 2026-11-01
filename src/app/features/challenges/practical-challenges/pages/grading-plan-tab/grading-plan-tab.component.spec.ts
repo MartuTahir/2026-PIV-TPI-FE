@@ -20,6 +20,7 @@ import {
   provideFakeLanguageCatalog,
 } from '../../data-access/language-catalog-testing';
 import { JAVA_LANGUAGE } from '../../data-access/language-registry';
+import { TEST_PRESET } from '../../data-access/rubric-document-testing';
 import { GradingPlanTabComponent } from './grading-plan-tab.component';
 
 describe('GradingPlanTabComponent', () => {
@@ -172,6 +173,53 @@ describe('GradingPlanTabComponent', () => {
     tab().changeItem(0, { minimum: 50 });
     expect(tab().isDirty()).toBe(true);
     expect(tab().canSaveChanges()).toBe(true);
+  });
+
+  it('asks before a starting point replaces edited evaluations, and loads it when nothing is lost', () => {
+    render();
+    const choose = vi.spyOn(tab(), 'choosePreset').mockImplementation(() => undefined);
+
+    tab().requestPreset('preset-a');
+    expect(choose).toHaveBeenCalledWith('preset-a');
+    choose.mockClear();
+
+    tab().changeItem(0, { minimum: 50 });
+    tab().requestPreset('preset-a');
+    expect(choose).not.toHaveBeenCalled();
+    expect(tab().pendingPreset()).toBe('preset-a');
+
+    // Cancelled: the edits stay and the select shows the starting point in force again.
+    tab().cancelPreset();
+    expect(tab().pendingPreset()).toBeNull();
+    expect(tab().presetChoice()).toBe(tab().presetKey());
+    expect(tab().isDirty()).toBe(true);
+
+    tab().requestPreset('preset-a');
+    tab().confirmPreset();
+    expect(choose).toHaveBeenCalledWith('preset-a');
+    expect(tab().pendingPreset()).toBeNull();
+  });
+
+  it('explains the built-in level of the starting point, and says nothing for Personalizada', () => {
+    service['presets'].mockReturnValue(resource({ language: 'JAVA', presets: [TEST_PRESET] }));
+    render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(tab().presetDescription()).toBe('');
+    expect(host.querySelector('.preset-description')).toBeNull();
+
+    tab().choosePreset('introductory');
+    fixture.detectChanges();
+
+    expect(tab().presetDescription()).toBe(TEST_PRESET.description);
+    expect(host.querySelector('.preset-description')?.textContent).toContain(
+      TEST_PRESET.description,
+    );
+
+    tab().changeThreshold('80');
+    fixture.detectChanges();
+
+    expect(host.querySelector('.preset-description')).toBeNull();
   });
 
   it('keeps the saved plan visible but locked and unsavable while the language catalog failed', () => {
@@ -439,7 +487,9 @@ describe('GradingPlanTabComponent', () => {
     ).toEqual(['minimum']);
     expect(tab().aiItems()[0].hasIssues).toBe(true);
     expect(tab().systemItems()[0].hasIssues).toBe(false);
-    expect(toast.error).toHaveBeenCalled();
+    // The summary callout and the marked field say it: no toast repeats them.
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(tab().saveFailureInline()).toBe(true);
 
     // Editing clears what the backend said about the previous draft.
     tab().changeItem(1, { minimum: 40 });
@@ -464,6 +514,9 @@ describe('GradingPlanTabComponent', () => {
     tab().saveChanges();
 
     expect(tab().rejectedAsWhole()).toBe(true);
+    // The callout of the rejected plan is the one message.
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(tab().saveFailureInline()).toBe(true);
   });
 
   it('loads the prompts of a candidate that waits and approves one, then reads the plan again', () => {

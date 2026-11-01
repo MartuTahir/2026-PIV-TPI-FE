@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../../../../core/http';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { TimelineItem } from '../../evidence-panel.models';
 import { EvidenceReviewMarksComponent } from './evidence-review-marks.component';
@@ -36,7 +37,10 @@ describe('EvidenceReviewMarksComponent', () => {
     fixture.componentRef.setInput('attemptId', 'a1');
     fixture.detectChanges();
     TestBed.tick();
-    http.expectOne(endpoint).flush([]);
+    const list = http.expectOne(endpoint);
+    // The list shows its own error state: no toast.
+    expect(list.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    list.flush([]);
   });
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
@@ -144,6 +148,48 @@ describe('EvidenceReviewMarksComponent', () => {
     );
   });
 
+  it('keeps "Mark and affirm" enabled and says what is missing when it is pressed', () => {
+    const component = fixture.componentInstance;
+    const button = (): HTMLButtonElement | null =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button')).find(
+        candidate => candidate.textContent?.includes('Marcar y afirmar'),
+      ) ?? null;
+    fixture.detectChanges();
+    expect(button()?.disabled).toBe(false);
+    expect(component.motiveError()).toBe('');
+
+    button()!.click();
+    fixture.detectChanges();
+
+    http.expectNone(endpoint);
+    expect(component.motiveError()).toBe('Elegí el motivo.');
+    expect(component.severityError()).toBe('Elegí la gravedad.');
+    expect(component.rationaleError()).toContain('entre 20 y 2000');
+
+    component.setMotive('OTHER');
+    component.setSeverity('SUSPICION');
+    component.rationale.set('The recorded sequence needs a detailed explanation.');
+    fixture.detectChanges();
+    expect(component.motiveError()).toBe('');
+    expect(component.citationsError()).toContain('al menos dos hechos');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('al menos dos hechos');
+  });
+
+  it('says "Saving" on the button while the mark is stored, with no separate spinner', () => {
+    const component = fixture.componentInstance;
+    component.setMotive('OTHER');
+    component.setSeverity('OBSERVATION');
+    component.rationale.set('A detailed rationale for an observation.');
+    component.submit();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.marks__submit generic-spinner')).toBeNull();
+    expect(host.querySelector('.marks__submit')?.textContent).toContain('Guardando la marca');
+    http.expectOne(endpoint).flush({ mark_id: 'mark-1' });
+    http.match(endpoint).forEach(request => request.flush([]));
+  });
+
   it('requires two distinct facts above observation and clears citations on attempt navigation', () => {
     const component = fixture.componentInstance;
     component.setMotive('OTHER');
@@ -190,6 +236,8 @@ describe('EvidenceReviewMarksComponent', () => {
     component.submit();
     const request = http.expectOne(endpoint);
     expect((request.request.body as Record<string, unknown>)['confirm']).toBe(true);
+    // The callout of the section is the one message of the failure.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({}, { status: 503, statusText: 'Unavailable' });
     expect(component.failed()).toBe(true);
     expect(component.submitting()).toBe(false);

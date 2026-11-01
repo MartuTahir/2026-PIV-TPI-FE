@@ -1,0 +1,164 @@
+<div class="step-prizes">
+  <div class="step-head">
+    <generic-badge
+      size="sm"
+      appearance="soft"
+      [tone]="form().prizes.length > 0 ? 'success' : 'neutral'"
+    >
+      {{
+        'marketplace.chests.editor.prizes.count'
+          | t: { count: form().prizes.length, max: maxPrizes }
+      }}
+    </generic-badge>
+    @if (full() && !isFrozen()) {
+      <p class="full-note">{{ 'marketplace.chests.editor.prizes.full' | t: { max: maxPrizes } }}</p>
+    }
+  </div>
+
+  @if (isFrozen()) {
+    <generic-callout tone="info">
+      {{ 'marketplace.chests.editor.frozenNotice' | t }}
+    </generic-callout>
+  } @else {
+    @if (error(); as message) {
+      <!-- The editor moves the focus here when "Siguiente" finds the step invalid. -->
+      <div class="step-error" tabindex="-1" data-step-error>
+        <generic-callout tone="danger" density="compact">{{ message }}</generic-callout>
+      </div>
+    }
+
+    @if (offers().length === 0) {
+      <generic-empty-state
+        [title]="'marketplace.chests.editor.prizes.emptyTitle' | t"
+        [description]="'marketplace.chests.prizeOffers.noEligible' | t"
+      >
+        @if (createOfferLink(); as link) {
+          <a action genericButton variant="primary" size="sm" [routerLink]="link">
+            {{ 'marketplace.chests.prizeOffers.createOffer' | t }}
+          </a>
+        }
+      </generic-empty-state>
+    } @else {
+      @if (!hasEligible()) {
+        <generic-callout tone="info" density="compact">
+          {{ 'marketplace.chests.prizeOffers.noEligible' | t }}
+          @if (createOfferLink(); as link) {
+            <a genericButton variant="link" size="sm" [routerLink]="link">
+              {{ 'marketplace.chests.prizeOffers.createOffer' | t }}
+            </a>
+          }
+        </generic-callout>
+      }
+
+      <div
+        class="filter-bar"
+        role="search"
+        [attr.aria-label]="'marketplace.chests.editor.prizes.filtersLabel' | t"
+      >
+        <generic-search-field
+          class="search"
+          size="sm"
+          [label]="'marketplace.chests.editor.prizes.searchLabel' | t"
+          [placeholder]="'marketplace.chests.editor.prizes.searchPlaceholder' | t"
+          [clearLabel]="'marketplace.chests.editor.prizes.searchClear' | t"
+          [value]="search()"
+          (valueChange)="onSearch($event)"
+        />
+        <generic-filter-chips
+          [label]="'marketplace.chests.editor.prizes.typeLabel' | t"
+          [options]="typeOptions()"
+          [value]="typeFilter()"
+          (valueChange)="onTypeFilter($event)"
+        />
+      </div>
+
+      @if (total() === 0) {
+        <generic-empty-state
+          [title]="'common.states.filtered.title' | t"
+          [description]="'common.states.filtered.description' | t"
+        >
+          <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+            {{ 'common.actions.clearFilters' | t }}
+          </generic-button>
+        </generic-empty-state>
+      } @else {
+        <ul class="offer-grid" [attr.aria-label]="'marketplace.chests.editor.prizes.gridLabel' | t">
+          @for (card of cards(); track card.offer.option.id) {
+            <li
+              class="offer"
+              [class.is-selected]="card.count > 0"
+              [class.is-blocked]="card.blocked"
+            >
+              <!-- TODO(ui-kit#pending): GenericOfferCard names the offer with a fixed <h3>. -->
+              <generic-offer-card
+                density="compact"
+                [dealLabel]="'kit.offer.deal' | t"
+                [wasTerm]="'kit.offer.was' | t"
+                [discountTerm]="'kit.offer.discount' | t"
+                [name]="card.offer.view.name"
+                [typeLabel]="card.offer.view.typeLabel"
+                [effect]="card.offer.view.effect"
+                [price]="card.offer.view.price"
+                [facts]="card.facts"
+                [tone]="card.offer.view.tone"
+                [paused]="card.offer.view.paused || card.blocked"
+                [status]="card.offer.view.statusLabel"
+                [hint]="card.hint"
+                [priceTerm]="'marketplace.shop.priceTerm' | t"
+                [factTerm]="'marketplace.shop.factTerm' | t"
+              >
+                <ng-container art>
+                  <generic-item-icon
+                    class="art-icon"
+                    [kind]="card.offer.view.kind"
+                    [tier]="card.offer.view.tier"
+                    [variant]="card.offer.view.variant"
+                    [size]="40"
+                  />
+                </ng-container>
+                <ng-container coin>
+                  <generic-item-icon kind="coin" [size]="16" />
+                </ng-container>
+                <ng-container actions>
+                  <generic-button
+                    size="sm"
+                    [variant]="card.count > 0 ? 'secondary' : 'primary'"
+                    [disabled]="card.locked"
+                    [ariaLabel]="toggleLabel(card)"
+                    (click)="toggle(card)"
+                  >
+                    {{
+                      (card.count > 0
+                        ? 'marketplace.chests.editor.prizes.remove'
+                        : 'marketplace.chests.editor.prizes.add'
+                      ) | t
+                    }}
+                  </generic-button>
+                </ng-container>
+              </generic-offer-card>
+            </li>
+          }
+        </ul>
+
+        @if (total() > pageSize) {
+          <generic-pagination
+            class="pager"
+            [page]="page()"
+            [pageSize]="pageSize"
+            [pageSizeOptions]="[]"
+            [total]="total()"
+            [noun]="'marketplace.chests.editor.prizes.noun' | t"
+            [showingLabel]="'common.pagination.showing' | t"
+            [ofLabel]="'common.pagination.of' | t"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
+            [pageSizeLabel]="'common.pagination.pageSize' | t"
+            (pageChange)="page.set($event)"
+          />
+        }
+      }
+    }
+  }
+</div>

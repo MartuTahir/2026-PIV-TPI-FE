@@ -1,0 +1,60 @@
+.recalc-steps {
+  margin: var(--tpi-space-2, 0.5rem) 0 0;
+  padding-inline-start: var(--tpi-space-5, 1.25rem);
+}
+
+.recalc-section {
+  display: grid;
+  gap: var(--tpi-space-3, 0.75rem);
+  margin-block: var(--tpi-space-5, 1.25rem);
+}
+
+.recalc-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tpi-space-3, 0.75rem);
+}
+
+.recalc-section h2 {
+  margin: 0;
+}
+
+.recalc-count {
+  margin: 0;
+}
+
+.recalc-version h3 {
+  margin: 0 0 var(--space-1, 0.25rem);
+}
+
+.recalc-problems {
+  margin: 0;
+  padding-inline-start: var(--tpi-space-5, 1.25rem);
+  overflow-wrap: anywhere;
+}
+
+.recalc-item {
+  font-family: var(--tpi-font-mono, monospace);
+  font-size: var(--fs-small);
+}
+
+.recalc-reason,
+.recalc-help,
+.recalc-summary {
+  margin: 0;
+}
+
+.recalc-actions,
+.recalc-decision {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--tpi-space-2, 0.5rem);
+}
+
+.recalc-attempt {
+  font-family: var(--tpi-font-mono, monospace);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}

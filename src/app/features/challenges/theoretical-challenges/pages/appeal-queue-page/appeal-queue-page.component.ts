@@ -28,6 +28,8 @@ import {
 import { focusFirstInvalid } from '../../../../../core/forms';
 import { errorCode, errorStatus } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { AppealQueueService } from '../../data-access/appeal-queue.service';
 import { appealResponseError } from '../../data-access/appeal-response';
 import {
@@ -84,20 +86,28 @@ interface AppealFormErrors {
 })
 export class AppealQueuePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
+  private readonly cohortContext = inject(CohortContextFacade);
+  protected readonly canResolve = computed(
+    () =>
+      this.permissions.can('correctTheoreticalAnswers') &&
+      (!this.cohortContext.cohort() || this.cohortContext.canWrite()),
+  );
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly service = inject(AppealQueueService);
 
-  /** Narrows the inbox to one content, when the page embeds it (the rectify screen); empty shows all. */
-  readonly contentId = input<string | undefined>();
+  /**
+   * Narrows the inbox to every version of one challenge, when the page embeds it (the rectify
+   * screen); undefined shows the whole course.
+   */
+  readonly challengeId = input<string | undefined>();
 
-  protected readonly pending = this.service.pending;
-  protected readonly items = computed(() => {
-    const contentId = this.contentId();
-    const all = this.pending.value() ?? [];
-    return contentId ? all.filter(appeal => appeal.contentId === contentId) : all;
-  });
+  protected readonly pending = this.service.pending(this.challengeId);
+  protected readonly items = computed(() =>
+    this.pending.hasValue() ? (this.pending.value() ?? []) : [],
+  );
 
   protected readonly countLabel = computed(() => {
     this.i18n.lang();
@@ -167,6 +177,7 @@ export class AppealQueuePageComponent {
    * @param appeal the appeal to resolve
    */
   protected resolve(appeal: PendingAppeal): void {
+    if (!this.canResolve()) return;
     if (this.resolving() !== null) {
       return;
     }
@@ -211,7 +222,7 @@ export class AppealQueuePageComponent {
               : 'teacherAppeals.resolvedUpheld',
           );
           this.forget(id);
-          this.service.reload();
+          this.pending.reload();
         },
         error: (error: unknown) => {
           this.resolving.set(null);
@@ -220,7 +231,7 @@ export class AppealQueuePageComponent {
           if (errorCode(error) === 'THEORY_APPEAL_ALREADY_RESOLVED' || errorStatus(error) === 404) {
             this.stale.set(true);
             this.forget(id);
-            this.service.reload();
+            this.pending.reload();
             return;
           }
           this.failed.set(true);

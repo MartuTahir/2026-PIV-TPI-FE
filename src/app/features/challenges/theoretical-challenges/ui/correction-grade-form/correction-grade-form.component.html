@@ -63,8 +63,10 @@
         {{ 'manualCorrection.history' | t }}
       </generic-button>
     }
-    <generic-button variant="success" [disabled]="busy()" (click)="settle.emit()">
-      {{ (saving() ? 'manualCorrection.saving' : 'manualCorrection.settle') | t }}
-    </generic-button>
+    @if (canSettle()) {
+      <generic-button variant="success" [disabled]="busy()" (click)="settle.emit()">
+        {{ (saving() ? 'manualCorrection.saving' : 'manualCorrection.settle') | t }}
+      </generic-button>
+    }
   </div>
 </div>

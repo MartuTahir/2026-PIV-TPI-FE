@@ -147,6 +147,8 @@ describe('AuctionFormComponent', () => {
     next();
     next();
     expect(text()).toContain('Cuándo se abre');
+    // "Abrir ahora" is offered next to the draft and the scheduled opening.
+    expect(text()).toContain('Abrir ahora');
     form.patch({ launch: 'OPEN' });
     fixture.detectChanges();
 

@@ -13,7 +13,7 @@ import {
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { RoleLabelPipe } from '../../../../../../core/utils/role-label.pipe';
-import { AuditEntry } from '../../data-access/admin-audit.models';
+import { AUDIT_SORT_FIELDS, AuditEntry } from '../../data-access/admin-audit.models';
 import {
   changeSummary,
   changedFieldCount,
@@ -77,7 +77,11 @@ const TABLE_KEYS = 'admin.backoffice.audit.table';
         [searchable]="false"
         [pageSize]="entries().length"
         [caption]="'admin.backoffice.audit.table.caption' | t"
+        (sortChange)="onSortChange($event.key, $event.direction)"
       >
+        <!-- The cell holds the ISO instant, so the table's own sort agrees with the backend's;
+             the person reads it in the regional format. -->
+        <ng-template genericTableCell="occurredAt" let-row>{{ row.occurredAtText }}</ng-template>
         <ng-template genericTableCell="actor" let-row>
           <div class="cell-line">
             <span class="cell-title">{{ row.actor }}</span>
@@ -137,18 +141,30 @@ export class AdminAuditTableComponent {
   /** Emitted with the `eventId` of the entry whose detail the ADMIN opens. */
   readonly changeRequested = output<string>();
 
+  /** Emitted with the order the ADMIN picked on a header, as the backend names it (`entity_key,asc`). */
+  readonly sortRequested = output<string>();
+
+  /** Passes the sort of a header on, once it is one the backend can order by. */
+  protected onSortChange(key: string, direction: string): void {
+    const field = AUDIT_SORT_FIELDS[key];
+    if (field !== undefined) {
+      this.sortRequested.emit(`${field},${direction === 'desc' ? 'desc' : 'asc'}`);
+    }
+  }
+
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     const header = (column: string): string => this.i18n.t(`${TABLE_KEYS}.columns.${column}`);
     return [
-      // Not sortable: the table holds one server page, so a client sort would only reorder
-      // that page. TODO(ui-kit#K2): sort on the server once GenericTable has a server mode.
-      { key: 'occurredAt', header: header('occurredAt') },
+      // Only the columns the backend can order sort (AUDIT_SORT_FIELDS): the table holds one server
+      // page, so the page asks the backend and the table's own sort just agrees with it. The
+      // person, the name and the change are computed on screen, which the backend cannot order.
+      { key: 'occurredAt', header: header('occurredAt'), sortable: true },
       { key: 'actor', header: header('user') },
       { key: 'action', header: header('event') },
       { key: 'resource', header: header('resource') },
       // The key and the change have their own columns, so the name stays readable at a glance.
-      { key: 'resourceKey', header: header('resourceKey'), width: '12rem' },
+      { key: 'resourceKey', header: header('resourceKey'), width: '12rem', sortable: true },
       { key: 'change', header: header('change'), width: '12rem' },
       // Pinned to the end: on a narrow screen the table scrolls and the detail stays in reach.
       { key: 'actions', header: header('actions'), align: 'right', sticky: 'end', width: '8rem' },
@@ -173,7 +189,8 @@ export class AdminAuditTableComponent {
     const names = this.names();
     return this.entries().map(entry => ({
       eventId: entry.eventId,
-      occurredAt: this.format.dateTime(entry.occurredAt) || MISSING_VALUE,
+      occurredAt: entry.occurredAt,
+      occurredAtText: this.format.dateTime(entry.occurredAt) || MISSING_VALUE,
       actor: auditActorLabelKey(entry.actorId)
         ? this.named(auditActorLabelKey(entry.actorId), entry.actorId)
         : personLabel(entry.actorId, names, naming),

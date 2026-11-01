@@ -35,6 +35,7 @@ import {
   SectionSettingsRequest,
 } from '../../data-access/section.models';
 import { contentActionItems } from '../section-content-actions/section-content-actions';
+import { findTinyMceOverlayHost } from './tinymce-overlay-host';
 
 /** Longest `description` the backend accepts (`@Size(max = 1000)`); rich HTML goes in `settings.content.html`. */
 export const SECTION_DESCRIPTION_MAX_LENGTH = 1000;
@@ -498,14 +499,16 @@ export class SectionSettingsEditorComponent {
         getElement: () => HTMLElement;
       };
       let observer: MutationObserver | null = null;
-      const moveAuxToDialog = (): void => {
+      const resolveContainer = (): HTMLElement | null => {
         const elm = ed.getElement();
-        if (!elm) return;
-        const dialog = elm.closest('dialog');
-        if (!dialog) return;
+        return elm ? findTinyMceOverlayHost(elm) : null;
+      };
+      const moveAuxToDialog = (): void => {
+        const container = resolveContainer();
+        if (!container) return;
         document.querySelectorAll<HTMLElement>('.tox-tinymce-aux').forEach(aux => {
-          if (!dialog.contains(aux)) {
-            dialog.appendChild(aux);
+          if (!container.contains(aux)) {
+            container.appendChild(aux);
           }
         });
       };
@@ -572,9 +575,6 @@ export class SectionSettingsEditorComponent {
 
   setDescription(value: string): void {
     this.description.set(value);
-    if (!this.contentHtml() || this.contentHtml() === this.section().description) {
-      this.contentHtml.set(value);
-    }
   }
 
   setDisplayStyle(value: string): void {
@@ -635,7 +635,7 @@ export class SectionSettingsEditorComponent {
       content: {
         format: this.contentFormat(),
         // Backend accepts empty string for sections without introductory body text (DEFAULT_SECTION_SETTINGS.content.html = '').
-        html: this.contentHtml().trim() || this.description().trim() || '',
+        html: this.contentHtml().trim(),
       },
       presentation: {
         displayStyle: this.displayStyle(),

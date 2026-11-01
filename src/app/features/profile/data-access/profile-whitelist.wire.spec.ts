@@ -36,6 +36,8 @@ describe('Whitelist requests (users-service wire contract)', () => {
     const req = http.expectOne('/api/users/whitelist/requests');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ email: 'prof@utn.edu.ar', reason: 'Nuevo profesor' });
+    // The drawer explains every failure in its own callout.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({ id: 'wr-1' });
 
     expect(response?.id).toBe('wr-1');

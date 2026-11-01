@@ -9,7 +9,7 @@ export type UserNotificationItem = UserNotification;
 
 /**
  * Paginated response from the user notifications query endpoint.
- * Conforms to UserNotificationsResponse from the backend.
+ * Conforms to UserNotificationsPageResponse from the backend.
  */
 export type UserNotificationsPageResponse = UserNotificationsPage;
 
@@ -24,6 +24,16 @@ export function isRetentionAlert(notification: UserNotificationItem): boolean {
   if (!notification) {
     return false;
   }
+  const type = (notification.notificationType ?? '').toUpperCase();
+  if (
+    type.includes('RETENTION') ||
+    type.includes('CONSERVACION') ||
+    type.includes('VENCIMIENTO') ||
+    type.includes('PREAVISO')
+  ) {
+    return true;
+  }
+
   const title = (notification.title ?? '').toLowerCase();
   const body = (notification.body ?? '').toLowerCase();
   const target = (notification.targetUrl ?? '').toLowerCase();
@@ -35,14 +45,20 @@ export function isRetentionAlert(notification: UserNotificationItem): boolean {
     title.includes('preaviso') ||
     title.includes('retención') ||
     title.includes('retencion') ||
+    title.includes('retention') ||
+    title.includes('expiration') ||
     body.includes('conservación') ||
     body.includes('conservacion') ||
     body.includes('plazo legal') ||
     body.includes('eliminación definitiva') ||
     body.includes('eliminacion definitiva') ||
+    body.includes('legal deadline') ||
+    body.includes('permanent deletion') ||
     body.includes('5 años') ||
+    body.includes('5 years') ||
     body.includes('90 días') ||
     body.includes('90 dias') ||
+    body.includes('90 days') ||
     target.includes('/admin/retention')
   );
 }
@@ -58,15 +74,46 @@ export function getAlertTone(notification: UserNotificationItem): ArcadeTone {
   if (!isRetentionAlert(notification)) {
     return 'neutral';
   }
+  const type = (notification.notificationType ?? '').toUpperCase();
+  if (
+    type.includes('PREAVISO') ||
+    type.includes('90D') ||
+    type.includes('90_D') ||
+    type.includes('WARNING')
+  ) {
+    return 'gold';
+  }
+  if (
+    type.includes('VENCIMIENTO') ||
+    type.includes('5A') ||
+    type.includes('5_Y') ||
+    type.includes('5Y') ||
+    type.includes('EXPIR')
+  ) {
+    return 'red';
+  }
+
   const text = `${notification.title ?? ''} ${notification.body ?? ''}`.toLowerCase();
 
   // If 90-day preaviso warning, use gold
-  if (text.includes('preaviso') || text.includes('90 d') || text.includes('90d')) {
+  if (
+    text.includes('preaviso') ||
+    text.includes('90 d') ||
+    text.includes('90d') ||
+    text.includes('90 day')
+  ) {
     return 'gold';
   }
 
   // If final 5-year expiration, use red (maximum urgency)
-  if (text.includes('vencimiento') || text.includes('5 años') || text.includes('5a')) {
+  if (
+    text.includes('vencimiento') ||
+    text.includes('5 años') ||
+    text.includes('5a') ||
+    text.includes('5 years') ||
+    text.includes('5y') ||
+    text.includes('expiration')
+  ) {
     return 'red';
   }
   return 'gold';

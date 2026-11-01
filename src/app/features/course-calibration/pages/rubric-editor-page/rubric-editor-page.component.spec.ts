@@ -367,7 +367,7 @@ describe('RubricEditorPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',
-      'settings',
+      'ai-consumption',
       'calibration',
       'rubrics',
       'r2',
@@ -383,5 +383,65 @@ describe('RubricEditorPageComponent', () => {
 
     expect(page.editable()).toBe(false);
     expect(rubrics.save).not.toHaveBeenCalled();
+  });
+  describe('leaving with unsaved edits', () => {
+    const draft = (): RubricVersion => rubric('DRAFT', [20, 20, 20, 20, 20]);
+
+    it('leaves right away without edits, and a published version never asks', () => {
+      render(draft());
+      expect(page.canLeave()).toBe(true);
+
+      TestBed.resetTestingModule();
+      render(rubric('PUBLISHED', [20, 20, 20, 20, 20]));
+      page.setName('Otro nombre');
+      expect(page.canLeave()).toBe(true);
+    });
+
+    it('asks before leaving with edits and stays when the teacher cancels', async () => {
+      const host = render(draft());
+      page.setCriterion('AUTONOMY', 'Otro criterio');
+
+      const answer = page.canLeave();
+      fixture.detectChanges();
+      expect(answer).toBeInstanceOf(Promise);
+      expect(host.querySelector('[role="alertdialog"]')?.textContent).toContain(
+        'courses.calibration.leave.title',
+      );
+
+      page.stayOnPage();
+      await expect(answer).resolves.toBe(false);
+      expect(page.dimensions()[0].criterion).toBe('Otro criterio');
+    });
+
+    it('leaves when the teacher confirms', async () => {
+      render(draft());
+      page.setWeight('CLARITY', '25');
+
+      const answer = page.canLeave();
+      page.leavePage();
+
+      await expect(answer).resolves.toBe(true);
+    });
+
+    it('a saved draft leaves without asking', () => {
+      render(draft());
+      page.setName('Rúbrica nueva');
+
+      page.save();
+
+      expect(page.canLeave()).toBe(true);
+    });
+
+    it('asks the browser before closing the tab with edits', () => {
+      render(draft());
+      const clean = new Event('beforeunload', { cancelable: true });
+      page.onBeforeUnload(clean);
+      expect(clean.defaultPrevented).toBe(false);
+
+      page.setName('Rúbrica nueva');
+      const dirty = new Event('beforeunload', { cancelable: true });
+      page.onBeforeUnload(dirty);
+      expect(dirty.defaultPrevented).toBe(true);
+    });
   });
 });

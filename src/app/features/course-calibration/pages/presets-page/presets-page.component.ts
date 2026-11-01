@@ -41,7 +41,7 @@ import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.com
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
 /**
- * Shared evaluation presets (`/courses/:cohortId/settings/calibration/presets`).
+ * Shared evaluation presets (`/courses/:cohortId/ai-consumption/calibration/presets`).
  *
  * A preset is a modular rubric (and maybe a Golden Set) another teacher published. The teacher
  * searches them, opens one to read its dimensions, and clones it into the course: the rubric
@@ -87,7 +87,7 @@ export class PresetsPageComponent {
   readonly items = computed(() => this.list.value()?.items ?? []);
   readonly total = computed(() => this.list.value()?.total ?? 0);
   readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration?tab=rubric`,
+    () => `/courses/${this.courseId() ?? ''}/ai-consumption/calibration?tab=rubric`,
   );
 
   /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
@@ -187,7 +187,7 @@ export class PresetsPageComponent {
           void this.router.navigate([
             '/courses',
             courseId,
-            'settings',
+            'ai-consumption',
             'calibration',
             'rubric-packs',
             created.id,

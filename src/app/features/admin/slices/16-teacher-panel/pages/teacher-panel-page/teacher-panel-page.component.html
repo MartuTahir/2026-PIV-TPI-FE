@@ -252,16 +252,7 @@
     [noticeSent]="inlineNoticeSent()"
     (closed)="closeDetail()"
     (openProgress)="openSelectedProgress()"
-    (remind)="openRemindModal($event)"
     (sendNotice)="onInlineSendNotice($event)"
-  />
-
-  <app-manual-notice-modal
-    [open]="remindModalOpen()"
-    [studentName]="remindStudent()?.name ?? ''"
-    [sending]="remindSending()"
-    (closed)="closeRemindModal()"
-    (confirmed)="confirmRemindNotice($event)"
   />
 
   <app-teacher-panel-student-comparator
