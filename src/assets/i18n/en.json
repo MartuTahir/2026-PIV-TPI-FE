@@ -4563,6 +4563,7 @@
       "subtitle": "Update your sign-in password",
       "subtitleForced": "You must change your password before continuing",
       "forcedTitle": "Change required",
+      "forcedNoticeText": "Changing your password closes your current session.",
       "sessionNoticeTitle": "Your session will be closed",
       "sessionNoticeText": "Changing your password closes your current session.",
       "currentPassword": "Current password",

@@ -4563,6 +4563,7 @@
       "subtitle": "Actualizá tu contraseña de acceso",
       "subtitleForced": "Tenés que cambiar tu contraseña antes de continuar",
       "forcedTitle": "Cambio obligatorio",
+      "forcedNoticeText": "Al cambiar la contraseña se cierra tu sesión actual.",
       "sessionNoticeTitle": "Tu sesión se cerrará",
       "sessionNoticeText": "Al cambiar la contraseña se cierra tu sesión actual.",
       "currentPassword": "Contraseña actual",

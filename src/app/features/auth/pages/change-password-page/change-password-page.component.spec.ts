@@ -1,8 +1,11 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { GenericCallout } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -79,22 +82,32 @@ describe('ChangePasswordPageComponent way out', () => {
     expect(findButton('Cerrar sesión')).toBeUndefined();
   });
 
+  /**
+   * Asserts on `GenericCallout`'s own inputs, not on the DOM classes it happens to render with
+   * today: a class rename inside `@2026-p4-fe/ui` must not fail this spec with no real
+   * behavior change.
+   */
+  function soleCallout(): GenericCallout {
+    const callouts = fixture.debugElement.queryAll(By.directive(GenericCallout));
+    expect(callouts.length).toBe(1);
+    return callouts[0].componentInstance as GenericCallout;
+  }
+
   it('shows a single compact warning banner for the forced change, not two', () => {
     render(true);
 
-    const banners = host.querySelectorAll('.tpi-alert');
-    expect(banners.length).toBe(1);
-    expect(banners[0].className).toContain('tone-warning');
-    expect(banners[0].className).toContain('tpi-alert-compact');
-    expect(banners[0].textContent).toContain('Cambio obligatorio');
+    const callout = soleCallout();
+    expect(callout.tone()).toBe('warning');
+    expect(callout.density()).toBe('compact');
+    expect(callout.title()).toBe('Cambio obligatorio');
   });
 
   it('shows a single compact info banner for a voluntary change', () => {
     render(false);
 
-    const banners = host.querySelectorAll('.tpi-alert');
-    expect(banners.length).toBe(1);
-    expect(banners[0].className).toContain('tone-info');
-    expect(banners[0].textContent).toContain('Tu sesión se cerrará');
+    const callout = soleCallout();
+    expect(callout.tone()).toBe('info');
+    expect(callout.density()).toBe('compact');
+    expect(callout.title()).toBe('Tu sesión se cerrará');
   });
 });
