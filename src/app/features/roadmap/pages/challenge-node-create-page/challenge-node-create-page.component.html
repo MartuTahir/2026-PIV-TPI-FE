@@ -93,6 +93,11 @@
                         [value]="source()"
                         (valueChange)="setSource($event)"
                       />
+                      @if (identityLocked()) {
+                        <generic-callout tone="info" density="compact" [live]="false">
+                          <p>{{ 'challengeNodeCreate.source.lockedHint' | t }}</p>
+                        </generic-callout>
+                      }
                     </div>
                     <generic-icon-picker
                       class="cn-icons"
@@ -176,10 +181,10 @@
                         [noResultsLabel]="'challengeNodeCreate.existing.noResults' | t"
                         [options]="poolOptions()"
                         [value]="existingId()"
-                        [disabled]="poolLoading() || saving()"
+                        [disabled]="poolLoading() || saving() || identityLocked()"
                         [required]="true"
                         [error]="existingError()"
-                        (valueChange)="existingId.set($event)"
+                        (valueChange)="chooseExisting($event)"
                       />
                       <!-- The rest of the card shows the chosen challenge, or what to do first. -->
                       @if (existing(); as chosen) {
@@ -309,7 +314,7 @@
                       <generic-date-time-field
                         [label]="'entityEditor.availableFrom' | t"
                         [dateLabel]="'entityEditor.date' | t"
-                        [min]="openedAt"
+                        [min]="openedAt()"
                         [max]="availableUntil()"
                         [error]="fromError()"
                         [disabled]="saving() || !hasWindow()"

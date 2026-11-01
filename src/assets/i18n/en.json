@@ -33254,7 +33254,8 @@
     "source": {
       "label": "Challenge source",
       "new": "New",
-      "existing": "Existing"
+      "existing": "Existing",
+      "lockedHint": "This challenge is already saved for the node. To add another one, go back to the course content and start a new one."
     },
     "existing": {
       "title": "Existing challenge",

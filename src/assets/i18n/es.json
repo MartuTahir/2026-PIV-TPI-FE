@@ -33254,7 +33254,8 @@
     "source": {
       "label": "Origen del desafío",
       "new": "Nuevo",
-      "existing": "Existente"
+      "existing": "Existente",
+      "lockedHint": "Este desafío ya quedó guardado para el nodo. Para agregar otro, volvé al contenido del curso y empezá uno nuevo."
     },
     "existing": {
       "title": "Desafío existente",

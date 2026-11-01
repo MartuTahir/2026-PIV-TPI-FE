@@ -216,6 +216,11 @@ interface PageDraft {
   readonly lastItemEffects: readonly string[];
   readonly reached: number;
   readonly progress: Progress;
+  /**
+   * When the page first opened: the opening is validated against it, so one accepted before
+   * leaving for the practical editor is still valid on return.
+   */
+  readonly openedAt?: string;
 }
 
 /** Query value the editor hands back with, so the page reopens «Contenido» from its draft. */
@@ -451,10 +456,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly source = signal<ChallengeSource>('new');
   readonly sourceOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return [
-      { value: 'new', label: this.i18n.t('challengeNodeCreate.source.new') },
-      { value: 'existing', label: this.i18n.t('challengeNodeCreate.source.existing') },
-    ];
+    const locked = this.identityLocked();
+    return (['new', 'existing'] as const).map(value => ({
+      value,
+      label: this.i18n.t('challengeNodeCreate.source.' + value),
+      // Once something is saved, the other source would describe a different challenge.
+      disabled: locked && value !== this.source(),
+    }));
   });
   readonly existingId = signal('');
   /** The wizard fills what the window leaves, so its bar sits at the same height on every step. */
@@ -489,8 +497,14 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       description: this.i18n.t('teacherCatalog.types.' + item.type),
     }));
   });
+  /**
+   * The chosen existing challenge, only while that is the source: a pick left behind after going
+   * back to «Nuevo» never links the node nor shows in the review.
+   */
   readonly existing = computed(() =>
-    this.poolItems().find(item => item.challengeId === this.existingId()),
+    this.source() === 'existing'
+      ? this.poolItems().find(item => item.challengeId === this.existingId())
+      : undefined,
   );
   readonly iconKey = signal<IconKey>(ICON_KEYS[0]);
   readonly iconOptions = computed<GenericIconPickerOption[]>(() => {
@@ -547,6 +561,12 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
    * its definition and rules are kept as created, out of reach on their steps.
    */
   readonly challengeLocked = computed(() => !!this.progress().challenge);
+  /**
+   * Something is already saved for this page (the new challenge, or the node): its source and the
+   * chosen challenge stay as they are, so the node, the saved challenge and the hand-back to the
+   * course always name the same challenge. Another challenge starts from the course content.
+   */
+  readonly identityLocked = computed(() => !!this.progress().challenge || !!this.progress().nodeId);
 
   // ---- AI of the course: read fresh, the teaching list is not trusted for it.
   private readonly aiCohortResource = inject(HttpGenericService).resource<CourseCohortDetail>(
@@ -647,13 +667,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   // ---- 3. The node in the course (the roadmap's).
   /** When the page opened: the node cannot open before it, to the minute. */
-  readonly openedAt = dateTimeFieldValue();
+  readonly openedAt = signal(dateTimeFieldValue());
   /**
    * Off: the node is open from the moment it is created, with no dates. On: it opens and closes
    * on the dates below. The dates stay on screen while off, dimmed and not editable.
    */
   readonly hasWindow = signal(false);
-  readonly availableFrom = signal(this.openedAt);
+  readonly availableFrom = signal(this.openedAt());
   readonly availableUntil = signal(dateTimeFieldValue(new Date(), 7));
   readonly isMandatory = signal(true);
   readonly publishVisible = signal(true);
@@ -791,7 +811,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.i18n.lang();
     if (!this.hasWindow()) return '';
     const from = localDateTimeToIso(this.availableFrom());
-    const opened = localDateTimeToIso(this.openedAt);
+    const opened = localDateTimeToIso(this.openedAt());
     return from && opened && from < opened
       ? this.i18n.t('challengeNodeCreate.course.fromPast')
       : '';
@@ -1429,6 +1449,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       lastItemEffects: this.lastItemEffects,
       reached: this.reached(),
       progress: this.progress(),
+      openedAt: this.openedAt(),
     };
     try {
       sessionStorage.setItem(this.draftKey(), JSON.stringify(draft));
@@ -1469,6 +1490,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.form.selection.replace(draft.technologies);
     if (draft.executionFunction) this.form.selection.chooseFunction(draft.executionFunction);
     this.iconKey.set(draft.iconKey);
+    if (draft.openedAt) this.openedAt.set(draft.openedAt);
     this.hasWindow.set(draft.hasWindow);
     this.availableFrom.set(draft.availableFrom);
     this.availableUntil.set(draft.availableUntil);
@@ -1532,9 +1554,16 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   }
 
   setSource(value: string): void {
+    if (this.identityLocked()) return;
     const source: ChallengeSource = value === 'existing' ? 'existing' : 'new';
     this.source.set(source);
     this.triedStep.set(null);
+  }
+
+  /** Chooses the existing challenge; once the node is saved with one, it stays. */
+  chooseExisting(id: string): void {
+    if (this.identityLocked()) return;
+    this.existingId.set(id);
   }
 
   setLivesMode(value: string): void {
