@@ -21,7 +21,6 @@ describe('IslandHoverCardComponent', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     const fixture = TestBed.createComponent(IslandHoverCardComponent);
     fixture.componentRef.setInput('section', section);
-    fixture.componentRef.setInput('emoji', '🌿');
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
@@ -56,7 +55,6 @@ describe('IslandHoverCardComponent', () => {
         ...SECTION,
         modules: [tower('t1'), tower('t2')],
       });
-      fixture.componentRef.setInput('emoji', '🌿');
       for (const [name, value] of Object.entries(inputs)) {
         fixture.componentRef.setInput(name, value);
       }

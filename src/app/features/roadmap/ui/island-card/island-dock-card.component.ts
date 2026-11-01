@@ -5,9 +5,13 @@ import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
 import { isContentStretch } from '../../domain/world-gen/from-nodes';
 import type { Section } from '../../domain/world-gen/world-types';
-import { islandLook } from './island-look';
+import { islandImage, islandLook, islandMotion } from './island-look';
 
-/** Card of an island of the archipelago, in the colours of its biome. */
+/**
+ * The card of an island of the archipelago: a slab of the stone of its biome with its ornament
+ * growing over the corners, the emblem of the island glowing on the left, how much of it the
+ * student has done, and a big button to go in.
+ */
 @Component({
   selector: 'app-island-dock-card',
   imports: [GenericButtonStyle, GenericIcon, TPipe],
@@ -19,22 +23,37 @@ import { islandLook } from './island-look';
       [style]="look()"
       [attr.data-biome]="section().biome ?? 'meadow'"
     >
+      <!-- The slab of stone: a layer of its own, so its shadow is not painted again with every move
+           of the things that animate over it. -->
+      <span class="island-slab" aria-hidden="true"></span>
+      <!-- What the biome makes of the slab: an effect that moves over it, and a fringe on its edge. -->
+      <span class="island-fx" aria-hidden="true"></span>
+      <span class="island-fringe" aria-hidden="true"></span>
+      <!-- The weather of the biome: snow, embers, petals, stars... drifting over the stone. -->
+      <span class="island-motes" aria-hidden="true" [class.falling]="falling()">
+        @for (mote of motes; track mote) {
+          <i [style.--i]="mote"></i>
+        }
+      </span>
       @if (lockedMessage()) {
         <!-- Fog veil of a unit the student cannot enter yet: a token-built layer, never plain
              opacity, so it disappears the moment the unit unlocks. -->
         <span class="island-fog" aria-hidden="true"></span>
       }
-      <span class="island-deco" aria-hidden="true"></span>
+      <span class="island-flora" aria-hidden="true"></span>
       @if (orderLabel(); as label) {
         <!-- The place on the route, on a ribbon over the top edge: "Unit 3 of 5" -->
         <span class="island-ribbon">{{ label }}</span>
       }
       <div class="island-row">
-        <span class="island-emoji" aria-hidden="true">{{ emoji() }}</span>
+        <span class="island-ring" aria-hidden="true">
+          <span class="island-aura"></span>
+          <img class="island-emblem" [src]="image()" alt="" />
+        </span>
 
         <div class="island-info">
           <div class="island-head">
-            <h2 class="island-title">{{ section().title }}</h2>
+            <h2 class="island-title" [attr.title]="section().title">{{ section().title }}</h2>
             @if (complete()) {
               <span class="island-seal">{{ 'islandCard.complete' | t }}</span>
             }
@@ -54,11 +73,13 @@ import { islandLook } from './island-look';
                 'islandCard.stars' | t: { visited: starsDone(), total: starsTotal() }
               "
             >
-              <span class="island-bar" aria-hidden="true">
+              <span class="island-bar" aria-hidden="true" [style.--n]="segments()">
                 <span class="island-bar-fill" [style.width.%]="percent()"></span>
               </span>
+              <span class="island-star-badge" aria-hidden="true">
+                <img class="island-star-icon" src="assets/roadmap/ui/star.svg" alt="" />
+              </span>
               <span class="island-stars">
-                <img class="island-star-icon" src="assets/roadmap/ui/star.png" alt="" />
                 {{ 'islandCard.stars' | t: { visited: starsDone(), total: starsTotal() } }}
               </span>
             </div>
@@ -74,7 +95,7 @@ import { islandLook } from './island-look';
                           (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany') | t,
                       };
               <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/tower.png" alt="" />
+                <img class="island-icon" src="assets/roadmap/ui/tower.svg" alt="" />
                 {{ towersText }}
               </span>
             }
@@ -88,7 +109,7 @@ import { islandLook } from './island-look';
                           (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany') | t,
                       };
               <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/book.png" alt="" />
+                <img class="island-icon" src="assets/roadmap/ui/book.svg" alt="" />
                 {{ contentsText }}
               </span>
             }
@@ -96,12 +117,12 @@ import { islandLook } from './island-look';
             @if (section().parentTitle; as unit) {
               @let zone = 'islandCard.zoneOf' | t: { name: unit };
               <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
+                <img class="island-icon" src="assets/roadmap/ui/zone.svg" alt="" />
                 <span class="island-zone" [attr.title]="zone">{{ zone }}</span>
               </span>
             } @else if (section().zoneCount; as zones) {
               <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
+                <img class="island-icon" src="assets/roadmap/ui/zone.svg" alt="" />
                 {{ (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones } }}
               </span>
             }
@@ -149,7 +170,6 @@ export class IslandDockCardComponent {
   protected readonly towerCount = computed(
     () => this.section().modules.filter(m => !isContentStretch(m.id)).length,
   );
-  readonly emoji = input.required<string>();
   readonly complete = input(false);
   readonly visited = input(0);
   readonly total = input(0);
@@ -161,12 +181,20 @@ export class IslandDockCardComponent {
   protected readonly starsDone = computed(() => this.visited() + this.passed());
   /** Stars the island has: its contents plus its challenges. */
   protected readonly starsTotal = computed(() => this.total() + this.towerCount());
+  /** The notches of the bar, one for each star, unless there are too many to tell apart. */
+  protected readonly segments = computed(() => (this.starsTotal() <= 24 ? this.starsTotal() : 0));
   /** How much of the island is done, for the bar. */
   protected readonly percent = computed(() =>
     this.starsTotal() > 0 ? Math.round((this.starsDone() / this.starsTotal()) * 100) : 0,
   );
   /** The colours of the biome of the unit. */
   protected readonly look = computed(() => islandLook(this.section().biome));
+  /** Whether the specks of the weather fall (snow, petals) or rise (embers, sparks). */
+  protected readonly falling = computed(() => islandMotion(this.section().biome) === 'fall');
+  /** The specks of the weather. */
+  protected readonly motes = Array.from({ length: 14 }, (_, index) => index);
+  /** The image of the biome, in the emblem. */
+  protected readonly image = computed(() => islandImage(this.section().biome));
   readonly label = input('');
   /** Place on the route, e.g. "Unit 3 of 5": the number the path shows over the island. */
   readonly orderLabel = input<string | null>(null);

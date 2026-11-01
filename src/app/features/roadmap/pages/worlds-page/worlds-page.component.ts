@@ -36,7 +36,7 @@ import {
 } from '../../../../core/organization/organization-route.util';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
-import type { Biome, Section } from '../../domain/world-gen/world-types';
+import type { Section } from '../../domain/world-gen/world-types';
 import {
   UnlockCelebrationRunner,
   type UnlockSnapshot,
@@ -245,7 +245,6 @@ function supportsWebgl(): boolean {
               @if (hoveredSection(); as hu) {
                 <app-island-hover-card
                   [section]="hu"
-                  [emoji]="biomeEmoji(hu.biome)"
                   [complete]="complete(hu.id)"
                   [visited]="visitedOf(hu.id)"
                   [passed]="passedOf(hu.id)"
@@ -321,7 +320,6 @@ function supportsWebgl(): boolean {
         @if (chosen(); as u) {
           <app-island-dock-card
             [section]="u"
-            [emoji]="biomeEmoji(u.biome)"
             [complete]="complete(u.id)"
             [visited]="visitedOf(u.id)"
             [passed]="passedOf(u.id)"
@@ -1169,19 +1167,6 @@ export class WorldsPageComponent implements OnDestroy {
 
   protected attachmentsOf(sectionId: string): number {
     return this.attachmentIds(sectionId).length;
-  }
-
-  protected biomeEmoji(biome: Biome | undefined): string {
-    if (biome === 'desert') return '🏜️';
-    if (biome === 'snow') return '❄️';
-    if (biome === 'lava') return '🌋';
-    if (biome === 'space') return '🚀';
-    if (biome === 'japan') return '⛩️';
-    if (biome === 'zombie') return '🧟';
-    if (biome === 'cyberpunk') return '🌃';
-    if (biome === 'cemetery') return '🪦';
-    if (biome === 'pirate') return '🏝️';
-    return '🌿';
   }
 
   /** Islands as the 3D engine draws them, with the student's current progress. */

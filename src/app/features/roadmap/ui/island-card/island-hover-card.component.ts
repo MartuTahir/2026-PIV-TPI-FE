@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { TPipe } from '../../../../core/i18n';
 import { isContentStretch } from '../../domain/world-gen/from-nodes';
 import type { Section } from '../../domain/world-gen/world-types';
-import { islandLook } from './island-look';
+import { islandImage, islandLook } from './island-look';
 
 /** The small card of an island under the cursor: the card of the bottom, with less on it. */
 @Component({
@@ -20,13 +20,18 @@ import { islandLook } from './island-look';
       [style.left.px]="x()"
       [style.top.px]="y()"
     >
+      <span class="hover-slab" aria-hidden="true"></span>
+      <span class="hover-fx" aria-hidden="true"></span>
+      <span class="hover-fringe" aria-hidden="true"></span>
       @if (lockMessage()) {
         <!-- Same fog veil as the unit's card, so a locked island looks closed at a glance. -->
         <span class="hover-fog" aria-hidden="true"></span>
       }
-      <span class="hover-deco" aria-hidden="true"></span>
       <div class="hover-head">
-        <span class="hover-emoji" aria-hidden="true">{{ emoji() }}</span>
+        <span class="hover-ring" aria-hidden="true">
+          <span class="hover-aura"></span>
+          <img class="hover-emblem" [src]="image()" alt="" />
+        </span>
         <div class="hover-body">
           <h3 class="hover-title">{{ section().title }}</h3>
           <div class="hover-tags">
@@ -55,7 +60,7 @@ import { islandLook } from './island-look';
             <span class="hover-bar-fill" [style.width.%]="percent()"></span>
           </span>
           <span class="hover-stars">
-            <img class="hover-star-icon" src="assets/roadmap/ui/star.png" alt="" />
+            <img class="hover-star-icon" src="assets/roadmap/ui/star.svg" alt="" />
             {{ starsDone() }}/{{ starsTotal() }}
           </span>
         </div>
@@ -76,7 +81,7 @@ import { islandLook } from './island-look';
             [attr.aria-label]="towersText"
             [attr.title]="towersText"
           >
-            <img class="hover-icon" src="assets/roadmap/ui/tower.png" alt="" />
+            <img class="hover-icon" src="assets/roadmap/ui/tower.svg" alt="" />
             {{ towerCount() }}
           </span>
         }
@@ -94,7 +99,7 @@ import { islandLook } from './island-look';
             [attr.aria-label]="contentsText"
             [attr.title]="contentsText"
           >
-            <img class="hover-icon" src="assets/roadmap/ui/book.png" alt="" />
+            <img class="hover-icon" src="assets/roadmap/ui/book.svg" alt="" />
             {{ total() }}
           </span>
         }
@@ -102,12 +107,12 @@ import { islandLook } from './island-look';
         @if (section().parentTitle; as unit) {
           @let zone = 'islandCard.zoneOf' | t: { name: unit };
           <span class="hover-stat">
-            <img class="hover-icon" src="assets/roadmap/ui/zone.png" alt="" />
+            <img class="hover-icon" src="assets/roadmap/ui/zone.svg" alt="" />
             <span class="hover-zone" [attr.title]="zone">{{ zone }}</span>
           </span>
         } @else if (section().zoneCount; as zones) {
           <span class="hover-stat">
-            <img class="hover-icon" src="assets/roadmap/ui/zone.png" alt="" />
+            <img class="hover-icon" src="assets/roadmap/ui/zone.svg" alt="" />
             {{ (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones } }}
           </span>
         }
@@ -123,7 +128,6 @@ export class IslandHoverCardComponent {
   protected readonly towerCount = computed(
     () => this.section().modules.filter(m => !isContentStretch(m.id)).length,
   );
-  readonly emoji = input.required<string>();
   readonly complete = input(false);
   readonly visited = input(0);
   readonly total = input(0);
@@ -141,6 +145,8 @@ export class IslandHoverCardComponent {
   );
   /** The colours of the biome of the unit. */
   protected readonly look = computed(() => islandLook(this.section().biome));
+  /** The image of the biome, in the emblem. */
+  protected readonly image = computed(() => islandImage(this.section().biome));
   readonly x = input(0);
   readonly y = input(0);
   readonly above = input(true);

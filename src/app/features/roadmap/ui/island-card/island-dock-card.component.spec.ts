@@ -21,7 +21,6 @@ describe('IslandDockCardComponent', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
     const fixture = TestBed.createComponent(IslandDockCardComponent);
     fixture.componentRef.setInput('section', SECTION);
-    fixture.componentRef.setInput('emoji', '🌿');
     fixture.componentRef.setInput('label', 'Entrar');
     fixture.componentRef.setInput('lockedMessage', lockedMessage);
     fixture.detectChanges();
@@ -54,7 +53,6 @@ describe('IslandDockCardComponent', () => {
       TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
       const fixture = TestBed.createComponent(IslandDockCardComponent);
       fixture.componentRef.setInput('section', { ...SECTION, modules });
-      fixture.componentRef.setInput('emoji', '🌿');
       fixture.componentRef.setInput('label', 'Entrar');
       fixture.componentRef.setInput('total', chests);
       fixture.detectChanges();
@@ -100,7 +98,6 @@ describe('IslandDockCardComponent', () => {
       TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
       const fixture = TestBed.createComponent(IslandDockCardComponent);
       fixture.componentRef.setInput('section', { ...SECTION, parentTitle: LONG });
-      fixture.componentRef.setInput('emoji', '🌿');
       fixture.componentRef.setInput('label', 'Entrar');
       fixture.detectChanges();
       return fixture.nativeElement as HTMLElement;
@@ -123,7 +120,6 @@ describe('IslandDockCardComponent', () => {
         ...SECTION,
         modules: [tower('t1'), tower('t2')],
       });
-      fixture.componentRef.setInput('emoji', '🌿');
       fixture.componentRef.setInput('label', 'Entrar');
       for (const [name, value] of Object.entries(inputs)) {
         fixture.componentRef.setInput(name, value);
@@ -155,7 +151,6 @@ describe('IslandDockCardComponent', () => {
     function card(section: Partial<Section>, complete = false): HTMLElement {
       const fixture = TestBed.createComponent(IslandDockCardComponent);
       fixture.componentRef.setInput('section', { ...SECTION, ...section });
-      fixture.componentRef.setInput('emoji', '🌿');
       fixture.componentRef.setInput('label', 'Entrar');
       fixture.componentRef.setInput('complete', complete);
       fixture.detectChanges();
@@ -172,6 +167,16 @@ describe('IslandDockCardComponent', () => {
       expect(frame('lava')).not.toBe(frame('snow'));
       // a unit with no biome looks like the meadow
       expect(frame(undefined)).toBe(frame('meadow'));
+    });
+
+    it('grows the ornament of its biome over the card', () => {
+      const flora = (biome: Section['biome']): string | undefined =>
+        card({ biome })
+          .querySelector<HTMLElement>('.island-card')
+          ?.style.getPropertyValue('--flora');
+
+      expect(flora('snow')).toContain('data:image/svg+xml');
+      expect(flora('lava')).not.toBe(flora('snow'));
     });
 
     it('says nothing about the description of a unit that has none', () => {
