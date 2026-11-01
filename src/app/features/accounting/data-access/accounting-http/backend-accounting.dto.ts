@@ -96,6 +96,7 @@ export type BackendCoinMovementType =
   | 'COLLECTIVE_FORFEIT_DEBIT'
   | 'CHALLENGE_ADJUSTMENT_CREDIT'
   | 'CHALLENGE_ADJUSTMENT_DEBIT'
+  | 'CHEST_REWARD_CREDIT'
   | 'COINS_REVERSAL';
 
 /** One immutable coins ledger entry (`LedgerEntryView`). */

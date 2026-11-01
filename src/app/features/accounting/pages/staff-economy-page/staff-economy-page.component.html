@@ -1,0 +1,148 @@
+@if (forbidden()) {
+  <app-manage-forbidden-state />
+} @else {
+  <section class="economy">
+    <app-manage-market-nav [courseId]="courseId()" section="movements" />
+    <div class="head-row">
+      <div>
+        <h2>{{ 'accounting.staffEconomy.title' | t }}</h2>
+        <p class="sub">{{ 'accounting.staffEconomy.subtitle' | t }}</p>
+      </div>
+      <div class="period">
+        <span class="period-label" aria-hidden="true">{{ 'accounting.movements.period' | t }}</span>
+        <generic-select
+          [ariaLabel]="'accounting.movements.period' | t"
+          [options]="periodOptions()"
+          [value]="period()"
+          (valueChange)="pickPeriod($event)"
+        />
+        <generic-button
+          variant="ghost"
+          iconOnly
+          [ariaLabel]="'accounting.staffEconomy.reload' | t"
+          (click)="reload()"
+        >
+          <generic-icon name="redo" [size]="16" />
+        </generic-button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div #main class="main">
+        <div
+          class="filter-bar"
+          role="search"
+          [attr.aria-label]="'accounting.staffEconomy.filtersLabel' | t"
+        >
+          <generic-search-field
+            class="search"
+            [placeholder]="'accounting.staffEconomy.searchPlaceholder' | t"
+            [label]="'accounting.staffEconomy.searchPlaceholder' | t"
+            [clearLabel]="'accounting.movements.clearSearch' | t"
+            [value]="search()"
+            (valueChange)="search.set($event)"
+          />
+          <generic-select
+            [ariaLabel]="'accounting.staffEconomy.filterLabel' | t"
+            [options]="filterOptions()"
+            [value]="filter()"
+            (valueChange)="pickFilter($event)"
+          />
+          <generic-input
+            type="date"
+            [ariaLabel]="'accounting.movements.rangeFrom' | t"
+            [value]="fromDay()"
+            (valueChange)="pickDay('from', $event)"
+          />
+          <generic-input
+            type="date"
+            [ariaLabel]="'accounting.movements.rangeTo' | t"
+            [error]="rangeError()"
+            [value]="toDay()"
+            (valueChange)="pickDay('to', $event)"
+          />
+        </div>
+
+        @if (roster.error()) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [title]="'accounting.staffEconomy.rosterFailed' | t"
+          >
+            <generic-button action variant="ghost" size="sm" (click)="roster.reload()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+
+        <div [attr.aria-busy]="loading()">
+          <p class="tpi-sr-only" role="status">
+            @if (loading()) {
+              {{ 'accounting.movements.loading' | t }}
+            }
+          </p>
+          @if (rangeError()) {
+            <!-- The field of the bar already says what to fix. -->
+          } @else if (movements.error()) {
+            <app-error-state
+              [title]="'accounting.staffEconomy.loadErrorTitle' | t"
+              [description]="errorDescription()"
+              [retryLabel]="'common.actions.retry' | t"
+              (retry)="movements.reload()"
+            />
+          } @else if (firstLoad()) {
+            <div aria-hidden="true">
+              <generic-skeleton variant="text" [lines]="pageSize" />
+            </div>
+          } @else if (!rows().length) {
+            <generic-empty-state
+              [title]="'accounting.movements.emptyTitle' | t"
+              [description]="'accounting.movements.emptyDescription' | t"
+            >
+              @if (isFiltered()) {
+                <generic-button action variant="ghost" size="sm" (click)="clearFilters()">
+                  {{ 'accounting.movements.clearFilters' | t }}
+                </generic-button>
+              }
+            </generic-empty-state>
+          } @else {
+            <app-staff-movements-table
+              [movements]="rows()"
+              [challengeTitles]="challengeTitles()"
+              (opened)="onOpened($event)"
+            />
+            @if (total() > pageSize) {
+              <generic-pagination
+                appAnnouncePagination
+                class="pager"
+                [noun]="'accounting.movements.pagination.noun' | t"
+                [showingLabel]="'accounting.movements.pagination.showing' | t"
+                [ofLabel]="'accounting.movements.pagination.of' | t"
+                [pageSizeLabel]="'accounting.movements.pagination.pageSize' | t"
+                [navLabel]="'accounting.movements.pagination.nav' | t"
+                [previousLabel]="'accounting.movements.pagination.previous' | t"
+                [nextLabel]="'accounting.movements.pagination.next' | t"
+                [pageLabel]="'accounting.movements.pagination.page' | t"
+                [page]="page()"
+                [pageSize]="pageSize"
+                [pageSizeOptions]="[]"
+                [total]="total()"
+                (pageChange)="page.set($event)"
+              />
+            }
+          }
+        </div>
+      </div>
+
+      <app-staff-economy-summary
+        [summary]="summaryValue()"
+        [summaryFailed]="!!summary.error()"
+        [catalog]="catalogFigures()"
+        [catalogFailed]="catalogFailed()"
+        (filterPicked)="pickFromCard($event)"
+        (retrySummary)="summary.reload()"
+        (retryCatalog)="catalog.reload(); storeSales.reload()"
+      />
+    </div>
+  </section>
+}
