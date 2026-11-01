@@ -354,11 +354,17 @@ describe('TeacherPanelPageComponent', () => {
     await settle();
   }
 
+  /** 1-based position of a table column, from the columns the page itself builds. */
+  function columnIndex(key: string): number {
+    return fixture.componentInstance.columns().findIndex(column => column.key === key) + 1;
+  }
+
   /** Names shown in the table, in order. */
   function listedNames(): string[] {
-    return Array.from(element().querySelectorAll('generic-table tbody tr td:nth-child(2)')).map(
-      cell => (cell.textContent ?? '').split(' · ')[0].trim(),
-    );
+    const student = columnIndex('student');
+    return Array.from(
+      element().querySelectorAll(`generic-table tbody tr td:nth-child(${student})`),
+    ).map(cell => (cell.textContent ?? '').split(' · ')[0].trim());
   }
 
   /** The filter select called `menu` ("Riesgo" or "Evolución"). */
@@ -496,7 +502,8 @@ describe('TeacherPanelPageComponent', () => {
     expect(listedNames()).toEqual(['Rosa Rojo', 'Yago Amarillo', 'Gabriela Verde']);
     const text = element().textContent ?? '';
     expect(text).toContain('red-0001@alumnos.frc.utn.edu.ar');
-    expect(text).toContain('L-red-0001');
+    // A PROFESSOR does not get the file id of the students, so the column is not even there.
+    expect(text).not.toContain('L-red-0001');
     expect(text).toContain('Riesgo alto');
     expect(text).not.toContain('Más de 10 días sin actividad');
   });
@@ -1748,10 +1755,12 @@ describe('TeacherPanelPageComponent', () => {
     );
 
   /** Academic status shown in the table, in order. */
-  const listedStatuses = (): string[] =>
-    Array.from(element().querySelectorAll('generic-table tbody tr td:nth-child(4)')).map(cell =>
-      (cell.textContent ?? '').trim(),
-    );
+  const listedStatuses = (): string[] => {
+    const status = columnIndex('status');
+    return Array.from(
+      element().querySelectorAll(`generic-table tbody tr td:nth-child(${status})`),
+    ).map(cell => (cell.textContent ?? '').trim());
+  };
 
   const retryButton = (): HTMLElement | null =>
     element().querySelector<HTMLElement>('generic-callout generic-button');
@@ -2918,7 +2927,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(fixture.debugElement.query(By.css('.challenges-ratio-text'))).toBeNull();
 
       const badgeDebugElements = fixture.debugElement.queryAll(
-        By.css('generic-table tbody tr td:nth-child(4) generic-badge'),
+        By.css(`generic-table tbody tr td:nth-child(${columnIndex('status')}) generic-badge`),
       );
       expect(badgeDebugElements.length).toBe(3);
       expect((badgeDebugElements[0].componentInstance as GenericBadge).tone()).toBe('danger');
@@ -3243,7 +3252,9 @@ describe('TeacherPanelPageComponent', () => {
     });
 
     it('table_inEnglishLocale_rendersLocalizedHeadersAndAttemptsRatioWhenChallengePassedInMultipleAttempts', async () => {
-      // GIVEN: English i18n dictionary and a student who passed 1 challenge in 3 attempts (2 passed attempts, 1 failed)
+      // GIVEN: an ADMIN, who also gets the file id column, an English i18n dictionary and a
+      // student who passed 1 challenge in 3 attempts (2 passed attempts, 1 failed)
+      TestBed.inject(TokenStoreService).setFromMe(meWithRole('ADMIN'));
       const i18n = TestBed.inject(I18nPort) as FakeI18nPort;
       const dict = (i18n as unknown as { dictionary: Record<string, string> }).dictionary;
       dict['admin.teacherPanel.columns.legajo'] = 'File ID';

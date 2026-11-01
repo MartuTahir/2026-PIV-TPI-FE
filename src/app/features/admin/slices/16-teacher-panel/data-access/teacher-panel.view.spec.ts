@@ -1031,6 +1031,56 @@ describe('toTableRows', () => {
     ]);
   });
 
+  it('buildStudentTableColumns_withoutLegajo_leavesOutTheFileIdColumn', () => {
+    // GIVEN: the users directory keeps the file id from a PROFESSOR
+    const fakeEn = new FakeI18nPort({
+      'admin.teacherPanel.columns.legajo': 'File ID',
+      'admin.teacherPanel.columns.student': 'Student',
+      'admin.teacherPanel.columns.challenges': 'Attempts',
+      'admin.teacherPanel.columns.status': 'Academic status',
+      'admin.teacherPanel.columns.gamification': 'Gamification',
+    });
+
+    // WHEN
+    const columns = buildStudentTableColumns(fakeEn, false, false);
+
+    // THEN
+    expect(columns.map(column => column.header)).toEqual([
+      'Student',
+      'Attempts',
+      'Academic status',
+      'Gamification',
+    ]);
+  });
+
+  it('buildStudentTableColumns_withoutLegajoAndWithCourse_keepsTheCourseAfterTheStudent', () => {
+    // GIVEN / WHEN
+    const columns = buildStudentTableColumns(undefined, true, false);
+
+    // THEN
+    expect(columns.map(column => column.key)).toEqual([
+      'student',
+      'course',
+      'challenges',
+      'status',
+      'gamification',
+    ]);
+  });
+
+  it('buildStudentTableColumns_withLegajo_keepsTheFileIdColumnFirst', () => {
+    // GIVEN / WHEN
+    const columns = buildStudentTableColumns(undefined, false, true);
+
+    // THEN
+    expect(columns.map(column => column.key)).toEqual([
+      'legajo',
+      'student',
+      'challenges',
+      'status',
+      'gamification',
+    ]);
+  });
+
   it('toTableRows_studentWithReasons_showsOnlyTheRiskInTheStatus', () => {
     // GIVEN / WHEN
     const [row] = toTableRows(rowOf());
