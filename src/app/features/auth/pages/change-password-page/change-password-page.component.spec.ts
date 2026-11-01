@@ -78,4 +78,23 @@ describe('ChangePasswordPageComponent way out', () => {
 
     expect(findButton('Cerrar sesión')).toBeUndefined();
   });
+
+  it('shows a single compact warning banner for the forced change, not two', () => {
+    render(true);
+
+    const banners = host.querySelectorAll('.tpi-alert');
+    expect(banners.length).toBe(1);
+    expect(banners[0].className).toContain('tone-warning');
+    expect(banners[0].className).toContain('tpi-alert-compact');
+    expect(banners[0].textContent).toContain('Cambio obligatorio');
+  });
+
+  it('shows a single compact info banner for a voluntary change', () => {
+    render(false);
+
+    const banners = host.querySelectorAll('.tpi-alert');
+    expect(banners.length).toBe(1);
+    expect(banners[0].className).toContain('tone-info');
+    expect(banners[0].textContent).toContain('Tu sesión se cerrará');
+  });
 });

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -63,6 +63,9 @@ export class ChangePasswordFormComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+
+  /** Set by `/change-password` for the mandatory flow; left `false` for the profile drawer. */
+  readonly forced = input(false);
 
   protected readonly newPassword = signal('');
   /** What the strength meter knows about the person, so a password built on it is flagged. */
