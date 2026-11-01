@@ -291,7 +291,7 @@
   grid-area: 2 / 2;
 }
 
-@media (width > 1200px) {
+@media (width > 1240px) {
   .auction.is-row {
     display: grid;
     grid-template-columns: var(--auction-row-columns);
@@ -322,12 +322,15 @@
   }
 
   .auction.is-row .action {
+    grid-column: 5;
+    grid-row: 1;
     padding-left: var(--auction-row-gap);
     border-left: var(--border-width) solid var(--border-subtle);
   }
 
   .auction.is-row .final-notice {
     grid-column: 1 / -1;
+    grid-row: 2;
   }
 }
 

@@ -121,13 +121,13 @@
 .cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: auto;
+  grid-auto-rows: 1fr;
   gap: var(--space-3);
 }
 
 /* Columns shared by the header below and every row of the list. */
 .list-rows {
-  --auction-row-columns: minmax(16rem, 2fr) 6.5rem 6rem minmax(9rem, 1fr) minmax(25rem, 2fr);
+  --auction-row-columns: minmax(13rem, 2fr) 5.5rem 5.5rem minmax(7.5rem, 1fr) minmax(22rem, 2fr);
   --auction-row-gap: var(--space-4);
   --auction-row-padding: var(--space-4);
 
@@ -140,7 +140,7 @@
   display: none;
 }
 
-@media (width > 1200px) {
+@media (width > 1240px) {
   .list-head {
     display: grid;
     grid-template-columns: var(--auction-row-columns);
@@ -225,7 +225,7 @@
   }
 
   .cards {
-    grid-auto-rows: auto;
+    grid-auto-rows: 1fr;
     align-content: start;
   }
 

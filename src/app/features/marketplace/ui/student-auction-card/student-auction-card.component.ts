@@ -185,7 +185,6 @@ const MY_ICONS: Record<StudentBidState, GenericIconName> = {
                   size="sm"
                   iconOnly
                   [attr.aria-label]="'marketplace.studentAuctions.decreaseBid' | t"
-                  [attr.aria-disabled]="!canDecrease()"
                   [disabled]="!canDecrease()"
                   (click)="adjustAmount(-1)"
                 >
@@ -223,7 +222,6 @@ const MY_ICONS: Record<StudentBidState, GenericIconName> = {
                   size="sm"
                   iconOnly
                   [attr.aria-label]="'marketplace.studentAuctions.increaseBid' | t"
-                  [attr.aria-disabled]="!canIncrease()"
                   [disabled]="!canIncrease()"
                   (click)="adjustAmount(1)"
                 >
@@ -240,7 +238,6 @@ const MY_ICONS: Record<StudentBidState, GenericIconName> = {
                   variant="gold"
                   [size]="layout() === 'row' ? 'sm' : 'md'"
                   block
-                  [attr.aria-disabled]="!canSend() || isSubmitting()"
                   [disabled]="!canSend() || isSubmitting()"
                   (click)="sendBid()"
                 >
@@ -260,7 +257,6 @@ const MY_ICONS: Record<StudentBidState, GenericIconName> = {
                     destructive
                     [size]="layout() === 'row' ? 'sm' : 'md'"
                     block
-                    [attr.aria-disabled]="isSubmitting()"
                     [disabled]="isSubmitting()"
                     (click)="withdraw.emit()"
                   >

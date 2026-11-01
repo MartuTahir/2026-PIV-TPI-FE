@@ -11,7 +11,6 @@ import {
 } from '@angular/core';
 import {
   GenericItemIcon,
-  GenericButton,
   GenericEmptyState,
   GenericIcon,
   GenericSearchField,

@@ -278,7 +278,7 @@ generic-title[tabindex='-1'] {
   pointer-events: none;
 }
 
-/* The bid amount of the auctions list is one piece of a grouped control: GenericInput has no
+/* ui-kit#344: The bid amount of the auctions list is one piece of a grouped control: GenericInput has no
    borderless or centred mode, and the kit's control class is global. */
 generic-input.auction-row-amount .tpi-control {
   height: auto;
