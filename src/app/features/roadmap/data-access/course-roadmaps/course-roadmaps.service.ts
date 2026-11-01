@@ -85,7 +85,7 @@ export class CourseRoadmapsService {
       );
   }
 
-  /** Renames it, makes it the primary one or changes its XP mode. */
+  /** Renames it, makes it the primary one, changes its XP mode or hides/shows it to students. */
   update(roadmapId: string, patch: CourseRoadmapPatch): Observable<CourseRoadmap> {
     return this.http
       .patch<ApiResponse<CourseRoadmap>>(
@@ -95,6 +95,18 @@ export class CourseRoadmapsService {
       .pipe(
         map(response => response.data),
         catchError((error: unknown) => throwError(() => toRoadmapApiError('updateRoadmap', error))),
+      );
+  }
+
+  /** Archives it (soft delete with its units and nodes, no undo; the progress is kept). */
+  archive(roadmapId: string): Observable<void> {
+    return this.http
+      .post<void>(`${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/archive`, {})
+      .pipe(
+        map(() => undefined),
+        catchError((error: unknown) =>
+          throwError(() => toRoadmapApiError('archiveRoadmap', error)),
+        ),
       );
   }
 

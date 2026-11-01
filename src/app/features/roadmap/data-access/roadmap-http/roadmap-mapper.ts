@@ -34,6 +34,7 @@ import {
   UnlockedNodeDetail,
   CourseMaterials,
   ITEM_EFFECTS,
+  type AiRole,
   type ItemEffect,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
@@ -189,12 +190,27 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     ...challengeParametersOf(node),
     ...itemEffectsOf(node),
     ...aiUsageOf(node),
+    ...aiRolesOf(node),
   };
 }
 
-/** `uses_ai` of a node; absent (or null) means off, so no `usesAi` key is added. */
+/**
+ * `uses_ai` of a node. An absent or `null` value means the node sets no override, so no `usesAi`
+ * key is added and the challenge and the cohort decide.
+ */
 function aiUsageOf(dto: { usesAi?: boolean | null }): { usesAi?: boolean } {
   return typeof dto.usesAi === 'boolean' ? { usesAi: dto.usesAi } : {};
+}
+
+/** `ai_roles` of a node; absent or `null` means the node inherits the challenge's own. */
+function aiRolesOf(dto: { aiRoles?: readonly string[] | null }): { aiRoles?: AiRole[] } {
+  if (!Array.isArray(dto.aiRoles)) return {};
+  return { aiRoles: dto.aiRoles.filter(isAiRole) };
+}
+
+/** Narrows a wire code to a known assistant; anything else is dropped. */
+function isAiRole(value: string): value is AiRole {
+  return value === 'TUTOR' || value === 'CORRECTOR';
 }
 
 /**
@@ -424,6 +440,8 @@ export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendN
   if (dto.availableUntil !== undefined) body.availableUntil = dto.availableUntil;
   if (dto.allowedRetries !== undefined) body.allowedRetries = dto.allowedRetries;
   if (dto.timeLimitMinutes !== undefined) body.timeLimitMinutes = dto.timeLimitMinutes;
+  // `null` is a real value here: it gives the challenge's own assistants back.
+  if (dto.aiRoles !== undefined) body.aiRoles = dto.aiRoles;
   return body;
 }
 
@@ -705,6 +723,7 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'prerequisite_pending',
   'unit_prerequisite_pending',
   'no_lives',
+  'lives_available',
   'node_unavailable',
   'origin_unavailable',
   'challenge_unavailable',

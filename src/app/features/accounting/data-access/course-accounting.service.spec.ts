@@ -9,6 +9,7 @@ import { LoggerService } from '../../../core/logger/logger.service';
 import { User } from '../../auth/data-access/auth.models';
 import {
   BackendAccountState,
+  BackendEquipmentRow,
   BackendInventory,
   BackendItemStatus,
 } from './accounting-http/backend-accounting.dto';
@@ -389,24 +390,50 @@ describe('CourseAccountingService', () => {
 });
 
 describe('withEquipped', () => {
+  interface Unit {
+    itemInstanceId: string;
+    status: BackendItemStatus;
+    equippedRow?: BackendEquipmentRow | null;
+  }
   const unit = (
     itemInstanceId: string,
     status: BackendItemStatus,
-  ): { itemInstanceId: string; status: BackendItemStatus } => ({ itemInstanceId, status });
+    equippedRow?: BackendEquipmentRow | null,
+  ): Unit => ({ itemInstanceId, status, ...(equippedRow !== undefined ? { equippedRow } : {}) });
 
-  it('equips the listed instances and frees the equipped ones left out', () => {
+  it('equips the listed instances in their row and frees the equipped ones left out', () => {
     const items = [
       unit('a', 'AVAILABLE'),
-      unit('b', 'EQUIPPED'),
-      unit('c', 'EQUIPPED'),
+      unit('b', 'EQUIPPED', 'PRACTICAL'),
+      unit('c', 'EQUIPPED', 'THEORETICAL'),
       unit('r', 'RESERVED'),
     ];
 
-    expect(withEquipped(items, ['a', 'c', 'r'])).toEqual([
-      unit('a', 'EQUIPPED'),
-      unit('b', 'AVAILABLE'),
-      unit('c', 'EQUIPPED'),
+    expect(
+      withEquipped(items, [
+        { itemInstanceId: 'a', row: 'EXERCISES_ONLY' },
+        { itemInstanceId: 'c', row: 'THEORETICAL' },
+        { itemInstanceId: 'r', row: 'PRACTICAL' },
+      ]),
+    ).toEqual([
+      unit('a', 'EQUIPPED', 'EXERCISES_ONLY'),
+      unit('b', 'AVAILABLE', null),
+      unit('c', 'EQUIPPED', 'THEORETICAL'),
       unit('r', 'RESERVED'),
     ]);
+  });
+
+  it('moves an equipped instance to the row Accounting answered', () => {
+    const items = [unit('g', 'EQUIPPED', 'PRACTICAL')];
+
+    expect(withEquipped(items, [{ itemInstanceId: 'g', row: 'THEORETICAL' }])).toEqual([
+      unit('g', 'EQUIPPED', 'THEORETICAL'),
+    ]);
+  });
+
+  it('keeps the same object when nothing changed, so nothing is drawn again', () => {
+    const items = [unit('g', 'EQUIPPED', 'PRACTICAL')];
+
+    expect(withEquipped(items, [{ itemInstanceId: 'g', row: 'PRACTICAL' }])[0]).toBe(items[0]);
   });
 });

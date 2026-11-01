@@ -8,8 +8,10 @@ import {
 } from '../accounting.models';
 import { itemArt } from '../item-art';
 import {
+  BACKEND_EQUIPMENT_ROWS,
   BackendAccountState,
   BackendEquipSummaryItem,
+  BackendEquipmentRow,
   BackendInventoryItem,
   BackendItemStatus,
 } from './backend-accounting.dto';
@@ -28,6 +30,17 @@ function scopeOf(raw: string | null | undefined): ItemScope | null {
     return 'ALL';
   }
   return KNOWN_SCOPES.has(raw) ? (raw as ItemScope) : null;
+}
+
+/** Rows Accounting stores, a closed set. */
+const KNOWN_ROWS: ReadonlySet<string> = new Set(BACKEND_EQUIPMENT_ROWS);
+
+/**
+ * Row of an equipped unit. The row comes from the wire: one this screen does not know (an older
+ * or newer Accounting) is dropped, so the unit is not drawn instead of breaking the backpack.
+ */
+function rowOf(raw: string | null | undefined): BackendEquipmentRow | null {
+  return raw && KNOWN_ROWS.has(raw) ? (raw as BackendEquipmentRow) : null;
 }
 
 /**
@@ -79,6 +92,7 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
     const scope = scopeOf(instance.applicableChallengeScope);
     if (scope === null) continue;
     const id = groupKey(instance);
+    const row = rowOf(instance.equippedRow);
     const existing = grouped.get(id);
     if (existing) {
       existing.quantity += 1;
@@ -88,6 +102,9 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
           ...existing.instanceCreated,
           [instance.itemInstanceId]: instance.createdDatetime,
         };
+      }
+      if (row) {
+        existing.instanceRows = { ...existing.instanceRows, [instance.itemInstanceId]: row };
       }
       continue;
     }
@@ -108,6 +125,7 @@ export function backendItemsToAccountingItems(items: OwnedInstance[]): Accountin
       ...(instance.createdDatetime
         ? { instanceCreated: { [instance.itemInstanceId]: instance.createdDatetime } }
         : {}),
+      ...(row ? { instanceRows: { [instance.itemInstanceId]: row } } : {}),
     });
   }
   return [...grouped.values()];

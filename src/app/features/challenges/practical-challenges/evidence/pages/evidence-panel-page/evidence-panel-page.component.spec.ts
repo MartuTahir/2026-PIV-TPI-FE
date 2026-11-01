@@ -679,6 +679,27 @@ describe('EvidencePanelPageComponent', () => {
     expect(component.markFact()).toBeNull();
   });
 
+  it('gives the observation back when the same fact is marked again, and drops it once saved', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(ReviewMarksService), 'create').mockReturnValue(of({} as ReviewMark));
+    const fact = { eventId: 'evt-1', type: 'FILE_CHANGED' } as TimelineItem;
+    const other = { eventId: 'evt-2', type: 'FILE_CHANGED' } as TimelineItem;
+
+    component.onMarkRequested(fact);
+    component.closeQuickMark('Pegó la respuesta del tutor sin adaptarla.');
+    component.onMarkRequested(other);
+    expect(component.markDraft()).toBe('');
+    component.closeQuickMark('');
+    component.onMarkRequested(fact);
+    expect(component.markDraft()).toBe('Pegó la respuesta del tutor sin adaptarla.');
+
+    component.saveQuickMark('Pegó la respuesta del tutor sin adaptarla.');
+    component.onMarkRequested(fact);
+    expect(component.markDraft()).toBe('');
+  });
+
   it('counts the marks on the "Mis marcas" tab', () => {
     serviceStub.summaryValue = summary;
     fixture.detectChanges();

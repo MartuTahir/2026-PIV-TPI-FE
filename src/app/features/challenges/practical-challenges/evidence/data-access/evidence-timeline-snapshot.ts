@@ -1,6 +1,6 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 
 import { TimelineItem, TimelinePage } from '../evidence-panel.models';
 import { EVIDENCE_MAX_LIMIT, evidenceTimelineEndpoint } from '../evidence-panel.service';
@@ -22,6 +22,8 @@ export class EvidenceTimelineSnapshot {
             include_registrations: 'true',
             ...(request.cursor ? { cursor: request.cursor } : {}),
           },
+          // A failed page is explained by the timeline callout with Retry, not by a toast.
+          context: skipErrorToast(),
         }
       : undefined;
   });
