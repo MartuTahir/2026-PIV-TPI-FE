@@ -127,7 +127,7 @@ const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
           [placeholder]="'myAttempts.searchPlaceholder' | t"
           [clearLabel]="'myAttempts.clearSearch' | t"
           [value]="search()"
-          (valueChange)="search.set($event)"
+          (valueChange)="setSearch($event)"
         />
         <generic-select
           class="filter"
@@ -135,7 +135,7 @@ const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
           [label]="'courses.attempts.filters.state' | t"
           [options]="stateOptions()"
           [value]="stateFilter()"
-          (valueChange)="stateFilter.set($event)"
+          (valueChange)="setStateFilter($event)"
         />
         <generic-select
           class="filter"
@@ -143,7 +143,7 @@ const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
           [label]="'courses.attempts.filters.type' | t"
           [options]="typeOptions()"
           [value]="typeFilter()"
-          (valueChange)="typeFilter.set($event)"
+          (valueChange)="setTypeFilter($event)"
         />
         <generic-view-toggle
           [mode]="mode()"
@@ -228,40 +228,42 @@ const TYPE_FILTERS = ['THEORETICAL', 'PRACTICAL'] as const;
       (closed)="close()"
     >
       @if (selectedBreakdown(); as single) {
-        <div class="drawer-nav">
-          <button
-            type="button"
-            genericButton
-            variant="quiet"
-            size="sm"
-            iconOnly
-            data-nav="previous"
-            [disabled]="selectedIndex() <= 0"
-            [attr.aria-label]="'courses.attempts.drawer.previous' | t"
-            (click)="step(-1)"
-          >
-            <generic-icon name="arrow-left" [size]="16" label="" />
-          </button>
-          <span class="drawer-counter">
-            {{
-              'courses.attempts.drawer.counter'
-                | t: { index: selectedIndex() + 1, total: filtered().length }
-            }}
-          </span>
-          <button
-            type="button"
-            genericButton
-            variant="quiet"
-            size="sm"
-            iconOnly
-            data-nav="next"
-            [disabled]="selectedIndex() >= filtered().length - 1"
-            [attr.aria-label]="'courses.attempts.drawer.next' | t"
-            (click)="step(1)"
-          >
-            <generic-icon name="arrow-right" [size]="16" label="" />
-          </button>
-        </div>
+        @if (selectedIndex() >= 0) {
+          <div class="drawer-nav">
+            <button
+              type="button"
+              genericButton
+              variant="quiet"
+              size="sm"
+              iconOnly
+              data-nav="previous"
+              [disabled]="selectedIndex() <= 0"
+              [attr.aria-label]="'courses.attempts.drawer.previous' | t"
+              (click)="step(-1)"
+            >
+              <generic-icon name="arrow-left" [size]="16" label="" />
+            </button>
+            <span class="drawer-counter">
+              {{
+                'courses.attempts.drawer.counter'
+                  | t: { index: selectedIndex() + 1, total: filtered().length }
+              }}
+            </span>
+            <button
+              type="button"
+              genericButton
+              variant="quiet"
+              size="sm"
+              iconOnly
+              data-nav="next"
+              [disabled]="selectedIndex() >= filtered().length - 1"
+              [attr.aria-label]="'courses.attempts.drawer.next' | t"
+              (click)="step(1)"
+            >
+              <generic-icon name="arrow-right" [size]="16" label="" />
+            </button>
+          </div>
+        }
         <app-cohort-grade-breakdown
           state="ready"
           [breakdown]="single"
@@ -298,9 +300,8 @@ export class CohortAttemptsPageComponent {
     const query = this.search().trim().toLocaleLowerCase();
     const state = this.stateFilter();
     const type = this.typeFilter();
-    return (this.data()?.challenges ?? []).filter(
+    return this.attempted().filter(
       challenge =>
-        challenge.attempts.length > 0 &&
         (!query || (challenge.title ?? '').toLocaleLowerCase().includes(query)) &&
         (state === ALL || gradeCellState(challenge) === state) &&
         (type === ALL || challenge.contentType === type),
@@ -314,9 +315,21 @@ export class CohortAttemptsPageComponent {
     this.filtered().findIndex(challenge => challenge.challengeId === this.selectedId()),
   );
 
-  readonly selected = computed<CourseGradeChallenge | null>(
-    () => this.filtered()[this.selectedIndex()] ?? null,
+  /** Challenges the student has attempted, before any search or filter: the list the page lists. */
+  readonly attempted = computed(() =>
+    (this.data()?.challenges ?? []).filter(challenge => challenge.attempts.length > 0),
   );
+
+  /**
+   * Challenge shown in the drawer, looked up among every attempted one rather than the filtered
+   * list: the route opens its challenge whatever the filters, and a filter never closes the drawer
+   * behind the student's back (the setters close it explicitly instead).
+   */
+  readonly selected = computed<CourseGradeChallenge | null>(() => {
+    const id = this.selectedId();
+    if (!id) return null;
+    return this.attempted().find(challenge => challenge.challengeId === id) ?? null;
+  });
 
   /** The course breakdown reduced to the open challenge, so the drawer lists only its attempts. */
   readonly selectedBreakdown = computed<CourseGradeBreakdown | null>(() => {
@@ -418,6 +431,29 @@ export class CohortAttemptsPageComponent {
     if (!next) return;
     this.selectedId.set(next.challengeId);
     this.page.set(Math.floor(index / this.pageSize()));
+  }
+
+  setSearch(value: string): void {
+    this.search.set(value);
+    this.closeIfFilteredOut();
+  }
+
+  setStateFilter(value: string): void {
+    this.stateFilter.set(value);
+    this.closeIfFilteredOut();
+  }
+
+  setTypeFilter(value: string): void {
+    this.typeFilter.set(value);
+    this.closeIfFilteredOut();
+  }
+
+  /**
+   * A filter that hides the open challenge closes its drawer for real, through {@link close}: left
+   * selected, it would reopen by itself once the filter is cleared.
+   */
+  private closeIfFilteredOut(): void {
+    if (this.selected() && this.selectedIndex() < 0) this.close();
   }
 
   clearFilters(): void {

@@ -290,6 +290,136 @@ describe('CohortAttemptsPageComponent', () => {
       expect(page.filtered()).toHaveLength(10);
     });
 
+    describe('filters and pagination (review #1745)', () => {
+      /** Ten attempted challenges: 0-3 theoretical and failed, the rest practical and running. */
+      const mixed = (): void =>
+        useChallenges(
+          Array.from({ length: 10 }, (_, index) =>
+            index < 4
+              ? rich(String(index), {
+                  contentType: 'THEORETICAL',
+                  verdict: 'FAILED',
+                  status: 'FAILED',
+                })
+              : rich(String(index)),
+          ),
+        );
+
+      it.each([
+        ['state', (page: CohortAttemptsPageComponent) => page.setStateFilter('failed')],
+        ['type', (page: CohortAttemptsPageComponent) => page.setTypeFilter('THEORETICAL')],
+        ['search', (page: CohortAttemptsPageComponent) => page.setSearch('Challenge 1')],
+      ] as const)(
+        'goes back to the first page when the %s filter shrinks the list',
+        (_f, apply) => {
+          mixed();
+          const page = fixture.componentInstance;
+          page.setPage(1);
+          expect(page.page()).toBe(1);
+
+          apply(page);
+          fixture.detectChanges();
+
+          expect(page.page()).toBe(0);
+          expect(page.pageRows().length).toBeGreaterThan(0);
+          expect(root().querySelectorAll('tbody tr').length).toBe(page.pageRows().length);
+        },
+      );
+
+      it('never leaves the table blank with results on a page that no longer exists', () => {
+        mixed();
+        const page = fixture.componentInstance;
+        page.setPage(1);
+        page.setTypeFilter('THEORETICAL');
+        fixture.detectChanges();
+
+        expect(page.filtered()).toHaveLength(4);
+        expect(page.pageRows().map(item => item.challengeId)).toEqual(['0', '1', '2', '3']);
+        expect(root().querySelector('generic-empty-state')).toBeNull();
+      });
+
+      it('goes back to the first page in cards mode too', () => {
+        mixed();
+        const page = fixture.componentInstance;
+        page.setMode('cards');
+        page.setPage(1);
+        page.setStateFilter('failed');
+        expect(page.page()).toBe(0);
+        expect(page.pageRows()).toHaveLength(4);
+      });
+
+      it('closes the drawer for real when a filter hides the open challenge', () => {
+        mixed();
+        const page = fixture.componentInstance;
+        page.open('7');
+        page.setTypeFilter('THEORETICAL');
+
+        expect(page.selectedId()).toBeNull();
+        expect(page.selected()).toBeNull();
+      });
+
+      it('does not reopen the hidden challenge when the filters are cleared', () => {
+        mixed();
+        const page = fixture.componentInstance;
+        page.open('7');
+        page.setStateFilter('failed');
+        page.clearFilters();
+
+        expect(page.selected()).toBeNull();
+      });
+
+      it('keeps the drawer open when the filter still shows its challenge', () => {
+        mixed();
+        const page = fixture.componentInstance;
+        page.open('2');
+        page.setTypeFilter('THEORETICAL');
+
+        expect(page.selected()?.challengeId).toBe('2');
+        expect(page.selectedIndex()).toBe(2);
+      });
+
+      it('keeps the drawer open while the search still matches it', () => {
+        mixed();
+        const page = fixture.componentInstance;
+        page.open('5');
+        page.setSearch('Challenge 5');
+        expect(page.selected()?.challengeId).toBe('5');
+        page.setSearch('Challenge 9');
+        expect(page.selected()).toBeNull();
+      });
+
+      it('opens the route challenge even when a filter set earlier hides it', () => {
+        mixed();
+        const page = fixture.componentInstance;
+        page.setTypeFilter('THEORETICAL');
+        fixture.componentRef.setInput('challengeId', '8');
+        fixture.detectChanges();
+
+        expect(page.selected()?.challengeId).toBe('8');
+        expect(page.selectedIndex()).toBe(-1);
+      });
+
+      it('hides the walk buttons for a challenge the filtered list does not show', () => {
+        mixed();
+        const page = fixture.componentInstance;
+        page.setTypeFilter('THEORETICAL');
+        fixture.componentRef.setInput('challengeId', '8');
+        fixture.detectChanges();
+
+        expect(document.querySelector('[data-nav="next"]')).toBeNull();
+        expect(document.body.textContent).not.toContain('Desafío 0 de');
+      });
+
+      it('shows the walk buttons again for a challenge the list shows', () => {
+        mixed();
+        const page = fixture.componentInstance;
+        page.open('1');
+        fixture.detectChanges();
+
+        expect(document.querySelector('[data-nav="next"]')).not.toBeNull();
+      });
+    });
+
     it('offers every state and type filter in Spanish', () => {
       const page = fixture.componentInstance;
       expect(page.stateOptions().map(option => option.value)).toEqual([

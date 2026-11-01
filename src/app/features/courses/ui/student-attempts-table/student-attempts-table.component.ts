@@ -71,8 +71,6 @@ export class StudentAttemptsTableComponent {
 
   /** Challenges of the current page. */
   readonly challenges = input.required<CourseGradeChallenge[]>();
-  /** Course threshold, used when a challenge does not report its own. */
-  readonly approvalThreshold = input<number>(60);
   /** Cards instead of the table, the same switch the gradebook offers. */
   readonly cards = input(false);
   /** Challenge whose attempts are open in the drawer, or null. */
