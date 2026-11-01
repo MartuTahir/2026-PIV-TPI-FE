@@ -1,6 +1,6 @@
 import { HttpResourceRef, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { computed, signal } from '@angular/core';
+import { type WritableSignal, computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
@@ -17,7 +17,12 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent, CourseContentDownload } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import type { Activity, Section } from '../../../roadmap/data-access/roadmap/roadmap.models';
-import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import type { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
+import {
+  ChallengeAttemptService,
+  type EntryConfirmation,
+} from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeEntryItemsService } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
 import { RoadmapSectionNodesComponent } from '../../../roadmap/embeds';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
@@ -84,6 +89,13 @@ describe('SectionResourcesContainerComponent', () => {
   let fixture: ComponentFixture<SectionResourcesContainerComponent>;
   let service: CourseContentServiceStub;
   const attemptOpening = signal(false);
+  const entryConfirmation = signal<EntryConfirmation | null>(null);
+  // Like the service, answering clears the question.
+  const confirmEntry = vi.fn(() => entryConfirmation.set(null));
+  // Like the service, a screen drops only the question it asked.
+  const cancelEntry = vi.fn((command?: OpenAttemptCommand) => {
+    if (!command || entryConfirmation()?.command === command) entryConfirmation.set(null);
+  });
 
   beforeEach(async () => {
     service = new CourseContentServiceStub();
@@ -100,6 +112,10 @@ describe('SectionResourcesContainerComponent', () => {
             opening: attemptOpening,
             open: vi.fn(),
             isLocked: (): boolean => attemptOpening(),
+            entryConfirmation,
+            entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
+            confirmEntry,
+            cancelEntry,
           },
         },
       ],
@@ -113,6 +129,9 @@ describe('SectionResourcesContainerComponent', () => {
 
   afterEach(() => {
     attemptOpening.set(false);
+    entryConfirmation.set(null);
+    confirmEntry.mockClear();
+    cancelEntry.mockClear();
     vi.restoreAllMocks();
   });
 
@@ -126,6 +145,115 @@ describe('SectionResourcesContainerComponent', () => {
     fixture.detectChanges();
 
     expect(status()?.textContent).toContain('Abriendo el desafío');
+  });
+
+  describe('entering a challenge with equipped items', () => {
+    const dialog = (): HTMLElement | null =>
+      document.querySelector<HTMLElement>('[role="alertdialog"]');
+
+    const asked: OpenAttemptCommand = {
+      courseId: 'cohort-1',
+      nodeId: 'n-1',
+      challengeId: 'chal-1',
+      nodeType: 'practical-challenge',
+      livesPolicy: undefined,
+    };
+
+    /** The question this card asked, as after the student's click on one of its challenges. */
+    function ask(command = asked): void {
+      (
+        fixture.componentInstance as unknown as { askedEntry: WritableSignal<OpenAttemptCommand> }
+      ).askedEntry.set(command);
+      entryConfirmation.set({
+        command,
+        items: [
+          {
+            itemInstanceId: 'a',
+            itemName: 'Escudo',
+            itemEffect: 'ABSORB_FAILURE',
+            art: { kind: 'shield', tier: 1 },
+          },
+          {
+            itemInstanceId: 'b',
+            itemName: 'Poción',
+            itemEffect: null,
+            art: { kind: 'heart', tier: 1 },
+          },
+          {
+            itemInstanceId: 'c',
+            itemName: 'Poción',
+            itemEffect: null,
+            art: { kind: 'heart', tier: 1 },
+          },
+        ],
+      });
+      fixture.detectChanges();
+    }
+
+    function button(label: string): HTMLButtonElement {
+      const found = [...(dialog()?.querySelectorAll('button') ?? [])].find(
+        b => b.textContent?.trim() === label,
+      );
+      if (!found) throw new Error(`no button ${label}`);
+      return found;
+    }
+
+    it('asks before entering also without items, with no list', () => {
+      ask();
+      entryConfirmation.update(pending => pending && { ...pending, items: [] });
+      fixture.detectChanges();
+
+      expect(dialog()?.textContent).toContain('¿Entrás al desafío?');
+      expect(dialog()?.querySelector('ul')).toBeNull();
+      button('Entrar al desafío').click();
+      expect(confirmEntry).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks only while the attempt service waits for an answer, naming the items', () => {
+      expect(dialog()).toBeNull();
+
+      ask();
+
+      expect(dialog()?.textContent).toContain('¿Entrás con estos ítems?');
+      const items = [...(dialog()?.querySelectorAll('li') ?? [])].map(li =>
+        [...li.querySelectorAll('span')].map(span => span.textContent?.trim()).join(' '),
+      );
+      expect(items).toEqual(['Escudo', 'Poción ×2']);
+      // Each item shows its sprite, as in the inventory.
+      expect(dialog()?.querySelectorAll('li generic-item-icon')).toHaveLength(2);
+      expect(
+        dialog()?.querySelector('a[href*="/roadmap/student/inventory"]')?.getAttribute('href'),
+      ).toContain('course=cohort-1');
+    });
+
+    it('answers the attempt service with the student choice', () => {
+      ask();
+      button('Entrar con los ítems').click();
+      fixture.detectChanges();
+      expect(confirmEntry).toHaveBeenCalledTimes(1);
+
+      ask();
+      button('Ahora no').click();
+      expect(cancelEntry).toHaveBeenCalled();
+    });
+
+    it('drops an unanswered question when the screen goes', () => {
+      ask();
+      fixture.destroy();
+      expect(cancelEntry).toHaveBeenCalledWith(asked);
+    });
+
+    it('leaves the question of another section card alone', () => {
+      ask();
+      // Another card asked: this one neither shows its question nor drops it when it goes.
+      entryConfirmation.update(pending => pending && { ...pending, command: { ...asked } });
+      fixture.detectChanges();
+
+      expect(dialog()).toBeNull();
+      fixture.destroy();
+      expect(cancelEntry).toHaveBeenCalledWith(asked);
+      expect(entryConfirmation()).not.toBeNull();
+    });
   });
 
   it('loads ready resources for the supplied cohort and section', () => {
@@ -435,6 +563,21 @@ describe('SectionResourcesContainerComponent', () => {
       expect(chip?.getAttribute('aria-label')).toContain('Completado');
     });
 
+    /** The challenge was opened, with what the card records once the student enters. */
+    function expectOpened(attempts: ChallengeAttemptService): void {
+      const [[opened]] = vi.mocked(attempts.open).mock.calls;
+      const { entering, ...command } = opened;
+      expect(command).toEqual({
+        courseId: 'cohort-1',
+        nodeId: passedNode.id,
+        challengeId: passedNode.challengeId,
+        nodeType: passedNode.type,
+        sectionId: 'unit-1',
+        livesPolicy: undefined,
+      });
+      expect(entering).toBeTypeOf('function');
+    }
+
     it('shows a completed challenge as text, and requires an explicit repeat action', () => {
       prepareNode(true);
       const host = fixture.nativeElement as HTMLElement;
@@ -454,14 +597,7 @@ describe('SectionResourcesContainerComponent', () => {
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
         .find(button => button.textContent?.includes('Repetir'))
         ?.click();
-      expect(attempts.open).toHaveBeenCalledWith({
-        courseId: 'cohort-1',
-        nodeId: passedNode.id,
-        challengeId: passedNode.challengeId,
-        nodeType: passedNode.type,
-        sectionId: 'unit-1',
-        livesPolicy: undefined,
-      });
+      expectOpened(attempts);
     });
 
     it('keeps opening an incomplete challenge from its title', () => {
@@ -473,14 +609,7 @@ describe('SectionResourcesContainerComponent', () => {
 
       titleButton?.click();
 
-      expect(attempts.open).toHaveBeenCalledWith({
-        courseId: 'cohort-1',
-        nodeId: passedNode.id,
-        challengeId: passedNode.challengeId,
-        nodeType: passedNode.type,
-        sectionId: 'unit-1',
-        livesPolicy: undefined,
-      });
+      expectOpened(attempts);
     });
   });
 
@@ -875,6 +1004,14 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: CourseContentService, useValue: new CourseContentServiceStub() },
+        // No equipped items: the attempt opens without the entry question.
+        {
+          provide: ChallengeEntryItemsService,
+          useValue: {
+            forChallenge: (): Observable<never[]> => of([]),
+            hasOpenAttempt: (): Observable<boolean> => of(false),
+          },
+        },
         {
           provide: AuthService,
           useValue: {
@@ -925,6 +1062,8 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
   it('re-enters the pending attempt of the same node and keeps the others disabled', () => {
     expect(buttons()).toHaveLength(2);
     buttons()[0].click();
+    // The student confirms the entry question.
+    TestBed.inject(ChallengeAttemptService).confirmEntry();
     expect(navigate).toHaveBeenCalledTimes(1);
     http.expectOne(req => req.url.endsWith('/eligibility')).flush(eligibility);
     expect(http.match(intentos)).toHaveLength(1);

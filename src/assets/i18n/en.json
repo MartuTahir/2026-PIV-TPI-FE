@@ -23846,6 +23846,49 @@
     "challenge_unavailable": "This node's challenge is no longer available",
     "lives_available": "It can only be taken when you have no lives left"
   },
+  "attemptEntry": {
+    "title": "Enter with these items?",
+    "message": "You have equipped items that work in this challenge. If you enter, they are reserved for the attempt and spent by its result when it ends.",
+    "listLabel": "Items you enter with",
+    "count": "×{{ count }}",
+    "note": "The challenge may accept fewer items: the attempt screen shows which ones you entered with.",
+    "unequipHint": "If you do not want to use them, unequip them in your inventory before entering.",
+    "confirm": "Enter with the items",
+    "cancel": "Not now",
+    "unknown": {
+      "message": "We could not see your equipped items. If one of them works in this challenge, it is still reserved when you enter and spent by the result."
+    },
+    "noItems": {
+      "title": "Enter the challenge?",
+      "message": "You have no equipped items that work in this challenge, so you enter without items.",
+      "confirm": "Enter the challenge"
+    }
+  },
+  "attemptItems": {
+    "help": "What happens to the items of the attempt",
+    "enteredTitle": "You entered with these items",
+    "reservedItem": "Reserved item",
+    "spentNote": "They are reserved for this attempt and spent by its result.",
+    "notTakenNote": "Items marked «Not used yet» stay equipped and are not spent.",
+    "hide": "Hide the attempt items",
+    "hideConfirm": {
+      "title": "Hide the attempt items?",
+      "message": "You stop seeing which items you entered this attempt with. The items do not change: you still see them in your inventory.",
+      "confirm": "Hide",
+      "cancel": "Cancel"
+    },
+    "outcome": {
+      "notTaken": "Not used yet",
+      "spent": "Already spent"
+    }
+  },
+  "attemptRewards": {
+    "lives": "Lives",
+    "lifeLost": "You lost 1 life",
+    "lifeKept": "You lost no lives",
+    "lifeLoading": "Checking whether the attempt cost you a life",
+    "lifeUnknown": "We could not check whether the attempt cost you a life"
+  },
   "avatarEditor": {
     "toCourses": "My courses",
     "title": "Your character"

@@ -23882,6 +23882,49 @@
     "challenge_unavailable": "O desafio deste nó não está mais disponível",
     "lives_available": "Só pode ser feito quando você não tiver mais vidas"
   },
+  "attemptEntry": {
+    "title": "Entrar com estes itens?",
+    "message": "Você tem itens equipados que servem neste desafio. Se entrar, eles ficam reservados para a tentativa e, ao terminar, são gastos conforme o resultado.",
+    "listLabel": "Itens com que você entra",
+    "count": "×{{ count }}",
+    "note": "O desafio pode aceitar menos itens: na tela da tentativa você vê com quais entrou.",
+    "unequipHint": "Se não quiser usá-los, desequipe-os no seu inventário antes de entrar.",
+    "confirm": "Entrar com os itens",
+    "cancel": "Agora não",
+    "unknown": {
+      "message": "Não conseguimos ver seus itens equipados. Se algum servir neste desafio, ele é reservado mesmo assim ao entrar e gasto conforme o resultado."
+    },
+    "noItems": {
+      "title": "Entrar no desafio?",
+      "message": "Você não tem itens equipados que sirvam neste desafio, então entra sem itens.",
+      "confirm": "Entrar no desafio"
+    }
+  },
+  "attemptItems": {
+    "help": "O que acontece com os itens da tentativa",
+    "enteredTitle": "Você entrou com estes itens",
+    "reservedItem": "Item reservado",
+    "spentNote": "Ficam reservados para esta tentativa e são gastos conforme o resultado.",
+    "notTakenNote": "Os itens marcados «Ainda não usado» continuam equipados e não são gastos.",
+    "hide": "Ocultar os itens da tentativa",
+    "hideConfirm": {
+      "title": "Ocultar os itens da tentativa?",
+      "message": "Você deixa de ver com quais itens entrou nesta tentativa. Os itens não mudam: você continua vendo-os no seu inventário.",
+      "confirm": "Ocultar",
+      "cancel": "Cancelar"
+    },
+    "outcome": {
+      "notTaken": "Ainda não usado",
+      "spent": "Já foi gasto"
+    }
+  },
+  "attemptRewards": {
+    "lives": "Vidas",
+    "lifeLost": "Você perdeu 1 vida",
+    "lifeKept": "Você não perdeu vidas",
+    "lifeLoading": "Verificando se a tentativa custou uma vida",
+    "lifeUnknown": "Não conseguimos verificar se a tentativa custou uma vida"
+  },
   "avatarEditor": {
     "toCourses": "Meus cursos",
     "title": "Seu personagem"

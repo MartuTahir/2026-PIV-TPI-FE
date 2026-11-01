@@ -23846,6 +23846,49 @@
     "challenge_unavailable": "El desafío de este nodo ya no está disponible",
     "lives_available": "Solo se puede rendir cuando no te queden vidas"
   },
+  "attemptEntry": {
+    "title": "¿Entrás con estos ítems?",
+    "message": "Tenés equipados ítems que sirven en este desafío. Si entrás, quedan reservados para el intento y al terminar se gastan según el resultado.",
+    "listLabel": "Ítems con los que entrás",
+    "count": "×{{ count }}",
+    "note": "El desafío puede aceptar menos ítems: en la pantalla del intento ves con cuáles entraste.",
+    "unequipHint": "Si no querés usarlos, desequipalos en tu inventario antes de entrar.",
+    "confirm": "Entrar con los ítems",
+    "cancel": "Ahora no",
+    "unknown": {
+      "message": "No pudimos ver tus ítems equipados. Si tenés alguno que sirva en este desafío, se reserva igual al entrar y se gasta según el resultado."
+    },
+    "noItems": {
+      "title": "¿Entrás al desafío?",
+      "message": "No tenés ítems equipados que sirvan en este desafío, así que entrás sin ítems.",
+      "confirm": "Entrar al desafío"
+    }
+  },
+  "attemptItems": {
+    "help": "Qué pasa con los ítems del intento",
+    "enteredTitle": "Entraste con estos ítems",
+    "reservedItem": "Ítem reservado",
+    "spentNote": "Quedan reservados para este intento y se gastan según el resultado.",
+    "notTakenNote": "Los ítems marcados «No se usó todavía» siguen equipados y no se gastan.",
+    "hide": "Ocultar los ítems del intento",
+    "hideConfirm": {
+      "title": "¿Ocultar los ítems del intento?",
+      "message": "Dejás de ver con qué ítems entraste en este intento. Los ítems no cambian: los seguís viendo en tu inventario.",
+      "confirm": "Ocultar",
+      "cancel": "Cancelar"
+    },
+    "outcome": {
+      "notTaken": "No se usó todavía",
+      "spent": "Ya se gastó"
+    }
+  },
+  "attemptRewards": {
+    "lives": "Vidas",
+    "lifeLost": "Perdiste 1 vida",
+    "lifeKept": "No perdiste vidas",
+    "lifeLoading": "Revisando si el intento te costó una vida",
+    "lifeUnknown": "No pudimos revisar si el intento te costó una vida"
+  },
   "avatarEditor": {
     "toCourses": "Mis cursos",
     "title": "Tu personaje"
