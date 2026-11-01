@@ -2,6 +2,7 @@
      the same place of moderation, or the community feed with its forum, filters and page. -->
 <app-page
   [title]="pageTitle()"
+  [titleLevel]="2"
   [backLink]="back().link"
   [backLabel]="back().label"
   [backQueryParams]="back().query"
@@ -40,6 +41,23 @@
       <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
       @let p = post()!;
 
+      @if (store.error()) {
+        <div class="thread-notice thread-cohort-error">
+          <generic-callout tone="danger" [live]="true">
+            <p>{{ 'community.errorState.description' | t }}</p>
+            <button
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="retryCohort()"
+            >
+              {{ 'community.errorState.retry' | t }}
+            </button>
+          </generic-callout>
+        </div>
+      }
+
       @if (p.status === 'DUPLICATE' && p.canonicalPost; as original) {
         <div class="thread-notice">
           <generic-callout tone="info" role="status">
@@ -56,7 +74,7 @@
         </div>
       }
 
-      <article class="thread-main-card">
+      <article id="thread-main" class="thread-main-card" tabindex="-1">
         <div class="post-layout">
           <div class="post-vote-col">
             <app-vote-buttons
@@ -124,6 +142,7 @@
                   @if (getPostMenuItems(p).length > 0) {
                     <generic-dropdown
                       id="post-actions-dropdown"
+                      align="right"
                       [iconOnly]="true"
                       [label]="'community.thread.actions.postLabel' | t"
                       [items]="getPostMenuItems(p)"
@@ -257,9 +276,13 @@
 
         @if (!p.isDeleted) {
           <app-comment-thread
-            [comments]="p.comments ?? []"
+            [comments]="p.comments"
             [currentUserId]="currentUserId()"
             [canDelete]="!isReadOnly()"
+            [isReadOnly]="isReadOnly()"
+            [isLocked]="p.status === 'LOCKED'"
+            (downloadAttachmentRequested)="onDownloadAttachment($event)"
+            (deleteAttachmentRequested)="onDeleteAttachment($event)"
             [composerOpen]="commentComposerTarget() === 'post'"
             [submitting]="isCommenting()"
             [submitError]="commentSubmitError()"
@@ -276,7 +299,28 @@
       </article>
 
       @for (note of postAgentNotes(); track note.id) {
-        <app-agent-note class="thread-agent-note" [note]="note" />
+        <app-agent-note
+          class="thread-agent-note"
+          [note]="note"
+          [timedOut]="agentTimedOut()"
+          (retry)="keepWaitingForAgent()"
+        />
+      }
+
+      @if (agentNoteMissing()) {
+        <generic-callout class="thread-agent-note" tone="warning" density="compact" [live]="false">
+          {{ 'community.agentNote.timeout.message' | t }}
+          <button
+            action
+            genericButton
+            variant="ghost"
+            size="sm"
+            type="button"
+            (click)="keepWaitingForAgent()"
+          >
+            {{ 'community.agentNote.timeout.keepWaiting' | t }}
+          </button>
+        </generic-callout>
       }
 
       @if (p.status === 'LOCKED') {
@@ -329,6 +373,16 @@
               (valueChange)="answerText.set($event)"
             />
 
+            <app-post-attachment-upload
+              [items]="answerAttachmentUploads()"
+              [existingCount]="0"
+              [disabled]="isSubmitting()"
+              [showUploadAction]="false"
+              [showRetryAction]="false"
+              (filesSelected)="onAnswerAttachmentFilesSelected($event)"
+              (removeRequested)="onAnswerAttachmentUploadRemoved($event)"
+            />
+
             @if (answerError()) {
               <p class="error-msg" role="alert">{{ answerError() | t }}</p>
             }
@@ -373,19 +427,19 @@
       <section class="answers-section" aria-labelledby="answers-heading">
         <div class="answers-section-header">
           <h2 id="answers-heading" class="answers-heading">
-            {{ 'community.thread.answersCount' | t: { count: p.totalAnswers } }}
+            {{ 'community.thread.answersCount' | t: { count: totalAnswersCount() } }}
           </h2>
           <app-help-hint [topic]="helpTopics.answers" />
         </div>
 
-        @if (answers().length === 0) {
+        @if (visibleAnswers().length === 0) {
           <generic-empty-state
             [title]="'community.thread.emptyAnswers.title' | t"
             [description]="'community.thread.emptyAnswers.description' | t"
           />
         } @else {
           <div class="answers-list" role="list">
-            @for (answer of answers(); track answer.id) {
+            @for (answer of visibleAnswers(); track answer.id) {
               <article
                 [id]="'answer-' + answer.id"
                 class="answer-card"
@@ -511,6 +565,17 @@
                           <div class="edit-actions-row">
                             <button
                               genericButton
+                              variant="ghost"
+                              size="sm"
+                              type="button"
+                              [disabled]="isUpdatingAnswer()"
+                              (click)="cancelEditAnswer()"
+                            >
+                              <span>{{ 'community.thread.edit.cancel' | t }}</span>
+                            </button>
+
+                            <button
+                              genericButton
                               variant="primary"
                               size="sm"
                               type="button"
@@ -523,17 +588,6 @@
                               } @else {
                                 <span>{{ 'community.thread.edit.save' | t }}</span>
                               }
-                            </button>
-
-                            <button
-                              genericButton
-                              variant="secondary"
-                              size="sm"
-                              type="button"
-                              [disabled]="isUpdatingAnswer()"
-                              (click)="cancelEditAnswer()"
-                            >
-                              <span>{{ 'community.thread.edit.cancel' | t }}</span>
                             </button>
                           </div>
                         </div>
@@ -549,9 +603,25 @@
                           [source]="answer.contentMarkdown"
                           [topHeadingLevel]="3"
                         />
+                        @if (answer.attachments && answer.attachments.length > 0) {
+                          <app-post-attachments
+                            [attachments]="answer.attachments"
+                            [currentUserId]="currentUserId()"
+                            [isReadOnly]="isReadOnly()"
+                            [isLocked]="p.status === 'LOCKED'"
+                            (downloadRequested)="onDownloadAttachment($event)"
+                            (deleteRequested)="onDeleteAttachment($event)"
+                          />
+                        }
                       }
                       @for (note of agentNotesOf(answer.id); track note.id) {
-                        <app-agent-note class="answer-agent-note" [note]="note" />
+                        <app-agent-note
+                          class="answer-agent-note"
+                          [note]="note"
+                          [timedOut]="agentTimedOut()"
+                          [topHeadingLevel]="3"
+                          (retry)="keepWaitingForAgent()"
+                        />
                       }
                     </div>
                   </div>
@@ -637,6 +707,7 @@
                         @if (getAnswerMenuItems(answer).length > 0) {
                           <generic-dropdown
                             [id]="'answer-actions-dropdown-' + answer.id"
+                            align="right"
                             [iconOnly]="true"
                             [label]="'community.thread.actions.answerLabel' | t"
                             [items]="getAnswerMenuItems(answer)"
@@ -650,6 +721,10 @@
                       [comments]="answer.comments ?? []"
                       [currentUserId]="currentUserId()"
                       [canDelete]="!isReadOnly()"
+                      [isReadOnly]="isReadOnly()"
+                      [isLocked]="p.status === 'LOCKED'"
+                      (downloadAttachmentRequested)="onDownloadAttachment($event)"
+                      (deleteAttachmentRequested)="onDeleteAttachment($event)"
                       [composerOpen]="commentComposerTarget() === answer.id"
                       [submitting]="isCommenting()"
                       [submitError]="commentSubmitError()"
@@ -701,6 +776,17 @@
       [destructive]="true"
       (confirmed)="confirmDelete()"
       (cancelled)="cancelDelete()"
+    />
+
+    <generic-confirm-modal
+      [open]="confirmLeave()"
+      [title]="'community.thread.leaveConfirm.title' | t"
+      [message]="'community.thread.leaveConfirm.message' | t"
+      [confirmLabel]="'community.thread.leaveConfirm.confirm' | t"
+      [cancelLabel]="'community.thread.leaveConfirm.cancel' | t"
+      [destructive]="true"
+      (confirmed)="resolveLeave(true)"
+      (cancelled)="resolveLeave(false)"
     />
   </div>
 </app-page>

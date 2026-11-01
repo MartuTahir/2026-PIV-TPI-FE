@@ -2,10 +2,12 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { IntegrityReviewDetail } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { IntegrityResolution } from '../../data-access/integrity-resolution.models';
@@ -179,13 +181,25 @@ describe('IntegrityReviewDetailPageComponent', () => {
     fixture.detectChanges();
   };
 
+  // The course context the page reads to know whether this professor can write in it.
+  const cohort = signal<{ id: string } | null>(null);
+  const canWrite = signal(true);
+  // The query of the link, so a test can say which course (if any) the alert was opened from.
+  let queryMap: BehaviorSubject<ParamMap>;
+
   beforeEach(() => {
+    cohort.set(null);
+    canWrite.set(true);
+    queryMap = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     detail = signal<IntegrityReviewDetail | undefined>(buildDetail());
     reload = vi.fn();
     reloadQueue = vi.fn();
     const service = {
       list: { reload: reloadQueue },
       challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
+      cohortId: signal(''),
+      titleOf: (id: string | null): string | undefined =>
+        id === 'challenge-1' ? 'Parcial de Java' : undefined,
       detail: vi.fn(() => ({
         value: detail,
         isLoading: signal(false),
@@ -198,11 +212,19 @@ describe('IntegrityReviewDetailPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: CohortContextFacade, useValue: { cohort, canWrite, loadCohort: vi.fn() } },
         {
           provide: ActivatedRoute,
           useValue: {
             paramMap: of(convertToParamMap({ evaluationId: 'eval-1' })),
-            snapshot: { paramMap: convertToParamMap({ evaluationId: 'eval-1' }) },
+            queryParamMap: queryMap.asObservable(),
+            snapshot: {
+              paramMap: convertToParamMap({ evaluationId: 'eval-1' }),
+              get queryParamMap(): ParamMap {
+                return queryMap.value;
+              },
+            },
           },
         },
         provideHttpClient(),
@@ -319,7 +341,25 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.snapshots-purged')).toBeNull();
   });
 
-  it('offers only Discard on an OPEN alert and nothing on a DISMISSED one (HU116)', () => {
+  it('keeps the decisions out of the course of the link where the professor cannot write', () => {
+    queryMap.next(convertToParamMap({ cohortId: 'cohort-1' }));
+    cohort.set({ id: 'cohort-1' });
+    canWrite.set(false);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(buttonWith(host, 'Descartar')).toBeUndefined();
+  });
+
+  it('does not judge an alert opened without a course by the last course visited', () => {
+    cohort.set({ id: 'cohort-1' });
+    canWrite.set(false);
+    fixture.detectChanges();
+
+    expect(buttonWith(fixture.nativeElement as HTMLElement, 'Descartar')).toBeTruthy();
+  });
+
+  it('offers the decisions for an OPEN alert and not for a DISMISSED one (HU116)', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     const open = flagSection(host, 'Pegado desde afuera');

@@ -29,6 +29,45 @@ const rangeError = field => ({
   params: { min: 0, max: 100 },
 });
 
+/**
+ * Active plan version of the demo rows of the authoring mock (`demo-pool` and its first variant), seeded on first
+ * read so the grade recalculation screen has an active version to use. Read by
+ * `practical-grading-recalculation-api.mjs`, which answers for the same ids.
+ */
+export const DEMO_ACTIVE_PLAN_VERSIONS = Object.freeze({
+  'demo-pool': '6f1c2a10-0000-4000-8000-00000000b002',
+  'demo-pool-variant-1': '6f1c2a10-0000-4000-8000-00000000a002',
+});
+
+const demoPlanDocument = () => ({
+  schema_version: 1,
+  language: 'JAVA',
+  passing_threshold: 60,
+  instruction_sections: [],
+  items: [
+    {
+      item_id: 'correctness',
+      source: 'DETERMINISTIC',
+      ref_type: 'DIMENSION',
+      ref_id: 'CORRECTNESS',
+      weight: 70,
+      priority: 2,
+      minimum: null,
+      configuration: { label: 'Corrección', description: '', params: {} },
+    },
+    {
+      item_id: 'style',
+      source: 'DETERMINISTIC',
+      ref_type: 'DIMENSION',
+      ref_id: 'STYLE',
+      weight: 30,
+      priority: 1,
+      minimum: null,
+      configuration: { label: 'Estilo', description: '', params: {} },
+    },
+  ],
+});
+
 export function registerGradingPlanMock(
   app,
   { BASE, requireSession, problem, criteria, styleChecks },
@@ -37,7 +76,19 @@ export function registerGradingPlanMock(
   const plans = new Map();
   const planOf = id => {
     if (!plans.has(id)) {
-      plans.set(id, { versions: new Map(), candidateId: null, activeId: null, prompts: new Map() });
+      const plan = { versions: new Map(), candidateId: null, activeId: null, prompts: new Map() };
+      if (Object.hasOwn(DEMO_ACTIVE_PLAN_VERSIONS, id)) {
+        const planVersionId = DEMO_ACTIVE_PLAN_VERSIONS[id];
+        plan.versions.set(planVersionId, {
+          plan_version_id: planVersionId,
+          version: 2,
+          created_at: '2026-10-29T12:00:00.000Z',
+          document: demoPlanDocument(),
+        });
+        plan.candidateId = planVersionId;
+        plan.activeId = planVersionId;
+      }
+      plans.set(id, plan);
     }
     return plans.get(id);
   };

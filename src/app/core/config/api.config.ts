@@ -14,8 +14,8 @@
  * working the day the Gateway went behind the proxy: 8080 is not published any
  * more and the browser gets a connection refused.
  *
- * For `ng serve` on :4200, `proxy.conf.json` forwards `/api` and `/.well-known`
- * to `:3000` so relative URLs keep working without a separate build.
+ * For `ng serve` on :4200, `proxy.conf.json` forwards `/api`
+ * to `:8080` so relative URLs keep working without a separate build.
  */
 export const API_BASE = '';
 
@@ -86,8 +86,10 @@ export const API = {
     `${API_BASE}/api/users/admin/legal/terms-versions/${encodeURIComponent(id)}/cancel`,
   adminTermsAudit: `${API_BASE}/api/users/admin/legal/terms-audit`,
   adminLegalSettings: `${API_BASE}/api/users/admin/legal/settings`,
-  adminGlobalGitIntegration: `${API_BASE}/api/backoffice/git-integrations/global-repository`,
-  adminGitLinkSettings: `${API_BASE}/api/users/admin/settings/git-link`,
+  adminOrganizationGitIntegration: `${API_BASE}/api/backoffice/git-integrations/organization-repository`,
+  // `git_link_required` of the signed-in organization (Users). The organization comes from the
+  // session; there is no platform-wide switch any more.
+  myOrganizationGitLinkSettings: `${API_BASE}/api/users/me/organization/settings/git-link`,
   // Public cohort invitation flow. The invitation token travels in the URL
   // fragment (`/invitation#token=...`), never as a query parameter.
   invitationPeek: `${API_BASE}/api/users/public/invitations/peek`,
@@ -115,7 +117,6 @@ export const API = {
   miniProfile: (id: string) => `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
-  myOrganizationEmailDomains: `${API_BASE}/api/users/me/organization/allowed-email-domains`,
   myOrganizationEmailDomainsImpact: `${API_BASE}/api/users/me/organization/allowed-email-domains/impact`,
   platformOrganizations: `${API_BASE}/api/users/platform/organizations`,
   platformOrganization: (id: string) =>
@@ -177,6 +178,8 @@ export const API = {
   organizationAccountPermission: (id: string, code: string) =>
     `${API_BASE}/api/users/access/${encodeURIComponent(id)}/permissions/${encodeURIComponent(code)}`,
   usersPaged: `${API_BASE}/api/users/paged`,
+  // GET: ADMIN audit log of users-service (accounts, whitelist, invitations, service clients...).
+  usersAdminAudit: `${API_BASE}/api/users/admin/audit`,
   userById: (id: string) => `${API_BASE}/api/users/${id}`,
   userRole: (id: string) => `${API_BASE}/api/users/${id}/role`,
   // whitelist: POST (ADMIN/GESTOR direct add) / GET (whitelist contents) — DEC-29.
@@ -238,4 +241,9 @@ export const API = {
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}`,
   marketStudentChestPurchase: (courseId: string, chestId: string | number) =>
     `${API_BASE}/api/market/courses/${encodeURIComponent(courseId)}/catalog/chests/${encodeURIComponent(String(chestId))}/orders`,
+  // Platform Admin Global Dashboards (Module G: U1 Users, C1 Courses, A2 Economy, M1 Market)
+  adminUserStats: `${API_BASE}/api/users/admin/stats`,
+  courseCohortsSummary: `${API_BASE}/api/course/course-cohorts/summary`,
+  accountingEconomySummary: `${API_BASE}/api/accounting/economy/summary`,
+  marketSalesSummary: `${API_BASE}/api/market/sales/summary`,
 } as const;

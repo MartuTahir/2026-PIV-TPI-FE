@@ -1,9 +1,10 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { skipErrorToast } from '../../../core/http/http-context-tokens';
 
 import {
   AssignParticipantGroupRequest,
@@ -17,16 +18,34 @@ import {
 /** Participants requested per page; the groups page hands it to the pager. */
 export const PARTICIPANTS_PAGE_SIZE = 100;
 
-/** Data-access boundary for group administration inside a course cohort. */
+/** Skips the global toast. A new context per request, because the interceptor writes to it. */
+function quietContext(quiet = true): { context?: HttpContext } {
+  return quiet ? { context: skipErrorToast() } : {};
+}
+
+/**
+ * Data-access boundary for group administration inside a course cohort. The mutations are shown
+ * by the screen that sent it (a modal, the summary of a bulk change or a toast of the page), so
+ * they skip the global toast. The reads are shared with other features: a caller passes `quiet`
+ * only when it shows or absorbs the failure itself.
+ */
 @Injectable({ providedIn: 'root' })
 export class CohortGroupsService {
   private readonly httpService = inject(HttpGenericService);
 
   /** Lists the active groups of the selected cohort. */
-  listGroups(cohortId: () => string | undefined): HttpResourceRef<CohortGroup[] | undefined> {
+  listGroups(
+    cohortId: () => string | undefined,
+    options: { quiet?: boolean } = {},
+  ): HttpResourceRef<CohortGroup[] | undefined> {
     return this.httpService.resource<CohortGroup[]>(() => {
       const id = cohortId();
-      return id ? `/course/course-cohorts/${encodeURIComponent(id)}/groups` : undefined;
+      return id
+        ? {
+            url: `/course/course-cohorts/${encodeURIComponent(id)}/groups`,
+            ...quietContext(options.quiet === true),
+          }
+        : undefined;
     });
   }
 
@@ -57,6 +76,7 @@ export class CohortGroupsService {
     cohortId: () => string | undefined,
     page: () => number,
     search: () => string,
+    options: { quiet?: boolean } = {},
   ): HttpResourceRef<CohortParticipantPageResponse | undefined> {
     return this.httpService.resource<CohortParticipantPageResponse>(() => {
       const id = cohortId();
@@ -70,7 +90,10 @@ export class CohortGroupsService {
       const query = search().trim();
       if (query) params.set('search', query);
 
-      return `/course/course-cohorts/${encodeURIComponent(id)}/participants?${params.toString()}`;
+      return {
+        url: `/course/course-cohorts/${encodeURIComponent(id)}/participants?${params.toString()}`,
+        ...quietContext(options.quiet === true),
+      };
     });
   }
 
@@ -78,6 +101,7 @@ export class CohortGroupsService {
     return this.httpService.post<CohortGroup, CreateCohortGroupRequest>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/groups`,
       request,
+      quietContext(),
     );
   }
 
@@ -89,12 +113,14 @@ export class CohortGroupsService {
     return this.httpService.put<CohortGroup, UpdateCohortGroupRequest>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/groups/${encodeURIComponent(groupId)}`,
       request,
+      quietContext(),
     );
   }
 
   deleteGroup(cohortId: string, groupId: string): Observable<void> {
     return this.httpService.delete<void>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/groups/${encodeURIComponent(groupId)}`,
+      quietContext(),
     );
   }
 
@@ -107,6 +133,7 @@ export class CohortGroupsService {
     return this.httpService.put<CohortParticipant, AssignParticipantGroupRequest>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/participants/${encodeURIComponent(participantId)}/group`,
       request,
+      quietContext(),
     );
   }
 
@@ -119,6 +146,7 @@ export class CohortGroupsService {
     return this.httpService.patch<CohortParticipant, AssignParticipantGroupRequest>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/participants/${encodeURIComponent(participantId)}/group`,
       request,
+      quietContext(),
     );
   }
 
@@ -129,6 +157,7 @@ export class CohortGroupsService {
   ): Observable<CohortParticipant> {
     return this.httpService.delete<CohortParticipant>(
       `/course/course-cohorts/${encodeURIComponent(cohortId)}/participants/${encodeURIComponent(participantId)}/groups/${encodeURIComponent(cohortGroupId)}`,
+      quietContext(),
     );
   }
 }

@@ -49,7 +49,7 @@ describe('StudentAuctionCardComponent', () => {
   });
 
   it('draws the icon frozen in the lot, or the shape of its strength without one', () => {
-    const lotIcon = (): [string, number, string] => {
+    const lotIcon = (): [string, number | undefined, string] => {
       const icon = fixture.debugElement.query(By.directive(GenericItemIcon))
         .componentInstance as GenericItemIcon;
       return [icon.kind(), icon.tier(), icon.variant()];
@@ -67,6 +67,20 @@ describe('StudentAuctionCardComponent', () => {
     });
     fixture.detectChanges();
     expect(lotIcon()).toEqual(['shield', 2, 'default']);
+  });
+
+  it('never reads an unknown balance as 0: no "not enough", the minimum stays offered', () => {
+    fixture.componentRef.setInput('balance', null);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.textContent).not.toContain('marketplace.studentAuctions.notEnough');
+    expect(el.textContent).toContain('marketplace.studentAuctions.bidActive');
+    expect(el.querySelector('input')?.value).toBe('55');
+
+    fixture.componentRef.setInput('balance', 20);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('marketplace.studentAuctions.notEnough');
   });
 
   it('calculates minBid correctly for VISIBLE mode without own bid', () => {

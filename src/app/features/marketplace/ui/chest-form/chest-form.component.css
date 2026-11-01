@@ -50,8 +50,13 @@
 
 .field-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: 2fr 1fr auto;
   gap: var(--space-3);
+}
+
+/* Room for the slot's caption, which hangs below it. */
+.icon-field {
+  padding-bottom: var(--space-4);
 }
 
 .weights-grid {
@@ -120,6 +125,31 @@
 
 .offer-col {
   width: 45%;
+}
+
+/* The sprite of the picked offer next to its select, so each prize reads at a glance. */
+.offer-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.offer-pick generic-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.offer-art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--text-muted);
+  background: var(--bg-surface-alt);
+  border: var(--border-width) solid var(--tpi-border);
+  border-radius: var(--radius-control);
 }
 
 .rarity-col {

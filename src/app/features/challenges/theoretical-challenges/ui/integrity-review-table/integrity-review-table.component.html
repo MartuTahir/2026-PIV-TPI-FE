@@ -42,6 +42,7 @@
         variant="secondary"
         size="sm"
         [routerLink]="[row['evaluationId']]"
+        queryParamsHandling="preserve"
         [attr.aria-label]="row['reviewLabel']"
       >
         {{ 'integrity.viewDetail' | t }}

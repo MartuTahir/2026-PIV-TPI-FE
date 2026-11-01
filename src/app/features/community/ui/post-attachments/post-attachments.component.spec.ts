@@ -26,6 +26,11 @@ describe('PostAttachmentsComponent', () => {
     'community.thread.attachments.preview.open': 'Ver {{ filename }} en grande',
     'community.thread.attachments.preview.loading': 'Cargando vista previa',
     'community.thread.attachments.preview.thumbnailError': 'Sin vista previa',
+    'community.thread.attachments.preview.viewPdf': 'Previsualizar',
+    'community.thread.attachments.preview.viewPdfAria': 'Abrir vista previa de {{ filename }}',
+    'community.thread.attachments.preview.openInNewTab': 'Abrir en pestaña nueva',
+    'community.thread.attachments.preview.pdfError': 'No se pudo mostrar el PDF',
+    'community.thread.attachments.preview.close': 'Cerrar',
   };
 
   const sampleAttachments: PostAttachment[] = [
@@ -201,6 +206,18 @@ describe('PostAttachmentsComponent', () => {
     expect(downloadSpy).toHaveBeenCalledWith(sampleAttachments[1]);
   });
 
+  it('renders download button as icon-only ghost with tooltip for non-image files', () => {
+    const items = host().querySelectorAll('.attachment-item');
+    const downloadButton = items[0].querySelector<HTMLButtonElement>(
+      '.item-actions generic-tooltip button',
+    );
+    expect(downloadButton).toBeTruthy();
+    expect(downloadButton?.getAttribute('variant')).toBe('ghost');
+    expect(downloadButton?.hasAttribute('icononly')).toBe(true);
+    expect(downloadButton?.querySelector('generic-icon[name="arrow-down"]')).toBeTruthy();
+    expect(items[0].querySelector('button[variant="link"]')).toBeNull();
+  });
+
   it('shows delete only for attachments uploaded by the current user', () => {
     const tiles = host().querySelectorAll('.image-tile');
     expect(tiles[0].querySelectorAll('.tile-actions button').length).toBe(2);
@@ -209,20 +226,20 @@ describe('PostAttachmentsComponent', () => {
     expect(host().querySelectorAll('.text-tile .tile-actions button').length).toBe(2);
 
     const items = host().querySelectorAll('.attachment-item');
-    expect(items[0].querySelector('.item-actions generic-tooltip button')).toBeNull();
-    expect(items[1].querySelector('.item-actions generic-tooltip button')).toBeTruthy();
+    expect(items[0].querySelector('.item-actions generic-icon[name="trash"]')).toBeNull();
+    expect(items[1].querySelector('.item-actions generic-icon[name="trash"]')).toBeTruthy();
   });
 
   it('hides delete buttons when community is read-only or post is locked', () => {
     fixture.componentRef.setInput('isReadOnly', true);
     fixture.detectChanges();
-    expect(host().querySelectorAll('.item-actions generic-tooltip button').length).toBe(0);
+    expect(host().querySelectorAll('.item-actions generic-icon[name="trash"]').length).toBe(0);
     expect(host().querySelectorAll('.tile-actions button').length).toBe(3);
 
     fixture.componentRef.setInput('isReadOnly', false);
     fixture.componentRef.setInput('isLocked', true);
     fixture.detectChanges();
-    expect(host().querySelectorAll('.item-actions generic-tooltip button').length).toBe(0);
+    expect(host().querySelectorAll('.item-actions generic-icon[name="trash"]').length).toBe(0);
     expect(host().querySelectorAll('.tile-actions button').length).toBe(3);
   });
 
@@ -261,6 +278,38 @@ describe('PostAttachmentsComponent', () => {
     expect(component.formatFileSize(undefined)).toBe('—');
     expect(component.formatFileSize(-5)).toBe('—');
     expect(component.formatFileSize(0)).toBe('0 B');
+  });
+
+  it('renders an eye icon button for pdf attachments, and and opens the pdf modal for pdf attachments with safe preview url', () => {
+    const pdfAttachment: PostAttachment = {
+      id: 'att-pdf-1',
+      postId: 'post-1',
+      filename: 'document.pdf',
+      fileSize: 1024,
+      contentType: 'application/pdf',
+      uploadedByUserId: 'user-1',
+      previewUrl: 'https://garage.example.com/document.pdf',
+    };
+    fixture.componentRef.setInput('attachments', [pdfAttachment]);
+    fixture.detectChanges();
+
+    const pdfBtn = host().querySelector<HTMLButtonElement>(
+      'button[aria-label="Abrir vista previa de document.pdf"]',
+    );
+    expect(pdfBtn).not.toBeNull();
+    expect(pdfBtn?.querySelector('generic-icon[name="eye"]')).not.toBeNull();
+    expect(pdfBtn?.textContent?.trim()).toBe('');
+
+    pdfBtn?.click();
+    fixture.detectChanges();
+
+    expect(component.pdfModalOpen()).toBe(true);
+    expect(component.selectedPdf()).toEqual(pdfAttachment);
+
+    const downloadSpy = vi.fn();
+    component.downloadRequested.subscribe(downloadSpy);
+    component.onPdfModalDownload();
+    expect(downloadSpy).toHaveBeenCalledWith(pdfAttachment);
   });
 
   it('identifies correct icon names for file types', () => {

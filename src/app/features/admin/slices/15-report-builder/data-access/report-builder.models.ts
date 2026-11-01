@@ -1,13 +1,12 @@
 import { I18nPort } from '../../../../../core/i18n';
 
-import { translatedOr } from '../../../data-access/risk-labels';
 import {
   ReportConfig,
-  ReportDimension,
   ReportMetric,
   ReportRunRequest,
   ReportTemplate,
 } from '../../../data-access/reports.models';
+import { translatedOr } from '../../../data-access/risk-labels';
 import { TEAM_NAMES } from '../../../data-access/team-names';
 
 /** Catalog of the metrics a report can compute (15-T1). */
@@ -24,25 +23,13 @@ export const MIN_PAGE_SIZE = 1;
 export const MAX_PAGE_SIZE = 100;
 export const DEFAULT_PAGE_SIZE = 20;
 
-/** UI label of every metric of the closed catalog. */
-export const METRIC_LABELS: Record<ReportMetric, string> = {
-  ACTIVE_STUDENTS: 'Alumnos activos',
-  WEEKLY_ACTIVITY: 'Actividad semanal',
-  RESOLUTION_PACE: 'Ritmo de resolución (desafíos por alumno por semana)',
-  APPROVAL_RATE: 'Tasa de aprobación',
-  FAILURE_RATE: 'Tasa de reprobación',
-  AVG_RESOLUTION_TIME: 'Tiempo promedio de resolución',
-  AI_TUTOR_USAGE: 'Uso del tutor IA',
-  XP_EARNED: 'XP ganada',
-  RISK_DISTRIBUTION: 'Distribución de riesgo',
-  CSAT_SATISFIED_PCT: 'CSAT: % satisfechos',
-  CSAT_DETRACTOR_PCT: 'CSAT: % detractores',
-  SURVEY_RESPONSES: 'Respuestas de encuesta',
-  SURVEY_ABSTENTIONS: 'Abstenciones de encuesta',
-  PROMOTION_RATE: 'Tasa de promoción',
-  DROPOUT_RATE: 'Tasa de abandono',
-  LATE_SUBMISSIONS: 'Entregas tardías',
-};
+/** UI label of every metric and grouping dimension; they live with the shared report contracts. */
+export {
+  DIMENSION_LABELS,
+  METRIC_LABELS,
+  dimensionLabel,
+  metricLabel,
+} from '../../../data-access/report-labels';
 
 /**
  * UI name of the theme that supplies a metric, keyed by the `sourceTeam` code of the
@@ -57,32 +44,8 @@ export const NOT_PROVIDED_REASONS: Readonly<Partial<Record<ReportMetric, string>
   AI_TUTOR_USAGE: 'El módulo de Desafíos no informa si se usó el tutor IA en cada intento.',
 };
 
-/** UI label of every dimension a report can be grouped by (there is no teacher dimension). */
-export const DIMENSION_LABELS: Record<ReportDimension, string> = {
-  WEEK: 'Semana',
-  CHALLENGE: 'Desafío',
-  RISK_LEVEL: 'Nivel de riesgo',
-  COURSE: 'Curso',
-};
-
 /** UI label of every risk level; it lives with the shared report contracts. */
 export { RISK_LEVEL_LABELS } from '../../../data-access/risk-labels';
-
-/** Metric name in the active language, with a neutral label for an unknown code. */
-export function metricLabel(metric: ReportMetric, i18n?: I18nPort): string {
-  const fallback = Object.hasOwn(METRIC_LABELS, metric) ? METRIC_LABELS[metric] : 'Otra métrica';
-  const key = Object.hasOwn(METRIC_LABELS, metric) ? translationKey(metric) : 'unknown';
-  return translatedOr(i18n, `admin.reportBuilder.metrics.${key}`, fallback);
-}
-
-/** Name of a grouping dimension in the active language. */
-export function dimensionLabel(dimension: ReportDimension, i18n?: I18nPort): string {
-  return translatedOr(
-    i18n,
-    `admin.reportBuilder.dimensions.${translationKey(dimension)}`,
-    DIMENSION_LABELS[dimension],
-  );
-}
 
 /** Known source name; unknown source codes never become user-facing labels. */
 export function reportSourceLabel(code: string, i18n?: I18nPort): string | undefined {
@@ -92,11 +55,6 @@ export function reportSourceLabel(code: string, i18n?: I18nPort): string | undef
     `admin.reportBuilder.sources.${code.toLowerCase()}`,
     METRIC_SOURCE_NAMES[code] ?? '',
   );
-}
-
-/** Maps the closed wire enums to the camelCase keys used by the dictionaries. */
-function translationKey(value: string): string {
-  return value.toLowerCase().replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase());
 }
 
 /**

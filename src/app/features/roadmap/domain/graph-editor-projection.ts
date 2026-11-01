@@ -13,7 +13,7 @@ import {
   prerequisiteModeOf,
   withSubsections,
 } from '../data-access/roadmap/roadmap.models';
-import { combinedRuleOf, flatRule, ruleLeaves } from './rule-tree';
+import { combinedRuleOf, flatRule, ruleLeavesTyped } from './rule-tree';
 import { prerequisitesOf } from './unlock-rules';
 
 /**
@@ -118,6 +118,53 @@ export function editorUnitsOf(sections: readonly Section[]): EditorUnit[] {
   );
 }
 
+/** A directed prerequisite edge between two unit regions. */
+export interface EditorRegionLink {
+  readonly source: string;
+  readonly target: string;
+}
+
+/** Unit-rule edges for the canvas, preserving the saved tree/legacy fallback and display order. */
+export function editorRegionLinksOf(sections: readonly Section[]): EditorRegionLink[] {
+  return withSubsections(sections).flatMap(section => {
+    const refs = section.rule
+      ? ruleLeavesTyped(section.rule, 'section')
+      : (section.prerequisiteSectionIds ?? []).map(id => ({ kind: 'section' as const, id }));
+    return refs
+      .filter(ref => ref.kind === 'section')
+      .map(ref => ({ source: ref.id, target: section.id }));
+  });
+}
+
+/** The selected region's inspector projection, or `null` when its id no longer exists. */
+export function editorSelectedUnitOf<TIcon>(
+  sections: readonly Section[],
+  selectedId: string | null,
+  themeOf: (biome: Biome | undefined) => { readonly icon: TIcon },
+  biomeLabelOf: (biome: Biome) => string,
+): {
+  readonly id: string;
+  readonly name: string;
+  readonly icon: TIcon;
+  readonly biome: string;
+  readonly order: number;
+  readonly nodeCount: number;
+} | null {
+  const units = editorUnitsOf(sections);
+  const index = units.findIndex(unit => unit.id === selectedId);
+  if (index < 0) return null;
+  const unit = units[index];
+  const theme = themeOf(unit.biome);
+  return {
+    id: unit.id,
+    name: unit.name,
+    icon: theme.icon,
+    biome: unit.biome ? biomeLabelOf(unit.biome) : '',
+    order: index + 1,
+    nodeCount: unit.nodeIds.length,
+  };
+}
+
 /**
  * The saved rule of a node: its tree when it has one, else its flat mode plus legacy edges.
  *
@@ -126,7 +173,9 @@ export function editorUnitsOf(sections: readonly Section[]): EditorUnit[] {
  */
 export function savedNodeRuleOf(node: Activity, connections: readonly Connection[]): RuleGroup {
   return (
-    combinedRuleOf(node) ??
+    (node.rule && ruleLeavesTyped(node.rule, 'node').some(ref => ref.kind === 'section')
+      ? node.rule
+      : combinedRuleOf(node)) ??
     flatRule(prerequisiteModeOf(node), prerequisitesOf(connections, node.id))
   );
 }
@@ -147,6 +196,8 @@ export interface EditorRelation {
   readonly type: CatalogRelationType;
   /** Prerequisite node for `requires`; the origin node for informational relations. */
   readonly sourceId: string;
+  readonly sourceKind?: 'node' | 'section';
+  readonly targetKind?: 'node' | 'section';
   /** Node that needs the prerequisite, or the destination of an informational relation. */
   readonly targetId: string;
   /** Own label of an informational relation; absent means the translated name of its type. */
@@ -158,9 +209,8 @@ export interface EditorRelation {
 }
 
 /**
- * Prerequisite relations derived from each node's saved rule, then the informational node
- * relations of the roadmap. A relation whose endpoints are not editable nodes is left out of the
- * drawing (section-level relations belong to the unit editor).
+ * Prerequisite relations from node and section rules, followed by informational node relations.
+ * Missing or non-editable node endpoints are left out of the drawing.
  *
  * @param connections Legacy prerequisite edges, used for nodes without a rule tree.
  * @param relations Roadmap relations; stored `REQUIRES` ones are skipped, because prerequisites
@@ -174,19 +224,36 @@ export function editorRelationsOf(
 ): EditorRelation[] {
   const all = withSubsections(sections).flatMap(section => section.activities);
   const editable = new Map(all.filter(isEditableActivity).map(node => [node.id, node]));
-  // One relation per rule leaf that is an editable node, pointing at the rule's owner.
-  const requires = [...editable.values()].flatMap(owner =>
-    ruleLeaves(savedNodeRuleOf(owner, connections))
-      .filter(id => editable.has(id))
-      .map<EditorRelation>(id => ({
-        key: `REQUIRES:${id}->${owner.id}`,
-        kind: 'requires',
-        type: 'REQUIRES',
-        sourceId: id,
-        targetId: owner.id,
-        visible: true,
-      })),
+  const units = new Map(withSubsections(sections).map(section => [section.id, section]));
+  const valid = (ref: { kind: 'node' | 'section'; id: string }): boolean =>
+    ref.kind === 'node' ? editable.has(ref.id) : units.has(ref.id);
+  const relationOf = (
+    source: string,
+    target: string,
+    sourceKind: 'node' | 'section',
+    targetKind: 'node' | 'section',
+  ): EditorRelation => ({
+    key: `REQUIRES:${source}->${target}${sourceKind === 'node' && targetKind === 'node' ? '' : `:${sourceKind}->${targetKind}`}`,
+    kind: 'requires',
+    type: 'REQUIRES',
+    sourceId: source,
+    targetId: target,
+    sourceKind,
+    targetKind,
+    visible: true,
+  });
+  const nodeRequirements = [...editable.values()].flatMap(owner =>
+    ruleLeavesTyped(savedNodeRuleOf(owner, connections), 'node')
+      .filter(valid)
+      .map(ref => relationOf(ref.id, owner.id, ref.kind, 'node')),
   );
+  const sectionRequirements = [...units.values()].flatMap(owner => {
+    const refs = owner.rule
+      ? ruleLeavesTyped(owner.rule, 'section')
+      : (owner.prerequisiteSectionIds ?? []).map(id => ({ kind: 'section' as const, id }));
+    return refs.filter(valid).map(ref => relationOf(ref.id, owner.id, ref.kind, 'section'));
+  });
+  const requires = [...nodeRequirements, ...sectionRequirements];
   // Node-to-node informational relations only; each keeps its own id in the key.
   const informational = relations
     .filter(
@@ -202,6 +269,8 @@ export function editorRelationsOf(
       type: relation.relationType,
       sourceId: relation.sourceId,
       targetId: relation.targetId,
+      sourceKind: 'node',
+      targetKind: 'node',
       label: relation.label,
       visible: relation.visible,
       relationId: relation.id,
@@ -243,4 +312,98 @@ export function editorGraphEdgesOf(
     seen.add(pair);
     return [{ from: relation.sourceId, to: relation.targetId }];
   });
+}
+
+/** Editable nodes indexed by id in display order. */
+export function editorNodesByIdOf(nodes: readonly EditorNode[]): Map<string, EditorNode> {
+  return new Map(nodes.map(node => [node.id, node]));
+}
+
+/** All saved activities indexed by id, including non-editable activities and subsections. */
+export function editorActivitiesByIdOf(sections: readonly Section[]): Map<string, Activity> {
+  return new Map(
+    withSubsections(sections)
+      .flatMap(section => section.activities)
+      .map(activity => [activity.id, activity]),
+  );
+}
+
+/** Canvas bands and their nodes, in unit and node display order. */
+export function editorCanvasUnitsOf<TTheme extends object, TNode>(
+  sections: readonly Section[],
+  nodes: ReadonlyMap<string, EditorNode>,
+  themeOf: (biome: Biome | undefined) => TTheme,
+  nodeOf: (node: EditorNode) => TNode,
+): ({
+  id: string;
+  name: string;
+  parentId: string | null;
+  depth: number;
+  nodes: TNode[];
+} & TTheme)[] {
+  const hierarchy = new Map<string, { parentId: string | null; depth: number }>();
+  const visit = (items: readonly Section[], parentId: string | null, depth: number): void => {
+    for (const section of items) {
+      if (hierarchy.has(section.id)) continue;
+      hierarchy.set(section.id, { parentId, depth });
+      visit(section.subsections ?? [], section.id, depth + 1);
+    }
+  };
+  visit(sections, null, 0);
+  return editorUnitsOf(sections).map(unit => ({
+    id: unit.id,
+    name: unit.name,
+    ...hierarchy.get(unit.id)!,
+    ...themeOf(unit.biome),
+    nodes: unit.nodeIds.flatMap(id => {
+      const node = nodes.get(id);
+      return node ? [nodeOf(node)] : [];
+    }),
+  }));
+}
+
+/** Canvas relations preserve parallel edges, labels and visibility. */
+export function editorCanvasRelationsOf<TStyle>(
+  relations: readonly EditorRelation[],
+  styleOf: (relation: EditorRelation) => TStyle,
+  labelOf: (relation: EditorRelation) => string,
+  sentenceOf: (relation: EditorRelation) => string,
+  hiddenLabelOf: (label: string) => string,
+): {
+  key: string;
+  sourceId: string;
+  targetId: string;
+  sourceKind: 'node' | 'section';
+  targetKind: 'node' | 'section';
+  kind: EditorRelationKind;
+  lineStyle: TStyle;
+  directed: boolean;
+  label: string;
+  sentence: string;
+  hidden: boolean;
+}[] {
+  return relations.map(relation => {
+    const label = relation.label?.trim() ? relation.label : labelOf(relation);
+    return {
+      key: relation.key,
+      sourceId: relation.sourceId,
+      targetId: relation.targetId,
+      sourceKind: relation.sourceKind ?? 'node',
+      targetKind: relation.targetKind ?? 'node',
+      kind: relation.kind,
+      lineStyle: styleOf(relation),
+      directed: relation.type !== 'RELATED_TO',
+      label: relation.visible ? label : hiddenLabelOf(label),
+      sentence: sentenceOf(relation),
+      hidden: !relation.visible,
+    };
+  });
+}
+
+/** Relation rows involving the selected node, retaining the original order. */
+export function editorOwnerRelationRowsOf<T extends { relation: EditorRelation }>(
+  rows: readonly T[],
+  id: string | null,
+): T[] {
+  return id ? rows.filter(row => row.relation.sourceId === id || row.relation.targetId === id) : [];
 }

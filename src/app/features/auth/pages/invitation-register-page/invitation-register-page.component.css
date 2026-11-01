@@ -1,6 +1,27 @@
-.form {
-  display: grid;
+:host {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
+}
+
+app-auth-card-head {
+  text-align: center;
+}
+
+/* Fills the fixed height of the card, with the content centred under the title. */
+.form {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: var(--space-3);
+  animation: step-in 0.28s var(--ease-out) both;
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 .field {
@@ -10,8 +31,9 @@
 
 .form-row {
   display: grid;
-  gap: var(--space-4);
-  grid-template-columns: 1fr;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  align-items: start;
 }
 
 .hint {
@@ -19,34 +41,51 @@
   color: var(--tpi-text-secondary);
 }
 
-.photo-field {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-card);
-}
-
-.photo-field legend {
-  padding: 0 var(--space-1);
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-text);
-}
-
-.photo-row {
+/* The course of the invitation, centred under the title. */
+.course {
   display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0;
+}
+
+.photo {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-4);
+  border: var(--border-width) dashed var(--tpi-border);
+  border-radius: var(--radius-card);
+  background: var(--bg-app);
+  text-align: center;
+}
+
+.photo p {
+  margin: 0;
+}
+
+.photo-pick {
+  font-weight: 600;
 }
 
 .photo-actions {
   display: flex;
-  align-items: center;
-  gap: var(--space-2);
   flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.actions-end {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .alert {
@@ -65,8 +104,8 @@ app-terms-acceptance {
   gap: var(--space-4);
 }
 
-/* The submit button sits at the right edge of the form. */
-.submit {
-  justify-self: end;
-  margin-top: var(--space-2);
+@media (prefers-reduced-motion: reduce) {
+  .form {
+    animation: none;
+  }
 }

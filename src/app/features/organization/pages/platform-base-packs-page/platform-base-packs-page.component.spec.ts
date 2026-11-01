@@ -1,12 +1,13 @@
 import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
 import { of } from 'rxjs';
 import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
 import {
   BasePackHistoryEntry,
   PermissionCatalogueItem,
@@ -99,6 +100,7 @@ describe('PlatformBasePacksPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
         {
           provide: PermissionsService,
           useValue: {
@@ -112,20 +114,38 @@ describe('PlatformBasePacksPageComponent', () => {
     });
   });
 
-  function render(): ComponentFixture<PlatformBasePacksPageComponent> {
+  function render(view?: string): ComponentFixture<PlatformBasePacksPageComponent> {
+    if (view) {
+      const queryParamMap = convertToParamMap({ view });
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: {
+          snapshot: { data: {}, paramMap: convertToParamMap({}), queryParamMap },
+          paramMap: of(convertToParamMap({})),
+          queryParamMap: of(queryParamMap),
+          pathFromRoot: [],
+        },
+      });
+    }
     const fixture = TestBed.createComponent(PlatformBasePacksPageComponent);
     fixture.detectChanges();
     return fixture;
   }
 
-  it('groups the selected pack by service with the registry labels and lists the history', () => {
+  it('groups the selected pack by service with the registry labels', () => {
     const root = render().nativeElement as HTMLElement;
 
-    expect(root.textContent).toContain('Paquetes base');
+    expect(root.textContent).toContain('Packs base de organizaciones');
     expect(root.textContent).toContain('Cursos');
     expect(root.textContent).toContain('Encuestas: responder');
+    expect(root.textContent).not.toContain('Registro de servicios');
+  });
+
+  it('lists the history in its own view', () => {
+    const root = render('history').nativeElement as HTMLElement;
+
     expect(root.textContent).toContain('Agregado por el registro');
     expect(root.textContent).toContain('Registro de servicios');
+    expect(root.querySelector('app-permission-browser')).toBeNull();
   });
 
   it('hides ORG_ADMIN, which changes together with ADMIN', () => {
@@ -141,73 +161,79 @@ describe('PlatformBasePacksPageComponent', () => {
     ]);
   });
 
-  it('offers only catalogue codes of the pack scope that the pack does not have', () => {
+  it('keeps a change as a draft until the review is applied', () => {
     const fixture = render();
     const component = fixture.componentInstance as unknown as {
-      addOptions: () => { value: string }[];
+      toggle: (change: { code: string; checked: boolean }) => void;
+      review: () => void;
+      apply: () => void;
+      confirmationOpen: () => boolean;
+      changes: () => { action: string; packKey: string; code: string }[];
     };
 
-    expect(component.addOptions().map(option => option.value)).toEqual([
-      'course.stats.read',
-      'users.pack.write',
+    component.toggle({ code: 'course.surveys.respond', checked: false });
+    fixture.detectChanges();
+
+    expect(component.changes()).toEqual([
+      { action: 'remove', packKey: 'STUDENT', code: 'course.surveys.respond' },
     ]);
-  });
-
-  it('removes a permission only after confirmation and reloads the pack and the history', () => {
-    const fixture = render();
-    const component = fixture.componentInstance as unknown as {
-      groups: () => { items: { code: string; locked: boolean }[] }[];
-      askRemove: (item: { code: string; locked: boolean }) => void;
-      confirm: () => void;
-    };
-    const target = component.groups()[0].items[0];
-
-    component.askRemove(target);
     expect(service.removePermission).not.toHaveBeenCalled();
-    expect(fixture.componentInstance.confirmationOpen()).toBe(true);
 
-    component.confirm();
+    component.review();
+    expect(component.confirmationOpen()).toBe(true);
+    expect(service.removePermission).not.toHaveBeenCalled();
+
+    component.apply();
     expect(service.removePermission).toHaveBeenCalledWith('STUDENT', 'course.surveys.respond');
     expect(packs.reload).toHaveBeenCalled();
     expect(history.reload).toHaveBeenCalled();
   });
 
-  it('marks the codes the backend keeps as not removable', () => {
-    const fixture = render();
-    fixture.componentInstance.selectedKey.set('PLATFORM_SUPER_ADMIN');
-    fixture.detectChanges();
-    const component = fixture.componentInstance as unknown as {
-      groups: () => { items: { code: string; locked: boolean }[] }[];
-      askRemove: (item: { code: string; locked: boolean }) => void;
-    };
-
-    const locked = component.groups()[0].items[0];
-    expect(locked.locked).toBe(true);
-    component.askRemove(locked);
-    expect(fixture.componentInstance.confirmationOpen()).toBe(false);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No se puede quitar');
-  });
-
-  it('adds the chosen permission after confirmation', () => {
+  it('adds a permission to the pack when the draft is applied', () => {
     const fixture = render();
     const component = fixture.componentInstance as unknown as {
-      chooseCodeToAdd: (code: string) => void;
-      askAdd: () => void;
-      confirm: () => void;
+      toggle: (change: { code: string; checked: boolean }) => void;
+      apply: () => void;
     };
 
-    component.chooseCodeToAdd('course.stats.read');
-    component.askAdd();
-    component.confirm();
+    component.toggle({ code: 'course.stats.read', checked: true });
+    component.apply();
 
     expect(service.addPermission).toHaveBeenCalledWith('STUDENT', 'course.stats.read');
   });
 
-  it('shows no edit actions to a reader without the base pack permission', () => {
+  it('drops the draft of a pack when it goes back to what is saved', () => {
+    const fixture = render();
+    const component = fixture.componentInstance as unknown as {
+      toggle: (change: { code: string; checked: boolean }) => void;
+      changes: () => unknown[];
+    };
+
+    component.toggle({ code: 'course.surveys.respond', checked: false });
+    component.toggle({ code: 'course.surveys.respond', checked: true });
+
+    expect(component.changes()).toEqual([]);
+  });
+
+  it('never drafts a change on the codes the backend keeps', () => {
+    const fixture = render();
+    fixture.componentInstance.selectedKey.set('PLATFORM_SUPER_ADMIN');
+    fixture.detectChanges();
+    const component = fixture.componentInstance as unknown as {
+      toggle: (change: { code: string; checked: boolean }) => void;
+      changes: () => unknown[];
+    };
+
+    component.toggle({ code: 'platform.base-packs.write', checked: false });
+
+    expect(component.changes()).toEqual([]);
+  });
+
+  it('shows the permissions without checkboxes to a reader without the base pack permission', () => {
     canManage.set(false);
     const root = render().nativeElement as HTMLElement;
 
-    expect(root.textContent).not.toContain('Agregar permiso');
-    expect(root.textContent).not.toContain('Quitar');
+    expect(root.textContent).toContain('Encuestas: responder');
+    expect(root.querySelector('generic-checkbox')).toBeNull();
   });
 });

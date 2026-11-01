@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { map } from 'rxjs';
 import {
   GenericBadge,
   GenericButton,
@@ -16,6 +18,7 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
@@ -85,12 +88,15 @@ const savedViewMode = (): ViewMode => {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="review-page" [style.height.px]="frameHeight()">
-      <app-theory-nav />
+      <!-- Inside a course the review is that course's: the global tabs would leave it. -->
+      @if (!cohortId()) {
+        <app-theory-nav />
+      }
       <!-- The same header as the correction list: the page title, the way back and the view on one line. -->
       <app-page
         [title]="'integrity.title' | t"
-        backLink="/challenges"
-        [backLabel]="'navbar.items.challenges' | t"
+        [backLink]="backLink()"
+        [backLabel]="backLabelKey() | t"
       >
         <!-- What the queue is, behind the "i" beside the title, as in the correction list. -->
         <app-help-hint titleAside [topic]="helpTopic" />
@@ -189,6 +195,7 @@ const savedViewMode = (): ViewMode => {
                             variant="secondary"
                             size="sm"
                             [routerLink]="[item.evaluationId]"
+                            queryParamsHandling="preserve"
                             [attr.aria-label]="
                               'integrityResolution.actionOn'
                                 | t
@@ -351,6 +358,20 @@ export class IntegrityReviewPageComponent {
   protected readonly service = inject(IntegrityReviewService);
   protected readonly helpTopic = THEORY_HELP_TOPICS.integrityQueue;
   private readonly i18n = inject(I18nPort);
+  private readonly query = inject(ActivatedRoute).queryParamMap;
+  /** The course the professor came from (`?cohortId=`); empty when the review is opened on its own. */
+  protected readonly cohortId = toSignal(
+    this.query.pipe(map(params => params.get('cohortId') ?? '')),
+    { initialValue: '' },
+  );
+  /** The way back: the gradebook of the course it was opened from, or the challenges. */
+  protected readonly backLink = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId ? `/courses/${cohortId}/grades` : '/challenges';
+  });
+  protected readonly backLabelKey = computed(() =>
+    this.cohortId() ? 'submissionTracking.backToCourse' : 'navbar.items.challenges',
+  );
   /** The queue takes what the window leaves, so the pager stays at the bottom however many attempts. */
   protected readonly frameHeight = windowFitHeight();
   /** Cards or table; the choice is remembered for the next visit. */
@@ -359,6 +380,31 @@ export class IntegrityReviewPageComponent {
   protected readonly fit = computed(() => (this.viewMode() === 'cards' ? CARDS_FIT : LIST_FIT));
   /** Columns of the cards, as many as the measure fits. */
   protected readonly columns = signal(1);
+
+  constructor() {
+    // Opened from a course, the crumb above the page goes back to where the professor came from: the
+    // tracking of the challenge in that course, or the corrections of the course.
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      const cohortId = this.cohortId();
+      if (!cohortId) return null;
+      const challengeId = this.service.challengeId();
+      return challengeId
+        ? {
+            label: this.i18n.t('submissionTracking.title'),
+            path: `/challenges/${challengeId}/tracking?cohortId=${cohortId}`,
+          }
+        : {
+            label: this.i18n.t('manualCorrection.title'),
+            path: `/courses/${cohortId}/grades/corrections`,
+          };
+    });
+    // The service outlives the page: every visit says which course and challenge it is about.
+    this.query.pipe(takeUntilDestroyed()).subscribe(params => {
+      this.service.cohortId.set(params.get('cohortId') ?? '');
+      this.service.challengeId.set(params.get('challengeId') ?? '');
+      this.service.page.set(0);
+    });
+  }
 
   /**
    * Asks for as many attempts as fit the results area, keeping the first one on screen in view.
@@ -410,7 +456,7 @@ export class IntegrityReviewPageComponent {
   }
   protected readonly challengeOptions = computed<GenericSelectOption[]>(() => [
     { value: '', label: this.i18n.t('integrity.challengeFilterAll') },
-    ...[...this.service.challengeTitles()]
+    ...[...this.service.filterTitles()]
       .map(([value, label]) => ({ value, label }))
       .sort((a, b) => a.label.localeCompare(b.label, this.i18n.locale())),
   ]);
@@ -419,10 +465,7 @@ export class IntegrityReviewPageComponent {
     this.service.page.set(0);
   }
   protected challengeTitle(challengeId: string | null): string {
-    return (
-      (challengeId ? this.service.challengeTitles().get(challengeId) : undefined) ??
-      this.i18n.t('integrity.untitledChallenge')
-    );
+    return this.service.titleOf(challengeId) ?? this.i18n.t('integrity.untitledChallenge');
   }
   protected countLabel(key: string, count: number): string {
     return this.i18n.t(`${key}.${count === 1 ? 'one' : 'many'}`, { count });

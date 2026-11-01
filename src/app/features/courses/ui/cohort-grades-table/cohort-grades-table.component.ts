@@ -66,12 +66,52 @@ export class CohortGradesTableComponent {
 
   protected readonly singlePage = SINGLE_PAGE;
 
+  readonly singleChallengeFiltered = input(false);
+
+  protected readonly isSingleChallenge = computed(
+    () => this.singleChallengeFiltered() && this.columns().length === 1,
+  );
+  protected readonly singleColumn = computed<GradebookColumn | null>(() =>
+    this.isSingleChallenge() ? this.columns()[0] : null,
+  );
+
   /**
    * Fixed 4-column layout (`Alumno`, `Nota actual`, `Prácticos`, `Teóricos`) so the table never
-   * overflows horizontally; the whole row and its detail action open the breakdown drawer.
+   * overflows horizontally. When filtered to a single challenge, the two modality columns are
+   * replaced by that challenge's score and status.
    */
   protected readonly tableColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
+    const single = this.singleColumn();
+    if (single) {
+      return [
+        {
+          key: 'student',
+          header: this.i18n.t('courses.grades.table.student'),
+          sortable: true,
+          width: '28%',
+        },
+        {
+          key: 'final',
+          header: this.i18n.t('courses.grades.table.final'),
+          sortable: true,
+          width: '18%',
+        },
+        {
+          key: 'challengeScore',
+          header: single.title,
+          align: 'center',
+          sortable: true,
+          width: '24%',
+        },
+        {
+          key: 'challengeStatus',
+          header: this.i18n.t('courses.grades.table.status'),
+          align: 'center',
+          width: '30%',
+        },
+      ];
+    }
     return [
       {
         key: 'student',
@@ -129,6 +169,7 @@ export class CohortGradesTableComponent {
     const locale = this.i18n.locale();
     const threshold = this.approvalThreshold();
     const summaries = this.summariesByStudent();
+    const single = this.singleColumn();
     return this.rows().map(row => {
       const studentSummaries = summaries.get(row.student.userId);
       const hasPending =
@@ -140,6 +181,36 @@ export class CohortGradesTableComponent {
           : row.status === 'APPROVED' || (row.status !== 'FAILED' && row.finalScore >= threshold)
             ? 'passed'
             : 'failed';
+
+      let challengeScore: number | null = null;
+      let challengeScoreLabel: string | null = null;
+      let challengeScoreState: 'passed' | 'failed' | 'neutral' = 'neutral';
+      let challengeStatusLabel = '';
+      let challengeStatusTone: 'success' | 'danger' | 'gold' | 'neutral' = 'neutral';
+      let showChallengeBadge = false;
+
+      if (single) {
+        const cell = row.cells.find(c => c.challengeId === single.challengeId) ?? row.cells[0];
+        if (cell) {
+          challengeScore = cell.score;
+          challengeScoreLabel = formatGradeScore(cell.score, locale);
+          challengeScoreState =
+            cell.state === 'passed' ? 'passed' : cell.state === 'failed' ? 'failed' : 'neutral';
+          challengeStatusLabel = this.i18n.t('courses.grades.cell.' + cell.state);
+          challengeStatusTone =
+            cell.state === 'passed'
+              ? 'success'
+              : cell.state === 'failed'
+                ? 'danger'
+                : cell.state === 'pendingCorrection'
+                  ? 'gold'
+                  : 'neutral';
+          showChallengeBadge = cell.state !== 'notStarted';
+        } else {
+          challengeStatusLabel = this.i18n.t('courses.grades.cell.notStarted');
+        }
+      }
+
       return {
         id: row.student.userId,
         student: row.student.fullName,
@@ -149,6 +220,12 @@ export class CohortGradesTableComponent {
         scoreState,
         status: row.status,
         showStatusBadge: row.status === 'FAILED' && !hasPending,
+        challengeScore,
+        challengeScoreLabel,
+        challengeScoreState,
+        challengeStatusLabel,
+        challengeStatusTone,
+        showChallengeBadge,
       };
     });
   });

@@ -22,7 +22,10 @@ import {
 import { errorBody, errorCode, errorStatus } from '../../../../../core/http';
 import { httpStatusOf, ProblemFieldError } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PageComponent } from '../../../../../core/layout/page/page.component';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import {
   IntegrityContactHistoryItem,
   IntegrityContactHistoryState,
@@ -134,6 +137,7 @@ const isQuiet = (view: QuestionView): boolean =>
       [title]="pageTitle()"
       [subtitle]="pageSubtitle()"
       backLink="/challenges/theoretical/integrity"
+      [backQueryParams]="backQueryParams()"
       [backLabel]="'integrity.title' | t"
     >
       <!-- Every action of the attempt in one row of the header: the utility first, the decision last. -->
@@ -146,7 +150,7 @@ const isQuiet = (view: QuestionView): boolean =>
         >
           {{ (detail.isLoading() ? 'integrity.refreshingState' : 'integrity.refreshState') | t }}
         </generic-button>
-        @if (attemptTarget(); as target) {
+        @if (canResolve() ? attemptTarget() : null; as target) {
           <app-integrity-flag-actions
             [flag]="target"
             [decisions]="annulAttempt"
@@ -207,7 +211,7 @@ const isQuiet = (view: QuestionView): boolean =>
                           </generic-badge>
                         }
                       </div>
-                      @if (view.target; as target) {
+                      @if (canResolve() ? view.target : null; as target) {
                         <app-integrity-flag-actions
                           [flag]="target"
                           [decisions]="annulItem"
@@ -253,7 +257,7 @@ const isQuiet = (view: QuestionView): boolean =>
                                   <p class="flag-evidence">{{ 'integrity.noEvidence' | t }}</p>
                                 }
                               </div>
-                              @if (item.resolvable) {
+                              @if (item.resolvable && canResolve()) {
                                 <app-integrity-flag-actions
                                   class="flag-actions"
                                   [flag]="item.flag"
@@ -276,6 +280,7 @@ const isQuiet = (view: QuestionView): boolean =>
                         <app-integrity-contact-form
                           class="contact-form"
                           [flag]="target"
+                          [canContact]="canResolve()"
                           [sending]="contactStateOf(target.flagId).sending"
                           [errorKey]="contactStateOf(target.flagId).errorKey"
                           [lastResult]="contactStateOf(target.flagId).lastResult"
@@ -489,6 +494,30 @@ export class IntegrityReviewDetailPageComponent {
   protected readonly review = inject(IntegrityReviewService);
   protected readonly detail = this.review.detail(this.evaluationId);
   private readonly resolutions = inject(IntegrityResolutionService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly cohortContext = inject(CohortContextFacade);
+  /** The course the review was opened from (`?cohortId=`): inside it, the way back is to the review of that course. */
+  protected readonly cohortId = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('cohortId') ?? '')),
+    { initialValue: this.route.snapshot.queryParamMap.get('cohortId') ?? '' },
+  );
+  /** The query the way back keeps: the course and the challenge filter the review was opened with. */
+  protected readonly backQueryParams = computed(() => {
+    const cohortId = this.cohortId();
+    if (!cohortId) return null;
+    const challengeId = this.route.snapshot.queryParamMap.get('challengeId');
+    return challengeId ? { cohortId, challengeId } : { cohortId };
+  });
+  /** Read-only readers (GESTOR, ADMIN, read-only professors) see the detail and the history, not the actions. */
+  protected readonly canResolve = computed(() => {
+    if (!this.permissions.can('resolveTheoreticalIntegrity')) return false;
+    // Writing is the professor's of the course with write access, in the course of the link: the context
+    // singleton may hold another one.
+    const cohortId = this.cohortId();
+    // Without a course in the link the context singleton says nothing about this alert: the back decides.
+    if (!cohortId) return true;
+    return this.cohortContext.cohort()?.id === cohortId && this.cohortContext.canWrite();
+  });
   /**
    * The detail once it loaded, or `undefined`. A failed read makes `value()` throw, and the title and
    * the history read it on every render: read through this, the error state renders instead.
@@ -614,6 +643,7 @@ export class IntegrityReviewDetailPageComponent {
     decision: { action: IntegrityResolutionAction; reason: string | null },
     scope: string = flagId,
   ): void {
+    if (!this.canResolve()) return;
     const evaluationId = this.evaluationId();
     const epoch = this.contextEpoch;
     const request: IntegrityResolutionRequest =
@@ -659,6 +689,24 @@ export class IntegrityReviewDetailPageComponent {
   );
 
   constructor() {
+    effect(() => {
+      const cohortId = this.cohortId();
+      // The titles of the course's quizzes (a co-teacher's too) are read for the course of the link.
+      untracked(() => this.review.cohortId.set(cohortId));
+      if (cohortId) untracked(() => this.cohortContext.loadCohort(cohortId));
+    });
+    // Inside a course the crumb above the page is that course's review, with the filter it was opened with.
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      const cohortId = this.cohortId();
+      if (!cohortId) return null;
+      const query = new URLSearchParams({ cohortId });
+      const challengeId = this.route.snapshot.queryParamMap.get('challengeId');
+      if (challengeId) query.set('challengeId', challengeId);
+      return {
+        label: this.i18n.t('integrity.title'),
+        path: `/challenges/theoretical/integrity?${query.toString()}`,
+      };
+    });
     effect(() => {
       this.evaluationId();
       untracked(() => {
@@ -752,7 +800,7 @@ export class IntegrityReviewDetailPageComponent {
   }
   /** Sends the professor's message to the student behind one alert, then reloads the detail so its state is the back's. */
   protected contact(flagId: string, message: string): void {
-    if (this.contactStateOf(flagId).sending) return;
+    if (!this.canResolve() || this.contactStateOf(flagId).sending) return;
     this.setContactState(flagId, { sending: true, errorKey: null, lastResult: null });
     const evaluationId = this.evaluationId();
     const epoch = this.contextEpoch;
@@ -800,10 +848,7 @@ export class IntegrityReviewDetailPageComponent {
     });
   }
   protected challengeTitle(challengeId: string | null): string {
-    return (
-      (challengeId ? this.review.challengeTitles().get(challengeId) : undefined) ??
-      this.i18n.t('integrity.untitledChallenge')
-    );
+    return this.review.titleOf(challengeId) ?? this.i18n.t('integrity.untitledChallenge');
   }
   protected flagCountLabel(count: number): string {
     return this.i18n.t(`integrity.flagCount.${count === 1 ? 'one' : 'many'}`, { count });

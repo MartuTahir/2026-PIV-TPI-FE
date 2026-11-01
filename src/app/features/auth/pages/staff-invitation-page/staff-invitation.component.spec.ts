@@ -202,6 +202,10 @@ describe('StaffInvitationComponent', () => {
     create();
     continueFromLink();
     const file = new File(['x'], 'ana.png', { type: 'image/png' });
+    (
+      fixture.componentInstance as unknown as { registerPhase: { set(v: string): void } }
+    ).registerPhase.set('photo');
+    fixture.detectChanges();
 
     selectPhoto(file);
 
@@ -401,6 +405,10 @@ describe('StaffInvitationComponent', () => {
     component.submitRegistration();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Verificá tu correo');
+    const verify = (fixture.nativeElement as HTMLElement).querySelector(
+      '.verify-actions button[type="submit"]',
+    );
+    expect(verify?.classList).toContain('tpi-btn-block');
     expect(api.register).toHaveBeenCalledWith({
       token: 'private-token',
       firstNames: 'Ana',
@@ -449,6 +457,33 @@ describe('StaffInvitationComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('staff@example.edu');
   });
 
+  it('says the new code could not be asked for when the server did not answer', () => {
+    create();
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+      resendOtp(): void;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+    api.resendOtp.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    component.resendOtp();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-callout[tone="danger"]')?.textContent).toContain(
+      'No pudimos completar este paso',
+    );
+    expect(host.textContent).not.toContain('recibirás un nuevo código');
+  });
+
   it('does not submit when the repeated password does not match', () => {
     create();
     const component = fixture.componentInstance as unknown as {
@@ -494,7 +529,11 @@ describe('StaffInvitationComponent', () => {
     fixture.detectChanges();
     expect(api.peek).not.toHaveBeenCalled();
     continueFromLink();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('no es válido o venció');
+    expect(host.querySelector('h1')?.textContent).toContain('No se pudo validar la invitación');
+    expect(host.querySelector('app-error-state [role="alert"]')).not.toBeNull();
+    expect(host.querySelector('app-error-state a')?.getAttribute('href')).toBe('/login');
   });
 
   it('keeps the link step and offers a retry when the network fails on peek', () => {
@@ -572,7 +611,8 @@ describe('StaffInvitationComponent', () => {
       expect(host.textContent).toContain('Verificá tu correo');
       expect(host.textContent).toContain('No pudimos confirmar si se completó la verificación');
       expect(host.querySelector('a[href="/login"]')).not.toBeNull();
-      expect(host.querySelector<HTMLInputElement>('form input')?.value).toBe('123456');
+      const boxes = Array.from(host.querySelectorAll<HTMLInputElement>('generic-otp-input input'));
+      expect(boxes.map(box => box.value).join('')).toBe('123456');
 
       // The first request may have activated the account before losing its response.
       api.verifyOtp.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
@@ -667,6 +707,91 @@ describe('StaffInvitationComponent', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Revisá los datos ingresados.');
     expect(text).not.toContain('Las contraseñas no coinciden.');
+  });
+
+  it('hides the progress strip for an invitation to an account that already exists', () => {
+    create();
+    api.peek.mockReturnValue(
+      of({
+        role: 'GESTOR',
+        nextStep: 'sign_in',
+        expiresAt: '2026-10-16T00:00:00Z',
+        email: 'staff@example.edu',
+      }),
+    );
+
+    continueFromLink();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-auth-steps')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ya tenés una cuenta');
+  });
+
+  it('moves from the details to the photo without registering', () => {
+    create();
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      continueToPhoto(): void;
+      registerPhase(): string;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+
+    component.continueToPhoto();
+    fixture.detectChanges();
+
+    expect(component.registerPhase()).toBe('photo');
+    expect(api.register).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sumá tu foto de perfil');
+  });
+
+  it('stays on the details when they are incomplete', () => {
+    create();
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      continueToPhoto(): void;
+      registerPhase(): string;
+    };
+
+    component.continueToPhoto();
+    fixture.detectChanges();
+
+    expect(component.registerPhase()).toBe('data');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ingresá tu nombre.');
+  });
+
+  it('goes back from the code to the photo without registering again', () => {
+    create();
+    continueFromLink();
+    const component = fixture.componentInstance as unknown as {
+      form: { setValue(value: unknown): void };
+      submitRegistration(): void;
+      backToPhoto(): void;
+      state(): string;
+      registerPhase(): string;
+    };
+    component.form.setValue({
+      firstNames: 'Ana',
+      lastNames: 'Paz',
+      password: 'StrongPassword42',
+      passwordConfirmation: 'StrongPassword42',
+      acceptedTerms: true,
+    });
+    component.submitRegistration();
+    expect(component.state()).toBe('otp');
+
+    component.backToPhoto();
+    expect(component.state()).toBe('register');
+    expect(component.registerPhase()).toBe('photo');
+
+    component.submitRegistration();
+    expect(component.state()).toBe('otp');
+    expect(api.register).toHaveBeenCalledTimes(1);
   });
 
   it('shows Spanish inline validation messages after an incomplete submit', () => {

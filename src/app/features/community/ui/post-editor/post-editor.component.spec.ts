@@ -46,6 +46,13 @@ describe('PostEditorComponent', () => {
     fixture.detectChanges();
   });
 
+  it('titles the form with an h2 and renders no h1', () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelectorAll('h1, [aria-level="1"]')).toHaveLength(0);
+    expect(root.querySelector('.form-header [aria-level="2"]')).not.toBeNull();
+  });
+
   it('never offers an archived forum as the target', () => {
     fixture.componentRef.setInput('forums', [
       ...mockForums,
@@ -372,6 +379,13 @@ describe('PostEditorComponent', () => {
     fixture.detectChanges();
 
     expect(component.forumId()).toBe('f-1');
+  });
+
+  it('does not offer the agent the teacher turned off', () => {
+    fixture.componentRef.setInput('agentAvailable', false);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.agent-mention')).toBeNull();
   });
 
   it('offers to mention the course agent, never in a challenge resolution', () => {

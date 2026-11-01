@@ -1,20 +1,47 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+app-auth-card-head {
+  text-align: center;
+}
+
+/* Fills the fixed height of the card, with the content centred under the title. */
+.step {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: var(--space-5);
+  animation: step-in 0.28s var(--ease-out) both;
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step {
+    animation: none;
+  }
+}
+
 .notice {
   display: grid;
   gap: var(--space-3);
-  margin-bottom: var(--space-5);
   text-align: center;
 }
 
 .notice-icon {
-  font-size: 2rem;
+  justify-self: center;
 }
 
 .notice p {
   margin: 0;
-}
-
-.notice-error {
-  color: var(--tpi-danger);
 }
 
 .hint {
@@ -26,7 +53,6 @@
 .session-warning {
   display: grid;
   gap: var(--space-3);
-  margin-bottom: var(--space-5);
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--tpi-warning);
   border-radius: var(--radius-card);
@@ -42,5 +68,4 @@
   display: flex;
   justify-content: center;
   width: 100%;
-  margin-top: var(--space-3);
 }

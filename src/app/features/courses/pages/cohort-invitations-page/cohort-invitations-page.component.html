@@ -1,11 +1,5 @@
 <section class="invitations-page">
   <!-- No title of its own: the module header above (Participantes + tabs) gives the context. -->
-  @if (actionMessage(); as message) {
-    <generic-callout [tone]="message.tone" [title]="message.title">
-      <p>{{ message.text }}</p>
-    </generic-callout>
-  }
-
   @if (summary(); as counters) {
     <!-- Context in one compact line, not a dashboard: numbers first, then what they count. -->
     <p class="summary-line">
@@ -196,7 +190,7 @@
     [(open)]="confirmSendOpen"
     [title]="'cohort.invitations.confirm.title' | t"
     [subtitle]="'cohort.invitations.confirm.subtitle' | t"
-    tone="cyan"
+    tone="primary"
     size="md"
     [dismissable]="!isLoadingActions()"
     [closeLabel]="'cohort.invitations.confirm.close' | t"

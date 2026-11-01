@@ -30,6 +30,14 @@
         [retryLabel]="'marketplace.manage.retry' | t"
         (retry)="offersResource.reload()"
       />
+    } @else if (useWizard()) {
+      <app-chest-editor
+        [courseId]="courseId()"
+        [catalog]="catalogOffers()"
+        [createOfferLink]="createOfferLink()"
+        [serverErrors]="serverErrors()"
+        (cancelled)="goBack()"
+      />
     } @else {
       <app-chest-form
         [courseId]="courseId()"

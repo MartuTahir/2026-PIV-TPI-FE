@@ -3,12 +3,17 @@ import { Injectable, inject, type ResourceRef } from '@angular/core';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
 
+import { skipErrorToast } from '../../../../core/http';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { BadgesDataPort } from '../badges/badges-data.port';
-import type { BadgeCatalog, NewBadge, StudentBadges } from '../badges/badges.models';
-import type { BackendBadgeResponse, BackendStudentBadges } from './backend-badges.dto';
+import type { BadgeCatalog, BadgeStat, NewBadge, StudentBadges } from '../badges/badges.models';
+import type {
+  BackendBadgeResponse,
+  BackendBadgeStat,
+  BackendStudentBadges,
+} from './backend-badges.dto';
 import {
   backendBadgeToBadgeCatalog,
   backendStudentBadgeToStudentBadge,
@@ -77,6 +82,14 @@ function toBadgesApiError(operation: string, error: unknown): BadgesApiError {
 }
 
 /**
+ * The part of `GET /courses/{id}/effective-parameters` this adapter reads. The wire is snake_case
+ * (`level_curve`) but `caseConverterInterceptor` hands it over in camelCase, like every other body.
+ */
+interface EffectiveParametersBody {
+  levelCurve?: { level: number; xpRequired: number }[];
+}
+
+/**
  * HTTP implementation of `BadgesDataPort` against `tpi-roadmap` endpoints.
  */
 @Injectable()
@@ -120,10 +133,12 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       );
   }
 
+  /** Quiet on failure: its readers (the ranking drawer, the badges page) show their own error. */
   override getStudentBadges(courseCohortId: string, studentId: string): Observable<StudentBadges> {
     return this.http
       .get<ApiResponse<BackendStudentBadges>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/${studentId}/badges`,
+        { context: skipErrorToast() },
       )
       .pipe(
         map((response: ApiResponse<BackendStudentBadges>) => {
@@ -168,6 +183,58 @@ export class HttpBadgesAdapter extends BadgesDataPort {
           backendBadgeToBadgeCatalog(response.data),
         ),
         this.fail('update'),
+      );
+  }
+
+  /** The course's effective parameters carry its level curve (`levelCurve`, one item per level). */
+  override getLevelCount(courseCohortId: string): Observable<number | null> {
+    return this.http
+      .get<EffectiveParametersBody | ApiResponse<EffectiveParametersBody>>(
+        `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}/effective-parameters`,
+      )
+      .pipe(
+        map(response => {
+          // The route may answer the bare object or the `{ data }` envelope of the other routes.
+          const wrapped = (response as Partial<ApiResponse<EffectiveParametersBody>>).data;
+          const curve = (wrapped ?? (response as EffectiveParametersBody)).levelCurve;
+          return Array.isArray(curve) && curve.length > 0 ? curve.length : null;
+        }),
+        this.fail('getLevelCount'),
+      );
+  }
+
+  override setHidden(
+    courseCohortId: string,
+    badgeId: string,
+    hidden: boolean,
+  ): Observable<BadgeCatalog> {
+    return this.http
+      .put<ApiResponse<BackendBadgeResponse>>(
+        `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges/${badgeId}/hidden`,
+        { hidden },
+      )
+      .pipe(
+        map((response: ApiResponse<BackendBadgeResponse>) =>
+          backendBadgeToBadgeCatalog(response.data),
+        ),
+        this.fail('setHidden'),
+      );
+  }
+
+  override getStats(courseCohortId: string): Observable<BadgeStat[]> {
+    return this.http
+      .get<ApiResponse<BackendBadgeStat[]>>(
+        `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(courseCohortId)}/badges/stats`,
+      )
+      .pipe(
+        map((response: ApiResponse<BackendBadgeStat[]>) =>
+          (response.data ?? []).map(s => ({
+            badgeId: s.badgeId,
+            earned: s.earned,
+            totalStudents: s.totalStudents,
+          })),
+        ),
+        this.fail('getStats'),
       );
   }
 

@@ -60,7 +60,7 @@ const EXPLAINED_CODES = [
 ] as const;
 
 /**
- * Calibration with a draft (`/courses/:cohortId/settings/calibration/new`). The teacher picks the
+ * Calibration with a draft (`/courses/:cohortId/ai-consumption/calibration/new`). The teacher picks the
  * course rubric and Golden Set, may attach Markdown skills, sees the institutional limits and
  * starts the run. The draft keeps the choice on the server with its revision as the optimistic
  * lock, and a draft starts one run only. `rubricVersionId` and `goldenSetVersionId` (query) preselect
@@ -290,7 +290,7 @@ export class CalibrationWizardPageComponent {
         void this.router.navigate([
           '/courses',
           courseId,
-          'settings',
+          'ai-consumption',
           'calibration',
           'runs',
           run.id,

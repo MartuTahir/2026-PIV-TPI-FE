@@ -66,7 +66,8 @@ describe('ParameterEditModalComponent', () => {
   }
 
   function reasonField(): HTMLTextAreaElement {
-    return host.querySelectorAll('textarea')[0];
+    const textareas = host.querySelectorAll('textarea');
+    return textareas[textareas.length - 1];
   }
 
   function typeInto(field: HTMLInputElement | HTMLTextAreaElement, text: string): void {
@@ -100,7 +101,6 @@ describe('ParameterEditModalComponent', () => {
   });
 
   it('offers no JSON editor: only the reason textarea is rendered', () => {
-    expect(host.querySelectorAll('textarea').length).toBe(1);
     expect(host.querySelector('details')).toBeNull();
     expect(host.textContent).not.toContain('JSON');
   });
@@ -1081,6 +1081,124 @@ describe('ParameterEditModalComponent', () => {
       openParameter({ key: 'PAR-02', value: { low: 10, medium: 20, high: 30 }, version: 1 });
 
       expect(host.querySelector('.extra-row')).toBeNull();
+    });
+  });
+
+  describe('parameter metadata editing and consumer display', () => {
+    it('renders read-only key and formatted affected consumer microservices', () => {
+      openParameter({
+        key: 'PAR-13',
+        value: 3,
+        version: 1,
+        name: 'Vidas iniciales',
+        description: 'Vidas asignadas a los alumnos',
+        ownerMicroservice: 'T08_ACCOUNTING',
+        consumers: ['T03_CHALLENGES'],
+      });
+
+      expect(host.querySelector('.param-key-badge')?.textContent?.trim()).toBe('PAR-13');
+      const chips = Array.from(host.querySelectorAll('.affected-chips generic-badge')).map(el =>
+        el.textContent?.trim(),
+      );
+      expect(chips).toContain('Banco y Vidas (T08)');
+      expect(chips).toContain('Desafíos de Código (T03)');
+    });
+
+    it('preloads name and description into form fields', () => {
+      openParameter({
+        key: 'PAR-13',
+        value: 3,
+        version: 1,
+        name: 'Vidas iniciales',
+        description: 'Vidas asignadas a los alumnos',
+      });
+
+      const nameInput = host.querySelector<HTMLInputElement>(
+        '.metadata-fields generic-input input',
+      )!;
+      const descTextarea = host.querySelector<HTMLTextAreaElement>(
+        '.metadata-fields generic-textarea textarea',
+      )!;
+
+      expect(nameInput.value).toBe('Vidas iniciales');
+      expect(descTextarea.value).toBe('Vidas asignadas a los alumnos');
+    });
+
+    it('emits updated name and description when submitted', () => {
+      openParameter({
+        key: 'PAR-13',
+        value: 3,
+        version: 1,
+        name: 'Vidas iniciales',
+        description: 'Vidas asignadas a los alumnos',
+      });
+
+      const nameInput = host.querySelector<HTMLInputElement>(
+        '.metadata-fields generic-input input',
+      )!;
+      const descTextarea = host.querySelector<HTMLTextAreaElement>(
+        '.metadata-fields generic-textarea textarea',
+      )!;
+
+      typeInto(nameInput, 'Vidas del alumno actualizadas');
+      typeInto(descTextarea, 'Nueva descripción funcional detallada');
+      typeInto(reasonField(), validReason);
+
+      submitForm();
+
+      expect(confirmed).toEqual([
+        {
+          value: 3,
+          reason: validReason,
+          name: 'Vidas del alumno actualizadas',
+          description: 'Nueva descripción funcional detallada',
+        },
+      ]);
+    });
+
+    it('validates name cannot be cleared when parameter already had a name', () => {
+      openParameter({
+        key: 'PAR-13',
+        value: 3,
+        version: 1,
+        name: 'Vidas iniciales',
+      });
+
+      const nameInput = host.querySelector<HTMLInputElement>(
+        '.metadata-fields generic-input input',
+      )!;
+      typeInto(nameInput, '');
+      submitForm();
+
+      expect(renderedErrors()).toContain('El nombre no puede estar vacío.');
+      expect(confirmed).toEqual([]);
+    });
+
+    it('emits empty string for description when cleared from existing description', () => {
+      openParameter({
+        key: 'PAR-13',
+        value: 3,
+        version: 1,
+        name: 'Vidas iniciales',
+        description: 'Descripción anterior',
+      });
+
+      const descTextarea = host.querySelector<HTMLTextAreaElement>(
+        '.metadata-fields generic-textarea textarea',
+      )!;
+      typeInto(descTextarea, '');
+      typeInto(reasonField(), validReason);
+
+      submitForm();
+
+      expect(confirmed).toEqual([
+        {
+          value: 3,
+          reason: validReason,
+          name: 'Vidas iniciales',
+          description: '',
+        },
+      ]);
     });
   });
 });

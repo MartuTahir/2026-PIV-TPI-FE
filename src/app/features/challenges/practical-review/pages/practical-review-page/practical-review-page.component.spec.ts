@@ -5,16 +5,25 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, Observable, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
+import {
+  problemBody,
+  problemJsonInterceptor,
+} from '../../../practical-challenges/data-access/problem-json.testing';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
 import { CODE_TOKENIZER } from '../../ui/submission-code-viewer/submission-code-viewer.component';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { PracticalReviewPageComponent } from './practical-review-page.component';
 
 const REVIEW = (id: string): string => `/api/engine-challenge/attempts/${id}/review`;
@@ -182,10 +191,21 @@ describe('PracticalReviewPageComponent', () => {
             'core.helpHint',
             'practicalReview.gradingFeedback',
             'practicalReview.refactoring',
+            'challengeVariants',
+            'navbar.items',
+            'courses.routes.grades',
+            'myAttempts',
           ),
         ),
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: (): Observable<{ id: string; courseBaseName: string }> =>
+              of({ id: 'cohort-1', courseBaseName: 'Programación IV' }),
+          },
+        },
         provideRouter([]),
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClient(withInterceptors([caseConverterInterceptor, problemJsonInterceptor])),
         provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
@@ -545,6 +565,53 @@ describe('PracticalReviewPageComponent', () => {
       expect(fixture.componentInstance.title()).toBe('Árbol binario');
     });
 
+    describe('variant of the attempt', () => {
+      const poolRow = (id: string): Record<string, unknown> => ({
+        id,
+        challenge_id: 'c1',
+        provisioning_status: 'READY',
+        creation_datetime: '2026-10-01T10:00:00Z',
+      });
+      const openVariantAttempt = async (variantId: string): Promise<void> => {
+        challengeBody = { id: 'c1', language: 'JAVA', title: 'Árbol binario' };
+        await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+        http.expectOne(REVIEW('a1')).flush(review({ variant_id: variantId }));
+        await tick();
+      };
+
+      it('names the variant in the header by its number in the pool of the base', async () => {
+        await openVariantAttempt('c1-variant-2');
+        http
+          .expectOne(req => req.url.endsWith('/challenges/c1/variants'))
+          .flush([poolRow('c1'), poolRow('c1-variant-1'), poolRow('c1-variant-2')]);
+        await answerTeacherReads();
+        await answerDelivery();
+        await answerSummary();
+        await answerName();
+        await tick();
+
+        expect(fixture.componentInstance.variantHeader()).toBe(
+          'Desafío Árbol binario · Variante 2',
+        );
+      });
+
+      it('names the variant by its short id when the pool cannot be read', async () => {
+        await openVariantAttempt('b7f3c2d9-4e5a');
+        http
+          .expectOne(req => req.url.endsWith('/challenges/c1/variants'))
+          .flush({}, { status: 403, statusText: 'Forbidden' });
+        await answerTeacherReads();
+        await answerDelivery();
+        await answerSummary();
+        await answerName();
+        await tick();
+
+        expect(fixture.componentInstance.variantHeader()).toBe(
+          'Desafío Árbol binario · Variante b7f3c2d9',
+        );
+      });
+    });
+
     it('reads the history and the progress of the student, never the own lists or the mark', async () => {
       await openTeacher();
 
@@ -877,6 +944,18 @@ describe('PracticalReviewPageComponent', () => {
       http.expectNone(req => req.url.includes('/practical-challenge/'));
     });
   }
+
+  it.each([
+    [404, 'attempt-not-found'],
+    [403, 'attempt-ownership-forbidden'],
+  ])('shows "not available" for a problem+json %i of the Motor (%s)', async (status, slug) => {
+    await open();
+    http.expectOne(REVIEW('a1')).flush(problemBody(status, slug), { status, statusText: 'No' });
+    await answerList();
+    await tick();
+    expect(text()).toContain('practicalReview.states.unavailable.title');
+    expect(text()).not.toContain('practicalReview.states.error.title');
+  });
 
   it.each(['PENDING_MANUAL', 'COMPLETED'])(
     'does not expose an ungraded %s delivery on the student route',
@@ -1505,6 +1584,25 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
 
       expect(fixture.componentInstance.regradeRound()).not.toBeNull();
+      expect(fixture.componentInstance.regradeOffered()).toBe(false);
+      expect(fixture.componentInstance.regradeHidden()).toBe(true);
+    });
+
+    it('also hides the re-grade when the 404 is a problem+json of the Gateway', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
+      http
+        .expectOne(REGRADES)
+        .flush(problemBody(404, 'route-not-found'), { status: 404, statusText: 'Not Found' });
+      http.expectOne(GRADES).flush(gradesBody());
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+
       expect(fixture.componentInstance.regradeOffered()).toBe(false);
       expect(fixture.componentInstance.regradeHidden()).toBe(true);
     });
@@ -2359,12 +2457,16 @@ describe('PracticalReviewPageComponent', () => {
       await drain();
     });
 
-    it('never asks Practical for the AI evaluation in teacher mode, which only the student may read', async () => {
+    it('asks Practical for the AI evaluation in teacher mode too, once the details are open', async () => {
       await openTeacher();
+      http.expectNone(PRACTICAL('a1', 'ai-evaluation'));
       fixture.componentInstance.detailsOpen.set(true);
       await tick();
-      http.expectNone(PRACTICAL('a1', 'ai-evaluation'));
-      expect(text()).not.toContain('practicalReview.aiEvaluation.title');
+      http
+        .expectOne(PRACTICAL('a1', 'ai-evaluation'))
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      await tick();
+      expect(text()).toContain('practicalReview.aiEvaluation.title');
       await drain();
     });
 
@@ -2999,6 +3101,102 @@ describe('PracticalReviewPageComponent', () => {
       });
       expect(fixture.componentInstance.feedbackBusy()).toBe(false);
       await answerReload();
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    let boundParentFactory: (() => ParentCrumb) | undefined;
+
+    beforeEach(() => {
+      boundParentFactory = undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        boundParentFactory = factory;
+      });
+    });
+
+    it('provides course hierarchy with student breakdown crumb without catalog reference', async () => {
+      await open(
+        { challengeId: 'c1', cohortId: 'cohort-1', studentId: 'student-1' },
+        { reviewMode: 'teacher' },
+      );
+      http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+      await answerTeacherReads();
+      await answerDelivery();
+      await answerSummary();
+      await answerName([{ userId: 'student-1', fullName: 'Ana Gómez' }]);
+
+      await tick();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        { label: 'Ana Gómez', path: '/courses/cohort-1/grades?studentId=student-1&challengeId=c1' },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
+    });
+
+    it('provides course hierarchy with tracking crumb without catalog reference', async () => {
+      await open({ challengeId: 'c1', cohortId: 'cohort-1' }, { reviewMode: 'teacher' });
+      http.expectOne(REVIEW('a1')).flush(review(DELIVERED));
+      await answerTeacherReads();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        {
+          label: 'practicalReview.teacher.crumbTracking',
+          path: '/challenges/c1/tracking?cohortId=cohort-1',
+        },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('"/challenges"');
+    });
+
+    it('provides course hierarchy with student my-attempts crumb for student from course', async () => {
+      await open({ courseId: 'cohort-1' });
+      http.expectOne(REVIEW('a1')).flush(review({ course_id: 'cohort-1' }));
+      await answerList();
+      await answerDelivery();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Programación IV', path: '/courses/cohort-1/general' },
+        { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
+      ]);
+    });
+
+    it('returns null for student without course to keep default my-attempts route crumb', async () => {
+      await open();
+      http.expectOne(REVIEW('a1')).flush(review({ course_id: null }));
+      await answerList();
+      await answerDelivery();
+
+      expect(boundParentFactory).toBeDefined();
+      expect(boundParentFactory?.()).toBeNull();
+    });
+
+    it('provides Cursos crumb as fallback when no cohort is known, never referencing catalog', async () => {
+      await open({}, { reviewMode: 'teacher' });
+      http.expectOne(REVIEW('a1')).flush(review({ course_id: null }));
+      await tick();
+      await answerDelivery();
+      http
+        .expectOne(req => req.url.endsWith('/evidence/summary'))
+        .flush({ ...summaryBody(), courseCohortId: null });
+      await tick();
+
+      expect(boundParentFactory).toBeDefined();
+      const crumbs = boundParentFactory?.();
+      expect(crumbs).toEqual([{ label: 'Cursos', path: '/courses' }]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });
 });

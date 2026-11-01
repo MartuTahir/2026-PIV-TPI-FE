@@ -69,7 +69,7 @@ describe('CalibrationAssignmentsPageComponent', () => {
     expect(page.assignmentRows()).toHaveLength(2);
     expect(page.lockedCount()).toBe(1);
     expect(page.runLink(page.assignmentRows()[0])).toBe(
-      '/courses/c1/settings/calibration/runs/run-aaaa',
+      '/courses/c1/ai-consumption/calibration/runs/run-aaaa',
     );
   });
 

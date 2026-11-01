@@ -31,7 +31,7 @@ const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 /**
- * Calibration assignments of a course (`/courses/:cohortId/settings/calibration/assignments`).
+ * Calibration assignments of a course (`/courses/:cohortId/ai-consumption/calibration/assignments`).
  *
  * Which calibration run grades each challenge (set when a calibration is activated, and frozen
  * from then on), and the attempts that wait for a calibration before the evaluator grades them.
@@ -150,7 +150,7 @@ export class CalibrationAssignmentsPageComponent {
 
   /** @param row an assignment row @returns the detail route of the run that grades it */
   runLink(row: GenericTableRow): string {
-    return `/courses/${this.courseId() ?? ''}/settings/calibration/runs/${String(row['run_id'])}`;
+    return `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/runs/${String(row['run_id'])}`;
   }
 
   /** @param ms a wait in milliseconds @returns it in days, hours or minutes */

@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { IntegrityReviewList } from '../../data-access/integrity-review.models';
@@ -30,6 +30,7 @@ describe('IntegrityReviewPageComponent', () => {
   const page = signal(0);
   const size = signal(10);
   const challengeId = signal('');
+  const cohortId = signal('');
   const challengeTitles = signal(
     new Map([
       ['challenge-1', 'Parcial de Java'],
@@ -41,7 +42,11 @@ describe('IntegrityReviewPageComponent', () => {
     page,
     size,
     challengeId,
+    cohortId,
     challengeTitles,
+    filterTitles: challengeTitles,
+    titleOf: (id: string | null): string | undefined =>
+      id ? challengeTitles().get(id) : undefined,
   };
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -70,6 +75,27 @@ describe('IntegrityReviewPageComponent', () => {
     expect(root.textContent).not.toContain('content-1');
     expect(root.querySelector('a[href*="eval-1"]')).not.toBeNull();
     expect(root.textContent).toContain('Ana Pérez');
+  });
+  it('reads the course and the challenge from the URL, and goes back to that course instead of the global tabs', async () => {
+    await TestBed.inject(Router).navigateByUrl('/?cohortId=cohort-9&challengeId=challenge-2');
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(cohortId()).toBe('cohort-9');
+    expect(challengeId()).toBe('challenge-2');
+    expect(root.querySelector('app-theory-nav')).toBeNull();
+    expect(root.querySelector('app-back-link a.back')?.getAttribute('href')).toBe(
+      '/courses/cohort-9/grades',
+    );
+    expect(root.querySelector('a[href*="eval-1"]')?.getAttribute('href')).toContain(
+      'cohortId=cohort-9',
+    );
+  });
+  it('shows the global tabs and asks for no course when opened on its own', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(cohortId()).toBe('');
+    expect(root.querySelector('app-theory-nav')).not.toBeNull();
+    expect(root.querySelector('a.back-link')).toBeNull();
   });
   it('shows the unavailable-student label when the name is null', () => {
     result.update(

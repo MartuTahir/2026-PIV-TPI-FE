@@ -50,6 +50,17 @@ describe('QuizScoreFooterComponent', () => {
     });
   }
 
+  it('colours the bar green for a total within the tolerance, as for the exact one', () => {
+    set('totalCents', 9999);
+    set('fullScore', 10000);
+    expect(fixture.componentInstance.tone()).toBe('gold');
+
+    set('withinTolerance', true);
+
+    expect(fixture.componentInstance.tone()).toBe('success');
+    expect(scoreTone(9999, 10000, true)).toBe('success');
+  });
+
   it('lays the controls out in one row: navigation, random order, score, split, save', () => {
     const row = element.querySelector('.footer-row')!;
     const order = [...row.children].map(child =>
