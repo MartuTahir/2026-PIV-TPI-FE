@@ -44,6 +44,11 @@ export function isChallengeType(type: NodeType): boolean {
   return type === 'theoretical-challenge' || type === 'practical-challenge';
 }
 
+/** Challenge or exam: both accept the node-level challenge configuration. */
+export function supportsChallengeConfig(type: NodeType): boolean {
+  return isChallengeType(type) || type === 'boss';
+}
+
 /** Field value of a date and time (`'yyyy-mm-ddTHH:mm'`, local time) as an ISO-8601 instant. */
 export function localDateTimeToIso(value: string): string | undefined {
   if (!value.trim()) return undefined;
@@ -129,8 +134,10 @@ function sameCount(left: number | null | undefined, right: number | null | undef
 export function nodeEditNeedsFullReplace(r: EditorResult, current: EditableActivity): boolean {
   if (!sameBound(r.availableFrom, current.availableFrom)) return true;
   if (!sameBound(r.availableUntil, current.availableUntil)) return true;
+  // Giving back an overridden difficulty is a clear: only the full PUT can write it as «none».
+  if (r.difficulty === null) return true;
   const type = r.nodeType ?? current.type;
-  if (!isChallengeType(type)) {
+  if (!supportsChallengeConfig(type)) {
     // Leaving the challenge type drops the limits and the challenge: only the PUT can clear them.
     if (current.allowedRetries !== undefined) return true;
     if ((current.timeLimitMinutes ?? null) !== null) return true;
@@ -153,7 +160,7 @@ function trimmedOrUndefined(value: string | undefined): string | undefined {
 
 /** Types whose "mandatory" the dialog edits: a reading (HU-11) and a challenge. */
 export function hasMandatoryChoice(type: NodeType): boolean {
-  return type === 'theory' || isChallengeType(type);
+  return type === 'theory' || supportsChallengeConfig(type);
 }
 
 /**
@@ -179,7 +186,7 @@ function limitsOf(
   clearBlank = false,
 ): Pick<NewActivity, 'allowedRetries' | 'timeLimitMinutes'> {
   const limits: Pick<NewActivity, 'allowedRetries' | 'timeLimitMinutes'> = {};
-  if (!isChallengeType(type)) return limits;
+  if (!supportsChallengeConfig(type)) return limits;
   if (typeof r.allowedRetries === 'number' && r.allowedRetries >= 0) {
     limits.allowedRetries = Math.floor(r.allowedRetries);
   } else if (clearBlank) {
@@ -206,18 +213,20 @@ export function newNodeFromEditor(r: EditorResult): NewActivity {
     type: nodeType,
     isMandatory: hasMandatoryChoice(nodeType) ? (r.isMandatory ?? true) : true,
     description: r.description,
-    difficulty: isChallengeType(nodeType) ? r.difficulty : undefined,
+    difficulty: supportsChallengeConfig(nodeType) ? (r.difficulty ?? undefined) : undefined,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
-    challengeId: isChallengeType(nodeType) ? trimmedOrUndefined(r.challengeId) : undefined,
+    challengeId: supportsChallengeConfig(nodeType) ? trimmedOrUndefined(r.challengeId) : undefined,
     livesPolicy: isChallengeType(nodeType) ? r.livesPolicy : undefined,
     available: r.available ?? true,
-    iconKey: isChallengeType(nodeType) ? r.iconKey : undefined,
+    iconKey: supportsChallengeConfig(nodeType) ? r.iconKey : undefined,
     contentId: nodeType === 'theory' ? r.contentId : undefined,
     ...windowOf(r),
     ...limitsOf(nodeType, r),
     // The AI flag is not part of the node body: the store saves it on its own endpoint.
-    usesAi: r.usesAi ?? false,
-    ...(isChallengeType(nodeType) && r.allowedItemEffects !== undefined
+    usesAi: r.usesAi ?? null,
+    // The assistants do travel in the body: null gives the challenge's own back, [] allows none.
+    ...(r.aiRoles !== undefined ? { aiRoles: r.aiRoles } : {}),
+    ...(supportsChallengeConfig(nodeType) && r.allowedItemEffects !== undefined
       ? { allowedItemEffects: [...r.allowedItemEffects] }
       : {}),
   };
@@ -237,7 +246,7 @@ export function editedNodeFromEditor(r: EditorResult, current: EditableActivity)
   const livesPolicy: LivesPolicy = isChallengeType(nodeType)
     ? (r.livesPolicy ?? current.livesPolicy ?? 'STANDARD')
     : 'STANDARD';
-  const iconKey: IconKey | undefined = isChallengeType(nodeType)
+  const iconKey: IconKey | undefined = supportsChallengeConfig(nodeType)
     ? (r.iconKey ?? current.iconKey)
     : undefined;
   return {
@@ -247,12 +256,16 @@ export function editedNodeFromEditor(r: EditorResult, current: EditableActivity)
       ? (r.isMandatory ?? current.isMandatory)
       : current.isMandatory,
     description: r.description,
-    difficulty: isChallengeType(nodeType)
-      ? (r.difficulty ?? current.difficulty)
+    // `null` gives back the difficulty a node overrode: the Motor then applies the challenge's
+    // own. `undefined` leaves a node that never set one as it is.
+    difficulty: supportsChallengeConfig(nodeType)
+      ? r.difficulty === null
+        ? undefined
+        : (r.difficulty ?? current.difficulty)
       : current.difficulty,
     resourceUrl: nodeType === 'theory' ? r.url : undefined,
     resourceType: current.resourceType,
-    challengeId: isChallengeType(nodeType)
+    challengeId: supportsChallengeConfig(nodeType)
       ? (trimmedOrUndefined(r.challengeId) ?? current.challengeId)
       : undefined,
     livesPolicy,
@@ -260,6 +273,8 @@ export function editedNodeFromEditor(r: EditorResult, current: EditableActivity)
     iconKey,
     // Only reading nodes link a Courses material (HU-04); absent keeps the current one.
     contentId: nodeType === 'theory' ? r.contentId : undefined,
+    // `null` gives the challenge's own assistants back; absent leaves the node as it is.
+    ...(r.aiRoles !== undefined ? { aiRoles: r.aiRoles } : {}),
     ...windowOf(r),
     ...limitsOf(nodeType, r, true),
     replaceBoundaries: nodeEditNeedsFullReplace(r, current),

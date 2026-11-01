@@ -4,6 +4,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import {
   ApiError,
@@ -390,6 +391,8 @@ describe('CourseGoalsManageService', () => {
 
     const req = http.expectOne(BASE_URL);
     expect(req.request.method).toBe('POST');
+    // The new-goal form shows the refusal itself.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(req.request.body).toEqual({
       title: 'Nueva meta',
       target_amount: 500,
@@ -423,6 +426,8 @@ describe('CourseGoalsManageService', () => {
 
     const req = http.expectOne(`${BASE_URL}/42`);
     expect(req.request.method).toBe('PATCH');
+    // The edit form shows the refusal itself.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(req.request.body).toEqual({
       title: 'Título actualizado',
       target_amount: 400,
@@ -444,6 +449,8 @@ describe('CourseGoalsManageService', () => {
 
     const req = http.expectOne(`${BASE_URL}/42/publish`);
     expect(req.request.method).toBe('POST');
+    // The goals list and the goal detail show their own message.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({
       goal_id: 42,
       status: 'OPEN',
@@ -459,6 +466,7 @@ describe('CourseGoalsManageService', () => {
 
     const req = http.expectOne(`${BASE_URL}/42/cancel`);
     expect(req.request.method).toBe('POST');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({
       goal_id: 42,
       status: 'CANCELLED',
@@ -476,6 +484,7 @@ describe('CourseGoalsManageService', () => {
 
     const req = http.expectOne(`${BASE_URL}/42`);
     expect(req.request.method).toBe('DELETE');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(null);
 
     expect(completed).toBe(true);

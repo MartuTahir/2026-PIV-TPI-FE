@@ -1,4 +1,10 @@
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
+import { OutOfLivesModalComponent } from '../../ui/out-of-lives-modal/out-of-lives-modal.component';
+import { recoveryNodeOf } from '../../domain/lives-recovery';
+import {
+  LivesNoticeService,
+  type OutOfLivesNotice,
+} from '../../data-access/lives/lives-notice.service';
 import { ThemeService } from '../../data-access/theme/theme.service';
 import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import {
@@ -24,6 +30,10 @@ import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+} from '../../../../core/organization/organization-route.util';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
 import type { Biome, Section } from '../../domain/world-gen/world-types';
@@ -100,6 +110,7 @@ function supportsWebgl(): boolean {
     IslandHoverCardComponent,
     IslandDockCardComponent,
     WorldSettingsComponent,
+    OutOfLivesModalComponent,
     LevelHudComponent,
     StreakComponent,
     UnlockBannerComponent,
@@ -393,6 +404,15 @@ function supportsWebgl(): boolean {
         (effectsChange)="optionsTheme.setEffects($event)"
       />
     }
+    <!-- Running out of lives after an attempt: said once, with the two ways out. -->
+    @if (outOfLives()) {
+      <app-out-of-lives-modal
+        [hasRecovery]="!!recoveryNode()"
+        (goToRecovery)="goToRecoveryNode()"
+        (backToRoadmap)="backToRoadmapFromNotice()"
+        (dismissed)="dismissOutOfLives()"
+      />
+    }
   `,
   styleUrl: './worlds-page.component.css',
 })
@@ -400,6 +420,11 @@ export class WorldsPageComponent implements OnDestroy {
   protected readonly settingsOpen = signal(false);
   protected readonly optionsTheme = inject(ThemeService);
   private readonly stageMusic = inject(StageMusicService);
+  private readonly livesNotice = inject(LivesNoticeService);
+  /** Set when the attempt the student left spent their last life; the dialog explains it once. */
+  protected readonly outOfLives = signal<OutOfLivesNotice | null>(null);
+  /** Recovery node of the course, the way back to a life; null when the roadmap has none. */
+  protected readonly recoveryNode = computed(() => recoveryNodeOf(this.store.sections()));
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -549,6 +574,52 @@ export class WorldsPageComponent implements OnDestroy {
     return { x: clampedX, y, flipY };
   });
 
+  /** Walks to the recovery node of the course: the only challenge that opens without lives. */
+  protected goToRecoveryNode(): void {
+    const node = this.recoveryNode();
+    this.outOfLives.set(null);
+    if (!node) return;
+    const link = this.playLink(node.sectionId);
+    void this.router.navigate([link], {
+      queryParams: { ...this.noticeQuery(), node: node.nodeId },
+    });
+  }
+
+  /** Back to the unit the attempt came from; without one the student simply stays in the hub. */
+  protected backToRoadmapFromNotice(): void {
+    const sectionId = this.outOfLives()?.sectionId;
+    this.outOfLives.set(null);
+    if (sectionId) {
+      void this.router.navigate([this.playLink(sectionId)], {
+        queryParams: this.noticeQuery(),
+      });
+    }
+  }
+
+  /**
+   * 3D section in the active organization. Leaving the notice must not drop `?roadmap` and
+   * `?group`: the student has to land on the same roadmap and commission they were playing.
+   * @param sectionId unit to open
+   */
+  private playLink(sectionId: string): string {
+    return scopeOrganizationPath(
+      organizationPathPrefix(this.router.url),
+      `/roadmap/play/${this.courseId}/${sectionId}`,
+    );
+  }
+
+  private noticeQuery(): Record<string, string> {
+    const query: Record<string, string> = {};
+    if (this.roadmapId) query['roadmap'] = this.roadmapId;
+    if (this.groupId) query['group'] = this.groupId;
+    return query;
+  }
+
+  /** The student closed the notice: they keep browsing. */
+  protected dismissOutOfLives(): void {
+    this.outOfLives.set(null);
+  }
+
   constructor() {
     const route = this.route.snapshot;
     const id = route.paramMap.get('id') ?? '';
@@ -571,6 +642,13 @@ export class WorldsPageComponent implements OnDestroy {
     );
     this.store.open(id, this.roadmapId);
     this.activeRoadmapId.set(this.roadmapId ?? '');
+    // The hub is also a landing spot after an attempt: if the last life is gone, it says so here.
+    effect(() => {
+      const lives = this.store.progress()?.currentLives;
+      if (!this.student() || lives === undefined) return;
+      const notice = untracked(() => this.livesNotice.observe(this.courseId, lives));
+      if (notice) untracked(() => this.outOfLives.set(notice));
+    });
     effect(() => {
       if (!this.student() || this.roadmapId) return;
       const choices = this.roadmapChoices();

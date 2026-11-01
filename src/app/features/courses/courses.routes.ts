@@ -14,6 +14,7 @@ import { cohortDashboardGuard } from './data-access/cohort-dashboard-access.guar
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
+import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
 import { redirectChatGuard } from '../chat/data-access/redirect-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
@@ -66,6 +67,15 @@ const redirectLegacyCalibration: RedirectFunction = route =>
 export const COURSES_ROUTES: Routes = [
   { path: '', component: CourseListPageComponent },
   {
+    // Before the `:cohortId` routes, which would otherwise take "subjects" as a course id.
+    path: 'subjects',
+    title: titleOf('courses.subjects.title'),
+    canMatch: [subjectsManagerGuard],
+    loadComponent: () =>
+      import('./pages/subjects-page/subjects-page.component').then(m => m.SubjectsPageComponent),
+    data: { title: 'courses.subjects.title' },
+  },
+  {
     path: 'access-denied',
     title: titleOf('courses.accessDenied.title'),
     loadComponent: () =>
@@ -80,12 +90,6 @@ export const COURSES_ROUTES: Routes = [
       import('../marketplace/pages/offer-detail-page/offer-detail-page.component').then(
         m => m.OfferDetailPageComponent,
       ),
-  },
-  {
-    // A full page of its own, not a tab inside the cohort layout.
-    path: ':cohortId/community',
-    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
-    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
   },
   {
     path: ':cohortId/chat',
@@ -121,6 +125,11 @@ export const COURSES_ROUTES: Routes = [
     canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
+      // A tab of the course: the layout owns the header, the tabs and the guards.
+      {
+        path: 'community',
+        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+      },
       {
         path: 'general/resources/new',
         title: titleOf('courses.resourcesEditor.addTitle'),
@@ -180,6 +189,32 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/repository-selection-page/repository-selection-page.component').then(
             m => m.RepositorySelectionPageComponent,
+          ),
+      },
+      // «Añadir a la sección → Desafío»: the challenge and its node set once, the content last.
+      {
+        path: 'general/sections/:sectionId/challenge/new',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap.
+      {
+        path: 'general/challenge/new',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
           ),
       },
       // An HTML page of the course, shown as a web page and never as source.
@@ -462,7 +497,8 @@ export const COURSES_ROUTES: Routes = [
         // queue, reached from the gradebook and kept inside the course shell.
         path: 'grades/corrections',
         title: titleOf('courses.routes.gradesCorrections.title'),
-        canMatch: [permissionGuard('correctAttempts')],
+        // The queue is the theoretical one: its backend asks for the theoretical correction code.
+        canMatch: [permissionGuard('correctTheoreticalAnswers')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
@@ -479,7 +515,8 @@ export const COURSES_ROUTES: Routes = [
         // the only route to them: the professor reaches theory from the course, not /challenges.
         path: 'grades/appeals',
         title: titleOf('courses.routes.gradesAppeals.title'),
-        canMatch: [permissionGuard('correctAttempts')],
+        // Resolving an appeal regrades the answer: the same code as the correction queue.
+        canMatch: [permissionGuard('correctTheoreticalAnswers')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/appeal-queue-page/appeal-queue-page.component').then(

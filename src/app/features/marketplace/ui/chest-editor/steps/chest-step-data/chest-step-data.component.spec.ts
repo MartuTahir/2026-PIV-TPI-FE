@@ -82,6 +82,21 @@ describe('ChestStepDataComponent', () => {
     expect(emitted?.limitPeriod).toBe('WEEK');
   });
 
+  it('keeps the colour on a shape that offers it and drops it on one that hides it', () => {
+    const emitted: ChestEditorFormValue[] = [];
+    component.formChange.subscribe(value => emitted.push(value));
+    fixture.componentRef.setInput('form', { ...emptyChestEditorForm(), iconVariant: 'emerald' });
+    fixture.detectChanges();
+
+    component.onIconShapeChange(2);
+    component.onIconShapeChange(4);
+
+    expect(emitted.map(form => [form.iconShape, form.iconVariant])).toEqual([
+      [2, 'emerald'],
+      [4, 'default'],
+    ]);
+  });
+
   it('shows validation errors when touched is true and inputs are invalid', () => {
     fixture.componentRef.setInput('form', emptyChestEditorForm());
     fixture.componentRef.setInput('touched', true);

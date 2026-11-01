@@ -242,7 +242,7 @@ describe('ModerationPageComponent', () => {
     const bind = vi.spyOn(TestBed.inject(BreadcrumbService), 'bindPageCrumbs');
     TestBed.createComponent(ModerationPageComponent);
 
-    const [crumbs, placement] = bind.mock.calls[0];
+    const [crumbs, placement] = bind.mock.calls.at(-1)!;
     expect(placement).toBeUndefined();
     expect(crumbs()).toEqual([
       { label: 'Comunidad', path: '/courses/cohort-1/community' },
@@ -253,6 +253,23 @@ describe('ModerationPageComponent', () => {
     const back = host.querySelector<HTMLAnchorElement>('app-page app-back-link a');
     expect(back?.textContent?.trim()).toBe('Comunidad');
     expect(back?.getAttribute('href')).toBe('/courses/cohort-1/community');
+  });
+
+  it('titles the screen with an h2: the course header owns the only h1', () => {
+    fixture.detectChanges();
+
+    expect(host.querySelectorAll('h1, [aria-level="1"]')).toHaveLength(0);
+    expect(host.querySelector('app-page [aria-level="2"]')?.textContent?.trim()).toBe('Moderación');
+  });
+
+  it('leaves the course crumb to the course layout', () => {
+    const bind = vi.spyOn(BreadcrumbService.prototype, 'bindPageCrumbs');
+    TestBed.createComponent(ModerationPageComponent);
+    const placements = bind.mock.calls.map(([, placement]) => placement);
+    bind.mockRestore();
+
+    // The course layout already puts the course in front of the trail.
+    expect(placements).not.toContain('before');
   });
 
   it('keeps the status, page and search of the reports in the link to the thread', () => {

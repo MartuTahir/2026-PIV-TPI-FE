@@ -9,6 +9,7 @@ import {
 } from './roadmap.models';
 import { blocksOnlyTheAttempt } from '../../domain/unlock-rules';
 import type {
+  LivesPolicy,
   NodeBlockReason,
   NodeDetail,
   NodeStatus,
@@ -118,6 +119,8 @@ export interface UnitNodeEntry {
   /** Absent while the node is locked: a locked node never reveals its title. */
   title?: string;
   isMandatory: boolean;
+  /** Absent reads as STANDARD. */
+  livesPolicy?: LivesPolicy;
   /** Only for content nodes the student can see; absent reads as pending (HU-05 CA3). */
   readByMe?: boolean;
   /** Present when locked; `unknown` when the backend sent none, so the list never shows it blank. */
@@ -180,7 +183,12 @@ export function unitNodeEntriesOf(
     .map((activity): UnitNodeEntry => {
       const nodeProgress = progressById.get(activity.id);
       const detail = detailById.get(activity.id);
-      const base = { id: activity.id, type: activity.type, isMandatory: activity.isMandatory };
+      const base = {
+        id: activity.id,
+        type: activity.type,
+        isMandatory: activity.isMandatory,
+        livesPolicy: activity.livesPolicy,
+      };
       // What the student already completed is never locked again: the detail may still say so while
       // it reloads, and one stale node must not hide a way into the unit.
       const completed = nodeProgress?.status === 'completed';

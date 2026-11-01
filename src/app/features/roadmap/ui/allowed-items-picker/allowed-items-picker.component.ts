@@ -24,7 +24,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
+import type {
+  BaseTemplate,
+  CourseCatalogManageOffer,
+} from '../../../marketplace/data-access/catalog-manage.models';
+import { itemIconOf } from '../../../marketplace/data-access/item-icon';
 import { ITEM_EFFECTS, type ItemEffect } from '../../data-access/roadmap/roadmap.models';
 
 /** Market item types a challenge can restrict; a life is used outside the attempt. */
@@ -38,12 +42,13 @@ const EFFECT_OF_TYPE: Record<AllowedItemType, ItemEffect> = {
   BOOST_XP: 'XP_MULTIPLIER',
   BOOST_COINS: 'COIN_MULTIPLIER',
 };
-const TYPE_OF_EFFECT: Record<ItemEffect, AllowedItemType> = {
+export const TYPE_OF_EFFECT: Record<ItemEffect, AllowedItemType> = {
   ABSORB_FAILURE: 'SHIELD',
   XP_MULTIPLIER: 'BOOST_XP',
   COIN_MULTIPLIER: 'BOOST_COINS',
 };
-const KIND_OF_TYPE: Record<AllowedItemType, ItemKind> = {
+/** Kit sprite of each item type, for the list and anything else that draws an allowed item. */
+export const KIND_OF_TYPE: Record<AllowedItemType, ItemKind> = {
   SHIELD: 'shield',
   BOOST_XP: 'xp-boost',
   BOOST_COINS: 'coins-boost',
@@ -92,12 +97,25 @@ function searchable(text: string): string {
   templateUrl: './allowed-items-picker.component.html',
   styleUrl: './allowed-items-picker.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.fill]': 'fill()', '[class.no-effect]': '!showEffect()' },
 })
 export class AllowedItemsPickerComponent {
   private readonly i18n = inject(I18nPort);
 
   /** Offers of the course catalog; the ones without a Motor effect are left out. */
   readonly offers = input<readonly CourseCatalogManageOffer[]>([]);
+  /**
+   * Every item the market can sell (its base templates). When given, the list shows them instead
+   * of the course offers: what a challenge allows is a kind of item, whatever the course stocks.
+   */
+  readonly templates = input<readonly BaseTemplate[]>([]);
+  /**
+   * The list takes the height its host gives it instead of its own cap, for a page that lays the
+   * picker in a panel of fixed height. In a dialog it keeps the cap and scrolls inside.
+   */
+  readonly fill = input(false);
+  /** Whether each row says what the item does; a compact panel leaves it to the type. */
+  readonly showEffect = input(true);
   /** Effects the node allows. */
   readonly selected = model<ItemEffect[]>([]);
 
@@ -107,6 +125,26 @@ export class AllowedItemsPickerComponent {
   /** Every row the list can show, before the filters. */
   readonly rows = computed<AllowedItemRow[]>(() => {
     this.i18n.lang();
+    const fromTemplates = this.templates().flatMap(template => {
+      if (!isAllowedItemType(template.itemType)) return [];
+      const effect = EFFECT_OF_TYPE[template.itemType];
+      const icon = itemIconOf(template.itemType, null, template.defaultConfiguration);
+      return [
+        {
+          key: `template-${template.templateId}`,
+          effect,
+          type: template.itemType,
+          name: template.name,
+          effectLabel:
+            template.defaultConfiguration.effectSummary ??
+            this.i18n.t(`entityEditor.itemEffects.${effect}`),
+          kind: KIND_OF_TYPE[template.itemType],
+          tier: icon.shape,
+          variant: icon.variant,
+        },
+      ];
+    });
+    if (fromTemplates.length) return fromTemplates;
     const fromOffers = this.offers().flatMap(offer => {
       if (!isAllowedItemType(offer.itemType)) return [];
       const effect = EFFECT_OF_TYPE[offer.itemType];

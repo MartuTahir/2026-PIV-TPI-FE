@@ -15,6 +15,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  PoolBadge,
+  poolBadgeOf,
+} from '../../practical-challenges/data-access/challenge-pool-count.service';
 import { Challenge } from '../../types/challenge-response';
 import { CHALLENGE_SETTINGS_DEFAULTS } from '../../types/challenge-settings';
 import {
@@ -66,6 +70,8 @@ export class TeacherCatalogTableComponent {
   readonly canViewHistory = input(false);
   /** Whether the viewer can open the attempt tracking of a challenge (professors with own cohorts). */
   readonly canViewTracking = input(false);
+  /** Pool rows per challenge id, base included; a challenge with no entry shows no pool badge. */
+  readonly variantCounts = input<ReadonlyMap<string, number>>(new Map<string, number>());
 
   readonly selectChallenge = output<Challenge>();
   readonly preview = output<Challenge>();
@@ -121,6 +127,11 @@ export class TeacherCatalogTableComponent {
 
   canManage(item: Challenge): boolean {
     return canManageChallenge(item, this.currentUserId(), this.isAdmin());
+  }
+
+  /** Pool badge of a row, or null when the challenge is not a pool or its size is unknown. */
+  poolBadge(item: Challenge): PoolBadge | null {
+    return poolBadgeOf(this.variantCounts().get(item.id));
   }
 
   /** A draft has no attempts yet, so tracking is offered once the challenge is published. */

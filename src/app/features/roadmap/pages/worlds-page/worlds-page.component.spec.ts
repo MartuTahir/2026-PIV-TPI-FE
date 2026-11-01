@@ -12,6 +12,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { signal, computed } from '@angular/core';
 import { COURSE_SEED_ID } from '../../data-access/mocks/seed';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
+import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
 import { Archipelago3dService, type ArchipelagoSection } from '../../engine/archipelago-3d.service';
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
@@ -34,6 +35,9 @@ interface WorldsInternals {
   nearbyPassage: WritableSignal<'previous' | 'next' | null>;
   changePage(direction: 'previous' | 'next'): void;
   enter(): void;
+  outOfLives: WritableSignal<{ sectionId: string | null } | null>;
+  backToRoadmapFromNotice(): void;
+  goToRecoveryNode(): void;
   selectRoadmap(roadmapId: string): void;
 }
 
@@ -843,6 +847,61 @@ describe('WorldsComponent (island map)', () => {
 
       expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', COURSE_SEED_ID, open.id], {
         queryParams: { roadmap: 'r-practice' },
+      });
+    });
+
+    it('keeps the roadmap and the commission when leaving the out-of-lives notice', async () => {
+      routeRoadmapId = 'r-practice';
+      routeGroupId = 'g-2';
+      const fixture = await create();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+
+      comp.outOfLives.set({ sectionId: 's-9' });
+      comp.backToRoadmapFromNotice();
+
+      // Without the query params the destination reopens the primary roadmap and another group.
+      expect(navigateSpy).toHaveBeenCalledWith([`/roadmap/play/${COURSE_SEED_ID}/s-9`], {
+        queryParams: { roadmap: 'r-practice', group: 'g-2' },
+      });
+    });
+
+    it('walks to the recovery node of the course from the notice', async () => {
+      const fixture = await create();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const store = TestBed.inject(RoadmapStore);
+      const unit = store.sections()[0];
+      store.addActivity(unit.id, {
+        name: 'Recuperación',
+        type: 'theoretical-challenge',
+        isMandatory: false,
+        challengeId: 'challenge-recovery',
+        livesPolicy: 'RECOVERY',
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const recovery = store
+        .sections()
+        .flatMap(section => section.activities)
+        .find(activity => activity.livesPolicy === 'RECOVERY');
+      expect(recovery).toBeDefined();
+
+      const router = TestBed.inject(Router);
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const comp = fixture.componentInstance as unknown as WorldsInternals;
+
+      comp.outOfLives.set({ sectionId: 's-9' });
+      comp.goToRecoveryNode();
+
+      // The way out walks to the node, so the student lands on the challenge and not on the unit.
+      expect(navigateSpy).toHaveBeenCalledWith([`/roadmap/play/${COURSE_SEED_ID}/${unit.id}`], {
+        queryParams: { node: recovery!.id },
       });
     });
 

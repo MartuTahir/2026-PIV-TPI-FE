@@ -4,9 +4,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, ParamMap, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { authInterceptor } from '../../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { ToastService } from '../../../../../core/services/toast.service';
@@ -82,8 +83,12 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
   const reload = vi.fn();
   const service = {
     challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
+    cohortId: signal(''),
+    titleOf: (id: string | null): string | undefined =>
+      id === 'challenge-1' ? 'Parcial de Java' : undefined,
     detail: vi.fn(() => ({
       value: detail,
+      hasValue: (): boolean => detail() !== undefined,
       isLoading: signal(false),
       error: signal(undefined),
       reload,
@@ -150,14 +155,22 @@ describe('IntegrityReviewDetailPageComponent: contacto con el alumno (HU117)', (
         provideHttpClient(withInterceptors([authInterceptor, caseConverterInterceptor])),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: { clearLocalSession: vi.fn() } },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
         provideRouter([]),
         { provide: ToastService, useValue: { error: globalError } },
-        { provide: TokenStoreService, useValue: { patchClaims: vi.fn() } },
+        {
+          provide: TokenStoreService,
+          useValue: { patchClaims: vi.fn(), roles: (): string[] => [] },
+        },
         {
           provide: ActivatedRoute,
           useValue: {
             paramMap: params.asObservable(),
-            snapshot: { paramMap: convertToParamMap({ evaluationId: 'eval-1' }) },
+            queryParamMap: of(convertToParamMap({})),
+            snapshot: {
+              paramMap: convertToParamMap({ evaluationId: 'eval-1' }),
+              queryParamMap: convertToParamMap({}),
+            },
           },
         },
         { provide: IntegrityReviewService, useValue: service },

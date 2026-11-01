@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { Observable } from 'rxjs';
 
+import { skipErrorToast } from '../../../../core/http';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 
 /**
@@ -49,13 +50,14 @@ export class CourseEnrollmentsApiService {
 
   /**
    * Signal-based query of the active enrollments; skips the call while `enabled` is false
-   * (nobody signed in). Must be called in an injection context.
+   * (nobody signed in). Must be called in an injection context. Quiet on failure: the
+   * economy screens show their own load error with a retry.
    */
   myEnrollmentsResource(
     enabled: () => boolean,
   ): HttpResourceRef<BackendCourseEnrollment[] | undefined> {
     return this.http.resource<BackendCourseEnrollment[]>(() =>
-      enabled() ? MY_ENROLLMENTS_ENDPOINT : undefined,
+      enabled() ? { url: MY_ENROLLMENTS_ENDPOINT, context: skipErrorToast() } : undefined,
     );
   }
 }

@@ -49,14 +49,50 @@ describe('EconomyStatsComponent', () => {
     expect(text()).toContain('Nivel 8 · faltan 360 XP para el 9');
   });
 
-  it('shows the latest XP as the kit empty state, with its icon', () => {
-    fixture.componentRef.setInput('parts', 'xp');
-    fixture.detectChanges();
-    const empty = host.querySelector('.xp-recent generic-empty-state');
+  describe('the XP as a cell of the row', () => {
+    const filterButton = (cell: string): HTMLButtonElement | null =>
+      host.querySelector<HTMLButtonElement>(`.res.${cell} .res-top button`);
 
-    expect(empty?.querySelector('generic-icon')).not.toBeNull();
-    expect(empty?.textContent).toContain('Sin detalle de XP');
-    expect(empty?.textContent).toContain('Por ahora Roadmap solo informa tu XP total del curso');
+    it('stands beside the coins and the lives, with the same name and total', () => {
+      const xp = host.querySelector('.res.xp');
+
+      expect(xp?.textContent).toContain('XP');
+      expect(xp?.textContent).toContain('4.540');
+      expect(
+        Array.from(host.querySelectorAll('.strip .res')).map(cell => cell.classList[1]),
+      ).toEqual(['coins', 'reserved', 'lives', 'xp']);
+    });
+
+    it('filters the movements by XP, like the other two cells', () => {
+      const emitted = vi.fn();
+      fixture.componentInstance.filter.subscribe(emitted);
+
+      filterButton('xp')?.click();
+
+      expect(emitted).toHaveBeenCalledWith('xp');
+    });
+
+    it('clears the filter when the XP is already the active one', () => {
+      const emitted = vi.fn();
+      fixture.componentInstance.filter.subscribe(emitted);
+      fixture.componentRef.setInput('active', 'xp');
+      fixture.detectChanges();
+
+      expect(host.querySelector('.res.xp')?.classList).toContain('active');
+      expect(filterButton('xp')?.textContent?.trim()).toBe('Quitar filtro');
+
+      filterButton('xp')?.click();
+
+      expect(emitted).toHaveBeenCalledWith('all');
+    });
+
+    it('leaves the XP out when the row only shows what Accounting owns', () => {
+      fixture.componentRef.setInput('parts', 'balance');
+      fixture.detectChanges();
+
+      expect(host.querySelector('.res.xp')).toBeNull();
+      expect(host.querySelectorAll('.strip .res').length).toBe(3);
+    });
   });
 
   describe('help', () => {

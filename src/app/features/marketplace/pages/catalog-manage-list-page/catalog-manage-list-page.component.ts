@@ -23,7 +23,11 @@ import {
   ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { CohortStatus } from '../../../courses/data-access/course-cohort.models';
+import { valueOr } from '../../../../core/http';
+import {
+  CohortStatus,
+  CourseCohortPageResponse,
+} from '../../../courses/data-access/course-cohort.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import {
   CohortCatalogSummary,
@@ -124,7 +128,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
 
         <!-- Not a <main>: the app shell already provides the page's main landmark. -->
         <div class="cohorts-section" [attr.aria-live]="pickerMode() === 'manage' ? 'polite' : null">
-          @if (isLoading()) {
+          @if (firstLoad()) {
             <div
               class="vit-list"
               [attr.data-view]="view()"
@@ -181,6 +185,7 @@ const SCOPE_VALUES = ['active', 'all'] as const;
               class="vit-list"
               [attr.data-view]="view()"
               role="region"
+              [attr.aria-busy]="isLoading() || null"
               [attr.aria-label]="
                 (pickerMode() === 'enter'
                   ? 'marketplace.misc.list.regionEnter'
@@ -324,29 +329,45 @@ export class CatalogManageListPageComponent {
   /** Current page; the first one again whenever the listed status changes. */
   readonly page = linkedSignal({ source: this.cohortStatus, computation: () => 0 });
 
-  /** Placeholder cards shown while the cohorts load. */
-  readonly skeletons = [0, 1, 2];
+  /** Placeholder cards shown while the first page loads, one per card of a page. */
+  readonly skeletons = Array.from({ length: PAGE_SIZE }, (_, index) => index);
 
+  // Quiet: the page shows its own error state with a retry.
   private readonly cohortsResource = this.coursesService.getMyCohortsResource(
     () => this.cohortStatus(),
     () => this.page(),
     () => PAGE_SIZE,
+    { quiet: true },
   );
+
+  /**
+   * The last page that arrived. A new page or scope makes the resource drop its value while it
+   * loads, so rendering from it would swap the cards for placeholders on every page change.
+   */
+  private readonly lastPage = linkedSignal<
+    CourseCohortPageResponse | undefined,
+    CourseCohortPageResponse | undefined
+  >({
+    source: () => valueOr(this.cohortsResource, undefined),
+    computation: (next, previous) => next ?? previous?.value,
+  });
 
   /**
    * Cohorts of the current page. In enter mode (students), strictly ACTIVE only (drafts and archived are excluded).
    * In manage mode, active first, then drafts, then archived.
    */
   readonly cohorts = computed(() => {
-    const raw = this.cohortsResource.value()?.content ?? [];
+    const raw = this.lastPage()?.content ?? [];
     if (this.pickerMode() === 'enter') {
       return raw.filter(cohort => cohort.status === 'ACTIVE');
     }
     return sortCohortsForPicker(raw);
   });
-  readonly totalElements = computed(() => this.cohortsResource.value()?.totalElements ?? 0);
-  readonly totalPages = computed(() => this.cohortsResource.value()?.totalPages ?? 0);
+  readonly totalElements = computed(() => this.lastPage()?.totalElements ?? 0);
+  readonly totalPages = computed(() => this.lastPage()?.totalPages ?? 0);
   readonly isLoading = computed(() => this.cohortsResource.isLoading());
+  /** Only the first load shows placeholders; a new page keeps the previous cards, marked busy. */
+  readonly firstLoad = computed(() => this.isLoading() && !this.lastPage());
   readonly error = computed(() => this.cohortsResource.error());
 
   /** Outcome of the list in enter mode, read by the mounted status region. */

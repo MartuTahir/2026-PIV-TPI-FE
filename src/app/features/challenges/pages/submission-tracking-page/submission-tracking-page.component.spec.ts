@@ -8,7 +8,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
+import { ChallengeVariant } from '../../practical-challenges/data-access/challenge-variants.models';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
@@ -173,6 +178,44 @@ describe('SubmissionTrackingPageComponent', () => {
 
     expect(page.scoreLabel(page.rows()[0])).toBe('6,4');
     expect(page.rawScoreLabel(page.rows()[0])).toContain('8');
+  });
+  it('shows the variant column and numbers each variant by its position in the pool', () => {
+    const pool = (id: string): ChallengeVariant => ({
+      id,
+      challengeId: 'challenge-1',
+      provisioningStatus: 'READY',
+      creationDatetime: '2026-10-01T10:00:00Z',
+    });
+    response.set({
+      ...data,
+      attempts: [
+        { ...data.attempts[0], attemptId: 'a1', variantId: 'variant-2' },
+        { ...data.attempts[0], attemptId: 'a2', studentId: 's2', variantId: 'challenge-1' },
+      ],
+      variantPool: [pool('challenge-1'), pool('variant-1'), pool('variant-2')],
+    });
+    const page = render().componentInstance;
+
+    expect(page.columns().map(column => column.key)).toContain('variant');
+    expect(page.variantText(page.rows()[0])).toBe('Variante 2');
+    expect(page.variantText(page.rows()[1])).toBe('Base');
+  });
+  it('keeps the variant column out of a table without variant attempts', () => {
+    response.set({ ...data, attempts: [{ ...data.attempts[0], variantId: 'challenge-1' }] });
+    const page = render().componentInstance;
+
+    expect(page.columns().map(column => column.key)).not.toContain('variant');
+  });
+  it('names a variant by its short id when the pool cannot be read', () => {
+    response.set({
+      ...data,
+      attempts: [{ ...data.attempts[0], variantId: 'b7f3c2d9-4e5a' }],
+      variantPool: null,
+    });
+    const page = render().componentInstance;
+
+    expect(page.columns().map(column => column.key)).toContain('variant');
+    expect(page.variantText(page.rows()[0])).toBe('Variante b7f3c2d9');
   });
   it('requires a non-blank reason and never makes an optimistic local cancellation', () => {
     const page = render().componentInstance;
@@ -383,11 +426,11 @@ describe('SubmissionTrackingPageComponent', () => {
     expect(element.querySelector('generic-table')).not.toBeNull();
     expect(fixture.componentInstance.rows().length).toBeGreaterThan(0);
   });
-  it('links back to the catalog inside the app, keeping the challenge and cohort it came from', () => {
+  it('links back to the grades of the cohort it came from, inside the app', () => {
     const element = render().nativeElement as HTMLElement;
     const back = element.querySelector<HTMLAnchorElement>('.breadcrumb a');
 
-    expect(back?.getAttribute('href')).toBe('/challenges?challenge=challenge-1&cohortId=cohort-1');
+    expect(back?.getAttribute('href')).toBe('/courses/cohort-1/grades');
   });
   it('renders explicit failure instead of an empty successful table', () => {
     error.set(new HttpErrorResponse({ status: 403 }));
@@ -544,6 +587,25 @@ describe('SubmissionTrackingPageComponent', () => {
       pending.complete();
       await settle(fixture);
       expect(root.querySelector('generic-modal [role="dialog"]')).toBeNull();
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course hierarchy with grades crumb when cohortId is present in query', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      render();
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toEqual([
+        { label: 'Cursos', path: '/courses' },
+        { label: 'Course', path: '/courses/cohort-1/general' },
+        { label: 'Calificaciones', path: '/courses/cohort-1/grades' },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });
 });

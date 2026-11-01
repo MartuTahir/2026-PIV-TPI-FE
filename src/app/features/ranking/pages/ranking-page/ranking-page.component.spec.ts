@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SystemSettingsService } from '../../../../core/config/system-settings';
 import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
 import { I18nPort, type I18nParams } from '../../../../core/i18n';
 import {
   FakeI18nPort,
@@ -21,6 +21,7 @@ import {
 } from '../../../../core/i18n/i18n-testing';
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import { fakeHttpResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { RankingDataPort, RankingLoadError } from '../../data-access/ranking-data.port';
 import type {
   RankingAnonRow,
@@ -37,13 +38,9 @@ import { RankingOrderSelectorComponent } from '../../ui/ranking-order-selector/r
 const QUIET_MY_COURSES = {
   provide: HttpGenericService,
   useValue: {
-    resource: (): object => ({
-      value: signal(undefined),
-      status: signal('idle'),
-      isLoading: signal(false),
-      error: signal(undefined),
-      reload: (): boolean => false,
-    }),
+    // Throws on value() while in error, like the real httpResource; the capabilities service reads
+    // status().
+    resource: (): object => ({ ...fakeHttpResource(undefined), status: signal('idle') }),
   },
 };
 
@@ -1380,7 +1377,9 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
   const getRanking = vi.fn();
   const course = (id: string, courseBaseName: string): object => ({ id, courseBaseName });
 
-  async function open(courses: object[]): Promise<{ el: HTMLElement; navigate: unknown }> {
+  async function open(
+    courses: object[] | 'fail',
+  ): Promise<{ el: HTMLElement; navigate: unknown; quiet: boolean }> {
     getRanking.mockReset();
     getRanking.mockReturnValue(
       of({
@@ -1418,13 +1417,29 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
     const fixture = TestBed.createComponent(RankingPageComponent);
     fixture.detectChanges();
     TestBed.tick();
-    TestBed.inject(HttpTestingController)
-      .expectOne(req => req.url.endsWith('/course/course-cohorts/me?page=0&size=100'))
-      .flush({ content: courses });
+    const request = TestBed.inject(HttpTestingController).expectOne(req =>
+      req.url.endsWith('/course/course-cohorts/me?page=0&size=100'),
+    );
+    const quiet = request.request.context.get(SKIP_ERROR_TOAST);
+    if (courses === 'fail') {
+      request.flush({}, { status: 503, statusText: 'Service Unavailable' });
+    } else {
+      request.flush({ content: courses });
+    }
     await fixture.whenStable();
     fixture.detectChanges();
-    return { el: fixture.nativeElement as HTMLElement, navigate };
+    return { el: fixture.nativeElement as HTMLElement, navigate, quiet };
   }
+
+  it('asks for the courses quietly and shows its own error, with a retry, when they fail', async () => {
+    const { el, quiet } = await open('fail');
+
+    expect(quiet).toBe(true);
+    const error = el.querySelector('app-error-state');
+    expect(error?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(error?.textContent).toContain('No pudimos traer tus cursos');
+    expect(error?.textContent).toContain('Reintentar');
+  });
 
   it('lists the courses of the user to pick one and reads their zone counts', async () => {
     const { el } = await open([

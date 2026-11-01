@@ -7,11 +7,12 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericEmptyState,
   GenericPagination,
@@ -88,6 +89,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     StudentCoursesComponent,
     SurveyModalComponent,
     GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericEmptyState,
     GenericPagination,
@@ -96,6 +98,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
     GenericSpinner,
     GenericTabs,
     GenericViewToggle,
+    RouterLink,
     TPipe,
   ],
   template: `
@@ -175,6 +178,11 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             <p class="page-subtitle">{{ 'courses.list.subtitle' | t }}</p>
           </div>
           <div class="header-actions">
+            @if (canManageSubjects()) {
+              <a genericButton variant="secondary" routerLink="subjects">
+                {{ 'courses.list.manageSubjects' | t }}
+              </a>
+            }
             @if (canCreateSubject()) {
               <generic-button
                 variant="primary"
@@ -222,6 +230,7 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             />
             <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
               <generic-select
+                [ariaLabel]="'courses.list.sortAria' | t"
                 [options]="sortOptions()"
                 [value]="sort()"
                 (valueChange)="onSortChange($event)"
@@ -672,10 +681,12 @@ export class CourseListPageComponent {
   readonly emptyStateDescription = this.facade.emptyStateDescription;
   readonly isGestor = this.facade.isGestor;
   readonly isAdmin = this.facade.isAdmin;
-  /** The permission grants it to any role; a cohort manager keeps the entry point they already had. */
-  readonly canCreateSubject = computed(
-    () => this.permissions.can('createSubject') || this.facade.isGestor(),
-  );
+  /**
+   * Creating, editing and deactivating subjects need the same permission the backend asks for, so
+   * "Crear materia" and "Materias" show together, whatever the role.
+   */
+  readonly canCreateSubject = computed(() => this.permissions.can('createSubject'));
+  readonly canManageSubjects = this.canCreateSubject;
   readonly canCreateCohort = computed(() => !this.isAdmin());
   /**
    * Professors may also create a subject, but only from inside the cohort form; the page header
