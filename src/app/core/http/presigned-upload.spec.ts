@@ -21,6 +21,19 @@ describe('putFileToPresignedUrl', () => {
     });
   });
 
+  it('signs the content type it is given instead of the file type', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', fetchMock);
+    const file = new File(['x'], 'notes.bin', { type: '' });
+
+    await firstValueFrom(putFileToPresignedUrl('https://storage/put', file, 'application/pdf'));
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://storage/put',
+      expect.objectContaining({ headers: { 'Content-Type': 'application/pdf' } }),
+    );
+  });
+
   it('fails when storage rejects the upload', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403 }));
     const file = new File(['x'], 'logo.png', { type: 'image/png' });

@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import { API } from '../../../core/config/api.config';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { LOGO_MAX_BYTES, LogoTooLargeError } from './organization-logo.models';
 import { PlatformOrganizationsService } from './platform-organizations.service';
 
 describe('PlatformOrganizationsService', () => {
@@ -262,5 +263,15 @@ describe('PlatformOrganizationsService', () => {
     });
     await vi.waitFor(() => expect(key).toBe('logos/k'));
     vi.unstubAllGlobals();
+  });
+
+  it('rejects a logo that is still over 2 MiB after shrinking, before asking for a presigned url', async () => {
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+    Object.defineProperty(file, 'size', { value: LOGO_MAX_BYTES + 1 });
+    let error: unknown;
+    service.uploadLogoForCreate(file).subscribe({ error: (e: unknown) => (error = e) });
+
+    await vi.waitFor(() => expect(error).toBeInstanceOf(LogoTooLargeError));
+    http.expectNone(API.platformOrganizationLogoUploadUrl);
   });
 });

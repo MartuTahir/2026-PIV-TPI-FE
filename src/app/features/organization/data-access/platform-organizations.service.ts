@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
-import { Observable, from, map, switchMap } from 'rxjs';
+import { Observable, from, map, switchMap, throwError } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
@@ -16,7 +16,7 @@ import {
   UpdatePlatformOrganizationBrandingRequest,
 } from './platform-organizations.models';
 import { UpdateOrganizationEmailDomainsRequest } from './organization-domains.models';
-import { downscaleLogo } from './organization-logo.models';
+import { LOGO_MAX_BYTES, LogoTooLargeError, downscaleLogo } from './organization-logo.models';
 import { readAllItems } from './read-all-items';
 
 /** Rows asked per request when the whole directory is read. */
@@ -124,13 +124,15 @@ export class PlatformOrganizationsService {
     return this.uploadLogoForCreate(file).pipe(switchMap(key => this.confirmLogo(id, key)));
   }
 
-  /** New organization: shrink, presign and PUT the bytes; emits the key the create request carries. */
+  /** New organization: shrink (then enforce the size cap on the result), presign and PUT the bytes; emits the key the create request carries. */
   uploadLogoForCreate(file: File): Observable<string> {
     return from(downscaleLogo(file)).pipe(
       switchMap(small =>
-        this.requestLogoUpload(small).pipe(
-          switchMap(({ url, key }) => putFileToPresignedUrl(url, small).pipe(map(() => key))),
-        ),
+        small.size > LOGO_MAX_BYTES
+          ? throwError(() => new LogoTooLargeError())
+          : this.requestLogoUpload(small).pipe(
+              switchMap(({ url, key }) => putFileToPresignedUrl(url, small).pipe(map(() => key))),
+            ),
       ),
     );
   }
