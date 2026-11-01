@@ -13,7 +13,6 @@ import { firstValueFrom } from 'rxjs';
 
 import { AccentService, AppearanceService, ThemeService } from '@2026-p4-fe/ui';
 import { VisionService } from './core/a11y/vision.service';
-import { suspendAccentInColorBlindMode } from './core/a11y/color-blind-accent';
 import { DyslexiaModeService } from './core/a11y/dyslexia-mode.service';
 import { FaviconService } from './core/services/favicon.service';
 
@@ -71,7 +70,6 @@ export const appConfig: ApplicationConfig = {
       inject(AppearanceService);
       inject(AccentService);
       inject(VisionService);
-      suspendAccentInColorBlindMode();
       inject(DyslexiaModeService);
       inject(FaviconService);
     }),
