@@ -1,5 +1,12 @@
 import { RankingOwnCharacterComponent } from '../../../ranking/ui/ranking-own-character/ranking-own-character.component';
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  ViewEncapsulation,
+} from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import {
   GenericBadge,
@@ -33,6 +40,8 @@ import { menuRankingRows } from './menu-ranking';
   ],
   providers: RANKING_PROVIDERS,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  styleUrl: './menu-ranking.component.css',
   template: `
     @if (!courseId()) {
       <p>{{ 'worldMenu.noCourse' | t }}</p>
