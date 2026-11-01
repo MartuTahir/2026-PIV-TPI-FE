@@ -87,17 +87,25 @@ describe('ChallengeIntroPageComponent', () => {
   const reload = vi.fn();
   const history = signal<CourseGradeBreakdown | undefined>(undefined);
   const opening = signal(false);
-  const open = vi.fn<(command: OpenAttemptCommand) => void>();
+  /** Mirrors the service: open() starts the entry read, the answer or a cancel ends it. */
+  const checkingEntry = signal(false);
+  const open = vi.fn<(command: OpenAttemptCommand) => void>(() => checkingEntry.set(true));
   const markAttemptOpened = vi.fn();
   /** The question «enter with these items?» the shared attempt service keeps. */
   const entryConfirmation = signal<EntryConfirmation | null>(null);
   const confirmEntry = vi.fn(() => entryConfirmation.set(null));
-  const cancelEntry = vi.fn((_command?: OpenAttemptCommand) => entryConfirmation.set(null));
+  const cancelEntry = vi.fn((_command?: OpenAttemptCommand) => {
+    entryConfirmation.set(null);
+    checkingEntry.set(false);
+  });
   /** The service asks the question for the command the page sent. */
   const askFor = (command: OpenAttemptCommand, items: EntryItem[] | null): void => {
+    checkingEntry.set(false);
     entryConfirmation.set({ command, items });
     fixture.detectChanges();
   };
+  /** The predicate the service answers `isLocked` with, minus the reattach it cannot model here. */
+  const isLocked = (): boolean => checkingEntry() || entryConfirmation() !== null || opening();
 
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const page = (): ChallengeIntroPageComponent => fixture.componentInstance;
@@ -132,6 +140,7 @@ describe('ChallengeIntroPageComponent', () => {
     reload.mockClear();
     markAttemptOpened.mockClear();
     entryConfirmation.set(null);
+    checkingEntry.set(false);
     confirmEntry.mockClear();
     cancelEntry.mockClear();
     await TestBed.configureTestingModule({
@@ -168,6 +177,8 @@ describe('ChallengeIntroPageComponent', () => {
           provide: ChallengeAttemptService,
           useValue: {
             opening,
+            checkingEntry,
+            isLocked,
             open,
             entryConfirmation,
             entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
@@ -612,6 +623,25 @@ describe('ChallengeIntroPageComponent', () => {
 
       expect(open).toHaveBeenCalledTimes(2);
       expect(open.mock.calls[1][0]).not.toBe(open.mock.calls[0][0]);
+    });
+
+    it('refuses a second start while the entry is still being read', () => {
+      startButton().click();
+      // Before change detection runs (the real race: a double click lands here), the
+      // DOM button is not disabled yet — only the guard in start() can stop it.
+      startButton().click();
+
+      // One read, one command: the second click must not overwrite askedEntry, or the
+      // question the answer names would belong to no screen (no modal, uncancellable).
+      expect(open).toHaveBeenCalledTimes(1);
+
+      fixture.detectChanges();
+      expect(startButton().disabled).toBe(true);
+      expect(startButton().getAttribute('aria-busy')).toBe('true');
+
+      askFor(open.mock.calls[0][0], [SHIELD]);
+      expect(page().entryConfirmation()).not.toBeNull();
+      expect(modal().open()).toBe(true);
     });
   });
 

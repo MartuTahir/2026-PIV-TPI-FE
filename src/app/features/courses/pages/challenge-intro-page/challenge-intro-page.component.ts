@@ -180,6 +180,17 @@ export class ChallengeIntroPageComponent {
   readonly canStart = computed(() => !!this.nodeId() && this.attemptNodeType() !== null);
 
   readonly opening = this.attempts.opening;
+  /** True while the service reads the entry: a start asked then would be refused. */
+  readonly checkingEntry = this.attempts.checkingEntry;
+  /**
+   * Whether the shared service refuses the entry: it is reading, a question waits for an
+   * answer, or the attempt is being created for another node. `section-resources` disables
+   * its own trigger with the same predicate ({@link ChallengeAttemptService.isLocked}).
+   */
+  readonly entryLocked = computed(() => {
+    const nodeId = this.nodeId();
+    return !!nodeId && this.attempts.isLocked(nodeId);
+  });
 
   readonly typeLabel = computed(() => {
     const type = this.data()?.type;
@@ -248,6 +259,10 @@ export class ChallengeIntroPageComponent {
     const nodeId = this.nodeId();
     const nodeType = this.attemptNodeType();
     if (!cohortId || !challengeId || !nodeId || !nodeType || this.exhausted()) return;
+    // The service refuses while it reads or asks (open() returns early): overwriting
+    // askedEntry there would orphan the question — its command would never match this
+    // page's, the modal would not open and the leaving cancel could not drop it.
+    if (this.entryLocked()) return;
     const policy = this.livesPolicy();
     const sectionId = this.sectionId();
     const command: OpenAttemptCommand = {

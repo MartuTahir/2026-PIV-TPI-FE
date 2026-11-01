@@ -86,8 +86,8 @@
                   genericButton
                   variant="primary"
                   class="start"
-                  [disabled]="exhausted() || !canStart() || opening()"
-                  [attr.aria-busy]="opening() || null"
+                  [disabled]="exhausted() || !canStart() || opening() || entryLocked()"
+                  [attr.aria-busy]="opening() || checkingEntry() || null"
                   (click)="start()"
                 >
                   <generic-icon
