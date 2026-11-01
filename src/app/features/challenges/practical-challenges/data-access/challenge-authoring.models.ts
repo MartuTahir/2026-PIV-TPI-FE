@@ -170,6 +170,7 @@ export interface RefactoringBaseline {
  * attempt gate, and reports the draft metrics against the frozen baseline and policy thresholds.
  */
 export interface RefactoringPreview {
+  readonly errorCode?: string | null;
   readonly previewId: string;
   readonly status: RefactoringBaselineStatus;
   readonly metrics: RefactoringMetrics | null;
