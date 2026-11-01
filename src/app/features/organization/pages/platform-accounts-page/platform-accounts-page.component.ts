@@ -31,7 +31,7 @@ import { LocalDateTimePipe } from '../../../../core/format/local-date.pipes';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
@@ -64,6 +64,20 @@ function inviteErrorKey(error: unknown): string {
     default:
       return 'organization.platformAccounts.inviteError';
   }
+}
+
+/** Resending or revoking fails on its own terms: the invitation may have been used, revoked or expired. */
+function invitationErrorKey(error: unknown, action: 'resend' | 'revoke'): string {
+  if (error instanceof ApiError && error.slug === 'access-denied') {
+    return 'organization.platform.forbiddenDescription';
+  }
+  const status = httpStatusOf(error);
+  if (status === 404 || status === 409 || status === 410) {
+    return 'organization.platformAccounts.invitations.gone';
+  }
+  return action === 'resend'
+    ? 'organization.platformAccounts.invitations.resendError'
+    : 'organization.platformAccounts.invitations.revokeError';
 }
 
 function lifecycleErrorKey(error: unknown): string {
@@ -365,6 +379,7 @@ export class PlatformAccountsPageComponent {
       invitation,
       this.accountsService.resendInvitation(invitation.id),
       'organization.platformAccounts.invitations.resent',
+      'resend',
     );
   }
 
@@ -373,6 +388,7 @@ export class PlatformAccountsPageComponent {
       invitation,
       this.accountsService.revokeInvitation(invitation.id),
       'organization.platformAccounts.invitations.revoked',
+      'revoke',
     );
   }
 
@@ -384,6 +400,7 @@ export class PlatformAccountsPageComponent {
     invitation: PlatformAccountInvitation,
     action: ReturnType<PlatformAccountsService['resendInvitation']>,
     successKey: string,
+    kind: 'resend' | 'revoke',
   ): void {
     if (!this.canManage() || this.mutatingInvitationId()) return;
     this.mutatingInvitationId.set(invitation.id);
@@ -395,7 +412,7 @@ export class PlatformAccountsPageComponent {
       },
       error: (error: unknown) => {
         this.mutatingInvitationId.set(null);
-        this.toast.error(this.i18n.t(inviteErrorKey(error)));
+        this.toast.error(this.i18n.t(invitationErrorKey(error, kind)));
         this.invitationsResource.reload();
       },
     });

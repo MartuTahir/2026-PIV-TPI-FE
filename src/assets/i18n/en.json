@@ -31857,7 +31857,10 @@
         "revoke": "Revoke",
         "revokeAria": "Revoke the invitation to {{email}}",
         "resent": "We sent the invitation to {{email}} again.",
-        "revoked": "We revoked the invitation to {{email}}."
+        "revoked": "We revoked the invitation to {{email}}.",
+        "gone": "This invitation is no longer valid: it was used, revoked or it expired.",
+        "resendError": "We could not resend the invitation. Try again in a few minutes.",
+        "revokeError": "We could not revoke the invitation. Try again in a few minutes."
       },
       "packIncludes": "What it includes"
     },

@@ -32846,7 +32846,10 @@
         "revoke": "Revogar",
         "revokeAria": "Revogar o convite para {{email}}",
         "resent": "Reenviamos o convite para {{email}}.",
-        "revoked": "Revogamos o convite para {{email}}."
+        "revoked": "Revogamos o convite para {{email}}.",
+        "gone": "Este convite não está mais válido: foi usado, revogado ou expirou.",
+        "resendError": "Não conseguimos reenviar o convite. Tente novamente em alguns minutos.",
+        "revokeError": "Não conseguimos revogar o convite. Tente novamente em alguns minutos."
       },
       "packIncludes": "O que inclui"
     },

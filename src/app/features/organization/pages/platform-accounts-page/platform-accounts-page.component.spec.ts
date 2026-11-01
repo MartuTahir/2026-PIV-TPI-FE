@@ -2,7 +2,8 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Observable, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -417,6 +418,27 @@ describe('PlatformAccountsPageComponent', () => {
     internals().revokeInvitation(sampleInvitation);
     expect(revokeInvitation).toHaveBeenCalledWith('invitation-1');
     expect(invitationsResource.reload).toHaveBeenCalledTimes(2);
+  });
+
+  it('says an invitation is no longer valid when revoking it finds it used or expired', () => {
+    canManage.set(true);
+    revokeInvitation.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+    internals().revokeInvitation(sampleInvitation);
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'Esta invitación ya no está vigente: se usó, se revocó o venció.',
+    );
+    expect(invitationsResource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('names the failed action instead of the sending error when resending fails', () => {
+    canManage.set(true);
+    resendInvitation.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+    internals().resendInvitation(sampleInvitation);
+
+    expect(toast.error).toHaveBeenCalledWith(
+      'No pudimos reenviar la invitación. Intentá de nuevo en unos minutos.',
+    );
   });
 
   it('hides the pending invitation actions from those who cannot manage accounts', () => {

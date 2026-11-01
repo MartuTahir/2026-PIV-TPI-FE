@@ -31857,7 +31857,10 @@
         "revoke": "Revocar",
         "revokeAria": "Revocar la invitación a {{email}}",
         "resent": "Reenviamos la invitación a {{email}}.",
-        "revoked": "Revocamos la invitación a {{email}}."
+        "revoked": "Revocamos la invitación a {{email}}.",
+        "gone": "Esta invitación ya no está vigente: se usó, se revocó o venció.",
+        "resendError": "No pudimos reenviar la invitación. Intentá de nuevo en unos minutos.",
+        "revokeError": "No pudimos revocar la invitación. Intentá de nuevo en unos minutos."
       },
       "packIncludes": "Qué permisos incluye"
     },
