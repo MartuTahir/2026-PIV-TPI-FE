@@ -729,7 +729,7 @@ export const COURSES_ROUTES: Routes = [
                 path: 'create',
                 title: titleOf('calibrationFlow.routes.create'),
                 canActivate: [
-                  cohortCapabilityGuard('authorCourseRubric', 'ai-consumption/calibration'),
+                  cohortCapabilityGuard('createCourseRubric', 'ai-consumption/calibration'),
                 ],
                 // Leaving in the middle asks first, from any link or the Back button.
                 canDeactivate: [leaveConfirmationGuard],

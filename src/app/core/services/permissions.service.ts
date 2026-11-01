@@ -228,6 +228,8 @@ const RULES = {
   readCourseGoldenSets: ['PROFESSOR', 'ADMIN'],
   /** Writing a rubric of the course: the prompt and the copy-and-paste template. */
   authorCourseRubric: ['PROFESSOR'],
+  /** Completing authoring also saves golden cases and starts calibration. */
+  createCourseRubric: ['PROFESSOR'],
   /** Writing the test cases of the course; the confirmation of a rubric asks it as well. */
   writeCourseGoldenSets: ['PROFESSOR'],
   /** Platform AI proposals, the confirmation that saves and calibrates, and launching a run. */
@@ -589,6 +591,13 @@ export class PermissionsService {
    * (fail closed). A composed capability is true when any of its delegates is.
    */
   can(capability: Capability): boolean {
+    if (capability === 'createCourseRubric') {
+      return (
+        this.can('authorCourseRubric') &&
+        this.can('writeCourseGoldenSets') &&
+        this.can('startCourseCalibration')
+      );
+    }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));
     const permissions = PERMISSION_CODES[capability];

@@ -94,10 +94,7 @@ export class CalibrationHubPageComponent {
   /** Read-only teachers and archived cohorts see everything and change nothing. */
   readonly canWrite = this.facade.canWrite;
   readonly canAuthor = computed(
-    () =>
-      this.canWrite() &&
-      this.permissions.can('authorCourseRubric') &&
-      this.permissions.can('startCourseCalibration'),
+    () => this.canWrite() && this.permissions.can('createCourseRubric'),
   );
 
   private readonly active = this.runs.activeResource(this.courseId, QUIET_WIRE);

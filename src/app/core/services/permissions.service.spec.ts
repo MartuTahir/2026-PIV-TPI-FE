@@ -101,6 +101,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCourseRubrics',
     'readCourseGoldenSets',
     'authorCourseRubric',
+    'createCourseRubric',
     'writeCourseGoldenSets',
     'startCourseCalibration',
   ],
@@ -798,6 +799,21 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
   ];
+
+  it('requires all confirmation permissions to create a course rubric', () => {
+    const codes = ['llm.rubric.write', 'llm.golden-set.write', 'llm.calibration.write'];
+    for (const missing of codes) {
+      expect(
+        permissionsFor(
+          'PROFESSOR',
+          'ready',
+          codes.filter(code => code !== missing),
+        ).can('createCourseRubric'),
+      ).toBe(false);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('PROFESSOR', 'ready', codes).can('createCourseRubric')).toBe(true);
+  });
 
   it('follows the challenge-pool code once the snapshot is ready', () => {
     // The current code is `roadmap.challenge-pool.read`, the same one the pool controller
