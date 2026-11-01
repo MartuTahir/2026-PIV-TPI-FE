@@ -23095,13 +23095,11 @@
   "islandCard": {
     "complete": "✅ Completada",
     "completeShort": "✅ Completa",
-    "noDescription": "Sin descripción",
     "towerOne": "torre",
     "towerMany": "torres",
-    "stars": "⭐ {{ visited }}/{{ total }} estrellas",
+    "stars": "{{ visited }}/{{ total }} estrellas",
     "enterTitle": "Entrar a los desafíos de esta isla [Enter]",
     "docking": "⛵ ATRACANDO EN EL PUERTO...",
-    "hoverCta": "Clic para navegar hacia la isla",
     "towers": "{{ n }} {{ word }}",
     "contents": "{{ n }} {{ word }}",
     "contentOne": "contenido",
@@ -23109,9 +23107,9 @@
     "locked": "🔒 Bloqueada",
     "lockedTitle": "Completá las unidades requisito para entrar",
     "nextStepLabel": "Siguiente paso:",
-    "zoneOf": "🌀 Zona de {{ name }}",
-    "zoneOne": "🌀 {{ n }} zona",
-    "zoneMany": "🌀 {{ n }} zonas"
+    "zoneOf": "Zona de {{ name }}",
+    "zoneOne": "{{ n }} zona",
+    "zoneMany": "{{ n }} zonas"
   },
   "worldsPage": {
     "groupLabel": "Comisión",

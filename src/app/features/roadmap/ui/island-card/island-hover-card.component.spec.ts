@@ -65,7 +65,7 @@ describe('IslandHoverCardComponent', () => {
     }
 
     it('count the contents read and the challenges passed, out of both', () => {
-      expect(starsOf({ total: 3, visited: 1, passed: 1 })).toBe('2/5');
+      expect(starsOf({ total: 3, visited: 1, passed: 1 })?.trim()).toBe('2/5');
     });
 
     it('are not shown to a teacher', () => {

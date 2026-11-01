@@ -1,84 +1,109 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericButton, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { isContentStretch } from '../../domain/world-gen/from-nodes';
 import type { Section } from '../../domain/world-gen/world-types';
+import { islandLook } from './island-look';
 
-/** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
+/** Card of an island of the archipelago, in the colours of its biome. */
 @Component({
   selector: 'app-island-dock-card',
-  imports: [GenericBadge, GenericButton, GenericIcon, TPipe],
+  imports: [GenericButtonStyle, GenericIcon, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <aside class="island-card" aria-live="polite">
+    <aside
+      class="island-card"
+      aria-live="polite"
+      [style]="look()"
+      [attr.data-biome]="section().biome ?? 'meadow'"
+    >
       @if (lockedMessage()) {
         <!-- Fog veil of a unit the student cannot enter yet: a token-built layer, never plain
              opacity, so it disappears the moment the unit unlocks. -->
         <span class="island-fog" aria-hidden="true"></span>
       }
+      <span class="island-deco" aria-hidden="true"></span>
+      @if (orderLabel(); as label) {
+        <!-- The place on the route, on a ribbon over the top edge: "Unit 3 of 5" -->
+        <span class="island-ribbon">{{ label }}</span>
+      }
       <div class="island-row">
-        <span class="emoji-tile island-emoji">{{ emoji() }}</span>
+        <span class="island-emoji" aria-hidden="true">{{ emoji() }}</span>
 
         <div class="island-info">
           <div class="island-head">
             <h2 class="island-title">{{ section().title }}</h2>
-            @if (orderLabel(); as label) {
-              <span class="island-order">{{ label }}</span>
-            }
             @if (complete()) {
-              <generic-badge tone="success" size="sm">
-                {{ 'islandCard.complete' | t }}
-              </generic-badge>
+              <span class="island-seal">{{ 'islandCard.complete' | t }}</span>
             }
           </div>
-          <p class="island-desc">{{ section().description || ('islandCard.noDescription' | t) }}</p>
-          <div class="island-badges">
-            <generic-badge tone="primary" size="sm">
-              @if (towerCount() > 0 || total() === 0) {
-                {{
-                  'islandCard.towers'
-                    | t
-                      : {
-                          n: towerCount(),
-                          word:
-                            (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany')
-                            | t,
-                        }
-                }}
-              }
-              @if (towerCount() > 0 && total() > 0) {
-                ·
-              }
-              @if (total() > 0) {
-                {{
-                  'islandCard.contents'
-                    | t
-                      : {
-                          n: total(),
-                          word:
-                            (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany')
-                            | t,
-                        }
-                }}
-              }
-            </generic-badge>
-            @if (showStars()) {
-              <generic-badge tone="primary" size="sm">
+          @if (section().description; as description) {
+            <p class="island-desc">{{ description }}</p>
+          }
+          @if (showStars()) {
+            <!-- The stars are the progress of the student: contents read plus challenges passed. -->
+            <div
+              class="island-progress"
+              role="progressbar"
+              aria-valuemin="0"
+              [attr.aria-valuemax]="starsTotal()"
+              [attr.aria-valuenow]="starsDone()"
+              [attr.aria-label]="
+                'islandCard.stars' | t: { visited: starsDone(), total: starsTotal() }
+              "
+            >
+              <span class="island-bar" aria-hidden="true">
+                <span class="island-bar-fill" [style.width.%]="percent()"></span>
+              </span>
+              <span class="island-stars">
+                <img class="island-star-icon" src="assets/roadmap/ui/star.png" alt="" />
                 {{ 'islandCard.stars' | t: { visited: starsDone(), total: starsTotal() } }}
-              </generic-badge>
+              </span>
+            </div>
+          }
+          <div class="island-stats">
+            @if (towerCount() > 0 || total() === 0) {
+              @let towersText =
+                'islandCard.towers'
+                  | t
+                    : {
+                        n: towerCount(),
+                        word:
+                          (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany') | t,
+                      };
+              <span class="island-stat">
+                <img class="island-icon" src="assets/roadmap/ui/tower.png" alt="" />
+                {{ towersText }}
+              </span>
+            }
+            @if (total() > 0) {
+              @let contentsText =
+                'islandCard.contents'
+                  | t
+                    : {
+                        n: total(),
+                        word:
+                          (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany') | t,
+                      };
+              <span class="island-stat">
+                <img class="island-icon" src="assets/roadmap/ui/book.png" alt="" />
+                {{ contentsText }}
+              </span>
             }
             <!-- A zone says whose it is; a unit, how many zones float around it (HU-58) -->
             @if (section().parentTitle; as unit) {
               @let zone = 'islandCard.zoneOf' | t: { name: unit };
-              <generic-badge tone="primary" size="sm">
+              <span class="island-stat">
+                <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
                 <span class="island-zone" [attr.title]="zone">{{ zone }}</span>
-              </generic-badge>
+              </span>
             } @else if (section().zoneCount; as zones) {
-              <generic-badge tone="primary" size="sm">
+              <span class="island-stat">
+                <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
                 {{ (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones } }}
-              </generic-badge>
+              </span>
             }
           </div>
           @if (lockedMessage(); as message) {
@@ -98,9 +123,11 @@ import type { Section } from '../../domain/world-gen/world-types';
           }
         </div>
 
-        <generic-button
-          class="island-enter"
+        <button
+          genericButton
           variant="primary"
+          class="island-enter"
+          type="button"
           [disabled]="!!lockedMessage()"
           (click)="enter.emit()"
         >
@@ -109,7 +136,7 @@ import type { Section } from '../../domain/world-gen/world-types';
           } @else {
             <span>{{ label() }}</span>
           }
-        </generic-button>
+        </button>
       </div>
     </aside>
   `,
@@ -134,6 +161,12 @@ export class IslandDockCardComponent {
   protected readonly starsDone = computed(() => this.visited() + this.passed());
   /** Stars the island has: its contents plus its challenges. */
   protected readonly starsTotal = computed(() => this.total() + this.towerCount());
+  /** How much of the island is done, for the bar. */
+  protected readonly percent = computed(() =>
+    this.starsTotal() > 0 ? Math.round((this.starsDone() / this.starsTotal()) * 100) : 0,
+  );
+  /** The colours of the biome of the unit. */
+  protected readonly look = computed(() => islandLook(this.section().biome));
   readonly label = input('');
   /** Place on the route, e.g. "Unit 3 of 5": the number the path shows over the island. */
   readonly orderLabel = input<string | null>(null);

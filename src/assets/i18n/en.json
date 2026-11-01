@@ -23095,13 +23095,11 @@
   "islandCard": {
     "complete": "✅ Completed",
     "completeShort": "✅ Complete",
-    "noDescription": "No description",
     "towerOne": "tower",
     "towerMany": "towers",
-    "stars": "⭐ {{ visited }}/{{ total }} stars",
+    "stars": "{{ visited }}/{{ total }} stars",
     "enterTitle": "Enter the challenges of this island [Enter]",
     "docking": "⛵ DOCKING AT THE PORT...",
-    "hoverCta": "Click to sail toward the island",
     "towers": "{{ n }} {{ word }}",
     "contents": "{{ n }} {{ word }}",
     "contentOne": "content",
@@ -23109,9 +23107,9 @@
     "locked": "🔒 Locked",
     "lockedTitle": "Complete the required units to enter",
     "nextStepLabel": "Next step:",
-    "zoneOf": "🌀 Zone of {{ name }}",
-    "zoneOne": "🌀 {{ n }} zone",
-    "zoneMany": "🌀 {{ n }} zones"
+    "zoneOf": "Zone of {{ name }}",
+    "zoneOne": "{{ n }} zone",
+    "zoneMany": "{{ n }} zones"
   },
   "worldsPage": {
     "groupLabel": "Group",

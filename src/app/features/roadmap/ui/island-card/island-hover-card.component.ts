@@ -1,21 +1,22 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { GenericBadge } from '@2026-p4-fe/ui';
-
 import { TPipe } from '../../../../core/i18n';
 import { isContentStretch } from '../../domain/world-gen/from-nodes';
 import type { Section } from '../../domain/world-gen/world-types';
+import { islandLook } from './island-look';
 
-/** Glass card of an island of the archipelago (dark: it floats over the sea scene). */
+/** The small card of an island under the cursor: the card of the bottom, with less on it. */
 @Component({
   selector: 'app-island-hover-card',
-  imports: [GenericBadge, TPipe],
+  imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div
       class="hover-card"
       [class.above]="above()"
       [class.below]="!above()"
+      [style]="look()"
+      [attr.data-biome]="section().biome ?? 'meadow'"
       [style.left.px]="x()"
       [style.top.px]="y()"
     >
@@ -23,42 +24,24 @@ import type { Section } from '../../domain/world-gen/world-types';
         <!-- Same fog veil as the unit's card, so a locked island looks closed at a glance. -->
         <span class="hover-fog" aria-hidden="true"></span>
       }
+      <span class="hover-deco" aria-hidden="true"></span>
       <div class="hover-head">
-        <span class="emoji-tile">{{ emoji() }}</span>
+        <span class="hover-emoji" aria-hidden="true">{{ emoji() }}</span>
         <div class="hover-body">
           <h3 class="hover-title">{{ section().title }}</h3>
           <div class="hover-tags">
             @if (orderLabel(); as label) {
-              <generic-badge tone="primary" size="sm">{{ label }}</generic-badge>
+              <span class="hover-chip">{{ label }}</span>
             }
             @if (complete()) {
-              <generic-badge tone="success" size="sm">
-                {{ 'islandCard.completeShort' | t }}
-              </generic-badge>
+              <span class="hover-seal">{{ 'islandCard.completeShort' | t }}</span>
             }
             @if (lockMessage()) {
-              <generic-badge tone="danger" size="sm">
-                {{ 'islandCard.locked' | t }}
-              </generic-badge>
-            }
-            <!-- A zone says whose it is; a unit, how many zones float around it (HU-58) -->
-            @if (section().parentTitle; as unit) {
-              @let zone = 'islandCard.zoneOf' | t: { name: unit };
-              <generic-badge tone="primary" size="sm">
-                <span class="hover-zone" [attr.title]="zone">{{ zone }}</span>
-              </generic-badge>
-            } @else if (section().zoneCount; as zones) {
-              <generic-badge tone="primary" size="sm">
-                {{ (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones } }}
-              </generic-badge>
+              <span class="hover-chip hover-chip-locked">{{ 'islandCard.locked' | t }}</span>
             }
           </div>
         </div>
       </div>
-
-      @if (section().description) {
-        <p class="hover-desc">{{ section().description }}</p>
-      }
 
       @if (lockMessage(); as message) {
         <p class="hover-lock" role="status">
@@ -66,40 +49,69 @@ import type { Section } from '../../domain/world-gen/world-types';
         </p>
       }
 
+      @if (showStars()) {
+        <div class="hover-progress">
+          <span class="hover-bar" aria-hidden="true">
+            <span class="hover-bar-fill" [style.width.%]="percent()"></span>
+          </span>
+          <span class="hover-stars">
+            <img class="hover-star-icon" src="assets/roadmap/ui/star.png" alt="" />
+            {{ starsDone() }}/{{ starsTotal() }}
+          </span>
+        </div>
+      }
+
       <div class="hover-stats">
-        <span class="hover-stat">
-          @if (towerCount() > 0 || total() === 0) {
-            {{
-              'islandCard.towers'
-                | t
-                  : {
-                      n: towerCount(),
-                      word:
-                        (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany') | t,
-                    }
-            }}
-          }
-          @if (towerCount() > 0 && total() > 0) {
-            ·
-          }
-          @if (total() > 0) {
-            {{
-              'islandCard.contents'
-                | t
-                  : {
-                      n: total(),
-                      word:
-                        (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany') | t,
-                    }
-            }}
-          }
-        </span>
-        @if (showStars()) {
-          <span class="hover-stars">{{ starsDone() }}/{{ starsTotal() }}</span>
+        @if (towerCount() > 0 || total() === 0) {
+          @let towersText =
+            'islandCard.towers'
+              | t
+                : {
+                    n: towerCount(),
+                    word: (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany') | t,
+                  };
+          <span
+            class="hover-stat"
+            role="img"
+            [attr.aria-label]="towersText"
+            [attr.title]="towersText"
+          >
+            <img class="hover-icon" src="assets/roadmap/ui/tower.png" alt="" />
+            {{ towerCount() }}
+          </span>
+        }
+        @if (total() > 0) {
+          @let contentsText =
+            'islandCard.contents'
+              | t
+                : {
+                    n: total(),
+                    word: (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany') | t,
+                  };
+          <span
+            class="hover-stat"
+            role="img"
+            [attr.aria-label]="contentsText"
+            [attr.title]="contentsText"
+          >
+            <img class="hover-icon" src="assets/roadmap/ui/book.png" alt="" />
+            {{ total() }}
+          </span>
+        }
+        <!-- A zone says whose it is; a unit, how many zones float around it (HU-58) -->
+        @if (section().parentTitle; as unit) {
+          @let zone = 'islandCard.zoneOf' | t: { name: unit };
+          <span class="hover-stat">
+            <img class="hover-icon" src="assets/roadmap/ui/zone.png" alt="" />
+            <span class="hover-zone" [attr.title]="zone">{{ zone }}</span>
+          </span>
+        } @else if (section().zoneCount; as zones) {
+          <span class="hover-stat">
+            <img class="hover-icon" src="assets/roadmap/ui/zone.png" alt="" />
+            {{ (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones } }}
+          </span>
         }
       </div>
-
-      <div class="hover-cta">{{ 'islandCard.hoverCta' | t }}</div>
     </div>
   `,
   styleUrl: './island-hover-card.component.css',
@@ -123,6 +135,12 @@ export class IslandHoverCardComponent {
   protected readonly starsDone = computed(() => this.visited() + this.passed());
   /** Stars the island has: its contents plus its challenges. */
   protected readonly starsTotal = computed(() => this.total() + this.towerCount());
+  /** How much of the island is done, for the bar. */
+  protected readonly percent = computed(() =>
+    this.starsTotal() > 0 ? Math.round((this.starsDone() / this.starsTotal()) * 100) : 0,
+  );
+  /** The colours of the biome of the unit. */
+  protected readonly look = computed(() => islandLook(this.section().biome));
   readonly x = input(0);
   readonly y = input(0);
   readonly above = input(true);

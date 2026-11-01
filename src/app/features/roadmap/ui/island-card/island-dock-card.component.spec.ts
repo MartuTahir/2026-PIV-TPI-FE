@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { Section } from '../../domain/world-gen/world-types';
@@ -33,7 +33,7 @@ describe('IslandDockCardComponent', () => {
 
     expect(root.textContent).toContain('Para entrar completá la unidad: Unidad 1');
     expect(root.textContent).toContain('Bloqueada');
-    expect(root.querySelector<HTMLButtonElement>('generic-button button')?.disabled).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('button.island-enter')?.disabled).toBe(true);
   });
 
   describe('what the unit holds', () => {
@@ -59,19 +59,23 @@ describe('IslandDockCardComponent', () => {
       fixture.componentRef.setInput('total', chests);
       fixture.detectChanges();
       return (fixture.nativeElement as HTMLElement)
-        .querySelector('.island-badges')!
+        .querySelector('.island-stats')!
         .textContent.replace(/\s+/g, ' ')
         .trim();
     }
 
     it('says the towers and the contents when it has both', () => {
-      expect(mountWith([moduleOf('d1', 3), moduleOf('d2', 0)], 3)).toContain(
-        '2 torres · 3 contenidos',
-      );
+      const text = mountWith([moduleOf('d1', 3), moduleOf('d2', 0)], 3);
+
+      expect(text).toContain('2 torres');
+      expect(text).toContain('3 contenidos');
     });
 
     it('says the singular of each', () => {
-      expect(mountWith([moduleOf('d1', 1)], 1)).toContain('1 torre · 1 contenido');
+      const text = mountWith([moduleOf('d1', 1)], 1);
+
+      expect(text).toContain('1 torre');
+      expect(text).toContain('1 contenido');
     });
 
     it('says only the contents of a unit without challenges, not "0 torres"', () => {
@@ -125,8 +129,8 @@ describe('IslandDockCardComponent', () => {
         fixture.componentRef.setInput(name, value);
       }
       fixture.detectChanges();
-      const badges = (fixture.nativeElement as HTMLElement).querySelector('.island-badges');
-      return badges?.textContent?.replace(/\s+/g, ' ');
+      const progress = (fixture.nativeElement as HTMLElement).querySelector('.island-progress');
+      return progress?.textContent?.replace(/\s+/g, ' ');
     }
 
     it('count the contents read and the challenges passed, out of both', () => {
@@ -139,9 +143,53 @@ describe('IslandDockCardComponent', () => {
     });
 
     it('are not shown to a teacher', () => {
-      expect(stars({ total: 3, visited: 1, passed: 1, showStars: false })).not.toContain(
-        'estrellas',
-      );
+      expect(stars({ total: 3, visited: 1, passed: 1, showStars: false })).toBeUndefined();
+    });
+  });
+
+  describe('the look', () => {
+    beforeEach(() => {
+      TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    });
+
+    function card(section: Partial<Section>, complete = false): HTMLElement {
+      const fixture = TestBed.createComponent(IslandDockCardComponent);
+      fixture.componentRef.setInput('section', { ...SECTION, ...section });
+      fixture.componentRef.setInput('emoji', '🌿');
+      fixture.componentRef.setInput('label', 'Entrar');
+      fixture.componentRef.setInput('complete', complete);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('takes the colours of the biome of the unit', () => {
+      const frame = (biome: Section['biome']): string | undefined =>
+        card({ biome })
+          .querySelector<HTMLElement>('.island-card')
+          ?.style.getPropertyValue('--frame');
+
+      expect(frame('snow')).toBe('#d8ecf9');
+      expect(frame('lava')).not.toBe(frame('snow'));
+      // a unit with no biome looks like the meadow
+      expect(frame(undefined)).toBe(frame('meadow'));
+    });
+
+    it('says nothing about the description of a unit that has none', () => {
+      const root = card({ description: '' });
+
+      expect(root.querySelector('.island-desc')).toBeNull();
+      expect(root.textContent).not.toContain('Sin descripción');
+    });
+
+    it('shows the description of a unit that has one', () => {
+      const root = card({ description: 'Todo sobre tablas' });
+
+      expect(root.querySelector('.island-desc')?.textContent).toContain('Todo sobre tablas');
+    });
+
+    it('marks a complete island with a seal', () => {
+      expect(card({}, true).querySelector('.island-seal')).not.toBeNull();
+      expect(card({}, false).querySelector('.island-seal')).toBeNull();
     });
   });
 
@@ -149,6 +197,6 @@ describe('IslandDockCardComponent', () => {
     const root = mount(null);
 
     expect(root.querySelector('.island-lock')).toBeNull();
-    expect(root.querySelector<HTMLButtonElement>('generic-button button')?.disabled).toBe(false);
+    expect(root.querySelector<HTMLButtonElement>('button.island-enter')?.disabled).toBe(false);
   });
 });
