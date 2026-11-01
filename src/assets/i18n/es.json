@@ -33453,5 +33453,63 @@
       }
     },
     "lockedHint": "El desafío ya se creó en borrador para generar su contenido: sus datos y reglas se cambian desde su edición."
+  },
+  "gitLocalClone": {
+    "title": "Clonar en mi PC",
+    "subtitle": "Generá un comando de un solo uso para clonar el repositorio en tu computadora.",
+    "deviceLabel": "Nombre del dispositivo",
+    "deviceHint": "Te sirve para reconocer este acceso en la lista de dispositivos.",
+    "platform": "Sistema operativo",
+    "generate": "Generar comando",
+    "generating": "Generando…",
+    "noCommand": "No hay un comando disponible todavía.",
+    "noCommandBody": "Volvé a generar el comando o elegí otro sistema operativo.",
+    "device": "Dispositivo: {{ device }}",
+    "expires": "Expira: {{ expiresAt }}",
+    "expiredTitle": "La autorización venció",
+    "expiredBody": "Generá un comando nuevo para volver a clonar el repositorio; el anterior ya no sirve.",
+    "regenerate": "Generar comando nuevo",
+    "fallbackNote": "El servidor no ofrece un comando rápido para este sistema: mostramos el comando completo.",
+    "error": "No se pudo generar el comando",
+    "errorBody": "No se pudo generar el acceso al repositorio. Revisá tu conexión y volvé a intentarlo.",
+    "retry": "Reintentar",
+    "open": "Clonar",
+    "status": {
+      "active": "Activa",
+      "expired": "Vencida"
+    },
+    "windows": "Windows (PowerShell)",
+    "bash": "Linux / macOS (Bash)",
+    "copyErrorBody": "Revisá los permisos del navegador o copiá el texto a mano.",
+    "securityHint": "No compartas este comando: da acceso al repositorio hasta que expire.",
+    "explanationTitle": "Paso a paso",
+    "steps": {
+      "copy": "Copiá el comando con el botón Copiar.",
+      "terminal": "Abrí PowerShell en Windows o la Terminal en Linux/macOS.",
+      "run": "Pegá el comando y presioná Enter. El script descarga la configuración del acceso y clona el repositorio.",
+      "authorize": "Si el script lo pide, iniciá sesión y autorizá el acceso desde el navegador.",
+      "folder": "El repositorio queda en la carpeta {{ folder }}. Abrila con tu editor y trabajá ahí."
+    },
+    "commandExplanationTitle": "Qué hace el comando",
+    "commandExplanationSummary": "Abrí esta sección para entender cada parte del comando completo.",
+    "commandSteps": {
+      "shell": "Prepara PowerShell o Bash y silencia avisos y errores no críticos para que la salida sea más clara.",
+      "dependencies": "Comprueba que Git y el administrador de credenciales requerido estén instalados. Si falta una dependencia, se detiene y muestra cómo resolverlo.",
+      "destination": "Define la carpeta de destino usando el slug del desafío y comprueba que no exista para evitar sobrescribir archivos.",
+      "environment": "Guarda temporalmente y limpia variables de Git o de depuración que podrían abrir solicitudes interactivas; al terminar, restaura el entorno original.",
+      "exchange": "Envía el bootstrap de un solo uso al intercambio indicado por el servidor y recibe la autorización temporal. Si venció o ya fue usado, detiene la ejecución.",
+      "credentials": "Entrega la autorización temporal al administrador de credenciales de Git para que Git pueda autenticarse sin pedir la contraseña en cada operación.",
+      "clone": "Clona el repositorio autorizado dentro de la carpeta de destino y conserva el resultado local aunque una operación posterior falle.",
+      "configure": "Ajusta la configuración del repositorio recién clonado para reutilizar el administrador de credenciales y el transporte que indicó el servidor.",
+      "cleanup": "Borra de la memoria los valores sensibles y restaura las variables de entorno, tanto si todo termina bien como si ocurre un error."
+    },
+    "fullCommand": {
+      "title": "Comando completo",
+      "summary": "Usalo sólo si el comando rápido no funciona."
+    },
+    "notReadyTitle": "El entorno todavía no está listo",
+    "notReadyBody": "Esperá a que la preparación del desafío termine y volvé a intentar.",
+    "noPermissionTitle": "No tenés permiso para clonar",
+    "noPermissionBody": "Necesitás el permiso de autorización Git del desafío para generar el comando."
   }
 }
