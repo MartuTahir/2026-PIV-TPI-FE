@@ -59,6 +59,7 @@ import {
   rangeProblemField,
   validateRange,
 } from '../../data-access/timeseries-range';
+import { EstimatedAmountsNoteComponent } from '../../ui/estimated-amounts-note/estimated-amounts-note.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -187,6 +188,7 @@ function incompleteReason(
   imports: [
     AnnouncePaginationDirective,
     ConsumptionStateComponent,
+    EstimatedAmountsNoteComponent,
     HelpHintComponent,
     GenericButton,
     GenericPagination,
