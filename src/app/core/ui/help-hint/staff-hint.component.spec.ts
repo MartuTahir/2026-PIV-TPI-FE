@@ -17,7 +17,9 @@ describe('StaffHintComponent', () => {
   }
 
   function button(): HTMLButtonElement {
-    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.trigger')!;
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button.trigger',
+    )!;
   }
 
   function tooltip(): HTMLElement | null {
