@@ -355,6 +355,23 @@ export class CoursesService {
   }
 
   /**
+   * Active cohorts of the authenticated user for the shell's course switcher. It loads only
+   * while `enabled` answers true, and a failure stays silent: the switcher just does not show.
+   */
+  getMyActiveCohortsResource(
+    enabled: () => boolean,
+  ): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    return this.httpService.resource<CourseCohortPageResponse>(() =>
+      enabled()
+        ? {
+            url: '/course/course-cohorts/me?page=0&size=100&status=ACTIVE',
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined,
+    );
+  }
+
+  /**
    * Declarative query resource to fetch the official roster of a cohort.
    * Dynamically tracks signal reads for cohort id, search term, page, and size.
    * The search term is matched against the institutional email, the

@@ -4168,7 +4168,7 @@
     "language": "Idioma",
     "items": {
       "dashboard": "Inicio",
-      "courses": "Cursos",
+      "courses": "Mis cursos",
       "challenges": "Desafíos",
       "accounting": "Inventario",
       "marketplace": "Mercado",
@@ -4188,6 +4188,18 @@
     "home": "Plataforma, ir al inicio",
     "breadcrumb": "Miga de pan",
     "breadcrumbHome": "Inicio",
+    "changeCourse": "Cambiar de curso",
+    "yourCourses": "Tus cursos",
+    "allCourses": "Ver todos mis cursos",
+    "quickSearch": {
+      "label": "Ir a un curso o pantalla",
+      "placeholder": "Buscar",
+      "clear": "Limpiar búsqueda",
+      "results": "Resultados",
+      "recent": "Recientes",
+      "empty": "No encontramos nada con ese nombre.",
+      "course": "Curso"
+    },
     "skipToContent": "Saltar al contenido",
     "account": {
       "themeLightShort": "Tema claro",
