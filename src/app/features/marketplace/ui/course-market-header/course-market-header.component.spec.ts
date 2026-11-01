@@ -288,4 +288,24 @@ describe('CourseMarketHeaderComponent', () => {
       },
     );
   });
+  describe('way back to the 3D world (#1369)', () => {
+    function backLink(): HTMLAnchorElement | undefined {
+      return Array.from(element().querySelectorAll<HTMLAnchorElement>('a')).find(
+        link => link.textContent?.trim() === 'Volver a la unidad',
+      );
+    }
+
+    it('links back to the unit the market was opened from, query included', async () => {
+      await render('Programación IV', { returnTo: '/roadmap/play/c-1?unit=u2' });
+
+      expect(backLink()?.getAttribute('href')).toBe('/roadmap/play/c-1?unit=u2');
+      expect(backLink()?.querySelector('generic-icon')).not.toBeNull();
+    });
+
+    it('offers no way back when the market was not opened from the world', async () => {
+      await render('Programación IV');
+
+      expect(backLink()).toBeUndefined();
+    });
+  });
 });

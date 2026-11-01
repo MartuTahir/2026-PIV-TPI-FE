@@ -113,4 +113,21 @@ describe('NotificationFeed', () => {
     feed.setFilters(EMPTY_NOTIFICATION_FILTERS, 10);
     expect(feed.items().map(entry => entry.id)).toEqual(['alert', 'grade']);
   });
+
+  it('supports notifications array and totalElements payload format', () => {
+    const rawBackendPayload = {
+      notifications: [item('backend-notice')],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+      hasNext: false,
+    } as unknown as UserNotificationsPage;
+    const feed = feedWith(() => of(rawBackendPayload));
+
+    feed.fetch(0, 20);
+
+    expect(feed.items().map(entry => entry.id)).toEqual(['backend-notice']);
+    expect(feed.total()).toBe(1);
+  });
 });

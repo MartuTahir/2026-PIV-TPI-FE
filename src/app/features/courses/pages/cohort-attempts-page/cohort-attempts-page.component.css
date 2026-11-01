@@ -28,3 +28,69 @@ generic-search-field {
   width: 100%;
   min-width: 0;
 }
+
+.course-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+  background: var(--tpi-surface);
+}
+
+.course-summary .fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.course-summary dt,
+.status-text {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.course-summary dd {
+  margin: 0;
+}
+
+.final,
+.reward {
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--tpi-text);
+}
+
+.final.passed {
+  color: var(--tpi-success);
+}
+
+.final.failed {
+  color: var(--tpi-danger);
+}
+
+.filter {
+  flex: 0 1 12rem;
+}
+
+/* Same sticky navigation strip as the gradebook drawer. */
+.drawer-nav {
+  position: sticky;
+  top: -20px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: -20px -22px var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--tpi-surface);
+  border-bottom: 1px solid var(--tpi-border);
+}
+
+.drawer-counter {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}

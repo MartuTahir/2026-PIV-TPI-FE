@@ -48,6 +48,11 @@ describe('AdminAuditPageComponent refreshes only the tab on screen', () => {
   }
 
   async function settle(): Promise<void> {
+    // The users tab's people pickers list the directory when it mounts: a request on its way keeps
+    // the app from settling, and these specs only count the audit reads.
+    httpTesting
+      .match(candidate => candidate.url === API.users)
+      .forEach(r => r.flush({ items: [] }));
     await TestBed.inject(ApplicationRef).whenStable();
     fixture.detectChanges();
   }

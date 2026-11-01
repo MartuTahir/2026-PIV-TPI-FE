@@ -2,10 +2,6 @@
   {{ 'auth.login.subtitle' | t }}
 </app-auth-card-head>
 
-@if (showPlatformOrganizationHelp) {
-  <generic-callout tone="info">{{ 'auth.login.platformOrganizationHelp' | t }}</generic-callout>
-}
-
 @if (banner(); as reasonKey) {
   <generic-callout tone="warning">{{ reasonKey | t }}</generic-callout>
 }

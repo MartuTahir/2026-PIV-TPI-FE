@@ -137,6 +137,22 @@ describe('ChatPanelStateService', () => {
       expect(service.pendingTarget()).toEqual({ kind: 'direct', conversationId: ID });
     });
 
+    it('closes the conversation open before, so a target that cannot be found shows the list', () => {
+      service.openTarget({ kind: 'direct', conversationId: 'previous-room' });
+
+      service.openFromUrl(`/chat/direct/${ID}`);
+
+      expect(service.target()).toBeNull();
+      expect(service.pendingTarget()).toEqual({ kind: 'direct', conversationId: ID });
+    });
+
+    it('leaves the open conversation alone for a url it does not handle', () => {
+      service.openTarget({ kind: 'direct', conversationId: 'previous-room' });
+
+      expect(service.openFromUrl('/courses')).toBe(false);
+      expect(service.target()).toEqual({ kind: 'direct', conversationId: 'previous-room' });
+    });
+
     it('opens the panel on the list for the pending group invitations', () => {
       service.openTarget({ kind: 'direct', conversationId: ID });
       service.setQuery('ana');

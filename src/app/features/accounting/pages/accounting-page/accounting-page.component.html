@@ -28,7 +28,7 @@
           [label]="'accounting.page.backToWallet' | t"
         />
       </div>
-      @if (!courseId() && !enrollments.isLoading() && !coursesError() && selected(); as current) {
+      @if (!courseId() && !cohorts.isLoading() && !coursesError() && selected(); as current) {
         <app-course-switcher
           [courses]="switchableCourses()"
           [courseId]="current.courseId"
@@ -50,10 +50,10 @@
     </generic-subtitle>
   </header>
 
-  @if (enrollments.isLoading()) {
+  @if (cohorts.isLoading()) {
     <generic-page-loading [title]="'accounting.page.loadingCourses' | t" [level]="2" />
   } @else if (coursesError(); as failure) {
-    <app-accounting-load-error [error]="failure" (retry)="enrollments.reload()" />
+    <app-accounting-load-error [error]="failure" (retry)="cohorts.reload()" />
   } @else if (selected(); as current) {
     <app-economy-nav
       [current]="isInventory() ? 'inventory' : 'wallet'"

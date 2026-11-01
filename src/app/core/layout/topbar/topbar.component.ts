@@ -38,6 +38,7 @@ import { ChatPanelStateService } from '../../../features/chat/data-access/chat-p
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
+import { CharacterModalComponent } from '../character-modal/character-modal.component';
 import { CHAT_ITEM, NavItem, ROLES_WITH_CHAT } from '../navigation/navigation';
 import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 import { QuickSearchComponent } from '../quick-search/quick-search.component';
@@ -72,6 +73,7 @@ export interface TopbarUser {
     GenericPopover,
     GenericTopbar,
     AccountPreferencesComponent,
+    CharacterModalComponent,
     NotificationBellComponent,
     NoticeDotComponent,
     OrganizationBrandComponent,
@@ -175,6 +177,8 @@ export class TopbarComponent {
   }
 
   protected readonly menuOpen = signal(false);
+  /** Open while the rapid-access character editor modal is displayed. */
+  protected readonly characterModalOpen = signal(false);
   /** Open while the user confirms signing out from the account menu. */
   protected readonly signOutConfirmOpen = signal(false);
 
@@ -207,6 +211,8 @@ export class TopbarComponent {
   });
 
   protected readonly isStudent = computed(() => this.user()?.role === 'STUDENT');
+  /** Rapid character customization shortcut for teachers. */
+  protected readonly canEditCharacter = computed(() => this.user()?.role === 'PROFESSOR');
 
   /** "Mis keys de IA": only the roles llm-service lets manage personal keys. */
   protected readonly managesAiKeys = computed(() => {
@@ -236,6 +242,11 @@ export class TopbarComponent {
       ? '/platform/profile'
       : this.scopePath('/profile'),
   );
+
+  protected openCharacterModal(): void {
+    this.closeMenu();
+    this.characterModalOpen.set(true);
+  }
 
   protected toggleMenu(): void {
     this.menuOpen.update(open => !open);
