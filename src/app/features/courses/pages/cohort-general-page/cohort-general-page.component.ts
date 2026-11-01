@@ -159,7 +159,7 @@ function errorCode(error: unknown): string | undefined {
     <div class="course-columns" [class.student-view]="isStudent()">
       @if (cardSections().length > 0 || canWrite()) {
         <app-course-tab-header
-          [hideHeading]="true"
+          [hideHeading]="isStudent()"
           [heading]="
             (isStudent() ? 'courses.studentOverview.sections' : 'courses.general.contentTitle') | t
           "
