@@ -43,6 +43,7 @@ import { ComponentAddStore } from '../../data-access/component-add.store';
 import { ScaffoldPreviewWire } from '../../data-access/component-add.wire';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
+import { GitLocalCloneComponent } from '../../ui/git-local-clone/git-local-clone.component';
 import { sha256Hex } from '../../data-access/sha256-hex';
 import { languageDefinition } from '../../data-access/language-registry';
 import { refactoringSourceHash } from '../../data-access/refactoring-source-hash';
@@ -1065,6 +1066,194 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(fixture.componentInstance.cloneContextKey()).not.toBe(previousContext);
       expect(fixture.componentInstance.cloneDrawerOpen()).toBe(false);
       expect(fixture.componentInstance.cloneAuthorization()).toBeNull();
+    });
+
+    const GROUPS_ENDPOINT = '/api/practical-challenge/git-local/credential-groups';
+    const groupsPage = {
+      data: [
+        {
+          group_id: 'group-1',
+          name: 'Notebook',
+          created_at: '2026-11-01T13:00:00Z',
+          updated_at: '2026-11-01T13:00:00Z',
+          credential_count: 1,
+          active_count: 1,
+          expired_count: 0,
+          revoked_count: 0,
+          pending_bootstrap_count: 0,
+        },
+      ],
+      pagination: { page: 0, page_size: 6, total_items: 1, total_pages: 1 },
+      success: true,
+      timestamp: '2026-11-01T15:00:00Z',
+    };
+
+    function flushCloneGroups(http: HttpTestingController, query = '', page = 0): void {
+      const request = http.expectOne(
+        candidate =>
+          candidate.url === GROUPS_ENDPOINT &&
+          candidate.method === 'GET' &&
+          candidate.params.get('q') === (query || null) &&
+          candidate.params.get('page') === String(page),
+      );
+      request.flush(groupsPage);
+    }
+
+    it('opens by requesting the first server page of own groups', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      TestBed.tick();
+      flushCloneGroups(http);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneGroupList().map(item => item.name)).toEqual([
+        'Notebook',
+      ]);
+      expect(fixture.componentInstance.cloneGroupsTotal()).toBe(1);
+    });
+
+    it('creates a group in the clone drawer and sends the returned id with mode and expiration', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      TestBed.tick();
+      flushCloneGroups(http);
+      fixture.componentInstance.createCloneGroup('Notebook');
+      const create = http.expectOne({ url: GROUPS_ENDPOINT, method: 'POST' });
+      expect(create.request.body).toEqual({ name: 'Notebook' });
+      create.flush({
+        data: groupsPage.data[0],
+        success: true,
+        timestamp: '2026-11-01T15:00:00Z',
+      });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneGroupCreatedId()).toBe('group-1');
+
+      fixture.componentInstance.generateCloneCommand({
+        deviceLabel: 'Notebook',
+        groupId: 'group-1',
+        accessMode: 'READ_ONLY',
+        expiration: {
+          mode: 'DATE',
+          expiresOn: '2099-12-20',
+          timeZone: 'America/Argentina/Buenos_Aires',
+        },
+      });
+      const authorization = http.expectOne(ENDPOINT);
+      expect(authorization.request.body).toEqual({
+        device_label: 'Notebook',
+        group_id: 'group-1',
+        access_mode: 'READ_ONLY',
+        expiration: {
+          mode: 'DATE',
+          expires_on: '2099-12-20',
+          time_zone: 'America/Argentina/Buenos_Aires',
+        },
+      });
+    });
+
+    it('does not issue a bootstrap when creating the group fails, and keeps the entered name', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      const drawer = fixture.debugElement.query(By.directive(GitLocalCloneComponent))
+        .componentInstance as GitLocalCloneComponent;
+      drawer.openGroupForm();
+      drawer.setNewGroupName('Notebook');
+      drawer.submitGroup();
+      http.expectOne({ url: GROUPS_ENDPOINT, method: 'POST' }).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/conflict',
+          title: 'Conflict',
+          status: 409,
+          code: 'GIT_CREDENTIAL_GROUP_NAME_CONFLICT',
+        },
+        { status: 409, statusText: 'Conflict' },
+      );
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneGroupCreateError()).toBeTruthy();
+      expect(drawer.newGroupName()).toBe('Notebook');
+      expect(drawer.groupFormOpen()).toBe(true);
+      expect(http.match(request => request.url === ENDPOINT && request.method === 'POST')).toEqual(
+        [],
+      );
+      expect(fixture.componentInstance.cloneGroupCreatedId()).toBeNull();
+
+      fixture.componentInstance.generateCloneCommand({ deviceLabel: 'Notebook' });
+      expect(http.match(request => request.url === ENDPOINT && request.method === 'POST')).toEqual(
+        [],
+      );
+    });
+
+    it('searches and paginates clone groups on the server', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      TestBed.tick();
+      flushCloneGroups(http);
+
+      fixture.componentInstance.changeCloneGroupQuery('note');
+      await new Promise(resolve => setTimeout(resolve, 0));
+      fixture.detectChanges();
+      flushCloneGroups(http, 'note', 0);
+
+      fixture.componentInstance.changeCloneGroupPage(1);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      fixture.detectChanges();
+      flushCloneGroups(http, 'note', 1);
+      expect(fixture.componentInstance.cloneGroupPage()).toBe(1);
+    });
+
+    it('closes and reopens while a group creation is pending without staying busy', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.createCloneGroup('Notebook');
+      expect(fixture.componentInstance.cloneGroupCreating()).toBe(true);
+      const create = http.expectOne({ url: GROUPS_ENDPOINT, method: 'POST' });
+
+      fixture.componentInstance.closeCloneDrawer();
+      expect(fixture.componentInstance.cloneGroupCreating()).toBe(false);
+      fixture.componentInstance.openCloneDrawer();
+      expect(fixture.componentInstance.cloneGroupCreating()).toBe(false);
+
+      create.flush({
+        data: groupsPage.data[0],
+        success: true,
+        timestamp: '2026-11-01T15:00:00Z',
+      });
+      fixture.detectChanges();
+      expect(fixture.componentInstance.cloneGroupCreatedId()).toBeNull();
+    });
+
+    it('shows a clone-group load error without dropping the current selection', async () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const http = TestBed.inject(HttpTestingController);
+      fixture.componentInstance.openCloneDrawer();
+      fixture.componentInstance.changeCloneGroupQuery('note');
+      await new Promise(resolve => setTimeout(resolve, 0));
+      fixture.detectChanges();
+      http
+        .expectOne(request => request.url === GROUPS_ENDPOINT && request.method === 'GET')
+        .flush(
+          { status: 500, code: 'SERVICE_UNAVAILABLE' },
+          { status: 500, statusText: 'Server Error' },
+        );
+      await new Promise(resolve => setTimeout(resolve, 0));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.cloneGroupsError()).toBeTruthy();
+      expect(fixture.componentInstance.cloneGroupList()).toEqual([]);
     });
   });
 

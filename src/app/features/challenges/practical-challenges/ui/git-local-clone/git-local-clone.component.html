@@ -21,6 +21,118 @@
           [maxlength]="deviceLabelMaxLength"
           autocomplete="off"
         />
+
+        <generic-segmented
+          [options]="accessModeOptions()"
+          [value]="accessMode()"
+          (valueChange)="setAccessMode($event)"
+          [label]="'profile.gitCredentials.filters.mode.label' | t"
+          [fullWidth]="true"
+        />
+        <p class="hint">{{ 'profile.gitCredentials.expiration.permissionsHint' | t }}</p>
+
+        <app-git-group-picker
+          [groups]="groups()"
+          [total]="groupsTotal()"
+          [page]="groupsPage()"
+          [pageSize]="groupsPageSize()"
+          [value]="groupValue()"
+          [selectedGroupName]="groupSelectedName()"
+          [query]="groupQuery()"
+          [loading]="groupsLoading()"
+          [error]="groupsError()"
+          [disabled]="loading() || groupCreating()"
+          [label]="'profile.gitCredentials.filters.group.label' | t"
+          [hint]="'profile.gitCredentials.expiration.groupHint' | t"
+          [noneLabel]="'profile.gitCredentials.group.none' | t"
+          (queryChange)="setGroupQuery($event)"
+          (pageChange)="setGroupPage($event)"
+          (valueChange)="setGroupValue($event)"
+          (retry)="retryGroups.emit()"
+        />
+
+        @if (!groupFormOpen()) {
+          <generic-button type="button" variant="ghost" size="sm" (click)="openGroupForm()">
+            {{ 'profile.gitCredentials.groups.create' | t }}
+          </generic-button>
+        } @else {
+          <div class="inline-group" data-testid="clone-group-form">
+            <generic-input
+              [label]="'profile.gitCredentials.groups.form.name' | t"
+              [hint]="'profile.gitCredentials.groups.form.nameHint' | t"
+              [value]="newGroupName()"
+              (valueChange)="setNewGroupName($event)"
+              [disabled]="groupCreating()"
+              [maxlength]="80"
+              [required]="true"
+              autocomplete="off"
+              (keydown.enter)="submitGroup($event)"
+            />
+            @if (groupCreateError(); as groupError) {
+              <generic-callout tone="danger" density="compact">
+                <p class="hint">{{ groupError }}</p>
+              </generic-callout>
+            }
+            <div class="inline-actions">
+              <generic-button
+                type="button"
+                variant="ghost"
+                size="sm"
+                [disabled]="groupCreating()"
+                (click)="cancelGroupForm()"
+              >
+                {{ 'common.actions.cancel' | t }}
+              </generic-button>
+              <generic-button
+                type="button"
+                variant="secondary"
+                size="sm"
+                [disabled]="!canCreateGroup()"
+                (click)="submitGroup()"
+              >
+                {{
+                  (groupCreating()
+                    ? 'profile.gitCredentials.groups.form.saving'
+                    : 'profile.gitCredentials.groups.create'
+                  ) | t
+                }}
+              </generic-button>
+            </div>
+          </div>
+        }
+
+        <generic-select
+          [label]="'profile.gitCredentials.expiration.label' | t"
+          [hint]="expirationHint()"
+          [options]="expirationOptions()"
+          [value]="expirationMode()"
+          (valueChange)="setExpirationMode($event)"
+          [disabled]="loading()"
+        />
+
+        @if (isCustomExpiration()) {
+          <generic-date-field
+            data-testid="expiration-date"
+            [label]="'profile.gitCredentials.expiration.dateLabel' | t"
+            [hint]="dateHint()"
+            [value]="customDate()"
+            (valueChange)="setCustomDate($event)"
+            [min]="todayIso"
+            [error]="customDate() ? customDateError() : ''"
+            [dateLabel]="'profile.gitCredentials.expiration.dateLabel' | t"
+            [pickerLabel]="'profile.gitCredentials.expiration.openCalendar' | t"
+            [previousMonthLabel]="'profile.gitCredentials.expiration.previousMonth' | t"
+            [nextMonthLabel]="'profile.gitCredentials.expiration.nextMonth' | t"
+            [invalidLabel]="'profile.gitCredentials.expiration.invalidDate' | t"
+            [outOfRangeLabel]="'profile.gitCredentials.expiration.invalidDate' | t"
+            [locale]="dateLocale()"
+            [disabled]="loading()"
+          />
+          <p class="hint">
+            {{ 'profile.gitCredentials.expiration.timeZone' | t: { zone: timeZone } }}
+          </p>
+        }
+
         <generic-button type="submit" variant="primary" [disabled]="!canGenerate()">
           {{ (loading() ? 'gitLocalClone.generating' : 'gitLocalClone.generate') | t }}
         </generic-button>
