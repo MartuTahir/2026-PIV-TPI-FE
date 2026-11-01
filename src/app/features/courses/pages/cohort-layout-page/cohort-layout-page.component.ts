@@ -265,7 +265,7 @@ export class CohortLayoutPageComponent {
     const hidden: string[] = [];
     if (!this.permissions.can('readCourseContent')) hidden.push('general');
     if (!this.permissions.can('readCourseAttendance')) hidden.push('attendance');
-    if (!this.permissions.can('configureCohortParameters')) hidden.push('parameters');
+    if (!this.permissions.can('configureCohortStreaks')) hidden.push('parameters');
     return hidden;
   });
 

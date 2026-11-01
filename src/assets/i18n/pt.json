@@ -15659,6 +15659,80 @@
     }
   },
   "courses": {
+    "streaks": {
+      "groups": {
+        "dailyGoal": "Meta diária",
+        "dailyStreak": "Sequência de dias",
+        "challengeStreak": "Sequência de desafios"
+      },
+      "fields": {
+        "timezone": "Fuso horário",
+        "dayRule": "Quando um dia conta",
+        "targetChallenges": "Desafios aprovados por dia",
+        "minDays": "Dias mínimos para o bônus",
+        "minChallenges": "Desafios consecutivos mínimos para o bônus",
+        "bonusXp": "Bônus de XP",
+        "bonusCoins": "Bônus de moedas",
+        "boostEveryDays": "Dias entre aumentos de XP",
+        "boostEveryChallenges": "Desafios entre aumentos de XP",
+        "boostStepPercent": "Aumento de XP por etapa (%)",
+        "boostMaxPercent": "Aumento máximo de XP (%)"
+      },
+      "rules": {
+        "ANY_PASSED": "Aprovar pelo menos um desafio nesse dia",
+        "DAILY_GOAL": "Cumprir a meta diária nesse dia"
+      },
+      "settings": {
+        "title": "Metas e sequências de desafios",
+        "loading": "Carregando configurações de sequências",
+        "noticeTitle": "Como as alterações são aplicadas",
+        "futureOnly": "As alterações se aplicam às tentativas corrigidas após salvar. Os prêmios já pagos não mudam.",
+        "lastWrite": "Se dois docentes salvarem ao mesmo tempo, vale a última configuração salva.",
+        "boostWarning": "Os aumentos de XP das duas sequências se somam e podem superar o XP máximo do desafio. Com limites de 30% e 20%, uma tentativa pode conceder até 1,5 vez esse XP. Controle o limite com o aumento máximo de cada sequência.",
+        "timezoneHint": "Use um fuso IANA, por exemplo America/Argentina/Cordoba. Ele define quando cada dia começa e termina.",
+        "enabled": "Ativada",
+        "disabled": "Desativada",
+        "enable": "Ativar {{ name }}",
+        "save": "Salvar metas e sequências",
+        "saving": "Salvando metas e sequências…",
+        "saved": "Configurações de metas e sequências salvas.",
+        "discard": "Descartar alterações",
+        "errorTitle": "Não foi possível salvar ou carregar as configurações"
+      },
+      "validation": {
+        "timezone": "Informe um fuso horário IANA válido.",
+        "dayRule": "Escolha como um dia é completado.",
+        "positive": "Informe um número inteiro maior que zero.",
+        "nonNegative": "Informe um número inteiro igual ou maior que zero.",
+        "server": "Revise este campo e salve novamente."
+      },
+      "errors": {
+        "invalid": "As configurações contêm valores inválidos. Revise os campos e salve novamente.",
+        "forbidden": "Você não tem permissão para configurar as sequências desta turma. Peça acesso ao gestor.",
+        "notFound": "A turma ou suas configurações de sequências não foram encontradas. Volte à lista de cursos e verifique a turma.",
+        "generic": "Não foi possível concluir a consulta de sequências. Verifique sua conexão e tente novamente.",
+        "progressForbidden": "Você não tem permissão para consultar suas sequências de desafios neste curso. Fale com o docente.",
+        "progressNotFound": "Não encontramos seu progresso de sequências neste curso. Consulte o docente para verificar sua matrícula."
+      },
+      "progress": {
+        "title": "Suas metas e sequências de desafios",
+        "description": "Prêmios por desafios aprovados. Estas sequências são independentes da sequência do mapa.",
+        "loading": "Carregando suas metas e sequências de desafios",
+        "error": "Não foi possível carregar suas sequências de desafios. Tente novamente.",
+        "dailyGoal": "Meta diária de desafios",
+        "daily": "Sequência de dias com desafios",
+        "challenges": "Sequência de desafios consecutivos",
+        "dailyGoalCount": "{{ count }} de {{ target }} desafios aprovados hoje",
+        "dailyCount": "{{ count }} dias consecutivos · mínimo para o bônus: {{ target }}",
+        "challengesCount": "{{ count }} desafios consecutivos · mínimo para o bônus: {{ target }}",
+        "reward": "Bônus: {{ xp }} XP e {{ coins }} moedas",
+        "claimed": "Bônus de hoje já recebido",
+        "notClaimed": "Bônus de hoje ainda não recebido",
+        "boost": "Aumento de XP atual: {{ percent }}%",
+        "dailyNext": "Próximo aumento aos {{ count }} dias",
+        "challengesNext": "Próximo aumento aos {{ count }} desafios"
+      }
+    },
     "parameters": {
       "title": "Parâmetros",
       "subtitle": "Consulte e modifique os parâmetros do curso.",

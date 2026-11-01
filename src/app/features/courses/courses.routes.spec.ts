@@ -388,7 +388,7 @@ describe('COURSES_ROUTES', () => {
     expect((await index.loadComponent()) as Type<unknown>).toBe(CohortSettingsPageComponent);
   });
 
-  it('lazy loads the parameters page as a sibling of the settings, with nothing to confirm on leave', async () => {
+  it('lazy loads the parameters page and guards unsaved streak configuration', async () => {
     const children = routeAt(':cohortId').children ?? [];
     const parameters = children.find(child => child.path === 'parameters');
     if (!parameters?.loadComponent) {
@@ -396,7 +396,7 @@ describe('COURSES_ROUTES', () => {
     }
 
     expect((await parameters.loadComponent()) as Type<unknown>).toBe(CohortParametersPageComponent);
-    expect(parameters.canDeactivate).toBeUndefined();
+    expect(parameters.canDeactivate).toEqual([leaveConfirmationGuard]);
     expect(parameters.children).toBeUndefined();
   });
 

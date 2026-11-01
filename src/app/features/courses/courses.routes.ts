@@ -938,10 +938,11 @@ export const COURSES_ROUTES: Routes = [
       // Course parameters remain a dedicated screen; each parameter saves on its own.
       {
         path: 'parameters',
+        canDeactivate: [leaveConfirmationGuard],
         title: () => inject(I18nPort).t('courses.nav.parameters'),
         canActivate: [
           cohortProfessorGuard,
-          cohortCapabilityGuard('configureCohortParameters', 'participants'),
+          cohortCapabilityGuard('configureCohortStreaks', 'participants'),
         ],
         loadComponent: () =>
           import('./pages/cohort-parameters-page/cohort-parameters-page.component').then(

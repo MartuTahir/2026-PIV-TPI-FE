@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
+import { I18nPort } from '../../../../core/i18n';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -28,6 +30,10 @@ import { RoadmapXpTimeline } from '../../data-access/cohort-progress.models';
 import { studentXpAsSeries } from '../../data-access/cohort-student-period';
 import { dayInStudentZone, lastIsoWeeksRange } from '../../data-access/cohort-xp-weeks';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
+import { CourseStreaksService } from '../../data-access/course-streaks.service';
+import { courseStreakBlocks } from '../../data-access/course-streaks.view';
+import { courseErrorMessage } from '../../data-access/http-error.utils';
+import { CourseStreakProgressComponent } from '../../ui/course-streak-progress/course-streak-progress.component';
 import { StudentProgressViewComponent } from '../../ui/student-progress-view/student-progress-view.component';
 
 /**
@@ -36,13 +42,20 @@ import { StudentProgressViewComponent } from '../../ui/student-progress-view/stu
  */
 @Component({
   selector: 'app-student-progress-page',
-  imports: [CohortXpTimelineComponent, StudentProgressViewComponent],
+  imports: [CohortXpTimelineComponent, CourseStreakProgressComponent, StudentProgressViewComponent],
   template: `
     <app-student-progress-view
       [view]="view()"
       [courseName]="courseName()"
       [cohortId]="cohortId() ?? ''"
       (retry)="retry()"
+    />
+    <app-course-streak-progress
+      [blocks]="streakBlocks()"
+      [loading]="streaks.isLoading()"
+      [error]="streakError()"
+      [retryAllowed]="streakRetryAllowed()"
+      (retry)="streaks.reload()"
     />
     <app-cohort-xp-timeline
       [state]="xpState()"
@@ -83,6 +96,32 @@ export class StudentProgressPageComponent {
     const studentId = this.auth.currentUser()?.id?.trim();
     return this.isStudentMember() && courseId && studentId ? { courseId, studentId } : undefined;
   });
+
+  private readonly streakService = inject(CourseStreaksService);
+  private readonly permissions = inject(PermissionsService);
+  private readonly i18n = inject(I18nPort);
+  readonly streaks = this.streakService.progressResource(() =>
+    this.isStudentMember() && this.permissions.can('viewOwnAttempts') ? this.cohortId() : undefined,
+  );
+  readonly streakBlocks = computed(() =>
+    courseStreakBlocks(this.streaks.hasValue() ? this.streaks.value() : undefined),
+  );
+  readonly streakError = computed(() => {
+    this.i18n.lang();
+    const error = this.streaks.error();
+    return error
+      ? courseErrorMessage(error, this.i18n, {
+          fallbackKey: 'courses.streaks.progress.error',
+          byStatus: {
+            403: 'courses.streaks.errors.progressForbidden',
+            404: 'courses.streaks.errors.progressNotFound',
+          },
+        })
+      : '';
+  });
+  readonly streakRetryAllowed = computed(
+    () => ![403, 404].includes(errorStatus(this.streaks.error())),
+  );
 
   /** XP, streak and node statuses of the student in the course. */
   readonly progress = this.progressService.progressResource(this.progressRef);
@@ -199,5 +238,6 @@ export class StudentProgressPageComponent {
     this.attendance.reload();
     this.ranking.reload();
     this.xpRead.reload();
+    this.streaks.reload();
   }
 }

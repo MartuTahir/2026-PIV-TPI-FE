@@ -7,6 +7,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
@@ -19,6 +20,10 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardStudentService } from '../../data-access/cohort-dashboard-student.service';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
 import { CourseGradeBreakdown } from '../../data-access/cohort-grades.models';
+import { CourseStreaksService } from '../../data-access/course-streaks.service';
+import { CourseStreakProgress } from '../../data-access/course-streaks.models';
+import { streakProgressFixture } from '../../data-access/course-streaks.testing';
+import { CourseStreakProgressComponent } from '../../ui/course-streak-progress/course-streak-progress.component';
 import { StudentProgressPageComponent } from './student-progress-page.component';
 
 const xpTimeline = {
@@ -157,9 +162,14 @@ describe('StudentProgressPageComponent', () => {
   let gradeSpy: ReturnType<typeof vi.fn>;
   let attendanceSpy: ReturnType<typeof vi.fn>;
   let getRanking: ReturnType<typeof vi.fn>;
+  let streakResource: RequestMock<CourseStreakProgress>;
+  let streakRef: (() => string | undefined) | undefined;
+  let mayReadAttempts: ReturnType<typeof signal<boolean>>;
   let xpResource: RequestMock<typeof xpTimeline>;
 
   beforeEach(async () => {
+    streakResource = requestMock(streakProgressFixture());
+    mayReadAttempts = signal(true);
     progressResource = requestMock(progress);
     levelResource = requestMock(level);
     accountResource = requestMock({ courses: [balance] });
@@ -183,6 +193,16 @@ describe('StudentProgressPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: PermissionsService, useValue: { can: () => mayReadAttempts() } },
+        {
+          provide: CourseStreaksService,
+          useValue: {
+            progressResource: (ref: () => string | undefined) => {
+              streakRef = ref;
+              return streakResource;
+            },
+          },
+        },
         {
           provide: CohortContextFacade,
           useValue: { cohort: cohort.asReadonly(), membership: membership.asReadonly() },
@@ -422,5 +442,34 @@ describe('StudentProgressPageComponent', () => {
 
     expect(fixture.componentInstance.xpForbidden()).toBe(true);
     expect(fixture.componentInstance.xpState()).toBe('error');
+  });
+  it('reads Engine streaks only for a student with the own-attempt permission and tracks the course', () => {
+    expect(streakRef?.()).toBe('cohort-1');
+    cohort.set({ id: 'cohort-2' });
+    expect(streakRef?.()).toBe('cohort-2');
+    mayReadAttempts.set(false);
+    expect(streakRef?.()).toBeUndefined();
+    mayReadAttempts.set(true);
+    membership.set({ role: 'PROFESSOR' });
+    expect(streakRef?.()).toBeUndefined();
+    cohort.set(null);
+    expect(streakRef?.()).toBeUndefined();
+  });
+
+  it('maps Engine streaks independently and wires a retry without hiding the rest of progress', () => {
+    fixture.detectChanges();
+    const child = fixture.debugElement.query(By.directive(CourseStreakProgressComponent))
+      .componentInstance as CourseStreakProgressComponent;
+    expect(child.blocks().map(block => block.kind)).toEqual(['dailyGoal', 'daily', 'challenges']);
+    streakResource.setError(new HttpErrorResponse({ status: 503 }));
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(child.error()).not.toBe('');
+    expect(child.blocks()).toEqual([]);
+    expect(child.retryAllowed()).toBe(true);
+    child.retry.emit();
+    expect(streakResource.reload).toHaveBeenCalledTimes(1);
+    streakResource.setError(new HttpErrorResponse({ status: 403 }));
+    fixture.detectChanges();
+    expect(child.retryAllowed()).toBe(false);
   });
 });

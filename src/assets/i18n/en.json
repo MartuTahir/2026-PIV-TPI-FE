@@ -20322,6 +20322,80 @@
         "submitted": "Submitted",
         "inProgress": "In progress"
       }
+    },
+    "streaks": {
+      "groups": {
+        "dailyGoal": "Daily goal",
+        "dailyStreak": "Daily streak",
+        "challengeStreak": "Challenge streak"
+      },
+      "fields": {
+        "timezone": "Time zone",
+        "dayRule": "When a day counts",
+        "targetChallenges": "Challenges passed per day",
+        "minDays": "Minimum days for the bonus",
+        "minChallenges": "Minimum consecutive challenges for the bonus",
+        "bonusXp": "XP bonus",
+        "bonusCoins": "Coin bonus",
+        "boostEveryDays": "Days between XP increases",
+        "boostEveryChallenges": "Challenges between XP increases",
+        "boostStepPercent": "XP increase per step (%)",
+        "boostMaxPercent": "Maximum XP increase (%)"
+      },
+      "rules": {
+        "ANY_PASSED": "Pass at least one challenge that day",
+        "DAILY_GOAL": "Meet the daily goal that day"
+      },
+      "settings": {
+        "title": "Challenge goals and streaks",
+        "loading": "Loading streak settings",
+        "noticeTitle": "How changes apply",
+        "futureOnly": "Changes apply to attempts graded after you save. Rewards already paid remain unchanged.",
+        "lastWrite": "If two teachers save at the same time, the last saved configuration wins.",
+        "boostWarning": "XP increases from both streaks add up and can exceed the challenge maximum XP. With caps of 30% and 20%, an attempt can award up to 1.5 times that XP. Control the limit with each streak’s maximum increase.",
+        "timezoneHint": "Use an IANA zone, for example America/Argentina/Cordoba. It defines when each day starts and ends.",
+        "enabled": "Enabled",
+        "disabled": "Disabled",
+        "enable": "Enable {{ name }}",
+        "save": "Save goals and streaks",
+        "saving": "Saving goals and streaks…",
+        "saved": "Goal and streak settings saved.",
+        "discard": "Discard changes",
+        "errorTitle": "Could not save or load streak settings"
+      },
+      "validation": {
+        "timezone": "Enter a valid IANA time zone.",
+        "dayRule": "Choose how a day is completed.",
+        "positive": "Enter a whole number greater than zero.",
+        "nonNegative": "Enter a whole number greater than or equal to zero.",
+        "server": "Check this field and save again."
+      },
+      "errors": {
+        "invalid": "The settings contain invalid values. Check the fields and save again.",
+        "forbidden": "You do not have permission to configure streaks for this cohort. Ask the manager for access.",
+        "notFound": "The cohort or its streak settings could not be found. Return to the course list and check the cohort.",
+        "generic": "We could not complete the streak request. Check your connection and try again.",
+        "progressForbidden": "You do not have permission to view your challenge streaks in this course. Contact your teacher.",
+        "progressNotFound": "We could not find your streak progress in this course. Ask your teacher whether your enrollment is active."
+      },
+      "progress": {
+        "title": "Your challenge goals and streaks",
+        "description": "Rewards for passed challenges. These streaks are independent of your map streak.",
+        "loading": "Loading your challenge goals and streaks",
+        "error": "We could not load your challenge streaks. Try again.",
+        "dailyGoal": "Daily challenge goal",
+        "daily": "Consecutive challenge days",
+        "challenges": "Consecutive challenge streak",
+        "dailyGoalCount": "{{ count }} of {{ target }} challenges passed today",
+        "dailyCount": "{{ count }} consecutive days · minimum for bonus: {{ target }}",
+        "challengesCount": "{{ count }} consecutive challenges · minimum for bonus: {{ target }}",
+        "reward": "Bonus: {{ xp }} XP and {{ coins }} coins",
+        "claimed": "Today’s bonus already received",
+        "notClaimed": "Today’s bonus not received yet",
+        "boost": "Current XP increase: {{ percent }}%",
+        "dailyNext": "Next increase at {{ count }} days",
+        "challengesNext": "Next increase at {{ count }} challenges"
+      }
     }
   },
   "attemptLaunch": {

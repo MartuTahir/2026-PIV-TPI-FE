@@ -20322,6 +20322,80 @@
         "submitted": "Entregado",
         "inProgress": "En curso"
       }
+    },
+    "streaks": {
+      "groups": {
+        "dailyGoal": "Meta diaria",
+        "dailyStreak": "Racha de días",
+        "challengeStreak": "Racha de desafíos"
+      },
+      "fields": {
+        "timezone": "Zona horaria",
+        "dayRule": "Cuándo cuenta un día",
+        "targetChallenges": "Desafíos aprobados por día",
+        "minDays": "Días mínimos para el bono",
+        "minChallenges": "Desafíos consecutivos mínimos para el bono",
+        "bonusXp": "Bono de XP",
+        "bonusCoins": "Bono de monedas",
+        "boostEveryDays": "Días entre aumentos de XP",
+        "boostEveryChallenges": "Desafíos entre aumentos de XP",
+        "boostStepPercent": "Aumento de XP por paso (%)",
+        "boostMaxPercent": "Aumento máximo de XP (%)"
+      },
+      "rules": {
+        "ANY_PASSED": "Aprobar al menos un desafío ese día",
+        "DAILY_GOAL": "Cumplir la meta diaria ese día"
+      },
+      "settings": {
+        "title": "Metas y rachas de desafíos",
+        "loading": "Cargando configuración de rachas",
+        "noticeTitle": "Cómo se aplican los cambios",
+        "futureOnly": "Los cambios se aplican a los intentos que se corrijan desde que guardás. Los premios ya pagados no cambian.",
+        "lastWrite": "Si dos docentes guardan a la vez, queda la última configuración guardada.",
+        "boostWarning": "Los aumentos de XP de ambas rachas se suman y pueden superar el XP máximo del desafío. Con máximos de 30 % y 20 %, un intento puede dar hasta 1,5 veces ese XP. Controlá el límite con el aumento máximo de cada racha.",
+        "timezoneHint": "Usá una zona IANA, por ejemplo America/Argentina/Cordoba. Define cuándo empieza y termina cada día.",
+        "enabled": "Activada",
+        "disabled": "Desactivada",
+        "enable": "Activar {{ name }}",
+        "save": "Guardar metas y rachas",
+        "saving": "Guardando metas y rachas…",
+        "saved": "Se guardó la configuración de metas y rachas.",
+        "discard": "Descartar cambios",
+        "errorTitle": "No se pudo guardar o cargar la configuración"
+      },
+      "validation": {
+        "timezone": "Ingresá una zona horaria IANA válida.",
+        "dayRule": "Elegí cómo se completa un día.",
+        "positive": "Ingresá un número entero mayor que cero.",
+        "nonNegative": "Ingresá un número entero igual o mayor que cero.",
+        "server": "Revisá este campo y volvé a guardar."
+      },
+      "errors": {
+        "invalid": "La configuración contiene valores inválidos. Revisá los campos y volvé a guardar.",
+        "forbidden": "No tenés permiso para configurar las rachas de esta cohorte. Pedile acceso al gestor.",
+        "notFound": "No se encontró la cohorte o su configuración de rachas. Volvé al listado de cursos y verificá la cohorte.",
+        "generic": "No pudimos completar la consulta de rachas. Revisá tu conexión y volvé a intentar.",
+        "progressForbidden": "No tenés permiso para consultar tus rachas de desafíos en este curso. Consultá al docente.",
+        "progressNotFound": "No encontramos tu progreso de rachas en este curso. Consultá al docente si tu inscripción está activa."
+      },
+      "progress": {
+        "title": "Tus metas y rachas de desafíos",
+        "description": "Premios por desafíos aprobados. Estas rachas son independientes de la racha del mapa.",
+        "loading": "Cargando tus metas y rachas de desafíos",
+        "error": "No pudimos cargar tus rachas de desafíos. Volvé a intentar.",
+        "dailyGoal": "Meta diaria de desafíos",
+        "daily": "Racha de días con desafíos",
+        "challenges": "Racha de desafíos consecutivos",
+        "dailyGoalCount": "{{ count }} de {{ target }} desafíos aprobados hoy",
+        "dailyCount": "{{ count }} días consecutivos · mínimo para el bono: {{ target }}",
+        "challengesCount": "{{ count }} desafíos consecutivos · mínimo para el bono: {{ target }}",
+        "reward": "Bono: {{ xp }} XP y {{ coins }} monedas",
+        "claimed": "Bono de hoy ya recibido",
+        "notClaimed": "Bono de hoy aún no recibido",
+        "boost": "Aumento de XP actual: {{ percent }} %",
+        "dailyNext": "Próximo aumento a los {{ count }} días",
+        "challengesNext": "Próximo aumento a los {{ count }} desafíos"
+      }
     }
   },
   "attemptLaunch": {
