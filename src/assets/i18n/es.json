@@ -20315,6 +20315,42 @@
     "repositoryTree": {
       "aria": "Carpetas y archivos de {{ title }}"
     },
+    "challengeIntro": {
+      "routeTitle": "Antes de empezar",
+      "back": "Volver al curso",
+      "loading": "Cargando el desafío...",
+      "statement": "Consigna",
+      "noStatement": "El profesor no escribió una consigna para este desafío.",
+      "rules": "Cómo es el intento",
+      "itemsAllowed": "Podés usar ítems de tu mochila.",
+      "llmAllowed": "Podés usar el asistente de IA.",
+      "start": "Empezar desafío",
+      "resume": "Continuar intento",
+      "exhausted": "Ya usaste todos los intentos de este desafío.",
+      "openFromMap": "Abrí el desafío desde el mapa del curso para empezarlo.",
+      "errorTitle": "No pudimos cargar el desafío",
+      "errorDescription": "Volvé a intentarlo en unos segundos.",
+      "retry": "Reintentar",
+      "missingTitle": "Este desafío no está disponible",
+      "missingDescription": "Puede que todavía no esté publicado, que lo hayan archivado o que no esté disponible para vos.",
+      "facts": {
+        "attempts": "Intentos",
+        "attemptsOf": "{{ used }} de {{ total }} usados",
+        "attemptsTotal": "{{ total }} en total",
+        "unlimited": "Sin límite",
+        "time": "Tiempo",
+        "minutes": "{{ minutes }} min",
+        "noTimeLimit": "Sin límite de tiempo",
+        "threshold": "Para aprobar",
+        "thresholdFrom": "{{ score }} o más",
+        "thresholdAbove": "Más de {{ score }}",
+        "due": "Fecha límite",
+        "xp": "XP",
+        "xpValue": "+{{ amount }} XP",
+        "coins": "Monedas",
+        "coinsValue": "+{{ amount }} monedas"
+      }
+    },
     "subjects": {
       "title": "Materias",
       "subtitle": "Las materias de la institución: de cada una salen sus cursos. Una materia dada de baja deja de ofrecerse al crear un curso.",
