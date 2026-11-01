@@ -90,8 +90,13 @@ describe('ProfileService', () => {
 
     expect(httpService.patchEndpoint).toBe('/api/users/me/profile-details');
     expect(httpService.patchBody).toEqual({ city: 'Rosario' });
-    expect(httpService.patchOptions).toBeUndefined();
     expect(city).toBe('Rosario');
+  });
+
+  it('saves the extended profile without the interceptor toast: the card explains a failure', () => {
+    service.updateProfileDetails({ city: 'Rosario' }).subscribe();
+
+    expect(httpService.patchOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('exposes the own-profile notification preference API through profile data access', () => {

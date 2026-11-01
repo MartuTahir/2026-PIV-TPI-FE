@@ -33,7 +33,6 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
-import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
 import {
   PlanIssue,
@@ -135,7 +134,6 @@ const DRAFT_PROMPT_DEBOUNCE_MS = 600;
     GradingPlanPromptComponent,
     GradingPlanSimulationComponent,
     GradingPlanTemplateDialogComponent,
-    HelpHintComponent,
     PlanNavComponent,
     PlanTotalComponent,
     TPipe,
@@ -202,6 +200,10 @@ export class GradingPlanTabComponent {
   readonly navCollapsed = signal(false);
   readonly addOpen = signal(false);
   readonly presetKey = signal(CUSTOM_PRESET_KEY);
+  /** What the "Starting point" select shows: back to the one in force when a change is cancelled. */
+  readonly presetChoice = linkedSignal(() => this.presetKey());
+  /** The level or template that would replace the edited evaluations, until it is confirmed. */
+  readonly pendingPreset = signal<string | null>(null);
   readonly activeView = signal('edit');
   readonly simulationResult = signal<GradingPlanSimulationResponse | null>(null);
   readonly simulationLoading = signal(false);
@@ -211,6 +213,10 @@ export class GradingPlanTabComponent {
   private readonly serverIssues = signal<readonly PlanIssue[]>([]);
   /** The backend rejected the plan as a whole, without saying which field. */
   readonly rejectedAsWhole = signal(false);
+  /** The last save failure is shown only on the form (marked problems or a rejected plan). */
+  readonly saveFailureInline = computed(
+    () => this.rejectedAsWhole() || this.serverIssues().length > 0,
+  );
   /**
    * The plan the backend holds now, after a save answered 409. The teacher's draft is kept: the next
    * save starts from this candidate, unless they choose to load it instead of their edits.
@@ -416,6 +422,15 @@ export class GradingPlanTabComponent {
         })),
       },
     ];
+  });
+
+  /**
+   * What the starting point on screen is for, as the catalog describes it. Empty for Personalizada
+   * and for a template of the professor, which only has a name.
+   */
+  readonly presetDescription = computed(() => {
+    const presets = this.presetsResource.hasValue() ? this.presetsResource.value().presets : [];
+    return presets.find(preset => preset.id === this.presetKey())?.description ?? '';
   });
 
   // Templates: saving the plan under a name and deleting templates.
@@ -718,6 +733,28 @@ export class GradingPlanTabComponent {
   adjustWeights(): void {
     const draft = this.draft();
     if (draft && !this.saving()) this.edit({ ...draft, items: adjustPlanWeights(draft.items) });
+  }
+
+  /**
+   * A level or a template replaces every evaluation of the draft: with unsaved edits it is asked
+   * first, so they are not lost by a pick in a select.
+   * @param id the level or template picked
+   */
+  requestPreset(id: string): void {
+    if (id === this.presetKey()) return;
+    if (this.isDirty()) this.pendingPreset.set(id);
+    else this.choosePreset(id);
+  }
+
+  confirmPreset(): void {
+    const id = this.pendingPreset();
+    this.pendingPreset.set(null);
+    if (id !== null) this.choosePreset(id);
+  }
+
+  cancelPreset(): void {
+    this.pendingPreset.set(null);
+    this.presetChoice.set(this.presetKey());
   }
 
   choosePreset(id: string): void {
@@ -1085,17 +1122,14 @@ export class GradingPlanTabComponent {
       });
       return;
     }
+    // A refused plan is explained once, on the form: the summary callout and the marked fields,
+    // or the callout of a plan rejected as a whole. No toast repeats them.
     if (error instanceof GradingPlanWriteError && error.issues.length > 0) {
       this.serverIssues.set(locateServerIssues(error.issues));
-      this.toast.error(this.i18n.t('rubricAuthoring.saveInvalid'));
       return;
     }
     if (error instanceof GradingPlanWriteError && error.isSemantic) {
       this.rejectedAsWhole.set(true);
-      this.toast.error(
-        this.i18n.t('rubricAuthoring.invalid'),
-        this.i18n.t('rubricAuthoring.gradingPlan.invalidDetail'),
-      );
       return;
     }
     // The backend text never reaches the toast: say it in our own words.

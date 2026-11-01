@@ -1,3 +1,13 @@
+import { rxResource } from '@angular/core/rxjs-interop';
+import { ActivatedRoute } from '@angular/router';
+import { catchError, of } from 'rxjs';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -80,6 +90,36 @@ export class SokobanPlayPageComponent {
 
   readonly store = inject(SokobanGameStore);
   private readonly i18n = inject(I18nPort);
+  private readonly route = inject(ActivatedRoute);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  readonly courseCohortId = computed(() => this.route.snapshot.queryParamMap.get('courseId'));
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
 
   /** The newest event of the game, as text for the live region. */
   readonly announcement = computed(() => {
@@ -89,6 +129,7 @@ export class SokobanPlayPageComponent {
   });
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       const id = this.challengeId();
       untracked(() => this.store.open(id));

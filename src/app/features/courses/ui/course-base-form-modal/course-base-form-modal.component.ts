@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -19,7 +20,9 @@ import {
 import {
   COURSE_BASE_NAME_MAX_LENGTH,
   COURSE_BASE_SHORT_NAME_MAX_LENGTH,
+  CourseBaseResponse,
   CreateCourseBaseRequest,
+  UpdateCourseBaseRequest,
 } from '../../data-access/course-base.models';
 import {
   LONG_DESCRIPTION_MAX_LENGTH,
@@ -28,6 +31,11 @@ import {
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
+/**
+ * Form of a subject (Course Base) in a drawer. Without `courseBase` it creates one and emits
+ * `submitted`; with it, the fields start from that subject and it emits `updated` with every field,
+ * so an emptied optional text is cleared instead of kept.
+ */
 @Component({
   selector: 'app-course-base-form-modal',
   standalone: true,
@@ -44,15 +52,20 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
     <generic-drawer
       [closeLabel]="'common.actions.close' | t"
       [open]="true"
-      [title]="'courses.baseForm.title' | t"
-      [subtitle]="'courses.baseForm.subtitle' | t"
+      [title]="(editing() ? 'courses.baseForm.editTitle' : 'courses.baseForm.title') | t"
+      [subtitle]="subtitle()"
       size="lg"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
       <form class="form" (submit)="submit($event)" novalidate>
         @if (requestError()) {
-          <generic-callout tone="danger" [title]="'courses.baseForm.errorTitle' | t">
+          <generic-callout
+            tone="danger"
+            [title]="
+              (editing() ? 'courses.baseForm.editErrorTitle' : 'courses.baseForm.errorTitle') | t
+            "
+          >
             <p>{{ requestError() }}</p>
           </generic-callout>
         }
@@ -108,7 +121,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
             {{ 'courses.common.cancel' | t }}
           </generic-button>
           <generic-button type="submit" variant="primary" [disabled]="submitting()">
-            {{ (submitting() ? 'courses.baseForm.creating' : 'courses.baseForm.submit') | t }}
+            {{ submitLabel() | t }}
           </generic-button>
         </div>
       </form>
@@ -143,6 +156,8 @@ export class CourseBaseFormModalComponent {
   private readonly i18n = inject(I18nPort);
 
   readonly institutionId = input.required<string>();
+  /** Subject being edited; `null` creates a new one. */
+  readonly courseBase = input<CourseBaseResponse | null>(null);
   readonly submitting = input(false);
   readonly requestError = input('');
   /** The server refused the name as taken: shown under its field, not above the form. */
@@ -150,6 +165,7 @@ export class CourseBaseFormModalComponent {
   /** The server refused the short name as taken: shown under its field. */
   readonly shortNameTakenError = input('');
   readonly submitted = output<CreateCourseBaseRequest>();
+  readonly updated = output<UpdateCourseBaseRequest>();
   readonly cancelled = output<void>();
 
   readonly shortNameMaxLength = COURSE_BASE_SHORT_NAME_MAX_LENGTH;
@@ -157,16 +173,33 @@ export class CourseBaseFormModalComponent {
   readonly shortDescriptionMaxLength = SHORT_DESCRIPTION_MAX_LENGTH;
   readonly longDescriptionMaxLength = LONG_DESCRIPTION_MAX_LENGTH;
 
-  readonly shortName = signal('');
-  readonly name = signal('');
-  readonly shortDescription = signal('');
-  readonly longDescription = signal('');
+  readonly editing = computed(() => this.courseBase() !== null);
+
+  readonly shortName = linkedSignal(() => this.courseBase()?.shortName ?? '');
+  readonly name = linkedSignal(() => this.courseBase()?.name ?? '');
+  readonly shortDescription = linkedSignal(() => this.courseBase()?.shortDescription ?? '');
+  readonly longDescription = linkedSignal(() => this.courseBase()?.longDescription ?? '');
   readonly hasSubmitted = signal(false);
 
   readonly shortNameHint = computed(
     () => `${this.shortName().length} / ${this.shortNameMaxLength}`,
   );
   readonly nameHint = computed(() => `${this.name().length} / ${this.nameMaxLength}`);
+
+  readonly subtitle = computed(() => {
+    this.i18n.lang();
+    const courseBase = this.courseBase();
+    return courseBase
+      ? this.i18n.t('courses.baseForm.editSubtitle', { name: courseBase.name })
+      : this.i18n.t('courses.baseForm.subtitle');
+  });
+
+  readonly submitLabel = computed(() => {
+    if (this.editing()) {
+      return this.submitting() ? 'courses.baseForm.saving' : 'courses.baseForm.save';
+    }
+    return this.submitting() ? 'courses.baseForm.creating' : 'courses.baseForm.submit';
+  });
 
   readonly shortNameError = computed(() => {
     if (!this.hasSubmitted()) return '';
@@ -195,6 +228,16 @@ export class CourseBaseFormModalComponent {
     const sName = this.shortName().trim();
     const shortDesc = this.shortDescription().trim();
     const longDesc = this.longDescription().trim();
+
+    if (this.editing()) {
+      this.updated.emit({
+        shortName: sName,
+        name: this.name().trim(),
+        shortDescription: shortDesc,
+        longDescription: longDesc,
+      });
+      return;
+    }
 
     this.submitted.emit({
       institutionId: this.institutionId(),

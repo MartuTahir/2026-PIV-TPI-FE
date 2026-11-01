@@ -327,14 +327,22 @@ export class CoursesService {
    * answers students too (their enrolled cohorts), not only professors and managers.
    * A student's cohorts come without `professorRole`, `settings` or `invitationCode`.
    * Returns the first page, up to `size` cohorts, optionally filtered by `status`.
+   * `quiet` skips the global toast for a caller that shows the failure itself.
    */
-  getMyCohorts(status?: CohortStatus, size = 100): Observable<MyCohortSummary[]> {
+  getMyCohorts(
+    status?: CohortStatus,
+    size = 100,
+    options: { quiet?: boolean } = {},
+  ): Observable<MyCohortSummary[]> {
     const params = new URLSearchParams({ page: '0', size: size.toString() });
     if (status) {
       params.set('status', status);
     }
     return this.httpService
-      .get<CourseCohortPageResponse>(`/course/course-cohorts/me?${params.toString()}`)
+      .get<CourseCohortPageResponse>(
+        `/course/course-cohorts/me?${params.toString()}`,
+        options.quiet ? inlineErrorOptions() : undefined,
+      )
       .pipe(map(page => page.content ?? []));
   }
 

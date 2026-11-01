@@ -1,4 +1,5 @@
-import type { ItemKind, ItemScope as TileScope } from '@2026-p4-fe/ui';
+import { ITEM_ICON_VARIANTS } from '@2026-p4-fe/ui';
+import type { ItemIconVariant, ItemKind, ItemScope as TileScope } from '@2026-p4-fe/ui';
 
 import type { ItemScope } from './accounting.models';
 
@@ -7,6 +8,8 @@ export interface ItemArt {
   kind: ItemKind;
   /** Strength tier; the kit clamps it to what the kind supports. */
   tier: number;
+  /** Colour the professor chose in Mercado; absent keeps the kit's own palette. */
+  variant?: ItemIconVariant;
 }
 
 /** Sprite of each known Accounting `itemType`. */
@@ -22,16 +25,37 @@ const ITEM_TYPE_KINDS: Readonly<Record<string, ItemKind>> = {
 /** Sprite of an item whose type this screen does not know yet. */
 const DEFAULT_KIND: ItemKind = 'chest';
 
+/** Icon the professor chose in Mercado for the offer (tpi-accounting#390), as Accounting returns it. */
+export interface ChosenIcon {
+  shape?: number | null;
+  variant?: string | null;
+}
+
 /**
- * Sprite of an Accounting item. A shield grows with the charges it was created with, as in the
- * Mercado; the inventory does not say how strong the other items are, so they use the first tier.
+ * Sprite of an Accounting item. When the professor chose the icon in Mercado, its shape is the
+ * tier and its colour the variant; Accounting already dropped the values it could not use, so a
+ * missing or unknown one keeps the previous drawing. Without a chosen shape, a shield grows with
+ * the charges it was created with, as in the Mercado, and the other items use the first tier.
  * @param itemType Accounting `itemType`, e.g. `SHIELD`
  * @param maxCharges uses each unit was created with
+ * @param icon shape and colour chosen in Mercado, absent on items bought before it
  * @returns the sprite to draw
  */
-export function itemArt(itemType: string | undefined, maxCharges?: number): ItemArt {
+export function itemArt(
+  itemType: string | undefined,
+  maxCharges?: number,
+  icon?: ChosenIcon,
+): ItemArt {
   const kind = (itemType === undefined ? undefined : ITEM_TYPE_KINDS[itemType]) ?? DEFAULT_KIND;
-  return { kind, tier: kind === 'shield' ? (maxCharges ?? 1) : 1 };
+  const shape = icon?.shape;
+  const tier =
+    typeof shape === 'number' && Number.isInteger(shape) && shape >= 1
+      ? shape
+      : kind === 'shield'
+        ? (maxCharges ?? 1)
+        : 1;
+  const variant = ITEM_ICON_VARIANTS.find(known => known === icon?.variant);
+  return variant ? { kind, tier, variant } : { kind, tier };
 }
 
 /** Colour marker of an item tile, by scope; exercises-only items (`NO_EXAMS`) share the gold

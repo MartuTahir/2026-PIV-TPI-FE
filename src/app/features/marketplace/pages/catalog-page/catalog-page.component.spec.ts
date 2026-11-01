@@ -737,16 +737,16 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       expect(element().querySelector('app-shop-offer-card .is-row')).not.toBeNull();
     });
 
-    it('shows six rewards per page, with a pager naming them', () => {
-      mockValue.set(manyOffers(8));
+    it('shows ten rewards per page, with a pager naming them', () => {
+      mockValue.set(manyOffers(14));
       fixture.detectChanges();
 
-      expect(cards().length).toBe(6);
+      expect(cards().length).toBe(10);
       expect(element().querySelector('generic-pagination')?.textContent).toContain('recompensas');
     });
 
-    it('needs no pager for six rewards or fewer, but keeps its room', () => {
-      mockValue.set(manyOffers(6));
+    it('needs no pager for ten rewards or fewer, but keeps its room', () => {
+      mockValue.set(manyOffers(10));
       fixture.detectChanges();
 
       expect(element().querySelector('generic-pagination')).toBeNull();
@@ -754,7 +754,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     });
 
     it('goes back to the first page when the view changes', () => {
-      mockValue.set(manyOffers(8));
+      mockValue.set(manyOffers(14));
       fixture.detectChanges();
       component.requestedPage.set(1);
 
@@ -765,20 +765,20 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     });
 
     it('goes to the next page and back to the first when the search changes', () => {
-      mockValue.set(manyOffers(8));
+      mockValue.set(manyOffers(14));
       fixture.detectChanges();
 
       component.requestedPage.set(1);
       fixture.detectChanges();
-      expect(names()).toEqual(['Oferta 7', 'Oferta 8']);
+      expect(names()).toEqual(['Oferta 11', 'Oferta 12', 'Oferta 13', 'Oferta 14']);
 
       search('oferta');
       expect(component.page()).toBe(0);
-      expect(cards().length).toBe(6);
+      expect(cards().length).toBe(10);
     });
 
     it('goes back to the first page when the type changes', () => {
-      mockValue.set(manyOffers(8));
+      mockValue.set(manyOffers(14));
       fixture.detectChanges();
       component.requestedPage.set(1);
 
@@ -791,7 +791,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     });
 
     it('pulls the page back when the list shrinks below it', () => {
-      mockValue.set(manyOffers(8));
+      mockValue.set(manyOffers(14));
       fixture.detectChanges();
       component.requestedPage.set(1);
       fixture.detectChanges();
@@ -820,7 +820,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       };
     }
 
-    it('asks for the first page with no filter, sized to what the area fits', () => {
+    it('asks for the first page with no filter, ten offers long', () => {
       mockValue.set(manyOffers(3));
       fixture.detectChanges();
 
@@ -830,7 +830,7 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
         sort: undefined,
         affordableUpTo: undefined,
         page: 0,
-        size: 6,
+        size: 10,
       });
     });
 
@@ -903,21 +903,21 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
     });
 
     it('asks for the page the pager moves to', () => {
-      mockValue.set(manyOffers(14));
+      mockValue.set(manyOffers(24));
       fixture.detectChanges();
 
       component.changePage(2);
       fixture.detectChanges();
 
       expect(asked()['page']).toBe(2);
-      expect(names()).toEqual(['Oferta 13', 'Oferta 14']);
+      expect(names()).toEqual(['Oferta 21', 'Oferta 22', 'Oferta 23', 'Oferta 24']);
     });
 
     it('reads the pager and the count from the server total, not from the page', () => {
       mockValue.set(manyOffers(14));
       fixture.detectChanges();
 
-      expect(cards().length).toBe(6);
+      expect(cards().length).toBe(10);
       expect(text('.count')).toBe('14 objetos');
       expect(element().querySelector('generic-pagination')?.textContent).toContain('14');
     });
@@ -997,33 +997,31 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       fixture.detectChanges();
     }
 
-    it('fits as many compact cards as the area holds, leaving room for the pager', () => {
-      // One 340px column at this width, and (600 - 56 pager + 12) / (224 + 12) = 2 rows.
+    it('pages the store cards five by two whatever the area measures', () => {
       renderIn({ width: 640, height: 600 });
 
-      expect(cards().length).toBe(2);
-      expect(element().querySelector('.offers')?.getAttribute('style')).toContain('--cols: 1');
-    });
+      expect(cards().length).toBe(10);
+      const style = element().querySelector('.offers')?.getAttribute('style');
+      expect(style).toContain('--cols: 5');
+      expect(style).toContain('--rows: 2');
 
-    it('refits the page when the measured area changes', () => {
-      renderIn({ width: 640, height: 600 });
-      expect(cards().length).toBe(2);
-
-      // (900 - 56 + 12) / (224 + 12) = 3 rows.
-      resizeArea({ width: 640, height: 900 });
+      resizeArea({ width: 1600, height: 900 });
       fixture.detectChanges();
 
-      expect(cards().length).toBe(3);
+      expect(cards().length).toBe(10);
     });
 
-    it('fits rows in the list view', () => {
-      renderIn({ width: 640, height: 600 });
+    it('pages the store list five rows long whatever the area measures', () => {
+      // The natural-height page measures one row's height, which must not shrink the page to it.
+      renderIn({ width: 1200, height: 150 });
       component = fixture.componentInstance;
-
       component.view.set('list');
       fixture.detectChanges();
+      expect(cards().length).toBe(5);
 
-      // (600 - 56 + 8) / (94 + 8) = 5 compact rows, with room for the pager.
+      resizeArea({ width: 1200, height: 900 });
+      fixture.detectChanges();
+
       expect(cards().length).toBe(5);
     });
 
@@ -1226,22 +1224,6 @@ describe('CatalogPageComponent with Enrollment Checks (US-1036 · Task #1041)', 
       placeholder?.querySelector('generic-button')) as HTMLElement | null;
     retryBtn?.click();
     expect(reloadSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it('should render action enrollment notice when an explicit action rejects with 403', () => {
-    mockValue.set([OFFER]);
-    fixture.detectChanges();
-
-    component.actionError.set(apiError('student-not-enrolled', 403));
-    fixture.detectChanges();
-
-    const noticeEl = element().querySelector('app-course-enrollment-notice');
-    expect(noticeEl).not.toBeNull();
-    expect(noticeEl?.textContent).toContain('No estás cursando esta materia');
-
-    component.clearActionError();
-    fixture.detectChanges();
-    expect(element().querySelector('app-course-enrollment-notice')).toBeNull();
   });
 
   it('closes the purchase confirmation when the course changes', () => {

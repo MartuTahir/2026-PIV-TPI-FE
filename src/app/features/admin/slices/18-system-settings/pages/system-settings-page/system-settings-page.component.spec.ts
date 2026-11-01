@@ -32,6 +32,7 @@ import {
   spanishI18n,
 } from '../../../../../../core/i18n/i18n-testing';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
+import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
@@ -95,6 +96,8 @@ describe('SystemSettingsPageComponent', () => {
   /** Which settings sections the session may use. */
   let canManageSystemSettings: ReturnType<typeof signal<boolean>>;
   let canManageOrganizationGit: ReturnType<typeof signal<boolean>>;
+  let canManageParameters: ReturnType<typeof signal<boolean>>;
+  let organizationScope: ReturnType<typeof signal<string>>;
 
   /** The organization Git installation and its flow. */
   const ORG_A = '00000000-0000-4000-8000-000000000001';
@@ -136,11 +139,16 @@ describe('SystemSettingsPageComponent', () => {
         updatedByName: 'Grace Hopper',
       }),
     );
-    trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
+    trustedStored = signal<TrustedDevicesSetting | undefined>({
+      devices: 5,
+      scope: 'ORGANIZATION',
+    });
     trustedReload = vi.fn();
-    trustedUpdate = vi.fn((devices: number) => of({ devices }));
+    trustedUpdate = vi.fn((devices: number) => of({ devices, scope: 'ORGANIZATION' as const }));
     canManageSystemSettings = signal(true);
     canManageOrganizationGit = signal(true);
+    canManageParameters = signal(true);
+    organizationScope = signal('tpi:o:org-a:u:ana:');
     organizationGitStored = signal<OrganizationGitIntegration | undefined>(organizationGit);
     organizationGitError = signal<unknown>(null);
     organizationGitLoading = signal(false);
@@ -154,7 +162,8 @@ describe('SystemSettingsPageComponent', () => {
     organizationSlug = signal<string | null>('org-a');
     sessionOrganizationId = signal<string | null>(ORG_A);
     queryParams = new Subject<ParamMap>();
-    settings = createSystemSettingsStub();
+    // The platform has no default institution; these specs start from an organization with one.
+    settings = createSystemSettingsStub({ institutionalDomains: ['institucion.edu'] });
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
     capabilitiesStub = {
       value: signal<MicroserviceCapabilitiesResponse | undefined>(undefined),
@@ -181,7 +190,8 @@ describe('SystemSettingsPageComponent', () => {
           provide: PermissionsService,
           useValue: {
             can: (capability: string): boolean => {
-              if (capability === 'managePlatformGitLinkSettings') return gitLinkEnabled();
+              if (capability === 'manageOrganizationGitLinkSettings') return gitLinkEnabled();
+              if (capability === 'manageParameters') return canManageParameters();
               if (capability === 'manageSystemSettings') return canManageSystemSettings();
               if (capability === 'manageOrganizationGit') return canManageOrganizationGit();
               return true;
@@ -205,6 +215,10 @@ describe('SystemSettingsPageComponent', () => {
         {
           provide: OrganizationContextService,
           useValue: { slug: (): string | null => organizationSlug() },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { scope: organizationScope.asReadonly() },
         },
         {
           provide: TokenStoreService,
@@ -264,7 +278,45 @@ describe('SystemSettingsPageComponent', () => {
       Array.from(element.querySelectorAll<HTMLElement>('.logo-placeholder')).map(placeholder =>
         placeholder.textContent?.trim(),
       ),
-    ).toEqual(['Plataforma', 'Plataforma']);
+    ).toEqual(['Plataforma', 'Plataforma', 'Plataforma']);
+  });
+
+  it('keeps the first groups beside the preview and formats and reports below them', () => {
+    const ids = (selector: string): (string | null)[] =>
+      Array.from(element.querySelectorAll(selector)).map(group =>
+        group.getAttribute('aria-labelledby'),
+      );
+    // Repository linking is platform-only: without that capability the group is not rendered.
+    expect(ids('.groups:not(.groups-wide) > fieldset')).toEqual([
+      'h-settings-organization',
+      'h-settings-organization-git',
+      'h-settings-trusted-devices',
+      'h-settings-region',
+    ]);
+    expect(ids('.groups-wide > fieldset')).toEqual(['h-settings-formats', 'h-settings-reports']);
+    expect(element.querySelector('.summary .preview-brand')?.textContent).toContain(
+      'Plataforma educativa',
+    );
+    expect(
+      Array.from(element.querySelectorAll('.group-description')).every(p => p.textContent?.trim()),
+    ).toBe(true);
+  });
+
+  it('puts the actions after every field in the DOM, so the keyboard reaches Save last', () => {
+    const follows = (anchor: Element, other: Element): boolean =>
+      Boolean(anchor.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const summary = element.querySelector('.summary')!;
+    const actions = element.querySelector('.summary .actions')!;
+
+    expect(follows(element.querySelector('.groups:not(.groups-wide)')!, summary)).toBe(true);
+    expect(follows(element.querySelector('.groups-wide')!, summary)).toBe(true);
+    // The sticky preview needs its own stretched block: a grid area alone does not bound it.
+    expect(summary.parentElement?.classList.contains('summary-column')).toBe(true);
+
+    const fieldsAfterActions = Array.from(
+      element.querySelectorAll<HTMLElement>('input, select, textarea, button'),
+    ).filter(control => follows(actions, control) && !summary.contains(control));
+    expect(fieldsAfterActions).toEqual([]);
   });
 
   const selects = (): HTMLSelectElement[] => Array.from(element.querySelectorAll('select'));
@@ -288,7 +340,10 @@ describe('SystemSettingsPageComponent', () => {
   };
   // Number inputs in page order: the domain, the trusted devices maximum, then the three limits.
   const domainInput = (): HTMLInputElement => inputs()[0];
-  const trustedDevicesInput = (): HTMLInputElement => inputs()[1];
+  const trustedDevicesInput = (): HTMLInputElement =>
+    element.querySelector<HTMLInputElement>(
+      'fieldset[aria-labelledby="h-settings-trusted-devices"] input',
+    )!;
   const limitInputs = (): HTMLInputElement[] => inputs().slice(2);
   const logoInput = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('generic-import-button input[type="file"]')!;
@@ -306,6 +361,19 @@ describe('SystemSettingsPageComponent', () => {
   /** The question asked before a change reaches every user (the kit's confirmation dialog). */
   const confirmation = (): HTMLElement | null =>
     element.querySelector('generic-confirm-modal.save-confirmation [role="alertdialog"]');
+  /** Presses «Descartar cambios» and confirms it in the question that asks first. */
+  const discardChanges = (): void => {
+    button('Descartar cambios').click();
+    fixture.detectChanges();
+    Array.from(
+      element.querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal.discard-confirmation button',
+      ),
+    )
+      .find(b => b.textContent?.includes('Descartar cambios'))!
+      .click();
+    fixture.detectChanges();
+  };
 
   const choose = (select: HTMLSelectElement, value: string): void => {
     select.value = value;
@@ -356,8 +424,8 @@ describe('SystemSettingsPageComponent', () => {
       'es',
       'America/Argentina/Cordoba',
       'dd/MM/yyyy HH:mm',
-      'es-AR',
       '24h',
+      'es-AR',
     ]);
     expect(domainBadges().map(b => b.textContent?.trim())).toContain('institucion.edu');
     expect(domainInput().placeholder).toBe('ej. frc.utn.edu.ar, gmail.com');
@@ -366,7 +434,7 @@ describe('SystemSettingsPageComponent', () => {
       'GMT-03:00 · Córdoba (Argentina)',
     );
     expect(selects()[2].selectedOptions[0].textContent).toContain('25/10/2026 14:45');
-    expect(selects()[3].selectedOptions[0].textContent).toContain(
+    expect(selects()[4].selectedOptions[0].textContent).toContain(
       'Español (Argentina) · 1.234.567,89',
     );
     expect(element.textContent).toContain('No hay cambios sin guardar.');
@@ -386,7 +454,7 @@ describe('SystemSettingsPageComponent', () => {
   describe('time cycle', () => {
     // Selects in page order: language, time zone, date format, number locale, then the cycle.
     const dateFormatSelect = (): HTMLSelectElement => selects()[2];
-    const timeCycleSelect = (): HTMLSelectElement => selects()[4];
+    const timeCycleSelect = (): HTMLSelectElement => selects()[3];
 
     it('starts on the 24-hour clock', () => {
       expect(timeCycleSelect().value).toBe('24h');
@@ -421,7 +489,7 @@ describe('SystemSettingsPageComponent', () => {
 
   it('saves only the changed settings, confirms it and keeps a saved note', async () => {
     const update = vi.spyOn(settings, 'update');
-    choose(selects()[3], 'en-US');
+    choose(selects()[4], 'en-US');
     type(limitInputs()[1], '14');
 
     await submit();
@@ -624,18 +692,24 @@ describe('SystemSettingsPageComponent', () => {
     expect(update.mock.calls).toEqual([['SYS-06', ['institucion.edu', 'custom.edu.ar']]]);
   });
 
-  it('shows error when all institutional domains are removed', async () => {
+  it('saves an empty list when every domain is removed: no restriction, no error', async () => {
+    const update = vi.spyOn(settings, 'update');
     const removeButtons = Array.from(
       element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
     );
     removeButtons[0].click();
     await settle();
 
-    await submit();
+    expect(domainBadges()).toEqual([]);
     expect(element.textContent).toContain(
+      'Sin restricción: se aceptan correos de cualquier dominio.',
+    );
+    expect(element.textContent).not.toContain(
       'Tenés que configurar al menos un dominio institucional.',
     );
-    expect(button('Guardar cambios').disabled).toBe(false);
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-06', []]]);
   });
 
   it('previews a picked logo and saves it under SYS-07', async () => {
@@ -765,11 +839,32 @@ describe('SystemSettingsPageComponent', () => {
 
   it('discards the changes back to the saved settings', () => {
     choose(selects()[0], 'en');
-    button('Descartar cambios').click();
-    fixture.detectChanges();
+    discardChanges();
 
     expect(selects()[0].value).toBe('es');
     expect(button('Guardar cambios').disabled).toBe(true);
+  });
+
+  it('asks before discarding, and keeps the changes when the admin goes back', () => {
+    choose(selects()[0], 'en');
+
+    button('Descartar cambios').click();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('¿Descartar los cambios sin guardar?');
+    expect(selects()[0].value).toBe('en');
+
+    Array.from(
+      element.querySelectorAll<HTMLButtonElement>(
+        'generic-confirm-modal.discard-confirmation button',
+      ),
+    )
+      .find(b => b.textContent?.includes('Seguir editando'))!
+      .click();
+    fixture.detectChanges();
+
+    expect(selects()[0].value).toBe('en');
+    expect(button('Guardar cambios').disabled).toBe(false);
   });
 
   it('holds a navigation back while there are unsaved changes', async () => {
@@ -806,7 +901,7 @@ describe('SystemSettingsPageComponent', () => {
     settings.settings.update(saved => ({ ...saved, numberLocale: 'en-US', language: 'en' }));
     fixture.detectChanges();
 
-    expect(selects()[3].value).toBe('en-US');
+    expect(selects()[4].value).toBe('en-US');
     expect(selects()[0].value).toBe('en');
     expect(element.textContent).toContain('Sin guardar: Formato de fecha y hora.');
 
@@ -1179,7 +1274,7 @@ describe('SystemSettingsPageComponent', () => {
     });
   });
 
-  describe('Users platform git-link switch', () => {
+  describe('Users organization git-link switch', () => {
     const show = (): void => {
       gitLinkEnabled.set(true);
       fixture.detectChanges();
@@ -1235,7 +1330,7 @@ describe('SystemSettingsPageComponent', () => {
       const update = vi.spyOn(settings, 'update');
       show();
       toggleGitLink();
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
 
       expect(element.textContent).toContain(
         'Sin guardar: Formato de números y Vinculación de repositorios.',
@@ -1250,8 +1345,7 @@ describe('SystemSettingsPageComponent', () => {
     it('goes back to the stored value when the changes are discarded', () => {
       show();
       toggleGitLink();
-      button('Descartar cambios').click();
-      fixture.detectChanges();
+      discardChanges();
 
       expect(gitLinkSwitch().checked).toBe(true);
       expect(button('Guardar cambios').disabled).toBe(true);
@@ -1351,6 +1445,15 @@ describe('SystemSettingsPageComponent', () => {
       expect(button('Guardar cambios').disabled).toBe(true);
     });
 
+    it('disables the field and excludes it from edits when its scope is platform-only', () => {
+      trustedStored.set({ devices: 5, scope: 'PLATFORM' });
+      fixture.detectChanges();
+
+      expect(trustedDevicesInput().disabled).toBe(true);
+      expect(button('Guardar cambios').disabled).toBe(true);
+      expect(trustedUpdate).not.toHaveBeenCalled();
+    });
+
     it('names it as pending as soon as the maximum changes', () => {
       type(trustedDevicesInput(), '3');
 
@@ -1370,8 +1473,8 @@ describe('SystemSettingsPageComponent', () => {
 
       await submit();
 
-      expect(trustedUpdate.mock.calls).toEqual([[3]]);
-      expect(trustedStored()).toEqual({ devices: 3 });
+      expect(trustedUpdate.mock.calls).toEqual([[3, 'ORGANIZATION']]);
+      expect(trustedStored()).toEqual({ devices: 3, scope: 'ORGANIZATION' });
       expect(trustedDevicesInput().value).toBe('3');
       expect(toast.success).toHaveBeenCalled();
       expect(element.textContent).toContain('Guardado a las');
@@ -1384,22 +1487,22 @@ describe('SystemSettingsPageComponent', () => {
 
       await submit();
 
-      expect(trustedUpdate.mock.calls).toEqual([[0]]);
+      expect(trustedUpdate.mock.calls).toEqual([[0, 'ORGANIZATION']]);
     });
 
     it('saves it together with the system settings that changed, each with its own PUT', async () => {
       const update = vi.spyOn(settings, 'update');
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
       type(trustedDevicesInput(), '2');
 
       await submit();
 
       expect(update.mock.calls).toEqual([['SYS-04', 'en-US']]);
-      expect(trustedUpdate.mock.calls).toEqual([[2]]);
+      expect(trustedUpdate.mock.calls).toEqual([[2, 'ORGANIZATION']]);
     });
 
     it('does not send the maximum when only another setting changed', async () => {
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
 
       await submit();
 
@@ -1476,7 +1579,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('reports a partial save when the settings are saved but the maximum is rejected', async () => {
       trustedUpdate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400 })));
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
       type(trustedDevicesInput(), '4');
 
       await submit();
@@ -1512,7 +1615,7 @@ describe('SystemSettingsPageComponent', () => {
       button('Aplicar a toda la plataforma').click();
       await settle();
 
-      expect(trustedUpdate.mock.calls).toEqual([[4]]);
+      expect(trustedUpdate.mock.calls).toEqual([[4, 'ORGANIZATION']]);
       expect(trustedDevicesInput().value).toBe('4');
       expect(selects()[1].getAttribute('aria-invalid')).toBe('true');
       expect(toast.warning).toHaveBeenCalled();
@@ -1522,8 +1625,7 @@ describe('SystemSettingsPageComponent', () => {
       type(trustedDevicesInput(), '11');
       leave(trustedDevicesInput());
 
-      button('Descartar cambios').click();
-      fixture.detectChanges();
+      discardChanges();
 
       expect(trustedDevicesInput().value).toBe('5');
       expect(trustedDevicesInput().getAttribute('aria-invalid')).toBeNull();
@@ -1641,7 +1743,7 @@ describe('SystemSettingsPageComponent', () => {
 
     it('follows the draft as the admin changes it', () => {
       choose(selects()[2], 'yyyy-MM-dd HH:mm');
-      choose(selects()[3], 'en-US');
+      choose(selects()[4], 'en-US');
       type(limitInputs()[1], '45');
 
       expect(preview()).toContain('2026-10-25 14:45');
@@ -1655,14 +1757,15 @@ describe('SystemSettingsPageComponent', () => {
       expect(preview()).not.toContain('días (entre');
     });
 
-    it('shows a dash for the domain preview while the domain is invalid or empty', async () => {
+    it('says there is no restriction in the domain preview once every domain is removed', async () => {
       const removeButtons = Array.from(
         element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
       );
       removeButtons[0].click();
       await settle();
 
-      expect(preview()).toMatch(/Dominios institucionales\s*—/);
+      expect(preview()).toContain('Dominios institucionales Sin restricción');
+      expect(preview()).not.toMatch(/Dominios institucionales\s*—/);
     });
 
     it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {
@@ -1962,6 +2065,146 @@ describe('SystemSettingsPageComponent', () => {
       // THEN
       expect(drawerInstance.requestError()).toContain('No tenés permisos');
       expect(drawerInstance.open()).toBe(true);
+    });
+  });
+
+  describe('organization parameter creation', () => {
+    const createButton = (): HTMLElement | undefined =>
+      Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(button =>
+        button.textContent?.includes('Crear parámetro'),
+      );
+    const drawer = (): ParameterCreateDrawerComponent =>
+      fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))
+        .componentInstance as ParameterCreateDrawerComponent;
+
+    it('follows backoffice.parameters.write, the grant of the catalog, not the settings grant', () => {
+      canManageSystemSettings.set(true);
+      canManageParameters.set(false);
+      fixture.detectChanges();
+      expect(createButton()).toBeUndefined();
+      expect(fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))).toBeNull();
+
+      canManageParameters.set(true);
+      fixture.detectChanges();
+      expect(createButton()).toBeDefined();
+    });
+
+    it('opens the drawer in organization mode for a session with an organization', () => {
+      createButton()?.click();
+      fixture.detectChanges();
+
+      expect(drawer().organizationMode()).toBe(true);
+    });
+
+    it('creates the parameter without an owner when it is a free organization one', () => {
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      };
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit(payload);
+
+      expect(parametersService.createParameter).toHaveBeenCalledWith(payload);
+      expect(parametersService.createParameter.mock.calls[0][0]).not.toHaveProperty(
+        'owner_microservice',
+      );
+    });
+
+    it('reloads the settings once the parameter is created', () => {
+      const reload = vi.spyOn(settings, 'reload');
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+
+      expect(toast.success).toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reload the settings when the creation fails', () => {
+      parametersService.createParameter.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+      const reload = vi.spyOn(settings, 'reload');
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('closes the drawer and drops its error when the organization changes', () => {
+      parametersService.createParameter.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+      createButton()?.click();
+      fixture.detectChanges();
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+      fixture.detectChanges();
+      expect(drawer().requestError()).not.toBeNull();
+      expect(drawer().open()).toBe(true);
+
+      organizationScope.set('tpi:o:org-b:u:ana:');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(drawer().open()).toBe(false);
+      expect(drawer().requestError()).toBeNull();
+    });
+  });
+
+  describe('isolation between organizations', () => {
+    it('starts the settings draft of organization B from its own values, not from the edit of A', () => {
+      const component = fixture.componentInstance as unknown as {
+        draft: () => { language: string };
+        onFieldChange: (event: { field: string; value: string }) => void;
+      };
+      component.onFieldChange({ field: 'language', value: 'en' });
+      expect(component.draft().language).toBe('en');
+
+      organizationScope.set('tpi:o:org-b:u:ana:');
+      settings.settings.update(current => ({ ...current, language: 'es' }));
+      fixture.detectChanges();
+
+      expect(component.draft().language).toBe('es');
+    });
+
+    it('keeps the edit while the scope does not change, even if the saved settings reload', () => {
+      const component = fixture.componentInstance as unknown as {
+        draft: () => { language: string };
+        onFieldChange: (event: { field: string; value: string }) => void;
+      };
+      component.onFieldChange({ field: 'language', value: 'en' });
+
+      settings.settings.update(current => ({ ...current, timeZone: 'America/Argentina/Cordoba' }));
+      fixture.detectChanges();
+
+      expect(component.draft().language).toBe('en');
     });
   });
 });

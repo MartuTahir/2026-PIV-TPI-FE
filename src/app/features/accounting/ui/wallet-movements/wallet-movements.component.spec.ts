@@ -7,8 +7,8 @@ import type {
   BackendCoinsMovement,
   BackendLivesMovement,
 } from '../../data-access/accounting-http/backend-accounting.dto';
-import { toWalletMovements } from '../../data-access/accounting-movements';
-import type { CustomRangeProblem } from '../../data-access/accounting-movements';
+import { itemsToWalletMovements, toWalletMovements } from '../../data-access/accounting-movements';
+import type { CustomRangeProblem, WalletMovement } from '../../data-access/accounting-movements';
 import { WalletMovementsComponent } from './wallet-movements.component';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { translateEs } from '../../data-access/accounting.fixtures';
@@ -47,6 +47,64 @@ describe('WalletMovementsComponent', () => {
     fixture.componentRef.setInput('movements', toWalletMovements(coins, lives, translateEs));
     fixture.detectChanges();
   };
+  const itemMovement = (): WalletMovement[] =>
+    itemsToWalletMovements(
+      [
+        {
+          id: 'i-1',
+          kindKey: 'accounting.itemLedger.kinds.RESOLVED',
+          purchase: false,
+          itemName: 'Escudo',
+          art: { kind: 'shield', tier: 2 },
+          amount: -1,
+          unit: 'use',
+          usesLeft: 1,
+          maxUses: 2,
+          occurredAt: new Date(),
+        },
+      ],
+      translateEs,
+    );
+
+  describe('item movements', () => {
+    it('offers the filter and shows the item and its uses in the detail', async () => {
+      fixture.componentRef.setInput('movements', itemMovement());
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+
+      element.querySelector<HTMLElement>('.more')?.click();
+      await fixture.whenStable();
+
+      expect(element.querySelector('.ico.items')).not.toBeNull();
+      expect(element.querySelector('.amount small')?.textContent).toContain('uso');
+      expect(element.querySelector('.detail')?.textContent).toContain('Escudo');
+    });
+
+    it('keeps the coins and lives when the items fail, and asks to retry', async () => {
+      show([coin('c-1', 10, '')]);
+      fixture.componentRef.setInput('itemsError', true);
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+      const retried: unknown[] = [];
+      fixture.componentInstance.itemsRetry.subscribe(() => retried.push(true));
+
+      expect(element.querySelector('.row')).not.toBeNull();
+      element.querySelector<HTMLElement>('.items-failed generic-button')?.click();
+      expect(retried.length).toBe(1);
+    });
+
+    it('does not say there are no movements when only the failed items are asked for', async () => {
+      show([coin('c-1', 10, '')]);
+      fixture.componentRef.setInput('itemsError', true);
+      fixture.componentInstance.resource.set('items');
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(element.querySelector('.body generic-empty-state')).toBeNull();
+      expect(element.querySelector('.items-failed')).not.toBeNull();
+    });
+  });
+
   const summary = (): string =>
     (host.querySelector('.summary')?.textContent ?? '').replace(/\s+/g, ' ').trim();
   const rows = (): number => host.querySelectorAll('li.row').length;

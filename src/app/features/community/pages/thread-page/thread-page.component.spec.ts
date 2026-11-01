@@ -35,6 +35,7 @@ import {
   Forum,
 } from '../../data-access/community.models';
 import { CohortChallengesService } from '../../data-access/cohort-challenges.service';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { ChallengeResolutionLinkComponent } from '../../ui/challenge-resolution-link/challenge-resolution-link.component';
@@ -58,6 +59,7 @@ describe('ThreadPageComponent', () => {
     getAttachmentDownloadUrl: ReturnType<typeof vi.fn>;
     deleteAttachment: ReturnType<typeof vi.fn>;
     uploadAttachment: ReturnType<typeof vi.fn>;
+    uploadAnswerAttachment: ReturnType<typeof vi.fn>;
     updatePost: ReturnType<typeof vi.fn>;
     deletePost: ReturnType<typeof vi.fn>;
     updateAnswer: ReturnType<typeof vi.fn>;
@@ -154,6 +156,8 @@ describe('ThreadPageComponent', () => {
     'community.attachments.errors.uploadFailed': 'No se pudo subir {{ filename }}.',
     'community.attachments.success': 'Archivos adjuntos cargados.',
     'community.thread.errors.submitFailed': 'No se pudo publicar la respuesta.',
+    'community.thread.errors.answerAttachmentsFailed':
+      'Publicamos tu respuesta, pero no pudimos subir: {{ filenames }}.',
     'community.thread.errors.acceptFailed': 'No se pudo actualizar la solución.',
     'community.votes.upvote': 'Votar a favor',
     'community.votes.downvote': 'Votar en contra',
@@ -361,6 +365,7 @@ describe('ThreadPageComponent', () => {
           uploadedByUserId: 'user-author',
         }),
       ),
+      uploadAnswerAttachment: vi.fn(),
       updatePost: vi.fn().mockReturnValue(of(mockPost)),
       deletePost: vi.fn().mockReturnValue(of(void 0)),
       updateAnswer: vi.fn().mockReturnValue(of(mockPost.answers[0])),
@@ -1110,6 +1115,67 @@ describe('ThreadPageComponent', () => {
     expect(component.isSubmitting()).toBe(false);
   });
 
+  describe('attachments of a new answer', () => {
+    const queueFiles = (...names: string[]): void =>
+      component.answerAttachmentUploads.set(
+        names.map(name => ({
+          id: name,
+          file: new File(['content'], name),
+          progress: 0,
+          status: 'queued',
+          errorKey: null,
+        })),
+      );
+
+    const submit = async (): Promise<void> => {
+      communityService.createAnswer.mockReturnValue(
+        of({ ...mockPost.answers[0], id: 'answer-new' }),
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component.answerText.set('Una respuesta cualquiera');
+      component.onSubmitAnswer();
+    };
+
+    const uploaded = (filename: string): object => ({
+      id: `attachment-${filename}`,
+      filename,
+      fileSize: 7,
+      contentType: 'application/pdf',
+      uploadedByUserId: 'user-author',
+    });
+
+    it('names every failed file in one toast and keeps the uploaded ones', async () => {
+      queueFiles('a.pdf', 'b.pdf', 'c.pdf');
+      communityService.uploadAnswerAttachment
+        .mockReturnValueOnce(throwError(() => new Error('Upload failed')))
+        .mockReturnValueOnce(of(uploaded('b.pdf')))
+        .mockReturnValueOnce(throwError(() => new Error('Upload failed')));
+
+      await submit();
+
+      expect(
+        component
+          .answers()
+          .at(-1)
+          ?.attachments?.map(item => item.filename),
+      ).toContain('b.pdf');
+      expect(toastService.error).toHaveBeenCalledTimes(1);
+      expect(toastService.error).toHaveBeenCalledWith(
+        'Publicamos tu respuesta, pero no pudimos subir: a.pdf, c.pdf.',
+      );
+    });
+
+    it('raises no toast when every file uploads', async () => {
+      queueFiles('a.pdf');
+      communityService.uploadAnswerAttachment.mockReturnValueOnce(of(uploaded('a.pdf')));
+
+      await submit();
+
+      expect(toastService.error).not.toHaveBeenCalled();
+    });
+  });
+
   it('validates that empty answer text cannot be submitted', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1352,6 +1418,61 @@ describe('ThreadPageComponent', () => {
     });
   });
 
+  describe('when the cohort failed to load', () => {
+    const openThread = async (): Promise<HTMLElement> => {
+      store.setError('community.errorState');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    const retryButton = (root: HTMLElement): HTMLButtonElement =>
+      [...root.querySelectorAll<HTMLButtonElement>('.thread-cohort-error button')].find(
+        button => button.textContent.trim() === 'Reintentar',
+      )!;
+
+    it('warns when the cohort failed to load', async () => {
+      const root = await openThread();
+
+      const notice = root.querySelector('.thread-cohort-error generic-callout');
+      expect(notice?.textContent).toContain('No se pudo cargar');
+      expect(root.querySelector('.thread-main-card')).not.toBeNull();
+    });
+
+    it('shows no notice when the cohort loaded', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.thread-cohort-error')).toBeNull();
+    });
+
+    it('retries the cohort without reloading the thread', async () => {
+      const retry = vi
+        .spyOn(TestBed.inject(CommunityCohortLoader), 'retry')
+        .mockImplementation(() => undefined);
+      const root = await openThread();
+      communityService.getPostThread.mockClear();
+
+      retryButton(root).click();
+
+      expect(retry).toHaveBeenCalledWith('c-100', null);
+      expect(communityService.getPostThread).not.toHaveBeenCalled();
+    });
+
+    it('moves focus to the post when retrying', async () => {
+      vi.spyOn(TestBed.inject(CommunityCohortLoader), 'retry').mockImplementation(() =>
+        store.setError(null),
+      );
+      const root = await openThread();
+
+      retryButton(root).click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(root.querySelector('.thread-main-card'));
+    });
+  });
+
   describe('HU-C2.6-T3: permissions and actions menu', () => {
     beforeEach(async () => {
       fixture.detectChanges();
@@ -1512,6 +1633,32 @@ describe('ThreadPageComponent', () => {
     beforeEach(async () => {
       fixture.detectChanges();
       await fixture.whenStable();
+    });
+
+    it('lets the person leave right away when nothing is typed', () => {
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('asks before leaving with an answer draft, and stays when the person goes back', async () => {
+      component.answerText.set('Mi respuesta a medio escribir');
+
+      const decision = component.canLeave();
+      expect(decision).toBeInstanceOf(Promise);
+      expect(component.confirmLeave()).toBe(true);
+
+      component.resolveLeave(false);
+      await expect(decision).resolves.toBe(false);
+      expect(component.confirmLeave()).toBe(false);
+      expect(component.answerText()).toBe('Mi respuesta a medio escribir');
+    });
+
+    it('asks before leaving with an answer draft, and leaves once confirmed', async () => {
+      component.answerText.set('Mi respuesta a medio escribir');
+
+      const decision = component.canLeave();
+      component.resolveLeave(true);
+
+      await expect(decision).resolves.toBe(true);
     });
 
     it('navigates to the unified editor route when Edit is selected', () => {
@@ -2314,10 +2461,9 @@ describe('ThreadPageComponent', () => {
       compiled.remove();
     });
 
-    it('sends the action with its reason, refreshes the status and confirms with a toast', async () => {
+    it('sends the action with its reason and confirms with a toast', async () => {
       asModerator({ canCloseQuestions: true, canLockPosts: true });
       await load(mockPost);
-      communityService.getPostThread.mockReturnValue(of({ ...mockPost, status: 'CLOSED' }));
 
       component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
       component.confirmModeration({ reason: 'Ya está resuelta en clase' });
@@ -2327,13 +2473,49 @@ describe('ThreadPageComponent', () => {
         reason: 'Ya está resuelta en clase',
         reportId: null,
       });
-      expect(communityService.getPostThread).toHaveBeenLastCalledWith('post-1', 0, 1);
       expect(component.post()?.status).toBe('CLOSED');
       expect(component.moderationAction()).toBeNull();
       expect(toastService.success).toHaveBeenCalledWith('community.postModeration.toast.CLOSE');
     });
 
-    it('keeps the answers it already loaded when it refreshes the status', async () => {
+    it('closes locally without requesting the thread again', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load(mockPost);
+      const calls = communityService.getPostThread.mock.calls.length;
+
+      component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
+      component.confirmModeration({ reason: 'Ya está resuelta en clase' });
+
+      expect(communityService.getPostThread.mock.calls.length).toBe(calls);
+      expect(component.post()?.status).toBe('CLOSED');
+      expect(toastService.success).toHaveBeenCalledWith('community.postModeration.toast.CLOSE');
+    });
+
+    it('reopens locally', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load({ ...mockPost, status: 'CLOSED' });
+      const calls = communityService.getPostThread.mock.calls.length;
+
+      component.onPostMenuSelect({ id: 'moderate:REOPEN', label: 'Reabrir' });
+      component.confirmModeration({ reason: 'Falta una aclaración' });
+
+      expect(communityService.getPostThread.mock.calls.length).toBe(calls);
+      expect(component.post()?.status).toBe('OPEN');
+    });
+
+    it('still refreshes the status after UNLOCK', async () => {
+      asModerator({ canCloseQuestions: true, canLockPosts: true });
+      await load({ ...mockPost, status: 'LOCKED' });
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, status: 'OPEN' }));
+
+      component.onPostMenuSelect({ id: 'moderate:UNLOCK', label: 'Desbloquear' });
+      component.confirmModeration({ reason: 'Ya se calmó la discusión' });
+
+      expect(communityService.getPostThread).toHaveBeenLastCalledWith('post-1', 0, 1);
+      expect(component.post()?.status).toBe('OPEN');
+    });
+
+    it('keeps the answers it already loaded when it applies the status', async () => {
       asModerator({ canCloseQuestions: true, canLockPosts: true });
       await load(mockPost);
       communityService.getPostThread.mockReturnValue(
@@ -2367,6 +2549,7 @@ describe('ThreadPageComponent', () => {
         ),
       );
       communityService.getPostThread.mockClear();
+      communityService.getPostThread.mockReturnValue(of({ ...mockPost, status: 'CLOSED' }));
 
       component.onPostMenuSelect({ id: 'moderate:CLOSE', label: 'Cerrar' });
       component.confirmModeration({ reason: 'motivo' });
@@ -2374,6 +2557,7 @@ describe('ThreadPageComponent', () => {
       expect(component.moderationErrorKey()).toBe('community.postModeration.errors.conflict');
       expect(component.moderationAction()).toBe('CLOSE');
       expect(communityService.getPostThread).toHaveBeenCalledWith('post-1', 0, 1);
+      expect(component.post()?.status).toBe('CLOSED');
       expect(toastService.success).not.toHaveBeenCalled();
     });
 

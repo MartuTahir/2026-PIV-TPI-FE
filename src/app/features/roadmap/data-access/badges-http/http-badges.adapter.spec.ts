@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { it, vi } from 'vitest';
 import { throwError } from 'rxjs';
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -536,6 +537,8 @@ describe('HttpBadgesAdapter', () => {
         `/api/roadmap/courses/${COURSE_ID}/students/${STUDENT_ID}/badges`,
       );
       expect(req.request.method).toBe('GET');
+      // Its readers show their own error state.
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       req.flush(envelope);
 
       expect(result).toEqual({

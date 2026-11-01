@@ -34,7 +34,15 @@ export type KnownFlagCode =
   | 'EXTERNAL_PASTE'
   | 'PASTE_AFTER_FOCUS_LOSS'
   | 'SUDDEN_COMPLETION'
-  | 'TYPING_PACE_EXCEEDED';
+  | 'TYPING_PACE_EXCEEDED'
+  | 'EGRESS_TO_WATCHED_HOST'
+  | 'LARGE_INSERTION'
+  | 'CUMULATIVE_EXTERNAL_PASTE'
+  | 'SHARED_EXTERNAL_PASTE'
+  | 'SHARED_DEVICE'
+  | 'LINEAR_AUTHORSHIP'
+  | 'FIRST_RUN_SUCCESS'
+  | 'RETURN_THEN_BURST';
 
 /**
  * The known codes plus any future string. The `(string & {})` member keeps

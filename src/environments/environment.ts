@@ -15,4 +15,7 @@ export const environment = {
   // Step editor of course chests (US-14145). It cannot save until Taiga #14156, so it only opens here,
   // with `?wizard=true` on the create or edit page.
   chestStepEditorEnabled: true,
+  // Variant pools of a practical challenge: the base editor gets a "variants" tab. Off in production
+  // until the pool is validated visually.
+  variantsEnabled: true,
 };

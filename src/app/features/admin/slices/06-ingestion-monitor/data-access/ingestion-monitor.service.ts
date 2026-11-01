@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 
 import { IngestedEvent, SourceIngestionStats } from './ingestion-event.model';
 import {
@@ -31,9 +31,10 @@ export class IngestionMonitorService {
    * teacher panel read it; the monitor itself reads the overview of a period.
    */
   freshnessResource(): HttpResourceRef<SourceIngestionStats[] | undefined> {
-    return this.httpService.resource<SourceIngestionStats[]>(
-      () => '/backoffice/reports/health/freshness',
-    );
+    return this.httpService.resource<SourceIngestionStats[]>(() => ({
+      url: '/backoffice/reports/health/freshness',
+      context: skipErrorToast(),
+    }));
   }
 
   /** Summary and per-source state of the period that starts at `from()` and ends now. */

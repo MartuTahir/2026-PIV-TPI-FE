@@ -37,13 +37,13 @@ describe('BackLinkComponent', () => {
 
   it('keeps the query it is given, to return to a tab', () => {
     const host = render({
-      to: ['/courses', 'c1', 'settings', 'calibration'],
+      to: ['/courses', 'c1', 'ai-consumption', 'calibration'],
       queryParams: { tab: 'rubric' },
       label: 'Volver',
     });
 
     expect(host.querySelector('a')?.getAttribute('href')).toBe(
-      '/courses/c1/settings/calibration?tab=rubric',
+      '/courses/c1/ai-consumption/calibration?tab=rubric',
     );
   });
 

@@ -428,6 +428,10 @@
   font-size: var(--fs-small);
 }
 
+.diff-review-file {
+  font-family: var(--font-mono);
+}
+
 .diff-review-editor {
   border-top: 1px solid var(--tpi-border);
 }

@@ -227,3 +227,45 @@ describe('nodeMoveViolations', () => {
     expect(nodeMoveViolations(sections, [], 'ghost', 'u2')).toBeNull();
   });
 });
+
+describe('moving with typed prerequisites', () => {
+  it('rejects moving a required node inside its owning section', () => {
+    const sections = [
+      unit('u1', [node('a')]),
+      unit('u2', [], {
+        rule: { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] },
+      }),
+    ];
+    const violations = nodeMoveViolations(sections, [], 'a', 'u2') ?? [];
+    expect(
+      violations.some(
+        item =>
+          item.owner.kind === 'section' &&
+          item.owner.id === 'u2' &&
+          item.prerequisite.kind === 'node' &&
+          item.prerequisite.id === 'a' &&
+          item.reasons.includes('containment'),
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects moving a node inside the section that it requires', () => {
+    const sections = [
+      unit('u1', [
+        node('a', { rule: { op: 'AND', operands: [{ elementId: 'u2', elementType: 'SECTION' }] } }),
+      ]),
+      unit('u2', []),
+    ];
+    const violations = nodeMoveViolations(sections, [], 'a', 'u2') ?? [];
+    expect(
+      violations.some(
+        item =>
+          item.owner.kind === 'node' &&
+          item.owner.id === 'a' &&
+          item.prerequisite.kind === 'section' &&
+          item.prerequisite.id === 'u2' &&
+          item.reasons.includes('containment'),
+      ),
+    ).toBe(true);
+  });
+});

@@ -10,6 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { resetOnOrganizationScopeChange } from '../../../../core/organization/organization-scope-reset';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
@@ -53,8 +54,9 @@ function domainFieldIssues(error: unknown): DomainFieldIssue[] {
 }
 
 /**
- * Edits the active organization's email-domain policy. Adding a domain or removing one saves at
- * once: the policy only applies to new accounts and invitations, so nothing existing changes.
+ * Edits the active organization's email-domain policy (saved in the Backoffice; an empty list
+ * means no restriction). Adding a domain or removing one saves at once: the policy only applies
+ * to new accounts and invitations, so nothing existing changes.
  */
 @Component({
   selector: 'app-organization-domains-page',
@@ -88,6 +90,13 @@ export class OrganizationDomainsPageComponent {
 
   readonly domainInput = signal('');
   readonly saving = signal(false);
+
+  /** Another organization or account: nothing typed for the previous one survives. */
+  private readonly dropPreviousScope = resetOnOrganizationScopeChange(() => {
+    this.domainInput.set('');
+    this.touchedFields.set([]);
+    this.saving.set(false);
+  });
 
   protected readonly domains = computed(
     () => this.organizationDomains.value()?.allowedEmailDomains ?? [],

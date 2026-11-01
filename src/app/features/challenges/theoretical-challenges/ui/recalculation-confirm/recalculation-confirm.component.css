@@ -64,13 +64,9 @@
   color: var(--tpi-text);
 }
 
-.impact-students-table {
-  display: block;
-  max-width: 100%;
-  min-width: 0;
-}
-
-.impact-students-more {
-  margin: var(--space-2) 0 0;
-  color: var(--tpi-text-secondary);
+.impact-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  width: 100%;
 }

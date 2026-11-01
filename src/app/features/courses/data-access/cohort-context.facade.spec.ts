@@ -660,5 +660,41 @@ describe('CohortContextFacade', () => {
       facade.notifyParticipantsChanged();
       expect(facade.participantsRefreshTrigger()).toBe(1);
     });
+
+    it('silently refreshes without altering isLoading or error on failure', () => {
+      facade.setCohort(mockCohort);
+      coursesService.cohortByIdResponse = throwError(() => new Error('boom'));
+
+      facade.refresh();
+
+      expect(facade.cohort()).toEqual(mockCohort);
+      expect(facade.isLoading()).toBe(false);
+      expect(facade.error()).toBeNull();
+    });
+
+    it('cancels in-flight load on applyConfiguration so stale response does not overwrite', () => {
+      facade.setCohort(mockCohort);
+      const pending = new Subject<CourseCohortDetail>();
+      coursesService.cohortByIdResponse = pending.asObservable();
+
+      facade.refresh();
+
+      const savedCohort: CourseCohortDetail = {
+        ...mockCohort,
+        aiEnabled: true,
+        calibrationStatus: 'APPROVED',
+      };
+      facade.applyConfiguration(savedCohort);
+
+      expect(facade.cohort()?.aiEnabled).toBe(true);
+      expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
+
+      // Old GET response arrives later:
+      pending.next({ ...mockCohort, aiEnabled: false, calibrationStatus: 'PENDING' });
+      pending.complete();
+
+      expect(facade.cohort()?.aiEnabled).toBe(true);
+      expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
+    });
   });
 });

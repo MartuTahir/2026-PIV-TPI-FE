@@ -146,31 +146,63 @@ describe('AccountingApiService equipment selection on the wire', () => {
 
   afterEach(() => http.verify());
 
-  it('puts the complete selection in snake_case and reads the answer in camelCase', async () => {
-    const result = firstValueFrom(api.replaceMyEquipment('c-1', ['i-1', 'i-2']));
+  it('puts each instance with its row in snake_case and reads the answer in camelCase', async () => {
+    const result = firstValueFrom(
+      api.replaceMyEquipment('c-1', [
+        { itemInstanceId: 'i-1', row: 'PRACTICAL' },
+        { itemInstanceId: 'i-2', row: 'EXERCISES_ONLY' },
+      ]),
+    );
 
     const req = http.expectOne('/api/accounting/courses/c-1/accounts/me/items/equipped');
     expect(req.request.method).toBe('PUT');
-    expect(req.request.body).toEqual({ item_instance_ids: ['i-1', 'i-2'] });
+    expect(req.request.body).toEqual({
+      items: [
+        { item_instance_id: 'i-1', row: 'PRACTICAL' },
+        { item_instance_id: 'i-2', row: 'EXERCISES_ONLY' },
+      ],
+    });
     req.flush({
       equipped: ['i-1'],
+      items: [{ item_instance_id: 'i-1', row: 'PRACTICAL' }],
       unequipped: [],
-      rejected: [{ item_instance_id: 'i-2', reason: 'ITEM_NOT_AVAILABLE' }],
+      rejected: [
+        {
+          item_instance_id: 'i-2',
+          reason: 'ROW_NOT_ALLOWED',
+          code: 'ACCOUNTING_ITEM_ROW_NOT_ALLOWED',
+        },
+      ],
     });
 
     expect(await result).toEqual({
       equipped: ['i-1'],
+      items: [{ itemInstanceId: 'i-1', row: 'PRACTICAL' }],
       unequipped: [],
-      rejected: [{ itemInstanceId: 'i-2', reason: 'ITEM_NOT_AVAILABLE' }],
+      rejected: [
+        {
+          itemInstanceId: 'i-2',
+          reason: 'ROW_NOT_ALLOWED',
+          code: 'ACCOUNTING_ITEM_ROW_NOT_ALLOWED',
+        },
+      ],
     });
+  });
+
+  it('never sends the old body without rows', () => {
+    api.replaceMyEquipment('c-1', [{ itemInstanceId: 'i-1', row: 'THEORETICAL' }]).subscribe();
+
+    const req = http.expectOne('/api/accounting/courses/c-1/accounts/me/items/equipped');
+    expect(Object.keys(req.request.body as object)).toEqual(['items']);
+    req.flush({ equipped: ['i-1'], items: [], unequipped: [], rejected: [] });
   });
 
   it('sends an empty selection to unequip everything', () => {
     api.replaceMyEquipment('c-1', []).subscribe();
 
     const req = http.expectOne('/api/accounting/courses/c-1/accounts/me/items/equipped');
-    expect(req.request.body).toEqual({ item_instance_ids: [] });
-    req.flush({ equipped: [], unequipped: ['i-1'], rejected: [] });
+    expect(req.request.body).toEqual({ items: [] });
+    req.flush({ equipped: [], items: [], unequipped: ['i-1'], rejected: [] });
   });
 });
 
@@ -219,7 +251,9 @@ describe('AccountingApiService failures with the problem+json contract', () => {
     const calls = [
       firstValueFrom(api.getMyAccount('c-1')).catch((error: unknown) => error),
       firstValueFrom(api.getMyItems('c-1')).catch((error: unknown) => error),
-      firstValueFrom(api.replaceMyEquipment('c-1', ['i-1'])).catch((error: unknown) => error),
+      firstValueFrom(
+        api.replaceMyEquipment('c-1', [{ itemInstanceId: 'i-1', row: 'PRACTICAL' }]),
+      ).catch((error: unknown) => error),
     ];
     fail('/api/accounting/courses/c-1/accounts/me');
     fail('/api/accounting/courses/c-1/accounts/me/items');
@@ -441,6 +475,22 @@ describe('AccountingApiService own movements over several pages', () => {
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(resource.value()).toMatchObject({ size: 3, totalPages: 1, totalElements: 3 });
+  });
+
+  it('reads the item ledger the same way, without the error toast', async () => {
+    const resource = TestBed.runInInjectionContext(() =>
+      api.myItemsMovementsResource(() => ({ courseId: 'c-1', size: 100 })),
+    );
+    TestBed.tick();
+
+    const first = http.expectOne(
+      r => r.url === '/api/accounting/courses/c-1/accounts/me/items-movements',
+    );
+    expect(first.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    first.flush({ content: [], page: 0, size: 100, totalElements: 0, totalPages: 0 });
+    await TestBed.inject(ApplicationRef).whenStable();
+
+    expect(resource.value()?.content).toEqual([]);
   });
 
   it('reads the lives ledger the same way, without the error toast', async () => {

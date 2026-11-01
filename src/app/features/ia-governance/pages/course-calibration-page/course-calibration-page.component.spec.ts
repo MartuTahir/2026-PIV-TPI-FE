@@ -48,7 +48,14 @@ class IaGovernanceServiceStub {
     this.courseIdFn = courseId;
 
     return {
-      value: this.valueSignal,
+      // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+      value: () => {
+        if (this.errorSignal()) {
+          throw new Error('Resource is currently in an error state');
+        }
+        return this.valueSignal();
+      },
+      hasValue: () => !this.errorSignal() && this.valueSignal() !== undefined,
       isLoading: this.isLoadingSignal,
       error: this.errorSignal,
       status: signal('resolved'),
@@ -192,6 +199,15 @@ describe('CourseCalibrationPageComponent', () => {
     expect(fixture.componentInstance.isNotFound()).toBe(true);
     expect(fixture.componentInstance.isForbidden()).toBe(false);
     expect(textOf(fixture)).toContain('Sin datos de calibración');
+  });
+
+  it('shows the failure, not the previous card, when a loaded projection fails to reload', () => {
+    serviceStub.errorSignal.set(httpError(500));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.calibration()).toBeUndefined();
+    expect(textOf(fixture)).not.toContain('Aprobada');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.calibration-card')).toBeNull();
   });
 
   it('offers a retry on any other failure', () => {

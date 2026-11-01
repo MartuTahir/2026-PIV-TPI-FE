@@ -94,7 +94,7 @@ describe('CohortCardComponent', () => {
       expect(badge.attributes['aria-label']).toBe('Estado del curso: Activo');
       expect(es.t(component.statusInfo().label)).toBe('Activo');
       expect(component.statusInfo().icon).toBe('check');
-      expect(component.statusInfo().tone).toBe('green');
+      expect(component.statusInfo().tone).toBe('success');
     });
 
     it('provides accessible aria-label and semantic icon for DRAFT status (CA2)', () => {

@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
-import { addMonthsIso } from '../../data-access/cohort-dates';
+import { addDaysIso, addMonthsIso } from '../../data-access/cohort-dates';
 import {
   CloneCourseCohortRequest,
   CourseCohortItem,
@@ -111,9 +111,10 @@ describe('CourseCohortFormModalComponent', () => {
     component = fixture.componentInstance;
   });
 
-  it('starts a new cohort today, four months long, with classes from 08:00 to 14:00', () => {
-    expect(component.startDate()).toBe(component.todayIso);
-    expect(component.endDate()).toBe(addMonthsIso(component.todayIso, 4));
+  it('starts a new cohort tomorrow (one day after today), four months long, with classes from 08:00 to 14:00', () => {
+    const tomorrowIso = addDaysIso(component.todayIso, 1);
+    expect(component.startDate()).toBe(tomorrowIso);
+    expect(component.endDate()).toBe(addMonthsIso(tomorrowIso, 4));
     expect(component.startTime()).toBe('08:00');
     expect(component.endTime()).toBe('14:00');
   });
@@ -693,6 +694,48 @@ describe('CourseCohortFormModalComponent', () => {
 
     component.onCancelOrBack();
     expect(component.currentStep()).toBe(0);
+  });
+
+  it('assigns the Gestor who creates the course from the first step', () => {
+    authMock.currentUser.set({
+      id: 'gestor-1',
+      email: 'gestor@utn.edu.ar',
+      firstName: 'Ana',
+      lastName: 'Gestora',
+      role: 'gestor',
+    });
+    fixture.detectChanges();
+
+    expect(component.assignedProfessors()).toEqual([
+      { id: 'gestor-1', name: 'Ana Gestora', email: 'gestor@utn.edu.ar', role: 'Gestor' },
+    ]);
+  });
+
+  it('keeps the Gestor as GESTOR when cloning a course', () => {
+    let clonePayload: { originCohortId: string; payload: CloneCourseCohortRequest } | undefined;
+    component.cloneSubmitted.subscribe(value => (clonePayload = value));
+    authMock.currentUser.set({
+      id: 'gestor-1',
+      email: 'gestor@utn.edu.ar',
+      firstName: 'Ana',
+      lastName: 'Gestora',
+      role: 'gestor',
+    });
+    fixture.detectChanges();
+    component.addProfessor(MOCK_PROFESSORS[0]);
+
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    component.cohortName.set('2026 - Programación IV Comisión B');
+    component.nextStep();
+    component.startDate.set('2027-04-01');
+    component.endDate.set('2027-07-31');
+    component.submit(new Event('submit') as SubmitEvent);
+
+    expect(clonePayload?.payload.professors).toEqual([
+      { professorId: 'gestor-1', role: 'GESTOR' },
+      { professorId: 'prof-1', role: 'PROFESSOR' },
+    ]);
   });
 
   it('handles clone mode with 2 visible options (ALL and CUSTOM) and submits clone payload with tags and visibility', () => {
