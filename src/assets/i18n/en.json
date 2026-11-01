@@ -24192,9 +24192,9 @@
       "dismissTitle": "Dismiss this alert?",
       "dismissMessage": "The grade does not change. The alert is dismissed.",
       "annulItemTitle": "Void this question?",
-      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. All its open alerts are confirmed. If the grade changes, it is recorded as a rectification with your reason.",
       "annulAttemptTitle": "Void this attempt?",
-      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. All open alerts of the attempt are confirmed. If the grade changes, it is recorded as a rectification with your reason.",
       "confirm": "Confirm",
       "cancel": "Cancel"
     },
@@ -24211,7 +24211,10 @@
       "notFound": "This alert is not available for resolution from this account.",
       "generic": "We could not confirm the alert resolution. Refresh alert status before trying again.",
       "operationFailed": "The request to resolve the alert could not be completed."
-    }
+    },
+    "actionOn": "{{ action }}: {{ subject }}",
+    "questionActionsLabel": "Resolve question {{ order }}",
+    "attemptActionsLabel": "Resolve the whole attempt"
   },
   "theoryBankUi": {
     "searchTooShort": "Type at least {{ n }} letters to search.",
@@ -29632,6 +29635,11 @@
   },
   "integrity": {
     "title": "Integrity review",
+    "quietQuestions": "Nothing recorded to review: {{ questions }}.",
+    "help": {
+      "title": "Integrity review",
+      "step1": "Review attempts with open alerts. The student name is shown only in this review."
+    },
     "backToList": "Back to the integrity review",
     "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
@@ -29640,7 +29648,7 @@
     "challengeFilterAll": "All challenges",
     "untitledChallenge": "Untitled challenge",
     "studentNameLabel": "Student:",
-    "studentUnavailable": "Student unavailable",
+    "studentUnavailable": "Name unavailable",
     "loading": "Loading integrity alerts…",
     "errorTitle": "We couldn't load the review",
     "errorDescription": "Try again in a few seconds.",
@@ -29684,7 +29692,9 @@
       "input": "Added {{ count }} characters without typing",
       "VISIBILITY_VISIBLE": "Returned to the tab",
       "WINDOW_BLUR": "The window lost focus",
-      "WINDOW_FOCUS": "The window regained focus"
+      "WINDOW_FOCUS": "The window regained focus",
+      "answerSnapshot": "A copy of the text was saved",
+      "unknown": "Recorded activity"
     },
     "player": {
       "label": "Answer playback",
@@ -29694,6 +29704,39 @@
       "pause": "Pause",
       "progress": "Answer playback progress",
       "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved."
+    },
+    "alertsTitle": "Alerts",
+    "evidence": "Evidence",
+    "evidenceOf": "Evidence for: {{ alerts }}",
+    "noEvidence": "No linked events in the recorded activity.",
+    "flagStatus": {
+      "OPEN": "Open",
+      "CONTACTED": "Student contacted",
+      "DISMISSED": "Dismissed",
+      "CONFIRMED": "Confirmed"
+    },
+    "contactHint": "The message is recorded on the first open alert of this question.",
+    "view": {
+      "label": "Integrity queue view",
+      "cards": "Cards",
+      "cardsTitle": "Show the attempts as cards",
+      "list": "List",
+      "listTitle": "Show the attempts in a table"
+    },
+    "table": {
+      "challenge": "Challenge",
+      "attempt": "Attempt",
+      "student": "Student",
+      "alerts": "Open alerts",
+      "questions": "Flagged questions",
+      "submittedAt": "Submitted",
+      "action": "Action"
+    },
+    "reviewed": "Reviewed",
+    "allReviewed": {
+      "title": "Attempt reviewed",
+
+      "back": "Back to the integrity review"
     },
     "flagsExplanation": "Open integrity alerts on this answer, such as text pasted from outside or leaving the exam. They do not change the grade: review them in Integrity review.",
     "refreshState": "Refresh alert status",

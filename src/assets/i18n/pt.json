@@ -24192,9 +24192,9 @@
       "dismissTitle": "Ignorar este alerta?",
       "dismissMessage": "A nota não muda. O alerta é descartado.",
       "annulItemTitle": "Cancelar a pergunta?",
-      "annulItemMessage": "A pontuação da questão passa a 0 e a nota é recalculada. Se a nota mudar, ela será registrada como uma retificação com o seu motivo.",
+      "annulItemMessage": "A pontuação da questão passa a 0 e a nota é recalculada. Todos os seus alertas abertos ficam confirmados. Se a nota mudar, ela será registrada como uma retificação com o seu motivo.",
       "annulAttemptTitle": "Cancelar a tentativa?",
-      "annulAttemptMessage": "Todas as perguntas da tentativa passam a 0 e a nota é recalculada. Se a nota mudar, fica registrada como retificação com o seu motivo.",
+      "annulAttemptMessage": "Todas as perguntas da tentativa passam a 0 e a nota é recalculada. Todos os alertas abertos da tentativa ficam confirmados. Se a nota mudar, fica registrada como retificação com o seu motivo.",
       "confirm": "Confirmar",
       "cancel": "Cancelar"
     },
@@ -24211,7 +24211,10 @@
       "notFound": "Este alerta não está disponível para resolução nesta conta.",
       "generic": "Não foi possível confirmar a resolução do alerta. Atualize o estado dos alertas antes de tentar novamente.",
       "operationFailed": "Não foi possível concluir o pedido para resolver o alerta."
-    }
+    },
+    "actionOn": "{{ action }}: {{ subject }}",
+    "questionActionsLabel": "Resolver a questão {{ order }}",
+    "attemptActionsLabel": "Resolver a tentativa inteira"
   },
   "theoryBankUi": {
     "searchTooShort": "Escreva pelo menos {{ n }} letras para pesquisar.",
@@ -29765,6 +29768,11 @@
   },
   "integrity": {
     "title": "Revisão de integridade",
+    "quietQuestions": "Nada registrado para revisar: {{ questions }}.",
+    "help": {
+      "title": "Revisão de integridade",
+      "step1": "Revise as tentativas com alertas abertos. O nome do aluno aparece só nesta revisão."
+    },
     "backToList": "Voltar à revisão de integridade",
     "subtitle": "Revise as tentativas com alertas abertos. O nome do aluno aparece só nesta revisão.",
     "detailTitle": "{{ attempt }} · verificação de integridade",
@@ -29773,7 +29781,7 @@
     "challengeFilterAll": "Todos os desafios",
     "untitledChallenge": "Desafio sem nome",
     "studentNameLabel": "Aluno:",
-    "studentUnavailable": "Aluno não disponível",
+    "studentUnavailable": "Nome não disponível",
     "loading": "Carregando alertas de integridade…",
     "errorTitle": "Não foi possível carregar a avaliação",
     "errorDescription": "Tente novamente em alguns segundos.",
@@ -29817,7 +29825,9 @@
       "input": "Escreveu {{ count }} caracteres sem digitar",
       "VISIBILITY_VISIBLE": "Retornou para a aba",
       "WINDOW_BLUR": "A janela perdeu o foco",
-      "WINDOW_FOCUS": "A janela voltou a ter foco"
+      "WINDOW_FOCUS": "A janela voltou a ter foco",
+      "answerSnapshot": "Uma cópia do texto foi salva",
+      "unknown": "Atividade registrada"
     },
     "player": {
       "label": "Reprodução da resposta",
@@ -29827,6 +29837,39 @@
       "pause": "Pausar",
       "progress": "Progresso da resposta",
       "purged": "As fotos do texto já não são conservadas: foram apagadas em {{ date }}, quando a integridade da tentativa foi resolvida."
+    },
+    "alertsTitle": "Alertas",
+    "evidence": "Evidência",
+    "evidenceOf": "Evidência de: {{ alerts }}",
+    "noEvidence": "Sem eventos associados na atividade registrada.",
+    "flagStatus": {
+      "OPEN": "Aberta",
+      "CONTACTED": "Aluno contatado",
+      "DISMISSED": "Descartada",
+      "CONFIRMED": "Confirmada"
+    },
+    "contactHint": "A mensagem fica registrada no primeiro alerta aberto desta questão.",
+    "view": {
+      "label": "Visualização da fila de integridade",
+      "cards": "Cartões",
+      "cardsTitle": "Ver as tentativas como cartões",
+      "list": "Lista",
+      "listTitle": "Ver as tentativas em uma tabela"
+    },
+    "table": {
+      "challenge": "Desafio",
+      "attempt": "Tentativa",
+      "student": "Aluno",
+      "alerts": "Alertas abertos",
+      "questions": "Questões sinalizadas",
+      "submittedAt": "Entregue",
+      "action": "Ação"
+    },
+    "reviewed": "Revisada",
+    "allReviewed": {
+      "title": "Tentativa revisada",
+
+      "back": "Voltar à revisão de integridade"
     },
     "flagsExplanation": "Alertas de integridade abertos nesta resposta, como texto colado de fora ou saídas da prova. Não mudam a nota: revise-os em Revisão de integridade.",
     "refreshState": "Atualizar o estado dos alertas",
