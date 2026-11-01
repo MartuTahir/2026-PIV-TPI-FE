@@ -30,8 +30,9 @@ function quiet(): { context: HttpContext } {
 /**
  * Read and mutation operations for organization and platform permission administration. Every
  * screen shows the failure of the account reads and of every change next to it (access denied,
- * conflicts, validation), so those skip the global toast; `packs` and `rolePack` do it only when
- * the caller asks, because one of their readers does not show their failure.
+ * conflicts, validation), so those skip the global toast; `packs` does it only when the caller
+ * asks, because the platform accounts page does not show its failure. `rolePack` takes the same
+ * option; its only reader, the account access page, asks for it.
  */
 @Injectable({ providedIn: 'root' })
 export class AccessAdminService {

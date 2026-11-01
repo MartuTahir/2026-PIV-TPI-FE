@@ -147,9 +147,11 @@ export class AccountAccessPageComponent {
     const role = this.access.value()?.account?.role;
     return role && this.roleBelongsToScope(role) ? role : undefined;
   });
+  /** A failed base pack stops the editor with an error and a retry (loadFailed): no global toast. */
   protected readonly rolePack = this.service.rolePack(
     () => this.scope,
     () => this.baseRole(),
+    { quiet: true },
   );
   /**
    * The editor needs the effective permissions and the base pack as much as the account itself: a

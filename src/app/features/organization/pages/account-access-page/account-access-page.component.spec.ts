@@ -210,11 +210,13 @@ describe('AccountAccessPageComponent', () => {
     expect(root().textContent).not.toContain('Leer usuarios de organización');
   });
 
-  it('reads the packs quietly, since a failure shows the partial access notice', () => {
+  it('reads the packs and the base pack quietly, since the page shows their failure', () => {
     const service = TestBed.inject(AccessAdminService);
     expect(service.packs).toHaveBeenCalledWith(expect.any(Function), { quiet: true });
-    // The role baseline only completes the sources: its failure is not shown, so it keeps the toast.
-    expect(service.rolePack).toHaveBeenCalledWith(expect.any(Function), expect.any(Function));
+    // A failed base pack stops the editor with an error and a retry (see the test below).
+    expect(service.rolePack).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), {
+      quiet: true,
+    });
   });
 
   it('waits for the effective permissions before showing the editor', () => {
