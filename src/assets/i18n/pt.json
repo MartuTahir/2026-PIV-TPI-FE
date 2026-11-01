@@ -23911,6 +23911,19 @@
   },
   "theoryBank": {
     "errors": {
+      "library": {
+        "criterion": {
+          "version_required": "Falta a versão do critério da biblioteca",
+          "not_found": "Este critério não está mais na biblioteca do curso",
+          "version_not_found": "Essa versão do critério não existe mais na biblioteca",
+          "version_stale": "Outro docente mudou este critério na biblioteca (está na versão {{ currentVersion }})"
+        },
+        "rubric": {
+          "name_required": "Dê um nome à rubrica",
+          "name_too_long": "O nome aceita até 100 caracteres",
+          "description_too_long": "A descrição aceita até 1000 caracteres"
+        }
+      },
       "item": {
         "statement": {
           "required": "O enunciado não pode estar vazio"
@@ -24044,7 +24057,8 @@
             "criteria_weights_sum": "Os pesos precisam somar 100",
             "criteria_text_too_long": "Os critérios e a instrução geral passam de 4000 caracteres",
             "saved_rubric_ref_invalid": "A rubrica salva não é válida",
-            "rubric_ref_requires_grading_instructions": "A rubrica predefinida precisa de uma instrução para a IA"
+            "rubric_ref_requires_grading_instructions": "A rubrica predefinida precisa de uma instrução para a IA",
+            "saved_criterion_ref_invalid": "O critério da biblioteca não é válido"
           },
           "short_answer": {
             "answers_min_size": "Informe pelo menos uma resposta válida.",

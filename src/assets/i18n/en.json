@@ -23875,6 +23875,19 @@
   },
   "theoryBank": {
     "errors": {
+      "library": {
+        "criterion": {
+          "version_required": "The version of the library criterion is missing",
+          "not_found": "This criterion is no longer in the course library",
+          "version_not_found": "That version of the criterion no longer exists in the library",
+          "version_stale": "Another professor changed this criterion in the library (it is at version {{ currentVersion }})"
+        },
+        "rubric": {
+          "name_required": "Give the rubric a name",
+          "name_too_long": "The name takes up to 100 characters",
+          "description_too_long": "The description takes up to 1000 characters"
+        }
+      },
       "item": {
         "statement": {
           "required": "The statement cannot be empty"
@@ -24008,7 +24021,8 @@
             "criteria_weights_sum": "The weights must add up to 100",
             "criteria_text_too_long": "The criteria and the general instruction go over 4000 characters",
             "saved_rubric_ref_invalid": "The saved rubric is not valid",
-            "rubric_ref_requires_grading_instructions": "The predefined rubric needs an instruction for the AI"
+            "rubric_ref_requires_grading_instructions": "The predefined rubric needs an instruction for the AI",
+            "saved_criterion_ref_invalid": "The library criterion is not valid"
           },
           "short_answer": {
             "answers_min_size": "Enter at least one accepted answer.",

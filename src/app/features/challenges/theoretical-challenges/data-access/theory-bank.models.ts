@@ -242,8 +242,10 @@ export interface OpenAnswerGradingCriterion {
   name: string;
   /** 1 to 1000 code points. */
   description: string;
-  /** More than 0 and up to 100; all the weights of a question add up to 100. */
+  /** More than 0 and up to 100, up to 2 decimals; all the weights of a question add up to 100. */
   weight: number;
+  /** The saved criterion of the course library it was copied from (T-R4); provenance only. */
+  savedCriterionRef?: RubricRef;
 }
 
 /**
@@ -261,7 +263,7 @@ export interface OpenAnswerCriterion {
   rubricRef?: RubricRef;
   /** The weighted criteria (D24); left out when there are none, never `[]`. */
   criteria?: OpenAnswerGradingCriterion[];
-  /** A rubric of the saved library (T-R4): the front does not send it yet. */
+  /** The saved rubric of the course library the criteria were copied from (T-R4); provenance only. */
   savedRubricRef?: RubricRef;
 }
 
@@ -794,6 +796,14 @@ export const ERROR_CODES: readonly string[] = [
   'item.criterion.open_answer.criteria_text_too_long',
   'item.criterion.open_answer.saved_rubric_ref_invalid',
   'item.criterion.open_answer.rubric_ref_requires_grading_instructions',
+  'item.criterion.open_answer.saved_criterion_ref_invalid',
+  'library.criterion.version_required',
+  'library.criterion.not_found',
+  'library.criterion.version_not_found',
+  'library.criterion.version_stale',
+  'library.rubric.name_required',
+  'library.rubric.name_too_long',
+  'library.rubric.description_too_long',
   'item.payload.short_answer.must_be_object',
   'item.criterion.short_answer.answers_min_size',
   'item.criterion.short_answer.answers_must_be_text',
