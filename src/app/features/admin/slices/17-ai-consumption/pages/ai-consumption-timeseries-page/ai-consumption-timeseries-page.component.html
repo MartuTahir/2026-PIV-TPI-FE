@@ -1,15 +1,19 @@
 <section class="timeseries-page" aria-labelledby="h-timeseries">
   <header class="page-head">
-    <generic-title id="h-timeseries" [level]="1">
-      {{ 'admin.aiConsumption.timeseries.title' | t }}
-    </generic-title>
-    <p class="page-subtitle">{{ 'admin.aiConsumption.timeseries.subtitle' | t }}</p>
-    <p class="scope-item">
-      {{ 'admin.aiConsumption.timeseries.domainScope' | t: { domain: domainLabel() } }}
-    </p>
+    <div class="title-row">
+      <generic-title id="h-timeseries" [level]="1">
+        {{ 'admin.aiConsumption.timeseries.title' | t }}
+      </generic-title>
+      <app-help-hint
+        [title]="'admin.aiConsumption.timeseries.title' | t"
+        [steps]="[
+          'admin.aiConsumption.timeseries.subtitle' | t,
+          'admin.aiConsumption.timeseries.filters.rangeHint' | t,
+          'admin.aiConsumption.estimated.body' | t,
+        ]"
+      />
+    </div>
   </header>
-
-  <app-estimated-amounts-note />
 
   <app-timeseries-filters
     [granularityOptions]="granularityOptions()"

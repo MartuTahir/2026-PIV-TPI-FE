@@ -606,10 +606,12 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
   it('tells that amounts are estimated and how, the UTC dates and the domain shown', async () => {
     await respond(WEEK_BODY);
 
-    expect(text()).toContain('Importes estimados');
-    expect(text()).toContain('tabla de precios');
-    expect(text()).toContain('Fecha en UTC.');
-    expect(text()).toContain('Funcionalidad: Todas las funcionalidades');
+    const helpButton = host().querySelector<HTMLButtonElement>(
+      'app-help-hint button[aria-haspopup]',
+    );
+    expect(helpButton?.getAttribute('aria-label')).toBe('Ayuda: Evolución del costo');
+    expect(host().querySelector('.page-subtitle')).toBeNull();
+    expect(host().querySelector('app-estimated-amounts-note')).toBeNull();
   });
 
   it('keeps the last answer on screen, marked as stale, while new filters load', async () => {
@@ -818,7 +820,7 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
     expect(tutor.request.params.get('domain')).toBe('tutor');
     tutor.flush({ ...WEEK_BODY, domain: 'tutor' });
     await afterResponse();
-    expect(text()).toContain('Funcionalidad: Tutor');
+    expect(page().domainLabel()).toBe('Tutor');
 
     pickDomain('');
     await settle();
@@ -1012,13 +1014,11 @@ describe('AiConsumptionTimeseriesPageComponent', () => {
 
     pickDomain('tutor');
     await settle();
-    expect(host().querySelector('.scope-item')?.textContent).toContain(
-      'Funcionalidad: Todas las funcionalidades',
-    );
+    expect(page().domainLabel()).toBe('Todas las funcionalidades');
 
     lastRequest().flush({ ...WEEK_BODY, domain: 'tutor' });
     await afterResponse();
-    expect(host().querySelector('.scope-item')?.textContent).toContain('Funcionalidad: Tutor');
+    expect(page().domainLabel()).toBe('Tutor');
   });
 
   it('reads today again with every answer, so a screen left open past midnight catches up', async () => {

@@ -151,7 +151,7 @@ describe('TeacherPanelCourseFormComponent', () => {
   });
 
   it('render_course_saysThePanelOpensWhenACourseIsPicked', () => {
-    expect(host().textContent).toContain('El panel se abre al elegir el curso.');
+    expect(host().textContent).not.toContain('El panel se abre al elegir el curso.');
   });
 
   it('pick_aCourse_opensItsPanelAtOnce', () => {

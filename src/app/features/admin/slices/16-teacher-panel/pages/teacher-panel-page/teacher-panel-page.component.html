@@ -6,7 +6,6 @@
         <generic-title [level]="1">{{ 'admin.teacherPanel.page.title' | t }}</generic-title>
         <app-help-hint [topic]="help.teacherPanel" />
       </div>
-      <p class="context">{{ 'admin.teacherPanel.page.context' | t }}</p>
     </div>
     <!-- Without freshness (or without sources to measure it from) there is nothing true to show. -->
     @if (panel() && hasFreshness()) {
@@ -38,7 +37,6 @@
     } @else if (isPlatform()) {
       <div class="course-heading">
         <generic-title [level]="2">{{ 'admin.teacherPanel.page.platformTitle' | t }}</generic-title>
-        <p class="course-detail">{{ 'admin.teacherPanel.page.platformDetail' | t }}</p>
       </div>
     }
   </div>
@@ -113,7 +111,6 @@
       />
     } @else {
       <div class="toolbar">
-        <p class="order-note">{{ 'admin.teacherPanel.page.orderNote' | t }}</p>
         <div class="filters">
           <generic-input
             class="search"

@@ -411,10 +411,15 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
       </app-consumption-state>
 
       <section class="keys-section" aria-labelledby="keys-section-title">
-        <h2 id="keys-section-title" class="section-title">
-          {{ 'admin.aiConsumption.keys.title' | t }}
-        </h2>
-        <p class="section-lede">{{ 'admin.aiConsumption.keys.lede' | t }}</p>
+        <div class="title-row">
+          <h2 id="keys-section-title" class="section-title">
+            {{ 'admin.aiConsumption.keys.title' | t }}
+          </h2>
+          <app-help-hint
+            [title]="'admin.aiConsumption.keys.title' | t"
+            [steps]="['admin.aiConsumption.keys.lede' | t]"
+          />
+        </div>
         <app-consumption-state
           [loading]="credentials.isLoading()"
           [problem]="credentialsProblem()"
