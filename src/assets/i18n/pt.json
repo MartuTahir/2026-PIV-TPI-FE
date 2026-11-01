@@ -12946,7 +12946,8 @@
           "openai-compatible": "Groq, OpenAI, OpenRouter, DeepSeek, Mistral, Ollama… Pede-se a URL base e a chave.",
           "anthropic": "Modelos Claude. URL fixa: api.anthropic.com",
           "gemini": "Google AI Studio. URL fixa: generativelanguage.googleapis.com",
-          "onnx-local": "Roda dentro do llm-service, sem chave. Já vem instalado."
+          "onnx-local": "Roda dentro do llm-service, sem chave. Já vem instalado.",
+          "onnx-toxicity": "Classificador de toxicidade próprio, no Azure. Para a moderação do chat."
         },
         "presets": {
           "groq": "Inferência rápida. Compatível com OpenAI.",
