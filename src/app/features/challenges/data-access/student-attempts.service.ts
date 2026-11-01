@@ -17,6 +17,7 @@ import { PublicProfile } from '../../../core/models/auth.model';
 import { EnrollmentResponse } from '../../courses/data-access/enrollment.models';
 import { COHORT_ROSTER_ENDPOINT, RosterStudent } from '../../courses/data-access/roster.models';
 import { CoursesService } from '../../courses/data-access/courses.service';
+import { courseAttemptsEndpoint } from './submission-tracking.models';
 import { ProfileService } from '../../profile/data-access/profile.service';
 import { paginateAll } from './paginate-all';
 import {
@@ -274,7 +275,7 @@ export class StudentAttemptsService {
           params.set('search', search);
         }
 
-        const endpoint = `/engine-challenge/courses/${encodeURIComponent(cId)}/challenges/${encodeURIComponent(chId)}/attempts`;
+        const endpoint = courseAttemptsEndpoint(cId, chId);
         return { url: `${endpoint}?${params.toString()}`, context };
       },
       { parse: parseAttemptsPage },

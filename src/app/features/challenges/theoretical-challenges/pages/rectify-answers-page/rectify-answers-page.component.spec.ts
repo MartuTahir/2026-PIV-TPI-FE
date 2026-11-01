@@ -452,6 +452,14 @@ describe('RectifyAnswersPageComponent', () => {
     );
   });
 
+  it('deja los cuatro filtros en su lugar, deshabilitados, mientras carga', () => {
+    contentLoading.set(true);
+    const host = render().nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.filters generic-select')).toHaveLength(4);
+    expect(host.querySelector('.loading generic-spinner')).not.toBeNull();
+    contentLoading.set(false);
+  });
+
   it('muestra carga y error del contenido con un reintento propio', () => {
     contentLoading.set(true);
     const fixture = render();
@@ -463,7 +471,7 @@ describe('RectifyAnswersPageComponent', () => {
       'No se pudo cargar el cuestionario',
     );
     (fixture.nativeElement as HTMLElement)
-      .querySelector('app-error-state generic-button')
+      .querySelector('generic-callout generic-button')
       ?.dispatchEvent(new Event('click'));
     expect(contentReload).toHaveBeenCalledTimes(2);
   });
@@ -655,8 +663,8 @@ describe('RectifyAnswersPageComponent', () => {
     expect(host.textContent).toContain('Sin respuestas para rectificar');
     error.set(new Error('Error de red'));
     fixture.detectChanges();
-    expect(host.querySelector('app-error-state')).not.toBeNull();
-    host.querySelector('app-error-state generic-button')?.dispatchEvent(new Event('click'));
+    expect(host.querySelector('generic-callout')).not.toBeNull();
+    host.querySelector('generic-callout generic-button')?.dispatchEvent(new Event('click'));
     expect(reload).toHaveBeenCalledOnce();
   });
 

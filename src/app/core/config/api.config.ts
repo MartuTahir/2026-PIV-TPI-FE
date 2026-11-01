@@ -115,6 +115,8 @@ export const API = {
   otherProfileDetails: (id: string) =>
     `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/details`,
   miniProfile: (id: string) => `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
+  // POST up to 200 ids at once; only active accounts are found, the rest answer `found: false`.
+  miniProfilesByIds: `${API_BASE}/api/users/profile/mini/by-ids`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
   myOrganizationEmailDomainsImpact: `${API_BASE}/api/users/me/organization/allowed-email-domains/impact`,

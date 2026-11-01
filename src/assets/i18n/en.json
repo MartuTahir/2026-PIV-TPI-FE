@@ -390,6 +390,7 @@
       "COURSE_ENROLLMENT_PERIOD_INVALID": "Check the enrollment period: it must close after it opens and before the course ends.",
       "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "The capacity cannot be lower than the {{ enrolled }} students already enrolled or awaiting approval.",
       "COURSE_BASE_NAME_TAKEN": "An active subject with that name already exists in the institution. Choose another name.",
+      "COURSE_BASE_NOT_FOUND": "The chosen subject is no longer available: it may have been deactivated. Choose another one.",
       "COURSE_BASE_SHORT_NAME_TAKEN": "An active subject with that short name already exists in the institution. Choose another short name.",
       "COURSE_COHORT_NAME_TAKEN": "A course with that name already exists. Choose another name.",
       "DUPLICATE_LETTER": "Another status already uses that letter. Pick another.",
@@ -9423,6 +9424,28 @@
       "functionNotApplicable": "The execution function only applies to a standalone JavaScript challenge."
     }
   },
+  "webStackSelector": {
+    "legend": "Backend stack",
+    "hint": "Choose the stack the challenge backend runs on. Greyed-out options are not available now.",
+    "framework": "Framework: {{ framework }}",
+    "persistence": "Persistence: {{ persistence }}",
+    "noPersistence": "No persistence",
+    "noStack": "No specific stack",
+    "noStackDescription": "The platform uses its default stack for the backend.",
+    "notOffered": "Not offered for this challenge type",
+    "unavailable": "Not available now",
+    "loading": "Loading the backend stacks…",
+    "failed": "The backend stacks could not be loaded",
+    "failedHint": "Nothing was changed. Try again before creating the challenge.",
+    "retry": "Try again",
+    "empty": "The platform offers no backend stack",
+    "emptyHint": "The challenge uses the default stack of the platform.",
+    "reasons": {
+      "STACK_NOT_ENABLED": "The platform has not enabled this stack yet.",
+      "TEMPLATE_PIN_MISSING": "The stack is missing its verified template.",
+      "GRADING_PROFILE_MISMATCH": "The grading profile of the stack does not match the one of the challenge."
+    }
+  },
   "teachingDestination": {
     "title": "Template destination",
     "loading": "Loading courses and cohorts…",
@@ -15333,17 +15356,18 @@
         "xp": "XP"
       },
       "withChallenge": {
+        "gradeCorrection": "Grade correction - {{ challenge }}",
         "CHALLENGE_CREDIT": "Challenge completed - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Life lost - {{ challenge }}",
         "CHALLENGE_RECOVERY_CREDIT": "Life recovered - {{ challenge }}",
         "xp": {
           "APPROVED": "Challenge passed - {{ challenge }}",
           "DISAPPROVED": "Challenge failed - {{ challenge }}",
-          "RECTIFICATION": "Grade correction - {{ challenge }}",
           "POST_PASS_REPEAT": "Repeat, no XP - {{ challenge }}"
         }
       },
       "kinds": {
+        "gradeCorrection": "Grade correction",
         "otherCoins": "Other coins movement",
         "otherLives": "Other lives movement",
         "coins": {
@@ -15364,7 +15388,6 @@
         "xp": {
           "APPROVED": "Challenge passed",
           "DISAPPROVED": "Challenge failed",
-          "RECTIFICATION": "Grade correction",
           "POST_PASS_REPEAT": "Repeat, no XP"
         },
         "otherXp": "Other XP movement"
@@ -16778,6 +16801,12 @@
       "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
     },
     "settingsForm": {
+      "subject": "Subject",
+      "subjectHint": "You can move the course to another active subject. Its students, professors and content stay.",
+      "subjectChangeHint": "When you save, the course moves to “{{ name }}” with its students, professors and content.",
+      "subjectUnavailable": "We could not load the subjects. For now the course stays in its current subject.",
+      "subjectLoading": "Loading the subjects…",
+      "subjectRetry": "Try again",
       "identification": "Identification",
       "displayName": "Course name",
       "displayNameHint": "If you leave it empty, the subject name is shown{{ suffix }}.",
@@ -21351,17 +21380,10 @@
     },
     "focus": {
       "back": "Back",
-      "answerColumn": "Student's answer",
       "criteriaColumn": "How to grade it",
       "rubric": "Your rubric",
       "position": "Answer {{ position }} of {{ total }}",
-      "navLabel": "Move between the answers",
-      "previous": "Previous",
-      "next": "Next",
-      "number": "Answer {{ position }}",
-      "stateGraded": "graded",
-      "statePending": "to grade",
-      "stateCurrent": "the one you are viewing",
+      "student": "Student: {{ name }}",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
       "nextChallenge": "Continue with {{ title }}"
@@ -27817,7 +27839,8 @@
     }
   },
   "courseSwitcher": {
-    "label": "Course"
+    "label": "Course",
+    "otherCourses": "Other courses"
   },
   "userMiniProfile": {
     "open": "Show mini profile of {{ name }}",
@@ -33036,6 +33059,7 @@
   "teacherAttempt": {
     "title": "Attempt delivery",
     "back": "Back to grades",
+    "backToTracking": "Back to submission tracking",
     "loading": "Loading the delivery...",
     "loadErrorTitle": "We could not open the delivery",
     "loadError": "The theoretical challenges service did not respond. Try again in a while.",
@@ -33043,6 +33067,12 @@
     "summary": "Delivery summary",
     "student": "Student",
     "studentUnknown": "Student without a name available",
+    "attemptsNav": "Attempts of the student",
+    "readOnlyTitle": "Read only",
+    "readOnly": "You have read-only access in this course: you can see the delivery and its history, but not correct it.",
+    "permissionsErrorTitle": "We could not check your permissions",
+    "permissionsError": "We could not load the course, so we do not know whether you can correct this delivery. Try again to find out.",
+    "attemptN": "Attempt {{ number }}",
     "status": {
       "OPEN": "In progress",
       "DEADLINE_PASSED": "Expired without delivery",
@@ -33061,7 +33091,7 @@
     "answerHidden": "This delivery does not show the answer key.",
     "question": "Question {{ number }}",
     "studentAnswer": "Student answer",
-    "answerKey": "Key",
+    "answerKey": "Correct answer",
     "points": "{{ obtained }} of {{ possible }}",
     "pointsPending": "No points out of {{ possible }}",
     "noCorrection": "This question has no correction that can be changed from here.",
@@ -33093,6 +33123,7 @@
       "change": "{{ previous }} → {{ next }}",
       "noReason": "no reason given",
       "actor": "Teacher",
+      "author": "Changed by",
       "origin": {
         "MANUAL_UPDATE": "Question points",
         "TOTAL_ADJUSTMENT": "Total grade adjusted",

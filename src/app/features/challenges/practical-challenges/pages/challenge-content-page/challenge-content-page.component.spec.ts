@@ -47,6 +47,7 @@ import {
 import { TechnologySelectionStore } from '../../data-access/technology-selection.store';
 import { TechnologySelectorComponent } from '../../ui/technology-selector/technology-selector.component';
 import { TechnologyCompositionSummaryComponent } from '../../ui/technology-composition-summary/technology-composition-summary.component';
+import { WebStackSelectorComponent } from '../../ui/web-stack-selector/web-stack-selector.component';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
@@ -373,6 +374,28 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.debugElement.queryAll(By.directive(GenericSelect))).toHaveLength(1);
   });
 
+  it('offers the backend stacks the platform publishes, and none when it offers none', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    expect(fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent))).toHaveLength(0);
+
+    selection().stackOptions.set([
+      {
+        id: 'java-spring-boot-h2',
+        technologyId: 'java',
+        technology: 'Java',
+        framework: 'spring-boot',
+        persistence: 'h2',
+        available: true,
+        reasonCode: null,
+      },
+    ]);
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent))).toHaveLength(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Framework: spring-boot');
+  });
+
   it('asks for a single language when the type shows one file, and says what it dropped', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
@@ -412,6 +435,32 @@ describe('ChallengeContentPageComponent', () => {
         compositionVersion: 3,
         executionFunction: null,
         persistenceKind: 'H2',
+      },
+    );
+  });
+
+  it('sends the web stack the professor chose, and shows the selector only while creating', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    composition(['java']);
+    selection().chosenStackId.set('java-spring-boot-h2');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+      'JAVA',
+      'NONE',
+      {
+        technologies: ['java'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: null,
+        stackId: 'java-spring-boot-h2',
       },
     );
   });

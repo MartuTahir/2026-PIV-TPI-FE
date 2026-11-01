@@ -390,6 +390,7 @@
       "COURSE_ENROLLMENT_PERIOD_INVALID": "Verifique o período de inscrição: ele deve encerrar após a abertura e antes do término do curso.",
       "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "O limite de vagas não pode ser menor que os {{ enrolled }} alunos que já estão matriculados ou aguardando aprovação.",
       "COURSE_BASE_NAME_TAKEN": "Já existe uma disciplina ativa com esse nome na instituição. Escolha outro nome.",
+      "COURSE_BASE_NOT_FOUND": "A disciplina escolhida não está mais disponível: pode ter sido desativada. Escolha outra.",
       "COURSE_BASE_SHORT_NAME_TAKEN": "Já existe uma disciplina ativa com essa sigla na instituição. Escolha outra sigla.",
       "COURSE_COHORT_NAME_TAKEN": "Já existe um curso com esse nome. Escolha outro nome.",
       "DUPLICATE_LETTER": "Essa letra já é usada por outro estado. Escolha outra.",
@@ -9459,6 +9460,28 @@
     "h2Description": "O app Java do aluno usa um banco H2 em memória, carregado com o seu schema.sql e data.sql.",
     "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro."
   },
+  "webStackSelector": {
+    "legend": "Stack do backend",
+    "hint": "Escolha o stack em que o backend do desafio é executado. As opções desativadas não estão disponíveis agora.",
+    "framework": "Framework: {{ framework }}",
+    "persistence": "Persistência: {{ persistence }}",
+    "noPersistence": "Sem persistência",
+    "noStack": "Sem stack específico",
+    "noStackDescription": "A plataforma usa o stack padrão dela para o backend.",
+    "notOffered": "Não é oferecido para este tipo de desafio",
+    "unavailable": "Não disponível agora",
+    "loading": "Carregando os stacks do backend…",
+    "failed": "Não foi possível carregar os stacks do backend",
+    "failedHint": "Nada foi alterado. Tente novamente antes de criar o desafio.",
+    "retry": "Tentar novamente",
+    "empty": "A plataforma não oferece stacks do backend",
+    "emptyHint": "O desafio usa o stack padrão da plataforma.",
+    "reasons": {
+      "STACK_NOT_ENABLED": "A plataforma ainda não habilitou este stack.",
+      "TEMPLATE_PIN_MISSING": "Falta ao stack o template verificado.",
+      "GRADING_PROFILE_MISMATCH": "O perfil de correção do stack não corresponde ao do desafio."
+    }
+  },
   "teachingDestination": {
     "title": "Destino do template",
     "loading": "Carregando cursos e comissões…",
@@ -15368,17 +15391,18 @@
         "xp": "XP"
       },
       "withChallenge": {
+        "gradeCorrection": "Correção de nota - {{ challenge }}",
         "CHALLENGE_CREDIT": "Desafio resolvido - {{ challenge }}",
         "CHALLENGE_DEDUCT": "Vida perdida - {{ challenge }}",
         "CHALLENGE_RECOVERY_CREDIT": "Vida recuperada - {{ challenge }}",
         "xp": {
           "APPROVED": "Desafio aprovado - {{ challenge }}",
           "DISAPPROVED": "Desafio reprovado - {{ challenge }}",
-          "RECTIFICATION": "Correção de nota - {{ challenge }}",
           "POST_PASS_REPEAT": "Repetição, sem XP - {{ challenge }}"
         }
       },
       "kinds": {
+        "gradeCorrection": "Correção de nota",
         "otherCoins": "Outro movimento de moeda",
         "otherLives": "Outro movimento de vidas",
         "coins": {
@@ -15399,7 +15423,6 @@
         "xp": {
           "APPROVED": "Desafio aprovado",
           "DISAPPROVED": "Desafio reprovado",
-          "RECTIFICATION": "Correção de nota",
           "POST_PASS_REPEAT": "Repetição, sem XP"
         },
         "otherXp": "Outro movimento de XP"
@@ -16813,6 +16836,12 @@
       "aiRequestOnSave": "Sem uma calibração aprovada, ao salvar registra-se o pedido de IA e ela se liga quando a calibração ficar ativa."
     },
     "settingsForm": {
+      "subject": "Disciplina",
+      "subjectHint": "Você pode passar o curso para outra disciplina ativa. Os alunos, professores e conteúdo são mantidos.",
+      "subjectChangeHint": "Ao salvar, o curso passa para “{{ name }}” com seus alunos, professores e conteúdo.",
+      "subjectUnavailable": "Não foi possível carregar as disciplinas. Por enquanto o curso continua na disciplina atual.",
+      "subjectLoading": "Carregando as disciplinas…",
+      "subjectRetry": "Tentar novamente",
       "identification": "Identificação",
       "displayName": "Nome do curso",
       "displayNameHint": "Se deixar vazio, mostra-se o nome da disciplina{{ suffix }}.",
@@ -21386,17 +21415,10 @@
     },
     "focus": {
       "back": "Voltar",
-      "answerColumn": "Resposta do aluno",
       "criteriaColumn": "Como corrigi-la",
       "rubric": "Sua rubrica",
       "position": "Resposta {{ position }} de {{ total }}",
-      "navLabel": "Mover-se entre as respostas",
-      "previous": "Anterior",
-      "next": "Próxima",
-      "number": "Resposta {{ position }}",
-      "stateGraded": "corrigida",
-      "statePending": "para corrigir",
-      "stateCurrent": "a que você está vendo",
+      "student": "Aluno: {{ name }}",
       "gradedBadge": "Corrigida",
       "doneTitle": "Pronto! Você corrigiu todas as respostas deste desafio",
       "nextChallenge": "Continuar com {{ title }}"
@@ -27986,7 +28008,8 @@
     }
   },
   "courseSwitcher": {
-    "label": "Curso"
+    "label": "Curso",
+    "otherCourses": "Outros cursos"
   },
   "userMiniProfile": {
     "open": "Ver mini perfil de {{ name }}",
@@ -33072,6 +33095,7 @@
   "teacherAttempt": {
     "title": "Entrega da tentativa",
     "back": "Voltar às notas",
+    "backToTracking": "Voltar ao acompanhamento das entregas",
     "loading": "Carregando a entrega...",
     "loadErrorTitle": "Não foi possível abrir a entrega",
     "loadError": "O serviço de desafios teóricos não respondeu. Tente de novo em instantes.",
@@ -33079,6 +33103,12 @@
     "summary": "Resumo da entrega",
     "student": "Aluno",
     "studentUnknown": "Aluno sem nome disponível",
+    "attemptsNav": "Tentativas do aluno",
+    "readOnlyTitle": "Somente leitura",
+    "readOnly": "Você tem acesso somente leitura neste curso: pode ver a entrega e o histórico, mas não corrigi-la.",
+    "permissionsErrorTitle": "Não conseguimos verificar suas permissões",
+    "permissionsError": "Não conseguimos carregar o curso, então não sabemos se você pode corrigir esta entrega. Tente novamente para descobrir.",
+    "attemptN": "Tentativa {{ number }}",
     "status": {
       "OPEN": "Em andamento",
       "DEADLINE_PASSED": "Vencido sem entrega",
@@ -33097,7 +33127,7 @@
     "answerHidden": "Esta entrega não mostra a chave das respostas.",
     "question": "Pergunta {{ number }}",
     "studentAnswer": "Resposta do aluno",
-    "answerKey": "Chave",
+    "answerKey": "Resposta correta",
     "points": "{{ obtained }} de {{ possible }}",
     "pointsPending": "Sem pontuação de {{ possible }}",
     "noCorrection": "Esta pergunta não tem uma correção que possa ser alterada daqui.",
@@ -33129,6 +33159,7 @@
       "change": "{{ previous }} → {{ next }}",
       "noReason": "sem motivo indicado",
       "actor": "Professor",
+      "author": "Autor da alteração",
       "origin": {
         "MANUAL_UPDATE": "Pontuação de uma pergunta",
         "TOTAL_ADJUSTMENT": "Nota total ajustada",
