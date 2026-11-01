@@ -1852,8 +1852,7 @@ export class CohortGeneralPageComponent {
    */
   private reloadSections(onSynced?: () => void): void {
     this.sectionsResource.reload();
-    if (onSynced) this.roadmapStore.syncSections({ quiet: true }, onSynced);
-    else this.roadmapStore.syncSections({ quiet: true });
+    this.roadmapStore.syncSections({ quiet: true, onOk: onSynced });
   }
 
   /** The order endpoint replaces the complete cohort order, including nested sections. */

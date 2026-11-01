@@ -1,4 +1,27 @@
 {
+  "roadmap": {
+    "help": {
+      "nodeName": {
+        "title": "Nombre del nodo",
+        "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del curso.",
+        "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
+        "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo."
+      }
+    },
+    "sectionNodes": {
+      "requirements": {
+        "label": "Requiere",
+        "node": "Nodo: {{ name }}",
+        "section": "Sección: {{ name }}"
+      },
+      "connections": {
+        "title": "Conexiones",
+        "requirements": "Requisitos",
+        "dependents": "Dependientes",
+        "none": "Ninguno"
+      }
+    }
+  },
   "termsAcceptance": {
     "loading": "Cargando los términos vigentes…",
     "loadError": "No pudimos cargar los términos vigentes. Probá de nuevo en unos segundos.",
@@ -150,6 +173,7 @@
       "ROADMAP_NODE_PREREQUISITE_OUT_OF_SCOPE": "Un prerrequisito no pertenece al recorrido permitido. Abrí Reglas y elegí los elementos anteriores disponibles.",
       "ROADMAP_RULE_EMPTY_GROUP": "Hay un grupo de reglas vacío. Agregá una condición o quitá el grupo antes de guardar.",
       "ROADMAP_RULE_DUPLICATE_OPERAND": "Hay una condición repetida. Quitá la repetición y guardá las reglas de nuevo.",
+      "ROADMAP_RULE_MIN_XP_INVALID": "El XP mínimo debe ser un número entero. Corregilo y guardá de nuevo.",
       "ROADMAP_RULE_MIN_XP_NEGATIVE": "El mínimo de XP no puede ser negativo. Corregilo y guardá de nuevo.",
       "ROADMAP_NODE_RETRIES_OUT_OF_RANGE": "Los reintentos superan el límite permitido. Revisá el valor en Editar y guardá de nuevo.",
       "ROADMAP_COURSE_ARCHIVED": "El curso está archivado: sus roadmaps son de solo lectura.",
@@ -17115,7 +17139,8 @@
       "subtitles": {
         "edit": "Modificá el título, la descripción o la visibilidad.",
         "subsection": "Se crea dentro de la sección seleccionada y se agrega al final.",
-        "section": "Se crea oculta y se agrega al final del curso."
+        "section": "Se crea oculta y se agrega al final del curso.",
+        "sectionVisible": "Se crea visible, así aparece en el mapa, y se agrega al final del curso."
       },
       "errorEdit": {
         "section": "No se pudo guardar la sección",
@@ -22040,9 +22065,10 @@
       "sectionForm": "2. Unidad",
       "prerequisites": "5. Prerrequisitos"
     },
-    "kindQuestion": "¿Qué querés crear?",
+    "kindQuestion": "¿Qué nodo querés crear?",
     "kindLabel": "Crear",
     "kind": {
+      "subsection": "Subsección",
       "node": "Un nodo",
       "section": "Una unidad"
     },
@@ -22160,26 +22186,6 @@
     "positionEndEmpty": "Último de la unidad"
   },
   "courseMap": {
-    "zoneRules": "Reglas",
-    "zoneRulesOf": "Reglas de la zona {{ name }}",
-    "newZone": "+ Subsección",
-    "newZoneOf": "Nueva zona de {{ name }}",
-    "zoneName": "Nombre de la zona",
-    "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
-    "createZone": "Crear zona",
-    "cancelZone": "Cancelar",
-    "courseOverviewSub": "Estructura del curso y grafo curricular",
-    "contextRoadmap": "Roadmap",
-    "contextCommission": "Comisión",
-    "allCommissions": "Todas las comisiones",
-    "viewMaterial": "Ver material",
-    "prerequisites": "Prerrequisitos",
-    "ruleSummaryTitle": "Regla de desbloqueo",
-    "dropInsideUnit": "Soltá para ubicar el nodo en esta posición",
-    "dragHint": "Arrastrá nodos y unidades para acomodar el mapa. Un nodo sobre un hermano los intercambia, sobre otra unidad lo mueve, y en cualquier otro lugar queda donde lo soltés. Las posiciones libres se mantienen solo en esta vista.",
-    "dragOnSibling": "Soltá para intercambiar con «{{ name }}»",
-    "dragOnUnit": "Soltá para mover el nodo a «{{ name }}»",
-    "draggingNode": "Moviendo «{{ name }}»",
     "swapSaved": "Intercambiamos el orden de los nodos; sus prerrequisitos no cambiaron",
     "swapFailed": "No pudimos intercambiar los nodos",
     "moveSaved": "El nodo se movió de unidad",
@@ -22245,39 +22251,8 @@
       "RELATED_TO": "Relacionado con"
     },
     "hiddenEdge": "(oculta)",
-    "hiddenUnit": "Unidad oculta para los estudiantes",
-    "viewChallenge": "Ver desafío",
-    "unitStartNode": "Inicio de la unidad",
-    "unitEndNode": "Fin de la unidad",
-    "boundaryReadOnly": "Este nodo lo crea el sistema al inicio y al final de la unidad: no se edita, no se borra y no se conecta.",
-    "minimap": "Minimapa",
-    "fit": "Encuadrar",
-    "connect": "Unir",
-    "connecting": "Modo Unir: seleccioná el nodo destino (Enter para confirmar, Esc para cancelar)",
     "connected": "Relación creada con éxito",
     "cannotConnect": "No se pueden conectar estos nodos",
-    "cycleError": "No se puede crear la relación: formaría un ciclo",
-    "deleteEdge": "Eliminar relación",
-    "edgeDetails": "Detalle de la relación",
-    "edgeSource": "Origen",
-    "edgeTarget": "Destino",
-    "edgeType": "Tipo de relación",
-    "edgeLabel": "Etiqueta",
-    "connectTypeSelected": "Tipo de relación: {{ type }}",
-    "hideTypeFromStudent": "Ocultar al alumno",
-    "requiresHiddenNote": "Ocultar «requiere» solo cambia el dibujo, no el desbloqueo.",
-    "legendRelationTypes": "Tipos de relación",
-    "shortcuts": "Atajos de teclado",
-    "shortcutOpenPanel": "Abrir el panel del nodo (o sumarlo a la regla)",
-    "shortcutHelp": "Tab: entrar al grafo · Flechas: navegar nodos · Espacio: seleccionar · Enter: editar · C: unir · E: recorrer aristas · Supr: borrar · +/-/0: zoom",
-    "viewPath": "Camino de aprendizaje",
-    "viewGraph": "Grafo de autor",
-    "nextStepTitle": "Tu próximo paso",
-    "continueButton": "Continuar",
-    "startActivity": "Iniciar actividad",
-    "statusLocked": "Bloqueado",
-    "statusAvailable": "Disponible",
-    "statusInProgress": "En curso",
     "statusCompleted": "Completado",
     "requiresPrefix": "Requiere:",
     "emptyUnitNotice": "Sin nodos todavía",
@@ -27202,16 +27177,6 @@
       "triggerSuccess": "Se generó el alerta en tu campana de notificaciones.",
       "triggerError": "No se pudo generar el alerta de prueba.",
       "validationError": "Revisá los valores: los días deben estar entre 1 y 90, y el porcentaje entre 1 y 100."
-    }
-  },
-  "roadmap": {
-    "help": {
-      "nodeName": {
-        "title": "Nombre del nodo",
-        "step1": "El nombre del nodo es lo que ven tus estudiantes en el mapa del curso.",
-        "step2": "Cambiarlo solo afecta a este nodo: no renombra el desafío del catálogo.",
-        "step3": "En un nodo de desafío, el nombre arranca con el título del desafío que enlazás; después podés cambiarlo."
-      }
     }
   },
   "challenges": {
@@ -32270,6 +32235,172 @@
     "reasonList": "{{ first }} (y {{ n }} motivos más)"
   },
   "graphEditor": {
+    "visibility": {
+      "title": "Relaciones para el alumno",
+      "hide": "Ocultar",
+      "requiresNote": "Ocultar «requiere» solo cambia el dibujo, no el desbloqueo."
+    },
+    "batch": {
+      "start": "Conectar varias fuentes",
+      "close": "Cerrar conectar requisitos",
+      "heading": "Conectar requisitos",
+      "instructions": "Seleccioná fuentes en el mapa o en la lista y elegí un destino.",
+      "target": "Destino",
+      "chooseTarget": "Elegir destino",
+      "pickTarget": "Elegir destino en el mapa",
+      "operator": "Combinar las fuentes",
+      "and": "Todas (Y)",
+      "or": "Cualquiera (O)",
+      "sourceList": "Elegir fuentes desde la lista",
+      "selectedCount": "Fuentes seleccionadas: {{ count }}",
+      "targetSelected": "Destino seleccionado: {{ name }}",
+      "preview": "Destino: {{ target }} · {{ count }} fuentes · {{ operator }}",
+      "save": "Guardar requisitos",
+      "pickTargetInstructions": "Tocá o seleccioná el nodo o la sección de destino."
+    },
+    "nodeActions": {
+      "menu": "Acciones de {{ name }}",
+      "edit": "Editar nodo",
+      "change": "Cambiar tipo",
+      "changeHeading": "Cambiar tipo de nodo",
+      "move": "Mover a sección",
+      "up": "Subir",
+      "down": "Bajar",
+      "delete": "Quitar nodo",
+      "confirmDelete": "¿Quitar este nodo del mapa? El material publicado no se elimina.",
+      "saveFailed": "No se pudo guardar todo el nodo. Algunos cambios pueden haberse guardado; revisá antes de reintentar.",
+      "deleteFailed": "No se pudo quitar el nodo.",
+      "saved": "Cambios del nodo guardados.",
+      "deleted": "Nodo quitado del mapa."
+    },
+    "sectionActions": {
+      "biome": "Tema / bioma",
+      "rule": "Regla de sección",
+      "menu": "Acciones de {{ name }}",
+      "add": "Agregar subsección",
+      "rename": "Cambiar nombre",
+      "show": "Mostrar",
+      "hide": "Ocultar",
+      "up": "Subir",
+      "down": "Bajar",
+      "delete": "Eliminar",
+      "save": "Guardar",
+      "saved": "Cambio de sección guardado.",
+      "failed": "No se pudo guardar el cambio de sección.",
+      "confirmDelete": "¿Eliminar esta sección y sus subsecciones?",
+      "new": "Nueva sección",
+      "created": "Sección «{{ name }}» creada y seleccionada.",
+      "createdPending": "Sección creada en el curso. Aparece en el mapa cuando el roadmap termine de sincronizar."
+    },
+    "mobile": {
+      "new": "Nuevo",
+      "menu": "Opciones del mapa",
+      "connect": "Conectar",
+      "moveUp": "Subir",
+      "moveDown": "Bajar"
+    },
+    "context": {
+      "roadmap": "Roadmap",
+      "commission": "Comisión",
+      "allCommissions": "Todas las comisiones"
+    },
+    "nodeShape": {
+      "label": "Forma del nodo",
+      "card": "Tarjetas",
+      "circle": "Círculos",
+      "changed": "Forma del nodo: {{ shape }}."
+    },
+    "search": {
+      "label": "Buscar nodos y secciones",
+      "noResults": "No se encontraron resultados.",
+      "position": "Resultado {{ current }} de {{ total }}."
+    },
+    "panels": {
+      "treeClosedStatus": "Estructura cerrada.",
+      "treeOpenStatus": "Estructura abierta.",
+      "sideClosedStatus": "Panel cerrado.",
+      "sideOpenStatus": "Panel abierto.",
+      "treeOpen": "Abrir estructura",
+      "treeClosed": "Cerrar estructura",
+      "sideOpen": "Abrir panel",
+      "sideClosed": "Cerrar panel"
+    },
+    "save": {
+      "sectionTooDeep": "La sección ya alcanzó el nivel máximo de cinco. Elegí una sección menos profunda.",
+      "sectionPartial": "La sección se creó, pero el requisito no se guardó: {{ reason }}",
+      "nodePartial": "El nodo se creó, pero el requisito no se guardó: {{ reason }}",
+      "unsaved": "Guardá o descartá los cambios de la regla antes de agregar un requisito.",
+      "refreshFailed": "El servidor aceptó el cambio, pero no pudimos actualizar el mapa. Reintentá la lectura.",
+      "saving": "Guardando el requisito…",
+      "saved": "Requisito guardado.",
+      "busy": "Esperá a que termine el guardado.",
+      "duplicate": "Este requisito ya está en la regla.",
+      "failed": "No se guardó el requisito. Volvé a intentar.",
+      "retry": "Reintentar",
+      "cycle": "El requisito formaría un ciclo. Cambiá la selección y volvé a intentar.",
+      "containment": "La sección contiene ese elemento. Elegí otro requisito.",
+      "invalid": "El requisito no es válido o ya no está disponible. Revisá la selección y volvé a intentar.",
+      "forbidden": "No tenés permiso para cambiar esta regla. Pedí acceso y volvé a intentar.",
+      "archived": "El curso está archivado y no admite cambios. Consultá con quien lo administra.",
+      "malformed": "La regla no es válida. Revisá sus grupos y volvé a intentar."
+    },
+    "tree": {
+      "label": "Estructura",
+      "resize": "Redimensionar el panel de estructura",
+      "expandAll": "Desplegar todo",
+      "collapseAll": "Plegar todo"
+    },
+    "frame": {
+      "addSection": "Agregar nodo en {{ name }}",
+      "addAfterNode": "Agregar nodo que requiere {{ name }}",
+      "level": "Nivel {{ n }}"
+    },
+    "overview": {
+      "title": "Resumen del mapa",
+      "units": "Unidades",
+      "subsections": "Subsecciones",
+      "rules": "Reglas",
+      "review": "Para revisar",
+      "emptySection": "«{{ name }}» no tiene nodos",
+      "nodeWithoutRules": "Nodo sin reglas:",
+      "nothingToReview": "No hay elementos para revisar.",
+      "shortcuts": "Atajos de teclado",
+      "connect": "Conectar",
+      "newNode": "Nuevo nodo",
+      "panels": "Abrir o cerrar paneles",
+      "cancel": "Cancelar",
+      "confirm": "Confirmar",
+      "nodes": "Nodos",
+      "relations": "Relaciones",
+      "sections": "Secciones",
+      "unconnected": "«{{ name }}» no está conectado",
+      "add": "Agregar",
+      "view": "Ver",
+      "howto": {
+        "title": "Cómo se arma",
+        "relate": "Arrastrá desde el punto derecho de un nodo hasta otro para relacionarlos. Al soltar elegís el tipo.",
+        "dropEmpty": "Si soltás la flecha en un espacio vacío, se crea un nodo nuevo que ya la requiere.",
+        "add": "Con «+» en una sección agregás un desafío, contenido o subsección con el mismo paso a paso de la vista simple.",
+        "move": "Arrastrá una tarjeta a otra sección para moverla. Sus requisitos se mantienen."
+      }
+    },
+    "connect": {
+      "remove": {
+        "action": "Quitar requisito",
+        "confirm": "¿Quitar este requisito? {{ text }}",
+        "cancel": "Cancelar"
+      },
+      "nodePort": "Conectar desde o hacia {{ name }}",
+      "sectionPort": "Conectar desde o hacia la sección {{ name }}",
+      "pickTarget": "Elegí un destino para el requisito; Escape cancela.",
+      "sameEndpoint": "Un elemento no puede depender de sí mismo.",
+      "valid": "Destino válido",
+      "invalid": "No se puede conectar con este destino.",
+      "requested": "Conexión solicitada.",
+      "create": "Crear nodo con este requisito",
+      "createHere": "Crear acá",
+      "createRequested": "Creación de nodo solicitada."
+    },
     "title": "Mapa de aprendizaje",
     "subtitle": "Elegí un nodo para ver y editar su regla de desbloqueo. Las flechas muestran las reglas guardadas.",
     "loading": "Cargando el mapa de aprendizaje…",
@@ -32308,6 +32439,8 @@
       "cancelled": "Relación cancelada",
       "selected": "Seleccionado",
       "minimap": "Minimapa",
+      "minimapShow": "Mostrar minimapa",
+      "minimapHide": "Ocultar minimapa",
       "rejected": {
         "self": "Un nodo no puede relacionarse consigo mismo.",
         "duplicate": "Esa relación ya está dibujada.",
@@ -32366,7 +32499,18 @@
       "errorTitle": "No se guardaron los datos",
       "saveFailed": "Los datos no se guardaron. Volvé a intentar; lo que escribiste sigue acá.",
       "save": "Guardar datos",
-      "saving": "Guardando…"
+      "saving": "Guardando…",
+      "moveSection": {
+        "label": "Mover a sección",
+        "action": "Mover nodo",
+        "choose": "Elegí una sección distinta.",
+        "saving": "Moviendo nodo…",
+        "saved": "Nodo movido.",
+        "failed": "No se pudo mover el nodo. Revisá la sección y volvé a intentar.",
+        "moveRejected": "No se puede mover el nodo: {{ reason }}.",
+        "blockedByDependency": "Estás intentando mover un nodo con dependencias fuera de su sección. Acción no permitida.",
+        "dragOnUnit": "Soltá para mover el nodo a «{{ name }}»"
+      }
     },
     "rule": {
       "root": "Principal",
@@ -32466,6 +32610,18 @@
       "stay": "Seguir editando"
     },
     "canvas": {
+      "infoActions": "Información y acciones",
+      "section": "Sección",
+      "subsection": "Subsección",
+      "optional": "Opcional",
+      "add": "Añadir",
+      "connect": "Conectar",
+      "edit": "Editar",
+      "change": "Cambiar",
+      "resetRoute": "Restablecer recorrido",
+      "routeSegment": "Mover segmento con las flechas",
+      "routeSource": "Mover origen con las flechas",
+      "routeTarget": "Mover destino con las flechas",
       "collapsed": "«{{ unit }}» colapsada: sus nodos quedan ocultos.",
       "expanded": "«{{ unit }}» expandida.",
       "unlocksWith": "Se desbloquea con {{ rule }}",
@@ -32474,6 +32630,13 @@
       "source": "Origen de la relación",
       "pickTarget": "Origen: «{{ name }}». Elegí el destino.",
       "nodeCount": "{{ n }} nodos",
+      "moveSection": "Mover sección {{ name }}. Usá las flechas del teclado para ajustar su posición",
+      "moveEdge": "Mover recorrido de {{ name }}. Usá las flechas del teclado para ajustar su posición",
+      "edgeRouteBlocked": "No se puede mover el recorrido por encima de un nodo o fuera del mapa.",
+      "sectionPosition": "Sección {{ name }} movida a X {{ x }}, Y {{ y }}.",
+      "sectionOverlapReverted": "Las secciones no pueden superponerse: volvió a su posición.",
+      "edgePosition": "Recorrido movido a X {{ x }}, Y {{ y }}.",
+      "resetLayout": "Restablecer mapa",
       "emptyUnit": "Sin nodos todavía.",
       "view": {
         "collapsedAnnounce": "«{{ unit }}» colapsada.",
@@ -32501,7 +32664,8 @@
       "label": "Tipos de línea",
       "requires": "Requiere",
       "recommends": "Recomienda",
-      "related": "Relacionado"
+      "related": "Relacionado",
+      "hud": "Requiere · cada flecha es una regla de desbloqueo"
     },
     "unit": {
       "kind": "Región del mapa",
@@ -32520,7 +32684,19 @@
     },
     "inspector": {
       "open": "Inspector",
-      "close": "Ocultar el inspector"
+      "close": "Ocultar el inspector",
+      "pick": "Elegir requisitos en el mapa",
+      "pickInstructions": "Seleccioná requisitos en el mapa. Enter confirma y Esc cancela.",
+      "prerequisites": "Requisitos",
+      "dependents": "Dependientes",
+      "empty": "Sin conexiones.",
+      "node": "Nodo",
+      "section": "Sección",
+      "removeAria": "Quitar conexión con {{ name }}",
+      "remove": "Quitar",
+      "confirm": "¿Quitar la conexión con {{ name }}?",
+      "confirmAria": "Confirmar que se quite la conexión con {{ name }}",
+      "cancel": "Cancelar"
     },
     "unlock": {
       "stateLabel": "Estado",
@@ -32575,6 +32751,76 @@
       "saving": "Guardando…",
       "discard": "Descartar",
       "save": "Guardar"
+    },
+    "wizard": {
+      "contextFreePrerequisite": "Nuevo nodo con {{ prerequisite }} como requisito; elegí su sección.",
+      "sectionRequired": "Requiere la sección {{ name }}",
+      "clearPrerequisite": "Quitar requisito",
+      "contextSection": "Nuevo nodo en {{ section }}.",
+      "contextPrerequisite": "Nuevo nodo en {{ section }}, con {{ prerequisite }} como requisito.",
+      "openGeneral": "Crear unidades en General",
+      "noLinkedSection": "Esta sección no está vinculada a Courses; elegí un material existente.",
+      "uploadFailed": "No se pudo subir el contenido. Revisá los datos y volvé a intentar.",
+      "newZone": "+ Subsección",
+      "newZoneOf": "Nueva zona de {{ name }}",
+      "zoneName": "Nombre de la zona",
+      "zoneNameHint": "Entre {{ min }} y {{ max }} caracteres",
+      "createZone": "Crear zona"
+    },
+    "ownership": {
+      "zoneInCourses": "Esta subsección viene de General: su nombre se edita y se borra allá.",
+      "zoneDeleteInnerFirst": "Para borrarla, primero borrá las subsecciones que tiene adentro.",
+      "renameZoneOf": "Editar el nombre de {{ name }}",
+      "zoneDeleteTitle": "¿Borrar la subsección?",
+      "zoneDeleteMessage": "Se dan de baja «{{ name }}» y sus nodos."
+    },
+    "create": {
+      "title": "¿Qué querés crear?",
+      "where": "¿Dónde va?",
+      "kind": {
+        "theory": {
+          "title": "Contenido teórico",
+          "hint": "Un archivo de la sección o un link"
+        },
+        "practical-challenge": {
+          "title": "Desafío práctico",
+          "hint": "Del banco de desafíos, con XP y dificultad"
+        },
+        "theoretical-challenge": {
+          "title": "Desafío teórico",
+          "hint": "Preguntas o cuestionario del banco"
+        },
+        "subsection": {
+          "title": "Subsección",
+          "hint": "Un grupo dentro de una unidad, con sus propias reglas"
+        },
+        "section": {
+          "title": "Sección",
+          "hint": "Una unidad nueva del roadmap"
+        }
+      }
+    },
+    "topbar": {
+      "saved": "Todo guardado",
+      "saving": "Guardando…",
+      "more": "Más opciones del mapa",
+      "new": "Nuevo",
+      "searchPlaceholder": "Buscar nodo o sección",
+      "hiddenOn": "Ocultar relaciones ocultas",
+      "hiddenOff": "Mostrar relaciones ocultas"
+    },
+    "missing": {
+      "title": "Este curso todavía no tiene mapa de aprendizaje",
+      "body": "Creá el mapa para armar las unidades, los nodos y sus reglas de desbloqueo.",
+      "create": "Crear mapa del curso",
+      "creating": "Creando…",
+      "viewMaps": "Ver Mapas del curso",
+      "failed": "No pudimos crear el mapa. Probá de nuevo en unos minutos.",
+      "defaultName": "Roadmap principal"
+    },
+    "emptyMap": {
+      "title": "Este mapa todavía no tiene secciones",
+      "body": "Creá la primera sección para empezar a sumar nodos y reglas."
     }
   },
   "worldSettings": {
