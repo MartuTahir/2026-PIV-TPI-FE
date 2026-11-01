@@ -167,35 +167,19 @@
   }
 }
 
-/* Short windows (e.g. 1360x760): the backpack shrinks, with the title and the slots in use beside
-   it instead of under it, and the card and its compartments tighten their padding so the three
-   rows and the status line fit the screen. */
+/* Short windows (e.g. 1360x760): the backpack shrinks, with the slots in use and their meter
+   under it, and the card and its compartments tighten their padding so the three rows fit the screen. */
 @media (width >= 900px) and (height < 840px) {
   .suitcase-body {
     gap: var(--space-2);
     padding: var(--space-3);
   }
 
-  /* The map menu lays its suitcase out in its own grid, so only the full inventory moves them. */
-  .suitcase-body:not(.horizontal) .pack-head {
-    flex-direction: row;
-    justify-content: center;
-    gap: var(--space-3);
+  .pack-head {
+    gap: var(--space-1);
   }
 
-  .suitcase-body:not(.horizontal) .pack-meta {
-    min-width: 0;
-    align-items: flex-start;
-  }
-
-  /* Beside the backpack, the count needs no room under it. */
-  .suitcase-body:not(.horizontal) .meta {
-    margin-bottom: 0;
-  }
-
-  /* The 3D viewer has no content width of its own, so in the row it would shrink past its floor. */
   .pack-art {
-    flex-shrink: 0;
     width: clamp(10rem, calc(100dvh - 37.5rem), 12rem);
   }
 
@@ -207,6 +191,49 @@
      smaller, as a whole like the list tiles, so the three rows and a larger backpack fit the
      screen without a scroll. */
   .drop {
+    zoom: 0.8;
+  }
+}
+
+/* The full inventory keeps that compact look up to 900px of height, where the page still does not
+   fit otherwise, and puts the title and the slots in use beside the backpack instead of under it:
+   that height goes to the three rows and the status line. The map menu lays its suitcase out in
+   its own grid, so it keeps the block above as it is. */
+@media (width >= 900px) and (height < 900px) {
+  .suitcase-body:not(.horizontal) {
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .suitcase-body:not(.horizontal) .pack-head {
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+
+  /* The title and the meter keep their width: the backpack is the one that gives way, down to
+     its readable floor (the 3D viewer has no content width of its own to stop it). */
+  .suitcase-body:not(.horizontal) .pack-meta {
+    flex-shrink: 0;
+    align-items: flex-start;
+  }
+
+  .suitcase-body:not(.horizontal) .pack-art {
+    min-width: 10rem;
+    width: clamp(10rem, calc(100dvh - 37.5rem), 12rem);
+  }
+
+  /* Beside the backpack, the count needs no room under it. */
+  .suitcase-body:not(.horizontal) .meta {
+    margin-bottom: 0;
+  }
+
+  .suitcase-body:not(.horizontal) .compartment {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  /* TODO(ui-kit): generic-item-slot has a fixed 72px size, drawn a fifth smaller as above. */
+  .suitcase-body:not(.horizontal) .drop {
     zoom: 0.8;
   }
 }
