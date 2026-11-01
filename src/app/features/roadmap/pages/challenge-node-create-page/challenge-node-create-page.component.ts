@@ -66,7 +66,10 @@ import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select
 import type { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
 import { createChallengeDraftForm } from '../../../challenges/data-access/challenge-draft-form';
-import { challengeMutationErrorKey } from '../../../challenges/data-access/challenge-page-errors';
+import {
+  challengeGitAuthoringErrorKey,
+  challengeMutationErrorKey,
+} from '../../../challenges/data-access/challenge-page-errors';
 import {
   challengeRefusal,
   refusalMessageKeys,
@@ -145,7 +148,7 @@ import {
   prerequisiteOptionsForNewNode,
   type PrerequisiteSection,
 } from '../../domain/prerequisite-options';
-import { flatRule } from '../../domain/rule-tree';
+import { ruleGroup, ruleLeaf } from '../../domain/rule-tree';
 import {
   AllowedItemsPickerComponent,
   KIND_OF_TYPE,
@@ -247,6 +250,8 @@ type ChallengeSource = 'new' | 'existing';
 /** Node names the roadmap accepts (`GraphValidation`). */
 const NODE_NAME_MIN_LENGTH = 2;
 const NODE_NAME_MAX_LENGTH = 80;
+/** The roadmap keeps a node description to 2000 characters. */
+const NODE_DESCRIPTION_MAX_LENGTH = 2000;
 
 /** Retries a course challenge offers at most; the engine's PAR-13 can lower it. */
 const MAX_RETRY_CHOICE = 3;
@@ -495,7 +500,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   /** Name the node takes: the challenge title as plain text. */
   readonly nodeName = computed(() => {
     const existing = this.existing();
-    if (this.source() === 'existing') return existing?.title.trim() ?? '';
+    // The roadmap keeps node names to 80 characters; a Motor title may have up to 100.
+    if (this.source() === 'existing') {
+      return existing?.title.trim().slice(0, NODE_NAME_MAX_LENGTH).trim() ?? '';
+    }
     return htmlToPlain(this.form.title()).trim();
   });
   readonly nodeNameError = computed(() => {
@@ -1659,7 +1667,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
           this.fail(
             keys.length
               ? keys.map(key => this.i18n.t(key)).join(' ')
-              : this.i18n.t(challengeMutationErrorKey(err, 'challengeForm.errors.create')),
+              : this.i18n.t(
+                  challengeGitAuthoringErrorKey(err) ??
+                    challengeMutationErrorKey(err, 'challengeForm.errors.create'),
+                ),
           );
         },
       });
@@ -1763,7 +1774,15 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
         '__end',
         created,
         failed,
-        flatRule(this.prerequisiteMode(), ids),
+        // A unit travels as a SECTION leaf: a flat rule would read every id as a node.
+        ruleGroup(
+          this.prerequisiteMode(),
+          ids.map(id =>
+            this.prerequisiteById().get(id)?.kind === 'section'
+              ? { elementId: id, elementType: 'SECTION' as const }
+              : ruleLeaf(id),
+          ),
+        ),
       );
     }
   }
@@ -1833,7 +1852,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       isMandatory: this.isMandatory(),
       description:
         this.source() === 'new'
-          ? htmlToPlain(this.form.description()).trim() || undefined
+          ? htmlToPlain(this.form.description()).trim().slice(0, NODE_DESCRIPTION_MAX_LENGTH) ||
+            undefined
           : undefined,
       // The node keeps the PAR-01 key of the challenge's difficulty, as the course map reads it.
       difficulty: toNodeDifficulty(
@@ -1909,7 +1929,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
 
   private focusFirstInvalidField(): void {
     afterNextRender(
-      () => this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      // The description keeps a hidden twin for the other writing mode: only a shown field takes it.
+      () =>
+        Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[aria-invalid="true"]'))
+          .find(field => !field.closest('[hidden]'))
+          ?.focus(),
       { injector: this.injector },
     );
   }

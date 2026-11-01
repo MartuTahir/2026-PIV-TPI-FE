@@ -459,6 +459,31 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(poolEnable).toHaveBeenCalled();
   });
 
+  it('sends a unit chosen as prerequisite as a SECTION leaf, and a challenge as a node', async () => {
+    const options = {
+      sections: [],
+      elements: [
+        { id: 'node-a', kind: 'node', name: 'Recursión', path: '', blocked: false },
+        { id: 'unit-b', kind: 'section', name: 'Unidad 2', path: '', blocked: false },
+      ],
+    };
+    vi.spyOn(page, 'prerequisiteOptions').mockReturnValue(
+      options as unknown as ReturnType<typeof page.prerequisiteOptions>,
+    );
+    fillTheoretical();
+    reachReview();
+    page.prerequisiteIds.set(['node-a', 'unit-b']);
+
+    page.submit();
+    await settle();
+
+    const rule = store.addActivityAt.mock.calls[0]?.[5];
+    expect(rule?.operands).toEqual([
+      { elementId: 'node-a' },
+      { elementId: 'unit-b', elementType: 'SECTION' },
+    ]);
+  });
+
   it('saves the chosen prerequisites as the unlock rule of the new node', async () => {
     fillTheoretical();
     reachReview();

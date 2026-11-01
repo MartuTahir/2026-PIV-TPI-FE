@@ -1063,8 +1063,12 @@ export class ComposeQuizPageComponent {
   });
 
   constructor() {
-    const courseId = this.courseCohortId();
-    if (courseId) this.cohortContext.loadCohort(courseId);
+    // The course may come from the URL or, embedded, from the page that holds the composer once its
+    // input is set: its context decides whether the quiz can be written.
+    effect(() => {
+      const courseId = this.courseCohortId();
+      if (courseId) untracked(() => this.cohortContext.loadCohort(courseId));
+    });
     this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       this.i18n.lang();

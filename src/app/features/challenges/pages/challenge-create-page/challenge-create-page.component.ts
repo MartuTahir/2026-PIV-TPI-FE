@@ -1184,7 +1184,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   private focusFirstInvalidField(): void {
     afterNextRender(
       () => {
-        this.host.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+        // The description keeps a hidden twin for the other writing mode: only a shown field takes it.
+        Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[aria-invalid="true"]'))
+          .find(field => !field.closest('[hidden]'))
+          ?.focus();
       },
       { injector: this.injector },
     );
