@@ -1,6 +1,7 @@
 import {
   commandForPlatform,
   hasShortCommandForPlatform,
+  normalizeTeacherGitAuthorization,
   TeacherGitAuthorization,
   TeacherGitAuthorizationSummary,
 } from './teacher-git-authorization.models';
@@ -138,5 +139,78 @@ describe('hasShortCommandForPlatform', () => {
     expect(hasShortCommandForPlatform(legacy, 'bash')).toBe(false);
 
     expect(hasShortCommandForPlatform({ ...base, shortCommand: '  ' }, 'windows')).toBe(false);
+  });
+});
+
+describe('normalizeTeacherGitAuthorization', () => {
+  it('reads the snake_case wire payload and keeps the server folder fields', () => {
+    const authorization = normalizeTeacherGitAuthorization({
+      bootstrap_code: 'boot',
+      clone_url: 'https://host.test/derived-name.git',
+      exchange_url: 'https://api.test/exchange',
+      expires_at: '2026-01-01T00:00:00Z',
+      command: 'full powershell',
+      bash_command: 'full bash',
+      short_command: 'short powershell',
+      short_bash_command: 'short bash',
+      folder_slug: 'server-folder',
+      folder_name: 'Server Folder',
+    });
+
+    expect(authorization).toEqual({
+      bootstrapCode: 'boot',
+      cloneUrl: 'https://host.test/derived-name.git',
+      exchangeUrl: 'https://api.test/exchange',
+      expiresAt: '2026-01-01T00:00:00Z',
+      command: 'full powershell',
+      bashCommand: 'full bash',
+      shortCommand: 'short powershell',
+      shortBashCommand: 'short bash',
+      folderSlug: 'server-folder',
+      folderName: 'Server Folder',
+    });
+    expect(commandForPlatform(authorization, 'windows')).toBe('short powershell');
+    expect(commandForPlatform(authorization, 'bash')).toBe('short bash');
+  });
+
+  it('reads an already camelCase payload without changing its values', () => {
+    const authorization = normalizeTeacherGitAuthorization({
+      bootstrapCode: 'boot',
+      cloneUrl: 'https://host.test/derived-name.git',
+      exchangeUrl: 'https://api.test/exchange',
+      expiresAt: '2026-01-01T00:00:00Z',
+      command: 'full powershell',
+      bashCommand: 'full bash',
+      shortCommand: 'short powershell',
+      shortBashCommand: 'short bash',
+      folderSlug: 'server-folder',
+      folderName: 'Server Folder',
+    });
+
+    expect(authorization.shortCommand).toBe('short powershell');
+    expect(authorization.shortBashCommand).toBe('short bash');
+    expect(authorization.folderSlug).toBe('server-folder');
+    expect(authorization.folderName).toBe('Server Folder');
+  });
+
+  it('accepts mixed key styles and keeps explicit null/blank commands', () => {
+    const authorization = normalizeTeacherGitAuthorization({
+      bootstrap_code: 'boot',
+      cloneUrl: 'server',
+      exchange_url: 'exchange',
+      expiresAt: '2026-01-01T00:00:00Z',
+      command: null,
+      bashCommand: '   ',
+      short_command: null,
+      shortBashCommand: undefined,
+      folder_slug: null,
+    });
+
+    expect(authorization.command).toBeNull();
+    expect(authorization.bashCommand).toBe('   ');
+    expect(authorization.shortCommand).toBeNull();
+    expect(authorization.shortBashCommand).toBeUndefined();
+    expect(authorization.folderSlug).toBeNull();
+    expect(authorization.folderName).toBeUndefined();
   });
 });

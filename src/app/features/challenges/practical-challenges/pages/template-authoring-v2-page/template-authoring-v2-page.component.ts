@@ -530,16 +530,6 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                   </generic-tooltip>
                 </div>
               }
-              @if (canOpenCloneDrawer()) {
-                <generic-button
-                  data-testid="open-git-local-clone"
-                  variant="secondary"
-                  size="md"
-                  (click)="openCloneDrawer()"
-                >
-                  {{ 'gitLocalClone.open' | t }}
-                </generic-button>
-              }
               <div class="save-block">
                 @if (activeTab() !== 'execution' || savePromptOpen()) {
                   <div class="action-group action-group-save" data-testid="action-group-save">
@@ -554,6 +544,16 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                         {{ exitLabel() }}
                       </generic-button>
                     </generic-tooltip>
+                    @if (canOpenCloneDrawer()) {
+                      <generic-button
+                        data-testid="open-git-local-clone"
+                        variant="secondary"
+                        size="md"
+                        (click)="openCloneDrawer()"
+                      >
+                        {{ 'gitLocalClone.open' | t }}
+                      </generic-button>
+                    }
                     <generic-tooltip
                       position="left"
                       [text]="headerHint() ?? ''"

@@ -757,6 +757,20 @@ describe('TemplateAuthoringV2PageComponent', () => {
         '[data-testid="open-git-local-clone"] button',
       );
 
+    it('places the clone CTA between the return and the save actions with the short label', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      render(FILES);
+      const host = fixture.nativeElement as HTMLElement;
+      const group = host.querySelector<HTMLElement>('[data-testid="action-group-save"]')!;
+      const exit = group.querySelector<HTMLElement>('[data-testid="exit-without-saving"]')!;
+      const clone = group.querySelector<HTMLElement>('[data-testid="open-git-local-clone"]')!;
+      const save = group.querySelector<HTMLElement>('generic-popover, button.save-button')!;
+
+      expect(clone.textContent?.trim()).toBe('Clonar');
+      expect(exit.compareDocumentPosition(clone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(clone.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it('offers the clone CTA only when the repository is ready and the exact write code is granted', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       render(FILES);

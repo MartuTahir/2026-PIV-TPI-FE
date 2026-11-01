@@ -46,6 +46,8 @@ describe('TeacherGitAuthorizationService', () => {
       bash_command: 'full bash',
       short_command: 'short powershell',
       short_bash_command: 'short bash',
+      folder_slug: 'server-folder',
+      folder_name: 'Server Folder',
     });
 
     expect(await pending).toEqual({
@@ -57,7 +59,31 @@ describe('TeacherGitAuthorizationService', () => {
       bashCommand: 'full bash',
       shortCommand: 'short powershell',
       shortBashCommand: 'short bash',
+      folderSlug: 'server-folder',
+      folderName: 'Server Folder',
     });
+  });
+
+  it('accepts an answer that already arrives in camelCase', async () => {
+    const pending = firstValueFrom(service.create('c1', { deviceLabel: 'Notebook' }));
+    http.expectOne('/api/practical-challenge/challenges/c1/git-local/authorizations').flush({
+      bootstrapCode: 'boot',
+      cloneUrl: 'https://git.example.test/r.git',
+      exchangeUrl: 'https://api.example.test/exchange',
+      expiresAt: '2026-01-01T00:00:00Z',
+      command: 'full powershell',
+      bashCommand: 'full bash',
+      shortCommand: 'short powershell',
+      shortBashCommand: 'short bash',
+      folderSlug: 'server-folder',
+      folderName: 'Server Folder',
+    });
+
+    const authorization = await pending;
+    expect(authorization.shortCommand).toBe('short powershell');
+    expect(authorization.shortBashCommand).toBe('short bash');
+    expect(authorization.folderSlug).toBe('server-folder');
+    expect(authorization.folderName).toBe('Server Folder');
   });
 
   it('reads the legacy six-field answer as camelCase, without inventing short commands', async () => {

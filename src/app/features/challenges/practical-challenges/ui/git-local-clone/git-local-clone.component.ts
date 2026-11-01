@@ -18,10 +18,7 @@ import {
   GenericDisclosure,
   GenericDrawer,
   GenericInput,
-  GenericSelect,
-  GenericSelectOption,
-  GenericTabItem,
-  GenericTabs,
+  GenericSegmented,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
@@ -35,7 +32,6 @@ import {
   type TeacherGitCommandPlatform,
 } from '../../data-access/teacher-git-authorization.models';
 
-type CommandFormat = 'short' | 'long';
 type AuthorizationStatus = 'active' | 'expired';
 
 /** How often the status crosses from active to expired without waiting for another input. */
@@ -55,8 +51,7 @@ const EXPIRY_CLOCK_INTERVAL_MS = 1_000;
     GenericDisclosure,
     GenericDrawer,
     GenericInput,
-    GenericSelect,
-    GenericTabs,
+    GenericSegmented,
     LocalDateTimePipe,
     OverlayFocusDirective,
     TPipe,
@@ -88,8 +83,18 @@ export class GitLocalCloneComponent {
 
   readonly deviceLabel = signal('');
   readonly platform = signal<TeacherGitCommandPlatform>('windows');
-  readonly tab = signal<CommandFormat>('short');
   readonly deviceLabelMaxLength = TEACHER_GIT_DEVICE_LABEL_MAX_LENGTH;
+  readonly commandTopics = [
+    'shell',
+    'dependencies',
+    'destination',
+    'environment',
+    'exchange',
+    'credentials',
+    'clone',
+    'configure',
+    'cleanup',
+  ] as const;
 
   /** Ticks so an authorization that expires while the drawer is open stops looking usable. */
   private readonly now = signal(Date.now());
@@ -103,22 +108,14 @@ export class GitLocalCloneComponent {
     this.contextKey();
     this.deviceLabel.set('');
     this.platform.set('windows');
-    this.tab.set('short');
   });
 
-  readonly options = computed<GenericSelectOption[]>(() => {
+  /** Windows and Linux/macOS are the two commands the backend publishes, like the launch screen. */
+  readonly options = computed(() => {
     this.i18n.lang();
     return [
       { value: 'windows', label: this.i18n.t('gitLocalClone.windows') },
       { value: 'bash', label: this.i18n.t('gitLocalClone.bash') },
-    ];
-  });
-
-  readonly tabs = computed<GenericTabItem[]>(() => {
-    this.i18n.lang();
-    return [
-      { id: 'short', label: this.i18n.t('gitLocalClone.tabs.short') },
-      { id: 'long', label: this.i18n.t('gitLocalClone.tabs.long') },
     ];
   });
 
@@ -134,34 +131,89 @@ export class GitLocalCloneComponent {
     );
   });
 
-  /** One panel per tab, so every tab's `aria-controls` points at an existing panel. */
-  readonly commandFormats: readonly CommandFormat[] = ['short', 'long'];
-
-  /** The command shown by the panel of the given format, or `null` when there is none. */
-  commandFor(format: CommandFormat): string | null {
+  private readonly shortCommand = computed(() => {
     const authorization = this.authorization();
-    if (!authorization) {
-      return null;
+    return authorization ? commandForPlatform(authorization, this.platform(), true) : null;
+  });
+
+  private readonly fullCommand = computed(() => {
+    const authorization = this.authorization();
+    return authorization ? commandForPlatform(authorization, this.platform(), false) : null;
+  });
+
+  /** True when the server published a one-line command for the chosen platform. */
+  readonly hasShortCommand = computed(() => {
+    const authorization = this.authorization();
+    return Boolean(authorization && hasShortCommandForPlatform(authorization, this.platform()));
+  });
+
+  /** The quick command leads; the full script only replaces it when there is no short one. */
+  readonly primaryCommand = computed(() => this.shortCommand() ?? this.fullCommand());
+
+  /** The full script, shown folded under the quick command so it never competes with it. */
+  readonly collapsedCommand = computed(() => (this.hasShortCommand() ? this.fullCommand() : null));
+
+  /** Returns server-provided command lines that support each explanation point. */
+  commandEvidence(topic: string): string {
+    const command = this.fullCommand() ?? '';
+    const patterns: Record<string, RegExp> = {
+      shell: /ProgressPreference|VerbosePreference|set -e|set -u/i,
+      dependencies: /git-credential-manager|git --version|command -v|Get-Command|which git/i,
+      destination: /folder|directory|mkdir|Test-Path|exists/i,
+      environment: /GIT_|env:|Environment|unset|Remove-Item Env/i,
+      exchange: /bootstrap|exchange|Invoke-RestMethod|curl|https?/i,
+      credentials: /credential|bearer|token|password/i,
+      clone: /git clone/i,
+      configure: /git config|\.git\/config/i,
+      cleanup: /finally|cleanup|clear|unset|Remove-Item/i,
+    };
+    const pattern = patterns[topic];
+    if (!pattern) {
+      return '';
     }
-    return commandForPlatform(authorization, this.platform(), format === 'short');
+    return command
+      .split(/\r?\n/)
+      .flatMap(line => this.relevantCommandFragments(line, pattern))
+      .slice(0, 2)
+      .join('\n');
   }
 
-  /**
-   * True when the short panel shows the full command because the server published
-   * no short command for this platform (the legacy six-field contract).
-   */
-  isFullCommandFallback(format: CommandFormat): boolean {
+  private relevantCommandFragments(line: string, pattern: RegExp): string[] {
+    const source = line.trim();
+    if (!source) {
+      return [];
+    }
+    return source
+      .split(/(?<=;)|(?<=&&)|(?<=\|\|)/)
+      .map(fragment => fragment.trim())
+      .filter(fragment => pattern.test(fragment))
+      .map(fragment => {
+        if (fragment.length <= 220) {
+          return fragment;
+        }
+        const match = fragment.match(pattern);
+        const matchStart = match?.index ?? 0;
+        const start = Math.max(0, matchStart - 70);
+        const end = Math.min(fragment.length, matchStart + 150);
+        return `${start > 0 ? '…' : ''}${fragment.slice(start, end)}${end < fragment.length ? '…' : ''}`;
+      });
+  }
+
+  /** Explained when the server has no short command and the full script takes its place. */
+  readonly usesFullCommandAsPrimary = computed(
+    () => this.primaryCommand() !== null && !this.hasShortCommand(),
+  );
+
+  /** The folder the server says the repository goes to; never derived from the clone URL. */
+  readonly folder = computed(() => {
     const authorization = this.authorization();
-    return Boolean(
-      authorization &&
-      format === 'short' &&
-      this.commandFor(format) &&
-      !hasShortCommandForPlatform(authorization, this.platform()),
-    );
-  }
-
-  /** The command of the selected format, guarding the copy action. */
-  readonly command = computed(() => this.commandFor(this.tab()));
+    const name = authorization?.folderName?.trim() ?? '';
+    const slug = authorization?.folderSlug?.trim() ?? '';
+    if (name && slug && name !== slug) {
+      return `${name} (${slug})`;
+    }
+    return name || slug || null;
+  });
 
   /** The language tag of the code block, so the kit labels the snippet correctly. */
   readonly commandLanguage = computed(() =>
@@ -180,7 +232,7 @@ export class GitLocalCloneComponent {
 
   /** Only a live, readable command can be copied; an expired one must be regenerated first. */
   readonly canCopy = computed(
-    () => this.authorizationStatus() === 'active' && this.command() !== null,
+    () => this.authorizationStatus() === 'active' && this.primaryCommand() !== null,
   );
 
   /** Regenerating needs the same ready environment and write grant as generating. */
@@ -207,10 +259,6 @@ export class GitLocalCloneComponent {
 
   setPlatform(value: string): void {
     this.platform.set(value === 'bash' ? 'bash' : 'windows');
-  }
-
-  setTab(id: string): void {
-    this.tab.set(id === 'long' ? 'long' : 'short');
   }
 
   onSubmit(event: Event): void {

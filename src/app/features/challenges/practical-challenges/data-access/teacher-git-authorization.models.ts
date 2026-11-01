@@ -32,6 +32,10 @@ export interface TeacherGitAuthorization {
   readonly bashCommand: TeacherGitCommand;
   readonly shortCommand?: TeacherGitCommand;
   readonly shortBashCommand?: TeacherGitCommand;
+  /** Folder the server says the repository is cloned into; never derived from `cloneUrl`. */
+  readonly folderSlug?: TeacherGitCommand;
+  /** Display name of that folder, when the server publishes one. */
+  readonly folderName?: TeacherGitCommand;
 }
 
 /** Metadata returned by the authorization listing endpoint (snake_case on the wire). */
@@ -50,6 +54,67 @@ export interface TeacherGitAuthorizationRequest {
 }
 
 export type TeacherGitCommandPlatform = 'windows' | 'bash';
+
+const isRawRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Reads the first key the payload actually carries, so an explicit `null` is not skipped. */
+const rawField = (raw: Record<string, unknown>, keys: readonly string[]): unknown => {
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(raw, key)) {
+      return raw[key];
+    }
+  }
+  return undefined;
+};
+
+const stringField = (raw: Record<string, unknown>, keys: readonly string[]): string => {
+  for (const key of keys) {
+    const value = raw[key];
+    if (typeof value === 'string') {
+      return value;
+    }
+  }
+  return '';
+};
+
+const commandField = (
+  raw: Record<string, unknown>,
+  keys: readonly string[],
+): TeacherGitCommand | undefined => {
+  const value = rawField(raw, keys);
+  if (value === null) {
+    return null;
+  }
+  return typeof value === 'string' ? value : undefined;
+};
+
+/**
+ * Normalizes the authorization payload whichever key style reaches this layer.
+ *
+ * The wire contract is snake_case (`short_command`, `short_bash_command`, `folder_slug`,
+ * `folder_name`), but a proxy, a mock or the case-converter interceptor itself can also hand the
+ * camelCase shape to the service. Reading both spellings keeps the drawer stable in all of them,
+ * and the folder data is only ever the server's: nothing is derived from `cloneUrl`.
+ *
+ * @param payload raw response body, snake_case, camelCase or mixed
+ * @returns the typed authorization with camelCase keys
+ */
+export const normalizeTeacherGitAuthorization = (payload: unknown): TeacherGitAuthorization => {
+  const raw = isRawRecord(payload) ? payload : {};
+  return {
+    bootstrapCode: stringField(raw, ['bootstrapCode', 'bootstrap_code']),
+    cloneUrl: stringField(raw, ['cloneUrl', 'clone_url']),
+    exchangeUrl: stringField(raw, ['exchangeUrl', 'exchange_url']),
+    expiresAt: stringField(raw, ['expiresAt', 'expires_at']),
+    command: commandField(raw, ['command']) ?? null,
+    bashCommand: commandField(raw, ['bashCommand', 'bash_command']) ?? null,
+    shortCommand: commandField(raw, ['shortCommand', 'short_command']),
+    shortBashCommand: commandField(raw, ['shortBashCommand', 'short_bash_command']),
+    folderSlug: commandField(raw, ['folderSlug', 'folder_slug']),
+    folderName: commandField(raw, ['folderName', 'folder_name']),
+  };
+};
 
 /** True only for a server-provided command that carries text (`null`, `undefined` and blanks do not). */
 const hasText = (command: TeacherGitCommand | undefined): command is string =>

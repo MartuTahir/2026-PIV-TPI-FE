@@ -2,7 +2,7 @@
   [open]="open()"
   (openChange)="onOpenChange($event)"
   side="right"
-  size="xl"
+  size="lg"
   [dismissable]="true"
   [title]="'gitLocalClone.title' | t"
   [subtitle]="'gitLocalClone.subtitle' | t"
@@ -62,48 +62,49 @@
         </generic-callout>
       } @else {
         <div class="controls">
-          <generic-select
-            [label]="'gitLocalClone.platform' | t"
+          <generic-segmented
             [options]="options()"
             [value]="platform()"
             (valueChange)="setPlatform($event)"
+            [label]="'gitLocalClone.platform' | t"
+            [fullWidth]="true"
           />
-          <generic-tabs
-            #formatTabs
-            [tabs]="tabs()"
-            [activeId]="tab()"
-            (activeIdChange)="setTab($event)"
-          />
-          @for (format of commandFormats; track format) {
-            <section
-              class="panel"
-              role="tabpanel"
-              tabindex="0"
-              [hidden]="tab() !== format"
-              [id]="formatTabs.panelId(format)"
-              [attr.aria-labelledby]="formatTabs.tabId(format)"
-            >
-              @if (commandFor(format); as value) {
+          @if (primaryCommand(); as command) {
+            <generic-code-block
+              data-testid="command"
+              appearance="terminal"
+              [code]="command"
+              [language]="commandLanguage()"
+              [showCopyButton]="canCopy()"
+              [copyFailedLabel]="'gitLocalClone.copyErrorBody' | t"
+            />
+            @if (usesFullCommandAsPrimary()) {
+              <p class="hint" data-testid="fallback-note">
+                {{ 'gitLocalClone.fallbackNote' | t }}
+              </p>
+            }
+            <p class="hint">{{ 'gitLocalClone.securityHint' | t }}</p>
+
+            @if (collapsedCommand(); as full) {
+              <generic-disclosure
+                class="full-command"
+                [title]="'gitLocalClone.fullCommand.title' | t"
+                [summary]="'gitLocalClone.fullCommand.summary' | t"
+              >
                 <generic-code-block
-                  data-testid="command"
+                  data-testid="full-command"
                   appearance="terminal"
-                  [code]="value"
+                  [code]="full"
                   [language]="commandLanguage()"
                   [showCopyButton]="canCopy()"
                   [copyFailedLabel]="'gitLocalClone.copyErrorBody' | t"
                 />
-                @if (isFullCommandFallback(format)) {
-                  <p class="hint" data-testid="fallback-note">
-                    {{ 'gitLocalClone.fallbackNote' | t }}
-                  </p>
-                }
-                <p class="hint">{{ 'gitLocalClone.securityHint' | t }}</p>
-              } @else {
-                <generic-callout tone="warning" [title]="'gitLocalClone.noCommand' | t">
-                  <p class="hint">{{ 'gitLocalClone.noCommandBody' | t }}</p>
-                </generic-callout>
-              }
-            </section>
+              </generic-disclosure>
+            }
+          } @else {
+            <generic-callout tone="warning" [title]="'gitLocalClone.noCommand' | t">
+              <p class="hint">{{ 'gitLocalClone.noCommandBody' | t }}</p>
+            </generic-callout>
           }
         </div>
       }
@@ -113,13 +114,32 @@
         [title]="'gitLocalClone.explanationTitle' | t"
         [open]="true"
       >
-        <ul class="explanation-parts">
-          <li>{{ 'gitLocalClone.parts.url' | t }}</li>
-          <li>{{ 'gitLocalClone.parts.transport' | t }}</li>
-          <li>{{ 'gitLocalClone.parts.pipe' | t }}</li>
-          <li>{{ 'gitLocalClone.parts.execute' | t }}</li>
-          <li>{{ 'gitLocalClone.parts.bootstrap' | t }}</li>
-        </ul>
+        <ol class="explanation-steps">
+          <li>{{ 'gitLocalClone.steps.copy' | t }}</li>
+          <li>{{ 'gitLocalClone.steps.terminal' | t }}</li>
+          <li>{{ 'gitLocalClone.steps.run' | t }}</li>
+          <li>{{ 'gitLocalClone.steps.authorize' | t }}</li>
+          @if (folder(); as folderName) {
+            <li>{{ 'gitLocalClone.steps.folder' | t: { folder: folderName } }}</li>
+          }
+        </ol>
+      </generic-disclosure>
+
+      <generic-disclosure
+        class="explanation-block"
+        [title]="'gitLocalClone.commandExplanationTitle' | t"
+        [summary]="'gitLocalClone.commandExplanationSummary' | t"
+      >
+        <ol class="command-explanation-steps">
+          @for (topic of commandTopics; track topic) {
+            <li>
+              <p>{{ 'gitLocalClone.commandSteps.' + topic | t }}</p>
+              @if (commandEvidence(topic); as evidence) {
+                <code class="command-evidence">{{ evidence }}</code>
+              }
+            </li>
+          }
+        </ol>
       </generic-disclosure>
     }
 

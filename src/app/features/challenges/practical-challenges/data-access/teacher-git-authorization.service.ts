@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 
@@ -8,6 +8,7 @@ import {
   TeacherGitAuthorization,
   TeacherGitAuthorizationRequest,
   TeacherGitAuthorizationSummary,
+  normalizeTeacherGitAuthorization,
 } from './teacher-git-authorization.models';
 import { PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
 
@@ -28,10 +29,9 @@ export class TeacherGitAuthorizationService {
     challengeId: string,
     request: TeacherGitAuthorizationRequest,
   ): Observable<TeacherGitAuthorization> {
-    return this.http.post<TeacherGitAuthorization>(
-      teacherGitAuthorizationsEndpoint(challengeId),
-      request,
-    );
+    return this.http
+      .post<TeacherGitAuthorization>(teacherGitAuthorizationsEndpoint(challengeId), request)
+      .pipe(map(normalizeTeacherGitAuthorization));
   }
 
   list(challengeId: string): Observable<readonly TeacherGitAuthorizationSummary[]> {
