@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +9,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
-import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import {
+  ChallengeAttemptService,
+  type EntryConfirmation,
+} from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import type { EntryItem } from '../../../roadmap/data-access/challenge-attempt/challenge-entry-items.service';
+import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { ChallengeIntro, ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
@@ -83,6 +89,15 @@ describe('ChallengeIntroPageComponent', () => {
   const opening = signal(false);
   const open = vi.fn<(command: OpenAttemptCommand) => void>();
   const markAttemptOpened = vi.fn();
+  /** The question «enter with these items?» the shared attempt service keeps. */
+  const entryConfirmation = signal<EntryConfirmation | null>(null);
+  const confirmEntry = vi.fn(() => entryConfirmation.set(null));
+  const cancelEntry = vi.fn((_command?: OpenAttemptCommand) => entryConfirmation.set(null));
+  /** The service asks the question for the command the page sent. */
+  const askFor = (command: OpenAttemptCommand, items: EntryItem[] | null): void => {
+    entryConfirmation.set({ command, items });
+    fixture.detectChanges();
+  };
 
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const page = (): ChallengeIntroPageComponent => fixture.componentInstance;
@@ -116,6 +131,9 @@ describe('ChallengeIntroPageComponent', () => {
     open.mockClear();
     reload.mockClear();
     markAttemptOpened.mockClear();
+    entryConfirmation.set(null);
+    confirmEntry.mockClear();
+    cancelEntry.mockClear();
     await TestBed.configureTestingModule({
       imports: [ChallengeIntroPageComponent],
       providers: [
@@ -146,7 +164,17 @@ describe('ChallengeIntroPageComponent', () => {
             }),
           },
         },
-        { provide: ChallengeAttemptService, useValue: { opening, open } },
+        {
+          provide: ChallengeAttemptService,
+          useValue: {
+            opening,
+            open,
+            entryConfirmation,
+            entryConfirmationItems: computed(() => entryConfirmation()?.items ?? []),
+            confirmEntry,
+            cancelEntry,
+          },
+        },
         { provide: LivesNoticeService, useValue: { markAttemptOpened } },
       ],
     }).compileComponents();
@@ -307,7 +335,8 @@ describe('ChallengeIntroPageComponent', () => {
     it('opens the attempt exactly as the roadmap node did', () => {
       startButton().click();
 
-      expect(open).toHaveBeenCalledWith({
+      const { entering, ...command } = open.mock.calls[0][0];
+      expect(command).toEqual({
         courseId: 'course-1',
         nodeId: 'node-1',
         challengeId: 'challenge-1',
@@ -315,6 +344,7 @@ describe('ChallengeIntroPageComponent', () => {
         sectionId: 'unit-1',
         livesPolicy: 'STANDARD',
       });
+      expect(entering).toBeTypeOf('function');
     });
 
     it('drops a lives policy it does not know', () => {
@@ -436,17 +466,22 @@ describe('ChallengeIntroPageComponent', () => {
       expect(page().canStart()).toBe(false);
     });
 
-    it('marks the attempt before opening it, so running out of lives can be explained', () => {
-      startButton().click();
+    /** The student entered: the service runs what the page asked to record on entering. */
+    const enterAttempt = (): void => {
+      open.mock.calls[0][0].entering?.();
+    };
 
+    it('marks the lives only once the student really enters, never on the click alone', () => {
+      startButton().click();
+      expect(markAttemptOpened).not.toHaveBeenCalled();
+
+      enterAttempt();
       expect(markAttemptOpened).toHaveBeenCalledTimes(1);
-      expect(markAttemptOpened.mock.invocationCallOrder[0]).toBeLessThan(
-        open.mock.invocationCallOrder[0],
-      );
     });
 
     it('leaves the lives unknown: outside the roadmap the notice uses the ones it saw last', () => {
       startButton().click();
+      enterAttempt();
 
       expect(markAttemptOpened).toHaveBeenCalledWith('course-1', 'unit-1', null);
     });
@@ -455,6 +490,7 @@ describe('ChallengeIntroPageComponent', () => {
       fixture.componentRef.setInput('sectionId', 'unit-7');
       fixture.detectChanges();
       startButton().click();
+      enterAttempt();
 
       expect(markAttemptOpened.mock.calls[0][1]).toBe('unit-7');
     });
@@ -463,6 +499,7 @@ describe('ChallengeIntroPageComponent', () => {
       fixture.componentRef.setInput('nodeType', 'boss');
       fixture.detectChanges();
       startButton().click();
+      enterAttempt();
       expect(markAttemptOpened).toHaveBeenCalledTimes(1);
     });
 
@@ -482,6 +519,99 @@ describe('ChallengeIntroPageComponent', () => {
       fixture.detectChanges();
       expect(startButton().disabled).toBe(true);
       expect(startButton().getAttribute('aria-busy')).toBe('true');
+    });
+  });
+
+  describe('entry with items', () => {
+    const SHIELD: EntryItem = {
+      itemInstanceId: 'item-1',
+      itemName: 'Escudo',
+      itemEffect: 'ABSORB_FAILURE',
+      art: { kind: 'shield', tier: 2, variant: 'amber' },
+    };
+    const modal = (): ChallengeEntryConfirmComponent =>
+      fixture.debugElement.query(By.directive(ChallengeEntryConfirmComponent))
+        .componentInstance as ChallengeEntryConfirmComponent;
+    const sent = (): OpenAttemptCommand => open.mock.calls[0][0];
+
+    it('keeps the items question closed until the student starts', () => {
+      expect(page().entryConfirmation()).toBeNull();
+      expect(modal().open()).toBe(false);
+    });
+
+    it('asks with the items the challenge would reserve, for the attempt it started', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      expect(page().entryConfirmation()?.command).toBe(sent());
+      expect(modal().open()).toBe(true);
+      expect(modal().items()).toEqual([SHIELD]);
+      expect(modal().courseId()).toBe('course-1');
+    });
+
+    it('asks with no items when the inventory could not be read', () => {
+      startButton().click();
+      askFor(sent(), null);
+
+      expect(modal().open()).toBe(true);
+      expect(page().entryItems()).toEqual([]);
+    });
+
+    it('never shows a question another screen asked', () => {
+      startButton().click();
+      askFor({ ...sent(), nodeId: 'other-node' }, [SHIELD]);
+
+      expect(page().entryConfirmation()).toBeNull();
+      expect(modal().open()).toBe(false);
+    });
+
+    it('enters with the items when the student confirms', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      modal().confirmed.emit();
+
+      expect(confirmEntry).toHaveBeenCalledTimes(1);
+      expect(cancelEntry).not.toHaveBeenCalled();
+    });
+
+    it('drops its own question when the student declines, and reserves nothing', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      modal().cancelled.emit();
+
+      expect(cancelEntry).toHaveBeenCalledWith(sent());
+      expect(confirmEntry).not.toHaveBeenCalled();
+    });
+
+    it('does not confirm a question that is no longer open', () => {
+      startButton().click();
+      page().confirmEntry();
+      expect(confirmEntry).not.toHaveBeenCalled();
+    });
+
+    it('has nothing to drop before the student starts', () => {
+      page().cancelEntry();
+      expect(cancelEntry).not.toHaveBeenCalled();
+    });
+
+    it('drops its question when the student leaves the page, so no challenge stays locked', () => {
+      startButton().click();
+      askFor(sent(), [SHIELD]);
+
+      fixture.destroy();
+
+      expect(cancelEntry).toHaveBeenCalledWith(sent());
+    });
+
+    it('asks again for the second start, with a fresh command', () => {
+      startButton().click();
+      page().cancelEntry();
+      startButton().click();
+
+      expect(open).toHaveBeenCalledTimes(2);
+      expect(open.mock.calls[1][0]).not.toBe(open.mock.calls[0][0]);
     });
   });
 

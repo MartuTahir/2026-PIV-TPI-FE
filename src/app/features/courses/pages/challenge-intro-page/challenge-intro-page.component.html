@@ -108,3 +108,11 @@
     }
   </div>
 </app-page>
+
+<app-challenge-entry-confirm
+  [open]="entryConfirmation() !== null"
+  [items]="entryItems()"
+  [courseId]="entryConfirmation()?.command?.courseId ?? ''"
+  (confirmed)="confirmEntry()"
+  (cancelled)="cancelEntry()"
+/>

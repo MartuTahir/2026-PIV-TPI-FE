@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -13,8 +21,12 @@ import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
-import { AttemptNodeType } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
+import {
+  AttemptNodeType,
+  OpenAttemptCommand,
+} from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
@@ -44,6 +56,7 @@ interface IntroFact {
   imports: [
     PageComponent,
     ChallengeDescriptionComponent,
+    ChallengeEntryConfirmComponent,
     ErrorStateComponent,
     GenericBadge,
     GenericButtonStyle,
@@ -61,6 +74,22 @@ export class ChallengeIntroPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly attempts = inject(ChallengeAttemptService);
   private readonly livesNotice = inject(LivesNoticeService);
+
+  /**
+   * Entry this page asked for. The question «enter with these items?» lives in a shared service,
+   * so the page shows it only for its own attempt, and drops it when the student leaves.
+   */
+  private readonly askedEntry = signal<OpenAttemptCommand | null>(null);
+  /** The attempt about to open would reserve equipped items: the student confirms them first. */
+  readonly entryConfirmation = computed(() => {
+    const pending = this.attempts.entryConfirmation();
+    return pending?.command === this.askedEntry() ? pending : null;
+  });
+  readonly entryItems = computed(() =>
+    this.entryConfirmation() ? this.attempts.entryConfirmationItems() : [],
+  );
+  /** A question left open when the page goes would keep every challenge locked. */
+  private readonly cancelEntryOnLeave = inject(DestroyRef).onDestroy(() => this.cancelEntry());
 
   /** Route parameter. */
   readonly challengeId = input<string>();
@@ -220,21 +249,38 @@ export class ChallengeIntroPageComponent {
     const nodeType = this.attemptNodeType();
     if (!cohortId || !challengeId || !nodeId || !nodeType || this.exhausted()) return;
     const policy = this.livesPolicy();
-    // If this attempt spends the last life, the world explains it when the student comes back.
-    // This page lives outside the roadmap, so it does not read the lives: the notice falls back
-    // to the ones it saw last for this course.
-    this.livesNotice.markAttemptOpened(cohortId, this.sectionId(), null);
-    this.attempts.open({
+    const sectionId = this.sectionId();
+    const command: OpenAttemptCommand = {
       courseId: cohortId,
       nodeId,
       challengeId,
       nodeType,
-      sectionId: this.sectionId(),
+      sectionId,
       livesPolicy: (LIVES_POLICIES as readonly string[]).includes(policy ?? '')
         ? (policy as LivesPolicy)
         : undefined,
       ...(this.isExam() ? { isExam: true } : {}),
-    });
+      // Recorded only once the student really enters, not when they decline the items question.
+      entering: () => {
+        // If this attempt spends the last life, the world explains it when the student comes back.
+        // This page lives outside the roadmap, so it does not read the lives: the notice falls
+        // back to the ones it saw last for this course.
+        this.livesNotice.markAttemptOpened(cohortId, sectionId, null);
+      },
+    };
+    this.askedEntry.set(command);
+    this.attempts.open(command);
+  }
+
+  /** The student enters with the items the challenge reserves. */
+  confirmEntry(): void {
+    if (this.entryConfirmation()) this.attempts.confirmEntry();
+  }
+
+  /** The student does not enter: no attempt is asked for and nothing is reserved. */
+  cancelEntry(): void {
+    const asked = this.askedEntry();
+    if (asked) this.attempts.cancelEntry(asked);
   }
 
   /**
