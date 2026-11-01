@@ -116,6 +116,8 @@ import { ItemCategoryService } from '../../data-access/item-category.service';
 import { AiQuizResult } from '../../data-access/ai-quiz.rules';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import { AiQuizDialogComponent } from '../../ui/ai-quiz-dialog/ai-quiz-dialog.component';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { THEORY_HELP_TOPICS } from '../../help-topics';
 import { QuizBankPanelComponent } from '../../ui/quiz-composer/quiz-bank-panel.component';
 import {
   DraftSelection,
@@ -304,6 +306,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
     GenericTitle,
     GenericViewToggle,
     TPipe,
+    HelpHintComponent,
     QuizBankPanelComponent,
     QuizQuestionRowComponent,
     QuizReviewStepComponent,
@@ -317,6 +320,7 @@ const itemFromRequest = (request: TheoryItemRequest, base?: TheoryItemBase): The
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ComposeQuizPageComponent {
+  protected readonly helpTopics = THEORY_HELP_TOPICS;
   private readonly httpService = inject(HttpGenericService);
   private readonly contentCatalog = inject(ContentCatalogService);
   private readonly bankService = inject(TheoryBankService);

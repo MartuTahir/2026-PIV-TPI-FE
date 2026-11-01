@@ -7,6 +7,17 @@
   min-width: 0;
 }
 
+.panel-search-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  flex: 1 1 12rem;
+}
+
+.panel-search {
+  flex: 1 1 auto;
+}
+
 .panel-tools {
   display: flex;
   flex-wrap: wrap;

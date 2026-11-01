@@ -325,7 +325,7 @@ describe('NodeInspectorComponent · «Datos»', () => {
     );
     expect(mandatory?.checked).toBe(true);
     expect(mandatory?.disabled).toBe(false);
-    expect(buttonByLabel(host, 'Más información')).toBeTruthy();
+    expect(host.querySelector('app-help-hint')).toBeTruthy();
 
     typeInto(name, 'Entrega integradora');
     mandatory?.click();

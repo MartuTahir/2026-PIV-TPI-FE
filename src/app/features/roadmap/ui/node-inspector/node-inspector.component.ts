@@ -11,7 +11,6 @@ import {
   GenericSegmented,
   GenericSelect,
   GenericTabs,
-  GenericTooltip,
   type GenericRadioOption,
   type GenericSegmentedOption,
   type GenericSelectOption,
@@ -19,7 +18,9 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { PrerequisiteMode } from '../../data-access/roadmap/roadmap.models';
+import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import {
   RequirementPopoverComponent,
   type RequirementCandidateRow,
@@ -117,6 +118,7 @@ export interface GroupXpChange {
   selector: 'app-node-inspector',
   standalone: true,
   imports: [
+    HelpHintComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCheckbox,
@@ -126,7 +128,6 @@ export interface GroupXpChange {
     GenericSegmented,
     GenericSelect,
     GenericTabs,
-    GenericTooltip,
     RequirementPopoverComponent,
     RouterLink,
     TPipe,
@@ -136,6 +137,7 @@ export interface GroupXpChange {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NodeInspectorComponent {
+  protected readonly helpTopics = ROADMAP_HELP_TOPICS;
   // --- Head -----------------------------------------------------------------------------------
 
   /** Saved name of the node: the heading. */

@@ -37,6 +37,20 @@
   text-align: end;
 }
 
+.footer-control-with-help {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+}
+
+.random-order-field {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+}
+
 .footer-row {
   display: flex;
   flex-wrap: wrap;

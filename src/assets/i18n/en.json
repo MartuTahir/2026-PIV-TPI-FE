@@ -5369,6 +5369,37 @@
       "edit": "Edit",
       "blockedTitle": "It cannot be saved yet",
       "modes": {}
+    },
+    "help": {
+      "quizComposer": {
+        "title": "Quiz builder",
+        "step1": "This is the theoretical assessment linked to this node's challenge.",
+        "step2": "You can add existing questions from the bank, write new ones, or generate them with AI.",
+        "step3": "Each question has a point value and the total must equal 100 points to save."
+      },
+      "quizBankPicker": {
+        "title": "Question bank",
+        "step1": "This is the repository of reusable theoretical questions for the course.",
+        "step2": "You can filter by question type (multiple choice, T/F, open) and topic category.",
+        "step3": "Tick the checkboxes of multiple questions to add them together to your quiz."
+      },
+      "quizNavigationMode": {
+        "title": "Question navigation",
+        "step1": "Defines how the student moves through questions during their attempt.",
+        "step2": "In Free mode, they can advance, go back, and change answers before submitting.",
+        "step3": "In Sequential mode, each answer is fixed upon moving forward and they cannot return."
+      },
+      "quizRandomOrder": {
+        "title": "Random order",
+        "step1": "Determines whether the question order varies for each student.",
+        "step2": "When enabled, each attempt generates and saves its own randomized sequence.",
+        "step3": "When disabled, all students see the questions in the exact order you arranged."
+      },
+      "quizSplitPoints": {
+        "title": "Distribute points",
+        "step1": "Automatically splits the 100 total points equally among all questions in the quiz.",
+        "step2": "Releases any manually locked scores and rounds decimals to complete the total."
+      }
     }
   },
   "marketplace": {
@@ -7525,6 +7556,126 @@
           "priceRange": "Price must be an integer between 1 and 999,999 coins.",
           "limitMaxRequired": "Enter an integer greater than zero."
         }
+      }
+    },
+    "help": {
+      "reservedCoins": {
+        "title": "Reserved coins",
+        "step1": "Reserved coins are funds held temporarily while operations are pending.",
+        "step2": "They are held while you have a purchase in progress or an open bid in an auction.",
+        "step3": "They become available again automatically if the purchase fails or someone outbids you."
+      },
+      "shields": {
+        "title": "Shields",
+        "step1": "Shields protect your lives when you fail an attempt in a challenge.",
+        "step2": "When failing a challenge with an equipped shield, the shield is consumed instead of losing a life.",
+        "step3": "You can buy them in the market or obtain them by opening chests."
+      },
+      "auctions": {
+        "title": "Course auctions",
+        "step1": "Bid coins for exclusive items before the time runs out.",
+        "step2": "Each bid temporarily holds your coins until the auction ends or someone outbids you.",
+        "step3": "Whoever holds the highest bid when the clock runs out wins the item."
+      },
+      "communityGoals": {
+        "title": "Course goals",
+        "step1": "Pool coins with your course to unlock a shared benefit.",
+        "step2": "Each student freely decides whether to contribute and how much before the deadline.",
+        "step3": "Once the total target is reached, the reward is unlocked for the entire cohort."
+      },
+      "chests": {
+        "title": "Reward chests",
+        "step1": "Open course chests to get exclusive items and rewards.",
+        "step2": "When opening them, you spin a roulette with different probabilities according to item rarity.",
+        "step3": "Obtained items are directly saved in your inventory ready to be equipped."
+      },
+      "manageOffers": {
+        "title": "Publish store offers",
+        "step1": "Set the coin price and available stock for enrolled students of the course.",
+        "step2": "You can configure purchase limits per student and automatic replenishment intervals.",
+        "step3": "Once published, the offer becomes immediately available in the course shop."
+      },
+      "manageChests": {
+        "title": "Create reward chest",
+        "step1": "Group catalog items as rewards and assign them different drop probabilities and rarities.",
+        "step2": "Set the price in coins and the maximum number of chest openings allowed per period.",
+        "step3": "Once published, rewards and rarity weights are frozen to ensure fairness."
+      },
+      "manageAuctions": {
+        "title": "Create course auctions",
+        "step1": "Choose an item from the catalog to auction and set the starting reserve price.",
+        "step2": "Set the closing deadline; each bid temporarily holds the bidding student coins.",
+        "step3": "When the timer expires, the highest bidder automatically receives the won item."
+      },
+      "manageGoals": {
+        "title": "Create community goals",
+        "step1": "Set the total coin target and the collective reward unlocked for the entire cohort.",
+        "step2": "Choose between free contributions or fixed increments per student until the deadline.",
+        "step3": "If the goal is reached on time, the reward is granted to all students in the course."
+      },
+      "salesAnalysis": {
+        "title": "Sales analysis",
+        "step1": "Today's catalog and what was sold in the selected period."
+      },
+      "salesCatalog": {
+        "title": "Catalog",
+        "step1": "Totals since the store opened. They do not change with the period."
+      },
+      "salesHistory": {
+        "title": "Purchase history",
+        "step1": "Who bought what and when. Filter by student or item to see spending and quantity."
+      },
+      "offerPick": {
+        "title": "Choose what to sell",
+        "step1": "Each type has its own mechanics. You can adjust name, price and effect afterwards."
+      },
+      "offerGeneral": {
+        "title": "How students see it",
+        "step1": "The name and description appear in the store exactly as typed."
+      },
+      "offerPricing": {
+        "title": "Price and availability",
+        "step1": "Set the coin price and stock or duration limit for the offer."
+      },
+      "offerDuration": {
+        "title": "Publication duration",
+        "step1": "Optional. Leaving it blank keeps the offer active until the end of the cohort."
+      },
+      "auctionType": {
+        "title": "Choose what to auction",
+        "step1": "The lot comes from an active base template. Lives cannot be auctioned."
+      },
+      "auctionInfo": {
+        "title": "Information and mechanics",
+        "step1": "Lot name, description and effect. Changes apply only to this auction."
+      },
+      "auctionRules": {
+        "title": "Bidding rules",
+        "step1": "The modality defines what students see while the auction is running."
+      },
+      "auctionLaunch": {
+        "title": "Opening schedule",
+        "step1": "You can save as draft, schedule opening or open immediately."
+      },
+      "chestPrizes": {
+        "title": "Available prizes",
+        "step1": "Select equipment or life offers from the course to include as prizes."
+      },
+      "chestWeights": {
+        "title": "Rarity weights",
+        "step1": "Distribute weights across rarity categories (default 60/25/12/3)."
+      },
+      "chestLimits": {
+        "title": "Purchase limit",
+        "step1": "Limit how many chests each student can buy per day, week or entire course."
+      },
+      "goalInfo": {
+        "title": "Goal information",
+        "step1": "Define the title, description and total coins needed to reach the goal."
+      },
+      "goalBenefit": {
+        "title": "Benefit type",
+        "step1": "Choose whether the goal gives a custom perk, store items or a wildcard for everyone."
       }
     }
   },
@@ -21645,7 +21796,33 @@
     "openGraphEditor": "Edit in the learning map",
     "openGraphEditorAria": "Edit the rule of “{{ name }}” in the learning map",
     "cannotConnectReason": "The prerequisite cannot be created: the source node {{ reason }}.",
-    "moveRejected": "The node cannot be moved: {{ reason }}."
+    "moveRejected": "The node cannot be moved: {{ reason }}.",
+    "help": {
+      "dragHint": {
+        "title": "Map arrangement",
+        "step1": "Drag nodes and units on the canvas to arrange the map to your liking.",
+        "step2": "Dropping a node on a sibling swaps them; dropping it on another unit moves it there.",
+        "step3": "Custom positions are saved only in this map view."
+      },
+      "mapView": {
+        "title": "Map view",
+        "step1": "In this view, you can click any node or unit to view its details in the side panel.",
+        "step2": "From here you can edit challenge content, reorder it, or configure unlock rules.",
+        "step3": "You can also use keyboard shortcuts to quickly navigate the learning tree."
+      },
+      "nodeDetail": {
+        "title": "Node details",
+        "step1": "Shows the theoretical or practical challenge assigned to this node.",
+        "step2": "Review its type, prerequisite rules, and whether it is mandatory for completion.",
+        "step3": "Clicking «Edit» lets you change requirements, dates, and allowed inventory items."
+      },
+      "unitDetail": {
+        "title": "Unit management",
+        "step1": "Units group together nodes and themes in the learning roadmap.",
+        "step2": "Creating and naming units is managed in Courses; here you manage nodes and subsections.",
+        "step3": "You can set prerequisites so the entire unit unlocks only after meeting criteria."
+      }
+    }
   },
   "entityEditor": {
     "challengeSource": "Challenge source",
@@ -21862,7 +22039,44 @@
     "resourceRemovalError": "We could not remove this resource. Check your connection and try again.",
     "materialSourceTitleRequired": "Enter a title before uploading or creating the content.",
     "challengeLimitsHint": "Empty = uses the chosen challenge's. 0 retries = no retries; empty time = no limit.",
-    "help": "Help",
+    "help": {
+      "newChallenge": {
+        "title": "Create a new challenge",
+        "step1": "Clicking this takes you to the Engine with the configuration already chosen in this panel.",
+        "step2": "Design the tasks and save the challenge in the dedicated editor.",
+        "step3": "Once saved, it is automatically assigned to this roadmap node."
+      },
+      "availability": {
+        "title": "Availability window",
+        "step1": "Set the start date and time when the node will become available to students.",
+        "step2": "Optionally set a deadline until which students can complete or submit it.",
+        "step3": "Outside this window, students can see the node on the map but cannot start it."
+      },
+      "challengeLimits": {
+        "title": "Challenge limits",
+        "step1": "Leaving fields empty applies the default limits configured in the challenge itself.",
+        "step2": "For retries, enter 0 if students should have only one attempt with no second chances.",
+        "step3": "For time limit, leave it blank if they can solve it without a countdown timer."
+      },
+      "livesPolicy": {
+        "title": "Lives policy",
+        "step1": "Consumes life: each failed attempt takes away one life from the student.",
+        "step2": "Life recovery: solving this challenge rewards the student by restoring lives.",
+        "step3": "No impact: the challenge does not alter student lives on success or failure."
+      },
+      "allowedItems": {
+        "title": "Allowed items",
+        "step1": "Select which marketplace items (shields, wildcards, or consumables) can be activated.",
+        "step2": "Students can only equip items in this challenge if you check them in this list.",
+        "step3": "If you do not select any, the challenge can only be played with standard resources."
+      },
+      "nodeUnlockRules": {
+        "title": "Unlock rules",
+        "step1": "You can choose any node, unit, or subsection of the course as a prerequisite regardless of order.",
+        "step2": "If you configure no requirements, the content unlocks automatically upon completing the previous node in its unit.",
+        "step3": "Circular dependencies that would block student progression are not allowed."
+      }
+    },
     "helpAbout": "Help about: {{ topic }}",
     "rulesPicker": {
       "hint": "Prerequisites are chosen in selection mode: any node of the course, whatever its unit or its order, and a unit or subsection as an element of its own. Enter with “Choose prerequisites”.",
@@ -22115,6 +22329,18 @@
         "scope": "Roadmap progress scope set",
         "assignment": "New roadmap assigned to the group",
         "sharedRoadmaps": "Previously shared roadmaps restricted"
+      }
+    },
+    "help": {
+      "roadmaps": {
+        "title": "Course roadmaps",
+        "step1": "The primary roadmap is the one students see by default.",
+        "step2": "You can add additional roadmaps and choose how their XP counts."
+      },
+      "multiple": {
+        "title": "Allow multiple roadmaps",
+        "step1": "To create another roadmap, turn on «Allow multiple roadmaps».",
+        "step2": "Turning it off won't delete existing ones: it only prevents creating new ones."
       }
     }
   },
@@ -22712,6 +22938,20 @@
       "rootAll": "Must complete ALL:",
       "rootAny": "Must complete ANY OF:",
       "apply": "Apply rule"
+    },
+    "help": {
+      "requirements": {
+        "title": "Unlock prerequisites",
+        "step1": "Prerequisites are previous nodes or units that students must complete before accessing this content.",
+        "step2": "You can select map elements and require all of them or set alternative branches.",
+        "step3": "If you do not assign any prerequisites, the content is unlocked right away upon entering."
+      },
+      "combine": {
+        "title": "Combine conditions",
+        "step1": "Allows you to build advanced logic by grouping prerequisites with «AND» or «OR» operators.",
+        "step2": "Helpful for branch requirements, like requiring Unit 1 AND (Unit 2 OR Unit 3).",
+        "step3": "Each created group can include its own minimum experience (XP) requirement."
+      }
     }
   },
   "inventoryRm": {
@@ -25027,7 +25267,14 @@
     "errorForbidden": "Only the professor in charge of the course can change the guide character.",
     "previewAria": "Preview of {{ name }}",
     "rotateHint": "Drag to rotate the character. You can also use the left and right arrow keys.",
-    "noPreview": "Your browser cannot show the 3D preview."
+    "noPreview": "Your browser cannot show the 3D preview.",
+    "help": {
+      "guide": {
+        "title": "Guide character",
+        "step1": "This character greets your students in each unit Library. Choose their name and appearance.",
+        "step2": "The robe and book are always the same; each biome also adds a unique accessory."
+      }
+    }
   },
   "codeLines": {
     "line": "Line {{ line }}",
@@ -26073,6 +26320,12 @@
         "step1": "Displays the record of all attempts started and submitted by students for this challenge.",
         "step2": "Details the score obtained, time spent, attempt number, and opened and submitted dates.",
         "step3": "Use the search bar and status selector to find students by name or student ID and filter by submission result."
+      },
+      "sqlAndPersistence": {
+        "title": "SQL query and persistence",
+        "step1": "SQL is an independent query challenge that is evaluated on its own.",
+        "step2": "H2 persistence connects an embedded database to a Java project (available depending on platform support).",
+        "step3": "If changing technology alters the challenge mode, confirmation will be requested without losing data."
       }
     }
   },
@@ -31149,6 +31402,20 @@
       "saving": "Saving…",
       "discard": "Discard",
       "save": "Save"
+    },
+    "help": {
+      "mandatoryNode": {
+        "title": "Mandatory node",
+        "step1": "A mandatory node is a required challenge or content item to complete the unit.",
+        "step2": "Only mandatory nodes can be chosen as prerequisites for other subsequent nodes.",
+        "step3": "Optional nodes let students earn extra coins and experience without blocking progress."
+      },
+      "nodeUnlockMatch": {
+        "title": "Unlock fulfillment",
+        "step1": "The fulfillment mode defines how prerequisites must be completed to unlock this node.",
+        "step2": "With «All», students must complete every prerequisite (AND), while «Any» requires only one (OR).",
+        "step3": "You can also require a minimum amount of XP as an additional unlock condition."
+      }
     }
   },
   "worldSettings": {

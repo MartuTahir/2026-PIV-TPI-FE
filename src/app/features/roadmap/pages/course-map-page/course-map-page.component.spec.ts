@@ -283,7 +283,7 @@ describe('CourseMapPageComponent (teacher map in nodes)', () => {
     );
     expect(labels.some(l => l.includes('Editar') || l.includes('Borrar'))).toBe(false);
     expect(labels.some(l => l.includes('Subir') || l.includes('Bajar'))).toBe(false);
-    expect(root.textContent).toContain('Las unidades se gestionan en Materias');
+    expect(root.querySelector('app-help-hint')).toBeTruthy();
     expect('openNewSection' in component).toBe(false);
   });
 

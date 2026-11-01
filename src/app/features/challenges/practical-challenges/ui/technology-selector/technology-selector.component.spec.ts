@@ -106,7 +106,7 @@ describe('TechnologySelectorComponent', () => {
       expect(radios()[0]?.checked).toBe(true);
       expect(new Set(radios().map(radio => radio.name)).size).toBe(1);
       expect(host().querySelector('.hint')?.textContent).toContain('elegí un único lenguaje');
-      expect(host().querySelector('.group-hint')?.textContent).toContain('no cambia la modalidad');
+      expect(host().querySelector('.query-group app-help-hint')).not.toBeNull();
     });
 
     it('emits a tick of the entry picked', () => {
@@ -192,11 +192,8 @@ describe('TechnologySelectorComponent', () => {
 
   it('explains that SQL is standalone and H2 only shows when the catalog lists it', () => {
     fixture.detectChanges();
-    const text = host().querySelector('.group-hint')?.textContent ?? '';
-    expect(text).toContain('independiente');
-    expect(text).toContain('H2');
-    expect(text).toContain('solo si la plataforma la ofrece');
-    expect(text).toContain('confirmación');
+    const helpHint = host().querySelector('.query-group app-help-hint');
+    expect(helpHint).not.toBeNull();
     expect(host().textContent).not.toContain('Persistencia H2 disponible');
     expect(host().querySelectorAll('li.option').length).toBe(4);
   });

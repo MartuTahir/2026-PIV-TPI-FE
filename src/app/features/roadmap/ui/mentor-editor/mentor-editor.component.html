@@ -1,8 +1,10 @@
 <generic-card padding="md">
   <section class="mentor" aria-labelledby="mentor-title">
     <header class="mentor-head">
-      <h2 id="mentor-title" class="mentor-title">{{ 'mentorEditor.title' | t }}</h2>
-      <p class="mentor-intro">{{ 'mentorEditor.intro' | t }}</p>
+      <div class="mentor-title-row">
+        <h2 id="mentor-title" class="mentor-title">{{ 'mentorEditor.title' | t }}</h2>
+        <app-help-hint [topic]="helpTopics.mentorGuide" />
+      </div>
     </header>
 
     <div class="mentor-body">
@@ -61,8 +63,6 @@
             />
           </div>
         }
-
-        <p class="mentor-fixed">{{ 'mentorEditor.fixed' | t }}</p>
 
         @if (error()) {
           <p class="mentor-error" role="alert">{{ error() }}</p>

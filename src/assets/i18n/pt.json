@@ -5368,6 +5368,37 @@
       "questions": "Perguntas",
       "edit": "Editar",
       "blockedTitle": "Ainda não é possível salvar"
+    },
+    "help": {
+      "quizComposer": {
+        "title": "Criação do questionário",
+        "step1": "É a avaliação teórica associada ao desafio deste nó.",
+        "step2": "Você pode adicionar perguntas existentes do banco, redigir novas ou gerá-las com IA.",
+        "step3": "Cada pergunta tem uma pontuação e o total deve somar exatamente 100 pontos para salvar."
+      },
+      "quizBankPicker": {
+        "title": "Banco de perguntas",
+        "step1": "É o repositório de perguntas teóricas reutilizáveis da disciplina.",
+        "step2": "Você pode filtrar por tipo (múltipla escolha, V/F, aberta) e categoria temática.",
+        "step3": "Marque as caixas de seleção de várias perguntas para adicioná-las juntas ao questionário."
+      },
+      "quizNavigationMode": {
+        "title": "Navegação entre perguntas",
+        "step1": "Define como o estudante navega pelas perguntas durante a tentativa.",
+        "step2": "No modo Livre, pode avançar, retroceder e alterar respostas antes de enviar.",
+        "step3": "No modo Sequencial, cada resposta fica fixa ao avançar e não é possível voltar."
+      },
+      "quizRandomOrder": {
+        "title": "Ordem aleatória",
+        "step1": "Determina se a sequência de perguntas varia para cada aluno.",
+        "step2": "Quando ativado, cada tentativa gera e salva uma ordem própria e aleatória.",
+        "step3": "Quando desativado, todos os alunos veem as perguntas na mesma ordem em que foram organizadas."
+      },
+      "quizSplitPoints": {
+        "title": "Distribuir pontos",
+        "step1": "Divide automaticamente os 100 pontos totais em partes iguais entre as perguntas do questionário.",
+        "step2": "Libera as pontuações fixadas manualmente e ajusta decimais para completar o total."
+      }
     }
   },
   "marketplace": {
@@ -7505,6 +7536,126 @@
           "priceRange": "O preço deve ser um número inteiro entre 1 e 999.999 moedas.",
           "limitMaxRequired": "Insira um número inteiro maior que zero."
         }
+      }
+    },
+    "help": {
+      "reservedCoins": {
+        "title": "Moedas reservadas",
+        "step1": "As moedas reservadas são fundos retidos temporariamente durante operações pendentes.",
+        "step2": "Elas ficam bloqueadas enquanto você tem uma compra em andamento ou um lance aberto em um leilão.",
+        "step3": "Elas voltam a ficar disponíveis automaticamente se a compra falhar ou se alguém superar seu lance."
+      },
+      "shields": {
+        "title": "Escudos",
+        "step1": "Os escudos protegem suas vidas quando você reprova uma tentativa em um desafio.",
+        "step2": "Ao falhar em um desafio com um escudo equipado, o escudo é consumido em vez de perder uma vida.",
+        "step3": "Você pode comprá-los no mercado ou obtê-los abrindo baús."
+      },
+      "auctions": {
+        "title": "Leilões do curso",
+        "step1": "Dê lances de moedas por itens exclusivos antes que o tempo acabe.",
+        "step2": "Cada lance retém suas moedas temporariamente até o término ou alguém cobrir sua oferta.",
+        "step3": "Quem tiver o maior lance quando o relógio zerar leva o item."
+      },
+      "communityGoals": {
+        "title": "Metas do curso",
+        "step1": "Junte moedas com seu curso para desbloquear um benefício compartilhado.",
+        "step2": "Cada aluno decide livremente se contribui e quanto antes do prazo final.",
+        "step3": "Ao atingir o valor total exigido, a recompensa é desbloqueada para toda a turma."
+      },
+      "chests": {
+        "title": "Baús de recompensas",
+        "step1": "Abra baús do curso para obter itens e recompensas exclusivas.",
+        "step2": "Ao abri-los, você gira uma roleta com probabilidades variadas de acordo com a raridade do item.",
+        "step3": "Os itens obtidos são salvos diretamente no seu inventário prontos para serem equipados."
+      },
+      "manageOffers": {
+        "title": "Publicar ofertas na loja",
+        "step1": "Configure o preço em moedas e o estoque disponível para os alunos da turma.",
+        "step2": "Você pode definir limites de compra por aluno e períodos de reposição automática.",
+        "step3": "Ao publicar, a oferta ficará imediatamente disponível na loja do curso."
+      },
+      "manageChests": {
+        "title": "Criar baú de recompensas",
+        "step1": "Agrupe itens do catálogo como prêmios atribuindo diferentes probabilidades e raridades.",
+        "step2": "Defina o preço em moedas e o limite máximo de aberturas permitidas por período.",
+        "step3": "Depois de publicado, os prêmios e pesos ficam congelados para garantir transparência."
+      },
+      "manageAuctions": {
+        "title": "Criar leilões do curso",
+        "step1": "Escolha o item do catálogo a ser leiloado e defina o lance inicial mínimo.",
+        "step2": "Defina a data e hora de encerramento; cada lance retém temporariamente as moedas do aluno.",
+        "step3": "Ao fim do prazo, o maior lance recebe o item automaticamente."
+      },
+      "manageGoals": {
+        "title": "Criar metas comunitárias",
+        "step1": "Defina o montante total em moedas e a recompensa coletiva desbloqueada para toda a turma.",
+        "step2": "Escolha entre contribuições livres ou valores fixos por estudante até o prazo final.",
+        "step3": "Se a meta for atingida no prazo, o benefício é concedido a todos os alunos do curso."
+      },
+      "salesAnalysis": {
+        "title": "Análise de vendas",
+        "step1": "O catálogo de hoje e o que foi vendido no período selecionado."
+      },
+      "salesCatalog": {
+        "title": "Catálogo",
+        "step1": "Totais desde a abertura da loja. Não mudam com o período."
+      },
+      "salesHistory": {
+        "title": "Histórico de compras",
+        "step1": "Quem comprou o quê e quando. Filtre por aluno ou por item para ver o gasto e a quantidade."
+      },
+      "offerPick": {
+        "title": "Escolha o que vender",
+        "step1": "Cada tipo traz sua mecânica. Você pode ajustar nome, preço e efeito depois."
+      },
+      "offerGeneral": {
+        "title": "Como os alunos veem",
+        "step1": "O nome e a descrição aparecem na loja exatamente como digitados."
+      },
+      "offerPricing": {
+        "title": "Preço e disponibilidade",
+        "step1": "Defina o preço em moedas e o estoque ou prazo da oferta."
+      },
+      "offerDuration": {
+        "title": "Duração da publicação",
+        "step1": "Opcional. Se deixar em branco, a publicação dura até o fim da turma."
+      },
+      "auctionType": {
+        "title": "Escolha o que leiloar",
+        "step1": "O lote vem de um modelo base ativo. Vidas não podem ser leiloadas."
+      },
+      "auctionInfo": {
+        "title": "Informações e mecânica",
+        "step1": "Nome, descrição e efeito do lote. As alterações valem apenas para este leilão."
+      },
+      "auctionRules": {
+        "title": "Como dar lances",
+        "step1": "A modalidade define o que os alunos veem enquanto o leilão estiver aberto."
+      },
+      "auctionLaunch": {
+        "title": "Quando abre",
+        "step1": "Você pode salvar como rascunho, agendar a abertura ou abrir agora."
+      },
+      "chestPrizes": {
+        "title": "Prêmios disponíveis",
+        "step1": "Selecione ofertas do curso do tipo equipamento ou vida para incluir como prêmios."
+      },
+      "chestWeights": {
+        "title": "Pesos de raridade",
+        "step1": "Distribua os pesos para cada categoria de raridade (padrão 60/25/12/3)."
+      },
+      "chestLimits": {
+        "title": "Limite de compra",
+        "step1": "Limite quantos baús cada aluno pode comprar por dia, semana ou no curso todo."
+      },
+      "goalInfo": {
+        "title": "Informações da meta",
+        "step1": "Defina o título, descrição e total de moedas necessárias para completá-la."
+      },
+      "goalBenefit": {
+        "title": "Tipo de benefício",
+        "step1": "Escolha se a meta concede benefício livre, itens da loja ou coringa para todos."
       }
     }
   },
@@ -21586,7 +21737,33 @@
     "openGraphEditor": "Editar no mapa de aprendizagem",
     "openGraphEditorAria": "Editar a regra de «{{ name }}» no mapa de aprendizagem",
     "cannotConnectReason": "Não é possível criar o pré-requisito: o nó de origem {{ reason }}.",
-    "moveRejected": "Não é possível mover o nó: {{ reason }}."
+    "moveRejected": "Não é possível mover o nó: {{ reason }}.",
+    "help": {
+      "dragHint": {
+        "title": "Organização do mapa",
+        "step1": "Arraste nós e unidades na tela para organizar o mapa conforme preferir.",
+        "step2": "Soltar um nó sobre um irmão troca suas posições; sobre outra unidade, move-o para ela.",
+        "step3": "As posições livres são salvas apenas nesta visualização de mapa."
+      },
+      "mapView": {
+        "title": "Vista do mapa",
+        "step1": "Nesta visualização você pode clicar em qualquer nó ou unidade para ver detalhes no painel.",
+        "step2": "Aqui você pode editar conteúdos, alterar a ordem ou definir regras de desbloqueio.",
+        "step3": "Você também pode consultar atalhos de teclado para navegar rapidamente pela árvore."
+      },
+      "nodeDetail": {
+        "title": "Detalhes do nó",
+        "step1": "Exibe o desafio teórico ou prático atribuído a este nó.",
+        "step2": "Você pode consultar seu tipo, regras de pré-requisito e obrigatoriedade.",
+        "step3": "Ao clicar em «Editar», você altera instruções, datas e itens permitidos."
+      },
+      "unitDetail": {
+        "title": "Gestão da unidade",
+        "step1": "As unidades agrupam nós e tópicos na árvore de aprendizagem.",
+        "step2": "A criação e o nome das unidades são gerenciados em Matérias; aqui você organiza nós e subseções.",
+        "step3": "Você pode definir pré-requisitos para liberar a unidade mediante critérios."
+      }
+    }
   },
   "entityEditor": {
     "challengeList": {
@@ -21763,7 +21940,44 @@
     },
     "materialSourceHtml": "Código HTML",
     "materialSourceHtmlHint": "Você escreve ou cola uma página web com prévia e, ao salvá-la, ela fica vinculada a esta leitura.",
-    "help": "Ayuda",
+    "help": {
+      "newChallenge": {
+        "title": "Criar um novo desafio",
+        "step1": "Ao clicar, levamos você ao Motor com as configurações já escolhidas neste painel.",
+        "step2": "Desenhe as tarefas e salve o desafio no editor dedicado.",
+        "step3": "Ao salvar, ele retorna automaticamente atribuído a este nó do roadmap."
+      },
+      "availability": {
+        "title": "Janela de disponibilidade",
+        "step1": "Defina a data e hora a partir da qual o nó estará liberado para os estudantes.",
+        "step2": "É possível fixar uma data limite até a qual poderão resolver ou entregar o desafio.",
+        "step3": "Fora dessa janela, os alunos visualizam o nó no mapa mas não conseguem iniciá-lo."
+      },
+      "challengeLimits": {
+        "title": "Limites do desafio",
+        "step1": "Se deixar os campos vazios, serão aplicados os limites padrão definidos no desafio.",
+        "step2": "Em tentativas, digite 0 caso queira apenas uma tentativa sem novas chances.",
+        "step3": "No tempo limite, deixe em branco para que possam resolver sem pressão de tempo."
+      },
+      "livesPolicy": {
+        "title": "Política de vidas",
+        "step1": "Consome vida: cada tentativa reprovada desconta uma vida do estudante.",
+        "step2": "Recuperação de vida: concluir este desafio recompensa o estudante devolvendo vidas.",
+        "step3": "Sem impacto: o desafio não altera as vidas do estudante em acertos ou erros."
+      },
+      "allowedItems": {
+        "title": "Itens permitidos",
+        "step1": "Selecione quais itens do mercado (escudos, coringas ou consumíveis) podem ser ativados.",
+        "step2": "Os estudantes só poderão equipar neste desafio os itens marcados nesta lista.",
+        "step3": "Se nenhum for selecionado, o desafio será realizado apenas com recursos padrão."
+      },
+      "nodeUnlockRules": {
+        "title": "Regras de desbloqueio",
+        "step1": "Você pode escolher qualquer nó, unidade ou subseção do curso como pré-requisito, independentemente da ordem.",
+        "step2": "Se você não configurar nenhum requisito, o conteúdo é desbloqueado automaticamente ao concluir o anterior de sua unidade.",
+        "step3": "Não são permitidas dependências circulares que bloqueiem o progresso do estudante."
+      }
+    },
     "helpAbout": "Ayuda sobre: {{ topic }}",
     "scopeTitle": "Escopo destas alterações",
     "scopeBody": "Estas alterações se aplicam somente a este nó neste curso. Não modificam a configuração geral do desafio no catálogo.",
@@ -22056,6 +22270,18 @@
         "scope": "Configurou-se o progresso por roteiro",
         "assignment": "Novo roteiro atribuído ao grupo",
         "sharedRoadmaps": "Os roteiros compartilhados foram restringidos"
+      }
+    },
+    "help": {
+      "roadmaps": {
+        "title": "Roadmaps do curso",
+        "step1": "O principal é o que os alunos veem por padrão.",
+        "step2": "Você pode adicionar outros roadmaps e escolher como o XP é contabilizado."
+      },
+      "multiple": {
+        "title": "Permitir vários roadmaps",
+        "step1": "Para criar outro roadmap, ative «Permitir vários roadmaps».",
+        "step2": "Desativar não apaga os existentes: apenas impede criar novos."
       }
     }
   },
@@ -22653,6 +22879,20 @@
       "rootAll": "Deve concluir TODAS:",
       "rootAny": "Deve concluir QUALQUER UMA DE:",
       "apply": "Aplicar regra"
+    },
+    "help": {
+      "requirements": {
+        "title": "Pré-requisitos de desbloqueio",
+        "step1": "Os pré-requisitos são os nós ou unidades que o aluno deve concluir antes de acessar este conteúdo.",
+        "step2": "Você pode marcar elementos do mapa e exigir todos juntos ou por caminhos alternativos.",
+        "step3": "Se você não definir nenhum requisito, o conteúdo fica liberado automaticamente desde o início."
+      },
+      "combine": {
+        "title": "Combinar condições",
+        "step1": "Permite criar estruturas lógicas avançadas agrupando requisitos com operadores «E» ou «OU».",
+        "step2": "Útil para criar ramificações, por exemplo: Unidade 1 E (Unidade 2 OU Unidade 3).",
+        "step3": "Cada grupo criado pode ter sua própria exigência de experiência mínima (XP)."
+      }
     }
   },
   "inventoryRm": {
@@ -25101,7 +25341,14 @@
     "errorForbidden": "Só o professor responsável pelo curso pode alterar o personagem-guia.",
     "previewAria": "Pré-visualização de {{ name }}",
     "rotateHint": "Arraste para girar o personagem. Você também pode usar as setas esquerda e direita.",
-    "noPreview": "Seu navegador não pode exibir a visualização 3D."
+    "noPreview": "Seu navegador não pode exibir a visualização 3D.",
+    "help": {
+      "guide": {
+        "title": "Personagem guia",
+        "step1": "É quem recebe os alunos na Biblioteca de cada unidade. Escolha o nome e a aparência.",
+        "step2": "A túnica e o livro são sempre os mesmos; cada bioma inclui também um acessório próprio."
+      }
+    }
   },
   "codeLines": {
     "line": "Linha {{ line }}",
@@ -26147,6 +26394,12 @@
         "step1": "Mostra o registro de todas as tentativas iniciadas e enviadas pelos alunos neste desafio.",
         "step2": "Detalha o resultado obtido, o tempo gasto, o número da tentativa e as datas de abertura e entrega.",
         "step3": "Use o buscador e o seletor de estado para encontrar alunos por nome ou matrícula e filtrar pelo resultado da entrega."
+      },
+      "sqlAndPersistence": {
+        "title": "Consulta SQL e persistência",
+        "step1": "SQL é um desafio de consulta independente avaliado separadamente.",
+        "step2": "A persistência H2 conecta um banco de dados embutido a um projeto Java (disponível conforme suporte da plataforma).",
+        "step3": "Se alterar a tecnologia mudar a modalidade do desafio, será solicitada confirmação prévia sem perder dados."
       }
     }
   },
@@ -30579,6 +30832,20 @@
       "saving": "Salvando…",
       "discard": "Descartar",
       "save": "Salvar"
+    },
+    "help": {
+      "mandatoryNode": {
+        "title": "Nó obrigatório",
+        "step1": "Um nó obrigatório é um conteúdo ou desafio indispensável para concluir a unidade.",
+        "step2": "Apenas nós obrigatórios podem ser definidos como pré-requisitos de outros nós posteriores.",
+        "step3": "Os nós opcionais permitem obter moedas e XP extras sem travar o avanço no mapa."
+      },
+      "nodeUnlockMatch": {
+        "title": "Cumprimento de desbloqueio",
+        "step1": "O modo de cumprimento define quantos pré-requisitos o aluno precisa concluir para liberar este nó.",
+        "step2": "Com «Todos», o aluno precisa concluir cada pré-requisito (E), enquanto com «Qualquer» basta um só (OU).",
+        "step3": "Você também pode exigir um mínimo de XP como condição extra de desbloqueio."
+      }
     }
   },
   "organization": {

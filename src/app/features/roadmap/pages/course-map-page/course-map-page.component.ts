@@ -18,6 +18,8 @@ import { ActivatedRoute, Router, RouterLink, type UrlTree } from '@angular/route
 import { catchError, distinctUntilChanged, finalize, of, startWith, switchMap } from 'rxjs';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -526,6 +528,7 @@ function operandRowId(operand: RequirementDraftNode): string {
   selector: 'app-course-map-page',
   standalone: true,
   imports: [
+    HelpHintComponent,
     GenericTitle,
     GenericButtonStyle,
     NgTemplateOutlet,
@@ -558,6 +561,7 @@ function operandRowId(operand: RequirementDraftNode): string {
   styleUrls: ['./course-map-page.component.css', './course-map-page.panel.css'],
 })
 export class CourseMapPageComponent {
+  protected readonly helpTopics = ROADMAP_HELP_TOPICS;
   protected readonly kindLabel = ENTITY_KIND_LABEL;
   private readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);

@@ -563,20 +563,7 @@
                         ) | t
                       }}
                     </generic-button>
-                    <generic-tooltip [text]="'entityEditor.newChallengeBody' | t">
-                      <generic-button
-                        variant="quiet"
-                        size="sm"
-                        [iconOnly]="true"
-                        class="help-icon"
-                        [ariaLabel]="
-                          'entityEditor.helpAbout'
-                            | t: { topic: ('entityEditor.createChallenge' | t) }
-                        "
-                      >
-                        <generic-status-icon tone="info" [size]="16" />
-                      </generic-button>
-                    </generic-tooltip>
+                    <app-help-hint [topic]="helpTopics.newChallenge" />
                   </div>
                 }
               </div>
@@ -711,20 +698,7 @@
         <fieldset class="editor-section">
           <legend>
             <span>{{ 'entityEditor.sections.availability' | t }}</span>
-            <generic-tooltip [text]="'entityEditor.windowHint' | t">
-              <generic-button
-                variant="quiet"
-                size="sm"
-                [iconOnly]="true"
-                class="help-icon"
-                [ariaLabel]="
-                  'entityEditor.helpAbout'
-                    | t: { topic: ('entityEditor.sections.availability' | t) }
-                "
-              >
-                <generic-status-icon tone="info" [size]="16" />
-              </generic-button>
-            </generic-tooltip>
+            <app-help-hint [topic]="helpTopics.availability" />
           </legend>
           <div class="window-grid">
             <generic-date-time-field
@@ -748,20 +722,7 @@
           <fieldset class="editor-section">
             <legend>
               <span>{{ 'entityEditor.sections.challengeLimits' | t }}</span>
-              <generic-tooltip [text]="'entityEditor.challengeLimitsHint' | t">
-                <generic-button
-                  variant="quiet"
-                  size="sm"
-                  [iconOnly]="true"
-                  class="help-icon"
-                  [ariaLabel]="
-                    'entityEditor.helpAbout'
-                      | t: { topic: ('entityEditor.sections.challengeLimits' | t) }
-                  "
-                >
-                  <generic-status-icon tone="info" [size]="16" />
-                </generic-button>
-              </generic-tooltip>
+              <app-help-hint [topic]="helpTopics.challengeLimits" />
             </legend>
             <div class="window-grid">
               <generic-input
@@ -799,19 +760,7 @@
             <fieldset class="editor-section">
               <legend>
                 <span>{{ 'entityEditor.sections.lives' | t }}</span>
-                <generic-tooltip [text]="'entityEditor.livesHint' | t">
-                  <generic-button
-                    variant="quiet"
-                    size="sm"
-                    [iconOnly]="true"
-                    class="help-icon"
-                    [ariaLabel]="
-                      'entityEditor.helpAbout' | t: { topic: ('entityEditor.sections.lives' | t) }
-                    "
-                  >
-                    <generic-status-icon tone="info" [size]="16" />
-                  </generic-button>
-                </generic-tooltip>
+                <app-help-hint [topic]="helpTopics.livesPolicy" />
               </legend>
               <div class="lives-field">
                 <generic-segmented
@@ -842,21 +791,8 @@
           <fieldset class="editor-section">
             <legend>
               <span>{{ 'entityEditor.allowedItems' | t }}</span>
-              <generic-tooltip [text]="'entityEditor.allowedItemsHint' | t">
-                <generic-button
-                  variant="quiet"
-                  size="sm"
-                  [iconOnly]="true"
-                  class="help-icon"
-                  [ariaLabel]="
-                    'entityEditor.helpAbout' | t: { topic: ('entityEditor.allowedItems' | t) }
-                  "
-                >
-                  <generic-status-icon tone="info" [size]="16" />
-                </generic-button>
-              </generic-tooltip>
+              <app-help-hint [topic]="helpTopics.allowedItems" />
             </legend>
-            <p class="field-hint">{{ 'entityEditor.allowedItemsHint' | t }}</p>
             <app-allowed-items-picker [offers]="itemOffers()" [(selected)]="itemEffects" />
           </fieldset>
         }
@@ -909,15 +845,11 @@
             @if (!isNew()) {
               · {{ 'rulesWizard.node.titleFor' | t: { name: title() } }}
             }
+            <app-help-hint [topic]="helpTopics.nodeUnlockRules" />
           </legend>
           @if (!showsRulePicker()) {
             <p class="field-hint">{{ 'rulesWizard.combinedHint' | t }}</p>
           } @else {
-            <p class="field-hint">{{ 'entityEditor.rulesPicker.hint' | t }}</p>
-            @if (isNew()) {
-              <p class="field-hint">{{ 'entityEditor.rulesPicker.newHint' | t }}</p>
-            }
-
             <!--
             The same button opens and closes the mode, so the focus stays on it. While it is on, a
             click outside the drawer does not close it and the pick can be dropped from here.

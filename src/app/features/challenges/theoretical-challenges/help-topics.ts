@@ -37,7 +37,18 @@ export const THEORY_TYPE_HELP_TOPICS = Object.fromEntries(
  * only the spec reads, so it does not travel in the bundle.
  */
 export const THEORY_HELP_TOPICS: Readonly<
-  Record<'categories' | 'draftVersion' | 'draftImport' | 'correctionQueue', HelpTopic>
+  Record<
+    | 'categories'
+    | 'draftVersion'
+    | 'draftImport'
+    | 'correctionQueue'
+    | 'quizComposer'
+    | 'quizBankPicker'
+    | 'quizNavigationMode'
+    | 'quizRandomOrder'
+    | 'quizSplitPoints',
+    HelpTopic
+  >
 > = {
   correctionQueue: {
     id: 'correctionQueue',
@@ -61,6 +72,47 @@ export const THEORY_HELP_TOPICS: Readonly<
       'theoryBankUi.help.draftVersion.step2',
       'theoryBankUi.help.draftVersion.step3',
     ],
+  },
+  quizComposer: {
+    id: 'quizComposer',
+    titleKey: 'myQuiz.help.quizComposer.title',
+    stepKeys: [
+      'myQuiz.help.quizComposer.step1',
+      'myQuiz.help.quizComposer.step2',
+      'myQuiz.help.quizComposer.step3',
+    ],
+  },
+  quizBankPicker: {
+    id: 'quizBankPicker',
+    titleKey: 'myQuiz.help.quizBankPicker.title',
+    stepKeys: [
+      'myQuiz.help.quizBankPicker.step1',
+      'myQuiz.help.quizBankPicker.step2',
+      'myQuiz.help.quizBankPicker.step3',
+    ],
+  },
+  quizNavigationMode: {
+    id: 'quizNavigationMode',
+    titleKey: 'myQuiz.help.quizNavigationMode.title',
+    stepKeys: [
+      'myQuiz.help.quizNavigationMode.step1',
+      'myQuiz.help.quizNavigationMode.step2',
+      'myQuiz.help.quizNavigationMode.step3',
+    ],
+  },
+  quizRandomOrder: {
+    id: 'quizRandomOrder',
+    titleKey: 'myQuiz.help.quizRandomOrder.title',
+    stepKeys: [
+      'myQuiz.help.quizRandomOrder.step1',
+      'myQuiz.help.quizRandomOrder.step2',
+      'myQuiz.help.quizRandomOrder.step3',
+    ],
+  },
+  quizSplitPoints: {
+    id: 'quizSplitPoints',
+    titleKey: 'myQuiz.help.quizSplitPoints.title',
+    stepKeys: ['myQuiz.help.quizSplitPoints.step1', 'myQuiz.help.quizSplitPoints.step2'],
   },
   draftImport: {
     id: 'draftImport',

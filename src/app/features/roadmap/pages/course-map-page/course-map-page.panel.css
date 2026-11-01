@@ -282,3 +282,10 @@ kbd {
     transition: none;
   }
 }
+
+.side-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}

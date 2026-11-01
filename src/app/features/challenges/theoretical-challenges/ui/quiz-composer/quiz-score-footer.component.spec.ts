@@ -64,7 +64,7 @@ describe('QuizScoreFooterComponent', () => {
   it('lays the controls out in one row: navigation, random order, score, split, save', () => {
     const row = element.querySelector('.footer-row')!;
     const order = [...row.children].map(child =>
-      child.tagName === 'GENERIC-SEGMENTED'
+      child.tagName === 'GENERIC-SEGMENTED' || child.classList.contains('footer-control-with-help')
         ? 'navigation'
         : child.className.split(' ').find(name => name !== 'ng-star-inserted'),
     );

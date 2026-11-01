@@ -9,6 +9,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { CHALLENGES_HELP_TOPICS } from '../../../help-topics';
 
 import { TechnologyKind, TechnologyOption } from '../../data-access/technology-selection.models';
 
@@ -36,7 +38,14 @@ const KIND_TONE = {
  */
 @Component({
   selector: 'app-technology-selector',
-  imports: [GenericBadge, GenericCheckbox, GenericRadioGroup, NgTemplateOutlet, TPipe],
+  imports: [
+    GenericBadge,
+    GenericCheckbox,
+    GenericRadioGroup,
+    HelpHintComponent,
+    NgTemplateOutlet,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <fieldset class="selector" [disabled]="disabled()" [attr.aria-describedby]="hintId">
@@ -54,17 +63,12 @@ const KIND_TONE = {
       </ul>
       @if (queryOptions().length) {
         <section class="query-group" [attr.aria-labelledby]="queryTitleId">
-          <h3 class="group-title" [id]="queryTitleId">
-            {{ 'technologySelector.group.query' | t }}
-          </h3>
-          <p class="group-hint">
-            {{
-              (single()
-                ? 'technologySelector.group.queryHintSingle'
-                : 'technologySelector.group.queryHint'
-              ) | t
-            }}
-          </p>
+          <div class="query-title-row">
+            <h3 class="group-title" [id]="queryTitleId">
+              {{ 'technologySelector.group.query' | t }}
+            </h3>
+            <app-help-hint [topic]="helpTopics.sqlAndPersistence" />
+          </div>
           <ul class="options" [attr.aria-labelledby]="queryTitleId">
             @for (option of queryOptions(); track option.id) {
               <ng-container
@@ -145,6 +149,11 @@ const KIND_TONE = {
       padding-block-start: var(--space-2);
       border-block-start: 1px solid var(--tpi-border);
     }
+    .query-title-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+    }
     .group-title {
       margin: 0;
       font-size: inherit;
@@ -186,6 +195,7 @@ const KIND_TONE = {
   `,
 })
 export class TechnologySelectorComponent {
+  protected readonly helpTopics = CHALLENGES_HELP_TOPICS;
   readonly options = input.required<readonly TechnologyOption[]>();
   /** Ids ticked right now. */
   readonly selection = input<readonly string[]>([]);

@@ -127,7 +127,10 @@
       {{ commissionLabel() }}
     </span>
     @if (!showListView()) {
-      <span class="context-hint">{{ 'courseMap.dragHint' | t }}</span>
+      <span class="context-hint-chip">
+        <span class="context-label">{{ 'courseMap.help.dragHint.title' | t }}</span>
+        <app-help-hint [topic]="helpTopics.mapDrag" />
+      </span>
     }
   </div>
 
@@ -759,9 +762,16 @@
           </generic-button>
         </div>
 
-        <generic-title [level]="2" class="side-title">
-          {{ emojiFor(s) }} {{ s.label }}
-        </generic-title>
+        <div class="side-title-row">
+          <generic-title [level]="2" class="side-title">
+            {{ emojiFor(s) }} {{ s.label }}
+          </generic-title>
+          @if (s.kind === 'node') {
+            <app-help-hint [topic]="helpTopics.nodeDetail" />
+          } @else if (s.kind === 'section') {
+            <app-help-hint [topic]="helpTopics.unitDetail" />
+          }
+        </div>
         @if (s.kind === 'section' && zoneParentOf(s.id); as parent) {
           <!-- A zone (HU-58): back to the section that holds it -->
           <generic-button class="side-back" variant="ghost" size="sm" (click)="select(parent.id)">
@@ -782,15 +792,10 @@
             {{ 'courseMap.hiddenUnit' | t }}
           </generic-badge>
         }
-        <p class="side-text">{{ s.detail }}</p>
 
         @if (s.kind === 'section') {
           <!-- Units belong to Courses; the reminder sits above what this panel does own (M-11). -->
-          @if (!zoneParentOf(s.id)) {
-            <generic-callout tone="info" density="compact" class="side-note">
-              {{ 'courseMap.unitInCourses' | t }}
-            </generic-callout>
-          }
+
           <div class="side-stats">
             <generic-stat
               [label]="'courseMap.factNodes' | t"
@@ -939,9 +944,6 @@
 
         <div class="side-actions">
           @if (s.kind === 'section') {
-            @if (!zoneParentOf(s.id)) {
-              <p class="side-text wide">{{ 'courseMap.unitInCourses' | t }}</p>
-            }
             <p class="side-text wide">{{ requirementsSummary('section', s.id) }}</p>
             <a
               genericButton
@@ -1019,26 +1021,12 @@
           }
         </div>
       } @else {
-        <generic-title [level]="2" class="side-heading">
-          {{ 'courseMap.mapView' | t }}
-        </generic-title>
-        @if (mapHintVisible()) {
-          <p class="side-hint">
-            {{ 'courseMap.mapHint' | t }}
-            <button
-              type="button"
-              genericButton
-              [iconOnly]="true"
-              variant="quiet"
-              size="sm"
-              class="hint-dismiss"
-              [attr.aria-label]="'courseMap.hideMapHint' | t"
-              (click)="mapHintVisible.set(false)"
-            >
-              <generic-icon name="close" [size]="16" />
-            </button>
-          </p>
-        }
+        <div class="side-title-row">
+          <generic-title [level]="2" class="side-heading">
+            {{ 'courseMap.mapView' | t }}
+          </generic-title>
+          <app-help-hint [topic]="helpTopics.mapView" />
+        </div>
         <p class="side-count">
           {{ 'courseMap.summary' | t: { nodes: nodes().length, edges: edges().length } }}
         </p>

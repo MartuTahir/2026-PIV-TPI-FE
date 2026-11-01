@@ -46,6 +46,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import {
   CONTENT_FILE_ACCEPT,
   MAX_CONTENT_FILE_BYTES,
@@ -271,6 +273,7 @@ interface PublishedResource {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    HelpHintComponent,
     AllowedItemsPickerComponent,
     QuizEditActionComponent,
     OverlayFocusDirective,
@@ -311,6 +314,7 @@ interface PublishedResource {
   styleUrl: './entity-editor-dialog.component.css',
 })
 export class EntityEditorDialogComponent implements OnInit {
+  protected readonly helpTopics = ROADMAP_HELP_TOPICS;
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');

@@ -6,7 +6,6 @@
         {{ headerTitle() || ('challengeCreate.ui.definition.title' | t) }}
       </h2>
     </generic-tooltip>
-    <app-field-help placement="right" field="challengeCard" />
     <span class="rt-plain" [hidden]="!editor.formatHidden()">
       {{ 'challengeCreate.richText.hiddenFormat' | t }}
       <app-field-help placement="right" field="hiddenFormat" />
@@ -39,7 +38,6 @@
         <div class="lbl">
           {{ 'challengeCreate.ui.definition.type' | t }}
           <span class="req">*</span>
-          <app-field-help placement="right" field="type" />
         </div>
         <generic-segmented
           class="type-seg"
@@ -56,7 +54,6 @@
         <div class="lbl">
           {{ 'challengeCreate.ui.definition.difficulty' | t }}
           <span class="req">*</span>
-          <app-field-help placement="right" field="difficulty" />
         </div>
         <generic-carousel
           [label]="'challengeCreate.ui.difficultyCarousel.label' | t"

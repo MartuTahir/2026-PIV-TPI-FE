@@ -61,23 +61,7 @@
             [checked]="dataMandatory()"
             (checkedChange)="dataMandatoryChange.emit($event)"
           />
-          <generic-tooltip
-            [text]="
-              mandatoryEditable()
-                ? ('graphEditor.data.mandatoryHint' | t)
-                : ('graphEditor.data.mandatoryFixed' | t)
-            "
-          >
-            <button
-              type="button"
-              genericIconButton
-              size="sm"
-              class="info"
-              [attr.aria-label]="'graphEditor.unlock.info' | t"
-            >
-              ⓘ
-            </button>
-          </generic-tooltip>
+          <app-help-hint [topic]="helpTopics.mandatoryNode" />
         </div>
         @if (dataError()) {
           <p class="hint is-error" role="alert">{{ dataError() }}</p>
@@ -124,16 +108,15 @@
 
               <span class="row-label" aria-hidden="true">
                 {{ 'graphEditor.unlock.match' | t }}
+                <app-help-hint [topic]="helpTopics.nodeUnlockMatch" />
               </span>
-              <generic-tooltip [text]="'graphEditor.unlock.matchHelp' | t">
-                <generic-segmented
-                  size="sm"
-                  [label]="'graphEditor.unlock.match' | t"
-                  [options]="matchOptions()"
-                  [value]="active.op"
-                  (valueChange)="matchChange.emit($event)"
-                />
-              </generic-tooltip>
+              <generic-segmented
+                size="sm"
+                [label]="'graphEditor.unlock.match' | t"
+                [options]="matchOptions()"
+                [value]="active.op"
+                (valueChange)="matchChange.emit($event)"
+              />
 
               <span class="row-label" aria-hidden="true">
                 {{ 'graphEditor.unlock.xp' | t }}

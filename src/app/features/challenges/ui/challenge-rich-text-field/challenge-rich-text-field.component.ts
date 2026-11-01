@@ -23,7 +23,6 @@ import {
   ViewEncapsulation,
 } from '@angular/core';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { FieldHelpComponent } from '../field-help/field-help.component';
 import {
   buildPreviewDocument,
   DESCRIPTION_HTML_MAX_LENGTH,
@@ -67,7 +66,6 @@ function scrollParent(element: HTMLElement): HTMLElement | null {
   selector: 'app-challenge-rich-text-field',
   standalone: true,
   imports: [
-    FieldHelpComponent,
     GenericButton,
     GenericIcon,
     GenericInput,

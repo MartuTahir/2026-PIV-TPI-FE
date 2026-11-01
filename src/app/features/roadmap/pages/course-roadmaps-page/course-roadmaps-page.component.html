@@ -1,10 +1,12 @@
 <section class="roadmaps" aria-labelledby="roadmaps-heading">
   <header class="roadmaps-head">
     <div class="roadmaps-heading">
-      <h2 id="roadmaps-heading" #heading class="roadmaps-title" tabindex="-1">
-        {{ 'courseRoadmaps.title' | t }}
-      </h2>
-      <p class="roadmaps-lead">{{ 'courseRoadmaps.lead' | t }}</p>
+      <div class="roadmaps-title-row">
+        <h2 id="roadmaps-heading" #heading class="roadmaps-title" tabindex="-1">
+          {{ 'courseRoadmaps.title' | t }}
+        </h2>
+        <app-help-hint [topic]="helpTopics.courseRoadmaps" />
+      </div>
     </div>
   </header>
 
@@ -26,13 +28,15 @@
 
   <div class="settings">
     @if (settings.hasValue()) {
-      <generic-switch
-        [label]="'courseRoadmaps.multiple.label' | t"
-        [hint]="'courseRoadmaps.multiple.hint' | t"
-        [disabled]="readOnly() || saving()"
-        [(checked)]="allowMultiple"
-        (checkedChange)="toggleMultiple($event)"
-      />
+      <div class="settings-switch-row">
+        <generic-switch
+          [label]="'courseRoadmaps.multiple.label' | t"
+          [disabled]="readOnly() || saving()"
+          [(checked)]="allowMultiple"
+          (checkedChange)="toggleMultiple($event)"
+        />
+        <app-help-hint [topic]="helpTopics.multipleRoadmaps" />
+      </div>
     } @else if (settings.error()) {
       <generic-callout tone="danger" [title]="'courseRoadmaps.multiple.errorTitle' | t">
         <p>{{ 'courseRoadmaps.multiple.errorBody' | t }}</p>
@@ -56,9 +60,7 @@
         >
           {{ 'courseRoadmaps.actions.create' | t }}
         </generic-button>
-      } @else if (!readOnly()) {
-        <p class="toolbar-hint">{{ 'courseRoadmaps.multiple.needed' | t }}</p>
-      }
+      } @else if (!readOnly()) {}
       <generic-view-toggle
         class="view-toggle"
         [(mode)]="viewMode"

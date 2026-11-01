@@ -19,6 +19,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import type { CourseMentor } from '../../data-access/mentor/course-mentor.service';
 import {
   DEFAULT_MENTOR_LOOK,
@@ -40,6 +42,7 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
 @Component({
   selector: 'app-mentor-editor',
   imports: [
+    HelpHintComponent,
     GenericButton,
     GenericCard,
     GenericInput,
@@ -54,6 +57,7 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
   styleUrl: './mentor-editor.component.css',
 })
 export class MentorEditorComponent {
+  protected readonly helpTopics = ROADMAP_HELP_TOPICS;
   /** What the course has saved (null fields = Hernán's defaults). */
   readonly mentor = input.required<CourseMentor>();
   /** A save is in flight: the form waits. */

@@ -39,6 +39,8 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { ROADMAP_HELP_TOPICS } from '../../help-topics';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -99,6 +101,7 @@ const GROUP_ERRORS = new Set([
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    HelpHintComponent,
     CourseRoadmapsListComponent,
     RouterLink,
     GenericButton,
@@ -120,6 +123,7 @@ const GROUP_ERRORS = new Set([
   styleUrl: './course-roadmaps-page.component.css',
 })
 export class CourseRoadmapsPageComponent {
+  protected readonly helpTopics = ROADMAP_HELP_TOPICS;
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(CourseRoadmapsService);
   private readonly toast = inject(ToastService);

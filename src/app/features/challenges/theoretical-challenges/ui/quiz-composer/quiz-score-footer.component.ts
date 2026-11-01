@@ -20,6 +20,8 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { THEORY_HELP_TOPICS } from '../../help-topics';
 
 export type ScoreTone = 'success' | 'danger' | 'gold';
 
@@ -52,12 +54,14 @@ export function scoreTone(
     GenericSwitch,
     GenericTooltip,
     TPipe,
+    HelpHintComponent,
   ],
   templateUrl: './quiz-score-footer.component.html',
   styleUrl: './quiz-score-footer.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class QuizScoreFooterComponent {
+  protected readonly helpTopics = THEORY_HELP_TOPICS;
   /** The sum of the points, in cents of the scale. */
   readonly totalCents = input.required<number>();
   /** The full score, in cents of the scale. */
