@@ -57,11 +57,15 @@ export class PromptDialogComponent {
   readonly backToEdit = output<void>();
   readonly fixCriteria = output<void>();
   readonly review = output<void>();
+  readonly keepWaiting = output<void>();
 
   protected readonly help = CALIBRATION_HELP;
   protected readonly limits = AUTHORING_LIMITS;
   protected readonly open = computed(() => this.phase() !== 'closed');
-  protected readonly waiting = computed(() => ['checking', 'proposing'].includes(this.phase()));
+  /** The AI is working or its proposal waits for review: the dialog cannot be dismissed. */
+  protected readonly held = computed(() =>
+    ['checking', 'proposing', 'ready'].includes(this.phase()),
+  );
   protected readonly titleKey = computed(() => `calibrationFlow.prompt.title.${this.phase()}`);
 
   /** mm:ss until the block ends. */

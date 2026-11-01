@@ -33642,11 +33642,13 @@
       "blockedHint": "Enquanto isso, você pode melhorar as descrições ou usar «Com IA externa».",
       "backToCriteria": "Voltar aos critérios",
       "tryAgain": "Tentar de novo",
+      "keepWaiting": "Continuar esperando",
       "received": "Proposta recebida",
       "readyBody": "A IA montou 3 níveis por critério e {{ n }} casos de teste. Revise-os antes de iniciar a calibração.",
       "review": "Revisar a proposta",
       "failedTitle": "Não foi possível montar a proposta",
       "failure": {
+        "CONNECTION": "Perdemos a conexão com o servidor, mas seu pedido continua em andamento. Você pode continuar esperando ou retomá-lo depois em Calibração.",
         "AI_DISABLED": "A IA está desligada neste curso. Habilite-a em Calibração e tente de novo.",
         "BUDGET_EXHAUSTED": "O curso não tem orçamento de IA disponível. Avise o administrador.",
         "INVALID_MODEL_OUTPUT": "A IA não respondeu bem. Tente de novo.",

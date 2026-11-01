@@ -33642,11 +33642,13 @@
       "blockedHint": "Meanwhile you can improve the descriptions or use «With an external AI».",
       "backToCriteria": "Back to the criteria",
       "tryAgain": "Try again",
+      "keepWaiting": "Keep waiting",
       "received": "Proposal received",
       "readyBody": "The AI built 3 levels per criterion and {{ n }} test cases. Review them before starting the calibration.",
       "review": "Review the proposal",
       "failedTitle": "The proposal could not be built",
       "failure": {
+        "CONNECTION": "We lost the connection with the server, but your request is still running. You can keep waiting or resume it later from Calibration.",
         "AI_DISABLED": "AI is turned off for this course. Turn it on in Calibration and try again.",
         "BUDGET_EXHAUSTED": "The course has no AI budget left. Tell the administrator.",
         "INVALID_MODEL_OUTPUT": "The AI did not answer properly. Try again.",

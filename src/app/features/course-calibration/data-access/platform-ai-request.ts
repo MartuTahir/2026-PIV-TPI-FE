@@ -3,7 +3,7 @@ import { catchError, EMPTY, forkJoin, Observable, of, Subscription, switchMap, t
 
 import { Criterion, toDimensionInputs } from './authoring-criteria';
 import { failureAnswer } from './calibration.models';
-import { isFinishedJob, pollJob } from './job-polling';
+import { isFinishedJob, isTransientFailure, pollJob } from './job-polling';
 import {
   clearPendingJob,
   PendingAuthoringJob,
@@ -20,8 +20,9 @@ import {
 } from './rubric-authoring.models';
 
 /**
- * Where the prompt dialog is: loading the suggested prompt, editing it, waiting for the AI (it
- * cannot be closed then), told what is missing, blocked for a while, finished or failed.
+ * Where the prompt dialog is: loading the suggested prompt, editing it, waiting for the AI or
+ * holding its proposal (it cannot be closed then), told what is missing, blocked for a while,
+ * finished or failed.
  */
 export type RequestPhase =
   | 'closed'
@@ -36,7 +37,13 @@ export type RequestPhase =
 
 /** Why the request stopped, as a key of `calibrationFlow.prompt.failure`. */
 export type RequestFailure =
-  AssistFailureCode | 'JOB_ACTIVE' | 'PREFLIGHT_REQUIRED' | 'FORBIDDEN' | 'NOT_ENABLED' | 'UNKNOWN';
+  | AssistFailureCode
+  | 'CONNECTION'
+  | 'JOB_ACTIVE'
+  | 'PREFLIGHT_REQUIRED'
+  | 'FORBIDDEN'
+  | 'NOT_ENABLED'
+  | 'UNKNOWN';
 
 /** What the request needs from the flow. */
 export interface RequestInput {
@@ -69,8 +76,11 @@ export class PlatformAiRequest {
   /** The bundle the AI proposed, once `ready`. */
   readonly proposal = signal<RubricBundle | null>(null);
 
-  /** The dialog can be closed except while the AI works. */
-  readonly closable = computed(() => !['checking', 'proposing'].includes(this.phase()));
+  /**
+   * The dialog can be closed except while the AI works or its proposal waits to be reviewed: that
+   * answer cost the course AI budget, so it is not dropped with a click outside.
+   */
+  readonly closable = computed(() => !['checking', 'proposing', 'ready'].includes(this.phase()));
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.running?.unsubscribe());
@@ -116,6 +126,28 @@ export class PlatformAiRequest {
     this.phase.set('closed');
   }
 
+  /** The teacher took the proposal: only now is there nothing left to resume. */
+  finish(): void {
+    if (this.input) clearPendingJob(this.input.courseId);
+    this.phase.set('closed');
+  }
+
+  /** Follows again the job of this dialog after losing the connection with the server. */
+  keepWaiting(): void {
+    const courseId = this.input?.courseId;
+    if (!courseId || !this.resume(courseId)) this.backToEdit();
+  }
+
+  /** @returns whether leaving now loses nothing: the job is kept in this browser to resume it */
+  canResumeLater(): boolean {
+    const courseId = this.input?.courseId;
+    return (
+      ['checking', 'proposing', 'ready'].includes(this.phase()) &&
+      !!courseId &&
+      !!readPendingJob(courseId)
+    );
+  }
+
   /** Sends the prompt: first the check of each criterion, then, if it is enough, the proposal. */
   send(): void {
     const input = this.input;
@@ -148,6 +180,7 @@ export class PlatformAiRequest {
       caseCount: pending.caseCount,
       templateId: pending.templateId,
     };
+    this.failure.set(null);
     this.prompt.set(pending.userPrompt);
     this.sentAt.set(pending.startedAt);
     const body: RubricAssistInput = {
@@ -157,18 +190,10 @@ export class PlatformAiRequest {
     };
     if (pending.kind === 'preflight') {
       this.phase.set('checking');
-      this.run(
-        this.followPreflight(this.input, body, pending.id).pipe(
-          catchError((failure: unknown) => this.fail(failure)),
-        ),
-      );
+      this.run(this.followPreflight(this.input, body, pending.id));
     } else {
       this.phase.set('proposing');
-      this.run(
-        this.followProposal(courseId, pending.id).pipe(
-          catchError((failure: unknown) => this.fail(failure)),
-        ),
-      );
+      this.run(this.followProposal(courseId, pending.id));
     }
     return pending;
   }
@@ -181,6 +206,7 @@ export class PlatformAiRequest {
         if (job.result?.sufficient) return this.propose(input, body, job.id);
         return this.insufficient(input.courseId, job);
       }),
+      catchError((failure: unknown) => this.failFollowing(failure)),
     );
   }
 
@@ -199,12 +225,13 @@ export class PlatformAiRequest {
       switchMap(job => {
         if (!isFinishedJob(job.status)) return EMPTY;
         if (job.status === 'FAILED' || !job.result) return this.jobFailed(courseId, job);
-        clearPendingJob(courseId);
+        // The job stays on record until `finish()`: a reload here finds the proposal again.
         this.proposal.set(job.result);
         this.attemptsUsed.set(0);
         this.phase.set('ready');
         return EMPTY;
       }),
+      catchError((failure: unknown) => this.failFollowing(failure)),
     );
   }
 
@@ -232,6 +259,24 @@ export class PlatformAiRequest {
     return EMPTY;
   }
 
+  /**
+   * A job on record failed to be followed. It is forgotten only when the server spoke about it: a
+   * lost connection or a job still active leave it there, because the record is the only way back
+   * to it (the server cannot list the active request yet, pending P4).
+   */
+  private failFollowing(failure: unknown) {
+    const keep =
+      isTransientFailure(failure) || authoringErrorCode(failure) === 'AUTHORING_JOB_ACTIVE';
+    if (!keep && this.input) clearPendingJob(this.input.courseId);
+    if (isTransientFailure(failure) && !isBlocked(failure)) {
+      this.failure.set('CONNECTION');
+      this.phase.set('failed');
+      return EMPTY;
+    }
+    return this.fail(failure);
+  }
+
+  /** A request that created nothing failed: any job on record is another one, and stays. */
   private fail(failure: unknown) {
     const code = authoringErrorCode(failure);
     if (code === 'EVALUATION_AUTHORING_BLOCKED') {
@@ -239,7 +284,6 @@ export class PlatformAiRequest {
       this.phase.set('blocked');
       return EMPTY;
     }
-    if (this.input) clearPendingJob(this.input.courseId);
     this.failure.set(
       code === 'AUTHORING_JOB_ACTIVE'
         ? 'JOB_ACTIVE'
@@ -275,6 +319,9 @@ export class PlatformAiRequest {
     this.running = work.subscribe();
   }
 }
+
+const isBlocked = (failure: unknown): boolean =>
+  authoringErrorCode(failure) === 'EVALUATION_AUTHORING_BLOCKED';
 
 function failureStatus(failure: unknown): RequestFailure {
   const status = failureAnswer(failure)?.status;

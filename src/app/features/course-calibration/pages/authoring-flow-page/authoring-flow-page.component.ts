@@ -438,7 +438,7 @@ export class AuthoringFlowPageComponent {
     const bundle = this.request.proposal();
     if (!bundle) return;
     this.store.setDraft(bundle, this.request.prompt().trim());
-    this.request.close();
+    this.request.finish();
     this.store.step.set('levels');
   }
 
@@ -641,10 +641,14 @@ export class AuthoringFlowPageComponent {
     return !!this.store.draft() || this.snapshot() !== this.initialSignature;
   }
 
-  /** Leaving in the middle asks first; a request the AI is working on is kept to resume. */
+  /** Leaving in the middle asks first, unless all that is on screen can be resumed from the hub. */
+  private losesWork(): boolean {
+    if (this.finished || !this.dirty()) return false;
+    return !!this.store.draft() || !this.request.canResumeLater();
+  }
+
   canLeave(): boolean | Promise<boolean> {
-    if (this.finished || !this.dirty() || this.request.phase() === 'checking') return true;
-    if (this.request.phase() === 'proposing') return true;
+    if (!this.losesWork()) return true;
     this.leaveOpen.set(true);
     return new Promise<boolean>(resolve => (this.resolveLeave = resolve));
   }
@@ -657,9 +661,7 @@ export class AuthoringFlowPageComponent {
   }
 
   onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (!this.finished && this.dirty() && this.request.phase() === 'closed') {
-      event.preventDefault();
-    }
+    if (this.losesWork()) event.preventDefault();
   }
 
   readonly leaveMessage = computed<{ key: string; params: Record<string, string | number> }>(() => {

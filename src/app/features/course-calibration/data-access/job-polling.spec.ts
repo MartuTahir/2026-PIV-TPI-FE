@@ -1,7 +1,8 @@
-import { firstValueFrom, Observable, of, toArray } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom, Observable, of, throwError, toArray } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { pollJob } from './job-polling';
+import { isTransientFailure, MAX_POLL_FAILURES, pollJob } from './job-polling';
 import { RubricAssistJob } from './rubric-authoring.models';
 
 describe('job polling', () => {
@@ -38,5 +39,36 @@ describe('job polling', () => {
     await vi.advanceTimersByTimeAsync(3_000);
     expect(read).toHaveBeenCalledTimes(2);
     expect((await done).at(-1)?.status).toBe('FAILED');
+  });
+
+  const failing = (status: number): Observable<never> =>
+    throwError(() => new HttpErrorResponse({ status }));
+
+  it('keeps asking through a passing failure', async () => {
+    vi.useFakeTimers();
+    const read = vi
+      .fn((): Observable<RubricAssistJob> => of(job('COMPLETED')))
+      .mockReturnValueOnce(of(job('RUNNING')))
+      .mockReturnValueOnce(failing(503))
+      .mockReturnValueOnce(failing(0));
+    const seen = firstValueFrom(pollJob(read).pipe(toArray()));
+    await vi.runAllTimersAsync();
+    expect((await seen).map(item => item.status)).toEqual(['RUNNING', 'COMPLETED']);
+    expect(read).toHaveBeenCalledTimes(4);
+  });
+
+  it('gives up after too many failures in a row, and at once on a 4xx', async () => {
+    vi.useFakeTimers();
+    const down = vi.fn((): Observable<RubricAssistJob> => failing(502));
+    const outcome = firstValueFrom(pollJob(down)).catch((failure: unknown) => failure);
+    await vi.runAllTimersAsync();
+    expect(isTransientFailure(await outcome)).toBe(true);
+    expect(down).toHaveBeenCalledTimes(MAX_POLL_FAILURES + 1);
+
+    const gone = vi.fn((): Observable<RubricAssistJob> => failing(404));
+    const answer = firstValueFrom(pollJob(gone)).catch((failure: unknown) => failure);
+    await vi.runAllTimersAsync();
+    expect(isTransientFailure(await answer)).toBe(false);
+    expect(gone).toHaveBeenCalledTimes(1);
   });
 });

@@ -3,13 +3,23 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { readPendingJob, savePendingJob } from './pending-job';
+import { clearPendingJob, readPendingJob, savePendingJob } from './pending-job';
 import { PlatformAiRequest } from './platform-ai-request';
 import { RubricAuthoringService } from './rubric-authoring-api';
 import { RubricAssistInput, RubricAssistJob, RubricAuthoringLock } from './rubric-authoring.models';
 
 const criteria = [{ name: 'Claridad', weight: 100, description: 'Explica con sus palabras.' }];
 const input = { courseId: 'c1', rubricName: 'TP2', criteria, caseCount: 3, templateId: '' };
+const running = {
+  kind: 'proposal' as const,
+  id: 'p9',
+  rubricName: 'TP2',
+  caseCount: 3,
+  userPrompt: 'Armá',
+  criteria,
+  templateId: '',
+  startedAt: 1,
+};
 const job = <R>(status: RubricAssistJob['status'], result?: R): RubricAssistJob<R> => ({
   id: 'j1',
   status,
@@ -80,6 +90,97 @@ describe('PlatformAiRequest', () => {
     ).toBe('j1');
     expect(request.phase()).toBe('ready');
     expect(request.proposal()?.schema_version).toBe(1);
+  });
+
+  it('holds a ready proposal until the teacher takes it, through a click outside or a reload', async () => {
+    request.open(input);
+    request.send();
+    await vi.runAllTimersAsync();
+    expect(request.phase()).toBe('ready');
+    expect(request.closable()).toBe(false);
+    request.close();
+    expect(request.phase()).toBe('ready');
+    expect(readPendingJob('c1')).toMatchObject({ kind: 'proposal', id: 'p1' });
+    expect(request.canResumeLater()).toBe(true);
+
+    request.finish();
+    expect(request.phase()).toBe('closed');
+    expect(readPendingJob('c1')).toBeNull();
+    expect(request.canResumeLater()).toBe(false);
+  });
+
+  it('keeps a running job when the connection is lost, and follows it again on request', async () => {
+    savePendingJob('c1', running);
+    api['proposal'].mockImplementation(() =>
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    request.resume('c1');
+    await vi.runAllTimersAsync();
+    expect(request.phase()).toBe('failed');
+    expect(request.failure()).toBe('CONNECTION');
+    expect(readPendingJob('c1')).toMatchObject({ id: 'p9' });
+
+    api['proposal'].mockImplementation(() => of(job('RUNNING')));
+    request.keepWaiting();
+    expect(request.phase()).toBe('proposing');
+    expect(request.failure()).toBeNull();
+  });
+
+  it('goes back to the prompt when the job to keep waiting for is not on record', async () => {
+    api['preflight'].mockImplementation(() =>
+      throwError(() => new HttpErrorResponse({ status: 503 })),
+    );
+    request.open(input);
+    request.send();
+    await vi.runAllTimersAsync();
+    expect(request.failure()).toBe('CONNECTION');
+    clearPendingJob('c1');
+    request.keepWaiting();
+    expect(request.phase()).toBe('edit');
+  });
+
+  it('survives one failed check of the job without saying anything', async () => {
+    savePendingJob('c1', running);
+    api['proposal'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+    request.resume('c1');
+    expect(request.phase()).toBe('proposing');
+    await vi.runAllTimersAsync();
+    expect(request.phase()).toBe('ready');
+  });
+
+  it('forgets a job only when the server says it is gone', async () => {
+    savePendingJob('c1', running);
+    api['proposal'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })));
+    request.resume('c1');
+    await vi.runAllTimersAsync();
+    expect(request.failure()).toBe('NOT_ENABLED');
+    expect(readPendingJob('c1')).toBeNull();
+  });
+
+  it('leaves the job on record when a new request finds it active', () => {
+    savePendingJob('c1', running);
+    api['requestPreflight'].mockReturnValueOnce(
+      throwError(
+        () => new HttpErrorResponse({ status: 409, error: { code: 'AUTHORING_JOB_ACTIVE' } }),
+      ),
+    );
+    request.open(input);
+    request.send();
+    expect(request.failure()).toBe('JOB_ACTIVE');
+    expect(readPendingJob('c1')).toMatchObject({ id: 'p9' });
+  });
+
+  it('forgets the checked job when asking for its proposal is refused', async () => {
+    api['requestProposal'].mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({ status: 409, error: { code: 'AUTHORING_PREFLIGHT_REQUIRED' } }),
+      ),
+    );
+    request.open(input);
+    request.send();
+    await vi.runAllTimersAsync();
+    expect(request.failure()).toBe('PREFLIGHT_REQUIRED');
     expect(readPendingJob('c1')).toBeNull();
   });
 
@@ -171,6 +272,7 @@ describe('PlatformAiRequest', () => {
     await vi.runAllTimersAsync();
     expect(api['proposal']).toHaveBeenCalledWith('c1', 'p9');
     expect(request.phase()).toBe('ready');
+    request.finish();
     expect(request.resume('c1')).toBeNull();
   });
 

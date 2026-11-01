@@ -2,7 +2,7 @@
   size="lg"
   [open]="open()"
   [title]="titleKey() | t"
-  [dismissable]="!waiting()"
+  [dismissable]="!held()"
   [closeLabel]="'calibrationFlow.common.close' | t"
   (openChange)="onOpenChange($event)"
 >
@@ -110,9 +110,15 @@
         <generic-button variant="ghost" (click)="closed.emit()">
           {{ 'calibrationFlow.common.close' | t }}
         </generic-button>
-        <generic-button variant="primary" (click)="backToEdit.emit()">
-          {{ 'calibrationFlow.prompt.tryAgain' | t }}
-        </generic-button>
+        @if (failure() === 'CONNECTION') {
+          <generic-button variant="primary" (click)="keepWaiting.emit()">
+            {{ 'calibrationFlow.prompt.keepWaiting' | t }}
+          </generic-button>
+        } @else {
+          <generic-button variant="primary" (click)="backToEdit.emit()">
+            {{ 'calibrationFlow.prompt.tryAgain' | t }}
+          </generic-button>
+        }
       </div>
     }
     @default {
