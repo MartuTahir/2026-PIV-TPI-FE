@@ -1,6 +1,6 @@
 import { registerLocaleData } from '@angular/common';
 import localeEsAr from '@angular/common/locales/es-AR';
-import { type WritableSignal, signal } from '@angular/core';
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,7 +83,9 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
     const text = el.textContent ?? '';
     expect(text).toContain('Insignias obtenidas (1)');
     expect(text).toContain('Sin rasguños');
-    expect(text).toContain('Sección completada sin perder vidas · Obtenida el 12/10/2026');
+    expect(text).toContain('Sección completada sin perder vidas');
+    // The date is not on the card: it shows in the detail, on click.
+    expect(text).not.toContain('Obtenida el 12/10/2026');
     expect(text).toContain('Insignias pendientes (1)');
     expect(text).toContain('XP mínimo acumulado: 500');
   });
@@ -118,7 +120,7 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
 
   it('draws the pending badges of the list as locked, like the cards, and the earned ones in color', async () => {
     const { fixture, el } = await render();
-    (fixture.componentInstance as unknown as { view: WritableSignal<string> }).view.set('list');
+    fixture.componentRef.setInput('view', 'list');
     fixture.detectChanges();
 
     const tables = el.querySelectorAll('generic-table');
@@ -205,8 +207,8 @@ describe('StudentBadgesComponent («Mis insignias»)', () => {
 
       expect(el.textContent).toContain('¡Ganaste una insignia!');
       expect(el.textContent).toContain('Ver mis insignias');
-      expect(el.querySelectorAll('.confetti').length).toBeGreaterThan(0);
-      expect(el.querySelector('.celebration')?.getAttribute('aria-hidden')).toBe('true');
+      expect(el.querySelectorAll('.simple-piece').length).toBeGreaterThan(0);
+      expect(el.querySelector('.simple-confetti')?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('remembers it, so reloading the page does not celebrate it again', async () => {

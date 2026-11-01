@@ -28,6 +28,8 @@
       [dateTimeFormatOptions]="dateTimeFormatOptions()"
       [numberLocaleOptions]="numberLocaleOptions()"
       [preview]="preview()"
+      [currentBrandName]="currentBrandName()"
+      [currentLogoUrl]="currentLogoUrl()"
       [dirty]="dirty()"
       [saving]="saving()"
       [pendingSummary]="pendingSummary()"
@@ -39,7 +41,7 @@
       (organizationGitLink)="linkOrganizationGit()"
       (organizationGitRetry)="retryOrganizationGit()"
       [gitLink]="gitLink()"
-      [showGitLink]="canManagePlatformGitLink()"
+      [showGitLink]="canManageOrganizationGitLink()"
       [trustedDevices]="trustedDevices()"
       (fieldChange)="onFieldChange($event)"
       (gitLinkChange)="onGitLinkChange($event)"
@@ -137,11 +139,12 @@
     </generic-confirm-modal>
   }
 
-  @if (canManageSystemSettings()) {
+  @if (canCreateParameters()) {
     <app-parameter-create-drawer
       [open]="isCreateDrawerOpen()"
       defaultClassification="SYSTEM"
       [lockClassification]="true"
+      [organizationMode]="organizationMode()"
       [(ownerMicroservice)]="capabilityOwner"
       [capabilities]="capabilities()"
       [catalogVersion]="capabilityCatalogVersion()"

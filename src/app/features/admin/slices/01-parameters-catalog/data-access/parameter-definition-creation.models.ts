@@ -4,12 +4,32 @@ export type ParameterClassification = 'COURSE' | 'SYSTEM';
 /** Value data type supported by the Backoffice dynamic parameter engine. */
 export type ParameterValueType = 'INTEGER' | 'DECIMAL' | 'BOOLEAN' | 'STRING' | 'OBJECT' | 'ARRAY';
 
-/** Wire request payload sent to POST /api/backoffice/parameters. */
+/** Who owns a definition: the whole platform or a single organization. */
+export type ParameterScope = 'PLATFORM' | 'ORGANIZATION';
+
+/**
+ * Prefix reserved for the free parameters an organization creates for itself. The Backoffice
+ * rejects an `org.` key outside an organization session and any other key for a free parameter.
+ */
+export const ORGANIZATION_KEY_PREFIX = 'org.';
+
+/** Owner the Backoffice assigns to a free organization parameter; the front never has to send it. */
+export const ORGANIZATION_PARAMETER_OWNER = 'T12_BACKOFFICE';
+
+/** A free organization parameter is always classified COURSE (overridable per cohort). */
+export const ORGANIZATION_PARAMETER_TYPE: ParameterClassification = 'COURSE';
+
+/**
+ * Wire request payload sent to POST /api/backoffice/parameters.
+ *
+ * `owner_microservice` is required to pair with a declared capability or to create a platform
+ * definition; a free `org.` parameter of an organization leaves it out.
+ */
 export interface ParameterDefinitionRequest {
   param_key: string;
   name: string;
   description?: string;
-  owner_microservice: string;
+  owner_microservice?: string;
   parameter_type: ParameterClassification;
   value_type: ParameterValueType;
   default_value: unknown;
@@ -69,6 +89,8 @@ export interface ParameterCapability {
   name: string;
   description?: string;
   parameter_type: ParameterClassification;
+  /** Absent reads as `ORGANIZATION`, like the Backoffice default. */
+  scope?: ParameterScope;
   value_type: ParameterValueType;
   default_value: unknown;
   validation_rules?: Record<string, unknown> | null;
@@ -87,4 +109,9 @@ export interface MicroserviceCapabilitiesResponse {
   catalog_version: number | null;
   parameters: ParameterCapability[];
   rejected?: ParameterRejection[];
+}
+
+/** Whether an organization can pair with this capability (the Backoffice defaults to `ORGANIZATION`). */
+export function allowsOrganizationScope(capability: Pick<ParameterCapability, 'scope'>): boolean {
+  return capability.scope !== 'PLATFORM';
 }

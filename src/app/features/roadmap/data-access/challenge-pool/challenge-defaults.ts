@@ -17,6 +17,7 @@ const EFFECT_BY_TOKEN: Readonly<Record<string, ItemEffect>> = {
 /** The part of a challenge (or of one of its versions) the defaults are read from. */
 export interface ChallengeDefaultsSource {
   retries?: number | null;
+  difficulty?: string | null;
   settings?: {
     timeLimitMinutes?: number | null;
     allowedItemEffects?: readonly string[] | null;
@@ -44,6 +45,7 @@ export function challengeDefaultsOf(
       typeof settings?.timeLimitMinutes === 'number' ? settings.timeLimitMinutes : null,
     allowedItemEffects: toItemEffects(settings?.allowedItemEffects),
     usesAi: typeof settings?.llmAllowed === 'boolean' ? settings.llmAllowed : null,
+    difficulty: typeof source.difficulty === 'string' ? source.difficulty : null,
   };
 }
 

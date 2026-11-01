@@ -29,6 +29,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { VERIFICATION_CODE_LENGTH } from '../../../../core/utils/verification-code';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
@@ -81,6 +82,7 @@ function isTransientFailure(error: unknown): boolean {
   imports: [
     AuthCardHead,
     AuthSteps,
+    ErrorStateComponent,
     ReactiveFormsModule,
     RouterLink,
     GenericAvatar,
@@ -220,8 +222,6 @@ export class StaffInvitationComponent {
         return this.i18n.t('auth.staffInvitation.existing.description');
       case 'login':
         return this.i18n.t('auth.staffInvitation.login.description');
-      case 'error':
-        return this.message();
       default:
         return undefined;
     }

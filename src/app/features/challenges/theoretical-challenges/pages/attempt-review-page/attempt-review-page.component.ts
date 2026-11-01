@@ -43,6 +43,7 @@ import {
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
+import { RoadmapReturnContext } from '../../../data-access/roadmap-return-context';
 
 /** Icon of each outcome, shown next to its text so the state never depends on color alone. */
 export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
@@ -174,6 +175,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
  */
 @Component({
   selector: 'app-attempt-review-page',
+  providers: [RoadmapReturnContext],
   imports: [
     BackLinkComponent,
     StatementViewComponent,
@@ -189,7 +191,15 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
   ],
   template: `
     <main class="review-page">
-      <app-back-link [to]="backHref()" [label]="'theoretical.attempt.review.back' | t" />
+      <app-back-link
+        [to]="backHref()"
+        [label]="
+          (roadmapReturn.target()
+            ? 'challengePreview.backToRoadmap'
+            : 'theoretical.attempt.review.back'
+          ) | t
+        "
+      />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>
@@ -515,6 +525,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptReviewPageComponent {
+  readonly roadmapReturn = inject(RoadmapReturnContext);
   private readonly reviews = inject(AttemptReviewService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
@@ -531,6 +542,8 @@ export class AttemptReviewPageComponent {
 
   /** Parent breadcrumb trail: connects to the course hierarchy or attempts list, never the catalog. */
   readonly parentCrumb = computed<ParentCrumb>(() => {
+    const roadmapParents = this.roadmapReturn.parents();
+    if (roadmapParents) return roadmapParents;
     const courseId = this.courseId();
     if (courseId) {
       const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
@@ -600,6 +613,8 @@ export class AttemptReviewPageComponent {
 
   /** Where "Volver al intento" goes: the attempt page of the same attempt. */
   readonly backHref = computed(() => {
+    const target = this.roadmapReturn.target();
+    if (target) return target.tree;
     const courseId = this.courseId();
     const challengeId = this.challengeId();
     return courseId
