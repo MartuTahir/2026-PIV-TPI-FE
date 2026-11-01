@@ -2,19 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { GenericBadge, GenericItemIcon, ItemIconVariant, ItemKind } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ItemType } from '../../data-access/catalog-manage.models';
 import { ChestStudentPrize, formatProbability } from '../../data-access/chest.models';
+import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { chestRarityClass, chestRarityTone } from '../chest-rarity/chest-rarity';
 
-const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
-  SHIELD: 'shield',
-  BOOST_XP: 'xp-boost',
-  BOOST_COINS: 'coins-boost',
-  LIFE: 'heart',
-};
-
 /**
- * Presentational component displaying a single potential prize inside the chest details view.
+ * Presentational component displaying a single potential prize inside the chest details view. A
+ * coins prize shows a coin and its amount.
  */
 @Component({
   selector: 'app-chest-prize-card',
@@ -30,7 +24,7 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
 
       <div class="prize-text">
         <div class="prize-header">
-          <span class="prize-name" [title]="prize().name">{{ prize().name }}</span>
+          <span class="prize-name" [title]="label()">{{ label() }}</span>
           <generic-badge size="sm" appearance="soft" [tone]="tone()">
             {{ 'marketplace.chests.rarity.' + prize().rarity | t }}
           </generic-badge>
@@ -65,8 +59,9 @@ export class ChestPrizeCardComponent {
 
   protected readonly tone = computed(() => chestRarityTone(this.prize().rarity));
   protected readonly rarityClass = computed(() => chestRarityClass(this.prize().rarity));
-  protected readonly itemKind = computed<ItemKind>(
-    () => ITEM_TYPE_KINDS[this.prize().itemType] ?? 'shield',
+  protected readonly itemKind = computed<ItemKind>(() => chestPrizeKind(this.prize()));
+  protected readonly label = computed(() =>
+    chestPrizeLabel(this.prize(), this.prize().name, this.i18n),
   );
   protected readonly iconVariant = computed<ItemIconVariant>(() => {
     const v = this.prize().iconVariant;

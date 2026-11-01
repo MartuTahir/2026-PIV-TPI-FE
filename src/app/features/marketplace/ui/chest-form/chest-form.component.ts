@@ -43,6 +43,7 @@ import {
   ChestWarning,
   DEFAULT_CHEST_RARITY_WEIGHTS,
   formatProbability,
+  isCoinsPrize,
   suggestRarity,
 } from '../../data-access/chest.models';
 import { auctionItemKind } from '../../data-access/auction-manage-view';
@@ -194,11 +195,15 @@ export class ChestFormComponent {
       .map(o => ({ value: String(o.id), label: this.offerOptionLabel(o) })),
   );
 
-  /** Sprite of each offer a prize row can show, by offer id: today's offers and the saved prizes. */
+  /**
+   * Sprite of each offer a prize row can show, by offer id: today's offers and the saved prizes.
+   * Coins prizes have no offer, so they are not keyed here.
+   */
   protected readonly prizeKinds = computed(() => {
     const kinds = new Map<number, ItemKind>();
     for (const prize of this.initialChest()?.prizes ?? []) {
-      kinds.set(prize.sourceOfferId, auctionItemKind(prize.itemType));
+      if (isCoinsPrize(prize)) continue;
+      kinds.set(prize.sourceOfferId, auctionItemKind(prize.itemType ?? undefined));
     }
     for (const offer of this.availableOffers())
       kinds.set(offer.id, auctionItemKind(offer.itemType));
@@ -211,10 +216,12 @@ export class ChestFormComponent {
   /**
    * Prizes of the saved chest by their offer: their saved name and whether their saved copy
    * has to be replaced. The copy, not the offer as it is today, is what the chest delivers.
+   * Coins prizes have no offer, so they are not keyed here.
    */
   private readonly savedPrizes = computed(() => {
     const saved = new Map<number, { name: string; block: ChestPrizeBlock | null }>();
     for (const prize of this.initialChest()?.prizes ?? []) {
+      if (isCoinsPrize(prize)) continue;
       saved.set(prize.sourceOfferId, { name: prize.name, block: savedChestPrizeBlock(prize) });
     }
     return saved;

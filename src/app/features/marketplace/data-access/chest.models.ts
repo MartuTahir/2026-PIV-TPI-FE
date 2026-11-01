@@ -90,8 +90,9 @@ export interface ChestPrizeRequest {
  * Prize of a chest in the professor management view (ChestPrizeResponseDto).
  * A `COINS` prize has no source offer nor item copy: `coinAmount` carries the amount and
  * `itemValue` repeats it, while `sourceOfferId`, `itemType` and the item fields come as `null` and
- * `name` is a Spanish label built by the backend. Those fields stay typed as an item's until the
- * screens get their coins branch; check {@link isCoinsPrize} before reading them.
+ * `name` is a Spanish label built by the backend (screens name it with `chestPrizeLabel`).
+ * `sourceOfferId` stays typed as an item's until the forms get their coins branch; check
+ * {@link isCoinsPrize} before reading it.
  */
 export interface ChestPrizeResponse {
   readonly prizeId: number;
@@ -104,7 +105,7 @@ export interface ChestPrizeResponse {
   readonly itemValue: number;
   /** Coins a `COINS` prize gives; `null` for an item prize. */
   readonly coinAmount?: number | null;
-  readonly itemType: ItemType;
+  readonly itemType?: ItemType | null;
   readonly name: string;
   readonly description?: string | null;
   readonly charges?: number | null;
@@ -165,8 +166,8 @@ export interface ChestStudentLimit {
 
 /**
  * Prize in a published chest as seen by a student (ChestStudentPrizeDto).
- * A `COINS` prize carries `coinAmount`, a `null` `itemType` and no `configuration`; `itemType`
- * stays typed as an item's until the screens get their coins branch (see {@link isCoinsPrize}).
+ * A `COINS` prize carries `coinAmount`, a `null` `itemType` and no `configuration` (see
+ * {@link isCoinsPrize}).
  */
 export interface ChestStudentPrize {
   readonly prizeId: number;
@@ -176,7 +177,7 @@ export interface ChestStudentPrize {
   readonly probability?: number | null;
   /** Coins a `COINS` prize gives; `null` for an item prize. */
   readonly coinAmount?: number | null;
-  readonly itemType: ItemType;
+  readonly itemType?: ItemType | null;
   readonly name: string;
   readonly description?: string | null;
   readonly configuration?: BaseTemplateDefaultConfiguration | null;
@@ -219,8 +220,7 @@ export interface ChestPurchaseOrderResponse {
 /**
  * Prize drawn for a chest purchase order (OrderChestRewardDto). The backend omits null fields, so
  * a `COINS` draw has no `itemType` nor item fields, and draws stored before coins prizes existed
- * have no `rewardKind` and are items. `itemType` stays typed as an item's until the screens get
- * their coins branch; check {@link isCoinsPrize} before reading it.
+ * have no `rewardKind` and are items (see {@link isCoinsPrize}).
  */
 export interface OrderChestReward {
   readonly rewardId: number;
@@ -231,7 +231,7 @@ export interface OrderChestReward {
   readonly rewardKind?: ChestRewardKind;
   /** Coins of a `COINS` draw; absent for an item. */
   readonly coinAmount?: number;
-  readonly itemType: ItemType;
+  readonly itemType?: ItemType;
   readonly itemValue: number;
   readonly charges?: number | null;
   readonly applicableChallenges?: ApplicableChallenges | null;

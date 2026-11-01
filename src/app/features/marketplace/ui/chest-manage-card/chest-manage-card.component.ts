@@ -205,7 +205,7 @@ export class ChestManageCardComponent {
     () => STATUS_TONES[this.chest().status] ?? 'neutral',
   );
 
-  protected readonly prizeIcons = computed(() => chestPrizeIcons(this.chest().prizes));
+  protected readonly prizeIcons = computed(() => chestPrizeIcons(this.chest().prizes, this.i18n));
 
   protected readonly prizesCountLabel = computed(() =>
     chestPrizeCountText(this.chest().prizes.length, this.i18n),

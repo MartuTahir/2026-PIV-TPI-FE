@@ -7673,6 +7673,11 @@
         "EPIC": "Épica",
         "LEGENDARY": "Lendária"
       },
+      "coinsPrize": {
+        "nameOne": "{{ amount }} moeda",
+        "nameMany": "{{ amount }} moedas",
+        "type": "Moedas"
+      },
       "manage": {
         "title": "Baús",
         "create": "Novo baú",

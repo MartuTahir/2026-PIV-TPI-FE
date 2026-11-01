@@ -5,7 +5,7 @@ import { ItemType } from './catalog-manage.models';
 import type { mapOffer } from './catalog-manage.service';
 import { ChestEditorPrize } from './chest-editor-form';
 import { ChestPrizeBlock, savedChestPrizeBlock } from './chest-prize-offers';
-import { ChestPrizeResponse, ChestRarity } from './chest.models';
+import { ChestPrizeResponse, ChestRarity, isCoinsPrize } from './chest.models';
 import { ItemIcon, itemIconOf } from './item-icon';
 
 /** A course offer as the manage catalog sends it (`CatalogManageService.catalogResource`). */
@@ -49,7 +49,10 @@ export function chestEditorPrizeItems(
   savedPrizes: readonly ChestPrizeResponse[],
   offers: readonly ChestEditorOfferInfo[],
 ): ChestEditorPrizeItem[] {
-  const saved = new Map(savedPrizes.map(prize => [prize.sourceOfferId, prize]));
+  // Coins prizes have no offer, so they are not keyed by it.
+  const saved = new Map(
+    savedPrizes.filter(prize => !isCoinsPrize(prize)).map(prize => [prize.sourceOfferId, prize]),
+  );
   const current = new Map(offers.map(offer => [offer.id, offer]));
   return prizes.map(prize => {
     const offerId = prize.sourceOfferId;
@@ -59,7 +62,7 @@ export function chestEditorPrizeItems(
         id: prize.id,
         sourceOfferId: offerId,
         name: copy.name,
-        kind: auctionItemKind(copy.itemType),
+        kind: auctionItemKind(copy.itemType ?? undefined),
         icon: itemIconOf(copy.itemType, copy, copy),
         rarity: prize.rarity,
         blockedReason: savedChestPrizeBlock(copy),

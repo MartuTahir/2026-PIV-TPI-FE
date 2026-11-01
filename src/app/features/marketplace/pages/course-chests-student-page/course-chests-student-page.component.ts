@@ -25,7 +25,6 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { ItemType } from '../../data-access/catalog-manage.models';
 import {
   ChestRarity,
   ChestStudentPrize,
@@ -34,6 +33,7 @@ import {
   compareRarity,
   toChestOrderStatusEvent,
 } from '../../data-access/chest.models';
+import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { isFinalOrderStatus } from '../../data-access/order-status.models';
 import { ChestStudentService } from '../../data-access/chest-student.service';
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
@@ -51,13 +51,6 @@ import {
   ChestSpinRound,
 } from '../../ui/chest-roulette/chest-roulette.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
-
-const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
-  SHIELD: 'shield',
-  BOOST_XP: 'xp-boost',
-  BOOST_COINS: 'coins-boost',
-  LIFE: 'heart',
-};
 
 /**
  * Course chests student page (US-12003 & US-12004).
@@ -151,7 +144,7 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
                 @if (wonPrize(); as prize) {
                   <div [class]="'won-banner ' + prizeRarityClass(prize.rarity)">
                     <generic-item-icon
-                      [kind]="prizeItemKind(prize.itemType)"
+                      [kind]="prizeKind(prize)"
                       [tier]="prize.iconShape ?? 1"
                       [variant]="prizeIconVariant(prize.iconVariant)"
                       [size]="32"
@@ -160,10 +153,12 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
                       @if (lifeNotCredited()) {
                         {{
                           'marketplace.chests.student.lifeNotCredited'
-                            | t: { name: prize.rewardName }
+                            | t: { name: wonPrizeLabel(prize) }
                         }}
                       } @else {
-                        {{ 'marketplace.chests.student.youWon' | t: { name: prize.rewardName } }}
+                        {{
+                          'marketplace.chests.student.youWon' | t: { name: wonPrizeLabel(prize) }
+                        }}
                       }
                     </span>
                   </div>
@@ -507,7 +502,7 @@ export class CourseChestsStudentPageComponent {
     const prize = winner as OrderChestReward;
     this.wonPrize.set(prize);
 
-    const prizeName = prize.rewardName ?? ('name' in prize ? prize.name : '');
+    const prizeName = this.wonPrizeLabel(prize);
     const rarityLabel = this.i18n.t(`marketplace.chests.rarity.${prize.rarity}`);
     this.announcement.set(
       this.lifeNotCredited()
@@ -538,8 +533,14 @@ export class CourseChestsStudentPageComponent {
     return chestRarityClass(rarity);
   }
 
-  protected prizeItemKind(type: ItemType): ItemKind {
-    return ITEM_TYPE_KINDS[type] ?? 'shield';
+  /** Sprite of a drawn prize: a coin for a coins prize, its item type's otherwise. */
+  protected prizeKind(prize: OrderChestReward): ItemKind {
+    return chestPrizeKind(prize);
+  }
+
+  /** Name of a drawn prize in the active language; coins are named by their amount. */
+  protected wonPrizeLabel(prize: OrderChestReward): string {
+    return chestPrizeLabel(prize, prize.rewardName ?? '', this.i18n);
   }
 
   protected prizeIconVariant(v?: string | null): ItemIconVariant {

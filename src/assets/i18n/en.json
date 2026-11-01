@@ -7637,6 +7637,11 @@
         "EPIC": "Epic",
         "LEGENDARY": "Legendary"
       },
+      "coinsPrize": {
+        "nameOne": "{{ amount }} coin",
+        "nameMany": "{{ amount }} coins",
+        "type": "Coins"
+      },
       "manage": {
         "title": "Chests",
         "create": "New chest",
