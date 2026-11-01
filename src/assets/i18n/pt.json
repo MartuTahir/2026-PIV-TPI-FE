@@ -599,6 +599,7 @@
       "last-org-admin": "Deve permanecer pelo menos um administrador da organização.",
       "permission-conflict": "Não é possível excluir este pacote enquanto houver contas atribuídas a ele.",
       "permission-escalation": "Você não pode conceder permissões que não tem habilitadas.",
+      "permission-pack-name-taken": "Já existe um pacote com esse nome.",
       "permission-wrong-scope": "A permissão não corresponde a este tipo de conta.",
       "unknown-permission": "Essa permissão não está mais disponível. Atualize a tela e tente novamente."
     },
@@ -32579,7 +32580,6 @@
           "step2": "Daqui você vê os pacotes que existem, cria novos e edita os seus."
         }
       },
-      "keyLabel": "Identificador",
       "packView": {
         "list": "Lista",
         "label": "Visualização de pacotes",
@@ -32627,7 +32627,7 @@
       "nameLabel": "Nome",
       "defaultPackSet": "O pacote padrão foi atualizado.",
       "errors": {
-        "required": "Informe um identificador, nome e pelo menos uma permissão.",
+        "required": "Informe um nome e pelo menos uma permissão.",
         "escalation": "Você não pode conceder permissões que não tem habilitadas.",
         "lastAdmin": "Deve permanecer uma pessoa administradora ativa da plataforma.",
         "generic": "Verifique a conexão e os dados e tente novamente.",
@@ -32763,7 +32763,7 @@
           "permissions": "Permissões"
         },
         "filterAll": "Todos",
-        "searchPacks": "Buscar pacote por nome ou chave",
+        "searchPacks": "Buscar pacote por nome",
         "emptyTable": "Nenhum pacote corresponde aos filtros.",
         "defaultAny": "Padrão para: qualquer um",
         "createdFromHint": "Escolha um pacote para copiar as permissões dele e ajustá-las, ou deixe vazio para começar do zero.",
@@ -32778,10 +32778,9 @@
         "packDeleted": "Pacote excluído.",
         "packReset": "Pacote restaurado ao padrão de fábrica.",
         "defaultSet": "Pacote padrão atualizado.",
-        "required": "Preencha o nome, a chave e pelo menos uma permissão.",
-        "duplicateKey": "Já existe um pacote com essa chave.",
+        "required": "Preencha o nome e pelo menos uma permissão.",
         "failed": "Não foi possível concluir a ação.",
-        "tooLong": "A chave admite até 60 caracteres e o nome até 120.",
+        "tooLong": "O nome admite até 120 caracteres.",
         "descriptionTooLong": "A descrição admite até 500 caracteres."
       },
       "account": {
@@ -32802,7 +32801,7 @@
       },
       "validation": {
         "required": "Preencha este campo.",
-        "keyTooLong": "Use até 60 caracteres.",
+        "nameTaken": "Já existe um pacote com esse nome.",
         "nameTooLong": "Use até 120 caracteres.",
         "descriptionTooLong": "Use até 500 caracteres."
       }

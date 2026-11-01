@@ -530,6 +530,7 @@
       "last-org-admin": "Tiene que quedar al menos un administrador de la organización.",
       "permission-conflict": "No se puede eliminar este pack mientras tenga cuentas asignadas.",
       "permission-escalation": "No podés otorgar permisos que no tenés habilitados.",
+      "permission-pack-name-taken": "Ya existe un pack con ese nombre.",
       "permission-wrong-scope": "El permiso no corresponde a este tipo de cuenta.",
       "unknown-permission": "Ese permiso ya no está disponible. Actualizá la pantalla e intentá de nuevo.",
       "invalid-transition": "Ese cambio no está permitido en el estado actual.",
@@ -31626,7 +31627,6 @@
           "step2": "Desde acá ves los packs que existen, creás nuevos y editás los tuyos."
         }
       },
-      "keyLabel": "Identificador",
       "packView": {
         "list": "Lista",
         "label": "Vista de packs",
@@ -31674,7 +31674,7 @@
       "nameLabel": "Nombre",
       "defaultPackSet": "Se actualizó el pack predeterminado.",
       "errors": {
-        "required": "Ingresá un identificador, nombre y al menos un permiso.",
+        "required": "Ingresá un nombre y al menos un permiso.",
         "escalation": "No podés otorgar permisos que no tenés habilitados.",
         "lastAdmin": "Tiene que quedar una persona administradora activa de plataforma.",
         "generic": "Revisá la conexión y los datos e intentá de nuevo.",
@@ -31810,7 +31810,7 @@
           "permissions": "Permisos"
         },
         "filterAll": "Todos",
-        "searchPacks": "Buscar pack por nombre o clave",
+        "searchPacks": "Buscar pack por nombre",
         "emptyTable": "Ningún pack coincide con los filtros.",
         "defaultAny": "Por defecto para: cualquiera",
         "createdFromHint": "Elegí un pack para copiar sus permisos y ajustarlos, o dejalo vacío para empezar de cero.",
@@ -31825,10 +31825,9 @@
         "packDeleted": "Pack borrado.",
         "packReset": "Pack restaurado a fábrica.",
         "defaultSet": "Pack por defecto actualizado.",
-        "required": "Completá el nombre, la clave y al menos un permiso.",
-        "duplicateKey": "Ya existe un pack con esa clave.",
+        "required": "Completá el nombre y al menos un permiso.",
         "failed": "No pudimos completar la acción.",
-        "tooLong": "La clave admite hasta 60 caracteres y el nombre hasta 120.",
+        "tooLong": "El nombre admite hasta 120 caracteres.",
         "descriptionTooLong": "La descripción admite hasta 500 caracteres."
       },
       "account": {
@@ -31849,7 +31848,7 @@
       },
       "validation": {
         "required": "Completá este campo.",
-        "keyTooLong": "Usá hasta 60 caracteres.",
+        "nameTaken": "Ya existe un pack con ese nombre.",
         "nameTooLong": "Usá hasta 120 caracteres.",
         "descriptionTooLong": "Usá hasta 500 caracteres."
       }
