@@ -155,6 +155,18 @@ export class HttpGenericService {
     return this.http.put<T>(this.resolveUrl(endpoint), body, options);
   }
 
+  /** PUT returning the response headers and body. */
+  putResponse<T, B = unknown>(
+    endpoint: string,
+    body: B,
+    options?: RequestOptions,
+  ): Observable<HttpResponse<T>> {
+    return this.http.put<T>(this.resolveUrl(endpoint), body, {
+      ...(options ?? {}),
+      observe: 'response',
+    });
+  }
+
   /**
    * POST whose response is a text stream (SSE), read while it arrives. The events are emitted as
    * `DownloadProgress` with the partial text, so the caller can parse them before the request ends.

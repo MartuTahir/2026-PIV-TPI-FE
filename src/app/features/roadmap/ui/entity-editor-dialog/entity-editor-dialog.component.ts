@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   type OnInit,
@@ -118,7 +118,7 @@ import {
   type RequirementGroupDraft,
   type RequirementRef,
 } from '../../domain/requirement-picker';
-import { isRuleGroup, needsRuleTree, ruleLeaves } from '../../domain/rule-tree';
+import { isRuleGroup, needsRuleTree, ruleLeavesTyped } from '../../domain/rule-tree';
 import {
   NO_PREREQUISITE_OPTIONS,
   optionIdsOf,
@@ -333,6 +333,7 @@ interface PublishedResource {
   selector: 'app-entity-editor-dialog',
   standalone: true,
   imports: [
+    NgTemplateOutlet,
     DatePipe,
     AllowedItemsPickerComponent,
     QuizEditActionComponent,
@@ -377,10 +378,13 @@ interface PublishedResource {
     './entity-editor-dialog.component.css',
     './entity-editor-dialog.node-body.css',
     './entity-editor-dialog.fields.css',
+    './entity-editor-dialog-content.component.css',
   ],
 })
 export class EntityEditorDialogComponent implements OnInit {
   protected readonly help = ROADMAP_HELP_TOPICS;
+  readonly presentation = input<'drawer' | 'inline'>('drawer');
+  readonly saving = input(false);
   readonly kind = input<EditorKind>('section');
   readonly heading = input('');
   readonly initialTitle = input('');
@@ -442,6 +446,9 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly canCreateChallenge = input(false);
   readonly challengeAuthoring = input(false);
   /** Hides the node type: a challenge node takes it from the challenge chosen in the list. */
+  readonly hideNodeType = input(false);
+  /** The graph picker fixes the modality before opening this editor. */
+  readonly lockChallengeType = input(false);
 
   /**
    * Saved difficulty of a challenge node. Only the difficulty is offered: the backend does not
@@ -899,7 +906,8 @@ export class EntityEditorDialogComponent implements OnInit {
       .challenges.filter(
         c =>
           c.challengeId !== lost &&
-          (type === 'ALL' || c.type === type) &&
+          (!this.lockChallengeType() || c.type === this.challengePoolType()) &&
+          (this.lockChallengeType() || type === 'ALL' || c.type === type) &&
           (difficulty === 'ALL' || c.difficulty.toUpperCase() === difficulty) &&
           (!query || c.title.toLowerCase().includes(query)),
       )
@@ -2058,7 +2066,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.i18n.lang();
     return this.types.map(type => ({
       value: type,
-      label: `${this.iconOf(type)} ${this.i18n.t(this.typeLabel[type])}`,
+      label: this.i18n.t(this.typeLabel[type]),
     }));
   });
 
@@ -2921,23 +2929,6 @@ export class EntityEditorDialogComponent implements OnInit {
     return (e.target as HTMLInputElement | null)?.value ?? '';
   }
 
-  iconOf(t: AttachmentType): string {
-    switch (t) {
-      case 'document':
-        return '📄';
-      case 'video':
-        return '🎬';
-      case 'link':
-        return '🔗';
-      case 'image':
-        return '🖼️';
-      case 'exercise':
-        return '✏️';
-      default:
-        return '📦';
-    }
-  }
-
   /**
    * Whether the rule section applies: a node with something it can require. A node that does not
    * exist yet has no id to take candidates from, so the host offers it the full picker options.
@@ -3000,7 +2991,9 @@ export class EntityEditorDialogComponent implements OnInit {
       ),
   );
 
-  private readonly ruleKnownIds = computed(() => optionIdsOf(this.rulePickerOptions()));
+  private readonly ruleKnownIds = computed(
+    () => new Set(optionIdsOf(this.rulePickerOptions(), true).map(ref => ref.id)),
+  );
 
   private readonly savedRuleDraft = computed<RequirementDraft>(() => {
     const tree = this.initialRule();
@@ -3152,7 +3145,7 @@ export class EntityEditorDialogComponent implements OnInit {
       id => positions.get(id) ?? Number.MAX_SAFE_INTEGER,
     );
     const typed = this.withSectionTypes(tree);
-    const namesSection = ruleNamesSection(this.rulePickerOptions(), ruleLeaves(typed));
+    const namesSection = ruleNamesSection(this.rulePickerOptions(), ruleLeavesTyped(typed, 'node'));
     return needsRuleTree(typed) || namesSection ? typed : undefined;
   }
 
@@ -3241,7 +3234,9 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly submitted = signal(false);
 
   /** A request is in flight (a new challenge in the Motor, an upload): saving waits for it. */
-  readonly saveBlocked = computed(() => this.challengeAuthoring() || this.uploadingResource());
+  readonly saveBlocked = computed(
+    () => this.saving() || this.challengeAuthoring() || this.uploadingResource(),
+  );
 
   /**
    * What the title field says after a first attempt to save: that it is missing (every form needs
