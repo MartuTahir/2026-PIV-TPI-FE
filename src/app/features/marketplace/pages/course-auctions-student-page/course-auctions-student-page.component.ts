@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import {
+  GenericButton,
   GenericItemIcon,
   GenericEmptyState,
   GenericIcon,
