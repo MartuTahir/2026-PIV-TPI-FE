@@ -5,13 +5,17 @@ import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
-import type { StudentCreditSummary } from '../../../shared/ai-credits/data-access/ai-credit.models';
+import type {
+  StudentCreditHistory,
+  StudentCreditSummary,
+} from '../../../shared/ai-credits/data-access/ai-credit.models';
 import type {
   CoursePool,
   CourseCreditScope,
   CourseCreditQuery,
   CourseCreditStudentQuery,
   CourseCreditHistoryQuery,
+  MyCreditHistoryQuery,
   ProfessorCreditSummary,
   ProfessorCreditStudent,
   ProfessorCreditStudentPage,
@@ -55,6 +59,29 @@ export class CourseAiCreditsService {
         ? {
             url: '/llm/me/ai-consumption',
             params: { course_cohort_id: id },
+            context: this.quiet(),
+          }
+        : undefined;
+    });
+  }
+  /**
+   * One page of the signed-in student's own history (`GET /me/ai-consumption/history`): postings or
+   * reservation states, by opaque cursor. Like the summary, it carries no student id and no USD.
+   */
+  myHistoryResource(
+    query: () => MyCreditHistoryQuery | undefined,
+  ): HttpResourceRef<StudentCreditHistory | undefined> {
+    return this.http.resource<StudentCreditHistory>(() => {
+      const q = query();
+      return q
+        ? {
+            url: '/llm/me/ai-consumption/history',
+            params: {
+              course_cohort_id: q.cohortId,
+              view: q.view,
+              limit: '20',
+              ...(q.cursor !== undefined ? { cursor: q.cursor } : {}),
+            },
             context: this.quiet(),
           }
         : undefined;

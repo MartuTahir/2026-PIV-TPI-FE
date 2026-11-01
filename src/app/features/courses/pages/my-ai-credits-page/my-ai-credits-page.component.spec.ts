@@ -5,7 +5,7 @@ import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 
-import { of } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -83,13 +83,53 @@ function summary(
   };
 }
 
+const HISTORY_URL = URL + '/history';
+const OTHER = '22222222-2222-4222-8222-222222222222';
+
+/** One page of GET /me/ai-consumption/history as llm-service answers it (no USD, no student). */
+function historyPage(
+  items: Record<string, unknown>[] = [],
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    course_cohort_id: COHORT,
+    view: 'MOVEMENTS',
+    as_of: '2026-10-27T12:00:00Z',
+    policy: summary()['policy'],
+    items,
+    coverage: {},
+    next_cursor: null,
+    ...extra,
+  };
+}
+function movement(
+  id: string,
+  kind: string,
+  direction: string,
+  credits: string,
+): Record<string, unknown> {
+  return {
+    id,
+    kind,
+    occurred_at: '2026-10-26T15:00:00Z',
+    direction,
+    posted_delta: amount(credits),
+    reservation: null,
+    quality: 'CALCULATED',
+    late: false,
+    related_attempt_id: null,
+  };
+}
+
 describe('MyAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<MyAiCreditsPageComponent>>;
   let http: HttpTestingController;
+  let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
 
   beforeEach(async () => {
+    params = new BehaviorSubject(convertToParamMap({ cohortId: COHORT }));
     const part = {
-      paramMap: of(convertToParamMap({ cohortId: COHORT })),
+      paramMap: params,
       snapshot: { paramMap: convertToParamMap({ cohortId: COHORT }) },
     };
     await TestBed.configureTestingModule({
@@ -120,9 +160,13 @@ describe('MyAiCreditsPageComponent', () => {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
   }
-  async function load(body: Record<string, unknown>): Promise<void> {
+  async function load(
+    body: Record<string, unknown>,
+    history: Record<string, unknown> = historyPage(),
+  ): Promise<void> {
     tick();
     http.expectOne(req => req.url === URL).flush(body);
+    http.expectOne(req => req.url === HISTORY_URL).flush(history);
     await fixture.whenStable();
     tick();
   }
@@ -136,6 +180,10 @@ describe('MyAiCreditsPageComponent', () => {
     expect(request.request.params.keys()).toEqual(['course_cohort_id']);
     expect(request.request.params.get('course_cohort_id')).toBe(COHORT);
     request.flush(summary());
+    const history = http.expectOne(req => req.url === HISTORY_URL);
+    expect(history.request.params.keys().sort()).toEqual(['course_cohort_id', 'limit', 'view']);
+    expect(history.request.params.get('view')).toBe('MOVEMENTS');
+    history.flush(historyPage());
   });
 
   it('shows what is left first, then what was received and used, and nothing technical', async () => {
@@ -185,10 +233,124 @@ describe('MyAiCreditsPageComponent', () => {
     http
       .expectOne(req => req.url === URL)
       .flush({ detail: 'PRIVATE' }, { status: 403, statusText: 'Denied' });
+    http
+      .expectOne(req => req.url === HISTORY_URL)
+      .flush({ detail: 'PRIVATE' }, { status: 403, statusText: 'Denied' });
     await fixture.whenStable();
     tick();
     expect(text()).toContain('No tenés permiso para hacer esto.');
     expect(text()).not.toContain('PRIVATE');
     expect(text()).not.toContain('Reintentar');
+  });
+
+  it('names each movement for the student, in credits, without USD or technical detail', async () => {
+    await load(
+      summary(),
+      historyPage([
+        movement('a', 'INITIAL_ALLOCATION', 'CREDIT', '50000'),
+        movement('b', 'TOP_UP', 'CREDIT', '5000'),
+        movement('c', 'SETTLEMENT', 'DEBIT', '120'),
+        movement('d', 'RECONCILIATION', 'CREDIT', '10'),
+        movement('e', 'SOMETHING_NEW', 'NONE', '0'),
+      ]),
+    );
+    for (const label of [
+      'Asignación del curso',
+      'Recarga',
+      'Uso de asistencia',
+      'Ajuste',
+      'Movimiento registrado',
+    ]) {
+      expect(text()).toContain(label);
+    }
+    expect(text()).toContain('+5.000');
+    expect(text()).toContain('-120');
+    expect(text()).not.toMatch(/USD|US\$|CALCULATED|Compra/);
+  });
+
+  it('keeps an unknown release apart from zero in the reservations', async () => {
+    await load(summary());
+    fixture.componentInstance.setView('RESERVATIONS');
+    tick();
+    const request = http.expectOne(req => req.url === HISTORY_URL);
+    expect(request.request.params.get('view')).toBe('RESERVATIONS');
+    request.flush(
+      historyPage(
+        [
+          {
+            ...movement('r', 'REQUEST_ENVELOPE', 'NOT_POSTED', '0'),
+            posted_delta: null,
+            reservation: {
+              original: amount('300'),
+              current_held: amount('0'),
+              released_amount: null,
+              closed_at: null,
+              coverage: 'PARTIAL',
+              state: 'CLOSED',
+            },
+          },
+        ],
+        { view: 'RESERVATIONS' },
+      ),
+    );
+    await fixture.whenStable();
+    tick();
+    expect(text()).toContain('No es un consumo');
+    expect(text()).toContain('Reserva');
+    expect(text()).toContain('Reservados');
+    expect(text()).toContain('Liberados');
+    expect(text()).toContain('Sin datos');
+    expect(text()).not.toContain('Reserva sin cargo contabilizado');
+  });
+
+  it('loads the next page with its cursor and keeps what was already shown', async () => {
+    await load(
+      summary(),
+      historyPage([movement('a', 'TOP_UP', 'CREDIT', '5000')], { next_cursor: 'opaque' }),
+    );
+    const more = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find(node =>
+      node.textContent?.includes('Ver más'),
+    );
+    more!.click();
+    tick();
+    const next = http.expectOne(req => req.url === HISTORY_URL);
+    expect(next.request.params.get('cursor')).toBe('opaque');
+    next.flush(historyPage([movement('b', 'CONSUMPTION', 'DEBIT', '120')]));
+    await fixture.whenStable();
+    tick();
+    expect(text()).toContain('Recarga');
+    expect(text()).toContain('Uso de asistencia');
+    expect(text()).not.toContain('Ver más');
+  });
+
+  it('tells a failed history apart from the balance, which stays on screen', async () => {
+    tick();
+    http.expectOne(req => req.url === URL).flush(summary());
+    http
+      .expectOne(req => req.url === HISTORY_URL)
+      .flush({ detail: 'PRIVATE' }, { status: 503, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    tick();
+    expect(text()).toContain('37.400');
+    expect(text()).toContain('Reintentar');
+    expect(text()).not.toContain('PRIVATE');
+  });
+
+  it('never shows the balance or the history of the previous course after a change', async () => {
+    await load(summary(), historyPage([movement('a', 'TOP_UP', 'CREDIT', '5000')]));
+    expect(text()).toContain('37.400');
+    params.next(convertToParamMap({ cohortId: OTHER }));
+    tick();
+    expect(text()).not.toContain('37.400');
+    expect(text()).not.toContain('Recarga');
+    http
+      .expectOne(req => req.url === URL && req.params.get('course_cohort_id') === OTHER)
+      .flush({ ...summary(), course_cohort_id: OTHER });
+    http
+      .expectOne(req => req.url === HISTORY_URL && req.params.get('course_cohort_id') === OTHER)
+      .flush(historyPage([], { course_cohort_id: OTHER }));
+    await fixture.whenStable();
+    tick();
+    expect(text()).toContain('Todavía no hay registros en esta vista.');
   });
 });

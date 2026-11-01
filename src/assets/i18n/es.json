@@ -30437,7 +30437,25 @@
     "allocated": "Asignados",
     "consumed": "Consumidos",
     "debt": "Usaste {{ amount }} créditos más de los que tenías asignados. Consultá al equipo docente.",
-    "updated": "Actualizado: {{ date }}"
+    "updated": "Actualizado: {{ date }}",
+    "history": {
+      "title": "Tus movimientos",
+      "movements": "Movimientos",
+      "reservations": "Reservas",
+      "reservationsHint": "Una reserva aparta créditos mientras se responde una solicitud. No es un consumo.",
+      "empty": "Todavía no hay registros en esta vista.",
+      "original": "Reservados",
+      "held": "Apartados ahora",
+      "released": "Liberados",
+      "kinds": {
+        "allocation": "Asignación del curso",
+        "topUp": "Recarga",
+        "usage": "Uso de asistencia",
+        "adjustment": "Ajuste",
+        "reservation": "Reserva",
+        "other": "Movimiento registrado"
+      }
+    }
   },
   "roadmapSetup": {
     "title": "Configurar roadmaps",

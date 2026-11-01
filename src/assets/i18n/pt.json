@@ -30619,7 +30619,25 @@
     "allocated": "Atribuídos",
     "consumed": "Consumidos",
     "debt": "Você usou {{ amount }} créditos a mais do que tinha atribuídos. Consulte a equipe docente.",
-    "updated": "Atualizado: {{ date }}"
+    "updated": "Atualizado: {{ date }}",
+    "history": {
+      "title": "Seus movimentos",
+      "movements": "Movimentos",
+      "reservations": "Reservas",
+      "reservationsHint": "Uma reserva separa créditos enquanto uma solicitação é respondida. Não é um consumo.",
+      "empty": "Ainda não há registros nesta visualização.",
+      "original": "Reservados",
+      "held": "Separados agora",
+      "released": "Liberados",
+      "kinds": {
+        "allocation": "Atribuição do curso",
+        "topUp": "Recarga",
+        "usage": "Uso da assistência",
+        "adjustment": "Ajuste",
+        "reservation": "Reserva",
+        "other": "Movimento registrado"
+      }
+    }
   },
   "roadmapSetup": {
     "title": "Configurar roteiros",

@@ -49,6 +49,114 @@
           | t: { date: (mine.asOf | date: 'medium' : undefined : i18n.locale()) ?? '' }
       }}
     </p>
+    <section class="history" aria-labelledby="my-credits-history">
+      <h2 id="my-credits-history">{{ 'myAiCredits.history.title' | t }}</h2>
+      <generic-tabs
+        #historyTabs
+        idPrefix="my-credits-history"
+        [tabs]="views()"
+        [activeId]="view()"
+        (activeIdChange)="setView($event)"
+      />
+      <div
+        role="tabpanel"
+        tabindex="0"
+        [id]="historyTabs.panelId(view())"
+        [attr.aria-labelledby]="historyTabs.tabId(view())"
+        [attr.aria-busy]="!historyCurrent() || history.page.isLoading()"
+      >
+        @if (view() === 'RESERVATIONS') {
+          <p class="note">{{ 'myAiCredits.history.reservationsHint' | t }}</p>
+        }
+        @if (!historyCurrent() || (history.page.isLoading() && history.asOf() === null)) {
+          <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
+          <generic-skeleton variant="card" aria-hidden="true" />
+        } @else {
+          @if (history.page.error(); as error) {
+            @if (history.items().length > 0) {
+              <!-- What was already loaded stays; only the next page failed. -->
+              <generic-callout tone="danger" [title]="'aiCredits.errors.title' | t">
+                <p>{{ errorMessage(error) }}</p>
+                @if (canRetry(error)) {
+                  <generic-button action variant="ghost" size="sm" (click)="history.retry()">
+                    {{ 'aiCredits.retry' | t }}
+                  </generic-button>
+                }
+              </generic-callout>
+            } @else {
+              <app-error-state
+                [title]="'aiCredits.errors.title' | t"
+                [description]="errorMessage(error)"
+                [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+                (retry)="history.retry()"
+              />
+            }
+          } @else if (history.items().length === 0) {
+            <generic-empty-state
+              [title]="'aiCredits.history.emptyTitle' | t"
+              [description]="
+                (history.nextCursor() ? 'aiCredits.history.emptyPage' : 'myAiCredits.history.empty')
+                  | t
+              "
+            />
+          }
+          @if (history.items().length > 0) {
+            <ul class="entries">
+              @for (item of history.items(); track item.id) {
+                <li>
+                  <div class="entry-head">
+                    <h3>{{ kindKey(item.kind) | t }}</h3>
+                    <time [attr.datetime]="item.occurredAt">
+                      {{ item.occurredAt | date: 'medium' : undefined : i18n.locale() }}
+                    </time>
+                  </div>
+                  @if (item.direction !== 'NOT_POSTED') {
+                    <app-credit-amount
+                      [label]="'aiCredits.direction.' + item.direction | t"
+                      [amount]="item.postedDelta"
+                      [direction]="item.direction"
+                      [exactOnlyWhenFractional]="true"
+                    />
+                  }
+                  @if (item.reservation; as reservation) {
+                    <generic-badge tone="neutral" appearance="outline" size="sm">
+                      {{ stateKey(reservation.state) | t }}
+                    </generic-badge>
+                    <div class="amounts">
+                      <app-credit-amount
+                        [label]="'myAiCredits.history.original' | t"
+                        [amount]="reservation.original"
+                        [exactOnlyWhenFractional]="true"
+                      />
+                      <app-credit-amount
+                        [label]="'myAiCredits.history.held' | t"
+                        [amount]="reservation.currentHeld"
+                        [exactOnlyWhenFractional]="true"
+                      />
+                      <!-- A release the service could not record stays unknown, never zero. -->
+                      <app-credit-amount
+                        [label]="'myAiCredits.history.released' | t"
+                        [amount]="reservation.releasedAmount"
+                        [exactOnlyWhenFractional]="true"
+                      />
+                    </div>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          @if (history.nextCursor() !== null && !history.page.error()) {
+            <generic-button
+              variant="secondary"
+              [disabled]="history.page.isLoading()"
+              (click)="history.loadMore()"
+            >
+              {{ (history.page.isLoading() ? 'aiCredits.loading' : 'aiCredits.history.more') | t }}
+            </generic-button>
+          }
+        }
+      </div>
+    </section>
   } @else {
     <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
     <generic-skeleton variant="card" aria-hidden="true" />

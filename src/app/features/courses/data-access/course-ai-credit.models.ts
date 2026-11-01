@@ -120,6 +120,12 @@ export interface CourseCreditHistoryQuery extends CourseCreditScope {
   studentId?: string;
   view: CreditHistoryView;
 }
+/** A page of the signed-in student's own history: the session is the identity, never an id. */
+export interface MyCreditHistoryQuery {
+  cohortId: string;
+  view: CreditHistoryView;
+  cursor?: string;
+}
 
 /** Credit-only OpenAPI 4.31.0 projections after case conversion. */
 export interface CoursePool {

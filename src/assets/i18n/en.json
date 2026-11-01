@@ -30437,7 +30437,25 @@
     "allocated": "Allocated",
     "consumed": "Consumed",
     "debt": "You used {{ amount }} credits more than you were allocated. Ask the teaching team.",
-    "updated": "Updated: {{ date }}"
+    "updated": "Updated: {{ date }}",
+    "history": {
+      "title": "Your movements",
+      "movements": "Movements",
+      "reservations": "Reservations",
+      "reservationsHint": "A reservation sets credits aside while a request is answered. It is not a use.",
+      "empty": "There are no records in this view yet.",
+      "original": "Reserved",
+      "held": "Set aside now",
+      "released": "Released",
+      "kinds": {
+        "allocation": "Course allocation",
+        "topUp": "Top-up",
+        "usage": "Assistance use",
+        "adjustment": "Adjustment",
+        "reservation": "Reservation",
+        "other": "Recorded movement"
+      }
+    }
   },
   "roadmapSetup": {
     "title": "Configure roadmaps",
