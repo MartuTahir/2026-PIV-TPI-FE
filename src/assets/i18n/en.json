@@ -6533,6 +6533,17 @@
       "loadFailed": "We could not load this section."
     },
     "studentAuctions": {
+      "minHintShort": "Minimum: {{ n }} coins",
+      "minHintShortOne": "Minimum: 1 coin",
+      "bidActiveShort": "Total: {{ total }} coins",
+      "bidActiveShortOne": "Total: 1 coin",
+      "listColumns": { "item": "Item", "status": "Your status" },
+      "minHintOne": "Minimum bid: 1 coin",
+      "bidActiveOne": "Total to bid: 1 coin",
+      "raiseActiveOne": "1 additional coin will be deducted",
+      "newBidLabel": "Your new bid",
+      "decreaseBid": "Decrease bid",
+      "increaseBid": "Increase bid",
       "title": "Course auctions",
       "subtitle": "Bid coins on exclusive items before the deadline closes.",
       "searchLabel": "Search auctions or items",
@@ -6575,27 +6586,26 @@
       "loadBidsPartialDescription": "Some auctions might not display your current bid state.",
       "retry": "Retry",
       "headline": {
-        "VISIBLE": "Highest bid",
-        "FINAL": "Highest bid",
+        "VISIBLE": "Current bid",
+        "FINAL": "Current bid",
         "BLIND": "Bids"
       },
       "hiddenShort": "Hidden",
-      "closesLabel": "Closes in",
+      "closesLabel": "Ends in",
       "closed": "Closed",
       "minutesLeft": "Under {{ count }} min",
       "hoursLeft": "{{ count }} h",
       "daysLeft": "{{ count }} d",
       "myBid": "Your bid",
       "my": {
-        "NONE": "No bid yet",
-        "LEADING": "Winning",
-        "OUTBID": "Outbid",
+        "NONE_SHORT": "Not taking part",
+        "NONE": "You haven't taken part yet",
+        "LEADING": "You're winning",
+        "OUTBID": "You've been outbid",
         "SENT": "Bid submitted"
       },
       "lockedFinal": "Only students who bid before the final phase may raise",
-      "rules": "Base {{ base }} · +{{ inc }} minimum",
       "finalRule": "Final blind phase: bids are hidden until closing",
-      "blindRule": "Bids are hidden until closing",
       "explain": {
         "VISIBLE": "Highest bid wins. Current best amount is public, bidder identities are never shown.",
         "BLIND": "Nobody sees who is leading or what others bid. Highest bid wins at closing."
@@ -6605,8 +6615,7 @@
       "raise": "Raise bid",
       "withdraw": "Withdraw bid",
       "notEnough": "Insufficient balance (available: {{ n }})",
-      "raiseHint": "Your bid: {{ held }} · Min. total: {{ n }} (+{{ diff }} from balance)",
-      "raiseActive": "New total: {{ total }} (+{{ extra }} from balance)",
+      "raiseActive": "{{ extra }} additional coins will be deducted",
       "bidActive": "Total to bid: {{ total }} coins",
       "details": {
         "open": "View auction details",
@@ -6620,7 +6629,7 @@
         "mySituationTitle": "Your participation",
         "myBidAmount": "{{ n }} coins"
       },
-      "minHint": "Minimum {{ n }} coins",
+      "minHint": "Minimum bid: {{ n }} coins",
       "errorMin": "Minimum bid allowed is {{ n }}",
       "errorMax": "Maximum bid allowed with your balance is {{ n }}",
       "bidPendingTitle": "Bid submitted",

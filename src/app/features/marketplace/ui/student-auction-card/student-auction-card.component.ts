@@ -18,6 +18,7 @@ import {
   GenericInput,
   GenericItemIcon,
   GenericModal,
+  GenericIconName,
   ItemKind,
   Tone,
 } from '@2026-p4-fe/ui';
@@ -33,11 +34,18 @@ import { ItemIcon, itemIconOf } from '../../data-access/item-icon';
 import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../data-access/market-input-limits';
 import { TYPE_KINDS, TYPE_TONES } from '../catalog-offer/catalog-offer-view';
 
-const MY_TONES: Record<StudentBidState, Tone> = {
+const MY_TONES: Record<StudentBidState, string> = {
   NONE: 'neutral',
   LEADING: 'success',
-  OUTBID: 'danger',
+  OUTBID: 'warning',
   SENT: 'primary',
+};
+
+const MY_ICONS: Record<StudentBidState, GenericIconName> = {
+  NONE: 'users',
+  LEADING: 'trophy',
+  OUTBID: 'alert',
+  SENT: 'check',
 };
 
 /**
@@ -68,46 +76,38 @@ const MY_TONES: Record<StudentBidState, Tone> = {
     >
       <article [class]="'auction' + (layout() === 'row' ? ' is-row' : '')">
         <header class="art">
-          <generic-item-icon
-            [kind]="itemKind()"
-            [tier]="itemIcon().shape"
-            [variant]="itemIcon().variant"
-            [size]="layout() === 'row' ? 36 : 40"
-          />
+          <div class="art-frame">
+            <generic-item-icon
+              [kind]="itemKind()"
+              [tier]="itemIcon().shape"
+              [variant]="itemIcon().variant"
+              [size]="layout() === 'row' ? 48 : 64"
+            />
+          </div>
           <div class="title">
-            <div class="title-row">
-              <h3 [title]="lotName()">
-                <button
-                  genericButton
-                  variant="link"
-                  type="button"
-                  class="title-link"
-                  (click)="detailOpen.set(true)"
-                  [attr.aria-label]="
-                    lotName() + ' - ' + ('marketplace.studentAuctions.details.open' | t)
-                  "
-                >
-                  {{ lotName() }}
-                </button>
-              </h3>
-              <div class="badge-actions">
-                <generic-badge class="mode" size="sm" appearance="outline" tone="gold">
-                  {{ 'marketplace.studentAuctions.modes.' + auction().mode | t }}
-                </generic-badge>
-                <generic-button
-                  class="detail-btn"
-                  variant="quiet"
-                  size="sm"
-                  iconOnly
-                  [title]="'marketplace.studentAuctions.details.open' | t"
-                  [ariaLabel]="'marketplace.studentAuctions.details.open' | t"
-                  (click)="detailOpen.set(true)"
-                >
-                  <generic-icon name="eye" [size]="14" />
-                </generic-button>
-              </div>
-            </div>
-            <p class="muted effect" [title]="lotDescription()">{{ lotDescription() }}</p>
+            <h3 [title]="lotName()">
+              <button
+                genericButton
+                variant="link"
+                type="button"
+                class="title-link"
+                (click)="detailOpen.set(true)"
+                [attr.aria-label]="
+                  lotName() + ' - ' + ('marketplace.studentAuctions.details.open' | t)
+                "
+              >
+                {{ lotName() }}
+              </button>
+            </h3>
+            <generic-badge class="mode" size="sm" appearance="outline" tone="neutral">
+              <span class="mode-content">
+                <generic-icon [name]="auction().mode === 'VISIBLE' ? 'eye' : 'lock'" [size]="14" />
+                {{ 'marketplace.studentAuctions.modes.' + auction().mode | t }}
+              </span>
+            </generic-badge>
+            @if (lotDescription()) {
+              <p class="muted effect" [title]="lotDescription()">{{ lotDescription() }}</p>
+            }
           </div>
         </header>
 
@@ -117,8 +117,8 @@ const MY_TONES: Record<StudentBidState, Tone> = {
               <dt>{{ 'marketplace.studentAuctions.headline.' + view() | t }}</dt>
               <dd>
                 @if (view() === 'VISIBLE') {
-                  <span class="big gold">
-                    <generic-item-icon kind="coin" [size]="16" />
+                  <span class="big">
+                    <generic-item-icon kind="coin" [size]="layout() === 'row' ? 16 : 24" />
                     <span class="tpi-num">
                       {{ auction().bestBid ?? auction().baseAmount ?? 0 }}
                     </span>
@@ -139,7 +139,7 @@ const MY_TONES: Record<StudentBidState, Tone> = {
                   [class.urgent]="hoursLeft() < 24"
                   [class.last]="hoursLeft() <= 2"
                 >
-                  <generic-icon name="clock" [size]="14" />
+                  <generic-icon name="clock" [size]="layout() === 'row' ? 16 : 20" />
                   {{ shortTime() }}
                 </span>
               </dd>
@@ -147,78 +147,100 @@ const MY_TONES: Record<StudentBidState, Tone> = {
           </dl>
 
           <div [class]="'state tone-state-' + myTone()" role="status">
-            @if (myBid(); as bid) {
+            @if (locked()) {
               <span class="state-label">
-                {{ 'marketplace.studentAuctions.my.' + myState() | t }}
-              </span>
-              <span class="my-amount">
-                {{ 'marketplace.studentAuctions.myBid' | t }}
-                <b class="tpi-num">
-                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
-                  {{ bid }}
-                </b>
-              </span>
-            } @else if (locked()) {
-              <span class="locked">
-                <generic-icon name="lock" [size]="14" />
+                <generic-icon name="lock" [size]="16" />
                 {{ 'marketplace.studentAuctions.lockedFinal' | t }}
               </span>
             } @else {
               <span class="state-label">
-                {{ 'marketplace.studentAuctions.my.NONE' | t }}
+                <generic-icon [name]="myIcon()" [size]="16" rendering="line" />
+                {{ stateLabelKey() | t }}
               </span>
+              @if (myState() !== 'LEADING' && myBid(); as bid) {
+                <span class="my-amount">
+                  {{ 'marketplace.studentAuctions.myBid' | t }}:
+                  <b class="tpi-num">
+                    <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+                    {{ bid }}
+                  </b>
+                </span>
+              }
             }
           </div>
 
-          <div class="mode-block">
-            <div class="block-title">
-              <generic-icon [name]="auction().mode === 'VISIBLE' ? 'alert' : 'lock'" [size]="13" />
-              <span>
-                {{
-                  (auction().mode === 'VISIBLE'
-                    ? 'marketplace.studentAuctions.rules'
-                    : 'marketplace.studentAuctions.blindRule'
-                  ) | t: { base: auction().baseAmount ?? 0, inc: auction().minIncrement ?? 1 }
-                }}
-              </span>
-            </div>
-            @if (isFinalPhase()) {
-              <p class="final-notice">
-                {{ 'marketplace.studentAuctions.finalRule' | t }}
-              </p>
-            }
-          </div>
+          @if (isFinalPhase()) {
+            <p class="final-notice">{{ 'marketplace.studentAuctions.finalRule' | t }}</p>
+          }
 
-          <div class="action">
-            @if (locked()) {
-              <div class="locked-box">
-                <generic-icon name="lock" [size]="14" />
-                <span>{{ 'marketplace.studentAuctions.lockedFinal' | t }}</span>
+          @if (!locked()) {
+            <div class="action">
+              <span class="bid-label">{{ 'marketplace.studentAuctions.newBidLabel' | t }}</span>
+              <div class="stepper">
+                <button
+                  genericButton
+                  type="button"
+                  class="step-btn step-down"
+                  variant="secondary"
+                  size="sm"
+                  iconOnly
+                  [attr.aria-label]="'marketplace.studentAuctions.decreaseBid' | t"
+                  [attr.aria-disabled]="!canDecrease()"
+                  [disabled]="!canDecrease()"
+                  (click)="adjustAmount(-1)"
+                >
+                  <generic-icon name="minus" [size]="16" />
+                </button>
+                <span class="amount-field">
+                  <generic-item-icon
+                    kind="coin"
+                    [size]="layout() === 'row' ? 16 : 20"
+                    aria-hidden="true"
+                  />
+                  <generic-input
+                    name="bid-amount"
+                    type="text"
+                    inputmode="numeric"
+                    class="tpi-num"
+                    [class.auction-row-amount]="layout() === 'row'"
+                    [appCodeField]="digitChar"
+                    [maxlength]="bidLength"
+                    [chars]="layout() === 'row' ? 8 : 6"
+                    [label]="'marketplace.studentAuctions.amountLabel' | t"
+                    [labelHidden]="true"
+                    [ariaLabel]="'marketplace.studentAuctions.amountLabel' | t"
+                    [value]="amount()"
+                    [placeholder]="String(minBid())"
+                    [disabled]="isSubmitting() || isClosed()"
+                    (valueChange)="amount.set($event)"
+                  />
+                </span>
+                <button
+                  genericButton
+                  type="button"
+                  class="step-btn step-up"
+                  variant="secondary"
+                  size="sm"
+                  iconOnly
+                  [attr.aria-label]="'marketplace.studentAuctions.increaseBid' | t"
+                  [attr.aria-disabled]="!canIncrease()"
+                  [disabled]="!canIncrease()"
+                  (click)="adjustAmount(1)"
+                >
+                  <generic-icon name="plus" [size]="16" />
+                </button>
               </div>
-            } @else {
-              <div class="give">
-                <generic-input
-                  name="bid-amount"
-                  type="text"
-                  inputmode="numeric"
-                  class="tpi-num"
-                  [appCodeField]="digitChar"
-                  [maxlength]="bidLength"
-                  [label]="'marketplace.studentAuctions.amountLabel' | t"
-                  [labelHidden]="true"
-                  [ariaLabel]="'marketplace.studentAuctions.amountLabel' | t"
-                  [value]="amount()"
-                  [placeholder]="String(minBid())"
-                  [disabled]="isSubmitting() || isClosed()"
-                  (valueChange)="amount.set($event)"
-                />
-              </div>
+              <p class="min-hint">{{ minHint() }}</p>
 
               <div class="btn-group" [class.is-single]="!canShowWithdraw()">
-                <generic-button
+                <button
+                  genericButton
+                  type="button"
+                  class="bid-btn"
                   variant="gold"
                   [size]="layout() === 'row' ? 'sm' : 'md'"
                   block
+                  [attr.aria-disabled]="!canSend() || isSubmitting()"
                   [disabled]="!canSend() || isSubmitting()"
                   (click)="sendBid()"
                 >
@@ -228,19 +250,23 @@ const MY_TONES: Record<StudentBidState, Tone> = {
                       : 'marketplace.studentAuctions.bid'
                     ) | t
                   }}
-                </generic-button>
+                </button>
                 @if (canShowWithdraw()) {
-                  <generic-button
+                  <button
+                    genericButton
+                    type="button"
+                    class="withdraw-btn"
                     variant="ghost"
                     destructive
                     [size]="layout() === 'row' ? 'sm' : 'md'"
                     block
+                    [attr.aria-disabled]="isSubmitting()"
                     [disabled]="isSubmitting()"
                     (click)="withdraw.emit()"
                   >
                     <generic-icon name="close" [size]="12" />
                     {{ 'marketplace.studentAuctions.withdraw' | t }}
-                  </generic-button>
+                  </button>
                 }
               </div>
 
@@ -249,8 +275,8 @@ const MY_TONES: Record<StudentBidState, Tone> = {
                   {{ error() || hint() }}
                 </span>
               </div>
-            }
-          </div>
+            </div>
+          }
         </div>
       </article>
     </generic-card>
@@ -473,6 +499,7 @@ export class StudentAuctionCardComponent {
   });
 
   protected readonly myTone = computed(() => MY_TONES[this.myState()]);
+  protected readonly myIcon = computed(() => MY_ICONS[this.myState()]);
 
   protected readonly minBid = computed(() => {
     const a = this.auction();
@@ -505,32 +532,44 @@ export class StudentAuctionCardComponent {
 
   protected readonly locked = computed(() => this.isFinalPhase() && !this.myBid());
 
+  /** The list has less room, so it words the state and the help texts shorter than the card. */
+  protected readonly stateLabelKey = computed(() =>
+    this.layout() === 'row' && this.myState() === 'NONE'
+      ? 'marketplace.studentAuctions.my.NONE_SHORT'
+      : 'marketplace.studentAuctions.my.' + this.myState(),
+  );
+
+  protected readonly minHint = computed(() => {
+    this.i18n.lang();
+    const n = this.minBid();
+    const key = this.layout() === 'row' ? 'minHintShort' : 'minHint';
+    return n === 1
+      ? this.i18n.t('marketplace.studentAuctions.' + key + 'One')
+      : this.i18n.t('marketplace.studentAuctions.' + key, { n });
+  });
+
+  /** Why the student cannot bid or, with a valid amount, what the bid takes from the balance. */
   protected readonly hint = computed(() => {
     this.i18n.lang();
     if (this.locked()) return '';
+    if (this.isClosed()) return this.i18n.t('marketplace.studentAuctions.closed');
     if (this.notEnough()) {
       return this.i18n.t('marketplace.studentAuctions.notEnough', { n: this.balance() ?? 0 });
     }
-    const held = this.myBid();
-    const min = this.minBid();
-    const max = this.maxBid();
     const raw = this.amount().trim();
-    const val = Number(raw);
-    const hasValidAmount =
-      raw !== '' && Number.isInteger(val) && val >= min && (max === null || val <= max);
-
+    if (raw === '' || this.error()) return '';
+    const total = Number(raw);
+    const held = this.myBid();
     if (held) {
-      if (hasValidAmount) {
-        const extra = val - held;
-        return this.i18n.t('marketplace.studentAuctions.raiseActive', { total: val, extra });
-      }
-      const diff = Math.max(1, min - held);
-      return this.i18n.t('marketplace.studentAuctions.raiseHint', { n: min, held, diff });
+      const extra = total - held;
+      return extra === 1
+        ? this.i18n.t('marketplace.studentAuctions.raiseActiveOne')
+        : this.i18n.t('marketplace.studentAuctions.raiseActive', { extra });
     }
-    if (hasValidAmount) {
-      return this.i18n.t('marketplace.studentAuctions.bidActive', { total: val });
-    }
-    return this.i18n.t('marketplace.studentAuctions.minHint', { n: min });
+    const key = this.layout() === 'row' ? 'bidActiveShort' : 'bidActive';
+    return total === 1
+      ? this.i18n.t('marketplace.studentAuctions.' + key + 'One')
+      : this.i18n.t('marketplace.studentAuctions.' + key, { total });
   });
 
   protected readonly error = computed(() => {
@@ -565,6 +604,35 @@ export class StudentAuctionCardComponent {
       this.amount().trim() !== '' &&
       this.error() === '',
   );
+
+  /** A visible auction moves by its configured increment; a blind one has none, so by one coin. */
+  private readonly step = computed(() => {
+    const a = this.auction();
+    return a.mode === 'VISIBLE' ? Math.max(1, a.minIncrement ?? 1) : 1;
+  });
+
+  private readonly stepperEnabled = computed(
+    () => !this.isSubmitting() && !this.isClosed() && !this.notEnough(),
+  );
+
+  protected readonly canDecrease = computed(() => {
+    const raw = this.amount().trim();
+    return this.stepperEnabled() && raw !== '' && Number(raw) > this.minBid();
+  });
+
+  protected readonly canIncrease = computed(() => {
+    const raw = this.amount().trim();
+    const max = this.maxBid();
+    return this.stepperEnabled() && (raw === '' || max === null || Number(raw) < max);
+  });
+
+  protected adjustAmount(direction: 1 | -1): void {
+    const raw = this.amount().trim();
+    const min = this.minBid();
+    const max = this.maxBid() ?? Number.MAX_SAFE_INTEGER;
+    const next = raw === '' ? min : Number(raw) + direction * this.step();
+    this.amount.set(String(Math.min(max, Math.max(min, next))));
+  }
 
   protected sendBid(): void {
     if (!this.canSend()) return;
