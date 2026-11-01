@@ -44,11 +44,6 @@
   min-width: 0;
 }
 
-/* Tints the row whose role is open in the drawer. */
-tbody tr.is-editing {
-  background: color-mix(in srgb, var(--tpi-primary) 10%, transparent);
-}
-
 /* Rows have a fixed height and the card always holds a full page (header + 10 rows), so the
    pagination below never moves up on a short last page or a narrow filter. */
 .table-card {

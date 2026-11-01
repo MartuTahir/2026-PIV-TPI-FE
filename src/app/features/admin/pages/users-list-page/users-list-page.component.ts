@@ -13,6 +13,7 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
@@ -28,8 +29,12 @@ import {
   GenericPagination,
   GenericSearchField,
   GenericSkeleton,
+  GenericTable,
+  GenericTableCell,
   GenericTitle,
   Tone,
+  type GenericTableColumn,
+  type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { API } from '../../../../core/config/api.config';
@@ -162,6 +167,8 @@ function statusValues(raw: string | undefined): string[] {
     GenericPagination,
     GenericSearchField,
     GenericSkeleton,
+    GenericTable,
+    GenericTableCell,
     GenericTitle,
     TPipe,
   ],
@@ -176,6 +183,7 @@ export class UsersListPageComponent {
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly perms = inject(PermissionsService);
+  private readonly table = viewChild(GenericTable);
 
   // Filter state lives in the URL (bound by `withComponentInputBinding`), so a deep link or a
   // back/forward rebuilds it. A search still waiting on the debounce is not written before the
@@ -210,6 +218,74 @@ export class UsersListPageComponent {
 
   protected readonly skeletonRows = SKELETON_ROWS;
   protected readonly pageSize = DEFAULT_PAGE_SIZE;
+
+  protected readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        key: 'name',
+        header: this.i18n.t('admin.usersList.columns.user'),
+        sortable: true,
+        priority: 'primary',
+      },
+      {
+        key: 'email',
+        header: this.i18n.t('admin.usersList.columns.email'),
+        sortable: true,
+        priority: 'primary',
+      },
+      {
+        key: 'role',
+        header: this.i18n.t('admin.usersList.columns.role'),
+        sortable: true,
+        priority: 'primary',
+      },
+      {
+        key: 'status',
+        header: this.i18n.t('admin.usersList.columns.status'),
+        sortable: true,
+        priority: 'primary',
+      },
+      {
+        key: 'createdAt',
+        header: this.i18n.t('admin.usersList.columns.createdAt'),
+        sortable: true,
+        priority: 'primary',
+      },
+      {
+        key: 'actions',
+        header: this.i18n.t('admin.usersList.columns.actions'),
+        sortable: false,
+        priority: 'primary',
+        align: 'right',
+      },
+    ];
+  });
+
+  private readonly usersById = computed(
+    () => new Map((this.users.value() ?? []).map(u => [u.id, u])),
+  );
+
+  protected readonly tableRows = computed<GenericTableRow[]>(() => {
+    const dir = this.sortDir();
+    const missingDateValue = dir === 'asc' ? Number.MAX_SAFE_INTEGER : Number.MIN_SAFE_INTEGER;
+    return this.pageRows().map(u => ({
+      id: u.id,
+      name: `${u.firstNames} ${u.lastNames}`,
+      email: u.email,
+      role: ROLE_RANK[u.role] ?? 0,
+      status: STATUS_ORDER.indexOf(u.accountStatus),
+      createdAt: u.createdAt ? Date.parse(u.createdAt) : missingDateValue,
+    }));
+  });
+
+  protected userOf(row: GenericTableRow): AdminUser {
+    return this.usersById().get(String(row['id']))!;
+  }
+
+  protected onTableSort(event: { key: string; direction: 'asc' | 'desc' }): void {
+    this.toggleSort(event.key as SortKey);
+  }
   protected readonly statusOptions = computed(() => {
     this.i18n.lang();
     return STATUS_ORDER.map(status => ({
@@ -371,6 +447,12 @@ export class UsersListPageComponent {
       if (!this.users.hasValue()) return;
       for (const user of this.pageRows()) this.photos.preload(user.avatarUrl);
     });
+    effect(() => {
+      const table = this.table();
+      if (!table) return;
+      table.sortKey.set(this.sortKey());
+      table.sortDir.set(this.sortDir());
+    });
   }
 
   /** The photo of an account once it loads, or nothing (the initials) while it loads or if it fails. */
@@ -496,9 +578,7 @@ export class UsersListPageComponent {
     afterNextRender(
       () =>
         this.host.nativeElement
-          .querySelector<HTMLElement>(
-            `tr[data-user-id="${CSS.escape(id)}"] generic-dropdown button`,
-          )
+          .querySelector<HTMLElement>(`[data-user-id="${CSS.escape(id)}"] generic-dropdown button`)
           ?.focus(),
       { injector: this.injector },
     );

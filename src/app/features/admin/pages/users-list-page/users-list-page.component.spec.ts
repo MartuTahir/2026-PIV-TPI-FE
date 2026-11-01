@@ -396,7 +396,7 @@ describe('UsersListPageComponent', () => {
     const panel = host().querySelector('generic-drawer');
     expect(panel?.textContent).toContain('Nombre4 Apellido');
     expect(panel?.querySelector('input[type="radio"]:checked')).not.toBeNull();
-    expect(rows()[0].classList.contains('is-editing')).toBe(true);
+    expect(rows()[0].classList.contains('tpi-row-selected')).toBe(true);
 
     const close = panel?.querySelector<HTMLButtonElement>('[aria-label="Cerrar panel de rol"]');
     expect(close).not.toBeNull();
