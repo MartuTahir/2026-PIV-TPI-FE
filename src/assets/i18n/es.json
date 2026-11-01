@@ -25946,7 +25946,8 @@
       "snapshotCreation": "No se pudo preparar una copia privada del borrador en Git. Reintentá; si persiste, pedí revisar los permisos de la integración.",
       "snapshotPersistence": "No se pudo registrar la copia del borrador. Volvé a probar; si persiste, informá al soporte.",
       "sandboxDispatch": "No se pudo enviar el borrador al entorno de ejecución. Volvé a intentarlo; no hay un resultado de evaluación disponible.",
-      "localDraftUnsupported": "Este entorno no puede ejecutar borradores completos. Usá un entorno conectado a Sandbox para probarlos. No se guardó nada y no hay resultado de evaluación."
+      "localDraftUnsupported": "Este entorno no puede ejecutar borradores completos. Usá un entorno conectado a Sandbox para probarlos. No se guardó nada y no hay resultado de evaluación.",
+      "compilationFailed": "El borrador no compila: hay un error en el código o en los tests. Corregilo y volvé a probar. No es una falla del servidor y no hay resultado de evaluación."
     }
   },
   "sokoban": {

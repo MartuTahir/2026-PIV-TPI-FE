@@ -32,6 +32,15 @@ describe('preview execution errors', () => {
     }
   });
 
+  it('translates the refactoring compilation failure apart from infrastructure failures', () => {
+    expect(previewExecutionErrorKey('PRACTICAL_REFACTORING_PREVIEW_COMPILATION_FAILED')).toBe(
+      'practicalAuthoringV2.previewErrors.compilationFailed',
+    );
+    for (const dictionary of [es, en, pt]) {
+      expect(dictionary.practicalAuthoringV2.previewErrors.compilationFailed.trim()).not.toBe('');
+    }
+  });
+
   it('leaves missing and unknown codes to the existing generic fallback', () => {
     expect(previewExecutionErrorKey(undefined)).toBeUndefined();
     expect(previewExecutionErrorKey(null)).toBeUndefined();

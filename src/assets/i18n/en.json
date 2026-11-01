@@ -25946,7 +25946,8 @@
       "snapshotCreation": "A private copy of the draft could not be prepared in Git. Try again; if it persists, ask for the integration permissions to be checked.",
       "snapshotPersistence": "The draft copy could not be registered. Try again; if it persists, contact support.",
       "sandboxDispatch": "The draft could not be sent to the execution environment. Try again; no evaluation result is available.",
-      "localDraftUnsupported": "This environment cannot run complete drafts. Use an environment connected to Sandbox to test them. Nothing was saved and no evaluation result is available."
+      "localDraftUnsupported": "This environment cannot run complete drafts. Use an environment connected to Sandbox to test them. Nothing was saved and no evaluation result is available.",
+      "compilationFailed": "The draft does not compile: there is an error in the code or in the tests. Fix it and try again. This is not a server failure and no evaluation result is available."
     }
   },
   "sokoban": {
