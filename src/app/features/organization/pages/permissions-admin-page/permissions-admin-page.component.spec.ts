@@ -258,6 +258,7 @@ describe('PermissionsAdminPageComponent', () => {
   });
 
   it('reads the packs quietly, since the page shows their failure', () => {
+    setup('organization');
     const service = TestBed.inject(AccessAdminService);
     expect(service.packs).toHaveBeenCalledWith(expect.any(Function), { quiet: true });
   });
