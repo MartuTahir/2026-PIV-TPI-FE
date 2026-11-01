@@ -188,13 +188,19 @@ export class HelpHintComponent {
     this.i18n.lang();
     return this.buttonLabel() || this.i18n.t('core.helpHint.trigger', { topic: this.titleText() });
   });
-  /** What staff reads in the tooltip: every step of the topic joined in one text, in order. */
-  protected readonly staffText = computed(() =>
-    this.stepTexts()
+  /**
+   * What staff reads in the tooltip: the short text of the topic (`staffKey`) when it has one, or
+   * else every step joined in one text, in order.
+   */
+  protected readonly staffText = computed(() => {
+    this.i18n.lang();
+    const key = this.topic()?.staffKey;
+    if (key) return this.i18n.t(key, this.params());
+    return this.stepTexts()
       .map(text => text.trim())
       .filter(text => text.length > 0)
-      .join(' '),
-  );
+      .join(' ');
+  });
   protected readonly total = computed(() => this.stepTexts().length);
   protected readonly stepText = computed(() => this.stepTexts()[this.index()]);
   protected readonly isFirst = computed(() => this.index() === 0);

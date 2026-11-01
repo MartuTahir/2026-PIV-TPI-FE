@@ -30,6 +30,8 @@ const DICTIONARY: Record<string, string> = {
   'test.coins.s1': 'Primer paso.',
   'test.coins.s2': 'Segundo paso.',
   'test.coins.s3': 'Tercer paso.',
+  'test.coins.staff': 'Resumen para staff.',
+  'test.items.staff': 'Resumen de hasta {{ max }}.',
   'test.xp.title': 'XP',
   'test.xp.s1': 'Un solo paso.',
   'test.items.title': 'Hasta {{ max }} ítems',
@@ -41,6 +43,8 @@ const COINS: HelpTopic = {
   titleKey: 'test.coins.title',
   stepKeys: ['test.coins.s1', 'test.coins.s2', 'test.coins.s3'],
 };
+
+const COINS_WITH_SUMMARY: HelpTopic = { ...COINS, staffKey: 'test.coins.staff' };
 
 const ITEMS: HelpTopic = {
   id: 'items',
@@ -1051,6 +1055,34 @@ describe('HelpHintComponent', () => {
         .componentInstance as StaffHintComponent;
 
       expect(staff.text()).toBe('Un solo paso.');
+    });
+
+    it('gives staff the short text of the topic when it has one, instead of the steps', () => {
+      create({ roles: ['PROFESSOR'], topic: COINS_WITH_SUMMARY });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.text()).toBe('Resumen para staff.');
+    });
+
+    it('fills the params of the short text for staff', () => {
+      create({
+        roles: ['ADMIN'],
+        topic: { ...ITEMS, staffKey: 'test.items.staff' },
+        params: { max: 3 },
+      });
+      const staff = fixture.debugElement.query(By.directive(StaffHintComponent))
+        .componentInstance as StaffHintComponent;
+
+      expect(staff.text()).toBe('Resumen de hasta 3.');
+    });
+
+    it('ignores the short text for a student, who still goes through the steps', async () => {
+      create({ roles: ['STUDENT'], topic: COINS_WITH_SUMMARY });
+      await open();
+
+      expect(staffHint()).toBeNull();
+      expect(stepText()).toBe('Primer paso.');
     });
 
     it('follows the params of the topic in the tooltip text', () => {
