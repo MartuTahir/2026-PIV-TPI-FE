@@ -33868,7 +33868,10 @@
       "detail": "Detalle",
       "open": "Ver detalle",
       "openLabel": "Ver el detalle de la calibración del {{ date }}",
-      "points": "{{ n }} puntos",
+      "points": {
+        "one": "{{ count }} punto",
+        "many": "{{ count }} puntos"
+      },
       "unknownRubric": "Rúbrica que ya no figura en el curso",
       "loadError": "No se pudo cargar el historial",
       "emptyTitle": "Todavía no hay calibraciones",
@@ -33882,7 +33885,10 @@
       "running": "Corriendo la calibración",
       "progress": "Corriendo… {{ n }} % hecho.",
       "byCriterion": "Diferencia por criterio",
-      "worst": "El que más se alejó de tus notas: «{{ name }}» ({{ n }} puntos).",
+      "worst": {
+        "one": "El que más se alejó de tus notas: «{{ name }}» ({{ count }} punto).",
+        "many": "El que más se alejó de tus notas: «{{ name }}» ({{ count }} puntos)."
+      },
       "byCase": "Tu nota y la del evaluador, caso por caso",
       "case": "Caso",
       "yourScore": "Tu nota",

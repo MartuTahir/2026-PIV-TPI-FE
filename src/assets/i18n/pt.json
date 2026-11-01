@@ -27669,7 +27669,10 @@
       "unsupportedTitle": "Este grading.yml possui testes que o formulário não pode editar",
       "unsupportedDescription": "Edite-o no arquivo tests/grading.yml; o formulário não o sobrescreverá.",
       "header": "Teste {{ i }} de {{ n }}: {{ name }}",
-      "points": "{{ n }} pontos",
+      "points": {
+        "one": "{{ count }} ponto",
+        "many": "{{ count }} pontos"
+      },
       "pointsUnset": "sem pontuação",
       "errorCount": "{{ n }} erros",
       "errorCountOne": "1 erro",
@@ -33882,7 +33885,10 @@
       "running": "Rodando a calibração",
       "progress": "Rodando… {{ n }} % feito.",
       "byCriterion": "Diferença por critério",
-      "worst": "O que mais se afastou das suas notas: «{{ name }}» ({{ n }} pontos).",
+      "worst": {
+        "one": "O que mais se afastou das suas notas: «{{ name }}» ({{ count }} ponto).",
+        "many": "O que mais se afastou das suas notas: «{{ name }}» ({{ count }} pontos)."
+      },
       "byCase": "Sua nota e a do avaliador, caso a caso",
       "case": "Caso",
       "yourScore": "Sua nota",

@@ -33868,7 +33868,10 @@
       "detail": "Detail",
       "open": "See detail",
       "openLabel": "See the detail of the calibration of {{ date }}",
-      "points": "{{ n }} points",
+      "points": {
+        "one": "{{ count }} point",
+        "many": "{{ count }} points"
+      },
       "unknownRubric": "Rubric no longer listed in the course",
       "loadError": "The history could not be loaded",
       "emptyTitle": "No calibrations yet",
@@ -33882,7 +33885,10 @@
       "running": "Running the calibration",
       "progress": "Running… {{ n }} % done.",
       "byCriterion": "Difference per criterion",
-      "worst": "The furthest from your scores: «{{ name }}» ({{ n }} points).",
+      "worst": {
+        "one": "The furthest from your scores: «{{ name }}» ({{ count }} point).",
+        "many": "The furthest from your scores: «{{ name }}» ({{ count }} points)."
+      },
       "byCase": "Your score and the evaluator’s, case by case",
       "case": "Case",
       "yourScore": "Your score",

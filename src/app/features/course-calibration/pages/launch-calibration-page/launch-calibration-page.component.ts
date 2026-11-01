@@ -252,7 +252,9 @@ export class LaunchCalibrationPageComponent {
       difference:
         run.mae_final === undefined
           ? '—'
-          : this.i18n.t('calibrationFlow.history.points', { n: this.number(run.mae_final) }),
+          : this.i18n.t(`calibrationFlow.history.points.${run.mae_final === 1 ? 'one' : 'many'}`, {
+              count: this.number(run.mae_final),
+            }),
       detail: '',
     }));
   });

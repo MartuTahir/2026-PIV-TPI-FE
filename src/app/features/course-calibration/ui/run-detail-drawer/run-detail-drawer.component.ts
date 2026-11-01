@@ -106,8 +106,10 @@ export class RunDetailDrawerComponent {
     const detail = this.detail();
     if (!detail) return [];
     const points = (value: number) =>
-      this.i18n.t('calibrationFlow.history.points', {
-        n: new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 1 }).format(value),
+      this.i18n.t(`calibrationFlow.history.points.${value === 1 ? 'one' : 'many'}`, {
+        count: new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 1 }).format(
+          value,
+        ),
       });
     return [
       {

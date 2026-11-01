@@ -85,6 +85,17 @@ describe('RunDetailDrawerComponent', () => {
     expect(text()).toContain('-2');
   });
 
+  it('uses the singular only for exactly one point and names the table once', () => {
+    show(detail({ difference: 1, byCriterion: [{ key: 'a', name: 'A', points: 1 }] }));
+    expect(text()).toContain('1 punto');
+    expect(text()).not.toContain('1 puntos');
+    const heading = 'Tu nota y la del evaluador, caso por caso';
+    expect(text().split(heading).length - 1).toBe(1);
+    show(detail({ difference: 1.5, byCriterion: [{ key: 'a', name: 'A', points: 0 }] }));
+    expect(text()).toContain('1,5 puntos');
+    expect(text()).toContain('0 puntos');
+  });
+
   it('never reads a server failure as the rubric failing, and offers to launch it again', () => {
     const relaunch = vi.fn();
     fixture.componentInstance.relaunch.subscribe(relaunch);
