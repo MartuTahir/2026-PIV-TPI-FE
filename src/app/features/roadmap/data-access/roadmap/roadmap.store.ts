@@ -17,6 +17,7 @@ import {
   Activity,
   activitiesOf,
   CONTENT_LINK_FAILED,
+  type CreatedActivity,
   type CatalogRelationType,
   CourseOverview,
   CourseSummary,
@@ -317,6 +318,7 @@ export class RoadmapStore {
   readonly chosenGroupId = this._chosenGroupId.asReadonly();
   // Latest roadmap request: a newer reload() cancels it and ignores its late answer (T-33.1).
   private reloadRequest?: Subscription;
+  private pendingReloadFailure?: () => void;
   private reloadSeq = 0;
   // Latest materials request: a newer loadMaterials() cancels it and ignores its late answer.
   private materialsRequest?: Subscription;
@@ -574,17 +576,47 @@ export class RoadmapStore {
    * @param onDone runs once the sync answered and the roadmap is in memory, so the caller can look
    *   up a section it just created in Courses. It never runs when the sync is skipped or fails.
    */
-  syncSections(options: { quiet?: boolean } = {}, onDone: () => void = noop): void {
-    if (this._sectionSync().status === 'syncing') return;
+  syncSections(
+    options: {
+      quiet?: boolean;
+      includeSecondary?: boolean;
+      onOk?: () => void;
+      onError?: () => void;
+    } = {},
+  ): void {
+    if (this._sectionSync().status === 'syncing') {
+      options.onError?.();
+      return;
+    }
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
-    // The sync mirrors Courses into the primary roadmap and answers it: it would replace a
-    // non-primary roadmap open on the map (T-57.3).
-    if (this._roadmapId()) return;
+    if (!courseCohortId) {
+      options.onError?.();
+      return;
+    }
+    // The endpoint reconciles every COURSE roadmap but returns the primary one. Never replace
+    // an open secondary roadmap with that response; re-read the selected roadmap instead.
+    const selectedRoadmapId = this._roadmapId();
+    if (selectedRoadmapId && !options.includeSecondary) {
+      options.onError?.();
+      return;
+    }
     this._sectionSync.set({ status: 'syncing' });
     this.port.syncSections(courseCohortId).subscribe({
       next: roadmap => {
         if (this.courseCohortId() !== courseCohortId) return;
+        if (this._roadmapId() !== selectedRoadmapId) {
+          this._sectionSync.set({ status: 'idle' });
+          options.onError?.();
+          return;
+        }
+        if (selectedRoadmapId) {
+          this._sectionSync.set({ status: 'idle' });
+          this.reloadConfirmed(
+            () => options.onOk?.(),
+            () => options.onError?.(),
+          );
+          return;
+        }
         this._retiredUnits.set(
           retiredUnitsAfterSync(this._roadmap(), roadmap, this._retiredUnits()),
         );
@@ -594,7 +626,7 @@ export class RoadmapStore {
         this._roadmapMissing.set(false);
         this._sectionSync.set({ status: 'idle' });
         if (!options.quiet) this.feedback.ok(this.i18n.t('roadmapStore.syncOk'));
-        onDone();
+        options.onOk?.();
       },
       error: (err: unknown) => {
         if (this.courseCohortId() !== courseCohortId) return;
@@ -609,6 +641,7 @@ export class RoadmapStore {
         this._sectionSync.set(
           options.quiet && isNotFound(err) ? { status: 'idle' } : syncFailure(this.i18n, err),
         );
+        options.onError?.();
       },
     });
   }
@@ -680,18 +713,24 @@ export class RoadmapStore {
    * Re-reads the open course. A course without roadmap (404) leaves it empty (`null`), and a
    * late answer for a course that is no longer open is ignored.
    */
-  reload(): void {
+  reload(onConfirmed?: () => void, onFailed?: () => void): void {
     if (this.reorderQueues.size > 0) {
+      onFailed?.();
       this.reloadAfterReorder = true;
       return;
     }
     this.reloadAfterReorder = false;
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onFailed?.();
+      return;
+    }
     // Only the latest request counts: switching groups (or courses) quickly cancels the previous
     // one, so an answer for group A arriving after B was chosen never paints A's units (T-33.1).
     // A late answer for another course or for another picked roadmap is ignored too (T-57.3).
     this.reloadRequest?.unsubscribe();
+    this.pendingReloadFailure?.();
+    this.pendingReloadFailure = onFailed;
     const request = ++this.reloadSeq;
     const roadmapId = this._roadmapId();
     const stale = (): boolean =>
@@ -699,7 +738,8 @@ export class RoadmapStore {
       this.courseCohortId() !== courseCohortId ||
       this._roadmapId() !== roadmapId;
     const groupId = this._chosenGroupId() ?? undefined;
-    const options = this.studentReading ? { quiet: true } : undefined;
+    // Quiet for everyone: the screens explain a failed read themselves (empty or error state).
+    const options = { quiet: true };
     this.reloadRequest = this.port
       .getRoadmap(courseCohortId, groupId, options)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -710,9 +750,16 @@ export class RoadmapStore {
           this._roadmap.set(r);
           this._roadmapMissing.set(false);
           this._roadmapStatus.set('ready');
+          this.pendingReloadFailure = undefined;
+          onConfirmed?.();
         },
         error: (err: unknown) => {
           if (stale()) return;
+          this.pendingReloadFailure = undefined;
+          if (onFailed) {
+            onFailed();
+            return;
+          }
           this._roadmap.set(null);
           const choices = groupChoicesOf(err);
           if (choices) {
@@ -725,6 +772,11 @@ export class RoadmapStore {
           this._roadmapStatus.set(isNotFound(err) ? 'missing' : 'error');
         },
       });
+  }
+
+  /** Re-read the authoritative graph before acknowledging a graph-editor command. */
+  reloadConfirmed(onConfirmed: () => void, onFailed: () => void): void {
+    this.reload(onConfirmed, onFailed);
   }
 
   /**
@@ -779,7 +831,12 @@ export class RoadmapStore {
    * Creates a zone (subsection) inside a unit, after its last zone (HU-58). Zones are made here,
    * by hand: the Courses sync only brings units. The created zone goes to `onOk`.
    */
-  addZone(unitId: string, name: string, onOk: (zone: Section) => void = noop): void {
+  addZone(
+    unitId: string,
+    name: string,
+    onOk: (zone: Section) => void = noop,
+    callbacks: { onCreated?: (zone: Section) => void; onError?: (error: unknown) => void } = {},
+  ): void {
     const courseCohortId = this.courseCohortId();
     const unit = this.sectionById(unitId);
     if (!courseCohortId || !unit) return;
@@ -791,9 +848,12 @@ export class RoadmapStore {
         this.reload();
         this.feedback.ok(this.i18n.t('roadmapStore.zoneAdded', { name: created.name }));
         onOk(created);
+        callbacks.onCreated?.(created);
       },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.zoneAddFailed'))),
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.zoneAddFailed')));
+        callbacks.onError?.(err);
+      },
     });
   }
 
@@ -932,26 +992,60 @@ export class RoadmapStore {
     return named.length === 1 ? named[0] : undefined;
   }
 
-  addActivity(sectionId: string, dto: NewActivity, onOk: () => void = noop): void {
+  addActivity(
+    sectionId: string,
+    dto: NewActivity,
+    onOk: () => void = noop,
+    callbacks: {
+      onCreated?: (id: string) => void;
+      onCreatedDetails?: (created: CreatedActivity) => void;
+      onPartialCreated?: (created: CreatedActivity, error: unknown) => void;
+      onError?: (error: unknown) => void;
+      rule?: RuleGroup;
+      sortOrder?: number;
+    } = {},
+  ): void {
     const courseCohortId = this.courseCohortId();
     if (!courseCohortId) return;
-    this.port.addActivity(courseCohortId, sectionId, dto).subscribe({
-      next: () => {
-        this.reload();
-        this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-        onOk();
-      },
-      error: err => {
-        if (isContentLinkFailure(err)) {
-          // The node exists: show it and close the form, so saving again does not duplicate it.
+    this.port
+      .addActivity(courseCohortId, sectionId, dto, callbacks.sortOrder, callbacks.rule)
+      .subscribe({
+        next: created => {
           this.reload();
-          this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
+          this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
           onOk();
-          return;
-        }
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
-      },
-    });
+          callbacks.onCreated?.(created.id);
+          callbacks.onCreatedDetails?.({
+            id: created.id,
+            sectionId: created.sectionId ?? sectionId,
+            sortOrder: created.sortOrder,
+            activity: created,
+          });
+        },
+        error: (err: unknown) => {
+          if (isContentLinkFailure(err)) {
+            // The node exists: show it and close the form, so saving again does not duplicate it.
+            this.reload();
+            this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnCreate'));
+            onOk();
+            if (typeof err === 'object' && err !== null && 'createdActivity' in err) {
+              const created = err.createdActivity as Activity;
+              callbacks.onPartialCreated?.(
+                {
+                  id: created.id,
+                  sectionId: created.sectionId ?? sectionId,
+                  sortOrder: created.sortOrder,
+                  activity: created,
+                },
+                err,
+              );
+            } else callbacks.onError?.(err);
+            return;
+          }
+          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeAddFailed')));
+          callbacks.onError?.(err);
+        },
+      });
   }
 
   /**
@@ -1206,9 +1300,15 @@ export class RoadmapStore {
   /** Whether the open roadmap still owes the teacher a recovery node in some unit. */
   readonly needsRecoveryNode = computed(() => this.sectionsMissingRecovery().length > 0);
 
-  removeActivity(sectionId: string, activityId: string, onOk: () => void = noop): void {
+  removeActivity(
+    sectionId: string,
+    activityId: string,
+    onOk: () => void = noop,
+    onError: (error: unknown) => void = noop,
+  ): void {
     if (this.isLastRecoveryNode(activityId)) {
       this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
+      onError(new Error('roadmap.last-recovery-node'));
       return;
     }
     const courseCohortId = this.courseCohortId();
@@ -1219,8 +1319,10 @@ export class RoadmapStore {
         this.feedback.ok(this.i18n.t('roadmapStore.nodeRemoved'));
         onOk();
       },
-      error: err =>
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeRemoveFailed'))),
+      error: err => {
+        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeRemoveFailed')));
+        onError(err);
+      },
     });
   }
 
@@ -1413,9 +1515,12 @@ export class RoadmapStore {
       },
       error: (err: unknown) => {
         const status = statusOf(err);
-        const unsupported = status === 404 || status === 405 || status === 501;
+        // Only a missing route means "not supported"; any other failure carries its own reason.
+        const unsupported = status === 405 || status === 501;
         this.feedback.error(
-          this.i18n.t(unsupported ? 'courseMap.moveUnsupported' : 'courseMap.moveFailed'),
+          unsupported
+            ? this.i18n.t('courseMap.moveUnsupported')
+            : this.message(err, this.i18n.t('courseMap.moveFailed')),
         );
         onError(err);
       },

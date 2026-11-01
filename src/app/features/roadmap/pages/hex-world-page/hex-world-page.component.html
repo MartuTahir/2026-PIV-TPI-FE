@@ -232,7 +232,7 @@
                 <li>
                   @if (zone.lock; as lock) {
                     <generic-button variant="ghost" size="sm" [disabled]="true">
-                      🔒 {{ 'hexWorld.zoneLinkLocked' | t: { name: zone.name } }}
+                      {{ 'hexWorld.zoneLinkLocked' | t: { name: zone.name } }}
                     </generic-button>
                     <p class="hud-hint">{{ lock }}</p>
                   } @else {
