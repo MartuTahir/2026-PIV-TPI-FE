@@ -23187,6 +23187,8 @@
     "groupPickBody": "You are in more than one group: pick the one to see the roadmap with. Your XP is the same in all of them.",
     "back": "← My courses",
     "backTitle": "Back to My courses",
+    "backHarbor": "← Harbor",
+    "backHarborTitle": "Back to harbor",
     "title": "{{ name }} Archipelago",
     "titleUnknown": "Subject archipelago",
     "hint": "Click or drag on the water to sail · Approach an island to select it",
@@ -24201,9 +24203,9 @@
       "dismissTitle": "Dismiss this alert?",
       "dismissMessage": "The grade does not change. The alert is dismissed.",
       "annulItemTitle": "Void this question?",
-      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulItemMessage": "The question's score becomes 0 and the grade is recalculated. All its open alerts are confirmed. If the grade changes, it is recorded as a rectification with your reason.",
       "annulAttemptTitle": "Void this attempt?",
-      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. If the grade changes, it is recorded as a rectification with your reason.",
+      "annulAttemptMessage": "Every question in the attempt becomes 0 and the grade is recalculated. All open alerts of the attempt are confirmed. If the grade changes, it is recorded as a rectification with your reason.",
       "confirm": "Confirm",
       "cancel": "Cancel"
     },
@@ -24220,7 +24222,10 @@
       "notFound": "This alert is not available for resolution from this account.",
       "generic": "We could not confirm the alert resolution. Refresh alert status before trying again.",
       "operationFailed": "The request to resolve the alert could not be completed."
-    }
+    },
+    "actionOn": "{{ action }}: {{ subject }}",
+    "questionActionsLabel": "Resolve question {{ order }}",
+    "attemptActionsLabel": "Resolve the whole attempt"
   },
   "theoryBankUi": {
     "searchTooShort": "Type at least {{ n }} letters to search.",
@@ -25819,7 +25824,7 @@
       "previewStatus": "Draft: {{ status }}",
       "preview": "Test the draft",
       "previewRunning": "Testing the draft…",
-      "previewHint": "Testing the draft runs the tests and computes the metrics against the unsaved editor code: it changes neither the baseline nor the attempt gate.",
+      "previewHint": "Testing the draft runs the tests (visible and private) and computes the metrics against the complete editor content, saved or not: it changes neither the baseline nor the attempt gate.",
       "retryStored": "Validate again",
       "retryRead": "Retry read",
       "status": {
@@ -25872,7 +25877,7 @@
       "previewInvalid": "The draft does not pass every regression test or its metrics could not be computed. Check the failing tests and test it again.",
       "previewLoadFailed": "The result of the draft test could not be read. Test it again.",
       "previewRequestFailed": "The draft test could not be requested. Try again.",
-      "previewRejected": "The draft was rejected. Check the file paths and limits; this preview uses the saved private tests.",
+      "previewRejected": "The draft was rejected. Check that it has code, the private test, tests/grading.yml and tests/refactoring.yml, and the file paths and limits. Nothing was saved.",
       "previewUnsafePath": "The file {{ path }} does not have a safe path for the draft preview. Check its name and location.",
       "previewTestPath": "The file {{ path }} is inside a tests folder, which the backend reserves for tests. Move it outside tests/ before testing the draft.",
       "previewBaselineNotReady": "Save the challenge content, including the private tests, before testing the draft.",
@@ -26061,7 +26066,15 @@
     "exitChallenges": "Back to editing",
     "exitChallengesHint": "Closes the editor and returns to the basic data of the challenge. If there are unsaved changes, it asks first.",
     "exitContent": "Back to «Content»",
-    "exitContentHint": "Closes the editor and goes back to the «Content» step of the new challenge. With unsaved changes, it asks first."
+    "exitContentHint": "Closes the editor and goes back to the «Content» step of the new challenge. With unsaved changes, it asks first.",
+    "previewErrors": {
+      "gitConfiguration": "The cohort Git configuration could not be resolved. Ask the person responsible to check the integration, then try again.",
+      "snapshotCreation": "A private copy of the draft could not be prepared in Git. Try again; if it persists, ask for the integration permissions to be checked.",
+      "snapshotPersistence": "The draft copy could not be registered. Try again; if it persists, contact support.",
+      "sandboxDispatch": "The draft could not be sent to the execution environment. Try again; no evaluation result is available.",
+      "localDraftUnsupported": "This environment cannot run complete drafts. Use an environment connected to Sandbox to test them. Nothing was saved and no evaluation result is available.",
+      "compilationFailed": "The draft does not compile: there is an error in the code or in the tests. Fix it and try again. This is not a server failure and no evaluation result is available."
+    }
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -29538,7 +29551,8 @@
     "iaAlerts": "AI alerts",
     "iaCalibration": "Course calibration",
     "notificationTriggers": "Notification triggers",
-    "chest": "Chest"
+    "chest": "Chest",
+    "harbor": "Harbor"
   },
   "surveys": {
     "header": {
@@ -29641,6 +29655,11 @@
   },
   "integrity": {
     "title": "Integrity review",
+    "quietQuestions": "Nothing recorded to review: {{ questions }}.",
+    "help": {
+      "title": "Integrity review",
+      "step1": "Review attempts with open alerts. The student name is shown only in this review."
+    },
     "backToList": "Back to the integrity review",
     "subtitle": "Review attempts with open alerts. The student name is shown only in this review.",
     "detailTitle": "{{ attempt }} · integrity review",
@@ -29649,7 +29668,7 @@
     "challengeFilterAll": "All challenges",
     "untitledChallenge": "Untitled challenge",
     "studentNameLabel": "Student:",
-    "studentUnavailable": "Student unavailable",
+    "studentUnavailable": "Name unavailable",
     "loading": "Loading integrity alerts…",
     "errorTitle": "We couldn't load the review",
     "errorDescription": "Try again in a few seconds.",
@@ -29693,7 +29712,9 @@
       "input": "Added {{ count }} characters without typing",
       "VISIBILITY_VISIBLE": "Returned to the tab",
       "WINDOW_BLUR": "The window lost focus",
-      "WINDOW_FOCUS": "The window regained focus"
+      "WINDOW_FOCUS": "The window regained focus",
+      "answerSnapshot": "A copy of the text was saved",
+      "unknown": "Recorded activity"
     },
     "player": {
       "label": "Answer playback",
@@ -29703,6 +29724,39 @@
       "pause": "Pause",
       "progress": "Answer playback progress",
       "purged": "The text snapshots are no longer kept: they were cleared on {{ date }}, after the attempt's integrity was resolved."
+    },
+    "alertsTitle": "Alerts",
+    "evidence": "Evidence",
+    "evidenceOf": "Evidence for: {{ alerts }}",
+    "noEvidence": "No linked events in the recorded activity.",
+    "flagStatus": {
+      "OPEN": "Open",
+      "CONTACTED": "Student contacted",
+      "DISMISSED": "Dismissed",
+      "CONFIRMED": "Confirmed"
+    },
+    "contactHint": "The message is recorded on the first open alert of this question.",
+    "view": {
+      "label": "Integrity queue view",
+      "cards": "Cards",
+      "cardsTitle": "Show the attempts as cards",
+      "list": "List",
+      "listTitle": "Show the attempts in a table"
+    },
+    "table": {
+      "challenge": "Challenge",
+      "attempt": "Attempt",
+      "student": "Student",
+      "alerts": "Open alerts",
+      "questions": "Flagged questions",
+      "submittedAt": "Submitted",
+      "action": "Action"
+    },
+    "reviewed": "Reviewed",
+    "allReviewed": {
+      "title": "Attempt reviewed",
+
+      "back": "Back to the integrity review"
     },
     "flagsExplanation": "Open integrity alerts on this answer, such as text pasted from outside or leaving the exam. They do not change the grade: review them in Integrity review.",
     "refreshState": "Refresh alert status",

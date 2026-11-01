@@ -23187,6 +23187,8 @@
     "groupPickBody": "Você está em mais de uma comissão: escolha com qual deseja ver o percurso. Seu XP é o mesmo em todas.",
     "back": "← Meus cursos",
     "backTitle": "Voltar para Meus cursos",
+    "backHarbor": "← Cais",
+    "backHarborTitle": "Voltar ao cais",
     "title": "Arquipélago {{ name }}",
     "titleUnknown": "Arquipélago da disciplina",
     "hint": "Clique ou arraste na água para navegar · Aproxime-se de uma ilha para selecioná-la",
@@ -24201,9 +24203,9 @@
       "dismissTitle": "Ignorar este alerta?",
       "dismissMessage": "A nota não muda. O alerta é descartado.",
       "annulItemTitle": "Cancelar a pergunta?",
-      "annulItemMessage": "A pontuação da questão passa a 0 e a nota é recalculada. Se a nota mudar, ela será registrada como uma retificação com o seu motivo.",
+      "annulItemMessage": "A pontuação da questão passa a 0 e a nota é recalculada. Todos os seus alertas abertos ficam confirmados. Se a nota mudar, ela será registrada como uma retificação com o seu motivo.",
       "annulAttemptTitle": "Cancelar a tentativa?",
-      "annulAttemptMessage": "Todas as perguntas da tentativa passam a 0 e a nota é recalculada. Se a nota mudar, fica registrada como retificação com o seu motivo.",
+      "annulAttemptMessage": "Todas as perguntas da tentativa passam a 0 e a nota é recalculada. Todos os alertas abertos da tentativa ficam confirmados. Se a nota mudar, fica registrada como retificação com o seu motivo.",
       "confirm": "Confirmar",
       "cancel": "Cancelar"
     },
@@ -24220,7 +24222,10 @@
       "notFound": "Este alerta não está disponível para resolução nesta conta.",
       "generic": "Não foi possível confirmar a resolução do alerta. Atualize o estado dos alertas antes de tentar novamente.",
       "operationFailed": "Não foi possível concluir o pedido para resolver o alerta."
-    }
+    },
+    "actionOn": "{{ action }}: {{ subject }}",
+    "questionActionsLabel": "Resolver a questão {{ order }}",
+    "attemptActionsLabel": "Resolver a tentativa inteira"
   },
   "theoryBankUi": {
     "searchTooShort": "Escreva pelo menos {{ n }} letras para pesquisar.",
@@ -25952,7 +25957,7 @@
       "previewStatus": "Rascunho: {{ status }}",
       "preview": "Testar o rascunho",
       "previewRunning": "Testando o rascunho…",
-      "previewHint": "Testar o rascunho executa os testes e calcula as métricas com o código do editor sem salvar: não muda a linha de base nem habilita as tentativas.",
+      "previewHint": "Testar o rascunho executa os testes (visíveis e privados) e calcula as métricas com o conteúdo completo do editor, salvo ou não: não muda a linha de base nem habilita as tentativas.",
       "retryStored": "Revalidar",
       "retryRead": "Tentar leitura novamente",
       "status": {
@@ -26005,7 +26010,7 @@
       "previewInvalid": "O rascunho não passa em todos os testes de regressão ou suas métricas não puderam ser calculadas. Revise os testes que falharam e tente novamente.",
       "previewLoadFailed": "Não foi possível ler o resultado do teste do rascunho. Teste novamente.",
       "previewRequestFailed": "Não foi possível solicitar o teste do rascunho. Tente novamente.",
-      "previewRejected": "O rascunho foi rejeitado. Revise os caminhos e os limites dos arquivos; este teste usa os testes privados salvos.",
+      "previewRejected": "O rascunho foi rejeitado. Verifique se ele tem código, o teste privado, tests/grading.yml e tests/refactoring.yml, e os caminhos e limites dos arquivos. Nada foi salvo.",
       "previewUnsafePath": "O arquivo {{ path }} não tem um caminho seguro para o teste do rascunho. Revise o nome e a localização.",
       "previewTestPath": "O arquivo {{ path }} está dentro de uma pasta tests, que o backend reserva para os testes. Mova-o para fora de tests/ antes de testar o rascunho.",
       "previewBaselineNotReady": "Primeiro salve o conteúdo do desafio, incluindo os testes privados, para poder testar o rascunho.",
@@ -26194,7 +26199,15 @@
     "saveConflict": "O template mudou no repositório desde que você o abriu. Combinamos suas alterações com a versão atual: revise-as e salve novamente.",
     "saveRefsUnavailable": "Não foi possível ler a versão atual do template. Não salvamos para não sobrescrever alterações. Recarregue a página e tente novamente.",
     "exitContent": "Voltar a «Conteúdo»",
-    "exitContentHint": "Fecha o editor e volta à etapa «Conteúdo» do novo desafio. Com alterações não salvas, pergunta antes."
+    "exitContentHint": "Fecha o editor e volta à etapa «Conteúdo» do novo desafio. Com alterações não salvas, pergunta antes.",
+    "previewErrors": {
+      "gitConfiguration": "Não foi possível resolver a configuração Git da turma. Peça ao responsável para revisar a integração e tente novamente.",
+      "snapshotCreation": "Não foi possível preparar uma cópia privada do rascunho no Git. Tente novamente; se persistir, peça para revisar as permissões da integração.",
+      "snapshotPersistence": "Não foi possível registrar a cópia do rascunho. Tente novamente; se persistir, entre em contato com o suporte.",
+      "sandboxDispatch": "Não foi possível enviar o rascunho ao ambiente de execução. Tente novamente; não há resultado de avaliação disponível.",
+      "localDraftUnsupported": "Este ambiente não consegue executar rascunhos completos. Use um ambiente conectado ao Sandbox para testá-los. Nada foi salvo e não há resultado de avaliação.",
+      "compilationFailed": "O rascunho não compila: há um erro no código ou nos testes. Corrija e tente novamente. Não é uma falha do servidor e não há resultado de avaliação."
+    }
   },
   "sokoban": {
     "routeTitle": "Repositório — Blocos de Código",
@@ -29671,7 +29684,8 @@
     "iaAlerts": "Alertas de IA",
     "iaCalibration": "Calibração do Curso",
     "notificationTriggers": "Gatilhos de notificação",
-    "chest": "Baú"
+    "chest": "Baú",
+    "harbor": "Cais"
   },
   "surveys": {
     "header": {
@@ -29774,6 +29788,11 @@
   },
   "integrity": {
     "title": "Revisão de integridade",
+    "quietQuestions": "Nada registrado para revisar: {{ questions }}.",
+    "help": {
+      "title": "Revisão de integridade",
+      "step1": "Revise as tentativas com alertas abertos. O nome do aluno aparece só nesta revisão."
+    },
     "backToList": "Voltar à revisão de integridade",
     "subtitle": "Revise as tentativas com alertas abertos. O nome do aluno aparece só nesta revisão.",
     "detailTitle": "{{ attempt }} · verificação de integridade",
@@ -29782,7 +29801,7 @@
     "challengeFilterAll": "Todos os desafios",
     "untitledChallenge": "Desafio sem nome",
     "studentNameLabel": "Aluno:",
-    "studentUnavailable": "Aluno não disponível",
+    "studentUnavailable": "Nome não disponível",
     "loading": "Carregando alertas de integridade…",
     "errorTitle": "Não foi possível carregar a avaliação",
     "errorDescription": "Tente novamente em alguns segundos.",
@@ -29826,7 +29845,9 @@
       "input": "Escreveu {{ count }} caracteres sem digitar",
       "VISIBILITY_VISIBLE": "Retornou para a aba",
       "WINDOW_BLUR": "A janela perdeu o foco",
-      "WINDOW_FOCUS": "A janela voltou a ter foco"
+      "WINDOW_FOCUS": "A janela voltou a ter foco",
+      "answerSnapshot": "Uma cópia do texto foi salva",
+      "unknown": "Atividade registrada"
     },
     "player": {
       "label": "Reprodução da resposta",
@@ -29836,6 +29857,39 @@
       "pause": "Pausar",
       "progress": "Progresso da resposta",
       "purged": "As fotos do texto já não são conservadas: foram apagadas em {{ date }}, quando a integridade da tentativa foi resolvida."
+    },
+    "alertsTitle": "Alertas",
+    "evidence": "Evidência",
+    "evidenceOf": "Evidência de: {{ alerts }}",
+    "noEvidence": "Sem eventos associados na atividade registrada.",
+    "flagStatus": {
+      "OPEN": "Aberta",
+      "CONTACTED": "Aluno contatado",
+      "DISMISSED": "Descartada",
+      "CONFIRMED": "Confirmada"
+    },
+    "contactHint": "A mensagem fica registrada no primeiro alerta aberto desta questão.",
+    "view": {
+      "label": "Visualização da fila de integridade",
+      "cards": "Cartões",
+      "cardsTitle": "Ver as tentativas como cartões",
+      "list": "Lista",
+      "listTitle": "Ver as tentativas em uma tabela"
+    },
+    "table": {
+      "challenge": "Desafio",
+      "attempt": "Tentativa",
+      "student": "Aluno",
+      "alerts": "Alertas abertos",
+      "questions": "Questões sinalizadas",
+      "submittedAt": "Entregue",
+      "action": "Ação"
+    },
+    "reviewed": "Revisada",
+    "allReviewed": {
+      "title": "Tentativa revisada",
+
+      "back": "Voltar à revisão de integridade"
     },
     "flagsExplanation": "Alertas de integridade abertos nesta resposta, como texto colado de fora ou saídas da prova. Não mudam a nota: revise-os em Revisão de integridade.",
     "refreshState": "Atualizar o estado dos alertas",

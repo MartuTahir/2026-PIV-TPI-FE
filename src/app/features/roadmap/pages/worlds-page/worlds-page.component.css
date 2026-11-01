@@ -485,3 +485,14 @@
   clip-path: none;
   background: var(--tpi-bg);
 }
+
+.worlds-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tpi-bg);
+  pointer-events: auto;
+}

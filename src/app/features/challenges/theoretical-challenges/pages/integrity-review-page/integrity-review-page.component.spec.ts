@@ -60,6 +60,14 @@ describe('IntegrityReviewPageComponent', () => {
     fixture = TestBed.createComponent(IntegrityReviewPageComponent);
     fixture.detectChanges();
   });
+  it('has the shared page header: one level-1 title and the view toggle', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const titles = root.querySelectorAll('[role="heading"][aria-level="1"]');
+    expect(titles.length).toBe(1);
+    expect(titles[0]?.textContent).toContain('Revisión de integridad');
+    expect(root.querySelector('app-page generic-view-toggle')).not.toBeNull();
+  });
+
   it('lists the attempt and navigates to its detail', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.textContent).toContain('Parcial de Java');
@@ -106,7 +114,7 @@ describe('IntegrityReviewPageComponent', () => {
         value && { ...value, items: value.items.map(item => ({ ...item, studentName: null })) },
     );
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Alumno no disponible');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Nombre no disponible');
   });
   it('uses the singular for one open alert and one flagged question', () => {
     result.update(
