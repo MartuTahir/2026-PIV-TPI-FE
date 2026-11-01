@@ -66,7 +66,13 @@ describe('CourseMarketHeaderComponent', () => {
       .items()
       .map(item => item.label);
 
-    expect(labels).toEqual(['Cursos', 'Programación IV', 'Mercado', 'Metas colaborativas', 'Meta']);
+    expect(labels).toEqual([
+      'Mis cursos',
+      'Programación IV',
+      'Mercado',
+      'Metas colaborativas',
+      'Meta',
+    ]);
   });
 
   describe('under the market route, which is titled like the shell section', () => {
@@ -92,7 +98,7 @@ describe('CourseMarketHeaderComponent', () => {
         .items()
         .map(item => item.label);
 
-      expect(labels).toEqual(['Cursos', 'Programación IV', 'Mercado', 'Tienda']);
+      expect(labels).toEqual(['Mis cursos', 'Programación IV', 'Mercado', 'Tienda']);
     });
 
     it('ends the trail at the goal detail, with the market once', async () => {
@@ -103,7 +109,7 @@ describe('CourseMarketHeaderComponent', () => {
         .map(item => item.label);
 
       expect(labels).toEqual([
-        'Cursos',
+        'Mis cursos',
         'Programación IV',
         'Mercado',
         'Metas colaborativas',
@@ -116,7 +122,7 @@ describe('CourseMarketHeaderComponent', () => {
     await render('Curso uno');
     const breadcrumb = TestBed.inject(BreadcrumbService);
     expect(breadcrumb.items().map(item => item.label)).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Curso uno',
       'Mercado',
       'Vitrina',
@@ -129,7 +135,7 @@ describe('CourseMarketHeaderComponent', () => {
           .items()
           .slice(0, 3)
           .map(item => item.label),
-      ).toEqual(['Cursos', 'Curso uno', 'Mercado']);
+      ).toEqual(['Mis cursos', 'Curso uno', 'Mercado']);
     }
   });
 

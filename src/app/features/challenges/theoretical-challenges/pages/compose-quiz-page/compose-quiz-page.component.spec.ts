@@ -2571,7 +2571,7 @@ describe('ComposeQuizPageComponent', () => {
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(bound?.()).toEqual([
-          { label: 'Cursos', path: '/courses' },
+          { label: 'Mis cursos', path: '/courses' },
           {
             label: 'Programación IV',
             path: `/courses/${courseCohortId}/general`,
