@@ -22448,7 +22448,6 @@
       "aiInherited": "Herdado do desafio",
       "aiOwn": "Somente este nó · {{ roles }}",
       "aiOwnEmpty": "Somente este nó · nenhum assistente escolhido",
-      "aiCorrectorNoRubric": "Corretor sem rubrica no desafio",
       "itemsInherited": "Sem restrição · todos os itens",
       "itemsOwn": "{{ count }} de {{ total }} permitidos",
       "groups": {
@@ -22480,16 +22479,7 @@
           "description": "Avalia a entrega e propõe um retorno quando o aluno termina."
         }
       },
-      "rolesPending": "Os assistentes são salvos com o nó: o desafio os usa quando o estudante o abre.",
-      "correctorRubric": {
-        "trigger": "Corretor sem rubrica: ver opções",
-        "missingShort": "Corretor sem rubrica",
-        "title": "Este desafio ainda não tem rubrica",
-        "body": "O corretor com IA precisa de uma rubrica aprovada. Você pode configurá-la no desafio e voltar, ou continuar editando o nó: a tentativa abre igual e a correção é feita sem IA.",
-        "openRubric": "Ir para a rubrica do desafio",
-        "keepEditing": "Continuar editando",
-        "recheck": "Verificar novamente"
-      }
+      "rolesPending": "Os assistentes são salvos com o nó: o desafio os usa quando o estudante o abre."
     },
     "prerequisites": {
       "heading": "Pré-requisitos para desbloquear",
@@ -23798,8 +23788,6 @@
     "commandBody": "Quando sua tentativa estiver pronta, aqui aparece o comando para abrir o app de avaliação no seu computador.",
     "commandLoading": "Esperando pelo comando",
     "failedTitle": "Não foi possível abrir a tentativa",
-    "aiUnavailableTitle": "Esta tentativa abre sem o assistente",
-    "aiUnavailableBody": "O curso ou o nó não habilitam a IA para este desafio, então o tutor não estará disponível durante a tentativa.",
     "retry": "Tentar novamente",
     "opening": "Abrindo o desafio…",
     "toCourses": "Ir para meus cursos",
