@@ -390,6 +390,7 @@
       "COURSE_ENROLLMENT_PERIOD_INVALID": "Check the enrollment period: it must close after it opens and before the course ends.",
       "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "The capacity cannot be lower than the {{ enrolled }} students already enrolled or awaiting approval.",
       "COURSE_BASE_NAME_TAKEN": "An active subject with that name already exists in the institution. Choose another name.",
+      "COURSE_BASE_NOT_FOUND": "The chosen subject is no longer available: it may have been deactivated. Choose another one.",
       "COURSE_BASE_SHORT_NAME_TAKEN": "An active subject with that short name already exists in the institution. Choose another short name.",
       "COURSE_COHORT_NAME_TAKEN": "A course with that name already exists. Choose another name.",
       "DUPLICATE_LETTER": "Another status already uses that letter. Pick another.",
@@ -16800,6 +16801,12 @@
       "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
     },
     "settingsForm": {
+      "subject": "Subject",
+      "subjectHint": "You can move the course to another active subject. Its students, professors and content stay.",
+      "subjectChangeHint": "When you save, the course moves to “{{ name }}” with its students, professors and content.",
+      "subjectUnavailable": "We could not load the subjects. For now the course stays in its current subject.",
+      "subjectLoading": "Loading the subjects…",
+      "subjectRetry": "Try again",
       "identification": "Identification",
       "displayName": "Course name",
       "displayNameHint": "If you leave it empty, the subject name is shown{{ suffix }}.",
@@ -27834,7 +27841,8 @@
     }
   },
   "courseSwitcher": {
-    "label": "Course"
+    "label": "Course",
+    "otherCourses": "Other courses"
   },
   "userMiniProfile": {
     "open": "Show mini profile of {{ name }}",
