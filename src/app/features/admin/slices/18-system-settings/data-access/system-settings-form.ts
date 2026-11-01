@@ -313,13 +313,10 @@ export function sameDomains(a: readonly string[], b: readonly string[]): boolean
 
 /**
  * Checks the institutional domains list:
- * - At least one domain is required.
+ * - An empty list is valid: the organization then accepts an email of any domain.
  * - Every domain in the list must match INSTITUTIONAL_DOMAIN_PATTERN.
  */
 export function validateInstitutionalDomains(domains: readonly string[]): string | null {
-  if (domains.length === 0) {
-    return 'admin.settings.errors.domainRequired';
-  }
   for (const domain of domains) {
     const normalized = normalizeDomainString(domain);
     if (!normalized || !INSTITUTIONAL_DOMAIN_PATTERN.test(normalized)) {

@@ -57,9 +57,13 @@ export function isNestedRule(rule: RuleGroup): boolean {
   return rule.operands.some(isRuleGroup);
 }
 
-/** Whether the rule needs the tree form: it has groups or a minimum XP, which mode + ids cannot say. */
+/** Whether the rule needs a tree to preserve groups, XP or typed leaf identities. */
 export function needsRuleTree(rule: RuleGroup): boolean {
-  return isNestedRule(rule) || rule.minXp !== undefined;
+  return (
+    isNestedRule(rule) ||
+    rule.minXp !== undefined ||
+    rule.operands.some(operand => !isRuleGroup(operand) && operand.elementType !== undefined)
+  );
 }
 
 /** Whether `minXp` can be asked of a student: a whole number, zero or more. */
@@ -112,6 +116,29 @@ export function ruleLeaves(rule: RuleNode): string[] {
   return [...found];
 }
 
+/** Typed leaf identities; untyped wire leaves inherit their owner's kind. */
+export function ruleLeavesTyped(
+  rule: RuleNode,
+  defaultKind: 'node' | 'section',
+): { kind: 'node' | 'section'; id: string }[] {
+  const found = new Map<string, { kind: 'node' | 'section'; id: string }>();
+  const visit = (node: RuleNode): void => {
+    if (isRuleGroup(node)) {
+      node.operands.forEach(visit);
+      return;
+    }
+    const kind = node.elementType
+      ? node.elementType === 'NODE'
+        ? 'node'
+        : 'section'
+      : defaultKind;
+    const ref = { kind, id: node.elementId } as const;
+    found.set(`${kind}:${node.elementId}`, ref);
+  };
+  visit(rule);
+  return [...found.values()];
+}
+
 /** Levels of groups: 0 for a leaf, 1 for a flat rule, 2 with a group inside the root. */
 export function ruleDepth(rule: RuleNode): number {
   if (!isRuleGroup(rule)) return 0;
@@ -133,15 +160,20 @@ export function validateRule(rule: RuleGroup): RuleIssue[] {
       issues.push({ code: 'invalid-min-xp', path });
     }
     if (path.length > 0 && group.operands.length === 0) issues.push({ code: 'empty-group', path });
-    const seen = new Set<string>();
+    const seen = new Map<string, Set<string>>();
     group.operands.forEach((operand, index) => {
       if (isRuleGroup(operand)) {
         visit(operand, [...path, index]);
-      } else if (seen.has(operand.elementId)) {
-        issues.push({ code: 'duplicate-element', path, elementId: operand.elementId });
-      } else {
-        seen.add(operand.elementId);
+        return;
       }
+      const kinds = seen.get(operand.elementId) ?? new Set<string>();
+      const kind = operand.elementType ?? '';
+      // Without an owner kind an untyped leaf can match either explicit kind.
+      if (kinds.has(kind) || kinds.has('') || (!kind && kinds.size > 0)) {
+        issues.push({ code: 'duplicate-element', path, elementId: operand.elementId });
+      }
+      kinds.add(kind);
+      seen.set(operand.elementId, kinds);
     });
   };
   visit(rule, []);

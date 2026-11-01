@@ -32,6 +32,7 @@ import {
   spanishI18n,
 } from '../../../../../../core/i18n/i18n-testing';
 import { OrganizationContextService } from '../../../../../../core/organization/organization-context.service';
+import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
@@ -95,6 +96,8 @@ describe('SystemSettingsPageComponent', () => {
   /** Which settings sections the session may use. */
   let canManageSystemSettings: ReturnType<typeof signal<boolean>>;
   let canManageOrganizationGit: ReturnType<typeof signal<boolean>>;
+  let canManageParameters: ReturnType<typeof signal<boolean>>;
+  let organizationScope: ReturnType<typeof signal<string>>;
 
   /** The organization Git installation and its flow. */
   const ORG_A = '00000000-0000-4000-8000-000000000001';
@@ -136,11 +139,16 @@ describe('SystemSettingsPageComponent', () => {
         updatedByName: 'Grace Hopper',
       }),
     );
-    trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
+    trustedStored = signal<TrustedDevicesSetting | undefined>({
+      devices: 5,
+      scope: 'ORGANIZATION',
+    });
     trustedReload = vi.fn();
-    trustedUpdate = vi.fn((devices: number) => of({ devices }));
+    trustedUpdate = vi.fn((devices: number) => of({ devices, scope: 'ORGANIZATION' as const }));
     canManageSystemSettings = signal(true);
     canManageOrganizationGit = signal(true);
+    canManageParameters = signal(true);
+    organizationScope = signal('tpi:o:org-a:u:ana:');
     organizationGitStored = signal<OrganizationGitIntegration | undefined>(organizationGit);
     organizationGitError = signal<unknown>(null);
     organizationGitLoading = signal(false);
@@ -154,7 +162,8 @@ describe('SystemSettingsPageComponent', () => {
     organizationSlug = signal<string | null>('org-a');
     sessionOrganizationId = signal<string | null>(ORG_A);
     queryParams = new Subject<ParamMap>();
-    settings = createSystemSettingsStub();
+    // The platform has no default institution; these specs start from an organization with one.
+    settings = createSystemSettingsStub({ institutionalDomains: ['institucion.edu'] });
     toast = { success: vi.fn(), warning: vi.fn(), error: vi.fn() };
     capabilitiesStub = {
       value: signal<MicroserviceCapabilitiesResponse | undefined>(undefined),
@@ -181,7 +190,8 @@ describe('SystemSettingsPageComponent', () => {
           provide: PermissionsService,
           useValue: {
             can: (capability: string): boolean => {
-              if (capability === 'managePlatformGitLinkSettings') return gitLinkEnabled();
+              if (capability === 'manageOrganizationGitLinkSettings') return gitLinkEnabled();
+              if (capability === 'manageParameters') return canManageParameters();
               if (capability === 'manageSystemSettings') return canManageSystemSettings();
               if (capability === 'manageOrganizationGit') return canManageOrganizationGit();
               return true;
@@ -205,6 +215,10 @@ describe('SystemSettingsPageComponent', () => {
         {
           provide: OrganizationContextService,
           useValue: { slug: (): string | null => organizationSlug() },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { scope: organizationScope.asReadonly() },
         },
         {
           provide: TokenStoreService,
@@ -326,7 +340,10 @@ describe('SystemSettingsPageComponent', () => {
   };
   // Number inputs in page order: the domain, the trusted devices maximum, then the three limits.
   const domainInput = (): HTMLInputElement => inputs()[0];
-  const trustedDevicesInput = (): HTMLInputElement => inputs()[1];
+  const trustedDevicesInput = (): HTMLInputElement =>
+    element.querySelector<HTMLInputElement>(
+      'fieldset[aria-labelledby="h-settings-trusted-devices"] input',
+    )!;
   const limitInputs = (): HTMLInputElement[] => inputs().slice(2);
   const logoInput = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('generic-import-button input[type="file"]')!;
@@ -675,18 +692,24 @@ describe('SystemSettingsPageComponent', () => {
     expect(update.mock.calls).toEqual([['SYS-06', ['institucion.edu', 'custom.edu.ar']]]);
   });
 
-  it('shows error when all institutional domains are removed', async () => {
+  it('saves an empty list when every domain is removed: no restriction, no error', async () => {
+    const update = vi.spyOn(settings, 'update');
     const removeButtons = Array.from(
       element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
     );
     removeButtons[0].click();
     await settle();
 
-    await submit();
+    expect(domainBadges()).toEqual([]);
     expect(element.textContent).toContain(
+      'Sin restricción: se aceptan correos de cualquier dominio.',
+    );
+    expect(element.textContent).not.toContain(
       'Tenés que configurar al menos un dominio institucional.',
     );
-    expect(button('Guardar cambios').disabled).toBe(false);
+
+    await submit();
+    expect(update.mock.calls).toEqual([['SYS-06', []]]);
   });
 
   it('previews a picked logo and saves it under SYS-07', async () => {
@@ -1251,7 +1274,7 @@ describe('SystemSettingsPageComponent', () => {
     });
   });
 
-  describe('Users platform git-link switch', () => {
+  describe('Users organization git-link switch', () => {
     const show = (): void => {
       gitLinkEnabled.set(true);
       fixture.detectChanges();
@@ -1422,6 +1445,15 @@ describe('SystemSettingsPageComponent', () => {
       expect(button('Guardar cambios').disabled).toBe(true);
     });
 
+    it('disables the field and excludes it from edits when its scope is platform-only', () => {
+      trustedStored.set({ devices: 5, scope: 'PLATFORM' });
+      fixture.detectChanges();
+
+      expect(trustedDevicesInput().disabled).toBe(true);
+      expect(button('Guardar cambios').disabled).toBe(true);
+      expect(trustedUpdate).not.toHaveBeenCalled();
+    });
+
     it('names it as pending as soon as the maximum changes', () => {
       type(trustedDevicesInput(), '3');
 
@@ -1441,8 +1473,8 @@ describe('SystemSettingsPageComponent', () => {
 
       await submit();
 
-      expect(trustedUpdate.mock.calls).toEqual([[3]]);
-      expect(trustedStored()).toEqual({ devices: 3 });
+      expect(trustedUpdate.mock.calls).toEqual([[3, 'ORGANIZATION']]);
+      expect(trustedStored()).toEqual({ devices: 3, scope: 'ORGANIZATION' });
       expect(trustedDevicesInput().value).toBe('3');
       expect(toast.success).toHaveBeenCalled();
       expect(element.textContent).toContain('Guardado a las');
@@ -1455,7 +1487,7 @@ describe('SystemSettingsPageComponent', () => {
 
       await submit();
 
-      expect(trustedUpdate.mock.calls).toEqual([[0]]);
+      expect(trustedUpdate.mock.calls).toEqual([[0, 'ORGANIZATION']]);
     });
 
     it('saves it together with the system settings that changed, each with its own PUT', async () => {
@@ -1466,7 +1498,7 @@ describe('SystemSettingsPageComponent', () => {
       await submit();
 
       expect(update.mock.calls).toEqual([['SYS-04', 'en-US']]);
-      expect(trustedUpdate.mock.calls).toEqual([[2]]);
+      expect(trustedUpdate.mock.calls).toEqual([[2, 'ORGANIZATION']]);
     });
 
     it('does not send the maximum when only another setting changed', async () => {
@@ -1583,7 +1615,7 @@ describe('SystemSettingsPageComponent', () => {
       button('Aplicar a toda la plataforma').click();
       await settle();
 
-      expect(trustedUpdate.mock.calls).toEqual([[4]]);
+      expect(trustedUpdate.mock.calls).toEqual([[4, 'ORGANIZATION']]);
       expect(trustedDevicesInput().value).toBe('4');
       expect(selects()[1].getAttribute('aria-invalid')).toBe('true');
       expect(toast.warning).toHaveBeenCalled();
@@ -1725,14 +1757,15 @@ describe('SystemSettingsPageComponent', () => {
       expect(preview()).not.toContain('días (entre');
     });
 
-    it('shows a dash for the domain preview while the domain is invalid or empty', async () => {
+    it('says there is no restriction in the domain preview once every domain is removed', async () => {
       const removeButtons = Array.from(
         element.querySelectorAll<HTMLButtonElement>('.domain-remove-btn'),
       );
       removeButtons[0].click();
       await settle();
 
-      expect(preview()).toMatch(/Dominios institucionales\s*—/);
+      expect(preview()).toContain('Dominios institucionales Sin restricción');
+      expect(preview()).not.toMatch(/Dominios institucionales\s*—/);
     });
 
     it('keeps the actions in the preview and asks outside it, so the preview never scrolls', async () => {
@@ -2032,6 +2065,146 @@ describe('SystemSettingsPageComponent', () => {
       // THEN
       expect(drawerInstance.requestError()).toContain('No tenés permisos');
       expect(drawerInstance.open()).toBe(true);
+    });
+  });
+
+  describe('organization parameter creation', () => {
+    const createButton = (): HTMLElement | undefined =>
+      Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(button =>
+        button.textContent?.includes('Crear parámetro'),
+      );
+    const drawer = (): ParameterCreateDrawerComponent =>
+      fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))
+        .componentInstance as ParameterCreateDrawerComponent;
+
+    it('follows backoffice.parameters.write, the grant of the catalog, not the settings grant', () => {
+      canManageSystemSettings.set(true);
+      canManageParameters.set(false);
+      fixture.detectChanges();
+      expect(createButton()).toBeUndefined();
+      expect(fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))).toBeNull();
+
+      canManageParameters.set(true);
+      fixture.detectChanges();
+      expect(createButton()).toBeDefined();
+    });
+
+    it('opens the drawer in organization mode for a session with an organization', () => {
+      createButton()?.click();
+      fixture.detectChanges();
+
+      expect(drawer().organizationMode()).toBe(true);
+    });
+
+    it('creates the parameter without an owner when it is a free organization one', () => {
+      const payload: ParameterDefinitionRequest = {
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      };
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit(payload);
+
+      expect(parametersService.createParameter).toHaveBeenCalledWith(payload);
+      expect(parametersService.createParameter.mock.calls[0][0]).not.toHaveProperty(
+        'owner_microservice',
+      );
+    });
+
+    it('reloads the settings once the parameter is created', () => {
+      const reload = vi.spyOn(settings, 'reload');
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+
+      expect(toast.success).toHaveBeenCalled();
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not reload the settings when the creation fails', () => {
+      parametersService.createParameter.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+      const reload = vi.spyOn(settings, 'reload');
+      createButton()?.click();
+      fixture.detectChanges();
+
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('closes the drawer and drops its error when the organization changes', () => {
+      parametersService.createParameter.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409 })),
+      );
+      createButton()?.click();
+      fixture.detectChanges();
+      drawer().created.emit({
+        param_key: 'org.extra_quota',
+        name: 'Extra quota',
+        parameter_type: 'COURSE',
+        value_type: 'INTEGER',
+        default_value: 3,
+      });
+      fixture.detectChanges();
+      expect(drawer().requestError()).not.toBeNull();
+      expect(drawer().open()).toBe(true);
+
+      organizationScope.set('tpi:o:org-b:u:ana:');
+      fixture.detectChanges();
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(drawer().open()).toBe(false);
+      expect(drawer().requestError()).toBeNull();
+    });
+  });
+
+  describe('isolation between organizations', () => {
+    it('starts the settings draft of organization B from its own values, not from the edit of A', () => {
+      const component = fixture.componentInstance as unknown as {
+        draft: () => { language: string };
+        onFieldChange: (event: { field: string; value: string }) => void;
+      };
+      component.onFieldChange({ field: 'language', value: 'en' });
+      expect(component.draft().language).toBe('en');
+
+      organizationScope.set('tpi:o:org-b:u:ana:');
+      settings.settings.update(current => ({ ...current, language: 'es' }));
+      fixture.detectChanges();
+
+      expect(component.draft().language).toBe('es');
+    });
+
+    it('keeps the edit while the scope does not change, even if the saved settings reload', () => {
+      const component = fixture.componentInstance as unknown as {
+        draft: () => { language: string };
+        onFieldChange: (event: { field: string; value: string }) => void;
+      };
+      component.onFieldChange({ field: 'language', value: 'en' });
+
+      settings.settings.update(current => ({ ...current, timeZone: 'America/Argentina/Cordoba' }));
+      fixture.detectChanges();
+
+      expect(component.draft().language).toBe('en');
     });
   });
 });

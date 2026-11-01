@@ -1532,6 +1532,29 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(component.retriesFromMotor()).toBe(5);
   });
 
+  it('shows saved typed node and section requirements and their dependents', () => {
+    const sections = store().sections();
+    const owner = sections.find(
+      section => section.activities.filter(isEditableActivity).length >= 2,
+    );
+    const other = sections.find(section => section.id !== owner?.id);
+    if (!owner || !other) throw new Error('the seed needs two sections and two nodes');
+    const [required, dependent] = owner.activities.filter(isEditableActivity);
+    dependent.rule = {
+      op: 'AND',
+      operands: [
+        { elementId: required.id, elementType: 'NODE' },
+        { elementId: other.id, elementType: 'SECTION' },
+      ],
+    };
+    const fixture = mount(owner.name);
+    const connections = fixture.componentInstance.savedConnections();
+    expect(connections.get(dependent.id)?.requirements.join(' ')).toContain(required.name);
+    expect(connections.get(dependent.id)?.requirements.join(' ')).toContain(other.name);
+    expect(connections.get(required.id)?.dependents).toContain(dependent.name);
+    expect(text(fixture)).not.toContain('Conexiones');
+  });
+
   describe('dependency focus (what a node needs, shown on hover or focus)', () => {
     /** A unit with three nodes or more, where the third one requires only the first one. */
     function unitWithRule(): { fixture: Fixture; section: Section; rows: HTMLElement[] } {
@@ -1640,7 +1663,7 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expect((fixture.nativeElement as HTMLElement).querySelector('.dep-dimmed')).toBeNull();
     });
 
-    it('names prerequisites and their units on the chips and for screen readers', async () => {
+    it('names prerequisites in the saved connections and disclosure', async () => {
       const sections = store().sections();
       const index = sections.findIndex((s, i) => i > 0 && s.activities.length >= 2);
       if (index < 1) throw new Error('the seed has no second unit with two nodes');
@@ -1657,20 +1680,17 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       fixture.detectChanges();
 
       expect(rows[1].querySelector('.dependency-details')).toBeNull();
-      const dependencyText = rows[1].querySelector('.dep-sr')?.textContent ?? '';
+      const dependencyText = rows[1].textContent ?? '';
       expect(dependencyText).toContain(outside.name);
-      expect(dependencyText).toContain(other.name);
-      const chips = rows[1].querySelectorAll('.dependency-chip');
-      expect(chips).toHaveLength(2);
-      expect(chips[1].textContent).toContain(outside.name);
+      expect(dependencyText).toContain(first.name);
     });
 
-    it('shows no hover message for nodes without prerequisites and keeps the rule for screen readers', () => {
+    it('shows no dependencies for open nodes and keeps saved requirements readable', () => {
       const { fixture, section, rows } = unitWithRule();
       const [first] = section.activities;
 
-      // At rest the rule is already in each row, hidden from sight but read by screen readers.
-      expect(rows[2].querySelector('.dep-sr')?.textContent).toContain(`Requiere: ${first.name}`);
+      // Saved requirements remain available without hover.
+      expect(rows[2].textContent).toContain(first.name);
 
       store().updateRules(first.id, 'AND', []);
       fixture.detectChanges();
@@ -2020,8 +2040,10 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       let clickedNode: Activity | undefined;
       fixture.componentInstance.openChallenge.subscribe(node => (clickedNode = node));
 
-      const row = rowOf(fixture, challengeNode.name);
-      row.querySelector<HTMLElement>('button.node-title-link')?.click();
+      const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        `#roadmap-node-${challengeNode.id}`,
+      );
+      row?.querySelector<HTMLElement>('button.node-title-link')?.click();
 
       expect(clickedNode).toEqual(challengeNode);
     });

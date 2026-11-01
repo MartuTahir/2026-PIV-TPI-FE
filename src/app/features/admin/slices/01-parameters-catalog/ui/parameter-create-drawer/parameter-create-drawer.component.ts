@@ -85,6 +85,7 @@ export class ParameterCreateDrawerComponent {
 
   readonly open = input.required<boolean>();
   readonly defaultClassification = input<ParameterClassification>('COURSE');
+  readonly organizationMode = input<boolean>(false);
   /** Retained as a parent integration input; catalog classification is always immutable. */
   readonly lockClassification = input<boolean>(false);
   readonly submitting = input(false);

@@ -194,6 +194,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageOrganizationAccess',
     'readOrganizationEmailDomains',
     'manageOrganizationEmailDomains',
+    'manageOrganizationGitLinkSettings',
   ],
 };
 
@@ -285,35 +286,29 @@ describe('PermissionsService · settings entry', () => {
   });
 });
 
-describe('PermissionsService · Users platform git-link setting', () => {
+describe('PermissionsService · organization git-link setting', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('follows users.platform-settings.write for a platform account', () => {
+  it('follows users.organization.write inside an organization', () => {
     expect(
-      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write'], null).can(
-        'managePlatformGitLinkSettings',
+      permissionsFor('ADMIN', 'ready', ['users.organization.write']).can(
+        'manageOrganizationGitLinkSettings',
       ),
     ).toBe(true);
   });
 
-  it('stays closed inside an organization, even with the code', () => {
+  it('stays closed for a platform account, even with the code', () => {
     expect(
-      permissionsFor('ADMIN', 'ready', ['users.platform-settings.write']).can(
-        'managePlatformGitLinkSettings',
+      permissionsFor('ADMIN', 'ready', ['users.organization.write'], null).can(
+        'manageOrganizationGitLinkSettings',
       ),
     ).toBe(false);
   });
 
-  it('stays closed without the code or before the snapshot is ready', () => {
-    expect(permissionsFor('ADMIN', 'ready', [], null).can('managePlatformGitLinkSettings')).toBe(
+  it('stays closed inside an organization without the code', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('manageOrganizationGitLinkSettings')).toBe(
       false,
     );
-    TestBed.resetTestingModule();
-    expect(
-      permissionsFor('ADMIN', 'error', ['users.platform-settings.write'], null).can(
-        'managePlatformGitLinkSettings',
-      ),
-    ).toBe(false);
   });
 });
 
