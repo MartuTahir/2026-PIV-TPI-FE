@@ -8049,12 +8049,6 @@
         "step2": "They are held while you have a purchase in progress or an open bid in an auction.",
         "step3": "They become available again automatically if the purchase fails or someone outbids you."
       },
-      "shields": {
-        "title": "Shields",
-        "step1": "Shields protect your lives when you fail an attempt in a challenge.",
-        "step2": "When failing a challenge with an equipped shield, the shield is consumed instead of losing a life.",
-        "step3": "You can buy them in the market or obtain them by opening chests."
-      },
       "auctions": {
         "title": "Course auctions",
         "step1": "Bid coins for exclusive items before the time runs out.",
@@ -22953,44 +22947,6 @@
     "resourceRemovalError": "We could not remove this resource. Check your connection and try again.",
     "materialSourceTitleRequired": "Enter a title before uploading or creating the content.",
     "challengeLimitsHint": "Empty = uses the chosen challenge's. 0 retries = no retries; empty time = no limit.",
-    "help": {
-      "newChallenge": {
-        "title": "Create a new challenge",
-        "step1": "Clicking this takes you to the Engine with the configuration already chosen in this panel.",
-        "step2": "Design the tasks and save the challenge in the dedicated editor.",
-        "step3": "Once saved, it is automatically assigned to this roadmap node."
-      },
-      "availability": {
-        "title": "Availability window",
-        "step1": "Set the start date and time when the node will become available to students.",
-        "step2": "Optionally set a deadline until which students can complete or submit it.",
-        "step3": "Outside this window, students can see the node on the map but cannot start it."
-      },
-      "challengeLimits": {
-        "title": "Challenge limits",
-        "step1": "Leaving fields empty applies the default limits configured in the challenge itself.",
-        "step2": "For retries, enter 0 if students should have only one attempt with no second chances.",
-        "step3": "For time limit, leave it blank if they can solve it without a countdown timer."
-      },
-      "livesPolicy": {
-        "title": "Lives policy",
-        "step1": "Consumes life: each failed attempt takes away one life from the student.",
-        "step2": "Life recovery: solving this challenge rewards the student by restoring lives.",
-        "step3": "No impact: the challenge does not alter student lives on success or failure."
-      },
-      "allowedItems": {
-        "title": "Allowed items",
-        "step1": "Select which marketplace items (shields, wildcards, or consumables) can be activated.",
-        "step2": "Students can only equip items in this challenge if you check them in this list.",
-        "step3": "If you do not select any, the challenge can only be played with standard resources."
-      },
-      "nodeUnlockRules": {
-        "title": "Unlock rules",
-        "step1": "You can choose any node, unit, or subsection of the course as a prerequisite regardless of order.",
-        "step2": "If you configure no requirements, the content unlocks automatically upon completing the previous node in its unit.",
-        "step3": "Circular dependencies that would block student progression are not allowed."
-      }
-    },
     "helpAbout": "Help about: {{ topic }}",
     "rulesPicker": {
       "hint": "Prerequisites are chosen in selection mode: any node of the course, whatever its unit or its order, and a unit or subsection as an element of its own. Enter with “Choose prerequisites”.",
@@ -23288,11 +23244,6 @@
       }
     },
     "help": {
-      "roadmaps": {
-        "title": "Course roadmaps",
-        "step1": "The primary roadmap is the one students see by default.",
-        "step2": "You can add additional roadmaps and choose how their XP counts."
-      },
       "multiple": {
         "title": "Allow multiple roadmaps",
         "step1": "To create another roadmap, turn on «Allow multiple roadmaps».",
@@ -27629,12 +27580,6 @@
         "step1": "Displays the record of all attempts started and submitted by students for this challenge.",
         "step2": "Details the score obtained, time spent, attempt number, and opened and submitted dates.",
         "step3": "Use the search bar and status selector to find students by name or student ID and filter by submission result."
-      },
-      "sqlAndPersistence": {
-        "title": "SQL query and persistence",
-        "step1": "SQL is an independent query challenge that is evaluated on its own.",
-        "step2": "H2 persistence connects an embedded database to a Java project (available depending on platform support).",
-        "step3": "If changing technology alters the challenge mode, confirmation will be requested without losing data."
       }
     }
   },

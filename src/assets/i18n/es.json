@@ -8049,12 +8049,6 @@
         "step2": "Se bloquean mientras tenés una compra en proceso o una oferta abierta en una subasta.",
         "step3": "Vuelven a estar disponibles automáticamente si la compra falla o si alguien supera tu oferta."
       },
-      "shields": {
-        "title": "Escudos",
-        "step1": "Los escudos protegen tus vidas cuando desaprobás un intento en un desafío.",
-        "step2": "Al fallar un desafío teniendo un escudo equipado, se consume el escudo en lugar de perder una vida.",
-        "step3": "Los podés comprar en el mercado o conseguirlos al abrir cofres."
-      },
       "auctions": {
         "title": "Subastas del curso",
         "step1": "Ofertá monedas por ítems exclusivos antes de que cierre el tiempo.",
@@ -22953,44 +22947,6 @@
     "resourceRemovalError": "No pudimos eliminar este recurso. Revisá la conexión y volvé a intentarlo.",
     "materialSourceTitleRequired": "Escribí un título antes de cargar o crear el contenido.",
     "challengeLimitsHint": "Vacío = usa el del desafío elegido. Reintentos 0 = sin reintentos; tiempo vacío = sin límite.",
-    "help": {
-      "newChallenge": {
-        "title": "Crear un nuevo desafío",
-        "step1": "Al hacer clic, te llevamos al Motor con la configuración que ya elegiste en este panel.",
-        "step2": "Diseñás las consignas y guardás el desafío en el editor.",
-        "step3": "Al guardarlo, vuelve automáticamente asignado a este nodo del roadmap."
-      },
-      "availability": {
-        "title": "Ventana de disponibilidad",
-        "step1": "Definí la fecha y hora desde la cual el nodo estará habilitado para los estudiantes.",
-        "step2": "Podés fijar una fecha límite hasta la cual podrán resolverlo o entregarlo.",
-        "step3": "Fuera de esa ventana, los alumnos ven el nodo en el mapa pero no pueden iniciarlo."
-      },
-      "challengeLimits": {
-        "title": "Límites del desafío",
-        "step1": "Si dejás los campos vacíos, se aplican los límites predeterminados configurados en el desafío.",
-        "step2": "En reintentos, ingresá 0 si querés que tengan un único intento sin segundas oportunidades.",
-        "step3": "En tiempo límite, dejalo vacío si querés que puedan resolverlo sin reloj ni apuro."
-      },
-      "livesPolicy": {
-        "title": "Política de vidas",
-        "step1": "Consume vida: cada intento desaprobado le descuenta una vida al estudiante.",
-        "step2": "Recuperación de vida: resolver este desafío recompensa al alumno devolviéndole vidas.",
-        "step3": "Sin impacto: el desafío no altera las vidas del alumno ante aciertos o fallos."
-      },
-      "allowedItems": {
-        "title": "Objetos permitidos",
-        "step1": "Seleccioná qué ítems del mercado (escudos, comodines o consumibles) se pueden activar.",
-        "step2": "Los alumnos solo podrán equipar en este desafío los objetos que marques en esta lista.",
-        "step3": "Si no marcás ninguno, el desafío se resolverá únicamente con los recursos estándar."
-      },
-      "nodeUnlockRules": {
-        "title": "Reglas de desbloqueo",
-        "step1": "Podés elegir como prerrequisito cualquier nodo, unidad o subsección del curso sin importar el orden.",
-        "step2": "Si no configurás ningún requisito, el contenido se desbloquea automáticamente al completar el anterior de su unidad.",
-        "step3": "No se permiten selecciones circulares que bloqueen el avance del estudiante."
-      }
-    },
     "helpAbout": "Ayuda sobre: {{ topic }}",
     "rulesPicker": {
       "hint": "Los prerrequisitos se eligen en modo selección: cualquier nodo del curso, sin importar la unidad ni el orden, y también una unidad o subsección como elemento. Entrá con «Elegir prerrequisitos».",
@@ -23288,11 +23244,6 @@
       }
     },
     "help": {
-      "roadmaps": {
-        "title": "Roadmaps del curso",
-        "step1": "El principal es el que ven los alumnos por defecto.",
-        "step2": "Podés sumar otros roadmaps y elegir cómo cuentan su XP."
-      },
       "multiple": {
         "title": "Permitir varios roadmaps",
         "step1": "Para crear otro roadmap, activá «Permitir varios roadmaps».",
@@ -27629,12 +27580,6 @@
         "step1": "Muestra el registro de todos los intentos iniciados y entregados por los estudiantes en este desafío.",
         "step2": "Detalla el resultado obtenido, el tiempo empleado, el número de intento y las fechas de apertura y entrega.",
         "step3": "Usá el buscador y el selector de estado para encontrar alumnos por nombre o legajo y filtrar según el resultado de la entrega."
-      },
-      "sqlAndPersistence": {
-        "title": "Consulta SQL y persistencia",
-        "step1": "SQL es un desafío de consulta independiente que se evalúa por separado.",
-        "step2": "La persistencia H2 conecta una base de datos embebida a un proyecto Java (disponible según soporte de la plataforma).",
-        "step3": "Si cambiar de tecnología altera la modalidad del desafío, te pedirá confirmación previa sin perder datos."
       }
     }
   },

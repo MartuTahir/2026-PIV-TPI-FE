@@ -56,10 +56,6 @@ export const CHALLENGES_HELP_SOURCES: Readonly<
     `${REPO}/ui/challenge-marketplace-preview/challenge-marketplace-preview.component.html (L30-33, L68-110)`,
     OWNER,
   ],
-  sqlAndPersistence: [
-    '2026-PIV-TPI-FE@c76330797:src/assets/i18n/es.json (technologySelector.group.queryHint)',
-    'defined by user, 2026-10-31',
-  ],
   studentAttempts: [
     `${STUDENT_ATTEMPTS_REPO}/pages/challenge-student-attempts-page/challenge-student-attempts-page.component.ts (L211-269, L480-579)`,
     `${STUDENT_ATTEMPTS_REPO}/data-access/student-attempts.models.ts (L6-31, L40-44)`,

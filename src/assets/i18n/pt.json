@@ -8049,12 +8049,6 @@
         "step2": "Elas ficam bloqueadas enquanto você tem uma compra em andamento ou um lance aberto em um leilão.",
         "step3": "Elas voltam a ficar disponíveis automaticamente se a compra falhar ou se alguém superar seu lance."
       },
-      "shields": {
-        "title": "Escudos",
-        "step1": "Os escudos protegem suas vidas quando você reprova uma tentativa em um desafio.",
-        "step2": "Ao falhar em um desafio com um escudo equipado, o escudo é consumido em vez de perder uma vida.",
-        "step3": "Você pode comprá-los no mercado ou obtê-los abrindo baús."
-      },
       "auctions": {
         "title": "Leilões do curso",
         "step1": "Dê lances de moedas por itens exclusivos antes que o tempo acabe.",
@@ -22913,44 +22907,6 @@
     },
     "materialSourceHtml": "Código HTML",
     "materialSourceHtmlHint": "Você escreve ou cola uma página web com prévia e, ao salvá-la, ela fica vinculada a esta leitura.",
-    "help": {
-      "newChallenge": {
-        "title": "Criar um novo desafio",
-        "step1": "Ao clicar, levamos você ao Motor com as configurações já escolhidas neste painel.",
-        "step2": "Desenhe as tarefas e salve o desafio no editor dedicado.",
-        "step3": "Ao salvar, ele retorna automaticamente atribuído a este nó do roadmap."
-      },
-      "availability": {
-        "title": "Janela de disponibilidade",
-        "step1": "Defina a data e hora a partir da qual o nó estará liberado para os estudantes.",
-        "step2": "É possível fixar uma data limite até a qual poderão resolver ou entregar o desafio.",
-        "step3": "Fora dessa janela, os alunos visualizam o nó no mapa mas não conseguem iniciá-lo."
-      },
-      "challengeLimits": {
-        "title": "Limites do desafio",
-        "step1": "Se deixar os campos vazios, serão aplicados os limites padrão definidos no desafio.",
-        "step2": "Em tentativas, digite 0 caso queira apenas uma tentativa sem novas chances.",
-        "step3": "No tempo limite, deixe em branco para que possam resolver sem pressão de tempo."
-      },
-      "livesPolicy": {
-        "title": "Política de vidas",
-        "step1": "Consome vida: cada tentativa reprovada desconta uma vida do estudante.",
-        "step2": "Recuperação de vida: concluir este desafio recompensa o estudante devolvendo vidas.",
-        "step3": "Sem impacto: o desafio não altera as vidas do estudante em acertos ou erros."
-      },
-      "allowedItems": {
-        "title": "Itens permitidos",
-        "step1": "Selecione quais itens do mercado (escudos, coringas ou consumíveis) podem ser ativados.",
-        "step2": "Os estudantes só poderão equipar neste desafio os itens marcados nesta lista.",
-        "step3": "Se nenhum for selecionado, o desafio será realizado apenas com recursos padrão."
-      },
-      "nodeUnlockRules": {
-        "title": "Regras de desbloqueio",
-        "step1": "Você pode escolher qualquer nó, unidade ou subseção do curso como pré-requisito, independentemente da ordem.",
-        "step2": "Se você não configurar nenhum requisito, o conteúdo é desbloqueado automaticamente ao concluir o anterior de sua unidade.",
-        "step3": "Não são permitidas dependências circulares que bloqueiem o progresso do estudante."
-      }
-    },
     "helpAbout": "Ayuda sobre: {{ topic }}",
     "scopeTitle": "Escopo destas alterações",
     "scopeBody": "Estas alterações se aplicam somente a este nó neste curso. Não modificam a configuração geral do desafio no catálogo.",
@@ -23288,11 +23244,6 @@
       }
     },
     "help": {
-      "roadmaps": {
-        "title": "Roadmaps do curso",
-        "step1": "O principal é o que os alunos veem por padrão.",
-        "step2": "Você pode adicionar outros roadmaps e escolher como o XP é contabilizado."
-      },
       "multiple": {
         "title": "Permitir vários roadmaps",
         "step1": "Para criar outro roadmap, ative «Permitir vários roadmaps».",
@@ -27762,12 +27713,6 @@
         "step1": "Mostra o registro de todas as tentativas iniciadas e enviadas pelos alunos neste desafio.",
         "step2": "Detalha o resultado obtido, o tempo gasto, o número da tentativa e as datas de abertura e entrega.",
         "step3": "Use o buscador e o seletor de estado para encontrar alunos por nome ou matrícula e filtrar pelo resultado da entrega."
-      },
-      "sqlAndPersistence": {
-        "title": "Consulta SQL e persistência",
-        "step1": "SQL é um desafio de consulta independente avaliado separadamente.",
-        "step2": "A persistência H2 conecta um banco de dados embutido a um projeto Java (disponível conforme suporte da plataforma).",
-        "step3": "Se alterar a tecnologia mudar a modalidade do desafio, será solicitada confirmação prévia sem perder dados."
       }
     }
   },

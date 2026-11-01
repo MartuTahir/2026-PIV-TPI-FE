@@ -12,31 +12,6 @@ export const ROADMAP_HELP_SOURCES: Readonly<Record<keyof typeof ROADMAP_HELP_TOP
       '2026-PIV-TPI-FE:src/assets/i18n/es.json (entityEditor.scopeBody)',
       'defined by Benjamin Polzoni, 2026-10-27',
     ],
-    newChallenge: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.ts (requestNewChallenge)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (entityEditor.newChallengeBody)',
-      OWNER,
-    ],
-    availability: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.ts (availableFrom, availableUntil)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (entityEditor.windowHint)',
-      OWNER,
-    ],
-    challengeLimits: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.ts (allowedRetries, timeLimitMinutes)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (entityEditor.challengeLimitsHint)',
-      OWNER,
-    ],
-    livesPolicy: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.ts (livesPolicy, LivesPolicy enum)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (entityEditor.livesHint)',
-      OWNER,
-    ],
-    allowedItems: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.ts (allowedItemsPicker, itemEffects)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (entityEditor.allowedItemsHint)',
-      OWNER,
-    ],
     mandatoryNode: [
       '2026-PIV-TPI-FE:src/app/features/roadmap/ui/node-inspector/node-inspector.component.html (dataMandatory, mandatoryEditable)',
       '2026-PIV-TPI-FE:src/assets/i18n/es.json (graphEditor.data.mandatoryHint, graphEditor.data.mandatoryFixed)',
@@ -60,16 +35,6 @@ export const ROADMAP_HELP_SOURCES: Readonly<Record<keyof typeof ROADMAP_HELP_TOP
     mentorGuide: [
       '2026-PIV-TPI-FE:src/app/features/roadmap/ui/mentor-editor/mentor-editor.component.html (mentor-title, intro, fixed)',
       '2026-PIV-TPI-FE:src/assets/i18n/es.json (mentorEditor.intro, mentorEditor.fixed)',
-      OWNER,
-    ],
-    courseRoadmaps: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/pages/course-roadmaps-page/course-roadmaps-page.component.html (roadmaps-heading, lead)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (courseRoadmaps.lead)',
-      OWNER,
-    ],
-    nodeUnlockRules: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/ui/entity-editor-dialog/entity-editor-dialog.component.html (rulesPicker.hint, rulesPicker.newHint)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (entityEditor.rulesPicker.hint, entityEditor.rulesPicker.newHint)',
       OWNER,
     ],
     multipleRoadmaps: [

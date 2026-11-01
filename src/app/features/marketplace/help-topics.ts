@@ -8,7 +8,6 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
 export const MARKETPLACE_HELP_TOPICS: Readonly<
   Record<
     | 'reservedCoins'
-    | 'shields'
     | 'auctions'
     | 'communityGoals'
     | 'chests'
@@ -42,15 +41,6 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
       'marketplace.help.reservedCoins.step1',
       'marketplace.help.reservedCoins.step2',
       'marketplace.help.reservedCoins.step3',
-    ],
-  },
-  shields: {
-    id: 'shields',
-    titleKey: 'marketplace.help.shields.title',
-    stepKeys: [
-      'marketplace.help.shields.step1',
-      'marketplace.help.shields.step2',
-      'marketplace.help.shields.step3',
     ],
   },
   auctions: {

@@ -12,11 +12,6 @@ export const MARKETPLACE_HELP_SOURCES: Readonly<
     '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.header.wallet.tooltip)',
     OWNER,
   ],
-  shields: [
-    `${MODEL} (scope and recovery)`,
-    '2026-PIV-TPI-FE:src/assets/i18n/es.json (accounting.help.lives.step3)',
-    OWNER,
-  ],
   auctions: [
     '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.studentAuctions.subtitle)',
     OWNER,

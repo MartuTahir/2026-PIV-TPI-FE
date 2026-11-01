@@ -14,8 +14,7 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
     | 'myAttempts'
     | 'marketplace'
     | 'marketplacePreviewQuestions'
-    | 'studentAttempts'
-    | 'sqlAndPersistence',
+    | 'studentAttempts',
     HelpTopic
   >
 > = {
@@ -80,15 +79,6 @@ export const CHALLENGES_HELP_TOPICS: Readonly<
       'challenges.help.marketplacePreviewQuestions.step1',
       'challenges.help.marketplacePreviewQuestions.step2',
       'challenges.help.marketplacePreviewQuestions.step3',
-    ],
-  },
-  sqlAndPersistence: {
-    id: 'sqlAndPersistence',
-    titleKey: 'challenges.help.sqlAndPersistence.title',
-    stepKeys: [
-      'challenges.help.sqlAndPersistence.step1',
-      'challenges.help.sqlAndPersistence.step2',
-      'challenges.help.sqlAndPersistence.step3',
     ],
   },
   studentAttempts: {
