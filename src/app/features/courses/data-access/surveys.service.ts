@@ -1,18 +1,12 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
 import { HttpGenericService, skipErrorToast } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { EvaluationFormResponse, PendingSurvey, SubmitSurveyRequest } from './survey.models';
 
 /** Pending surveys of the signed-in student. */
 const PENDING_SURVEYS_URL = '/course/students/me/pending-surveys';
-
-/** The survey screens show their own error for these calls, so the global toast stays quiet. */
-function screenHandledErrors(): HttpContext {
-  return new HttpContext().set(SKIP_ERROR_TOAST, true);
-}
 
 /**
  * Data access service for Academic Evaluation and NPS Surveys.
@@ -68,19 +62,8 @@ export class SurveysService {
   }
 
   /**
-   * Retrieves the complete evaluation form for a specific archived cohort.
-   *
-   * @param cohortId identifier of the archived course cohort
-   */
-  getSurveyForm(cohortId: string): Observable<EvaluationFormResponse> {
-    return this.httpService.get<EvaluationFormResponse>(
-      `/course/course-cohorts/${cohortId}/survey`,
-      { context: screenHandledErrors() },
-    );
-  }
-
-  /**
-   * Evaluation form of a cohort as a resource; it loads while `cohortId` returns an id.
+   * Evaluation form of a cohort as a resource; it loads while `cohortId` returns an id. Quiet:
+   * the survey screen shows its own error.
    *
    * @param cohortId identifier of the archived course cohort, or undefined to stay idle
    */
@@ -90,7 +73,7 @@ export class SurveysService {
     return this.httpService.resource<EvaluationFormResponse>(() => {
       const id = cohortId();
       return id
-        ? { url: `/course/course-cohorts/${id}/survey`, context: screenHandledErrors() }
+        ? { url: `/course/course-cohorts/${id}/survey`, context: skipErrorToast() }
         : undefined;
     });
   }
@@ -104,7 +87,7 @@ export class SurveysService {
   submitResponses(cohortId: string, payload: SubmitSurveyRequest): Observable<void> {
     return this.httpService
       .post<void>(`/course/course-cohorts/${cohortId}/survey/responses`, payload, {
-        context: screenHandledErrors(),
+        context: skipErrorToast(),
       })
       .pipe(
         tap(() => {
