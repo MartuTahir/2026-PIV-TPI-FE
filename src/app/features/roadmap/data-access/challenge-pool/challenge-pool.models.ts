@@ -56,4 +56,9 @@ export interface MotorChallengeDefaults {
   readonly timeLimitMinutes: number | null;
   readonly allowedItemEffects: readonly ItemEffect[] | null;
   readonly usesAi: boolean | null;
+  /**
+   * Difficulty of the challenge version, which a node inherits while it sets no override of its
+   * own (the backend reads a missing `difficulty` as «the Motor decides», `ChallengeParameters`).
+   */
+  readonly difficulty: string | null;
 }

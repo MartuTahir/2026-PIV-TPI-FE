@@ -74,7 +74,22 @@ describe('EntityEditorDialogComponent — allowed items of a challenge node', ()
       await openNode();
 
       expect(component.itemEffects()).toEqual([...ITEM_EFFECTS]);
-      expect(saved().allowedItemEffects).toEqual([...ITEM_EFFECTS]);
+      // Every item allowed is what the backend already reads as «no override»: the node inherits
+      // the challenge's list instead of pinning one of its own.
+      expect(component.itemEffectsInherited()).toBe(true);
+      expect(saved().allowedItemEffects).toBeUndefined();
+    });
+
+    it('pins only a list narrower than the whole catalogue', async () => {
+      await openNode();
+
+      component.itemEffects.set(['ABSORB_FAILURE']);
+      expect(component.itemEffectsInherited()).toBe(false);
+      expect(saved().allowedItemEffects).toEqual(['ABSORB_FAILURE']);
+
+      // Giving it back is restoring the whole catalogue, which is «no override» again.
+      component.itemEffects.set([...ITEM_EFFECTS]);
+      expect(saved().allowedItemEffects).toBeUndefined();
     });
 
     it('ticks every course offer the challenge can restrict', async () => {

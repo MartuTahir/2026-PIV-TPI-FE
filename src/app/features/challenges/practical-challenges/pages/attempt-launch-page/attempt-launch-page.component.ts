@@ -232,6 +232,12 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
               {{ 'attemptLaunch.lastSignal' | t: { time: lastSignal } }}
             </p>
           }
+          <!-- The poll is quiet: when it fails, this sentence says the status may be old. -->
+          @if (statusStale()) {
+            <p class="launch-signal" data-testid="status-stale">
+              {{ 'attemptLaunch.statusStale' | t }}
+            </p>
+          }
         </div>
       </ng-template>
     </section>
@@ -364,6 +370,29 @@ export class AttemptLaunchPageComponent {
       (previous !== undefined && previous.source.attemptId === next.attemptId
         ? previous.value
         : null),
+  });
+  /**
+   * Whether the last status read failed, so the status shown is the last one known. It holds
+   * while the next read is in flight, and clears with the first read that answers.
+   */
+  readonly statusStale = linkedSignal<
+    {
+      readonly attemptId: string | undefined;
+      readonly failed: boolean;
+      readonly answered: boolean;
+    },
+    boolean
+  >({
+    source: () => ({
+      attemptId: this.attemptId(),
+      failed: this.statusResource.error() !== undefined,
+      answered: this.statusResource.hasValue(),
+    }),
+    computation: (next, previous) => {
+      if (next.failed) return true;
+      if (next.answered || !previous || previous.source.attemptId !== next.attemptId) return false;
+      return previous.value;
+    },
   });
   readonly shell = signal<RunCommandShell>('powershell');
   /** Until when the backend asked to wait before another code (rate limit). */

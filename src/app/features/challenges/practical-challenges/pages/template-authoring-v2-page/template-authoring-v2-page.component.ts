@@ -15,15 +15,17 @@ import {
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
 import {
+  Observable,
   catchError,
   EMPTY,
   firstValueFrom,
   of,
+  shareReplay,
   type Subscription,
   switchMap,
   throwError,
@@ -53,6 +55,7 @@ import {
 
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, LangCode, TPipe } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
@@ -113,10 +116,7 @@ import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
-import {
-  ChallengeProvisioningPoller,
-  isChallengeProvisioningConflict,
-} from '../../data-access/challenge-provisioning.poller';
+import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { isKeyAuthoredType } from '../../data-access/inline-attempt.models';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import {
@@ -204,6 +204,7 @@ import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-
 import { AutoGradingStore } from '../../auto-grading/data-access/auto-grading.store';
 import { CohortMembershipService } from '../../../../courses/data-access/cohort-membership.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { canWriteCohort } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
@@ -737,7 +738,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             (retry)="provisioning.retry()"
             (verifyRetry)="verifyBaseline()"
             (keepMine)="keepConflictingChanges()"
-            (useRepository)="useRepositoryVersions()"
+            (useRepository)="useRepositoryConfirmOpen.set(true)"
           />
           @if (emptyFrontendWarning(); as warning) {
             <generic-callout
@@ -761,7 +762,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               tone="danger"
               [title]="'practicalAuthoringV2.loadError' | t"
             >
-              <p>{{ 'practicalAuthoringV2.loadErrorDescription' | t }}</p>
+              <p>{{ filesLoadDetailKey() | t }}</p>
               <generic-button variant="secondary" size="sm" (click)="service.reload()">
                 {{ 'practicalAuthoringV2.retry' | t }}
               </generic-button>
@@ -838,17 +839,20 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                     >
                       <i class="codicon codicon-package" aria-hidden="true"></i>
                     </button>
-                    <button
-                      genericIconButton
-                      size="sm"
-                      type="button"
-                      [disabled]="saving()"
-                      [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
-                      [title]="'practicalAuthoringV2.loadSample.tooltip' | t"
-                      (click)="requestSampleLoad()"
-                    >
-                      <i class="codicon codicon-beaker" aria-hidden="true"></i>
-                    </button>
+                    <!-- The sample is a Java/Maven project: it is offered only for Java. -->
+                    @if (sampleAvailable()) {
+                      <button
+                        genericIconButton
+                        size="sm"
+                        type="button"
+                        [disabled]="saving()"
+                        [attr.aria-label]="'practicalAuthoringV2.loadSample.label' | t"
+                        [title]="'practicalAuthoringV2.loadSample.tooltip' | t"
+                        (click)="requestSampleLoad()"
+                      >
+                        <i class="codicon codicon-beaker" aria-hidden="true"></i>
+                      </button>
+                    }
                     <button
                       genericIconButton
                       size="sm"
@@ -980,11 +984,12 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                         >
                           {{ copilotKindKey(preview.operation) | t }}
                         </generic-badge>
+                        <!-- The file under review is visible, not only read to screen readers. -->
                         <span class="diff-review-path">
-                          {{ 'practicalAuthoringCopilot.previewTitle' | t }}
-                          <span class="sr-status" data-testid="copilot-preview-path">
+                          {{ 'practicalAuthoringCopilot.previewTitle' | t }}:
+                          <code class="diff-review-file" data-testid="copilot-preview-path">
                             {{ preview.path }}
-                          </span>
+                          </code>
                         </span>
                       </div>
                       <button
@@ -1290,6 +1295,21 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
             <p>{{ 'practicalAuthoringV2.discardConfirm.irreversible' | t }}</p>
           </generic-confirm-modal>
         }
+        @if (useRepositoryConfirmOpen()) {
+          <generic-confirm-modal
+            destructive
+            [open]="true"
+            [title]="'practicalAuthoringV2.useRepositoryConfirm.title' | t"
+            [message]="
+              'practicalAuthoringV2.useRepositoryConfirm.message'
+                | t: { count: conflictPaths().length }
+            "
+            [confirmLabel]="'practicalAuthoringV2.useRepositoryConfirm.confirm' | t"
+            [cancelLabel]="'practicalAuthoringV2.cancel' | t"
+            (confirmed)="useRepositoryVersions()"
+            (cancelled)="useRepositoryConfirmOpen.set(false)"
+          />
+        }
         <app-component-add-dialog
           [open]="componentAddOpen()"
           [technologies]="componentAdd.technologies()"
@@ -1383,7 +1403,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** The course read up front only to know whether its AI is off, which hides the copilot. */
   private readonly courseAi = rxResource({
     params: () => this.calibrationCourseId() ?? undefined,
-    stream: ({ params }) => this.courses.getCohortById(params),
+    stream: ({ params }) => this.readCohort(params),
   });
   /** The copilot is an AI tool: neither a node without AI nor a course without it offers it. */
   readonly copilotOffered = computed(
@@ -1790,6 +1810,26 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private copilotSnapshotRequestKey: string | null = null;
   private copilotSnapshotRequestId = 0;
   private copilotDecisionContext: CopilotDecisionContext | null = null;
+  /**
+   * One read of each course, shared by the breadcrumb, the AI check, the copilot permission and
+   * the rubric gate. Each of them absorbs a failure (generic crumb, closed gates), so the course
+   * is read once, not once per consumer. A failed read is forgotten: a later read tries again.
+   */
+  private readonly cohortReads = new Map<string, Observable<CourseCohortDetail>>();
+  private readCohort(id: string): Observable<CourseCohortDetail> {
+    const cached = this.cohortReads.get(id);
+    if (cached) return cached;
+    const read = this.courses.getCohortById(id, { quiet: true }).pipe(
+      catchError((failure: unknown) => {
+        this.cohortReads.delete(id);
+        return throwError(() => failure);
+      }),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+    this.cohortReads.set(id, read);
+    return read;
+  }
+
   /** The course whose permission the copilot or the variants tab needs, once either is in use. */
   private readonly calibrationPermissionCourse = computed(() =>
     this.copilotOpen() || this.variantsTabVisible()
@@ -1800,6 +1840,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * The teacher's own membership in that course, read for it. The shared course context is not
    * used: it can still hold the membership of another course the teacher opened before. A 404 means
    * no membership record, and the course rule then falls back to the teacher's role in the course.
+   * The page absorbs any failure (the copilot stays disabled), so it raises no toast.
    */
   private readonly calibrationMembership = rxResource({
     params: () => this.calibrationPermissionCourse(),
@@ -1808,16 +1849,14 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         .getMembership(params)
         .pipe(
           catchError((failure: unknown) =>
-            failure instanceof HttpErrorResponse && failure.status === 404
-              ? of(null)
-              : throwError(() => failure),
+            httpStatusOf(failure) === 404 ? of(null) : throwError(() => failure),
           ),
         ),
   });
   /** The course itself, for the teacher's role in it and whether it is archived. */
   private readonly calibrationCohort = rxResource({
     params: () => this.calibrationPermissionCourse(),
-    stream: ({ params }) => this.courses.getCohortById(params),
+    stream: ({ params }) => this.readCohort(params),
   });
   /**
    * Whether the teacher may change the calibration, by the same rule as the course's own
@@ -1938,7 +1977,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.rubricVisited() || this.activeTab() === 'rubric'
         ? (this.calibrationCourseId() ?? undefined)
         : undefined,
-    stream: ({ params }) => this.courses.getCohortById(params),
+    stream: ({ params }) => this.readCohort(params),
   });
 
   /**
@@ -2039,6 +2078,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   );
   readonly draftFiles = signal<WorkspaceFileDto[]>([]);
   readonly sampleConfirmOpen = signal(false);
+  /** Why the page could not load, told once by its error state: the reads raise no toast. */
+  readonly filesLoadDetailKey = computed(() =>
+    bugFixAuthoringReadProblem(
+      this.filesResource.error(),
+      'practicalAuthoringV2.loadErrorDescription',
+    ),
+  );
+  /** The sample challenge is a Java/Maven project, so it is only offered for Java. */
+  readonly sampleAvailable = computed(() => this.language().code === 'JAVA');
+  /** Whether the confirmation to replace the conflicting files with the repository is open. */
+  readonly useRepositoryConfirmOpen = signal(false);
   readonly componentAdd = inject(ComponentAddStore);
   readonly componentAddOpen = signal(false);
   readonly componentAddBusy = signal(false);
@@ -2089,7 +2139,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private previousProvisioningStatus: ChallengeProvisioningStatus | null | undefined;
   private readonly seededFor = signal<string | undefined>(undefined);
   private redirectedChallengeId: string | undefined;
-  private reportedFilesError: unknown;
 
   /** Whether the challenge is a bug-fixing one, whose tests also run against the original code. */
   readonly isBugFixing = computed(
@@ -2600,7 +2649,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   /** The challenge's course, read for its name and the way back shown in the top bar. */
   private readonly crumbCourse = rxResource({
     params: () => this.calibrationCourseId() ?? undefined,
-    stream: ({ params }) => this.courses.getCohortById(params),
+    stream: ({ params }) => this.readCohort(params),
   });
 
   constructor() {
@@ -2780,17 +2829,22 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
         if (this.matchesServerSnapshot(localDraft.originalPaths, localDraft.originalFiles, files)) {
           draftFiles = [...localDraft.files];
           conflicts = this.reviewableConflicts(localDraft.conflictPaths ?? [], draftFiles, files);
-        } else if (localDraft.originalSource === 'SNAPSHOT') {
-          // The draft was written against the template snapshot and the server now serves
-          // different files (repository ready, or a newer snapshot): re-base it, never discard it.
+        } else {
+          // The server serves different files than the ones the draft was written against: the
+          // repository became ready (a snapshot draft), or someone saved the template since (another
+          // teacher, or this one in another tab). Re-base the draft, never discard it: a file both
+          // changed differently keeps the local edit and is listed as a conflict to review.
           const merged = reconcileBaseline(localDraft.originalFiles, files, localDraft.files);
           draftFiles = merged.files;
           conflicts = merged.conflictingPaths;
           rebased = true;
-          this.toast.info(this.i18n.t('challengeProvisioning.baselineUpdated'));
-        } else {
-          clearAuthoringDraft(this.storage, id);
-          this.toast.info(this.i18n.t('practicalAuthoringV2.draftOutdated'));
+          this.toast.info(
+            this.i18n.t(
+              localDraft.originalSource === 'SNAPSHOT'
+                ? 'challengeProvisioning.baselineUpdated'
+                : 'practicalAuthoringV2.draftRebased',
+            ),
+          );
         }
       }
       this.seededFor.set(id);
@@ -2840,27 +2894,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
           )
         : this.runUnguarded(() => this.router.navigate(['/challenges/practical/setup', id]));
       void navigation.catch(() => undefined);
-    });
-    // The template read skips the global error toast (a missing challenge is redirected above),
-    // so every other failure is surfaced here; the error state below offers the retry. A
-    // repository still being created is not a failure: an inline challenge refuses its read
-    // until then, and the setup page it is redirected to waits for it.
-    effect(() => {
-      const error = this.filesResource.error();
-      if (
-        !error ||
-        error === this.reportedFilesError ||
-        httpStatus(error) === 404 ||
-        isChallengeProvisioningConflict(error)
-      ) {
-        return;
-      }
-      this.reportedFilesError = error;
-      untracked(() =>
-        this.toast.error(
-          this.i18n.t(bugFixAuthoringReadProblem(error, 'practicalAuthoringV2.loadError')),
-        ),
-      );
     });
     effect(onCleanup => {
       // A new save restarts the deadline; repeated reads of an old run do not.
@@ -3786,8 +3819,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     // stored conflict list has to be cleared with it.
     this.persistDraft();
   }
-  /** Replaces every conflicting path with the repository version. */
+  /**
+   * Replaces every conflicting path with the repository version, once the teacher confirmed it:
+   * the local edits of those files are lost.
+   */
   useRepositoryVersions(): void {
+    this.useRepositoryConfirmOpen.set(false);
     const conflicts = new Set(this.conflictPaths());
     const repository = new Map(this.baseline().map(file => [file.path, file.content]));
     const kept = this.draftFiles().filter(file => !conflicts.has(file.path));
@@ -3887,10 +3924,16 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     } else if (files) {
       // A rubric that is dirty but cannot be saved stays pending: say so instead of staying silent.
       this.openSavePrompt(filesSaved => {
-        if (filesSaved && this.rubricDirty()) this.reportPartialSave(true);
+        if (!filesSaved) return;
+        if (this.rubricDirty()) this.reportPartialSave(true);
+        else this.toast.success(this.i18n.t('practicalAuthoringV2.saved'));
       });
     } else if (rubric) {
-      this.rubricTab()?.saveChanges();
+      this.rubricTab()?.saveChanges({
+        onSettled: rubricSaved => {
+          if (!rubricSaved) this.reportRubricNotSaved();
+        },
+      });
     } else if (this.headerHint()) {
       // Nothing can be saved: announce why, since the button stays focusable.
       this.saveMessage.set(this.headerHint() ?? '');
@@ -3979,14 +4022,33 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (filesSaved) {
       this.toast.warning(this.i18n.t('practicalAuthoringV2.savedFilesRubricPending'));
     } else {
-      this.toast.error(this.saveMessage());
+      this.reportFilesNotSaved();
     }
   }
 
-  /** The rubric reports its own failure, so only a file failure needs a toast of its own. */
+  /** The rubric reports its own failure, so only a file failure needs a message of its own. */
   private reportCombinedSave(filesSaved: boolean, rubricSaved: boolean): void {
     if (filesSaved && rubricSaved) this.toast.success(this.i18n.t('practicalAuthoringV2.saved'));
-    else if (!filesSaved && rubricSaved) this.toast.error(this.saveMessage());
+    else if (!filesSaved && rubricSaved) this.reportFilesNotSaved();
+    if (!rubricSaved) this.reportRubricNotSaved();
+  }
+
+  /**
+   * The rubric explains a refused save on its own form only. Seen from another tab that form is
+   * hidden, so one warning points to it.
+   */
+  private reportRubricNotSaved(): void {
+    if (this.activeTab() !== 'rubric' && this.rubricTab()?.saveFailureInline()) {
+      this.toast.warning(this.i18n.t('practicalAuthoringV2.rubricNotSaved'));
+    }
+  }
+
+  /**
+   * A failed file save is already explained by the danger callout next to the editor; only a
+   * refusal with no callout (the repository is still being created) needs the toast.
+   */
+  private reportFilesNotSaved(): void {
+    if (!this.saveError()) this.toast.error(this.saveMessage());
   }
 
   /**
@@ -4077,7 +4139,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   }
   /** Asks before replacing a non-empty or modified draft with the sample challenge. */
   requestSampleLoad(): void {
-    if (this.saving()) return;
+    if (this.saving() || !this.sampleAvailable()) return;
     if (this.draftFiles().length > 0 || this.isDirty()) this.sampleConfirmOpen.set(true);
     else void this.loadSample();
   }
@@ -4361,26 +4423,34 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       (this.bugFixBaseline()?.status !== 'FAILED' && !this.bugFixBaselineLoadFailed())
     )
       return;
+    const id = this.challengeId();
     this.feedbackAction.set('preview');
     this.saveError.set('');
     this.saveMessage.set('');
     this.previewRequestError.set(null);
     this.rerunningBaseline.set(true);
-    this.service.retryStoredBugFixBaseline().subscribe({
-      next: () => {
-        this.awaitNewBaseline();
-        this.rerunningBaseline.set(false);
-      },
-      error: (failure: unknown) => {
-        this.rerunningBaseline.set(false);
-        const key = bugFixAuthoringRequestProblem(
-          failure,
-          'practicalAuthoringV2.bugFixBaseline.rerunFailed',
-        );
-        this.previewRequestError.set(key);
-        this.toast.error(this.i18n.t(key));
-      },
-    });
+    // Like the refactoring retries: a page left meanwhile, or another challenge opened, neither
+    // follows the run nor shows its failure.
+    this.service
+      .retryStoredBugFixBaseline()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          if (id !== this.challengeId()) return;
+          this.awaitNewBaseline();
+          this.rerunningBaseline.set(false);
+        },
+        error: (failure: unknown) => {
+          if (id !== this.challengeId()) return;
+          this.rerunningBaseline.set(false);
+          const key = bugFixAuthoringRequestProblem(
+            failure,
+            'practicalAuthoringV2.bugFixBaseline.rerunFailed',
+          );
+          this.previewRequestError.set(key);
+          this.toast.error(this.i18n.t(key));
+        },
+      });
   }
 
   /**
@@ -4404,20 +4474,26 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.toast.error(this.i18n.t(problem));
       return;
     }
+    const id = this.challengeId();
     this.rerunningBaseline.set(true);
-    this.service.rerunBugFixBaseline(files).subscribe({
-      next: () => {
-        this.previewedSnapshot.set(bugFixSnapshotKey(files));
-        this.rerunningBaseline.set(false);
-      },
-      error: (failure: unknown) => {
-        this.previewedSnapshot.set(null);
-        this.rerunningBaseline.set(false);
-        const key = bugFixPreviewRequestProblem(failure);
-        this.previewRequestError.set(key);
-        this.toast.error(this.i18n.t(key));
-      },
-    });
+    this.service
+      .rerunBugFixBaseline(files)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          if (id !== this.challengeId()) return;
+          this.previewedSnapshot.set(bugFixSnapshotKey(files));
+          this.rerunningBaseline.set(false);
+        },
+        error: (failure: unknown) => {
+          if (id !== this.challengeId()) return;
+          this.previewedSnapshot.set(null);
+          this.rerunningBaseline.set(false);
+          const key = bugFixPreviewRequestProblem(failure);
+          this.previewRequestError.set(key);
+          this.toast.error(this.i18n.t(key));
+        },
+      });
   }
   /**
    * Reads the saved baseline again without starting a new run. It is the only retry for a
