@@ -22189,6 +22189,9 @@
     "removeConfirmLead": "El nodo se quita del mapa. El material, si lo tiene, queda en el curso y podés volver a agregarlo.",
     "removeConfirmAria": "Confirmar la eliminación del nodo {{ name }}",
     "removeConfirm": "Eliminar nodo",
+    "removeNodeWithResourceConfirmLead": "Se va a eliminar el nodo y el material que tiene adjunto. Los estudiantes dejarán de verlo y no se podrá recuperar desde acá.",
+    "removeNodeWithResourceConfirmAria": "Confirmar la eliminación del nodo y su material {{ name }}",
+    "removeNodeWithResourceConfirm": "Eliminar nodo y material",
     "editHtml": "Editar código",
     "editHtmlAria": "Editar el código HTML de «{{ name }}»"
   },
@@ -26403,7 +26406,7 @@
         "okButtonEmpty": "Crear",
         "cancel": "Cancelar"
       },
-      "importDialog": {
+      "importDrawer": {
         "title": "Importar pruebas desde un archivo",
         "help": "Cargá muchas pruebas de una vez con un archivo .json o .csv. Cada fila define nombre, {{ classLabel }}, {{ methodsLabel }}, puntos, puntaje y visibilidad. No hace falta un ID: el sistema se lo asigna. Si ponés una ref y esa prueba ya existe, se actualiza en vez de duplicarse, así podés volver a importar el mismo archivo sin crear copias.",
         "downloadJson": "Descargar plantilla JSON",
@@ -30037,7 +30040,7 @@
       "createErrorTitle": "No pudimos crear la organización",
       "allowedDomainsLabel": "Dominios de email permitidos",
       "nameTooLong": "El nombre puede tener hasta 160 caracteres.",
-      "title": "Gestión de organizaciones",
+      "title": "Organizaciones",
       "createAction": "Crear organización",
       "slug": "Identificador de la organización",
       "suspendConfirmTitle": "¿Suspender {{name}}?",
@@ -30072,6 +30075,8 @@
       "allowedDomainsDescription": "Limitá las nuevas cuentas e invitaciones de la organización a estos dominios exactos. Dejalo vacío para aceptar cualquier dominio.",
       "emailInvalid": "Ingresá un email válido.",
       "listErrorDescription": "Revisá tu conexión e intentá de nuevo.",
+      "incompleteTitle": "Lista incompleta",
+      "incompleteDescription": "Se muestran {{ shown }} de {{ total }} registros: la búsqueda no incluye el resto.",
       "courseVocabulary": "En la plataforma, Curso es el grupo concreto de cursada y Materia es la unidad académica base.",
       "createNotFound": "No encontramos el servicio de alta. Volvé a la lista e intentá de nuevo.",
       "forbiddenDescription": "Tu cuenta no tiene el permiso necesario. Pedile acceso a una persona administradora de plataforma.",
@@ -30100,7 +30105,33 @@
       "createConflict": "Ese identificador o email ya está en uso. Revisá los datos e intentá con otros.",
       "firstPage": "Volver a la primera página",
       "slugInvalid": "El identificador debe tener entre 3 y 40 caracteres: minúsculas, números y guiones, sin empezar con guion.",
-      "detailErrorTitle": "No pudimos cargar los detalles"
+      "detailErrorTitle": "No pudimos cargar los detalles",
+      "table": {
+        "organization": "Organización",
+        "status": "Estado",
+        "createdAt": "Alta",
+        "search": "Buscar por nombre o identificador"
+      },
+      "detail": {
+        "data": "Datos",
+        "edit": "Editar",
+        "save": "Guardar cambios",
+        "saving": "Guardando…",
+        "saved": "Cambios guardados.",
+        "fixFields": "Revisá los campos marcados antes de guardar."
+      },
+      "emailTooLong": "Usá hasta 255 caracteres.",
+      "allowedDomainsTooMany": "Podés cargar hasta 100 dominios.",
+      "filters": {
+        "status": "Estado",
+        "all": "Todas",
+        "active": "Activas",
+        "suspended": "Suspendidas",
+        "search": "Buscar",
+        "clearSearch": "Limpiar búsqueda",
+        "noResultsTitle": "Ningún resultado",
+        "noResultsDescription": "Probá con otra búsqueda o quitá los filtros."
+      }
     },
     "permissions": {
       "includedPermissions": "Permisos incluidos",
@@ -30123,7 +30154,8 @@
         "caption": "Permisos efectivos de la cuenta",
         "expand": "Ver detalle",
         "collapse": "Ocultar detalle",
-        "details": "Detalles"
+        "details": "Detalles",
+        "actions": "Acciones"
       },
       "deletePack": "Borrar pack",
       "noDirectPermissions": "No hay permisos directos ni denegaciones.",
@@ -30172,6 +30204,26 @@
         "accessExceptions": {
           "step1": "Reglas para esta cuenta que agregan o bloquean permisos además de los que hereda de su rol y sus packs.",
           "title": "Excepciones de acceso"
+        },
+        "defaultPack": {
+          "title": "Pack por defecto",
+          "step1": "Es el pack que reciben las cuentas nuevas de un rol.",
+          "step2": "Las cuentas que ya existen no cambian."
+        },
+        "basePack": {
+          "title": "Pack base",
+          "step1": "Es un pack de fábrica: viene con la plataforma y no se puede borrar.",
+          "step2": "Si lo modificás, el cambio vale solo para tu organización y podés restaurarlo a fábrica."
+        },
+        "organizationBasePacks": {
+          "title": "Packs base de organizaciones",
+          "step1": "Son los packs de fábrica con los que arranca cada organización.",
+          "step2": "Un cambio acá llega a todas las organizaciones que no personalizaron ese pack."
+        },
+        "managePacks": {
+          "title": "Gestionar packs",
+          "step1": "Un pack es un conjunto de permisos que se le puede asignar a una cuenta.",
+          "step2": "Desde acá ves los packs que existen, creás nuevos y editás los tuyos."
         }
       },
       "keyLabel": "Identificador",
@@ -30311,10 +30363,99 @@
       "unknownPermissionLabel": "Permiso sin descripción",
       "effectTooltip": "Otorgar habilita este permiso para la cuenta; Denegar lo bloquea aunque venga de un rol o pack; Restablecer elimina la excepción.",
       "createPack": "Crear pack",
-      "packNameUnavailable": "Pack sin nombre"
+      "packNameUnavailable": "Pack sin nombre",
+      "browser": {
+        "searchLabel": "Buscar permiso",
+        "searchPlaceholder": "Buscar entre todos los permisos",
+        "showCodes": "Ver códigos",
+        "hideCodes": "Ocultar códigos",
+        "areas": "Áreas",
+        "areaActive": "{{ count }} de {{ total }} activos",
+        "areaCount": "{{ count }} permisos en esta área",
+        "selectAll": "Activar todo",
+        "clearAll": "Desactivar todo",
+        "whatItAllows": "Qué permite: {{ permission }}"
+      },
+      "view": {
+        "managePacks": "Gestionar packs",
+        "basePacksLink": "Packs base de organizaciones",
+        "backToRoles": "Volver a roles",
+        "backToPacks": "Volver a packs",
+        "rolesGroup": "Rol",
+        "roleSummary": "{{ count }} permisos en {{ areas }} áreas",
+        "packsHeading": "Packs",
+        "packsTotal": "{{ count }} en total",
+        "typeBase": "Base",
+        "typeCustom": "Personalizado",
+        "modified": "Modificado",
+        "none": "Ninguno",
+        "viewDetail": "Ver detalle",
+        "actionsFor": "Acciones de {{ name }}",
+        "detailClose": "Cerrar detalle",
+        "includedCount": "Permisos incluidos · {{ count }}",
+        "createdFromLabel": "Partir de",
+        "createdFromEmpty": "Vacío (sin permisos)",
+        "factoryNote": "Es un pack base: tus cambios se guardan como personalización de tu organización y se pueden restaurar a fábrica.",
+        "adminNote": "Los permisos que gestionan packs y accesos no se muestran porque este pack siempre los conserva.",
+        "selectedCount": "{{ count }} permisos seleccionados",
+        "selectedCountOne": "1 permiso seleccionado",
+        "createTitle": "Crear pack",
+        "editTitle": "Editar {{ name }}",
+        "saveBusy": "Guardando…",
+        "tableColumns": {
+          "pack": "Pack",
+          "description": "Descripción",
+          "type": "Tipo",
+          "default": "Por defecto para",
+          "permissions": "Permisos"
+        },
+        "filterAll": "Todos",
+        "searchPacks": "Buscar pack por nombre o clave",
+        "emptyTable": "Ningún pack coincide con los filtros.",
+        "defaultAny": "Por defecto para: cualquiera",
+        "createdFromHint": "Elegí un pack para copiar sus permisos y ajustarlos, o dejalo vacío para empezar de cero.",
+        "packData": "Datos del pack",
+        "permissionsTitle": "Permisos",
+        "defaultForLabel": "Predeterminado para",
+        "lockedNote": "Los permisos bloqueados no los tenés habilitados en tu cuenta, por eso no podés incluirlos en un pack."
+      },
+      "toasts": {
+        "packCreated": "Pack creado.",
+        "packUpdated": "Pack guardado.",
+        "packDeleted": "Pack borrado.",
+        "packReset": "Pack restaurado a fábrica.",
+        "defaultSet": "Pack por defecto actualizado.",
+        "required": "Completá el nombre, la clave y al menos un permiso.",
+        "duplicateKey": "Ya existe un pack con esa clave.",
+        "failed": "No pudimos completar la acción.",
+        "tooLong": "La clave admite hasta 60 caracteres y el nombre hasta 120.",
+        "descriptionTooLong": "La descripción admite hasta 500 caracteres."
+      },
+      "account": {
+        "addPack": "Agregar pack",
+        "summary": "{{ active }} permisos activos · {{ exceptions }} excepciones",
+        "onlyExceptions": "Solo excepciones",
+        "lockedTitle": "Esta cuenta no se puede editar",
+        "lockedDescription": "Es la única cuenta superadministradora activa de plataforma: si perdiera un permiso, la plataforma quedaría sin superadministrador.",
+        "removePack": "Quitar pack",
+        "removePackAria": "Quitar el pack {{ name }}",
+        "removePackTitle": "¿Quitar el pack {{ name }}?",
+        "removePackDescription": "La cuenta dejará de recibir los permisos de este pack. Las excepciones manuales se conservan.",
+        "packAdded": "Pack agregado.",
+        "packRemoved": "Pack quitado.",
+        "updated": "Permisos actualizados.",
+        "pending": "{{ count }} cambios sin guardar",
+        "pendingOne": "1 cambio sin guardar"
+      },
+      "validation": {
+        "required": "Completá este campo.",
+        "keyTooLong": "Usá hasta 60 caracteres.",
+        "nameTooLong": "Usá hasta 120 caracteres.",
+        "descriptionTooLong": "Usá hasta 500 caracteres."
+      }
     },
     "basePacks": {
-      "title": "Paquetes base",
+      "title": "Packs base de organizaciones",
       "subtitle": "Los permisos con los que arranca cada rol en todas las organizaciones.",
       "scopeTitle": "Alcance del cambio",
       "scopeDescription": "Agregar o quitar un permiso cambia el paquete base de todas las organizaciones que no lo personalizaron. Administrador y Administrador de organización cambian juntos. Los permisos nuevos del registro se suman solos una única vez: si quitás uno, no vuelve.",
@@ -30352,7 +30493,19 @@
           "ADDED": "Agregado",
           "REMOVED": "Quitado",
           "SEEDED": "Agregado por el registro"
-        }
+        },
+        "open": "Ver historial",
+        "back": "Volver a packs base",
+        "search": "Buscar por permiso o persona",
+        "columns": {
+          "action": "Acción",
+          "permission": "Permiso",
+          "pack": "Pack",
+          "person": "Persona",
+          "date": "Fecha"
+        },
+        "allActions": "Todas",
+        "allPacks": "Todos los packs"
       },
       "errors": {
         "generic": "No pudimos guardar el cambio. Revisá la conexión e intentá de nuevo.",
@@ -30360,6 +30513,19 @@
         "wrongScope": "Ese permiso no corresponde a este paquete: los de plataforma van solo al paquete de plataforma.",
         "locked": "Ese permiso no se puede quitar: sin él nadie podría volver a administrar los paquetes o los accesos.",
         "denied": "No tenés permiso para editar los paquetes base."
+      },
+      "draft": {
+        "willAdd": "Se agregará",
+        "willRemove": "Se quitará",
+        "count": "{{ count }} cambios sin guardar",
+        "countOne": "1 cambio sin guardar",
+        "discard": "Descartar",
+        "save": "Guardar cambios",
+        "confirm": "Guardar cambios",
+        "reviewTitle": "Revisar antes de guardar",
+        "region": "Cambios sin guardar",
+        "discarded": "Cambios descartados.",
+        "saved": "Cambios guardados."
       }
     },
     "platformAccounts": {
@@ -30407,7 +30573,7 @@
       "listDescription": "Administrá el estado y los permisos de cada cuenta.",
       "defaultPackDescription": "Al crear la cuenta, se usará el pack predeterminado {{ pack }}.",
       "description": "Administrá las cuentas con acceso a la consola de plataforma.",
-      "createTitle": "Alta de superadministrador",
+      "createTitle": "Alta de cuenta de plataforma",
       "duplicateEmail": "Ya existe una cuenta con ese email.",
       "superAdmin": "Superadministrador de plataforma",
       "actionFailed": "No pudimos aplicar el cambio",
@@ -30426,7 +30592,15 @@
       "emailLabel": "Email",
       "firstNamesLabel": "Nombre",
       "lastNamesRequired": "Ingresá el apellido.",
-      "errorDescription": "Revisá tu conexión e intentá de nuevo."
+      "errorDescription": "Revisá tu conexión e intentá de nuevo.",
+      "table": {
+        "email": "Email",
+        "status": "Estado",
+        "createdAt": "Creada",
+        "search": "Buscar por email"
+      },
+      "nameTooLong": "Usá hasta 100 caracteres.",
+      "emailTooLong": "Usá hasta 255 caracteres."
     },
     "domains": {
       "confirmDescription": "{{ count }} cuentas activas usan emails que quedarían fuera de la nueva lista. Las cuentas existentes no se modifican.",
@@ -30440,7 +30614,8 @@
       "errors": {
         "required": "Ingresá al menos un dominio completo.",
         "invalid": "Ingresá dominios válidos, sin @, URL ni comodines.",
-        "server": "El servidor rechazó la lista. Corregí los dominios e intentá de nuevo."
+        "server": "El servidor rechazó la lista. Corregí los dominios e intentá de nuevo.",
+        "tooMany": "Podés cargar hasta 100 dominios."
       },
       "unrestrictedTitle": "No hay restricción por dominio",
       "preview": "Ver impacto",
@@ -30468,7 +30643,15 @@
       "saveError": "Revisá los datos e intentá de nuevo.",
       "title": "Organización",
       "unrestrictedDescription": "Se aceptan emails de cualquier dominio.",
-      "editTitle": "Editar dominios permitidos"
+      "editTitle": "Editar dominios permitidos",
+      "alreadyAdded": "Ese dominio ya estaba en la lista.",
+      "addedOne": "Dominio agregado.",
+      "addedMany": "{{ count }} dominios agregados.",
+      "removed": "Se quitó {{ domain }}.",
+      "statusRestricted": "Restringido · {{ count }}",
+      "statusOpen": "Sin restricción",
+      "inputPlaceholder": "ej. frc.utn.edu.ar, utn.edu.ar",
+      "addShort": "Agregar"
     }
   },
   "termsNotice": {

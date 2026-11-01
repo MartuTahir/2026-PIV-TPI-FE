@@ -25,6 +25,8 @@ class CoursesServiceStub {
 
   readonly rosterResource = {
     value: this.rosterValue,
+    // Reads `value` through the resource so a test that spies on it is honored.
+    hasValue: () => this.rosterResource.value() !== undefined,
     isLoading: this.rosterLoading,
     error: this.rosterError,
     reload: vi.fn<() => void>(),
@@ -330,6 +332,10 @@ describe('CohortLayoutPageComponent', () => {
     });
 
     it('handles partial failures safely: reloads roster for successful ones, keeps failed selected for retry and details error', () => {
+      // A 409 on invite falls back to reactivating the professor: make that fail too.
+      vi.spyOn(TestBed.inject(CohortParticipantsService), 'updateProfessorStatus').mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'CONFLICT' } })),
+      );
       vi.spyOn(coursesService, 'inviteProfessor').mockImplementation((_cohortId, req) => {
         if (req.professorId === 'prof-1') {
           return of({
