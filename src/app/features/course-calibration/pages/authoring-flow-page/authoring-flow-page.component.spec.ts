@@ -51,12 +51,88 @@ const bundle: RubricBundle = {
   })),
 };
 
+/** The published platform template the admin proposes. */
+const platformTemplate = {
+  id: 't1',
+  family_id: 'f1',
+  name: 'Institucional',
+  version: 2,
+  state: 'PUBLISHED',
+  revision: 1,
+  dimensions: [
+    {
+      key: 'claridad',
+      label: 'Claridad',
+      criterion: 'Explica con sus palabras qué hace.',
+      weight: 100,
+      anchors: null,
+    },
+  ],
+};
+
+/** Mounts the flow with another AI; `templates` are the published platform templates. */
+function mountFlow(
+  api: Record<string, ReturnType<typeof vi.fn>>,
+  toast: { success: ReturnType<typeof vi.fn> },
+  templates: unknown[] = [],
+): ComponentFixture<AuthoringFlowPageComponent> {
+  TestBed.configureTestingModule({
+    imports: [AuthoringFlowPageComponent],
+    providers: [
+      provideSpanishI18n(),
+      provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({ mode: 'external' })) },
+      },
+      { provide: ToastService, useValue: toast },
+      {
+        provide: CohortContextFacade,
+        useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
+      },
+      {
+        provide: CourseRubricPacksService,
+        useValue: {
+          packsResource: () =>
+            resource({
+              items: [
+                {
+                  id: 'p1',
+                  name: 'Entrega TP1',
+                  version: 1,
+                  state: 'PUBLISHED',
+                  revision: 1,
+                  dimensions: [
+                    {
+                      key: 'a',
+                      label: 'Autonomía',
+                      criterion: 'Avanza solo con pistas.',
+                      weight: 100,
+                      anchors: null,
+                    },
+                  ],
+                },
+              ],
+            }),
+        },
+      },
+      {
+        provide: CourseRubricsService,
+        useValue: { templatesResource: () => resource({ items: templates }) },
+      },
+      { provide: RubricAuthoringService, useValue: api },
+    ],
+  });
+  const fixture = TestBed.createComponent(AuthoringFlowPageComponent);
+  fixture.detectChanges();
+  return fixture;
+}
+
 describe('AuthoringFlowPageComponent (with another AI)', () => {
   let fixture: ComponentFixture<AuthoringFlowPageComponent>;
   let page: AuthoringFlowPageComponent;
   let api: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn> };
-  const query = new BehaviorSubject(convertToParamMap({ mode: 'external' }));
 
   beforeEach(() => {
     api = {
@@ -77,53 +153,8 @@ describe('AuthoringFlowPageComponent (with another AI)', () => {
       ),
     };
     toast = { success: vi.fn() };
-    TestBed.configureTestingModule({
-      imports: [AuthoringFlowPageComponent],
-      providers: [
-        provideSpanishI18n(),
-        provideRouter([]),
-        { provide: ActivatedRoute, useValue: { queryParamMap: query } },
-        { provide: ToastService, useValue: toast },
-        {
-          provide: CohortContextFacade,
-          useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
-        },
-        {
-          provide: CourseRubricPacksService,
-          useValue: {
-            packsResource: () =>
-              resource({
-                items: [
-                  {
-                    id: 'p1',
-                    name: 'Entrega TP1',
-                    version: 1,
-                    state: 'PUBLISHED',
-                    revision: 1,
-                    dimensions: [
-                      {
-                        key: 'a',
-                        label: 'Autonomía',
-                        criterion: 'Avanza solo con pistas.',
-                        weight: 100,
-                        anchors: null,
-                      },
-                    ],
-                  },
-                ],
-              }),
-          },
-        },
-        {
-          provide: CourseRubricsService,
-          useValue: { templatesResource: () => resource({ items: [] }) },
-        },
-        { provide: RubricAuthoringService, useValue: api },
-      ],
-    });
-    fixture = TestBed.createComponent(AuthoringFlowPageComponent);
+    fixture = mountFlow(api, toast);
     page = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
   const fillCriteria = (): void => {
@@ -249,5 +280,58 @@ describe('AuthoringFlowPageComponent (with another AI)', () => {
     expect(page.leaveOpen()).toBe(true);
     page.finishLeave(false);
     expect(await leaving).toBe(false);
+  });
+});
+
+describe('AuthoringFlowPageComponent (platform template proposal)', () => {
+  let fixture: ComponentFixture<AuthoringFlowPageComponent>;
+  let page: AuthoringFlowPageComponent;
+
+  beforeEach(() => {
+    fixture = mountFlow({}, { success: vi.fn() }, [
+      { ...platformTemplate, id: 't0', name: 'Vieja', version: 1 },
+      platformTemplate,
+    ]);
+    page = fixture.componentInstance;
+  });
+
+  it('proposes the latest published template and starts blank until the teacher answers', () => {
+    expect(page.proposal()?.id).toBe('t1');
+    expect(page.proposalOpen()).toBe(true);
+    expect(page.store.templateId()).toBe('');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      '¿Usás la calibración que propone la administración?',
+    );
+  });
+
+  it('uses the accepted template as it is, without asking before leaving', () => {
+    page.acceptProposal();
+    fixture.detectChanges();
+    expect(page.proposalOpen()).toBe(false);
+    expect(page.store.templateId()).toBe('platform:t1');
+    expect(page.store.criteria()).toEqual([
+      { name: 'Claridad', weight: 100, description: 'Explica con sus palabras qué hace.' },
+    ]);
+    expect(page.canLeave()).toBe(true);
+    page.store.setName('Entrega TP2');
+    page.store.lockName();
+    expect(page.store.block()).toBeNull();
+    expect(page.sameWarning()).toBeNull();
+  });
+
+  it('starts blank when the teacher declines, and the template stays in the list', () => {
+    page.proposalOpen.set(false);
+    fixture.detectChanges();
+    expect(page.store.templateId()).toBe('');
+    expect(page.store.criteria()).toEqual([{ name: '', weight: 100, description: '' }]);
+    expect(page.templateOptions().map(item => item.value)).toContain('platform:t1');
+  });
+
+  it('still blocks a course rubric loaded without changes', () => {
+    page.proposalOpen.set(false);
+    page.store.setName('Entrega TP2');
+    page.store.lockName();
+    page.pickTemplate('course:p1');
+    expect(page.store.block()).toBe('templateUnchanged');
   });
 });

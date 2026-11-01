@@ -65,6 +65,8 @@ export class AuthoringFlowStore {
   /** The template the criteria were loaded from, for a new rubric; '' when blank. */
   readonly templateId = signal('');
   private readonly templateCriteria = signal<Criterion[] | null>(null);
+  /** The template may be used as it is: the platform template the admin proposes. */
+  readonly templateReusable = signal(false);
 
   readonly rubricName = signal('');
   readonly nameLocked = signal(false);
@@ -116,6 +118,9 @@ export class AuthoringFlowStore {
     );
   });
 
+  /** The criteria are still those of a template that has to change to be a new rubric. */
+  readonly templateBlocks = computed(() => this.templateUnchanged() && !this.templateReusable());
+
   /** The published rubric of the course with the same criteria, for a new rubric only. */
   readonly duplicateOf = computed<RubricStart | null>(() => {
     if (this.base()) return null;
@@ -127,7 +132,7 @@ export class AuthoringFlowStore {
     criteriaBlock({
       nameReady: this.nameReady(),
       criteria: this.criteria(),
-      templateUnchanged: this.templateUnchanged(),
+      templateUnchanged: this.templateBlocks(),
       duplicateOf: this.duplicateOf()?.name ?? null,
     }),
   );
@@ -156,6 +161,7 @@ export class AuthoringFlowStore {
     this.base.set(base);
     this.templateId.set('');
     this.templateCriteria.set(null);
+    this.templateReusable.set(false);
     this.rubricName.set(base?.name ?? '');
     this.nameLocked.set(!!base);
     this.nameTried.set(false);
@@ -181,10 +187,16 @@ export class AuthoringFlowStore {
     this.setCaseCount(saved.caseCount);
   }
 
-  /** A template is a new starting point: its criteria are loaded and the undo history restarts. */
-  applyTemplate(template: RubricStart | null): void {
+  /**
+   * A template is a new starting point: its criteria are loaded and the undo history restarts.
+   *
+   * @param reusable the teacher may keep it unchanged (the platform template); a rubric of the
+   *   course has to change, or it would repeat that rubric
+   */
+  applyTemplate(template: RubricStart | null, reusable = false): void {
     this.templateId.set(template?.id ?? '');
     this.templateCriteria.set(template ? structuredClone(template.criteria) : null);
+    this.templateReusable.set(!!template && reusable);
     this.criteria.set(
       template ? structuredClone(template.criteria) : [blankCriterion(WEIGHT_TOTAL)],
     );

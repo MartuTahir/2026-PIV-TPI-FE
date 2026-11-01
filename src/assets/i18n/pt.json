@@ -32201,6 +32201,7 @@
       "template": "Modelo",
       "templateHint": "Opcional: carregue os critérios de um modelo ou de outra rubrica do curso.",
       "templateLoaded": "Os critérios foram carregados. Altere pelo menos um para que seja uma rubrica nova.",
+      "templateLoadedReusable": "Os critérios foram carregados. Você pode usá-los como estão ou alterá-los.",
       "templateChanged": "Você já a alterou: será salva como uma rubrica nova.",
       "blankTemplate": "Em branco",
       "platformTemplate": "Modelo da plataforma · {{ name }} · {{ n }} critérios",
@@ -32243,6 +32244,12 @@
         "ai": "Criar prompt",
         "external": "Gerar texto para copiar"
       }
+    },
+    "proposal": {
+      "title": "Usar a calibração que a administração propõe?",
+      "message": "A plataforma propõe «{{ name }}», com {{ n }} critérios. Se você aceitar, começa com esses critérios e pode usá-los como estão ou alterá-los. Se não, começa em branco. Depois você pode trocá-la em «Modelo».",
+      "accept": "Usar a proposta",
+      "decline": "Começar em branco"
     },
     "undo": {
       "name": "alterar o nome de «{{ name }}»",

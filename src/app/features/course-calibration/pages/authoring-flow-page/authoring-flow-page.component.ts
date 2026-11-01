@@ -166,9 +166,11 @@ export class AuthoringFlowPageComponent {
   constructor() {
     effect(() => {
       const courseId = this.courseId();
-      const packs = this.packs.value();
-      const loaded = !!packs || !!this.packs.error();
-      if (!courseId || !loaded || untracked(this.ready)) return;
+      const loaded = (ref: { value: () => unknown; error: () => unknown }): boolean =>
+        !!ref.value() || !!ref.error();
+      if (!courseId || !loaded(this.packs) || !loaded(this.templates) || untracked(this.ready)) {
+        return;
+      }
       untracked(() => this.begin(courseId));
     });
     const tick = interval(1000).subscribe(() => {
@@ -191,12 +193,30 @@ export class AuthoringFlowPageComponent {
       ),
     );
     this.store.courseRubrics.set(packs.map(rubricStartOf));
-    if (this.query().get('resume') && this.mode() === 'ai') {
-      const pending = this.request.resume(courseId);
-      if (pending) this.store.restore(pending);
-    }
+    const pending =
+      this.query().get('resume') && this.mode() === 'ai' ? this.request.resume(courseId) : null;
+    if (pending) this.store.restore(pending);
     this.initialSignature = this.snapshot();
     this.ready.set(true);
+    if (!base && !pending && this.proposal()) this.proposalOpen.set(true);
+  }
+
+  // ---- Platform template proposal --------------------------------------------------------
+
+  /** The latest published platform template: the admin proposes it to every new rubric. */
+  readonly proposal = computed(
+    () =>
+      [...(this.templates.value()?.items ?? [])].sort((a, b) => b.version - a.version)[0] ?? null,
+  );
+  readonly proposalOpen = signal(false);
+
+  /** Loads the proposed template, to use it as it is or to change it; it is not a change yet. */
+  acceptProposal(): void {
+    const proposal = this.proposal();
+    this.proposalOpen.set(false);
+    if (!proposal) return;
+    this.pickTemplate(PLATFORM_TEMPLATE + proposal.id);
+    this.initialSignature = this.snapshot();
   }
 
   private snapshot(): string {
@@ -277,7 +297,8 @@ export class AuthoringFlowPageComponent {
 
   pickTemplate(value: string): void {
     let start: RubricStart | null = null;
-    if (value.startsWith(PLATFORM_TEMPLATE)) {
+    const platform = value.startsWith(PLATFORM_TEMPLATE);
+    if (platform) {
       const found = this.templates
         .value()
         ?.items.find(item => item.id === value.slice(PLATFORM_TEMPLATE.length));
@@ -288,7 +309,7 @@ export class AuthoringFlowPageComponent {
       );
       start = found ? rubricStartOf(found) : null;
     }
-    this.store.applyTemplate(start ? { ...start, id: value } : null);
+    this.store.applyTemplate(start ? { ...start, id: value } : null, platform);
   }
 
   readonly caseCountOptions = computed(() =>
@@ -307,7 +328,7 @@ export class AuthoringFlowPageComponent {
 
   readonly sameWarning = computed<{ key: string; params: Record<string, string> } | null>(() => {
     const templateId = this.store.templateId();
-    if (this.store.templateUnchanged()) {
+    if (this.store.templateBlocks()) {
       const label = this.templateOptions().find(item => item.value === templateId)?.label ?? '';
       return { key: 'calibrationFlow.criteria.templateUnchanged', params: { name: label } };
     }

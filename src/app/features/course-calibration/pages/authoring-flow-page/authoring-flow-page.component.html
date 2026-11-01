@@ -34,7 +34,9 @@
                   [hint]="
                     (store.templateId()
                       ? store.templateUnchanged()
-                        ? 'calibrationFlow.criteria.templateLoaded'
+                        ? store.templateReusable()
+                          ? 'calibrationFlow.criteria.templateLoadedReusable'
+                          : 'calibrationFlow.criteria.templateLoaded'
                         : 'calibrationFlow.criteria.templateChanged'
                       : 'calibrationFlow.criteria.templateHint'
                     ) | t
@@ -283,5 +285,18 @@
     [cancelLabel]="'calibrationFlow.common.cancel' | t"
     (confirmed)="acceptChanges()"
     (cancelled)="changesOpen.set(false)"
+  />
+
+  <generic-confirm-modal
+    [(open)]="proposalOpen"
+    [title]="'calibrationFlow.proposal.title' | t"
+    [message]="
+      'calibrationFlow.proposal.message'
+        | t: { name: proposal()?.name ?? '', n: proposal()?.dimensions?.length ?? 0 }
+    "
+    [confirmLabel]="'calibrationFlow.proposal.accept' | t"
+    [cancelLabel]="'calibrationFlow.proposal.decline' | t"
+    (confirmed)="acceptProposal()"
+    (cancelled)="proposalOpen.set(false)"
   />
 </section>

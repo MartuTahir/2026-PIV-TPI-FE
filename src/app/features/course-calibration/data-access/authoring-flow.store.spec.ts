@@ -70,6 +70,19 @@ describe('AuthoringFlowStore', () => {
     expect(store.block()).toBeNull();
   });
 
+  it('lets the platform template go unchanged, but never a copy of a course rubric', () => {
+    store.setName('TP2');
+    store.lockName();
+    store.applyTemplate(template, true);
+    expect(store.templateUnchanged()).toBe(true);
+    expect(store.templateReusable()).toBe(true);
+    expect(store.block()).toBeNull();
+    store.courseRubrics.set([{ ...template, id: 'p1', name: 'TP1' }]);
+    expect(store.block()).toBe('duplicate');
+    store.applyTemplate(null, true);
+    expect(store.templateReusable()).toBe(false);
+  });
+
   it('counts a changed weight as a change, also after adjusting to 100', () => {
     store.setName('TP2');
     store.lockName();

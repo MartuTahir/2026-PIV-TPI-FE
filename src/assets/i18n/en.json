@@ -32201,6 +32201,7 @@
       "template": "Template",
       "templateHint": "Optional: load the criteria of a template or of another course rubric.",
       "templateLoaded": "Its criteria were loaded. Change at least one so it is a new rubric.",
+      "templateLoadedReusable": "Its criteria were loaded. You can use them as they are or change them.",
       "templateChanged": "You already changed it: it will be saved as a new rubric.",
       "blankTemplate": "Blank",
       "platformTemplate": "Platform template · {{ name }} · {{ n }} criteria",
@@ -32243,6 +32244,12 @@
         "ai": "Create prompt",
         "external": "Generate text to copy"
       }
+    },
+    "proposal": {
+      "title": "Use the calibration the administration proposes?",
+      "message": "The platform proposes «{{ name }}», with {{ n }} criteria. If you accept it, you start with those criteria and can use them as they are or change them. If not, you start blank. You can change it later from «Template».",
+      "accept": "Use the proposal",
+      "decline": "Start blank"
     },
     "undo": {
       "name": "change the name of «{{ name }}»",

@@ -156,8 +156,9 @@ export type CriteriaBlock =
 
 /**
  * @returns the first reason the criteria cannot move on, or null when they can. A new rubric equal
- *   to its template or to another rubric of the course is blocked; changing an existing rubric is
- *   never blocked for being equal (decision of 2026-10-31).
+ *   to a course rubric loaded as template, or to another rubric of the course, is blocked; the
+ *   platform template may be used as it is, and changing an existing rubric is never blocked for
+ *   being equal (decisions of 2026-10-31).
  */
 export function criteriaBlock(state: {
   nameReady: boolean;

@@ -32201,6 +32201,7 @@
       "template": "Plantilla",
       "templateHint": "Opcional: cargá los criterios de una plantilla o de otra rúbrica del curso.",
       "templateLoaded": "Se cargaron sus criterios. Cambiá al menos uno para que sea una rúbrica nueva.",
+      "templateLoadedReusable": "Se cargaron sus criterios. Podés usarlos tal cual o cambiarlos.",
       "templateChanged": "Ya la cambiaste: se va a guardar como una rúbrica nueva.",
       "blankTemplate": "En blanco",
       "platformTemplate": "Plantilla de la plataforma · {{ name }} · {{ n }} criterios",
@@ -32243,6 +32244,12 @@
         "ai": "Crear prompt",
         "external": "Generar texto para copiar"
       }
+    },
+    "proposal": {
+      "title": "¿Usás la calibración que propone la administración?",
+      "message": "La plataforma propone «{{ name }}», con {{ n }} criterios. Si la aceptás, arrancás con esos criterios y podés usarlos tal cual o cambiarlos. Si no, empezás en blanco. Después podés cambiarla desde «Plantilla».",
+      "accept": "Usar la propuesta",
+      "decline": "Empezar en blanco"
     },
     "undo": {
       "name": "cambiar el nombre de «{{ name }}»",
