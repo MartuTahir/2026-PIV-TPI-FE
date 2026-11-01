@@ -1241,7 +1241,7 @@ const writeEditorHeight = (key: string, height: number): void => {
       }
 
       .save-area.completion-save {
-        align-items: center;
+        align-items: flex-end;
       }
 
       .content__back {
@@ -1462,10 +1462,11 @@ const writeEditorHeight = (key: string, height: number): void => {
         gap: 0.5rem;
       }
 
+      /* The save closes the page: at the right, as every action of the app. */
       .save-area {
         display: flex;
         flex-direction: column;
-        align-items: center;
+        align-items: flex-end;
         gap: 0.5rem;
       }
 
@@ -1645,16 +1646,23 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   );
 
   /** Translation key of the back link, which names the course it returns to. */
-  readonly backLabelKey = computed(() =>
-    this.authoringContext().returnUrl ? 'challengeForm.backToCourse' : 'contentPage.back',
-  );
+  readonly backLabelKey = computed(() => {
+    const context = this.authoringContext();
+    if (context.returnTo === 'content') return 'contentPage.backToContent';
+    return context.returnUrl ? 'challengeForm.backToCourse' : 'contentPage.back';
+  });
 
-  /** Translation key of the inline save, which names where it returns: the course or the catalog. */
-  readonly saveAndReturnLabelKey = computed(() =>
-    this.authoringContext().returnUrl
+  /**
+   * Translation key of the inline save, which names where it returns: the «Contenido» step that
+   * opened it, the course or the catalog.
+   */
+  readonly saveAndReturnLabelKey = computed(() => {
+    const context = this.authoringContext();
+    if (context.returnTo === 'content') return 'contentPage.saveAndReturnToContent';
+    return context.returnUrl
       ? 'contentPage.saveAndReturnToCourse'
-      : 'contentPage.saveAndReturnToCatalog',
-  );
+      : 'contentPage.saveAndReturnToCatalog';
+  });
 
   /**
    * Challenge identifier carried by the route parameter.

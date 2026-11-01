@@ -21106,7 +21106,9 @@
     "repositoryFailedBody": "Retry the creation to author the challenge content.",
     "repositoryFailedFinal": "This creation cannot be retried from here: contact support.",
     "statementRequired": "Write the statement before saving: it is the first thing the student reads.",
-    "comingSoon": "(coming soon)"
+    "comingSoon": "(coming soon)",
+    "backToContent": "Back to «Content»",
+    "saveAndReturnToContent": "Save and go back to «Content»"
   },
   "arcadeWalkway": {
     "true": "True",
@@ -22527,7 +22529,8 @@
         "ALL": "All",
         "THEORETICAL": "Theoretical",
         "PRACTICAL": "Practical"
-      }
+      },
+      "pickExisting": "Choose an existing challenge"
     },
     "createChallenge": "Create new challenge",
     "createChallengeHint": "Not in the list? Create it from what you chose here; once saved it is assigned to this node.",
@@ -23103,7 +23106,9 @@
     "removeNodeWithResourceConfirmAria": "Confirm deleting the node and its material {{ name }}",
     "removeNodeWithResourceConfirm": "Delete node and material",
     "editHtml": "Edit code",
-    "editHtmlAria": "Edit the HTML code of «{{ name }}»"
+    "editHtmlAria": "Edit the HTML code of «{{ name }}»",
+    "linkedChallengeReady": "«{{ name }}» is ready in the section.",
+    "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays hidden until you publish it."
   },
   "islandCard": {
     "complete": "✅ Completed",
@@ -25962,7 +25967,9 @@
     "exitBlockedPrompt": "An AI prompt is waiting for your approval. Review and approve it to leave.",
     "exitCourseHint": "Closes the editor and returns to the course. If there are unsaved changes, it asks first.",
     "exitChallenges": "Back to editing",
-    "exitChallengesHint": "Closes the editor and returns to the basic data of the challenge. If there are unsaved changes, it asks first."
+    "exitChallengesHint": "Closes the editor and returns to the basic data of the challenge. If there are unsaved changes, it asks first.",
+    "exitContent": "Back to «Content»",
+    "exitContentHint": "Closes the editor and goes back to the «Content» step of the new challenge. With unsaved changes, it asks first."
   },
   "sokoban": {
     "routeTitle": "Warehouse — Code Blocks",
@@ -30826,7 +30833,14 @@
       "itemsAllowed": "Allowed",
       "itemsNotAllowed": "Not allowed",
       "aiGroupLabel": "Where AI is used",
-      "gradingLockedTheoretical": "Theory challenges do not choose their grading method."
+      "gradingLockedTheoretical": "Theory challenges do not choose their grading method.",
+      "retriesLabel": "Retries",
+      "timeHours": "Hours",
+      "timeMinutes": "Minutes",
+      "timeHoursOption": "{{ count }} h",
+      "timeMinutesOption": "{{ count }} min",
+      "timeLimitMax": "Up to {{ hours }} h {{ minutes }} min",
+      "timeLimitZero": "The time cannot be 0: choose at least 1 minute."
     },
     "ui": {
       "difficultyCarousel": {
@@ -33221,6 +33235,225 @@
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
       "action": "Retest attempts"
     }
+  },
+  "challengeNodeCreate": {
+    "title": "New challenge",
+    "backToCourse": "Course content",
+    "loading": "Loading the section…",
+    "readOnlyTitle": "Read only",
+    "readOnly": "Your role in this course cannot add challenges.",
+    "steps": {
+      "challenge": "Challenge",
+      "rules": "Rules",
+      "course": "Course",
+      "review": "Review",
+      "label": "Steps",
+      "goTo": "Go to step {{ number }}: {{ name }}",
+      "content": "Content"
+    },
+    "source": {
+      "label": "Challenge source",
+      "new": "New",
+      "existing": "Existing",
+      "lockedHint": "This challenge is already saved for the node. To add another one, go back to the course content and start a new one."
+    },
+    "existing": {
+      "title": "Existing challenge",
+      "description": "Its rules are already set: the course uses them as they are.",
+      "label": "Challenge",
+      "loading": "Loading your challenges…",
+      "placeholder": "Search by name",
+      "noResults": "No challenge has that name.",
+      "loadError": "We could not load your challenges. Try again.",
+      "required": "Choose the challenge you want to add.",
+      "pickHint": "Search it by name: it joins the section with the icon you chose."
+    },
+    "icon": {
+      "title": "Icon on the map",
+      "description": "This is how students see it on the course path."
+    },
+    "course": {
+      "availabilityTitle": "Availability",
+      "visible": "Visible to students",
+      "visibleHint": "Hidden while you write the content, shown once you publish it.",
+      "visibleHintExisting": "Unchecked, the challenge stays hidden until you enable it.",
+      "prerequisitesTitle": "Prerequisite to unlock the node",
+      "modeLabel": "Students must complete",
+      "modeAll": "All of them",
+      "modeAny": "Any of them",
+      "prerequisitesHint": "What students must complete before they can start this challenge.",
+      "pickChallenges": "Choose the challenge that unlocks this one",
+      "pickUnits": "Choose the unit to complete to enable it",
+      "noNode": "No node",
+      "noUnit": "No unit",
+      "ruleLabel": "Students must complete",
+      "ruleAfterPrevious": "No prerequisites: it unlocks when the previous one of its unit is completed.",
+      "kindChallenge": "Challenge",
+      "kindUnit": "Unit",
+      "fromPast": "It cannot open before now: choose this moment or a later one.",
+      "windowSwitch": "Set availability dates",
+      "windowOff": "No dates: the node is available from the moment it is created.",
+      "livesNone": "Takes no life",
+      "livesConsume": "Takes lives",
+      "livesRecover": "Gives lives back",
+      "livesOne": "{{ count }} life",
+      "livesMany": "{{ count }} lives",
+      "livesToTake": "Lives it takes",
+      "livesToRecover": "Lives it gives back",
+      "livesWarning": "Some students may not have the lives it needs."
+    },
+    "review": {
+      "name": "Name",
+      "type": "Type",
+      "difficulty": "Difficulty",
+      "threshold": "Passing grade",
+      "attempts": "Attempts",
+      "timeLimit": "Time per attempt",
+      "minutes": "{{ count }} min",
+      "noLimit": "No limit",
+      "coins": "Coins for passing",
+      "items": "Store items",
+      "itemsCount": "{{ count }} allowed",
+      "none": "None",
+      "mandatory": "Mandatory",
+      "yes": "Yes",
+      "no": "No",
+      "prerequisites": "Unlocks",
+      "prerequisitesCount": "With {{ count }} prerequisites",
+      "afterPrevious": "After the previous one",
+      "visible": "For students",
+      "visibleOnPublish": "Visible once published",
+      "hidden": "Hidden",
+      "change": "Change",
+      "nextNew": "Saving keeps the challenge a draft and its node hidden until you publish it.",
+      "nextExisting": "Saving adds the challenge to the section and takes you back to the course.",
+      "xp": "XP awarded",
+      "badgeTitle": "How it looks on the map",
+      "challengeTitle": "Challenge settings",
+      "challengeHint": "They travel with the challenge: the same in every course that uses it.",
+      "nodeTitle": "Node settings",
+      "nodeHint": "For this course only: when and how students find it.",
+      "retries": "Retries",
+      "ai": "AI use",
+      "aiOff": "No AI",
+      "existingRules": "It keeps the rules the challenge already has: grade, retries, time and rewards.",
+      "editChallenge": "Edit challenge",
+      "editRules": "Edit rules",
+      "editNode": "Edit node",
+      "statThreshold": "Pass",
+      "statXp": "XP",
+      "from": "From",
+      "to": "Until",
+      "unlockNode": "Unlocks when completing the node",
+      "unlockNodes": "Unlocks when completing the nodes",
+      "unlockAnyNode": "Unlocks when completing any of the nodes",
+      "andUnit": "And the unit",
+      "andUnits": "And the units",
+      "orUnit": "Or the unit",
+      "orAnyUnit": "Or any of the units",
+      "unlockUnit": "Unlocks when completing the unit",
+      "unlockUnits": "Unlocks when completing the units",
+      "unlockAnyUnit": "Unlocks when completing any of the units",
+      "coinsUnit": "coins",
+      "window": "Available",
+      "alwaysOpen": "From its creation, with no closing date",
+      "livesConsumeOne": "Takes {{ count }} life",
+      "livesConsumeMany": "Takes {{ count }} lives",
+      "livesRecoverOne": "Gives back {{ count }} life",
+      "livesRecoverMany": "Gives back {{ count }} lives",
+      "contentLabel": "Content",
+      "editContent": "Edit content",
+      "content": {
+        "configured": "Configured · {{ count }} questions · {{ total }} pts",
+        "invalid": "Unfinished: check the points of the questions",
+        "empty": "Not configured: it has no questions yet",
+        "later": "Not configured: written later",
+        "generated": "Generated in the practical editor",
+        "notGenerated": "Not generated yet"
+      },
+      "modality": "Modality",
+      "technologies": "Technologies"
+    },
+    "actions": {
+      "addToCourse": "Add to the course",
+      "back": "Back",
+      "save": "Save"
+    },
+    "errors": {
+      "saveTitle": "It could not be saved",
+      "unitMissingTitle": "Section not found",
+      "unitMissing": "This section is not on the course path yet. Go back to the course content and try again.",
+      "nodeFailed": "The challenge was saved, but we could not add it to the section. Select «Retry»: no other one is created.",
+      "hideFailed": "The challenge and its node were saved, but we could not hide the node. Select «Retry»: nothing is created again.",
+      "contentFailed": "The challenge and its node were saved, but not the questions: check them in «Content» and try again.",
+      "draftFailed": "The browser did not let the page be kept to come back to it. Try again or leave the content for later."
+    },
+    "toast": {
+      "added": "«{{ name }}» was added to the section."
+    },
+    "node": {
+      "title": "Challenge source and icon",
+      "preview": "Node preview",
+      "untitled": "Your challenge"
+    },
+    "items": {
+      "on": "On",
+      "off": "Off",
+      "offHint": "Students cannot use store items in this challenge.",
+      "effectsRequired": "Choose at least one item, or turn item use off."
+    },
+    "content": {
+      "timingLabel": "When the content is written",
+      "now": "Write now",
+      "later": "Later",
+      "quizHint": "Add questions from the bank or write new ones; the points must add up to the total.",
+      "practicalHint": "Choose the modality and the technologies, then generate the challenge in its editor.",
+      "laterHint": "The challenge stays a draft and its node hidden until its content is written.",
+      "laterTitle": "The content is left for later",
+      "laterDescription": "Write it later from the course content, editing the challenge of this node.",
+      "practical": {
+        "setupTitle": "How it is built",
+        "generateTitle": "Generate the challenge",
+        "generateDescription": "You build it in its editor and come back to this step.",
+        "generate": "Generate challenge",
+        "openEditor": "Open the editor",
+        "checking": "Checking the challenge…",
+        "readyTitle": "The challenge was generated",
+        "readyBody": "Its repository is ready. Go on to the review or open the editor to change it.",
+        "provisioningTitle": "The repository is still being created",
+        "provisioningBody": "It may take a few seconds. Check again in a moment.",
+        "checkAgain": "Check again",
+        "failedTitle": "The repository could not be generated",
+        "failedBody": "Open the editor to try again, or leave the content for later.",
+        "required": "Generate the challenge or choose «Later» to go on.",
+        "missing": "Not chosen yet",
+        "resolved": "Combination verified",
+        "runs": "How it runs",
+        "runsPending": "Confirmed once the technologies are verified",
+        "starts": "Stays",
+        "startsDraft": "As a draft, with its node hidden",
+        "modalities": {
+          "ALGORITHMS_WITH_AUTOMATIC_TESTS": "The student writes the solution and hidden tests grade it.",
+          "BUG_FIXING": "The code has a bug: the student fixes it until the tests pass.",
+          "REFACTORING": "The code works: the student improves its quality without changing what it does.",
+          "ARCHITECTURE_AND_MICROSERVICES_MODELING": "The student designs and builds services that talk to each other.",
+          "BUG_HUNTING": "The student reads a file and marks where the error is.",
+          "CODE_COMPLETION": "The student fills in the gaps you leave in the code.",
+          "SQL_QUERY": "The student writes a query that runs against the data you load."
+        },
+        "queryTitle": "SQL query",
+        "technologies": {
+          "java": "Server language: the student codes and the tests grade it.",
+          "javascript": "Runs on the server (Node) or in the browser: choose which.",
+          "typescript": "JavaScript with types, for the web interface.",
+          "csharp": ".NET server language; picked alone.",
+          "angular": "Web interface in TypeScript; it needs a backend to serve it.",
+          "h2": "In-memory database for a Java application.",
+          "sql-query": "A query challenge: picked alone, it moves the modality to «SQL query»."
+        }
+      }
+    },
+    "lockedHint": "The challenge was already created as a draft to generate its content: its data and rules are changed from its editing page."
   },
   "gitLocalClone": {
     "title": "Clone on my PC",
