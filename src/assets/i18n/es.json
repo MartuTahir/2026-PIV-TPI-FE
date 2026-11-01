@@ -12030,6 +12030,8 @@
           "keyLabel": "Código único",
           "keyHint": "Escribí un código que no se repita. Por ejemplo, t10.unit.characters_limit.",
           "keyPlaceholder": "ej. t10.unit.characters_limit",
+          "keyOrganizationHint": "Escribí lo que sigue al prefijo fijo org. Solo tu organización va a ver este parámetro.",
+          "keyOrganizationPlaceholder": "ej. cupo_extra",
           "nameLabel": "Nombre",
           "nameHint": "Nombre legible para el panel",
           "namePlaceholder": "ej. Límite de caracteres por unidad",
@@ -12132,6 +12134,7 @@
           "capabilitySearchPlaceholder": "Buscar un ajuste",
           "capabilitySearchEmpty": "No hay ajustes que coincidan con la búsqueda",
           "freeEntryOption": "Crear un ajuste propio",
+          "freeEntryOrganizationOption": "Crear un ajuste propio de la organización",
           "plannedSuffix": "Aún no disponible",
           "catalogNotReceived": "Todavía no hay ajustes de esta área en la lista. Podés crear uno propio.",
           "catalogNoDescription": "Todavía no hay una explicación para este ajuste.",
@@ -13775,7 +13778,8 @@
           "addHint": "Ingresá un dominio o varios separados por coma.",
           "add": "Agregar",
           "remove": "Eliminar dominio {{ domain }}",
-          "configuredList": "Dominios institucionales configurados"
+          "configuredList": "Dominios institucionales configurados",
+          "unrestricted": "Sin restricción: se aceptan correos de cualquier dominio."
         },
         "language": {
           "label": "Idioma predeterminado",

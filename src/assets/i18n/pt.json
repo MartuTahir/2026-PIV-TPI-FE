@@ -12065,6 +12065,8 @@
           "successToast": "O parâmetro {{ key }} foi criado com sucesso.",
           "keyLabel": "Código único",
           "keyHint": "Digite um código que ainda não esteja em uso. Por exemplo, t10.unit.characters_limit.",
+          "keyOrganizationHint": "Digite o que vem depois do prefixo fixo org. Somente sua organização verá este parâmetro.",
+          "keyOrganizationPlaceholder": "ex.: cota_extra",
           "keyPlaceholder": "por exemplo t10.unit.characters_limit",
           "nameLabel": "Nome",
           "nameHint": "Nome legível para o painel",
@@ -12168,6 +12170,7 @@
           "capabilitySearchPlaceholder": "Buscar um ajuste",
           "capabilitySearchEmpty": "Nenhum ajuste corresponde à busca",
           "freeEntryOption": "Criar um ajuste próprio",
+          "freeEntryOrganizationOption": "Criar uma configuração própria da organização",
           "plannedSuffix": "Ainda não disponível",
           "catalogNotReceived": "Ainda não há ajustes desta área na lista. Você pode criar um.",
           "catalogNoDescription": "Ainda não há uma explicação para este ajuste.",
@@ -13811,7 +13814,8 @@
           "addHint": "Insira um ou mais domínios separados por vírgulas.",
           "add": "Adicionar",
           "remove": "Excluir domínio {{ domain }}",
-          "configuredList": "Domínios institucionais configurados"
+          "configuredList": "Domínios institucionais configurados",
+          "unrestricted": "Sem restrição: e-mails de qualquer domínio são aceitos."
         },
         "language": {
           "label": "Idioma padrão",
