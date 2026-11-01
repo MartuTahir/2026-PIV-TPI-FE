@@ -34,7 +34,6 @@ describe('CHALLENGES_HELP_TOPICS', () => {
       'marketplace',
       'marketplacePreviewQuestions',
       'myAttempts',
-      'sqlAndPersistence',
       'studentAttempts',
     ]);
   });

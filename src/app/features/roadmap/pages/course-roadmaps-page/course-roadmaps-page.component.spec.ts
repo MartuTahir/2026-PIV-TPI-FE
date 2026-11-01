@@ -264,6 +264,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     await open([PRIMARY], false);
 
     expect(control('Nuevo roadmap')).toBeUndefined();
+    expect(page().textContent).toContain('activá «Permitir varios roadmaps»');
     expect(page().querySelector('app-help-hint')).toBeTruthy();
   });
 

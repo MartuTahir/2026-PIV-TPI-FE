@@ -67,7 +67,10 @@ describe('TimeseriesFiltersComponent', () => {
     const hints = Array.from(host().querySelectorAll('generic-input.date')).map(field =>
       field.querySelector('.tpi-hint')?.textContent?.trim(),
     );
-    expect(hints).toEqual([undefined, undefined]);
+    expect(hints).toEqual([
+      'Fecha en UTC. Rango de hasta 12 meses.',
+      'Fecha en UTC. Rango de hasta 12 meses.',
+    ]);
   });
 
   it('render_validRange_boundsEachPickerByTheOtherDateAndTwelveMonths', () => {
