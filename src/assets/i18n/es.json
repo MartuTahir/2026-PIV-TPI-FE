@@ -390,6 +390,7 @@
       "COURSE_ENROLLMENT_PERIOD_INVALID": "Revisá el período de inscripción: tiene que cerrar después de abrir y antes del fin de la cursada.",
       "COURSE_MAX_STUDENTS_BELOW_ENROLLED": "El cupo no puede ser menor que los {{ enrolled }} alumnos que ya están inscriptos o esperando aprobación.",
       "COURSE_BASE_NAME_TAKEN": "Ya existe una materia activa con ese nombre en la institución. Elegí otro nombre.",
+      "COURSE_BASE_NOT_FOUND": "La materia elegida ya no está disponible: puede que la hayan dado de baja. Elegí otra.",
       "COURSE_BASE_SHORT_NAME_TAKEN": "Ya existe una materia activa con esa sigla en la institución. Elegí otra sigla.",
       "COURSE_COHORT_NAME_TAKEN": "Ya existe un curso con ese nombre. Elegí otro nombre.",
       "DUPLICATE_LETTER": "Esa letra ya la usa otro estado. Elegí otra.",
@@ -9423,6 +9424,28 @@
       "functionNotApplicable": "La función de ejecución solo aplica a un desafío de JavaScript solo."
     }
   },
+  "webStackSelector": {
+    "legend": "Stack del backend",
+    "hint": "Elija con qué stack se ejecuta el backend del desafío. Las opciones apagadas no están disponibles ahora.",
+    "framework": "Framework: {{ framework }}",
+    "persistence": "Persistencia: {{ persistence }}",
+    "noPersistence": "Sin persistencia",
+    "noStack": "Sin stack específico",
+    "noStackDescription": "La plataforma usa su stack por defecto para el backend.",
+    "notOffered": "No se ofrece para este tipo de desafío",
+    "unavailable": "No disponible ahora",
+    "loading": "Cargando los stacks del backend…",
+    "failed": "No se pudieron cargar los stacks del backend",
+    "failedHint": "Nada se modificó. Volvé a intentar antes de crear el desafío.",
+    "retry": "Reintentar",
+    "empty": "La plataforma no ofrece stacks del backend",
+    "emptyHint": "El desafío usa el stack por defecto de la plataforma.",
+    "reasons": {
+      "STACK_NOT_ENABLED": "La plataforma todavía no habilitó este stack.",
+      "TEMPLATE_PIN_MISSING": "Al stack le falta la plantilla verificada.",
+      "GRADING_PROFILE_MISMATCH": "El perfil de corrección del stack no coincide con el del desafío."
+    }
+  },
   "teachingDestination": {
     "title": "Destino de la plantilla",
     "loading": "Cargando cursos y comisiones…",
@@ -16800,6 +16823,12 @@
       "aiRequestOnSave": "Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa."
     },
     "settingsForm": {
+      "subject": "Materia",
+      "subjectHint": "Podés pasar el curso a otra materia activa. Se mantienen sus alumnos, profesores y contenido.",
+      "subjectChangeHint": "Al guardar, el curso pasa a «{{ name }}» con sus alumnos, profesores y contenido.",
+      "subjectUnavailable": "No pudimos cargar las materias. Por ahora el curso sigue en la materia actual.",
+      "subjectLoading": "Buscando las materias…",
+      "subjectRetry": "Reintentar",
       "identification": "Identificación",
       "displayName": "Nombre del curso",
       "displayNameHint": "Si lo dejás vacío se muestra el nombre de la materia{{ suffix }}.",
