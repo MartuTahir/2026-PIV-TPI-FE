@@ -1,9 +1,7 @@
-import { HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, resource, signal } from '@angular/core';
 import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
-import { HttpGenericService } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { AccountingApiService } from '../../accounting/data-access/accounting-http/accounting-api.service';
 import { BackendAccountState } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 import {
@@ -42,7 +40,7 @@ export class MarketHeaderDataService {
           this.http
             .get<CourseCohortPageResponse>(`/course/course-cohorts/me?page=${page}&size=100`, {
               // The header sits on every market screen: a failure must not toast on each one.
-              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+              context: skipErrorToast(),
             })
             .pipe(takeUntil(fromEvent(abortSignal, 'abort'))),
         );
