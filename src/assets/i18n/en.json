@@ -7604,6 +7604,16 @@
       }
     },
     "chests": {
+      "iconNote": "It is saved with the chest and is what students see in the Market.",
+      "iconChangeAria": "Change icon (current: {{ shape }}, {{ color }})",
+      "iconShapes": {
+        "classic": "Classic Chest",
+        "cheap": "Cheap Chest",
+        "iron": "Iron Chest",
+        "emerald": "Emerald Chest",
+        "coins": "Coin Chest",
+        "hearts": "Life Chest"
+      },
       "prizeOffers": {
         "groups": {
           "available": "Can be picked",

@@ -7604,6 +7604,16 @@
       }
     },
     "chests": {
+      "iconNote": "Se guarda con el cofre y es el que ven los alumnos en el Mercado.",
+      "iconChangeAria": "Cambiar ícono (actual: {{ shape }}, {{ color }})",
+      "iconShapes": {
+        "classic": "Cofre Clásico",
+        "cheap": "Cofre Barato",
+        "iron": "Cofre de Hierro",
+        "emerald": "Cofre de Esmeralda",
+        "coins": "Cofre de Monedas",
+        "hearts": "Cofre de Vidas"
+      },
       "prizeOffers": {
         "groups": {
           "available": "Se pueden elegir",
