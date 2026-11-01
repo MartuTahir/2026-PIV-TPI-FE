@@ -167,4 +167,21 @@ describe('AuthoringFlowStore', () => {
     expect(store.caseCount()).toBe(4);
     expect(store.criteria()).toEqual(template.criteria);
   });
+
+  it('drops the draft when a criterion is removed and another one is written in its place', () => {
+    store.criteria.set(structuredClone(template.criteria));
+    store.setDraft(bundle(['claridad', 'correccion']), 'prompt');
+    expect(store.draftReady()).toBe(true);
+
+    // The same two criteria as before, but in another order: the levels of each one are now on
+    // the other criterion. The set is unchanged, so only an order-aware signature sees it.
+    store.removeCriterion(0);
+    store.addCriterion();
+    store.editCriterion(1, 'name', 'Claridad');
+    store.editCriterion(1, 'description', 'Explica con sus palabras qué hace.');
+    store.editCriterion(1, 'weight', 50);
+    expect(store.criteria()).toHaveLength(2);
+    expect(store.draftReady()).toBe(false);
+    expect(store.problems()).toEqual([]);
+  });
 });

@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { finalize, interval } from 'rxjs';
+import { catchError, finalize, interval, Observable, throwError } from 'rxjs';
 
 import {
   GenericBadge,
@@ -56,7 +56,11 @@ import {
   bundleErrorsOf,
   RubricAuthoringService,
 } from '../../data-access/rubric-authoring-api';
-import { AUTHORING_LIMITS } from '../../data-access/rubric-authoring.models';
+import {
+  AUTHORING_LIMITS,
+  RubricBundleConfirmation,
+  RubricBundleConfirmationInput,
+} from '../../data-access/rubric-authoring.models';
 import { rubricStartOf } from '../../data-access/rubric-start';
 import { CALIBRATION_HELP, CalibrationHelpId } from '../../help-topics';
 import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.component';
@@ -257,7 +261,10 @@ export class AuthoringFlowPageComponent {
     if (event.step.locked) return;
     const step = event.step.id as AuthoringStep;
     if (step === 'request') {
-      this.openExternal();
+      // With the platform AI the "Prompt" step is its dialog: the copy-and-paste template would
+      // start an EXTERNAL_AI draft inside an AI_ASSISTED flow.
+      if (this.mode() === 'ai') this.next();
+      else this.openExternal();
       return;
     }
     this.store.step.set(step);
@@ -560,10 +567,11 @@ export class AuthoringFlowPageComponent {
   // ---- Confirmation ----------------------------------------------------------------------
 
   /** Saves the rubric and its cases and starts the calibration, in one request. */
-  start(retried = false): void {
+  start(): void {
     const courseId = this.courseId();
     const draft = this.store.draft();
-    if (!courseId || !draft || this.store.problems().length || this.confirming()) return;
+    if (!courseId || !draft || !this.store.draftReady() || this.store.problems().length) return;
+    if (this.confirming()) return;
     if (this.store.base()) {
       // P2: the server cannot save a next version yet; the flow never gets here meanwhile.
       this.confirmError.set(this.i18n.t('calibrationFlow.common.notYet'));
@@ -571,17 +579,13 @@ export class AuthoringFlowPageComponent {
     }
     this.confirming.set(true);
     this.confirmError.set('');
-    this.api
-      .confirm(
-        courseId,
-        {
-          origin: this.store.origin(),
-          rubric_name: this.store.rubricName().trim(),
-          user_prompt: this.store.userPrompt(),
-          bundle: bundleFromDraft(this.store.criteria(), draft),
-        },
-        this.store.confirmKey(),
-      )
+    const body: RubricBundleConfirmationInput = {
+      origin: this.store.origin(),
+      rubric_name: this.store.rubricName().trim(),
+      user_prompt: this.store.userPrompt(),
+      bundle: bundleFromDraft(this.store.criteria(), draft),
+    };
+    this.confirmRequest(courseId, body, this.store.confirmKey())
       .pipe(finalize(() => this.confirming.set(false)))
       .subscribe({
         next: confirmation => {
@@ -592,18 +596,34 @@ export class AuthoringFlowPageComponent {
             queryParams: { run: confirmation.calibration_run_id },
           });
         },
-        error: (failure: unknown) => this.confirmFailed(failure, retried),
+        error: (failure: unknown) => this.confirmFailed(failure),
       });
   }
 
-  private confirmFailed(failure: unknown, retried: boolean): void {
+  /**
+   * Confirms once, or again with a fresh key when the server saw the same key for another body.
+   * The retry stays inside the request, so `confirming` keeps covering it.
+   */
+  private confirmRequest(
+    courseId: string,
+    body: RubricBundleConfirmationInput,
+    key: string,
+    retried = false,
+  ): Observable<RubricBundleConfirmation> {
+    return this.api.confirm(courseId, body, key).pipe(
+      catchError((failure: unknown) => {
+        if (authoringErrorCode(failure) !== 'LLM_IDEMPOTENCY_KEY_REUSED' || retried) {
+          return throwError(() => failure);
+        }
+        const next = crypto.randomUUID();
+        this.store.confirmKey.set(next);
+        return this.confirmRequest(courseId, body, next, true);
+      }),
+    );
+  }
+
+  private confirmFailed(failure: unknown): void {
     const code = authoringErrorCode(failure);
-    if (code === 'LLM_IDEMPOTENCY_KEY_REUSED' && !retried) {
-      this.store.confirmKey.set(crypto.randomUUID());
-      this.confirming.set(false);
-      this.start(true);
-      return;
-    }
     const errors = bundleErrorsOf(failure);
     if (errors.length) {
       const criteria = this.store.criteria();

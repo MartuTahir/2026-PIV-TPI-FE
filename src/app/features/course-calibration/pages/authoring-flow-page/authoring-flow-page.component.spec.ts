@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -70,11 +70,12 @@ const platformTemplate = {
   ],
 };
 
-/** Mounts the flow with another AI; `templates` are the published platform templates. */
+/** Mounts the flow with another AI or the platform AI; `templates` are the published templates. */
 function mountFlow(
   api: Record<string, ReturnType<typeof vi.fn>>,
   toast: { success: ReturnType<typeof vi.fn> },
   templates: unknown[] = [],
+  mode: 'ai' | 'external' = 'external',
 ): ComponentFixture<AuthoringFlowPageComponent> {
   TestBed.configureTestingModule({
     imports: [AuthoringFlowPageComponent],
@@ -83,7 +84,7 @@ function mountFlow(
       provideRouter([]),
       {
         provide: ActivatedRoute,
-        useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({ mode: 'external' })) },
+        useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({ mode })) },
       },
       { provide: ToastService, useValue: toast },
       {
@@ -280,6 +281,76 @@ describe('AuthoringFlowPageComponent (with another AI)', () => {
     expect(page.leaveOpen()).toBe(true);
     page.finishLeave(false);
     expect(await leaving).toBe(false);
+  });
+
+  it('keeps confirming while the retry with a fresh key travels', () => {
+    fillCriteria();
+    page.next();
+    page.setPasted('{}');
+    page.validatePasted();
+    const second = new Subject<never>();
+    api['confirm']
+      .mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({ status: 409, error: { code: 'LLM_IDEMPOTENCY_KEY_REUSED' } }),
+        ),
+      )
+      .mockReturnValueOnce(second.asObservable());
+
+    page.start();
+    expect(api['confirm']).toHaveBeenCalledTimes(2);
+    expect(api['confirm'].mock.calls[1][2]).not.toBe(api['confirm'].mock.calls[0][2]);
+    expect(page.confirming()).toBe(true);
+
+    second.complete();
+    expect(page.confirming()).toBe(false);
+  });
+
+  it('does not send a draft made for other criteria', () => {
+    fillCriteria();
+    page.next();
+    page.setPasted('{}');
+    page.validatePasted();
+    expect(page.store.draftReady()).toBe(true);
+    page.store.editCriterion(0, 'description', 'Otra cosa distinta.');
+
+    page.start();
+    expect(api['confirm']).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthoringFlowPageComponent (with the platform AI)', () => {
+  let fixture: ComponentFixture<AuthoringFlowPageComponent>;
+  let page: AuthoringFlowPageComponent;
+  let api: Record<string, ReturnType<typeof vi.fn>>;
+
+  beforeEach(() => {
+    api = {
+      previewPrompt: vi.fn(() =>
+        of({ user_prompt: 'Armá una rúbrica', template_version: 'v1', case_count: 3 }),
+      ),
+      lock: vi.fn(() => of({ blocked: false, attempts_used: 0 })),
+      externalTemplate: vi.fn(() =>
+        of({ schema_version: 1, instructions_text: 'Instrucciones', json_template: bundle }),
+      ),
+      validateExternal: vi.fn(() => of({ valid: true, errors: [], bundle })),
+    };
+    fixture = mountFlow(api, { success: vi.fn() }, [], 'ai');
+    page = fixture.componentInstance;
+  });
+
+  it('opens the prompt dialog from the "Prompt" step instead of the external template', () => {
+    page.store.setName('Entrega TP2');
+    page.store.lockName();
+    page.store.editCriterion(0, 'name', 'Claridad');
+    page.store.editCriterion(0, 'description', 'Explica con sus palabras qué hace.');
+
+    page.goToStep({ step: { id: 'request', label: 'Prompt' }, index: 1 });
+
+    expect(api['externalTemplate']).not.toHaveBeenCalled();
+    expect(page.request.phase()).toBe('edit');
+    expect(page.store.step()).toBe('criteria');
   });
 });
 

@@ -97,6 +97,22 @@ export function criteriaSignature(criteria: readonly Criterion[]): string {
   );
 }
 
+/**
+ * @returns a fingerprint of the criteria that keeps their order. A draft of levels and cases is
+ *   aligned by position with the criteria, so moving one criterion up swaps its levels with the
+ *   neighbor's: the same set of criteria in another order is not the criteria the draft was made
+ *   for.
+ */
+export function criteriaOrderSignature(criteria: readonly Criterion[]): string {
+  return JSON.stringify(
+    criteria.map(item => [
+      normalize(item.name),
+      normalize(item.description),
+      Number(item.weight) || 0,
+    ]),
+  );
+}
+
 /** What changed in a criterion between the version being changed and the new one. */
 export type CriteriaChange =
   | { kind: 'removed'; name: string }

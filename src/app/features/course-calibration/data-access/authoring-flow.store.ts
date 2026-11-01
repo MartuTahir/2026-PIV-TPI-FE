@@ -4,6 +4,7 @@ import {
   adjustToTotal,
   criteriaBlock,
   criteriaChanges,
+  criteriaOrderSignature,
   criteriaSignature,
   Criterion,
   rubricNameProblem,
@@ -100,7 +101,9 @@ export class AuthoringFlowStore {
 
   readonly origin = computed(() => ORIGIN[this.mode()]);
   readonly total = computed(() => weightTotal(this.criteria()));
-  readonly signature = computed(() => `${criteriaSignature(this.criteria())}#${this.caseCount()}`);
+  readonly signature = computed(
+    () => `${criteriaOrderSignature(this.criteria())}#${this.caseCount()}`,
+  );
   /** The draft still matches the criteria: levels and cases can be opened. */
   readonly draftReady = computed(() => !!this.draft() && this.draftFor() === this.signature());
 
