@@ -9,6 +9,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ChallengeDescriptionComponent } from '../../../challenges/ui/challenge-description/challenge-description.component';
@@ -86,8 +87,10 @@ export class ChallengeIntroPageComponent {
    * Unlike a failed read, retrying cannot fix it, so the error offers no retry.
    */
   readonly missing = computed(() => {
-    const error = this.intro.error() as { status?: number } | undefined;
-    return error?.status !== undefined && UNAVAILABLE_STATUSES.has(error.status);
+    // The interceptor rethrows a problem+json answer as an `ApiError`, whose status lives in
+    // `problem.status`: `httpStatusOf` reads it there, from an HttpErrorResponse or from a cause.
+    const status = httpStatusOf(this.intro.error());
+    return status !== null && UNAVAILABLE_STATUSES.has(status);
   });
 
   /** Way back to the course page the student came from. */

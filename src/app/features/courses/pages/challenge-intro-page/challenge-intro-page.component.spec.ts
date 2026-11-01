@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -5,6 +6,7 @@ import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
@@ -492,47 +494,103 @@ describe('ChallengeIntroPageComponent', () => {
       expect(root().querySelector('.start')).toBeNull();
     });
 
-    it('offers a retry when the read fails', () => {
-      introError.set({ status: 503 });
+    /** The error the auth interceptor rethrows for a problem+json answer: status in `problem`. */
+    const apiError = (status: number): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'Error',
+          status,
+          detail: 'detail',
+          instance: '/api/engine-challenge/courses/course-1/challenges/challenge-1/intro',
+          requestId: 'request-1',
+        },
+        null,
+      );
+    /** The raw Angular error, for an answer without a problem+json body. */
+    const httpError = (status: number): HttpErrorResponse =>
+      new HttpErrorResponse({ status, url: '/api/engine-challenge/intro' });
+    /** A resource error that carries the HTTP failure as its cause. */
+    const wrapped = (cause: unknown): Error =>
+      Object.assign(new Error('resource failed'), { cause });
+
+    const showError = (error: unknown): void => {
+      introError.set(error);
       fixture.detectChanges();
+    };
+    const retryButton = (): HTMLButtonElement | null =>
+      root().querySelector<HTMLButtonElement>('app-error-state button');
+
+    it('offers a retry when the read fails', () => {
+      showError(apiError(503));
       expect(page().state()).toBe('error');
       expect(root().textContent).toContain('No pudimos cargar el desafío');
-      root().querySelector<HTMLButtonElement>('app-error-state button')?.click();
+      retryButton()?.click();
       expect(reload).toHaveBeenCalled();
     });
 
-    it('says the challenge is not available on a 404, without a useless retry', () => {
-      introError.set({ status: 404 });
-      fixture.detectChanges();
-      expect(page().missing()).toBe(true);
-      expect(root().textContent).toContain('Este desafío no está disponible');
-      expect(root().querySelector('app-error-state button')).toBeNull();
-    });
-    it('says the challenge is not available on a 403, without a useless retry', () => {
-      introError.set({ status: 403 });
-      fixture.detectChanges();
-      expect(page().missing()).toBe(true);
-      expect(root().textContent).toContain('Este desafío no está disponible');
-      expect(root().textContent).toContain('no esté disponible para vos');
-      expect(root().querySelector('app-error-state button')).toBeNull();
+    describe.each([
+      ['an ApiError (problem+json, what the back sends)', apiError],
+      ['an HttpErrorResponse (no problem body)', httpError],
+      [
+        'a resource error with the ApiError as cause',
+        (status: number) => wrapped(apiError(status)),
+      ],
+      [
+        'a resource error with the HttpErrorResponse as cause',
+        (status: number) => wrapped(httpError(status)),
+      ],
+    ] as const)('read failed with %s', (_shape, make) => {
+      it('says the challenge is not available on a 404, without a useless retry', () => {
+        showError(make(404));
+        expect(page().missing()).toBe(true);
+        expect(root().textContent).toContain('Este desafío no está disponible');
+        expect(retryButton()).toBeNull();
+      });
+
+      it('says the challenge is not available on a 403, without a useless retry', () => {
+        showError(make(403));
+        expect(page().missing()).toBe(true);
+        expect(root().textContent).toContain('no esté disponible para vos');
+        expect(retryButton()).toBeNull();
+      });
+
+      it.each([0, 400, 401, 409, 429, 500, 502, 503, 504])(
+        'offers a retry on a %s, which may pass later',
+        status => {
+          showError(make(status));
+          expect(page().missing()).toBe(false);
+          expect(root().textContent).toContain('No pudimos cargar el desafío');
+          expect(retryButton()).not.toBeNull();
+        },
+      );
     });
 
-    it.each([0, 401, 500, 502, 503, 504])(
-      'offers a retry on a %s, which may pass later',
-      status => {
-        introError.set({ status });
-        fixture.detectChanges();
-        expect(page().missing()).toBe(false);
-        expect(root().textContent).toContain('No pudimos cargar el desafío');
-        expect(root().querySelector('app-error-state button')).not.toBeNull();
-      },
-    );
+    it('reads the 404 of an ApiError from the problem, never from a top-level status', () => {
+      const error = apiError(404);
+      expect((error as unknown as { status?: number }).status).toBeUndefined();
+      showError(error);
+      expect(page().missing()).toBe(true);
+    });
 
     it('offers a retry on an error without status', () => {
-      introError.set(new Error('network'));
-      fixture.detectChanges();
+      showError(new Error('network'));
       expect(page().missing()).toBe(false);
-      expect(root().querySelector('app-error-state button')).not.toBeNull();
+      expect(retryButton()).not.toBeNull();
+    });
+
+    it('offers a retry on a plain object that only looks like an HTTP error', () => {
+      showError({ status: 404 });
+      expect(page().missing()).toBe(false);
+      expect(retryButton()).not.toBeNull();
+    });
+
+    it('goes back to the retry when a 404 is followed by a failure that may pass', () => {
+      showError(apiError(404));
+      expect(retryButton()).toBeNull();
+      showError(apiError(503));
+      expect(page().missing()).toBe(false);
+      expect(retryButton()).not.toBeNull();
     });
 
     it('titles the page with the generic name until the challenge is read', () => {
