@@ -5,8 +5,6 @@ import { ActivatedRoute } from '@angular/router';
 import { catchError, combineLatest, map, of, startWith, switchMap } from 'rxjs';
 
 import {
-  AccentService,
-  AppearanceService,
   GenericAvatar,
   GenericBadge,
   GenericBadgeShowcase,
@@ -15,10 +13,8 @@ import {
   GenericProgress,
   GenericStat,
   GenericTitle,
-  ThemeService as UiThemeService,
 } from '@2026-p4-fe/ui';
 
-import { VisionService } from '../../../../core/a11y/vision.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -34,8 +30,8 @@ import {
 import { BadgesDataPort } from '../../../roadmap/data-access/badges/badges-data.port';
 import { StudentBadge } from '../../../roadmap/data-access/badges/badges.models';
 import { badgeShowcaseItem } from '../../../roadmap/data-access/badges/badge-showcase';
-import { ThemeService as RoadmapThemeService } from '../../../roadmap/data-access/theme/theme.service';
 import { insignia3dImageOf } from '../../../roadmap/ui/badge-icons/insignia-3d';
+import { injectInsigniaThemeKey } from '../../../roadmap/ui/badge-icons/insignia-theme-key';
 import { StreakComponent } from '../../../roadmap/ui/streak/streak.component';
 import { xpLevelPct } from './xp-bar';
 
@@ -116,23 +112,9 @@ export class RankingDetailComponent {
   private readonly badgesData = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
   private readonly i18n = inject(I18nPort);
+  /** What the drawn badge images depend on; shared by every screen that draws them. */
+  private readonly insigniaThemeKey = injectInsigniaThemeKey();
   private readonly regional = inject(RegionalFormatService);
-  private readonly uiTheme = inject(UiThemeService);
-  private readonly accent = inject(AccentService);
-  /** The sober style keeps its own palette, so it draws the images apart too. */
-  private readonly appearance = inject(AppearanceService);
-  private readonly vision = inject(VisionService);
-  private readonly roadmapTheme = inject(RoadmapThemeService);
-
-  private insigniaThemeKey(): string {
-    return [
-      this.uiTheme.theme(),
-      this.appearance.appearance(),
-      this.accent.active(),
-      this.vision.mode(),
-      this.roadmapTheme.environment(),
-    ].join('|');
-  }
 
   protected readonly identified = computed(() => {
     const f = this.row();
