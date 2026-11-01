@@ -33558,14 +33558,16 @@
     "cardFace": "Card {{ number }}: {{ name }}",
     "begin": "Start",
     "backToIsland": "Return to the island",
-    "wonTitle": "You won 2 test coins!",
+    "wonTitle": "You found a match!",
     "wonBody": "The treasure is yours. Interact with the chest again to play another round.",
-    "sessionBalance": "Earned in this course during this session: {{ amount }}",
     "lostTitle": "Not this time",
     "lostBody": "You had one chance. Interact with the chest again to try a new shuffle.",
-    "mockNote": "Test reward: these coins last for this session and do not yet increase your shop balance.",
     "prompt": "Matching chest",
     "promptHint": "One chance, one pair, 2 coins.",
-    "interact": "Play with the chest"
+    "interact": "Play with the chest",
+    "rewardConfirmed": "{{ amount }} coins have been credited to your account.",
+    "rewardConfirmedWithBalance": "{{ amount }} coins have been credited to your account. Current balance: {{ balance }}.",
+    "rewardPending": "Crediting your coins to your account…",
+    "rewardFailed": "Could not credit coins at this time."
   }
 }

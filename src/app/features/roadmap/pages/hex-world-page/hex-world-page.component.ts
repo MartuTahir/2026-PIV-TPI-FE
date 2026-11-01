@@ -127,8 +127,6 @@ const MARKET_ROUTE = '/marketplace';
 
 import { MarketAccessComponent } from '../../ui/market-access/market-access.component';
 import { ChestGameComponent } from '../../ui/chest-game/chest-game.component';
-import type { ChestScope } from '../../domain/chest-game';
-import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import {
   NpcDialogueComponent,
@@ -516,29 +514,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly reading = signal<AttachmentMarker | null>(null);
   readonly inShop = signal(false);
   protected readonly nearRewardChest = signal(false);
-  protected readonly chestScope = signal<ChestScope | null>(null);
-  private readonly chestOrganization = inject(OrganizationContextService);
+  protected readonly chestCourseId = signal<string | null>(null);
   private chestOpener: HTMLElement | null = null;
 
   protected openRewardChest(): void {
-    if (!this.nearRewardChest() || !this.isStudentSession() || this.chestScope() || this.inShop())
+    if (
+      !this.nearRewardChest() ||
+      !this.isStudentSession() ||
+      this.chestCourseId() ||
+      this.inShop()
+    )
       return;
-    const organization = this.chestOrganization.slug();
-    const studentId = this.auth.currentUser()?.id;
-    if (!organization || !studentId || !this.aid() || !this.activeUnitId()) return;
+    const courseId = this.aid();
+    if (!courseId) return;
     this.chestOpener =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.world3d.resetRewardChest();
-    this.chestScope.set({
-      organization,
-      studentId,
-      courseId: this.aid(),
-      islandId: this.activeUnitId(),
-    });
+    this.chestCourseId.set(courseId);
   }
 
   protected closeRewardChest(): void {
-    this.chestScope.set(null);
+    this.chestCourseId.set(null);
     const opener = this.chestOpener;
     this.chestOpener = null;
     if (opener?.isConnected) opener.focus();
@@ -1151,7 +1147,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.settingsOpen() ||
           this.contentsOpen() ||
           this.nodeMenuDetail() !== null ||
-          this.chestScope() !== null,
+          this.chestCourseId() !== null,
       ),
     );
     pollEvery(() => void this.refreshPendingCountedAttempts(), {
@@ -1159,13 +1155,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       isBusy: () => this.countedAttemptPollBusy,
     });
     effect(() => {
-      const scope = this.chestScope();
-      if (
-        scope &&
-        (scope.organization !== this.chestOrganization.slug() ||
-          scope.studentId !== this.auth.currentUser()?.id)
-      )
+      const active = this.chestCourseId();
+      if (active && active !== this.aid()) {
         this.closeRewardChest();
+      }
     });
     document.addEventListener('visibilitychange', this.onVisibility);
     if (document.visibilityState !== 'visible') this.celebrations.suspend();
@@ -1483,7 +1476,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   protected onKeyDown(e: KeyboardEvent): void {
-    if (this.chestScope()) {
+    if (this.chestCourseId()) {
       if (e.key === 'Escape') {
         e.preventDefault();
         this.closeRewardChest();

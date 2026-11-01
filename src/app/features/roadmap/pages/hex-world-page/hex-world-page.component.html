@@ -850,8 +850,12 @@
       </aside>
     }
 
-    @if (chestScope(); as scope) {
-      <app-chest-game [scope]="scope" (closed)="closeRewardChest()" (won)="celebrateChest()" />
+    @if (chestCourseId(); as courseId) {
+      <app-chest-game
+        [courseId]="courseId"
+        (closed)="closeRewardChest()"
+        (won)="celebrateChest()"
+      />
     }
     @if (inShop()) {
       <app-shop-interior

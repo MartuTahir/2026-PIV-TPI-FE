@@ -1,31 +1,45 @@
-export interface ChestScope {
-  organization: string;
-  studentId: string;
-  courseId: string;
-  islandId: string;
-}
 export interface ChestCard {
   id: string;
   symbol: string;
 }
+
+export type ChestAttemptState = 'FIRST' | 'WON' | 'LOST';
+
+export interface ChestReward {
+  status: 'NONE' | 'PENDING' | 'CONFIRMED' | 'FAILED';
+  amount: number;
+  balance_after?: number;
+}
+
 export interface ChestAttempt {
-  id: string;
+  attempt_id: string;
   cards: readonly ChestCard[];
-  sessionCoins: number;
 }
-export interface ChestPick {
-  state: 'first' | 'won' | 'lost';
+
+export interface ChestStartResult {
+  card_count: number;
+}
+
+export interface ChestPickResult {
+  state: ChestAttemptState;
   symbol: string;
-  awardedCoins: number;
-  sessionCoins: number;
+  reward: ChestReward;
 }
-/** Replace with HTTP when the backend owns attempt validation. */
+
+export interface ChestAttemptDetails {
+  state: ChestAttemptState;
+  reward: ChestReward;
+}
+
+/** Replace with HTTP when the backend routes in tpi-roadmap are deployed. */
 export interface ChestGame {
-  open(scope: ChestScope): Promise<ChestAttempt>;
-  begin(scope: ChestScope, id: string): Promise<readonly ChestCard[]>;
-  pick(scope: ChestScope, id: string, index: number): Promise<ChestPick>;
-  close(scope: ChestScope, id: string): void;
+  open(courseId: string): Promise<ChestAttempt>;
+  begin(courseId: string, attemptId: string): Promise<ChestStartResult>;
+  pick(courseId: string, attemptId: string, index: number): Promise<ChestPickResult>;
+  getAttempt(courseId: string, attemptId: string): Promise<ChestAttemptDetails>;
+  close(courseId: string, attemptId: string): void;
 }
+
 const IMAGE_ROOT = 'assets/roadmap/chest/cards/';
 export const CHEST_SYMBOLS = [
   { id: 'kotlin', name: 'Kotlin', image: IMAGE_ROOT + 'kotlin.svg' },
@@ -43,6 +57,7 @@ export const CHEST_SYMBOLS = [
   { id: 'css', name: 'CSS', image: IMAGE_ROOT + 'css.webp' },
   { id: 'html', name: 'HTML', image: IMAGE_ROOT + 'html.webp' },
 ] as const;
+
 /** Fisher–Yates; accepts a random source for deterministic checks. */
 export function shuffleChestCards<T>(cards: readonly T[], random = Math.random): T[] {
   const shuffled = [...cards];
@@ -52,68 +67,123 @@ export function shuffleChestCards<T>(cards: readonly T[], random = Math.random):
   }
   return shuffled;
 }
+
 interface StoredAttempt {
-  scope: string;
+  courseId: string;
   cards: readonly ChestCard[];
   started: boolean;
   first?: number;
-  result?: ChestPick;
+  result?: ChestPickResult;
+  reward: ChestReward;
 }
-/** Session-only simulation. Never writes Accounting, storage or challenge events.
- * Guards model the future contract; client-side simulation is not anti-cheat protection. */
+
+/** In-memory simulation matching the tpi-roadmap chest contract.
+ * Guards model the backend contract; student and organization are extracted from the token on the server. */
 export class MockChestGame implements ChestGame {
   private readonly attempts = new Map<string, StoredAttempt>();
   private readonly balances = new Map<string, number>();
-  async open(scope: ChestScope): Promise<ChestAttempt> {
+
+  async open(courseId: string): Promise<ChestAttempt> {
     await Promise.resolve();
-    if (Object.values(scope).some(value => !value)) throw new Error('Missing chest scope');
-    const id = crypto.randomUUID();
+    if (!courseId) throw new Error('Missing courseId');
+    const attempt_id = crypto.randomUUID();
     const cards = CHEST_SYMBOLS.flatMap(symbol =>
       [0, 1].map(copy => ({ id: `${symbol.id}-${copy}`, symbol: symbol.id })),
     );
-    this.attempts.set(id, { scope: JSON.stringify(scope), cards, started: false });
-    return { id, cards: cards.map(card => ({ ...card })), sessionCoins: this.balance(scope) };
+    this.attempts.set(attempt_id, {
+      courseId,
+      cards,
+      started: false,
+      reward: { status: 'NONE', amount: 0 },
+    });
+    return { attempt_id, cards: cards.map(card => ({ ...card })) };
   }
-  async begin(scope: ChestScope, id: string): Promise<readonly ChestCard[]> {
+
+  async begin(courseId: string, attemptId: string): Promise<ChestStartResult> {
     await Promise.resolve();
-    const attempt = this.attempt(scope, id);
+    const attempt = this.attempt(courseId, attemptId);
     if (!attempt.started) {
       attempt.cards = shuffleChestCards(attempt.cards);
       attempt.started = true;
     }
-    return attempt.cards.map(card => ({ ...card }));
+    return { card_count: attempt.cards.length };
   }
-  async pick(scope: ChestScope, id: string, index: number): Promise<ChestPick> {
+
+  async pick(courseId: string, attemptId: string, index: number): Promise<ChestPickResult> {
     await Promise.resolve();
-    const attempt = this.attempt(scope, id);
+    const attempt = this.attempt(courseId, attemptId);
     if (!Number.isInteger(index) || index < 0 || index >= attempt.cards.length || !attempt.started)
       throw new Error('Invalid chest selection');
     if (attempt.result) return { ...attempt.result };
+
     const symbol = attempt.cards[index].symbol;
     if (attempt.first === undefined || attempt.first === index) {
       attempt.first = index;
-      return { state: 'first', symbol, awardedCoins: 0, sessionCoins: this.balance(scope) };
+      return { state: 'FIRST', symbol, reward: { status: 'NONE', amount: 0 } };
     }
+
     const won = attempt.cards[attempt.first].symbol === symbol;
-    const awardedCoins = won ? 2 : 0;
-    const sessionCoins = this.balance(scope) + awardedCoins;
-    this.balances.set(this.accountKey(scope), sessionCoins);
-    attempt.result = { state: won ? 'won' : 'lost', symbol, awardedCoins, sessionCoins };
+    if (won) {
+      const amount = 2;
+      const current = this.balances.get(courseId) ?? 0;
+      const balance_after = current + amount;
+      this.balances.set(courseId, balance_after);
+      attempt.reward = { status: 'CONFIRMED', amount, balance_after };
+      attempt.result = { state: 'WON', symbol, reward: attempt.reward };
+    } else {
+      attempt.reward = { status: 'NONE', amount: 0 };
+      attempt.result = { state: 'LOST', symbol, reward: attempt.reward };
+    }
     return { ...attempt.result };
   }
-  close(scope: ChestScope, id: string): void {
-    this.attempt(scope, id);
-    this.attempts.delete(id);
+
+  async getAttempt(courseId: string, attemptId: string): Promise<ChestAttemptDetails> {
+    await Promise.resolve();
+    const attempt = this.attempt(courseId, attemptId);
+    return {
+      state: attempt.result ? attempt.result.state : 'FIRST',
+      reward: attempt.reward,
+    };
   }
-  private attempt(scope: ChestScope, id: string): StoredAttempt {
+
+  close(courseId: string, attemptId: string): void {
+    const attempt = this.attempts.get(attemptId);
+    if (attempt?.courseId === courseId) {
+      this.attempts.delete(attemptId);
+    }
+  }
+
+  /** Testing helper to simulate a pending reward state. */
+  simulatePendingReward(attemptId: string): void {
+    const attempt = this.attempts.get(attemptId);
+    if (attempt) {
+      attempt.reward = { status: 'PENDING', amount: 2 };
+      if (attempt.result) attempt.result.reward = attempt.reward;
+    }
+  }
+
+  /** Testing helper to simulate a confirmed reward state after pending. */
+  simulateConfirmedReward(attemptId: string, balance?: number): void {
+    const attempt = this.attempts.get(attemptId);
+    if (attempt) {
+      const balance_after = balance ?? this.balances.get(attempt.courseId) ?? 0;
+      attempt.reward = { status: 'CONFIRMED', amount: 2, balance_after };
+      if (attempt.result) attempt.result.reward = attempt.reward;
+    }
+  }
+
+  /** Testing helper to simulate a failed reward state. */
+  simulateFailedReward(attemptId: string): void {
+    const attempt = this.attempts.get(attemptId);
+    if (attempt) {
+      attempt.reward = { status: 'FAILED', amount: 0 };
+      if (attempt.result) attempt.result.reward = attempt.reward;
+    }
+  }
+
+  private attempt(courseId: string, id: string): StoredAttempt {
     const attempt = this.attempts.get(id);
-    if (attempt?.scope !== JSON.stringify(scope)) throw new Error('Unknown chest attempt');
+    if (attempt?.courseId !== courseId) throw new Error('Unknown chest attempt');
     return attempt;
-  }
-  private accountKey(scope: ChestScope): string {
-    return JSON.stringify([scope.organization, scope.studentId, scope.courseId]);
-  }
-  private balance(scope: ChestScope): number {
-    return this.balances.get(this.accountKey(scope)) ?? 0;
   }
 }

@@ -33666,14 +33666,16 @@
     "cardFace": "Carta {{ number }}: {{ name }}",
     "begin": "Começar",
     "backToIsland": "Voltar à ilha",
-    "wonTitle": "Você ganhou 2 moedas de teste!",
+    "wonTitle": "Você encontrou um par!",
     "wonBody": "O tesouro é seu. Interaja com o baú novamente para jogar outra rodada.",
-    "sessionBalance": "Ganhas neste curso durante esta sessão: {{ amount }}",
     "lostTitle": "Não foi desta vez",
     "lostBody": "Você tinha uma chance. Interaja com o baú novamente para tentar com uma nova mistura.",
-    "mockNote": "Prêmio de teste: estas moedas duram durante a sessão e ainda não aumentam o saldo da loja.",
     "prompt": "Baú dos pares",
     "promptHint": "Uma chance, um par, 2 moedas.",
-    "interact": "Jogar com o baú"
+    "interact": "Jogar com o baú",
+    "rewardConfirmed": "{{ amount }} moedas foram creditadas na sua conta.",
+    "rewardConfirmedWithBalance": "{{ amount }} moedas foram creditadas na sua conta. Saldo atual: {{ balance }}.",
+    "rewardPending": "Creditando suas moedas na sua conta…",
+    "rewardFailed": "Não foi possível creditar as moedas neste momento."
   }
 }

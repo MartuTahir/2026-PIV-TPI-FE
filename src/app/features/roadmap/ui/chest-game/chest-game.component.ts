@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   OnInit,
+  computed,
   inject,
   input,
   output,
@@ -12,7 +13,7 @@ import { GenericButton, GenericButtonStyle, GenericCallout, GenericModal } from 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CHEST_GAME } from '../../data-access/chest-game/chest-game.port';
-import { CHEST_SYMBOLS, type ChestCard, type ChestScope } from '../../domain/chest-game';
+import { CHEST_SYMBOLS, type ChestCard, type ChestReward } from '../../domain/chest-game';
 import { ChestRevealComponent } from './chest-reveal.component';
 
 type Phase =
@@ -27,6 +28,7 @@ type Phase =
   | 'won'
   | 'lost'
   | 'error';
+
 @Component({
   selector: 'app-chest-game',
   imports: [
@@ -43,55 +45,62 @@ type Phase =
   styleUrl: './chest-game.component.css',
 })
 export class ChestGameComponent implements OnInit {
-  readonly scope = input.required<ChestScope>();
+  readonly courseId = input.required<string>();
   readonly closed = output<void>();
   readonly won = output<void>();
+
   protected readonly phase = signal<Phase>('loading');
   protected readonly open = signal(true);
-  protected readonly cards = signal<readonly ChestCard[]>([]);
+  protected readonly previewCards = signal<readonly ChestCard[]>([]);
+  protected readonly cardCount = signal(0);
+  protected readonly slots = computed(() => Array.from({ length: this.cardCount() }, (_, i) => i));
   protected readonly selected = signal<readonly number[]>([]);
-  protected readonly sessionCoins = signal(0);
+  protected readonly revealedSymbols = signal<Map<number, string>>(new Map());
+  protected readonly reward = signal<ChestReward | null>(null);
   protected readonly pending = signal(false);
   protected readonly statusKey = signal('chestGame.loading');
+
   private readonly game = inject(CHEST_GAME);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly symbols = new Map<string, (typeof CHEST_SYMBOLS)[number]>(
     CHEST_SYMBOLS.map(s => [s.id, s]),
   );
+
   private attemptId: string | null = null;
-  private attemptScope: ChestScope | null = null;
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
   private readonly reducedMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)')
     .matches;
+
   constructor() {
     this.destroyRef.onDestroy(() => {
       for (const timer of this.timers) clearTimeout(timer);
-      if (this.attemptId && this.attemptScope) this.game.close(this.attemptScope, this.attemptId);
+      if (this.attemptId) this.game.close(this.courseId(), this.attemptId);
     });
   }
+
   ngOnInit(): void {
     void this.initialize();
   }
+
   private async initialize(): Promise<void> {
     try {
-      const scope = { ...this.scope() };
-      const attempt = await this.game.open(scope);
+      const attempt = await this.game.open(this.courseId());
       if (this.destroyRef.destroyed) {
-        this.game.close(scope, attempt.id);
+        this.game.close(this.courseId(), attempt.attempt_id);
         return;
       }
-      this.attemptScope = scope;
-      this.attemptId = attempt.id;
-      this.cards.set(attempt.cards);
-      this.sessionCoins.set(attempt.sessionCoins);
+      this.attemptId = attempt.attempt_id;
+      this.previewCards.set(attempt.cards);
+      this.cardCount.set(attempt.cards.length);
       this.setPhase('preview');
     } catch {
       if (!this.destroyRef.destroyed) this.setPhase('error');
     }
   }
+
   protected async begin(): Promise<void> {
-    if (this.phase() !== 'preview' || !this.attemptId || !this.attemptScope) return;
+    if (this.phase() !== 'preview' || !this.attemptId) return;
     try {
       this.setPhase('hiding');
       await this.wait(360);
@@ -100,10 +109,10 @@ export class ChestGameComponent implements OnInit {
       await this.wait(450);
       if (!this.alive()) return;
       this.setPhase('shuffling');
-      const cards = await this.game.begin(this.attemptScope, this.attemptId);
+      const start = await this.game.begin(this.courseId(), this.attemptId);
       await this.wait(750);
       if (!this.alive()) return;
-      this.cards.set(cards);
+      this.cardCount.set(start.card_count);
       this.setPhase('dealing');
       await this.wait(650);
       if (this.alive()) this.setPhase('playing');
@@ -111,65 +120,108 @@ export class ChestGameComponent implements OnInit {
       if (this.alive()) this.setPhase('error');
     }
   }
+
   protected async choose(index: number): Promise<void> {
     if (
       this.phase() !== 'playing' ||
       this.pending() ||
       this.selected().includes(index) ||
-      !this.attemptId ||
-      !this.attemptScope
+      !this.attemptId
     )
       return;
     this.pending.set(true);
     try {
-      const result = await this.game.pick(this.attemptScope, this.attemptId, index);
+      const result = await this.game.pick(this.courseId(), this.attemptId, index);
       if (!this.alive()) return;
+      this.revealedSymbols.update(m => new Map(m).set(index, result.symbol));
       this.selected.update(selected => [...selected, index]);
-      if (result.state === 'first') {
+      if (result.state === 'FIRST') {
         this.statusKey.set('chestGame.chooseSecond');
         return;
       }
       this.setPhase('revealing');
       await this.wait(650);
       if (!this.alive()) return;
-      this.sessionCoins.set(result.sessionCoins);
-      this.setPhase(result.state);
-      if (result.state === 'won') this.won.emit();
+      this.reward.set(result.reward);
+      if (result.state === 'WON') {
+        this.setPhase('won');
+        this.won.emit();
+        if (result.reward.status === 'PENDING') {
+          void this.pollReward();
+        }
+      } else {
+        this.setPhase('lost');
+      }
     } catch {
       if (this.alive()) this.setPhase('error');
     } finally {
       if (this.alive()) this.pending.set(false);
     }
   }
+
   protected showFace(index: number): boolean {
     return this.phase() === 'preview' || this.selected().includes(index);
   }
-  protected cardImage(card: ChestCard): string {
-    return this.symbols.get(card.symbol)?.image ?? '';
+
+  protected cardImage(index: number): string {
+    const symbol =
+      this.phase() === 'preview'
+        ? this.previewCards()[index]?.symbol
+        : this.revealedSymbols().get(index);
+    return symbol ? (this.symbols.get(symbol)?.image ?? '') : '';
   }
-  protected cardName(card: ChestCard): string {
-    return this.symbols.get(card.symbol)?.name ?? '';
+
+  protected cardName(index: number): string {
+    const symbol =
+      this.phase() === 'preview'
+        ? this.previewCards()[index]?.symbol
+        : this.revealedSymbols().get(index);
+    return symbol ? (this.symbols.get(symbol)?.name ?? '') : '';
   }
-  protected cardLabel(card: ChestCard, index: number): string {
+
+  protected cardLabel(index: number): string {
     return this.i18n.t(this.showFace(index) ? 'chestGame.cardFace' : 'chestGame.cardBack', {
       number: index + 1,
-      name: this.cardName(card),
+      name: this.cardName(index),
     });
   }
+
   protected finish(): void {
     this.open.set(false);
     this.closed.emit();
   }
+
   protected onOpenChange(open: boolean): void {
     if (!open) this.finish();
   }
+
+  private async pollReward(): Promise<void> {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      await this.wait(1500);
+      if (!this.alive() || !this.attemptId || this.reward()?.status !== 'PENDING') return;
+      try {
+        const details = await this.game.getAttempt(this.courseId(), this.attemptId);
+        if (!this.alive()) return;
+        this.reward.set(details.reward);
+        if (details.reward.status !== 'PENDING') return;
+      } catch {
+        /* Transient polling error; retry in next iteration. */
+      }
+    }
+    if (this.alive() && this.reward()?.status === 'PENDING') {
+      this.reward.set({ status: 'FAILED', amount: 0 });
+    }
+  }
+
   private setPhase(phase: Phase): void {
     this.phase.set(phase);
     this.statusKey.set('chestGame.' + phase);
   }
+
   private alive(): boolean {
     return !this.destroyRef.destroyed && this.open();
   }
+
   private wait(ms: number): Promise<void> {
     return new Promise(resolve => {
       const timer = setTimeout(

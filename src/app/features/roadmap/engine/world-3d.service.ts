@@ -1062,18 +1062,17 @@ export class World3dService {
     });
   }
 
-  /**
-   * Loads a model for the world. Models of the zombie pack come from another kit, so they are
-   * normalized to the hex scale (wrapped in a group: callers set position/rotation/scale on it).
-   */
+  /** Resets the reward chest animation state between game rounds. */
   resetRewardChest(): void {
     this.rewardChest?.reset();
   }
 
+  /** Plays the victory opening animation of the reward chest. */
   revealRewardChest(): void {
     this.rewardChest?.reveal(this.reducedMotion);
   }
 
+  /** Beside the approach tile: the same accessible position across every island biome. */
   private async addRewardChest(market: ModulePlaced): Promise<void> {
     const scene = this.scene;
     try {
@@ -1093,6 +1092,10 @@ export class World3dService {
     }
   }
 
+  /**
+   * Loads a model for the world. Models of the zombie pack come from another kit, so they are
+   * normalized to the hex scale (wrapped in a group: callers set position/rotation/scale on it).
+   */
   private async loadModel(model: string): Promise<THREE.Group> {
     if (model === ZOMBIE_CONTAINER_STACK) return this.buildContainerStack();
     if (isDesertBuilding(model)) return this.assets.loadDesertBuilding(model);

@@ -17,8 +17,7 @@
 
 .chest-rule,
 .chest-reward,
-.chest-status,
-.chest-mock-note {
+.chest-status {
   margin: 0;
 }
 
@@ -189,13 +188,6 @@
 .chest-lost-title {
   margin: 0;
   font-size: var(--fs-title-2);
-}
-
-.chest-mock-note {
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--tpi-border);
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
 }
 
 .chest-actions {

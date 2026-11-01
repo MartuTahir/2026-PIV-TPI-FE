@@ -1,27 +1,47 @@
-# Matching chest — session mock
+# Matching chest — memory game
 
-The island's chest sits beside the market approach. Learners inspect 14 pairs, press Start, watch the cards turn over, gather, shuffle and redeal, then select exactly two cards. A mismatch ends the round. A match opens the gold-only chest and adds two **test** coins. Close the modal and interact again for a new round. Lives never participate.
+The island's chest sits beside the market approach. Learners inspect 14 pairs (28 cards), press Start, watch the cards turn over, gather, shuffle and redeal, then select exactly two cards. A mismatch ends the round. A match opens the gold-only chest and awards coins via the backend accounting integration. Close the modal and interact again for a new round. Lives never participate.
+
+## Backend Contract (`tpi-roadmap` & `tpi-accounting#420`)
+
+Identity and tenant context are derived entirely from the authentication token on the server (no `studentId`, `organization`, or `islandId` in request bodies). `courseId` corresponds to the current course id (`aid()`).
+
+### Endpoints
+
+- **Create attempt (preview):**
+  `POST /courses/{courseId}/chest-game/attempts`
+  Returns `{ attempt_id: string, cards: ChestCard[] }` (28 cards in preview order with `id` and `symbol`).
+- **Start round (shuffle):**
+  `POST /courses/{courseId}/chest-game/attempts/{attemptId}/start`
+  Returns `{ card_count: number }`. The server shuffles authoritative cards; symbols and card IDs are NOT revealed to the client on start to prevent cheating or inspection.
+- **Pick card:**
+  `POST /courses/{courseId}/chest-game/attempts/{attemptId}/picks` with `{ "index": number }`
+  Returns `{ state: 'FIRST' | 'WON' | 'LOST', symbol: string, reward: ChestReward }`.
+  The chosen card's `symbol` is revealed upon pick.
+- **Poll attempt details:**
+  `GET /courses/{courseId}/chest-game/attempts/{attemptId}`
+  Returns `{ state: 'IN_PROGRESS' | 'WON' | 'LOST', reward: ChestReward }`.
+  Allows following up on `PENDING` rewards asynchronously until `CONFIRMED` or `FAILED`.
+
+### Reward Statuses
+
+- `NONE`: No reward (in progress or lost).
+- `PENDING`: Win registered; transaction is being processed with Accounting. UI shows a non-blocking crediting message and polls `GET /courses/{courseId}/chest-game/attempts/{attemptId}`.
+- `CONFIRMED`: Coins successfully credited. UI announces the awarded coins and current updated balance (`balance_after`).
+- `FAILED`: Reward could not be credited. UI notifies the learner without blocking chest victory.
+
+### Symbols & Odds
+
+- 14 distinct symbols matching `CHEST_SYMBOLS`: `kotlin`, `go`, `typescript`, `javascript`, `csharp`, `python`, `sql`, `php`, `rust`, `neo4j`, `mongodb`, `java`, `css`, `html`.
+- Random redeal with 28 cards yields a 1 in 27 win probability (3.7%) on two blind picks.
 
 ## Temporary boundary
 
-`CHEST_GAME` in `data-access/chest-game/chest-game.port.ts` supplies the `ChestGame` interface (`open`, `begin`, `pick`, `close`). The default is `MockChestGame`: an in-memory simulation, isolated by organization, learner and course. Its balance survives navigation within the current page session, but not a reload. It never writes Accounting, emits challenge events, or increases the real shop balance. The UI explicitly identifies test coins.
-
-The mock validates a pair and applies its simulated reward atomically once per attempt. This is a local behavior model, not server-side authorization or anti-cheat protection. No HTTP route has been invented for the pending integration.
-
-## Replacing the mock
-
-Accounting issue: https://github.com/2026-P4-BE/tpi-accounting/issues/417
-
-Once the contract is available, the game backend must own the random deal, two selections, victory, configurable availability and reward idempotency. That backend calls Accounting with its service credentials; the browser never submits arbitrary credit commands or publishes `CHALLENGE_COMPLETED`.
-
-Implement an HTTP adapter for `CHEST_GAME`, replace its factory/provider, and refresh the authoritative account after confirmed settlement. Keep pending/confirmed/failed settlement distinct: do not announce real credited coins before Accounting confirms them. Replace the test-balance note and session total at that point. Teacher configuration and reward intervals are intentionally deferred.
+`CHEST_GAME` in `data-access/chest-game/chest-game.port.ts` supplies the `ChestGame` interface. `MockChestGame` implements this exact contract in-memory and remains active until the backend endpoints and `accounting.reward.write` scope are deployed.
 
 ## Checks
 
-- Domain tests: 28 cards, two of each symbol, one pair only, invalid/repeated picks, scope isolation and one reward per win.
-- Animation tests: closed initially, opening only on victory, reset between rounds, reduced motion and shared-asset ownership.
-- Component tests: all cards visible before Start, covered and selectable after dealing, no symbol names exposed in face-down accessible labels.
-- Modal uses the UI kit and `OverlayFocusDirective`; world controls are blocked while it is open and the opener regains focus on close.
-- Spanish, English and Portuguese strings are provided.
-
-The GLB and the fourteen symbol images derive from the files supplied by the user. The animated GLB removes the skull, bottles and outside coin piles; its glow uses portable emissive geometry.
+- Domain tests: 28 preview cards, authoritative card count on start, symbol revelation on pick, attempt tracking, win/loss resolution, and idempotent repeated picks.
+- Component tests: preview cards visible before Start, hidden deal, pick revelation, reward states (`CONFIRMED`, `PENDING` polling, `FAILED`), and accessibility labels.
+- Modal uses `@2026-p4-fe/ui` (`GenericModal`) and `OverlayFocusDirective`; controls blocked during game and opener refocused on close.
+- Full localization in Spanish (`es`), English (`en`), and Portuguese (`pt`).

@@ -33558,14 +33558,16 @@
     "cardFace": "Carta {{ number }}: {{ name }}",
     "begin": "Comenzar",
     "backToIsland": "Volver a la isla",
-    "wonTitle": "¡Ganaste 2 monedas de prueba!",
+    "wonTitle": "¡Encontraste una pareja!",
     "wonBody": "El tesoro es tuyo. Podés volver a interactuar con el cofre para jugar otra vez.",
-    "sessionBalance": "Ganadas en este curso durante esta sesión: {{ amount }}",
     "lostTitle": "Esta vez no salió",
     "lostBody": "Tenías una sola oportunidad. Volvé a interactuar con el cofre para probar con una nueva mezcla.",
-    "mockNote": "Monedas de prueba: duran durante esta sesión y todavía no se suman al saldo de la tienda.",
     "prompt": "Cofre de las parejas",
     "promptHint": "Un intento, una pareja, 2 monedas.",
-    "interact": "Jugar con el cofre"
+    "interact": "Jugar con el cofre",
+    "rewardConfirmed": "Se acreditaron {{ amount }} monedas a tu cuenta.",
+    "rewardConfirmedWithBalance": "Se acreditaron {{ amount }} monedas a tu cuenta. Saldo actual: {{ balance }}.",
+    "rewardPending": "Acreditando tus monedas en tu cuenta…",
+    "rewardFailed": "No se pudieron acreditar las monedas en este momento."
   }
 }

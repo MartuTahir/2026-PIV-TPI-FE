@@ -19,7 +19,30 @@
         <app-chest-reveal />
         <h2>{{ 'chestGame.wonTitle' | t }}</h2>
         <p>{{ 'chestGame.wonBody' | t }}</p>
-        <p>{{ 'chestGame.sessionBalance' | t: { amount: sessionCoins() } }}</p>
+        @if (reward(); as r) {
+          @if (r.status === 'CONFIRMED') {
+            <generic-callout tone="success" [live]="true">
+              @if (r.balance_after !== undefined) {
+                <p>
+                  {{
+                    'chestGame.rewardConfirmedWithBalance'
+                      | t: { amount: r.amount, balance: r.balance_after }
+                  }}
+                </p>
+              } @else {
+                <p>{{ 'chestGame.rewardConfirmed' | t: { amount: r.amount } }}</p>
+              }
+            </generic-callout>
+          } @else if (r.status === 'PENDING') {
+            <generic-callout tone="info" [live]="true">
+              <p>{{ 'chestGame.rewardPending' | t }}</p>
+            </generic-callout>
+          } @else if (r.status === 'FAILED') {
+            <generic-callout tone="danger" [live]="true">
+              <p>{{ 'chestGame.rewardFailed' | t }}</p>
+            </generic-callout>
+          }
+        }
       </div>
     } @else {
       <div
@@ -29,7 +52,7 @@
         role="group"
         [attr.aria-busy]="phase() !== 'preview' && phase() !== 'playing' && phase() !== 'lost'"
       >
-        @for (card of cards(); track $index; let i = $index) {
+        @for (i of slots(); track i) {
           <div
             class="chest-slot"
             [style.--column]="i % 7"
@@ -44,7 +67,7 @@
               class="chest-card"
               [class.face-up]="showFace(i)"
               [disabled]="phase() !== 'playing' || pending() || selected().includes(i)"
-              [attr.aria-label]="cardLabel(card, i)"
+              [attr.aria-label]="cardLabel(i)"
               (click)="choose(i)"
             >
               <span class="chest-card-back" [attr.aria-hidden]="true">
@@ -52,8 +75,10 @@
                 <span class="chest-card-number">{{ i + 1 }}</span>
               </span>
               <span class="chest-card-front" [attr.aria-hidden]="!showFace(i)">
-                <img [src]="cardImage(card)" alt="" draggable="false" />
-                <span>{{ cardName(card) }}</span>
+                @if (cardImage(i); as src) {
+                  <img [src]="src" alt="" draggable="false" />
+                }
+                <span>{{ cardName(i) }}</span>
               </span>
             </button>
           </div>
@@ -66,7 +91,6 @@
         </generic-callout>
       }
     }
-    <p class="chest-mock-note">{{ 'chestGame.mockNote' | t }}</p>
   </div>
   <div footer class="chest-actions">
     @if (phase() === 'preview') {
