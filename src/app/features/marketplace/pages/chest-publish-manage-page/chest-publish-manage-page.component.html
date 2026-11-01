@@ -33,6 +33,8 @@
     } @else if (useWizard()) {
       <app-chest-editor
         [courseId]="courseId()"
+        [catalog]="catalogOffers()"
+        [createOfferLink]="createOfferLink()"
         [serverErrors]="serverErrors()"
         (cancelled)="goBack()"
       />

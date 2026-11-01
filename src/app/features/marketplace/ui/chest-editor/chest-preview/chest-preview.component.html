@@ -48,7 +48,8 @@
           <p class="preview-desc">{{ desc }}</p>
         }
 
-        <div class="preview-prizes-summary">
+        <!-- Takes the focus when the last prize is taken out (see remove()). -->
+        <div class="preview-prizes-summary" tabindex="-1">
           @if (prizesCount() > 0) {
             <span class="prizes-count">
               {{
@@ -67,4 +68,53 @@
       </div>
     </div>
   </generic-card>
+
+  @if (prizes().length > 0) {
+    <section class="preview-prizes" aria-labelledby="chest-preview-prizes-title">
+      <h3 id="chest-preview-prizes-title" class="prizes-title" tabindex="-1">
+        {{ 'marketplace.chests.editor.preview.prizesTitle' | t }}
+      </h3>
+      <!-- Without "Quitar" buttons nothing in the list takes the focus: the list does, to scroll it. -->
+      <ul
+        class="prize-list"
+        aria-labelledby="chest-preview-prizes-title"
+        [attr.tabindex]="canRemove() ? null : 0"
+      >
+        @for (item of prizes(); track item.id; let index = $index) {
+          <li class="prize-row" [class.is-blocked]="!!item.blockedReason">
+            <generic-item-icon
+              [kind]="item.kind"
+              [tier]="item.icon.shape"
+              [variant]="item.icon.variant"
+              [size]="20"
+            />
+            <span class="prize-text">
+              <span class="prize-name">{{ item.name }}</span>
+              @if (item.blockedReason) {
+                <span class="prize-blocked">{{ blockedText(item) }}</span>
+              }
+            </span>
+            <generic-badge size="sm" appearance="soft" [tone]="rarityTone(item.rarity)">
+              {{ rarityLabel(item) }}
+            </generic-badge>
+            @if (canRemove()) {
+              <generic-button
+                class="prize-remove"
+                variant="ghost"
+                size="sm"
+                iconOnly
+                destructive
+                [ariaLabel]="
+                  'marketplace.chests.editor.preview.removeAria' | t: { name: item.name }
+                "
+                (click)="remove(index)"
+              >
+                <generic-icon name="close" [size]="16" />
+              </generic-button>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
 </aside>

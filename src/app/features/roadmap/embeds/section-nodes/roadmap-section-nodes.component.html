@@ -93,20 +93,24 @@
             } @else if (resource?.kindLabel; as kind) {
               <span class="node-type node-kind">{{ kind }}</span>
             }
-            @if (node && prerequisiteChips().get(node.id); as dependencies) {
-              <app-prerequisite-chips
-                [prerequisites]="dependencies.chips"
-                [modeKey]="dependencies.modeKey"
-                (chosen)="goToPrerequisite($event)"
-              />
+            @if (node && savedConnections().get(node.id); as connections) {
+              @if (!node.rule && prerequisiteChips().get(node.id); as dependencies) {
+                <app-prerequisite-chips
+                  [prerequisites]="dependencies.chips"
+                  [modeKey]="dependencies.modeKey"
+                  (chosen)="goToPrerequisite($event)"
+                />
+              } @else if (connections.requirements.length) {
+                <generic-badge tone="neutral" size="sm">
+                  {{ 'roadmap.sectionNodes.requirements.label' | t }}:
+                  {{ connections.requirements.join(', ') }}
+                </generic-badge>
+              }
             }
             @if (node?.challengeUnavailable) {
               <generic-badge class="node-flag" tone="danger" size="sm">
                 {{ 'roadmapNodes.challengeUnavailable' | t }}
               </generic-badge>
-            }
-            @if (node) {
-              <span class="sr-only dep-sr">{{ dependencyTexts().get(node.id) }}</span>
             }
           </div>
           @if (canWrite()) {
