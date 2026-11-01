@@ -162,7 +162,7 @@ function cohortYear(startDate: string): number {
                 [label]="'courses.cohortForm.modeLabel' | t"
                 [options]="creationModeOptions()"
                 [value]="creationMode()"
-                (valueChange)="setCreationMode($any($event))"
+                (valueChange)="onCreationModeChange($event)"
               />
             }
             @if (creationMode() === 'CLONE') {
@@ -233,7 +233,7 @@ function cohortYear(startDate: string): number {
                     [label]="'courses.cohortForm.settingsAria' | t"
                     [options]="settingsInheritanceOptions()"
                     [value]="settingsInheritanceMode()"
-                    (valueChange)="setSettingsInheritanceMode($any($event))"
+                    (valueChange)="onSettingsInheritanceChange($event)"
                   />
 
                   @if (settingsInheritanceMode() === 'CUSTOM') {
@@ -1271,9 +1271,10 @@ export class CourseCohortFormModalComponent {
 
   readonly creationModeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
+    const disabled = this.submitting();
     return [
-      { value: 'NEW', label: this.i18n.t('courses.cohortForm.modeNew') },
-      { value: 'CLONE', label: this.i18n.t('courses.cohortForm.modeClone') },
+      { value: 'NEW', label: this.i18n.t('courses.cohortForm.modeNew'), disabled },
+      { value: 'CLONE', label: this.i18n.t('courses.cohortForm.modeClone'), disabled },
     ];
   });
 
@@ -1288,9 +1289,11 @@ export class CourseCohortFormModalComponent {
 
   readonly modalityOptions = computed<GenericRadioOption[]>(() => {
     this.i18n.lang();
+    const disabled = this.submitting();
     return MODALITIES.map(value => ({
       value,
       label: this.i18n.t(`courses.cohortForm.modalityPills.${value}`),
+      disabled,
     }));
   });
 
@@ -1785,6 +1788,14 @@ export class CourseCohortFormModalComponent {
     this.endDateSuggested = false;
     const iso = parseDisplayDate(text);
     if (iso !== null) this.endDate.set(iso);
+  }
+
+  onCreationModeChange(value: string): void {
+    if (value === 'NEW' || value === 'CLONE') this.setCreationMode(value);
+  }
+
+  onSettingsInheritanceChange(value: string): void {
+    if (value === 'ALL' || value === 'CUSTOM') this.setSettingsInheritanceMode(value);
   }
 
   onModalityChange(value: string | undefined): void {

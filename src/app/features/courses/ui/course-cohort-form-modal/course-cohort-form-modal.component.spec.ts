@@ -211,6 +211,28 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.modalityLabel()).toBe('Híbrida');
   });
 
+  it('keeps the mode and the modality as they were while the form is being sent', () => {
+    fixture.componentRef.setInput('submitting', true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const clone = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-segmented button'),
+    ).find(button => button.textContent?.trim() === 'Clonar curso existente');
+
+    clone?.click();
+    fixture.detectChanges();
+    expect(clone?.disabled).toBe(true);
+    expect(component.creationMode()).toBe('NEW');
+
+    component.currentStep.set(1);
+    fixture.detectChanges();
+    const before = component.modality();
+    labelledControl('Híbrida (Combinada)')?.click();
+    fixture.detectChanges();
+    expect(labelledControl('Híbrida (Combinada)')?.disabled).toBe(true);
+    expect(component.modality()).toBe(before);
+  });
+
   it('switches to cloning from the mode control and inherits only the settings checked', () => {
     const host = fixture.nativeElement as HTMLElement;
     const segment = (text: string): HTMLButtonElement | undefined =>
