@@ -82,7 +82,7 @@ import {
   zoneOffset,
 } from '../../data-access/system-settings-form';
 import { TrustedDevicesSettingsService } from '../../data-access/trusted-devices-settings.service';
-import { LeaveConfirmable } from '../../data-access/unsaved-settings.guard';
+import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
   GitLinkField,

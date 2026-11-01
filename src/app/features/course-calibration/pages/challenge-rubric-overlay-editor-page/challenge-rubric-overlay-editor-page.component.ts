@@ -31,7 +31,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { failureAnswer } from '../../data-access/calibration.models';
-import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { PackDimension } from '../../data-access/catalogs.models';
 import { IdempotencyKeys } from '../../data-access/course-calibration-api';
 import {

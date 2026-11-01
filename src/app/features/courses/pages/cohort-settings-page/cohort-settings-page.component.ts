@@ -51,7 +51,7 @@ import {
   CohortGitIntegrationComponent,
   GitLinkResult,
 } from '../../ui/cohort-git-integration/cohort-git-integration.component';
-import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import {

@@ -41,7 +41,7 @@ import {
   TheoryItemSummary,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
-import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
+import { unsavedChangesGuard } from '../../../../../core/guards/unsaved-changes.guard';
 import {
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,

@@ -74,7 +74,7 @@ import {
   SAMPLE_CHALLENGE_MAIN_PATH,
   buildSampleChallenge,
 } from '../../data-access/sample-challenge.fixture';
-import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
+import { unsavedChangesGuard } from '../../../../../core/guards/unsaved-changes.guard';
 import {
   RubricAuthoringService,
   RubricWriteError,

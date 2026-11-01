@@ -69,7 +69,7 @@ import { isKeyAuthoredType } from '../../practical-challenges/data-access/inline
 import { ChallengesService } from '../../data-access/challenges.service';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
-import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import {
   ChallengeSettings,
   CHALLENGE_ITEM_EFFECTS,

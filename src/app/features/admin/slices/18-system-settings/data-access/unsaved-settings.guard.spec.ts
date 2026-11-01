@@ -15,7 +15,7 @@ describe('unsavedSettingsGuard', () => {
     } as RouterStateSnapshot);
 
     expect(result).toBe(false);
-    expect(page.canLeave).toHaveBeenCalledWith('/admin/parameters');
+    expect(page.canLeave).toHaveBeenCalledWith('/admin/parameters', false, undefined);
   });
 
   it('lets the navigation through without asking when there is no next state', () => {

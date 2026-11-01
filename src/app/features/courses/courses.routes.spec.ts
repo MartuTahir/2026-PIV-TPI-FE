@@ -19,7 +19,6 @@ import {
 } from '../../core/services/user-capabilities.service';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
-import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
@@ -30,8 +29,7 @@ import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
 import { SubjectsPageComponent } from './pages/subjects-page/subjects-page.component';
-import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
-import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-history-page/attendance-history-page.component';
 import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
@@ -523,18 +521,18 @@ describe('COURSES_ROUTES', () => {
 
     const packs = at('rubric-packs')?.children ?? [];
     expect(packs.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
-      leaveConfirmationGuard,
+      unsavedChangesGuard,
     ]);
     expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
-    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([leaveConfirmationGuard]);
-    expect(at('runs/:runId')?.canDeactivate).toEqual([pendingCorrectionsGuard]);
+    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     const overlays = at('challenges/:challengeId/rubric-overlay')?.children ?? [];
     expect(overlays.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
       unsavedChangesGuard,
     ]);
     const goldenSet = at('golden-sets/:versionId')?.children ?? [];
     expect(goldenSet.find(child => child.path === 'cases/:caseId')?.canDeactivate).toEqual([
-      leaveConfirmationGuard,
+      unsavedChangesGuard,
     ]);
   });
 

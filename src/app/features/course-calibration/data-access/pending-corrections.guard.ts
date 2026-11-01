@@ -1,24 +1,17 @@
-import { inject } from '@angular/core';
-import { CanDeactivateFn, Router } from '@angular/router';
+import { CanDeactivateFn } from '@angular/router';
+import {
+  LeaveConfirmable as CoreLeaveConfirmable,
+  unsavedChangesGuard as coreUnsavedChangesGuard,
+} from '../../../core/guards/unsaved-changes.guard';
 
 /** A page that can hold corrections not yet published and asks before losing them. */
-export interface CorrectionsLeaveConfirmable {
-  /**
-   * @param targetUrl the URL the router was heading to
-   * @param byHistory whether the browser's Back or Forward button started the navigation
-   * @returns whether the page can be left right away; when it cannot, the page shows its own
-   *   confirmation and resumes the navigation if the teacher accepts
-   */
-  canLeave(targetUrl: string, byHistory?: boolean): boolean;
-}
+export type CorrectionsLeaveConfirmable = CoreLeaveConfirmable;
 
 /**
  * Holds back any navigation away from a run with corrections not yet published: the sidebar, the
  * navbar and the browser's Back button, not only the page's own links.
+ *
+ * Re-exports the unified unsavedChangesGuard from core for backward compatibility.
  */
-export const pendingCorrectionsGuard: CanDeactivateFn<CorrectionsLeaveConfirmable> = (
-  component,
-  _currentRoute,
-  _currentState,
-  nextState,
-) => component.canLeave(nextState.url, inject(Router).currentNavigation()?.trigger === 'popstate');
+export const pendingCorrectionsGuard: CanDeactivateFn<CorrectionsLeaveConfirmable> =
+  coreUnsavedChangesGuard;

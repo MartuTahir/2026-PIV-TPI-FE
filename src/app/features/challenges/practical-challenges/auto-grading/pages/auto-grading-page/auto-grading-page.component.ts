@@ -32,7 +32,7 @@ import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
 import { languageDefinition } from '../../../data-access/language-registry';
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
-import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
+import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';

@@ -55,7 +55,7 @@ import { QuestionWorkspaceComponent } from '../../ui/question-workspace/question
 import { questionTypeChoicesOf } from '../../ui/question-type-picker/question-type-choices';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
-import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
+import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 
 /**
  * Whether two category choices hold the same categories, in any order.

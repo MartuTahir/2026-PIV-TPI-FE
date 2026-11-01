@@ -23,7 +23,7 @@ export interface LeaveConfirmable {
    * @param extras the router navigation extras (state, replaceUrl, info, etc.).
    */
   canLeave(
-    targetUrl: string,
+    targetUrl?: string,
     byHistory?: boolean,
     extras?: NavigationExtras,
   ): boolean | UrlTree | Promise<boolean | UrlTree> | Observable<boolean | UrlTree>;
@@ -46,7 +46,12 @@ export const unsavedChangesGuard: CanDeactivateFn<LeaveConfirmable> = (
   if (!nextState) {
     return true;
   }
-  const currentNav = inject(Router).currentNavigation();
+  let currentNav: ReturnType<Router['currentNavigation']> | undefined;
+  try {
+    currentNav = inject(Router, { optional: true })?.currentNavigation();
+  } catch {
+    currentNav = undefined;
+  }
   const byHistory = currentNav?.trigger === 'popstate';
   const extras = currentNav?.extras;
   return component.canLeave(nextState.url, byHistory, extras);

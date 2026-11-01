@@ -8,7 +8,7 @@ import { permissionGuard } from '../../../core/guards/permission.guard';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
-import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
+import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { COHORT_PARAM, GENERATOR_COURSE_PARAM, generatorUrl } from './data-access/course-bank';
 
 /**

@@ -58,7 +58,7 @@ import {
   GoldenSetCorrectionService,
   PublishUnconfirmedError,
 } from '../../data-access/golden-set-correction';
-import { CorrectionsLeaveConfirmable } from '../../data-access/pending-corrections.guard';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import {
   ScoreReviewModalComponent,
   ScoreReviewTarget,
@@ -105,7 +105,7 @@ export interface PendingCorrection extends ScoreCorrection {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable {
+export class CalibrationRunPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly runsApi = inject(CourseCalibrationRunsService);
   private readonly challengeApi = inject(ChallengeCalibrationService);
