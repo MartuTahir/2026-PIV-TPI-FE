@@ -4758,6 +4758,7 @@
       "dyslexia": "Dyslexia mode",
       "dyslexiaHint": "Switches every text to the OpenDyslexic font, designed for reading with dyslexia. It downloads only when you turn it on.",
       "accentColorblindNote": "While color blind mode is on, the default accent is used. Your color stays saved and comes back when you turn it off.",
+      "accentSoberNote": "The Sober style uses its own palette. Your color stays saved and shows in the Arcade style.",
       "palettes": "Recommended palettes",
       "preview": "Preview of key zones:",
       "zoneButton": "Button",
@@ -20889,7 +20890,6 @@
     "correctorSummary": "It comes from the AI or from the import. Review it before saving."
   },
   "contentPage": {
-    "unsavedDot": "Has unsaved changes",
     "editStatement": "Edit statement",
     "statementPreviewLabel": "Statement preview",
     "statementPreviewTitle": "Preview",

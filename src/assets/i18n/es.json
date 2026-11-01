@@ -4758,6 +4758,7 @@
       "dyslexia": "Modo dislexia",
       "dyslexiaHint": "Cambia todos los textos a la fuente OpenDyslexic, pensada para leer con dislexia. Se descarga solo cuando la activás.",
       "accentColorblindNote": "Con el modo daltonismo activo se usa el acento por defecto. Tu color queda guardado y vuelve al desactivarlo.",
+      "accentSoberNote": "El estilo Sobrio usa su propia paleta. Tu color queda guardado y se ve en el estilo Arcade.",
       "palettes": "Paletas recomendadas",
       "preview": "Previsualización de zonas clave:",
       "zoneButton": "Botón",
@@ -20889,7 +20890,6 @@
     "correctorSummary": "Viene de la IA o de la importación. Revisalo antes de guardar."
   },
   "contentPage": {
-    "unsavedDot": "Con cambios sin guardar",
     "editStatement": "Editar consigna",
     "statementPreviewLabel": "Vista previa de la consigna",
     "statementPreviewTitle": "Vista previa",

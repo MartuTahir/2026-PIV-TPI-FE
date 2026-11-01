@@ -33,7 +33,10 @@ interface MarketReturn {
  * @returns the world URL, or null when it is missing or not a world unit
  */
 export function worldReturnUrl(raw: string | null | undefined, prefix = ''): string | null {
-  const url = safeReturnUrl(raw ?? null)?.replace(ORGANIZATION_PREFIX, '');
+  // A fragment of the world URL (an anchor) is not part of the way back.
+  const url = safeReturnUrl(raw ?? null)
+    ?.replace(ORGANIZATION_PREFIX, '')
+    .replace(/#.*$/, '');
   return url && WORLD_URL.test(url) ? scopeOrganizationPath(prefix, url) : null;
 }
 

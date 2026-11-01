@@ -16,6 +16,9 @@ describe('worldReturnUrl', () => {
     [WORLD, WORLD],
     ['/roadmap/play/COURSE_1', '/roadmap/play/COURSE_1'],
     ['/roadmap/play/COURSE_1?unit=u2', '/roadmap/play/COURSE_1?unit=u2'],
+    // An anchor of the world URL is dropped, not a reason to offer no way back.
+    [`${WORLD}#npc`, WORLD],
+    ['/roadmap/play/COURSE_1?unit=u2#npc', '/roadmap/play/COURSE_1?unit=u2'],
   ])('accepts the 3D world unit %s', (raw, expected) => {
     expect(worldReturnUrl(raw)).toBe(expected);
   });

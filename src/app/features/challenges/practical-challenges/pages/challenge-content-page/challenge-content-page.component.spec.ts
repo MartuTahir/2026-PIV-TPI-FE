@@ -571,7 +571,12 @@ describe('ChallengeContentPageComponent', () => {
       cohortId: 'cohort-1',
     });
     expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).querySelector('#course')).toBeNull();
+    // The manual course fields stay hidden while a teaching assignment is offered.
+    expect(
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input label'),
+      ).some(label => label.textContent?.includes('Curso')),
+    ).toBe(false);
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
     expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
@@ -1095,7 +1100,7 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.onFileContent('src/main/java/ar/edu/utn/Main.java', 'changed');
     fixture.detectChanges();
     expect((files.componentInstance as GenericTabs).tabs()[0].label).toBe(
-      'Main.java · Con cambios sin guardar',
+      'Main.java · Tiene cambios sin guardar',
     );
 
     groups.triggerEventHandler('tabChange', { id: 'tests', label: 'Tests' });

@@ -368,7 +368,6 @@ const writeEditorHeight = (key: string, height: number): void => {
             } @else {
               <p>{{ 'teachingDestination.manual' | t }}</p>
               <generic-input
-                id="course"
                 [label]="'contentPage.course' | t"
                 [value]="courseForm.controls.course.value"
                 (valueChange)="
@@ -378,7 +377,6 @@ const writeEditorHeight = (key: string, height: number): void => {
                 [placeholder]="'contentPage.coursePlaceholder' | t"
               />
               <generic-input
-                id="cohort"
                 [label]="'contentPage.cohortOptional' | t"
                 [value]="courseForm.controls.cohort.value"
                 (valueChange)="
@@ -936,7 +934,6 @@ const writeEditorHeight = (key: string, height: number): void => {
                   </select>
                   @if (isTestSelected()) {
                     <generic-input
-                      id="name"
                       [ariaLabel]="'contentPage.testFileNameAria' | t"
                       [placeholder]="testPlaceholder()"
                       [value]="addForm.controls.name.value"
@@ -2195,14 +2192,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     return this.filesOfMainTab().map(file => ({
       id: file.path,
       label: modified.includes(file.path)
-        ? `${this.fileName(file.path)} · ${this.i18n.t('contentPage.unsavedDot')}`
+        ? `${this.fileName(file.path)} · ${this.i18n.t('contentPage.unsavedChanges')}`
         : this.fileName(file.path),
     }));
   });
 
-  /**
-   * The template file open in the editor, or the first file of the active tab.
-   */
   /** The open file of the group, or none while the group is empty. */
   readonly selectedFile = computed(() => {
     const files = this.filesOfMainTab();
