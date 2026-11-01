@@ -25,6 +25,15 @@ describe('PlatformOrganizationsService', () => {
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
+  it('reads the whole directory quietly: the platform home shows a failed read itself', () => {
+    TestBed.runInInjectionContext(() => service.all(() => true));
+    TestBed.tick();
+
+    const request = http.expectOne(`${API.platformOrganizations}?page=0&size=100`);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ items: [], page: 0, size: 100, total_elements: 0, total_pages: 1 });
+  });
+
   it('loads the requested page and maps the Users snake_case page contract', async () => {
     const query = signal({ page: 0, size: 20 });
     const resource = TestBed.runInInjectionContext(() => service.page(query));

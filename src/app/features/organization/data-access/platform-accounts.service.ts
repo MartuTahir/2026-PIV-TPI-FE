@@ -46,14 +46,21 @@ export class PlatformAccountsService {
     });
   }
 
-  /** Every account, read page by page: the API filters nothing, so the screen searches the set. */
-  all(enabled: () => boolean): ResourceRef<PlatformAccountPage | undefined> {
+  /**
+   * Every account, read page by page: the API filters nothing, so the screen searches the set.
+   * `quiet` skips the global toast, for a screen that shows the failure itself.
+   */
+  all(
+    enabled: () => boolean,
+    options: { quiet?: boolean } = {},
+  ): ResourceRef<PlatformAccountPage | undefined> {
     return rxResource({
       params: () => (enabled() ? true : undefined),
       stream: () =>
         readAllItems<PlatformAccountPage['items'][number]>(page =>
           this.http.get<PlatformAccountPage>(
             `${API.platformAccounts}?page=${page}&size=${READ_SIZE}`,
+            options.quiet ? quiet() : undefined,
           ),
         ),
     });

@@ -27,6 +27,21 @@ describe('PlatformAccountsService', () => {
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
+  it('reads the whole directory quietly only when the screen shows the failure itself', () => {
+    TestBed.runInInjectionContext(() => service.all(() => true, { quiet: true }));
+    TestBed.tick();
+    const quietRead = http.expectOne(`${API.platformAccounts}?page=0&size=100`);
+    expect(quietRead.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    quietRead.flush({ items: [], page: 0, size: 100, total_elements: 0, total_pages: 1 });
+
+    // The account access page only uses it to protect the last active account: the toast stays.
+    TestBed.runInInjectionContext(() => service.all(() => true));
+    TestBed.tick();
+    const toastedRead = http.expectOne(`${API.platformAccounts}?page=0&size=100`);
+    expect(toastedRead.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    toastedRead.flush({ items: [], page: 0, size: 100, total_elements: 0, total_pages: 1 });
+  });
+
   it('loads a zero-based page and converts account fields from snake_case', async () => {
     const query = signal({ page: 1, size: 10 });
     const resource = TestBed.runInInjectionContext(() => service.page(query));

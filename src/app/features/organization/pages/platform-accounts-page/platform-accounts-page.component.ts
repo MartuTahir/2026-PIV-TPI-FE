@@ -209,7 +209,8 @@ export class PlatformAccountsPageComponent {
   });
   protected readonly invitationsResource = this.accountsService.invitations(() => this.canRead());
   protected readonly invitations = computed(() => this.invitationsResource.value() ?? []);
-  protected readonly page = this.accountsService.all(() => this.canRead());
+  /** Quiet: the page shows a failed read in its own error state, with a retry. */
+  protected readonly page = this.accountsService.all(() => this.canRead(), { quiet: true });
   protected readonly items = computed(() => this.page.value()?.items ?? []);
   /** More rows exist than the screen could read: it says so instead of showing a partial list as whole. */
   protected readonly incomplete = computed(() => isIncomplete(this.page.value()));

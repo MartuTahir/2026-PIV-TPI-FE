@@ -59,6 +59,7 @@ export class PlatformOrganizationsService {
         readAllItems<PlatformOrganization>(page =>
           this.http.get<PlatformOrganizationPage>(
             `${API.platformOrganizations}?page=${page}&size=${READ_SIZE}`,
+            quiet(),
           ),
         ),
     });
