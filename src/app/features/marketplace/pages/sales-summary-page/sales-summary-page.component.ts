@@ -24,6 +24,7 @@ import {
 
 import { formatIsoDay } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CatalogManageService, mapOffer } from '../../data-access/catalog-manage.service';
@@ -293,6 +294,7 @@ export class SalesSummaryPageComponent {
   private readonly permissions = inject(PermissionsService);
   protected readonly i18n = inject(I18nPort);
   private readonly catalogService = inject(CatalogManageService);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
@@ -483,7 +485,7 @@ export class SalesSummaryPageComponent {
 
   /** A catalog figure, or a dash while the catalog has not answered. */
   protected catalogStat(value: number): string {
-    return this.catalog.hasValue() ? new Intl.NumberFormat(this.i18n.locale()).format(value) : '—';
+    return this.catalog.hasValue() ? this.regionalFormat.number(value) : '—';
   }
 
   /** Whole page renders the forbidden state instead of its content when true. */

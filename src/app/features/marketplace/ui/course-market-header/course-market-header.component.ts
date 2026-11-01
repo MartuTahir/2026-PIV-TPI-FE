@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { GenericIcon, GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { filter, map } from 'rxjs';
 
@@ -105,6 +106,7 @@ export class CourseMarketHeaderComponent {
   /** True while the student's courses load; the course switcher waits for them. */
   readonly coursesLoading = input(false);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly router = inject(Router);
   readonly sections = COURSE_MARKET_SECTIONS;
   private readonly currentUrl = toSignal(
@@ -163,7 +165,7 @@ export class CourseMarketHeaderComponent {
     ) as Record<CourseMarketSection['path'], string[]>;
   });
   private format(amount: number): string {
-    return new Intl.NumberFormat(this.i18n.locale()).format(amount);
+    return this.regionalFormat.number(amount);
   }
   protected currentSection(): CourseMarketSection['path'] {
     const path = this.currentUrl().split('?')[0].split('/')[4] ?? '';

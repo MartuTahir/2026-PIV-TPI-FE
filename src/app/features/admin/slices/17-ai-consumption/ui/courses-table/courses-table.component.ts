@@ -8,6 +8,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import { courseLabelOf, moneyOf } from '../../data-access/ai-consumption-format';
 import { CourseConsumption } from '../../data-access/courses-consumption';
@@ -73,6 +74,7 @@ const UNREADABLE_AMOUNT = '—';
 })
 export class CoursesTableComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** Courses of the page, already in the order the page sorted them. */
   readonly courses = input.required<CourseConsumption[]>();
@@ -90,7 +92,7 @@ export class CoursesTableComponent {
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     const locale = this.i18n.locale();
-    const numbers = new Intl.NumberFormat(locale);
+    const numbers = { format: (n: number): string => this.regionalFormat.number(n) };
     const courseNames = this.courseNames();
     const unnamedCourse = this.i18n.t('admin.aiConsumption.users.courseUnnamed');
     return this.courses().map(course => ({

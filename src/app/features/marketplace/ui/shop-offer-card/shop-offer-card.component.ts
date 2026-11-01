@@ -11,6 +11,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view';
 
 /**
@@ -276,6 +277,7 @@ import { CatalogOfferView, lackWords } from '../catalog-offer/catalog-offer-view
 })
 export class ShopOfferCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly offer = input.required<CatalogOfferView>();
   /** 'list' draws one row with fixed columns: text, price, info, coins missing, action. */
@@ -335,13 +337,13 @@ export class ShopOfferCardComponent {
     return lackWords(this.i18n, this.missing());
   });
   /** Amounts grouped by thousands in the active language ("2.000.000"), like the header's balance. */
-  private readonly amountFormat = computed(() => new Intl.NumberFormat(this.i18n.locale()));
-  protected readonly priceText = computed(() => this.amountFormat().format(this.offer().price));
+
+  protected readonly priceText = computed(() => this.regionalFormat.number(this.offer().price));
   protected readonly wasText = computed(() => {
     const deal = this.discount();
-    return deal ? this.amountFormat().format(deal.was) : '';
+    return deal ? this.regionalFormat.number(deal.was) : '';
   });
-  protected readonly missingText = computed(() => this.amountFormat().format(this.missing()));
+  protected readonly missingText = computed(() => this.regionalFormat.number(this.missing()));
   /**
    * Names the buy button after its offer and, while disabled for lack of coins, says why: the
    * kit button takes no `aria-describedby`, so the reason goes in its name.
@@ -355,7 +357,7 @@ export class ShopOfferCardComponent {
       ? this.i18n.t('marketplace.shop.buyAriaLack', {
           name,
           verb: verb.toLowerCase(),
-          n: this.missing(),
+          n: this.regionalFormat.number(this.missing()),
           unit,
         })
       : this.i18n.t('marketplace.shop.buyAria', { name });

@@ -16,6 +16,7 @@ import type {
 } from '../../data-access/accounting-movements';
 import type { CourseAccounting } from '../../data-access/accounting.models';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 
@@ -173,13 +174,13 @@ export class EconomyStatsComponent {
   protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   /** Numbers follow the language the user picked. */
-  private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
 
-  protected readonly coins = computed(() => this.number().format(this.course().coins));
-  protected readonly totalXp = computed(() => this.number().format(this.course().totalXp));
+  protected readonly coins = computed(() => this.regionalFormat.number(this.course().coins));
+  protected readonly totalXp = computed(() => this.regionalFormat.number(this.course().totalXp));
   protected readonly missingXp = computed(() =>
-    this.number().format(Math.max(this.course().levelXp - this.course().currentXp, 0)),
+    this.regionalFormat.number(Math.max(this.course().levelXp - this.course().currentXp, 0)),
   );
 
   /**
@@ -203,7 +204,7 @@ export class EconomyStatsComponent {
     this.i18n.lang();
     const name = this.i18n.t('accounting.stats.xpBar');
     return (current: number, required: number): string =>
-      `${name}: ${this.number().format(current)} / ${this.number().format(required)}`;
+      `${name}: ${this.regionalFormat.number(current)} / ${this.regionalFormat.number(required)}`;
   });
 
   protected filterLabel(resource: MovementResource): string {

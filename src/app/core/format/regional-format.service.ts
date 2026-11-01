@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 
 import { SystemSettingsService } from '../config/system-settings';
 import {
@@ -6,9 +6,11 @@ import {
   FALLBACK_DATE_PATTERN,
   FALLBACK_TIME_PATTERN,
   NumberInput,
+  NumberSeparators,
   datePartOf,
   formatAmount,
   formatInstant,
+  numberSeparators,
   timePartOf,
 } from './regional-format';
 
@@ -23,6 +25,12 @@ import {
 @Injectable({ providedIn: 'root' })
 export class RegionalFormatService {
   private readonly systemSettings = inject(SystemSettingsService);
+
+  /** Active number locale from system settings (SYS-04). */
+  readonly numberLocale = computed(() => this.systemSettings.settings().numberLocale);
+
+  /** Separators (thousand, decimal, csvDelimiter) for the active number locale. */
+  readonly separators = computed(() => numberSeparators(this.numberLocale()));
 
   /** Date and time of an instant with the SYS-03 pattern, e.g. `20/10/2026 14:30`. */
   dateTime(value: DateInput): string {
@@ -61,6 +69,11 @@ export class RegionalFormatService {
    * @param digitsInfo Angular digits info, e.g. `1.0-2`
    */
   number(value: NumberInput, digitsInfo?: string): string {
-    return formatAmount(value, this.systemSettings.settings().numberLocale, digitsInfo);
+    return formatAmount(value, this.numberLocale(), digitsInfo);
+  }
+
+  /** Separators (thousand, decimal, csvDelimiter) for the active number locale. */
+  numberSeparators(): NumberSeparators {
+    return this.separators();
   }
 }

@@ -24,6 +24,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../core/a11y/pagination-announcer.directive';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../../help-topics';
@@ -296,6 +297,7 @@ export class AttendanceStudentPageComponent {
   private readonly service = inject(AttendanceService);
   private readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly cohortId = input<string>();
 
@@ -425,6 +427,6 @@ export class AttendanceStudentPageComponent {
   }
 
   private formatNumber(value: number): string {
-    return new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(value);
+    return this.regionalFormat.number(value, '1.0-2');
   }
 }

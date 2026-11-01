@@ -604,10 +604,7 @@ export class RankingPageComponent {
     if (this.groupsMode()) return this.exportGroupsCsv();
     const t = (key: string): string => this.i18n.t(key);
     const zones = this.zonesActive();
-    const decimals = new Intl.NumberFormat(this.i18n.locale(), {
-      maximumFractionDigits: 2,
-      useGrouping: false,
-    });
+
     const rows: ExportRow[] = [...this.lines()]
       .sort((a, b) => a.coursePlace - b.coursePlace)
       .map(line => {
@@ -619,7 +616,7 @@ export class RankingPageComponent {
           fileNumber: r.fileNumber,
           level: line.level ?? '',
           xp: line.xp,
-          score: line.avgScore === null ? '' : decimals.format(line.avgScore),
+          score: line.avgScore === null ? '' : this.regional.number(line.avgScore, '1.0-2'),
           badges: line.badges,
           mandatory: line.mandatoryPct,
           lostLives: line.lostLives ?? '',
@@ -645,16 +642,13 @@ export class RankingPageComponent {
   /** The ranking of groups as shown, with its averages, in the same CSV format as the students. */
   private exportGroupsCsv(): void {
     const t = (key: string): string => this.i18n.t(key);
-    const decimals = new Intl.NumberFormat(this.i18n.locale(), {
-      maximumFractionDigits: 2,
-      useGrouping: false,
-    });
+
     const rows: GroupExportRow[] = this.rankedGroups().map(group => ({
       position: group.position,
       name: group.name,
       size: group.size,
-      avgXp: decimals.format(group.avgXp),
-      avgScore: group.avgScore === null ? '' : decimals.format(group.avgScore),
+      avgXp: this.regional.number(group.avgXp, '1.0-2'),
+      avgScore: group.avgScore === null ? '' : this.regional.number(group.avgScore, '1.0-2'),
     }));
     const columns: CsvColumn<GroupExportRow>[] = [
       { key: 'position', header: t('ranking.page.export.position') },
@@ -676,9 +670,7 @@ export class RankingPageComponent {
     columns: CsvColumn<T>[],
     name: string,
   ): void {
-    const delimiter = new Intl.NumberFormat(this.i18n.locale()).format(1.5).includes(',')
-      ? ';'
-      : ',';
+    const delimiter = this.regional.numberSeparators().csvDelimiter;
     const csv = this.exporter.convertToCsv(rows, columns, delimiter);
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     this.exporter.saveBlob(blob, `${name}.csv`);

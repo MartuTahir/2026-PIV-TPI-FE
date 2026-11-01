@@ -42,6 +42,7 @@ import type {
 } from '../../data-access/accounting-movements';
 import type { MovementItem } from '../../data-access/movement-item';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ACCOUNTING_HELP_TOPICS } from '../../help-topics';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
@@ -120,6 +121,7 @@ export class WalletMovementsComponent {
   protected readonly help = ACCOUNTING_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   protected readonly query = signal('');
   protected readonly pageSize = signal(MOVEMENTS_PER_PAGE);
@@ -139,7 +141,7 @@ export class WalletMovementsComponent {
   protected readonly isFiltered = computed(
     () => this.resource() !== 'all' || this.query().trim() !== '',
   );
-  private readonly number = computed(() => new Intl.NumberFormat(this.i18n.locale()));
+
   private readonly clock = computed(
     () => new Intl.DateTimeFormat(this.i18n.locale(), { hour: '2-digit', minute: '2-digit' }),
   );
@@ -226,14 +228,14 @@ export class WalletMovementsComponent {
   }
 
   protected format(value: number): string {
-    return this.number().format(value);
+    return this.regionalFormat.number(value);
   }
 
   protected signed(value: number): string {
     if (value === 0) {
       return '0';
     }
-    return `${value > 0 ? '+' : '−'}${this.number().format(Math.abs(value))}`;
+    return `${value > 0 ? '+' : '−'}${this.regionalFormat.number(Math.abs(value))}`;
   }
 
   protected time(movement: WalletMovement): string {

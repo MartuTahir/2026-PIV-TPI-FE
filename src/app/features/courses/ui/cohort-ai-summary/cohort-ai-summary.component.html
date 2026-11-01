@@ -32,10 +32,13 @@
       </h3>
       <generic-card>
         <div class="stats">
-          <generic-stat [label]="'dashboards.course.summary.ai.calls' | t" [value]="calls()" />
+          <generic-stat
+            [label]="'dashboards.course.summary.ai.calls' | t"
+            [value]="calls() | appNumber"
+          />
           <generic-stat
             [label]="'dashboards.course.summary.ai.tokens' | t"
-            [value]="totalTokens()"
+            [value]="totalTokens() | appNumber"
             [hint]="'dashboards.course.summary.ai.tokensHint' | t"
           />
           <generic-stat
@@ -53,13 +56,6 @@
               [caption]="'dashboards.course.summary.ai.caption' | t"
               [chartData]="chartPoints()"
               [height]="240"
-            />
-          </div>
-        } @else if (!hasUsage()) {
-          <div class="empty-container">
-            <generic-empty-state
-              [title]="'dashboards.course.summary.ai.noData.title' | t"
-              [description]="'dashboards.course.summary.ai.noData.description' | t"
             />
           </div>
         }

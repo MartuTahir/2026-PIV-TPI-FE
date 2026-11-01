@@ -33,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
@@ -88,6 +89,7 @@ export class MyAttemptsPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(MyAttemptsService);
   readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
@@ -193,13 +195,11 @@ export class MyAttemptsPageComponent {
         score:
           detail.effectiveScore === null
             ? this.i18n.t('myAttempts.pendingScore')
-            : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-                detail.effectiveScore,
-              ),
+            : this.regionalFormat.number(detail.effectiveScore, '1.0-2'),
         originalScore:
           detail.score === null
             ? this.i18n.t('myAttempts.pendingScore')
-            : new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(detail.score),
+            : this.regionalFormat.number(detail.score, '1.0-2'),
         late: detail.late,
         actionUrl: action?.url ?? null,
         actionChallengeId: action?.queryParams?.['challengeId'] ?? null,

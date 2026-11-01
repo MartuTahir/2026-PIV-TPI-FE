@@ -1,3 +1,4 @@
+import { supportedLocale } from '../../../core/format';
 import { CohortSummary, DashboardDataStatus } from './cohort-dashboard.models';
 
 /** What the enrollment card shows. Every number is a count the backend sent, never recalculated. */
@@ -86,7 +87,7 @@ export function formatGeneratedAt(instant: string | undefined, locale: string): 
   if (!date || Number.isNaN(date.getTime())) {
     return '';
   }
-  return new Intl.DateTimeFormat(locale, {
+  return new Intl.DateTimeFormat(supportedLocale(locale), {
     dateStyle: 'medium',
     timeStyle: 'short',
     hourCycle: 'h23',
@@ -100,7 +101,8 @@ export function formatGeneratedAt(instant: string | undefined, locale: string): 
  * @returns the percent with at most one decimal, in the format of the language
  */
 export function formatPercent(percent: number, locale: string): string {
-  return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 1 }).format(
-    percent / 100,
-  );
+  return new Intl.NumberFormat(supportedLocale(locale), {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  }).format(percent / 100);
 }

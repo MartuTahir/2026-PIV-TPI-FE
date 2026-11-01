@@ -32,6 +32,7 @@ import {
 
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
@@ -86,6 +87,7 @@ export class ChallengeStudentAttemptsPageComponent {
   private readonly challengesService = inject(ChallengesService);
   private readonly coursesService = inject(CoursesService);
   readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -574,7 +576,7 @@ export class ChallengeStudentAttemptsPageComponent {
   }
 
   private formatScore(score: number): string {
-    return new Intl.NumberFormat(this.i18n.lang()).format(score);
+    return this.regionalFormat.number(score);
   }
 
   statusTone(

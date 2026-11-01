@@ -1,3 +1,4 @@
+import { formatPlatformNumber, numberSeparators } from '../../../core/format';
 import { CohortParticipant, isParticipantInactive } from './cohort-participant.models';
 import {
   CourseGradeBreakdown,
@@ -208,10 +209,8 @@ export function filterGradebookRows(
 }
 
 /** Score as shown to people: Motor's 0-100 scale, at most one decimal, in the active locale. */
-export function formatGradeScore(score: number | null, locale: string): string | null {
-  return score === null
-    ? null
-    : new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(score);
+export function formatGradeScore(score: number | null, locale?: string): string | null {
+  return score === null ? null : formatPlatformNumber(score, '1.0-1', locale);
 }
 
 /** Challenge ids and the mandatory subset Motor needs to grade exactly the cohort's columns. */
@@ -249,8 +248,6 @@ export interface GradebookCsvLabels {
 }
 
 /** Spreadsheets in es-AR split on `;`, since the decimal separator is the comma. */
-const CSV_SEPARATOR = ';';
-
 const csvField = (value: string): string =>
   /[";\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 
@@ -281,7 +278,9 @@ export function gradebookCsv(
   ]);
   return (
     '﻿' +
-    [header, ...lines].map(line => line.map(csvField).join(CSV_SEPARATOR)).join('\r\n') +
+    [header, ...lines]
+      .map(line => line.map(csvField).join(numberSeparators(locale).csvDelimiter))
+      .join('\r\n') +
     '\r\n'
   );
 }

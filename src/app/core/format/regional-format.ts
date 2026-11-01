@@ -21,6 +21,13 @@ export type DateInput = string | number | Date | null | undefined;
 /** A value a number formatter accepts; a numeric text is read as a number. */
 export type NumberInput = number | string | null | undefined;
 
+/** Separator characters of a number format and its matching CSV delimiter. */
+export interface NumberSeparators {
+  readonly thousand: string;
+  readonly decimal: string;
+  readonly csvDelimiter: string;
+}
+
 /** Letters of the time part of a SYS-03 pattern. */
 const TIME_LETTERS = /[Hhmsa]/;
 
@@ -30,11 +37,25 @@ const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * Locale the formatters can use: Angular only has data for the `SUPPORTED_NUMBER_LOCALES`
  * (any other one throws NG0701), so anything else falls back to the platform default.
+ * Languages 'es' and 'en' normalize to 'es-AR' and 'en-US'.
  */
 export function supportedLocale(locale: string | null | undefined): SystemNumberLocale {
+  if (locale === 'es' || locale === 'es-AR') return 'es-AR';
+  if (locale === 'en' || locale === 'en-US') return 'en-US';
   return (SUPPORTED_NUMBER_LOCALES as readonly unknown[]).includes(locale)
     ? (locale as SystemNumberLocale)
     : DEFAULT_SYSTEM_SETTINGS.numberLocale;
+}
+
+/**
+ * Separators of thousands, decimals, and CSV delimiter for the given or active locale.
+ */
+export function numberSeparators(locale?: string | null): NumberSeparators {
+  const active = supportedLocale(locale);
+  if (active === 'es-AR') {
+    return { thousand: '.', decimal: ',', csvDelimiter: ';' };
+  }
+  return { thousand: ',', decimal: '.', csvDelimiter: ',' };
 }
 
 /**
@@ -143,7 +164,22 @@ export function formatAmount(value: NumberInput, locale: string, digitsInfo?: st
   try {
     return formatNumber(amount, supportedLocale(locale), digitsInfo);
   } catch {
-    // A malformed digits info throws: the number still shows, with the default digits.
-    return formatNumber(amount, supportedLocale(locale));
+    try {
+      return formatNumber(amount, supportedLocale(locale));
+    } catch {
+      return new Intl.NumberFormat(supportedLocale(locale)).format(amount);
+    }
   }
+}
+
+/**
+ * Formats a number with the platform number locale separators (SYS-04).
+ * If locale is omitted, defaults to the default system setting numberLocale.
+ */
+export function formatPlatformNumber(
+  value: NumberInput,
+  digitsInfo?: string,
+  locale?: string | null,
+): string {
+  return formatAmount(value, supportedLocale(locale), digitsInfo);
 }

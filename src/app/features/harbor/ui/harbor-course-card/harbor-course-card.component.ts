@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
@@ -10,6 +10,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { VisionColorPipe } from '../../../../core/a11y/vision-color.pipe';
 import { StudentCourse } from '../../../courses/data-access/student-courses.models';
 
@@ -134,6 +135,7 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
   styleUrl: './harbor-course-card.component.css',
 })
 export class HarborCourseCardComponent {
+  private readonly regionalFormat = inject(RegionalFormatService);
   /** Enrolled course to render. */
   readonly course = input.required<StudentCourse>();
 
@@ -155,6 +157,6 @@ export class HarborCourseCardComponent {
   }
 
   formatCoins(coins?: number): string {
-    return new Intl.NumberFormat().format(coins ?? 0);
+    return this.regionalFormat.number(coins ?? 0);
   }
 }

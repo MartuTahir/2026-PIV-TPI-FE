@@ -34,6 +34,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
@@ -90,6 +91,7 @@ export class SubmissionTrackingPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
@@ -245,7 +247,7 @@ export class SubmissionTrackingPageComponent {
   }
 
   private formatScore(score: number): string {
-    return new Intl.NumberFormat(this.i18n.lang()).format(score);
+    return this.regionalFormat.number(score);
   }
 
   /** Whether the row offers annulment at all; closed attempts show no button. */

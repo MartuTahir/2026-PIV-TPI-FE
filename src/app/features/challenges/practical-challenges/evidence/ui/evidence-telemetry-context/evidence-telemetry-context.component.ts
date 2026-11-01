@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 
 import {
   EvidenceTelemetry,
@@ -19,6 +20,7 @@ import { evidenceEventText, evidenceText, evidenceValueText } from '../../eviden
 })
 export class EvidenceTelemetryContextComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   readonly data = input.required<EvidenceTelemetry>();
   readonly referenceSelected = output<string>();
   readonly recordedSources = computed(() =>
@@ -86,7 +88,7 @@ export class EvidenceTelemetryContextComponent {
   }
 
   number(value: number): string {
-    return new Intl.NumberFormat(this.i18n.locale()).format(value);
+    return this.regionalFormat.number(value);
   }
 
   time(value: string | null): string {
