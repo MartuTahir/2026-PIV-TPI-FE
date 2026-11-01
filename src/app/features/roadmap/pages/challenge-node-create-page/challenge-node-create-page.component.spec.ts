@@ -24,7 +24,11 @@ import {
   provideFakeTechnologySelection,
 } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
 import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
-import { CREATED_CHALLENGE_STATE_KEY } from '../../../challenges/utils/challenge-authoring-context.util';
+import {
+  CREATED_CHALLENGE_STATE_KEY,
+  type CreatedChallengeForNode,
+} from '../../../challenges/utils/challenge-authoring-context.util';
+import { dateTimeFieldValue } from '../../ui/entity-editor-dialog/editor-mappers';
 import type {
   Challenge,
   CreateChallengeRequest,
@@ -875,5 +879,132 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.canLeave('/elsewhere')).toBe(false);
     expect(page.pendingNavigation()).toEqual({ url: '/elsewhere' });
+  });
+
+  describe('one challenge identity once something is saved (review of #1985)', () => {
+    /** The hand-back the page sends to the course when it finishes. */
+    function handedBackChallengeId(): string | undefined {
+      const state: Record<string, CreatedChallengeForNode | undefined> | undefined =
+        navigateByUrl.mock.calls.at(-1)?.[1]?.state;
+      return state?.[CREATED_CHALLENGE_STATE_KEY]?.challengeId;
+    }
+
+    it('keeps the source and the pick once the practical challenge was generated', async () => {
+      reachPracticalContent();
+      createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+      page.generatePractical();
+      await settle();
+      expect(page.identityLocked()).toBe(true);
+
+      page.setSource('existing');
+      page.chooseExisting('existing-1');
+
+      expect(page.source()).toBe('new');
+      expect(page.existingId()).toBe('');
+      expect(page.sourceOptions().find(option => option.value === 'existing')?.disabled).toBe(true);
+    });
+
+    it('after a failed hide, a source change neither relinks nor duplicates the node', async () => {
+      fillTheoretical();
+      reachReview();
+      store.failHide = true;
+      page.submit();
+      await settle();
+      expect(page.identityLocked()).toBe(true);
+
+      page.setSource('existing');
+      page.chooseExisting('existing-1');
+      store.failHide = false;
+      page.submit();
+      await settle();
+
+      expect(createChallenge).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious).toHaveBeenCalledTimes(1);
+      expect(store.addActivityAfterPrevious.mock.calls[0][1].challengeId).toBe(CREATED.id);
+      expect(handedBackChallengeId()).toBe(CREATED.id);
+    });
+
+    it('a pick left behind after going back to «Nuevo» never links the node', async () => {
+      page.setSource('existing');
+      page.chooseExisting('existing-1');
+      expect(page.existing()?.challengeId).toBe('existing-1');
+      page.setSource('new');
+      expect(page.existing()).toBeUndefined();
+      fillTheoretical();
+      reachReview();
+
+      page.submit();
+      await settle();
+
+      expect(store.addActivityAfterPrevious.mock.calls[0][1].challengeId).toBe(CREATED.id);
+      expect(handedBackChallengeId()).toBe(CREATED.id);
+    });
+  });
+
+  describe('the opening after the practical editor (review of #1985)', () => {
+    /** A «Contenido» draft written when the page opened at `openedAt`, opening at `from`. */
+    function draftOpenedAt(openedAt: string, from: string): string {
+      return JSON.stringify({
+        title: 'Parcial',
+        description: '',
+        descriptionMode: 'rich',
+        type: 'PRACTICAL',
+        difficulty: 'MEDIUM',
+        retries: '0',
+        approvalThreshold: '60',
+        settings: page.form.settings(),
+        practicalType: page.form.practicalType(),
+        aiEvaluator: false,
+        technologies: ['java'],
+        executionFunction: null,
+        iconKey: page.iconKey(),
+        hasWindow: true,
+        availableFrom: from,
+        availableUntil: dateTimeFieldValue(new Date(), 7),
+        isMandatory: true,
+        publishVisible: true,
+        livesMode: 'STANDARD',
+        livesAmount: 1,
+        prerequisiteIds: [],
+        prerequisiteMode: 'AND',
+        lastItemEffects: [],
+        reached: 3,
+        progress: {
+          challenge: { ...CREATED, type: 'PRACTICAL' },
+          practicalReady: true,
+          nodeId: null,
+          nodeHidden: false,
+          contentSaved: false,
+        },
+        openedAt,
+      });
+    }
+
+    const minutesAgo = (minutes: number): string =>
+      dateTimeFieldValue(new Date(Date.now() - minutes * 60 * 1000));
+
+    it('keeps an opening accepted before leaving valid on return', () => {
+      // Opened 30 minutes ago and set to open then; the teacher comes back from the editor now.
+      const opened = minutesAgo(30);
+      sessionStorage.setItem(DRAFT_KEY, draftOpenedAt(opened, opened));
+      fixture.componentRef.setInput('resume', 'content');
+
+      page.ngOnInit();
+
+      expect(page.openedAt()).toBe(opened);
+      expect(page.availableFrom()).toBe(opened);
+      expect(page.fromError()).toBe('');
+      expect(page.courseStepValid()).toBe(true);
+    });
+
+    it('still refuses an opening earlier than when the page first opened', () => {
+      sessionStorage.setItem(DRAFT_KEY, draftOpenedAt(minutesAgo(30), minutesAgo(90)));
+      fixture.componentRef.setInput('resume', 'content');
+
+      page.ngOnInit();
+
+      expect(page.fromError()).not.toBe('');
+      expect(page.courseStepValid()).toBe(false);
+    });
   });
 });
