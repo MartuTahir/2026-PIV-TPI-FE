@@ -21268,6 +21268,165 @@
     }
   },
   "attemptLaunch": {
+    "wizard": {
+      "label": "Challenge stages",
+      "levels": "Levels",
+      "level": "LEVEL {{ n }}",
+      "levelState": {
+        "done": "Cleared",
+        "current": "In play",
+        "pending": "Pending"
+      },
+      "levelHint": {
+        "1": "Requirements and recording",
+        "2": "Download the app (first time only)",
+        "3": "Generate the code and connect the app"
+      },
+      "stages": {
+        "1": "Computer",
+        "2": "Download",
+        "3": "Connect"
+      },
+      "titles": {
+        "0": "The challenge",
+        "1": "Your computer",
+        "2": "Download the app",
+        "3": "Connect the app"
+      },
+      "back": "Back",
+      "next": "Next",
+      "start": "Start",
+      "skip": "I already have the app",
+      "readme": "README",
+      "help": "Help",
+      "drawerClose": "Close",
+      "helpComputer": "Your computer's requirements and the quick check are in",
+      "helpComputerLink": "stage 1 · Your computer",
+      "summary": "Summary",
+      "app": "App",
+      "repo": "Repository",
+      "closes": "closes {{ date }}",
+      "deadlineHint": "Time left until the deadline",
+      "details": "Challenge details",
+      "repoState": {
+        "done": "Ready! The adventure can begin.",
+        "slow": "It is taking longer than usual, but we are still on it. Do not close this page.",
+        "bar": "Repository creation",
+        "ready": "Ready",
+        "creating": "Creating…"
+      },
+      "phrases": {
+        "0": "Forging the repository that will join you on this adventure…",
+        "1": "Sharpening the tests for your first battle…",
+        "2": "Summoning your starter code from the ancient template…",
+        "3": "Lighting the torches of the repository…",
+        "4": "Packing your backpack: folders, tests and README…",
+        "5": "The bugs can sense you coming. Preparing your arsenal…",
+        "6": "Drawing the map of the challenge…",
+        "7": "Polishing the armor of your main branch…"
+      },
+      "computer": {
+        "osLabel": "Operating system",
+        "need": "What you need",
+        "verify": "Check it in 10 seconds",
+        "verifyIntro": "Paste this in your terminal. If it answers with a version, your computer is ready.",
+        "errorLead": "Did it fail?",
+        "errorLink": "See the most common errors",
+        "recordTitle": "What the app records while you solve",
+        "recordBody": "Only the activity inside the assessment environment (files, terminal, Git and conversations with the AI tutor), not the rest of your computer. The app shows you the full text and asks you to accept it before you start.",
+        "os": {
+          "windows": "Windows",
+          "macos": "macOS",
+          "linux": "Linux"
+        }
+      },
+      "download": {
+        "lead": "One command, only once. It needs no code. It runs in your terminal: this page cannot see its progress.",
+        "open": "Open your terminal",
+        "paste": "Paste the command and run it",
+        "wait": "Wait for the cursor to come back",
+        "sample": "What you will see",
+        "unavailable": "The install command is not published yet. Tell your teacher."
+      },
+      "os": {
+        "windows": {
+          "open": "Look for PowerShell in the Windows start menu.",
+          "paste": "With Docker open.",
+          "wait": "That is when the download finished: move on to the next stage.",
+          "term": "Pulling from tpi/assessment\na1b2c3d4: Downloading [=====>      ]\ne5f6a7b8: Pull complete\nStatus: Downloaded newer image",
+          "dlAlert": "The first time can take several minutes; later, none. Doing it now keeps the code of the next stage from expiring (it lasts 5 minutes) while it downloads."
+        },
+        "linux": {
+          "open": "Open the Terminal of your distribution.",
+          "paste": "With Docker open.",
+          "wait": "That is when the download finished: move on to the next stage.",
+          "term": "Pulling from tpi/assessment\na1b2c3d4: Downloading [=====>      ]\ne5f6a7b8: Pull complete\nStatus: Downloaded newer image",
+          "dlAlert": "The first time can take several minutes; later, none. Doing it now keeps the code of the next stage from expiring (it lasts 5 minutes) while it downloads.",
+          "note": "It needs an X11 server (DISPLAY) and Docker running. If the window does not show up, see the help.",
+          "reqs": {
+            "0": "Linux",
+            "1": "Docker running",
+            "2": "X11 server (DISPLAY variable)",
+            "3": "8 GB of memory and 15 GB free"
+          }
+        },
+        "macos": {
+          "open": "Open the Terminal app (Cmd + Space and type Terminal).",
+          "paste": "It installs the app in ~/Applications. Do not download it with the browser: macOS blocks it.",
+          "wait": "That is when the install finished: move on to the next stage.",
+          "term": "Downloading TPI Assessment (~570 MB)…\nVerifying integrity (SHA-256) ✓\nInstalled in ~/Applications/TPI Assessment.app",
+          "dlAlert": "The download is about 570 MB and happens only once. Doing it now saves waiting when you open the challenge.",
+          "reqs": {
+            "0": "macOS 13 (Ventura) or newer",
+            "1": "Mac with an Apple chip (M1 or later) or Intel",
+            "2": "4 GB of RAM and 3 GB of free disk",
+            "3": "Hardware virtualization available (your Mac has it)"
+          }
+        }
+      },
+      "link": {
+        "generate": "Generate pairing code",
+        "waitRepo": "Wait until the repository is ready (bar above) to generate the code.",
+        "preGen": "It links the app to this attempt. It lasts 5 minutes and works once.",
+        "generated": {
+          "command": "Code generated. Paste the command in your terminal.",
+          "app": "Code generated. Tap Start in the app."
+        },
+        "expired": "The code expired. Generate another one.",
+        "codeLabel": "Pairing code",
+        "validity": "Expires in",
+        "openApp": "Start in the app",
+        "openAppHint": "Opens TPI Assessment with the code already loaded. Nothing to paste.",
+        "empty": "The code and the command show up here when you generate the code.",
+        "steps": {
+          "0": "The app opens and links itself",
+          "1": "Continue in the app (consent and preparation)"
+        },
+        "linkedBadge": "App linked",
+        "closedApp": "I closed the app: new code",
+        "linkedBody": "App linked. Your environment still has to be prepared. Continue in the app window.",
+        "next": {
+          "0": {
+            "title": "Accept the consent",
+            "body": "The app asks for it when it opens."
+          },
+          "1": {
+            "title": "Wait for the preparation",
+            "body": "This is the long part: play in the app and we will tell you when the editor is ready."
+          },
+          "2": {
+            "title": "Solve and submit in the app",
+            "body": "You submit from the app, not from this page."
+          }
+        },
+        "reopen": "Closed the app? Generate a new code and open it again: your work is kept.",
+        "waiting": "Waiting for the app to connect…",
+        "waitingBody": {
+          "command": "When you run the command, the app opens and links itself.",
+          "app": "When you tap Start in the app, the app opens and links itself."
+        }
+      }
+    },
     "firstLanguageDownload": "The first run downloads the environment for the challenge language and may take a few minutes.",
     "title": "Solve the practical challenge",
     "backToRoadmap": "Back to roadmap",

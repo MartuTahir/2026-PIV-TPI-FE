@@ -51,16 +51,15 @@ import {
 } from '../../data-access/run-command';
 import { ViewportService } from '../../data-access/viewport.service';
 import { knownWorkspaceStatus, sessionPollIntervalMs } from '../../data-access/workspace-status';
-import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
-import { LaunchFlowComponent, LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
-import { LaunchHelpComponent } from '../../ui/launch-help/launch-help.component';
+import { LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
 import {
   LaunchBriefChip,
   LaunchHeroComponent,
   LaunchTrailStep,
   challengeBriefChips,
 } from '../../ui/launch-hero/launch-hero.component';
+import { LaunchWizardComponent } from '../../ui/launch-wizard/launch-wizard.component';
 import { WorkspaceChipComponent } from '../../ui/workspace-chip/workspace-chip.component';
 import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
 
@@ -98,15 +97,13 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
 @Component({
   selector: 'app-attempt-launch-page',
   imports: [
-    AttemptLaunchBriefComponent,
-    GradeReviewNoticeComponent,
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
     GenericStatusLabel,
-    LaunchFlowComponent,
-    LaunchHelpComponent,
+    GradeReviewNoticeComponent,
     LaunchHeroComponent,
+    LaunchWizardComponent,
     NgTemplateOutlet,
     TPipe,
     WorkspaceChipComponent,
@@ -130,15 +127,6 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
         </generic-callout>
       } @else {
-        <app-attempt-launch-brief
-          [deadlineText]="deadlineText()"
-          [statement]="statement()"
-          [markdown]="statementIsMarkdown()"
-          [loading]="detailLoading()"
-          [failed]="detailFailed()"
-          [mandatoryKind]="mandatoryKind()"
-        />
-
         @if (firstLanguageDownload()) {
           <p class="launch-note" role="status">{{ 'attemptLaunch.firstLanguageDownload' | t }}</p>
         }
@@ -185,7 +173,16 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           </generic-callout>
           <ng-container [ngTemplateOutlet]="sessionStatus" />
         } @else {
-          <app-launch-flow
+          <app-launch-wizard
+            [statement]="statement()"
+            [markdown]="statementIsMarkdown()"
+            [statementLoading]="detailLoading()"
+            [statementFailed]="detailFailed()"
+            [mandatoryKind]="mandatoryKind()"
+            [deadlineLeft]="deadlineLeft()"
+            [deadlineClose]="deadlineClose()"
+            [chips]="chips()"
+            [repoStatus]="workspaceStatus()"
             [state]="launchState()"
             [shell]="shell()"
             [shells]="shells()"
@@ -193,6 +190,10 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             [runCommand]="runCommand()"
             [code]="visibleCode()"
             [canRequest]="canRequest()"
+            [troubles]="troubles()"
+            [diagnostics]="diagnostics"
+            [showPairing]="pairingApplies()"
+            [pairingCode]="pairingCode()"
             (requestCode)="requestCode()"
             (shellChange)="shell.set($event)"
             (codeExpired)="timerExpired.set(true)"
@@ -200,15 +201,8 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             <div launchStatus>
               <ng-container [ngTemplateOutlet]="sessionStatus" />
             </div>
-          </app-launch-flow>
+          </app-launch-wizard>
         }
-
-        <app-launch-help
-          [troubles]="troubles()"
-          [diagnostics]="diagnostics"
-          [showPairing]="pairingApplies()"
-          [pairingCode]="pairingCode()"
-        />
       }
 
       <ng-template #sessionStatus>
@@ -516,6 +510,19 @@ export class AttemptLaunchPageComponent {
       left: formatTimeLeft(this.i18n, left),
     });
   });
+  /** Time left until the deadline ("17 días 4 h"), for the summary of the wizard. */
+  readonly deadlineLeft = computed(() => {
+    this.i18n.lang();
+    const left = this.statusView().closed
+      ? null
+      : timeLeftUntil(this.status()?.deadline, this.nowMs());
+    return left === null ? null : formatTimeLeft(this.i18n, left);
+  });
+  /** When the deadline falls ("30/10, 08:39"), for the summary of the wizard. */
+  readonly deadlineClose = computed(() => {
+    const deadline = this.status()?.deadline;
+    return deadline ? formatDate(deadline, 'dd/MM, HH:mm', this.i18n.locale()) : null;
+  });
   /** Time of the last signal of the app (HH:mm:ss), or null when it never sent one. */
   readonly lastSignalText = computed(() => {
     this.i18n.lang();
@@ -622,27 +629,15 @@ export class AttemptLaunchPageComponent {
       this.attemptId();
       onCleanup(() => this.clearWait());
     });
-    // Coming from the preparing screen the student has already asked to start: the code is
-    // requested once, without another click. A reload or a direct visit never does it. A late
-    // attempt is armed only once the router confirms its navigation, which may happen after this
-    // page is created: watching the armed attempt keeps that lifecycle without spending a request
-    // for a navigation that is still pending or that ends up failing.
+    // The code is never requested on arrival: it lives five minutes and the student first reads
+    // the challenge, checks the computer and downloads the app. The link stage asks for it.
+    // The handoff still arms a request when the student comes from the preparing screen: it is
+    // discarded here so it never fires later.
     effect(() => {
       const attemptId = this.attemptId();
-      const armedAttemptId = this.handoff.codeRequestAttemptId();
-      if (
-        !this.validAttempt() ||
-        attemptId === undefined ||
-        !this.isDesktop() ||
-        armedAttemptId !== attemptId
-      ) {
-        return;
+      if (attemptId !== undefined && this.handoff.codeRequestAttemptId() === attemptId) {
+        untracked(() => this.handoff.consumeCodeRequest(attemptId));
       }
-      untracked(() => {
-        if (this.handoff.consumeCodeRequest(attemptId)) {
-          this.requestCode();
-        }
-      });
     });
     // The failure replaces the launch flow under the student's hands. The callout announces it
     // (it is a live region) and focus moves to its main action, but only on that transition: a
