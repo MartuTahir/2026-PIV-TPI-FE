@@ -180,16 +180,18 @@
                 }
                 @if (showsTeacherReview()) {
                   @if (row.attempt; as attempt) {
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      [ariaLabel]="
-                        'submissionTracking.viewDeliveryFor' | t: { label: studentLabel(row) }
-                      "
-                      (click)="openTeacherReview(attempt.attemptId, row)"
-                    >
-                      {{ 'submissionTracking.viewDelivery' | t }}
-                    </generic-button>
+                    @if (isDelivered(attempt)) {
+                      <generic-button
+                        variant="ghost"
+                        size="sm"
+                        [ariaLabel]="
+                          'submissionTracking.viewDeliveryFor' | t: { label: studentLabel(row) }
+                        "
+                        (click)="openTeacherReview(attempt.attemptId, row)"
+                      >
+                        {{ 'submissionTracking.viewDelivery' | t }}
+                      </generic-button>
+                    }
                   }
                 }
                 @if (annullable(row)) {

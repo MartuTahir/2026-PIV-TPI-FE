@@ -25,7 +25,7 @@ import { MiniProfileService, sameIds } from '../../../../../core/services/mini-p
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
 import { ChallengesService } from '../../../data-access/challenges.service';
-import { TrackingRow } from '../../../data-access/submission-tracking.models';
+import { TrackingRow, isDelivered } from '../../../data-access/submission-tracking.models';
 import { SubmissionTrackingPageComponent } from '../../../pages/submission-tracking-page/submission-tracking-page.component';
 import { AppealsCountService } from '../../data-access/appeals-count.service';
 import { injectTheoreticalContentResources } from '../../data-access/theoretical-content';
@@ -157,6 +157,9 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
       ? this.rectificationRouter.createUrlTree(['/courses', cohortId, 'grades'])
       : this.backTree();
   });
+
+  /** Only a delivered attempt has a view to open: the others answer 404. */
+  protected readonly isDelivered = isDelivered;
 
   /**
    * The theoretical delivery of an attempt (10.2): offered to whoever the screen it opens lets in

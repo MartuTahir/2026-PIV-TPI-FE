@@ -788,7 +788,8 @@ export class TeacherAttemptDetailPageComponent implements LeaveConfirmable {
     const id = this.studentId();
     // A failed read only hides the switcher: `value()` throws while the resource is in error.
     const items = this.courseAttempts.hasValue() ? this.courseAttempts.value() : undefined;
-    if (!id || !items) return [];
+    // shortcut: a paginated envelope would read as no list, so the switcher hides; the tracking assumes the same plain list.
+    if (!id || !Array.isArray(items)) return [];
     return attemptsOfStudent(items, id).map((item, index) => ({
       attemptId: item.attemptId,
       number: item.attemptNumber ?? index + 1,

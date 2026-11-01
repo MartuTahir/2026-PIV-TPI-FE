@@ -224,7 +224,12 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   });
 
   it('ofrece Ver entrega aunque la cohorte no informe el rol, y lleva al detalle con el alumno', () => {
-    response.set({ ...data, cohort: { ...data.cohort, professorRole: undefined }, roster: [] });
+    response.set({
+      ...data,
+      cohort: { ...data.cohort, professorRole: undefined },
+      roster: [],
+      attempts: [{ ...data.attempts[0], status: 'SUBMITTED', submittedAt: '2026-10-03T11:00:00' }],
+    });
     const fixture = render();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const host = fixture.nativeElement as HTMLElement;
@@ -243,6 +248,11 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       },
       state: { studentName: 'Ana Perez' },
     });
+  });
+
+  it('no ofrece Ver entrega de un intento que el alumno todavía no entregó', () => {
+    const host = render().nativeElement as HTMLElement;
+    expect(host.textContent).not.toContain('Ver entrega');
   });
 
   it('no ofrece Ver entrega a quien no es profesor', () => {
