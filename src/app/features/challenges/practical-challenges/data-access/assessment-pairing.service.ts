@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 
 import { AssessmentSessionStatus, PairingCode } from './assessment-pairing.models';
 import { PRACTICAL_CHALLENGE_API_PATH } from './practical-challenges.service';
@@ -51,13 +51,15 @@ export class AssessmentPairingService {
   private readonly httpService = inject(HttpGenericService);
 
   /**
-   * Requests a new pairing code for the attempt. A new code invalidates the previous one.
+   * Requests a new pairing code for the attempt. A new code invalidates the previous one. Its
+   * failure is not toasted: the launch page explains it in its own callout (with the wait of a
+   * rate limit).
    * @param attemptId attempt identifier
    * @returns the code, its expiry and the launch link
    */
   requestCode(attemptId: string): Observable<PairingCode> {
     const path = pairingCodesEndpoint(attemptId);
-    return this.httpService.post<PairingCode>(path, {}).pipe(
+    return this.httpService.post<PairingCode>(path, {}, { context: skipErrorToast() }).pipe(
       catchError(error => throwError(() => this.toError(error, `POST ${path}`))),
       map(code => {
         if (!code?.code || !code.expiresAt || !code.launchUri) {
@@ -71,7 +73,9 @@ export class AssessmentPairingService {
   /**
    * Desktop session status of an attempt, as a resource. It reads again whenever the attempt
    * changes, and `reload()` reads it again on demand, cancelling a read still in flight. It must
-   * be created in an injection context, like any `httpResource`.
+   * be created in an injection context, like any `httpResource`. It is a poll the student did
+   * not ask for, so its failure is not toasted: the page keeps the last known status and says it
+   * could not refresh it.
    * @param attemptId attempt to read, or undefined to read nothing
    * @returns the status resource; a failed read leaves it in the error state
    */
@@ -80,7 +84,9 @@ export class AssessmentPairingService {
   ): HttpResourceRef<AssessmentSessionStatus | undefined> {
     return this.httpService.resource<AssessmentSessionStatus>(() => {
       const id = attemptId();
-      return id === undefined ? undefined : sessionStatusEndpoint(id);
+      return id === undefined
+        ? undefined
+        : { url: sessionStatusEndpoint(id), context: skipErrorToast() };
     });
   }
 

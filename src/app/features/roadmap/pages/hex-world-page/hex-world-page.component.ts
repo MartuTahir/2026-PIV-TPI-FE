@@ -104,6 +104,7 @@ import { completeWorldInitialization } from '../../engine/world-initialization';
 import { AudioService } from '../../engine/audio.service';
 import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
+import { nextAttemptRisksLife } from '../../data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
@@ -445,6 +446,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       attemptState: this.countedAttempts().get(npc.moduleId)?.state,
       attemptVerdict: this.countedAttempts().get(npc.moduleId)?.verdict,
       attemptsLeft: this.countedAttempts().get(npc.moduleId)?.attemptsLeft,
+      livesPolicy: this.activityOf(npc.moduleId)?.livesPolicy,
       countedAttemptId: this.countedAttempts().get(npc.moduleId)?.countedAttemptId,
       annexes: this.annexesOf(npc.moduleId),
       unit: {
@@ -2211,6 +2213,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   attemptsLeft(tower: ModulePlaced): number | null {
     return this.countedAttempts().get(tower.moduleId)?.attemptsLeft ?? null;
+  }
+
+  /** Whether the next attempt at this tower puts a life at stake. */
+  nextAttemptRisksLife(tower: ModulePlaced): boolean {
+    return nextAttemptRisksLife(
+      this.attemptsLeft(tower),
+      this.activityOf(tower.moduleId)?.livesPolicy,
+    );
   }
 
   countedScore(tower: ModulePlaced): number | null {

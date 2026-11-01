@@ -1,4 +1,12 @@
-import type { EditableActivity, NodeType, Section } from '../../data-access/roadmap/roadmap.models';
+import { newNodeFromEditor } from '../entity-editor-dialog/editor-mappers';
+import type { EditorResult } from '../entity-editor-dialog/entity-editor-dialog.component';
+import type { NodeWizardResult } from './node-creation-wizard.component';
+import type {
+  EditableActivity,
+  NodeType,
+  RuleGroup,
+  Section,
+} from '../../data-access/roadmap/roadmap.models';
 import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 
 /**
@@ -29,4 +37,14 @@ export function isCreatableNodeType(value: string | undefined): value is NodeTyp
  */
 export function insertionNodesOf(section: Section | undefined): EditableActivity[] {
   return (section?.activities ?? []).filter(isEditableActivity);
+}
+
+/** Maps the shared editor snapshot to the graph creation contract without side effects. */
+export function nodeResultFromEditor(
+  result: EditorResult,
+  sectionId: string,
+  position: string,
+  defaultRule: RuleGroup,
+): NodeWizardResult {
+  return { sectionId, position, node: newNodeFromEditor(result), rule: result.rule ?? defaultRule };
 }

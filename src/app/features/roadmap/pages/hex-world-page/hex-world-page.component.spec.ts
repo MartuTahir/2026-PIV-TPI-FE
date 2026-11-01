@@ -3291,7 +3291,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(open).not.toHaveBeenCalled();
     });
 
-    it('disables retry when a theoretical counted failure has no attempts left', async () => {
+    it('keeps retry enabled and warns about the life risk when no retries are left', async () => {
       const fixture = await mountWorldForFeedback();
       const comp = fixture.componentInstance;
       const tower = comp.currentLayout()!.modules.find(m => m.moduleId === 'u1-a3')!;
@@ -3309,7 +3309,9 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
           attemptsLeft: 0,
         }),
       );
-      const open = vi.spyOn(TestBed.inject(ChallengeAttemptService), 'open');
+      const open = vi
+        .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
+        .mockImplementation(() => undefined);
 
       comp.nearTower.set(tower);
       fixture.detectChanges();
@@ -3317,13 +3319,13 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       fixture.detectChanges();
 
       expect(html(fixture).textContent).toContain('Desaprobado · nota 48');
-      expect(html(fixture).textContent).toContain('Sin intentos disponibles');
-      const disabled = [...html(fixture).querySelectorAll('generic-button')].find(button =>
-        button.textContent?.includes('Desafío ⚔️'),
+      expect(html(fixture).textContent).toContain('Tu próximo intento arriesga una vida');
+      const retry = [...html(fixture).querySelectorAll('generic-button')].find(button =>
+        button.textContent?.includes('Repetir'),
       );
-      expect(disabled?.querySelector('button')?.disabled).toBe(true);
-      disabled?.querySelector('button')?.click();
-      expect(open).not.toHaveBeenCalled();
+      expect(retry?.querySelector('button')?.disabled).toBe(false);
+      retry?.querySelector('button')?.click();
+      expect(open).toHaveBeenCalled();
     });
 
     it('retries a theoretical counted failure while attempts remain', async () => {

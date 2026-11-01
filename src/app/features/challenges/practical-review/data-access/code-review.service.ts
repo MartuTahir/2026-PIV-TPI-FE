@@ -1,12 +1,13 @@
-import { HttpContext, HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
+import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, errorBody } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
 import { PRACTICAL_CHALLENGE_API_PATH } from '../../practical-challenges/data-access/practical-challenges.service';
 
@@ -46,7 +47,7 @@ function feedbackEditBody(edit: GradingFeedbackEdit): Readonly<Record<string, un
 }
 
 /** The failure kind of an HTTP status; anything unexpected is a generic failure. */
-function kindOf(status: number | undefined): ReviewFailureKind {
+function kindOf(status: number | null): ReviewFailureKind {
   switch (status) {
     case 400:
     case 422:
@@ -69,12 +70,14 @@ function isManualGradingProblem(type: unknown): boolean {
   return typeof type === 'string' && type.endsWith('/grade-adjustment-manual-grading');
 }
 
-/** Maps a failed review request to the error the screen explains (fields from `errors[].field`). */
+/**
+ * Maps a failed review request to the error the screen explains (fields from `errors[].field`).
+ * The failure is the `ApiError` the interceptor makes of a problem+json answer, or the raw
+ * `HttpErrorResponse` of any other one.
+ */
 export function toReviewError(action: ReviewAction, error: unknown): ReviewError {
-  const failure = error instanceof HttpErrorResponse ? error : null;
-  const body = failure?.error as
-    { type?: unknown; errors?: { field?: unknown }[] } | null | undefined;
-  const baseKind = kindOf(failure?.status);
+  const body = errorBody(error) as { type?: unknown; errors?: { field?: unknown }[] } | null;
+  const baseKind = kindOf(httpStatusOf(error));
   const kind =
     action === 'adjust' && baseKind === 'conflict' && isManualGradingProblem(body?.type)
       ? 'manualGrading'
@@ -97,11 +100,14 @@ export function toReviewError(action: ReviewAction, error: unknown): ReviewError
 export class CodeReviewService {
   private readonly http = inject(HttpGenericService);
 
-  /** Published rounds and the caller's draft of the attempt. `undefined` while there is no id. */
+  /**
+   * Published rounds and the caller's draft of the attempt. `undefined` while there is no id. Not
+   * toasted: the review shows "could not load the breakdown" itself.
+   */
   review(attemptId: () => string | undefined): HttpResourceRef<CodeReviewList | undefined> {
     return this.http.resource<CodeReviewList>(() => {
       const id = attemptId();
-      return id ? this.base(id) : undefined;
+      return id ? { url: this.base(id), context: inlineErrors() } : undefined;
     });
   }
 

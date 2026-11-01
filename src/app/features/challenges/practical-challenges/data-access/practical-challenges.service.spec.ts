@@ -1,11 +1,11 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 
 import { Observable, firstValueFrom, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
-import { HttpGenericService, RequestOptions } from '../../../../core/http';
+import { HttpGenericService, RequestOptions, SKIP_ERROR_TOAST } from '../../../../core/http';
 import { ApiError, ProblemDetails } from '../../../../core/models/problem-details.model';
 
 import {
@@ -39,7 +39,11 @@ describe('PracticalChallengesService', () => {
     options?: RequestOptions;
   }
 
+  type ResourceRequest = string | { url: string; context?: HttpContext } | undefined;
+  /** The URL each resource asks for, whether it passes a plain URL or a request object. */
   const resourceCallbacks: (() => string | undefined)[] = [];
+  /** The raw request of each resource, to check its context. */
+  const resourceRequests: (() => ResourceRequest)[] = [];
   const resourceStubs: HttpResourceStub[] = [];
   let getResult$: Observable<unknown>;
   let postResult$: Observable<unknown>;
@@ -47,8 +51,12 @@ describe('PracticalChallengesService', () => {
   let lastPost: CapturedRequest | undefined;
 
   const httpStub = {
-    resource: (urlOrRequestFn: () => string | undefined): HttpResourceStub => {
-      resourceCallbacks.push(urlOrRequestFn);
+    resource: (urlOrRequestFn: () => ResourceRequest): HttpResourceStub => {
+      resourceRequests.push(urlOrRequestFn);
+      resourceCallbacks.push(() => {
+        const request = urlOrRequestFn();
+        return typeof request === 'string' ? request : request?.url;
+      });
       const stub: HttpResourceStub = {
         hasValue: (): boolean => false,
         value: (): undefined => undefined,
@@ -72,6 +80,7 @@ describe('PracticalChallengesService', () => {
 
   beforeEach(() => {
     resourceCallbacks.length = 0;
+    resourceRequests.length = 0;
     resourceStubs.length = 0;
     getResult$ = of(undefined);
     postResult$ = of(undefined);
@@ -191,6 +200,20 @@ describe('PracticalChallengesService', () => {
       expect(attempt()).toBe('/practical-challenge/attempts/intento-2');
       attemptId.set(undefined);
       expect(attempt()).toBeUndefined();
+    });
+
+    it('does not toast a failed context read: every caller shows its own notice', () => {
+      const service = TestBed.inject(PracticalChallengesService);
+      const before = resourceRequests.length;
+      TestBed.runInInjectionContext(() => {
+        service.attemptContextResource(() => 'intento-7');
+        service.challengeContextResource(() => 'desafio-7');
+      });
+
+      for (const read of resourceRequests.slice(before)) {
+        const request = read();
+        expect(typeof request === 'object' && request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+      }
     });
 
     it('returns a resource of its own each time, apart from the selected attempt', () => {

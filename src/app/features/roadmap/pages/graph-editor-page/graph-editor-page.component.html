@@ -1,60 +1,414 @@
 <section class="editor" aria-labelledby="graph-editor-title">
-  <h2 id="graph-editor-title" class="visually-hidden">{{ 'graphEditor.title' | t }}</h2>
-
   @if (store.roadmapStatus() === 'loading') {
     <generic-page-loading [title]="'graphEditor.loading' | t" [level]="3" />
-  } @else if (store.roadmapStatus() === 'error' || store.roadmapStatus() === 'missing') {
+  } @else if (store.roadmapStatus() === 'missing') {
+    <generic-empty-state
+      role="status"
+      [title]="'graphEditor.missing.title' | t"
+      [description]="'graphEditor.missing.body' | t"
+    >
+      <div action class="missing-actions">
+        <button
+          type="button"
+          genericButton
+          variant="primary"
+          [disabled]="creatingRoadmap()"
+          (click)="createCourseRoadmap()"
+        >
+          {{
+            (creatingRoadmap() ? 'graphEditor.missing.creating' : 'graphEditor.missing.create') | t
+          }}
+        </button>
+        <a genericButton variant="ghost" [routerLink]="['../roadmaps']">
+          {{ 'graphEditor.missing.viewMaps' | t }}
+        </a>
+      </div>
+      @if (createRoadmapFailed()) {
+        <generic-callout tone="danger">{{ 'graphEditor.missing.failed' | t }}</generic-callout>
+      }
+    </generic-empty-state>
+  } @else if (store.roadmapStatus() === 'error') {
     <app-error-state
       [title]="'graphEditor.loadErrorTitle' | t"
       [description]="'graphEditor.loadErrorBody' | t"
       [retryLabel]="'graphEditor.retry' | t"
       (retry)="store.reload()"
     />
-  } @else if (nodes().length === 0) {
-    <generic-callout tone="info" [title]="'graphEditor.emptyTitle' | t">
-      {{ 'graphEditor.emptyBody' | t }}
-    </generic-callout>
   } @else {
-    <div class="toolbar" role="toolbar" [attr.aria-label]="'graphEditor.toolbar' | t">
-      <generic-segmented
-        size="sm"
-        [label]="'graphEditor.mode.label' | t"
-        [options]="modeOptions()"
-        [value]="mode()"
-        (valueChange)="setMode($event)"
-      />
-      <ul class="legend" [attr.aria-label]="'graphEditor.legend.label' | t">
-        <li class="legend-item" data-style="solid">{{ 'graphEditor.legend.requires' | t }}</li>
-        <li class="legend-item" data-style="dashed">{{ 'graphEditor.legend.recommends' | t }}</li>
-        <li class="legend-item" data-style="dotted">{{ 'graphEditor.legend.related' | t }}</li>
-      </ul>
-      <div class="toolbar-view">
+    <header class="topbar">
+      <a genericButton variant="quiet" size="sm" class="topbar-back" [routerLink]="courseLink()">
+        <span aria-hidden="true">←</span>
+        {{ 'courseEditor.backToCourse' | t }}
+      </a>
+      <div class="title-block">
+        <h2 id="graph-editor-title" class="title">{{ 'graphEditor.title' | t }}</h2>
+        <p class="subtitle">
+          @if (courseName()) {
+            {{ courseName() }} ·
+          }
+          <span class="save" [class.is-busy]="saving()" role="status">
+            {{ (saving() ? 'graphEditor.topbar.saving' : 'graphEditor.topbar.saved') | t }}
+          </span>
+        </p>
+      </div>
+      @if (commissionOptions().length > 1) {
         <generic-select
-          class="toolbar-filter"
+          class="topbar-select"
           variant="native"
           [inline]="true"
-          [label]="'graphEditor.filter.label' | t"
-          [options]="filterOptions()"
-          [value]="relationFilter()"
-          (valueChange)="setFilter($event)"
+          [label]="'graphEditor.context.commission' | t"
+          [disabled]="commissionOptions().length === 0"
+          [options]="commissionOptions()"
+          [value]="selectedGroupId()"
+          (valueChange)="onCommissionChange($event)"
         />
-        <generic-checkbox
-          [label]="'graphEditor.showHidden' | t"
-          [checked]="showHidden()"
-          (checkedChange)="showHidden.set($event)"
+      }
+      <generic-select
+        class="topbar-select"
+        variant="native"
+        [inline]="true"
+        [label]="'graphEditor.context.roadmap' | t"
+        [disabled]="roadmapOptions().length === 0"
+        [options]="roadmapOptions()"
+        [value]="activeRoadmapId()"
+        (valueChange)="onRoadmapChange($event)"
+      />
+      <generic-search-field
+        class="topbar-search"
+        [label]="'graphEditor.search.label' | t"
+        [placeholder]="'graphEditor.topbar.searchPlaceholder' | t"
+        [value]="searchQuery()"
+        (valueChange)="setSearchQuery($event)"
+        (keydown)="searchNext($event)"
+      />
+      <button type="button" genericButton variant="primary" size="sm" (click)="onAddNode()">
+        <span aria-hidden="true">+</span>
+        {{ 'graphEditor.topbar.new' | t }}
+      </button>
+      <generic-dropdown
+        iconOnly
+        align="right"
+        [label]="'graphEditor.topbar.more' | t"
+        [items]="viewMenuItems()"
+        (itemSelect)="onViewMenu($event.id)"
+      />
+    </header>
+    @if (batchActive()) {
+      <section class="batch-panel" aria-labelledby="batch-heading">
+        <h2 id="batch-heading" tabindex="-1">{{ 'graphEditor.batch.heading' | t }}</h2>
+        <p role="status">
+          {{
+            (batchPhase() === 'target'
+              ? 'graphEditor.batch.pickTargetInstructions'
+              : 'graphEditor.batch.instructions'
+            ) | t
+          }}
+        </p>
+        <p>{{ 'graphEditor.batch.selectedCount' | t: { count: batchSources().length } }}</p>
+        @if (batchSources().length) {
+          <p>{{ batchSourceNames() }}</p>
+        }
+        <generic-select
+          [label]="'graphEditor.batch.target' | t"
+          [options]="batchTargetOptions()"
+          [value]="batchTarget() ? batchTarget()!.kind + ':' + batchTarget()!.id : ''"
+          [disabled]="!!savingOwner() || batchReadOnlyRetry()"
+          (valueChange)="setBatchTarget($event)"
         />
+        <generic-select
+          [label]="'graphEditor.batch.operator' | t"
+          [options]="batchOperatorOptions()"
+          [value]="batchOperator()"
+          [disabled]="!!savingOwner() || batchReadOnlyRetry()"
+          (valueChange)="setBatchOperator($event)"
+        />
+        <generic-disclosure [title]="'graphEditor.batch.sourceList' | t">
+          <div class="batch-list">
+            @for (item of batchOptions(); track item.kind + ':' + item.id) {
+              <generic-checkbox
+                [label]="item.name"
+                [checked]="batchSelectedKeys().includes(item.kind + ':' + item.id)"
+                [disabled]="!!savingOwner() || batchReadOnlyRetry()"
+                (checkedChange)="toggleBatchSource({ id: item.id, kind: item.kind }, $event)"
+              />
+            }
+          </div>
+        </generic-disclosure>
+        @if (batchTarget(); as target) {
+          <p>
+            {{
+              'graphEditor.batch.preview'
+                | t
+                  : {
+                      target: nameOfBatch(target),
+                      count: batchSources().length,
+                      operator: batchOperatorLabel(),
+                    }
+            }}
+          </p>
+        }
+        @if (batchError()) {
+          <generic-callout tone="danger">{{ batchError() }}</generic-callout>
+        }
+        <div class="batch-actions">
+          <button
+            type="button"
+            genericButton
+            variant="secondary"
+            size="sm"
+            [disabled]="!!savingOwner() || batchReadOnlyRetry()"
+            (click)="batchPhase.set('target')"
+          >
+            {{ 'graphEditor.batch.pickTarget' | t }}
+          </button>
+          <button
+            type="button"
+            genericButton
+            variant="primary"
+            size="sm"
+            [disabled]="
+              !!savingOwner() || refreshingConnection() || !batchTarget() || !batchSources().length
+            "
+            (click)="saveBatch()"
+          >
+            {{ (batchReadOnlyRetry() ? 'graphEditor.save.retry' : 'graphEditor.batch.save') | t }}
+          </button>
+          <button
+            type="button"
+            genericButton
+            variant="ghost"
+            size="sm"
+            [disabled]="!!savingOwner()"
+            (click)="cancelBatch()"
+          >
+            {{ 'graphEditor.inspector.cancel' | t }}
+          </button>
+        </div>
+      </section>
+    }
+    @if (hasNoVisibleRoadmaps()) {
+      <generic-callout tone="warning" [title]="'courseEditor.commissionSelect.emptyTitle' | t">
+        <p>{{ 'courseEditor.commissionSelect.emptyBody' | t }}</p>
+      </generic-callout>
+    }
+
+    @if (searchQuery().trim() && !searchResults().length) {
+      <p role="status">{{ 'graphEditor.search.noResults' | t }}</p>
+    }
+
+    @if (isMobile() && !hasNoVisibleRoadmaps()) {
+      <div class="mobile-actions" role="group" [attr.aria-label]="'graphEditor.toolbar' | t">
+        <button
+          type="button"
+          genericButton
+          variant="secondary"
+          size="sm"
+          aria-controls="graph-structure"
+          [attr.aria-expanded]="treeVisible()"
+          (click)="toggleTreePanel()"
+        >
+          {{ 'graphEditor.panels.treeOpen' | t }}
+        </button>
+        <button
+          type="button"
+          genericButton
+          variant="secondary"
+          size="sm"
+          aria-controls="graph-panel"
+          [attr.aria-expanded]="inspectorOpen()"
+          (click)="toggleInspector()"
+        >
+          {{ 'graphEditor.inspector.open' | t }}
+        </button>
       </div>
-    </div>
+    }
 
     <div
+      [hidden]="hasNoVisibleRoadmaps()"
       #workspace
       class="workspace"
-      [class.is-collapsed]="!inspectorOpen()"
+      [class.is-tree-folded]="!treeVisible()"
+      [class.is-side-folded]="!inspectorOpen()"
       [style.height.px]="workspaceHeight()"
+      [style.--structure-width.px]="structureWidth()"
+      [class.is-resizing-structure]="resizingStructure()"
     >
+      <ng-template #treeContent>
+        <generic-disclosure
+          [title]="'graphEditor.tree.label' | t"
+          [flush]="true"
+          [(open)]="structureOpen"
+        >
+          <app-graph-structure-tree
+            [sections]="store.sections()"
+            [sectionMenus]="sectionMenus()"
+            [nodeMenus]="nodeMenus()"
+            (nodeAction)="nodeAction($event)"
+            (sectionAction)="sectionAction($event)"
+            [selectedId]="selectedUnitId() ?? selectedId()"
+            [collapsedIds]="collapsedTreeIds()"
+            (select)="selectTreeItem($event)"
+            (toggle)="toggleTree($event)"
+            (expandAll)="collapsedTreeIds.set([])"
+            (collapseAll)="collapseAllTree()"
+          />
+        </generic-disclosure>
+        @if (canCreateSections()) {
+          <generic-disclosure
+            class="relation-visibility"
+            [title]="'graphEditor.visibility.title' | t"
+            [flush]="true"
+            [(open)]="relationsOpen"
+          >
+            <div class="relation-visibility-body">
+              @for (item of relationVisibility(); track item.type) {
+                <generic-switch
+                  [checked]="item.hidden"
+                  [label]="item.label + ' · ' + ('graphEditor.visibility.hide' | t)"
+                  (checkedChange)="toggleHiddenType(item.type, $event)"
+                />
+              }
+              @if (requiresHidden()) {
+                <p class="relation-visibility-note" role="status">
+                  {{ 'graphEditor.visibility.requiresNote' | t }}
+                </p>
+              }
+            </div>
+          </generic-disclosure>
+        }
+      </ng-template>
+      @if (isMobile()) {
+        <generic-drawer
+          id="graph-structure"
+          side="left"
+          [title]="'graphEditor.panels.treeOpen' | t"
+          [closeLabel]="'graphEditor.inspector.close' | t"
+          [open]="treeVisible()"
+          (openChange)="!$event && closeMobilePanel('tree')"
+        >
+          <ng-container *ngTemplateOutlet="treeContent" />
+        </generic-drawer>
+      } @else {
+        <aside id="graph-structure" class="structure-pane" [hidden]="!treeVisible()">
+          <ng-container *ngTemplateOutlet="treeContent" />
+        </aside>
+        @if (treeVisible()) {
+          <div
+            class="structure-resize"
+            role="separator"
+            tabindex="0"
+            aria-orientation="vertical"
+            aria-controls="graph-structure"
+            [attr.aria-label]="'graphEditor.tree.resize' | t"
+            [attr.aria-valuenow]="structureWidth()"
+            [attr.aria-valuemin]="structureMinWidth()"
+            [attr.aria-valuemax]="structureMaxWidth()"
+            (pointerdown)="startStructureResize($event)"
+            (pointermove)="moveStructureResize($event)"
+            (pointerup)="endStructureResize($event)"
+            (pointercancel)="endStructureResize($event)"
+            (lostpointercapture)="endStructureResize($event)"
+            (keydown)="onStructureResizeKeydown($event)"
+            (dblclick)="resetStructureWidth()"
+          ></div>
+        }
+      }
       <div class="graph-pane">
+        @if (!isMobile()) {
+          <button
+            type="button"
+            genericIconButton
+            size="sm"
+            class="edge-toggle edge-toggle-tree"
+            aria-controls="graph-structure"
+            [attr.aria-expanded]="treeVisible()"
+            [attr.aria-label]="
+              (treeVisible() ? 'graphEditor.panels.treeClosed' : 'graphEditor.panels.treeOpen') | t
+            "
+            [attr.title]="
+              (treeVisible() ? 'graphEditor.panels.treeClosed' : 'graphEditor.panels.treeOpen') | t
+            "
+            (click)="toggleTreePanel()"
+          >
+            <span aria-hidden="true">{{ treeVisible() ? '‹' : '›' }}</span>
+          </button>
+          <button
+            type="button"
+            genericIconButton
+            size="sm"
+            class="edge-toggle edge-toggle-side"
+            aria-controls="graph-panel"
+            [attr.aria-expanded]="inspectorOpen()"
+            [attr.aria-label]="
+              (inspectorOpen() ? 'graphEditor.panels.sideClosed' : 'graphEditor.panels.sideOpen')
+                | t
+            "
+            [attr.title]="
+              (inspectorOpen() ? 'graphEditor.panels.sideClosed' : 'graphEditor.panels.sideOpen')
+                | t
+            "
+            (click)="toggleInspector()"
+          >
+            <span aria-hidden="true">{{ inspectorOpen() ? '›' : '‹' }}</span>
+          </button>
+        }
+        @if (removalError()) {
+          <generic-callout tone="danger">{{ removalError() }}</generic-callout>
+        }
+        @if (creationRuleError()) {
+          <generic-callout tone="danger">
+            {{ creationPartialMessage() }}
+            <button
+              type="button"
+              genericButton
+              variant="secondary"
+              size="sm"
+              [disabled]="creationSaving()"
+              (click)="retryCreatedRule()"
+            >
+              {{ 'graphEditor.save.retry' | t }}
+            </button>
+          </generic-callout>
+        }
+        @if (connectionError(); as error) {
+          <generic-callout tone="danger">
+            {{ error }}
+            <button
+              type="button"
+              genericButton
+              variant="secondary"
+              size="sm"
+              [disabled]="refreshingConnection()"
+              (click)="retryConnection()"
+            >
+              {{ 'graphEditor.save.retry' | t }}
+            </button>
+          </generic-callout>
+        }
+
+        @if (!store.sections().length && canCreateSections()) {
+          <generic-empty-state
+            class="empty-map"
+            [title]="'graphEditor.emptyMap.title' | t"
+            [description]="'graphEditor.emptyMap.body' | t"
+          >
+            <button action type="button" genericButton variant="primary" (click)="openNewSection()">
+              {{ 'graphEditor.sectionActions.new' | t }}
+            </button>
+          </generic-empty-state>
+        }
         <app-learning-map-canvas
+          [manualEditing]="canCreateSections()"
+          [manualLayoutKey]="manualLayoutKey()"
+          [roadmapId]="activeRoadmapId() || store.roadmapId() || ''"
+          [nodeShape]="nodeShape()"
+          (nodeShapeChange)="setNodeShape($event)"
+          [batchSelectedKeys]="batchActive() ? batchSelectedKeys() : []"
           [units]="canvasUnits()"
+          [sectionMenus]="sectionMenus()"
+          [nodeMenus]="nodeMenus()"
+          (nodeAction)="nodeAction($event)"
+          (sectionAction)="sectionAction($event)"
           [relations]="canvasRelations()"
           [regionLinks]="regionLinks()"
           [selectedId]="selectedRelationKey() || selectedUnitId() ? null : selectedId()"
@@ -62,11 +416,19 @@
           [selectedUnitId]="selectedUnitId()"
           [connectMode]="mode() === 'connect'"
           [canConnect]="isConnectable"
+          [validateConnection]="validateCanvasConnection"
+          [validateMove]="validateNodeMove"
+          (moveRequested)="moveNodeToSection($event.nodeId, $event.targetSectionId)"
+          (reorderRequested)="reorderNode($event)"
+          [initiallyCollapsed]="collapsedFrames()"
+          (collapseChanged)="collapsedFrames.set($event)"
+          (connectRequested)="onConnectionRequested($event)"
+          (createRequested)="openCreation($event)"
           [pendingLinks]="pendingLinks()"
           (selectNode)="onSelectNode({ id: $event })"
           (selectRelation)="onCanvasRelation($event)"
+          (removeEdgeRequested)="removeEdgeFromCanvas($event)"
           (selectUnit)="onSelectUnit($event)"
-          (addNode)="onAddNode()"
           (connect)="onConnect($event)"
         />
         @if (popoverAnchor(); as anchor) {
@@ -131,41 +493,9 @@
             </div>
           </div>
         }
-        @if (!inspectorOpen()) {
-          <button
-            type="button"
-            genericButton
-            variant="secondary"
-            size="sm"
-            class="inspector-open"
-            aria-controls="graph-panel"
-            [attr.aria-expanded]="false"
-            (click)="toggleInspector()"
-          >
-            ‹ {{ 'graphEditor.inspector.open' | t }}
-          </button>
-        }
       </div>
 
-      <aside
-        id="graph-panel"
-        class="panel"
-        aria-labelledby="graph-panel-title"
-        [hidden]="!inspectorOpen()"
-      >
-        <button
-          type="button"
-          genericIconButton
-          size="sm"
-          class="inspector-close"
-          aria-controls="graph-panel"
-          [attr.aria-expanded]="true"
-          [attr.aria-label]="'graphEditor.inspector.close' | t"
-          [attr.title]="'graphEditor.inspector.close' | t"
-          (click)="toggleInspector()"
-        >
-          ›
-        </button>
+      <ng-template #panelContent>
         @if (pendingEnds(); as ends) {
           <app-pending-relation-inspector
             [ends]="ends"
@@ -223,24 +553,206 @@
               {{ 'graphEditor.unit.orderShort' | t: { n: unit.order } }} ·
               {{ 'graphEditor.canvas.nodeCount' | t: { n: unit.nodeCount } }}
             </p>
-            <a
+            <button
+              type="button"
+              genericButton
+              variant="secondary"
+              size="sm"
+              [disabled]="!!pickOwner()"
+              (click)="startPickMode()"
+            >
+              {{ 'graphEditor.inspector.pick' | t }}
+            </button>
+            @if (pickOwner()) {
+              <p class="hint" role="status">{{ 'graphEditor.inspector.pickInstructions' | t }}</p>
+            }
+            @for (
+              list of [inspectorPrerequisites(), inspectorDependents()];
+              track $index;
+              let index = $index
+            ) {
+              <section>
+                <h4>
+                  {{
+                    (index === 0
+                      ? 'graphEditor.inspector.prerequisites'
+                      : 'graphEditor.inspector.dependents'
+                    ) | t
+                  }}
+                </h4>
+                @if (!list.length) {
+                  <p class="hint">{{ 'graphEditor.inspector.empty' | t }}</p>
+                } @else {
+                  <ul>
+                    @for (
+                      connection of list;
+                      track connection.ownerKind +
+                        ':' +
+                        connection.ownerId +
+                        ':' +
+                        connection.leafKind +
+                        ':' +
+                        connection.leafId
+                    ) {
+                      <li>
+                        {{ connection.name }} ·
+                        {{
+                          ((index === 0 ? connection.leafKind : connection.ownerKind) === 'node'
+                            ? 'graphEditor.inspector.node'
+                            : 'graphEditor.inspector.section'
+                          ) | t
+                        }}
+                        <button
+                          type="button"
+                          genericButton
+                          variant="quiet"
+                          size="sm"
+                          [attr.aria-label]="
+                            'graphEditor.inspector.removeAria' | t: { name: connection.name }
+                          "
+                          (click)="pendingSectionRemoval.set(connection)"
+                        >
+                          {{ 'graphEditor.inspector.remove' | t }}
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                }
+              </section>
+            }
+            <generic-select
+              id="section-biome"
+              [ariaLabel]="'roadmapNodes.biome' | t"
+              [options]="sectionBiomeOptions()"
+              [value]="store.sectionById(unit.id)?.biome ?? 'Forest'"
+              [disabled]="sectionActionBusy()"
+              (valueChange)="changeSectionBiome($event)"
+            />
+            @if (sectionMenus().get(unit.id); as actions) {
+              <div class="section-actions">
+                @for (action of actions; track action.id) {
+                  <button
+                    type="button"
+                    genericButton
+                    variant="secondary"
+                    size="sm"
+                    [disabled]="sectionActionBusy()"
+                    (click)="sectionAction({ id: unit.id, action: action.id })"
+                  >
+                    {{ action.label }}
+                  </button>
+                }
+              </div>
+              @if (renamingSectionId() === unit.id) {
+                <generic-input
+                  id="section-rename"
+                  [label]="'graphEditor.sectionActions.rename' | t"
+                  [value]="sectionNameDraft()"
+                  (valueChange)="sectionNameDraft.set($event)"
+                />
+                <button
+                  type="button"
+                  genericButton
+                  variant="primary"
+                  size="sm"
+                  [disabled]="
+                    sectionActionBusy() ||
+                    sectionNameDraft().trim().length < 3 ||
+                    sectionNameDraft().trim().length > 80
+                  "
+                  (click)="saveSectionName()"
+                >
+                  {{ 'graphEditor.sectionActions.save' | t }}
+                </button>
+                <button
+                  type="button"
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  (click)="renamingSectionId.set(null)"
+                >
+                  {{ 'graphEditor.inspector.cancel' | t }}
+                </button>
+              }
+            }
+            @if (!isOwnRoadmap()) {
+              <a
+                genericButton
+                variant="ghost"
+                size="sm"
+                [routerLink]="['/courses', courseCohortId(), 'general']"
+              >
+                {{ 'graphEditor.wizard.openGeneral' | t }}
+              </a>
+            }
+            @if (
+              !selectedSectionManaged() && selectedSectionDepth() > 0 && selectedSectionDepth() < 5
+            ) {
+              @if (zoneFormOpen()) {
+                <generic-input
+                  id="section-zone-name"
+                  [label]="'graphEditor.wizard.zoneName' | t"
+                  [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
+                  [value]="zoneName()"
+                  (valueChange)="zoneName.set($event)"
+                />
+                <button
+                  type="button"
+                  genericButton
+                  variant="primary"
+                  size="sm"
+                  [disabled]="
+                    zoneSaving() || zoneName().trim().length < 3 || zoneName().trim().length > 80
+                  "
+                  (click)="createZone()"
+                >
+                  {{ 'graphEditor.wizard.createZone' | t }}
+                </button>
+              } @else {
+                <button
+                  type="button"
+                  genericButton
+                  variant="secondary"
+                  size="sm"
+                  (click)="zoneFormOpen.set(true)"
+                >
+                  {{ 'graphEditor.wizard.newZone' | t }}
+                </button>
+              }
+            }
+            <button
+              type="button"
               genericButton
               variant="ghost"
               size="sm"
               class="rules-button"
-              [routerLink]="unitRulesLink()"
-              [queryParams]="{
-                owner: 'section',
-                id: unit.id,
-                returnUrl: '/roadmap/teacher/course/' + courseCohortId() + '/graph',
-              }"
+              (click)="openSectionRules(unit.id)"
             >
-              ⚙ {{ 'graphEditor.rule.configure' | t }}
-            </a>
+              {{ 'graphEditor.rule.configure' | t }}
+            </button>
           </div>
         } @else if (owner(); as current) {
+          <div class="section-actions">
+            @for (action of nodeMenus().get(current.id) ?? []; track action.id) {
+              <button
+                type="button"
+                genericButton
+                variant="secondary"
+                size="sm"
+                [disabled]="editingNodeSaving() || moveSectionBusy()"
+                (click)="nodeAction({ id: current.id, action: action.id })"
+              >
+                {{ action.label }}
+              </button>
+            }
+          </div>
           <app-node-inspector
             [name]="current.name"
+            [prerequisites]="inspectorPrerequisites()"
+            [dependents]="inspectorDependents()"
+            [pickMode]="!!pickOwner()"
+            (pickModeRequested)="startPickMode()"
+            (removeConnectionLeaf)="removeSavedConnection($event)"
             [typeLabel]="typeLabel(current)"
             [unitName]="current.unitName"
             [unlockState]="unlockState()"
@@ -253,6 +765,18 @@
             [mandatoryEditable]="mandatoryEditable()"
             [dataSaving]="dataSaving()"
             [dataError]="dataError()"
+            [canMoveUp]="canMoveSelectedUp()"
+            [canMoveDown]="canMoveSelectedDown()"
+            (moveUp)="moveSelectedActivity(-1)"
+            (moveDown)="moveSelectedActivity(1)"
+            (connectRequested)="connectSelectedActivity()"
+            [moveSectionOptions]="moveSectionOptions()"
+            [moveSectionValue]="moveSectionTarget()"
+            [moveSectionBusy]="moveSectionBusy()"
+            [moveSectionReason]="moveSectionReason()"
+            [moveSectionBlocked]="!!moveSectionPreflight()"
+            (moveSectionValueChange)="setMoveSection($event)"
+            (moveSectionRequested)="moveSelectedToSection()"
             [unlockOptions]="unlockOptions()"
             [unlockChoice]="unlockChoice()"
             [group]="activeGroupView()"
@@ -309,11 +833,37 @@
             }
           </app-node-inspector>
         } @else {
-          <div class="panel-body">
-            <p class="hint">{{ 'graphEditor.panel.empty' | t }}</p>
-          </div>
+          <app-graph-overview-panel
+            [kicker]="overviewKicker()"
+            [heading]="courseName() ?? ''"
+            [counts]="overviewCounts()"
+            [reviewItems]="overviewReview()"
+            (reviewItemSelected)="selectTreeItem($event)"
+            (reviewItemAdd)="openCreation({ sectionId: $event })"
+          />
         }
-      </aside>
+      </ng-template>
+      @if (isMobile()) {
+        <generic-drawer
+          id="graph-panel"
+          side="right"
+          [title]="'graphEditor.inspector.open' | t"
+          [closeLabel]="'graphEditor.inspector.close' | t"
+          [open]="inspectorOpen()"
+          (openChange)="!$event && closeMobilePanel('inspector')"
+        >
+          <div class="mobile-panel"><ng-container *ngTemplateOutlet="panelContent" /></div>
+        </generic-drawer>
+      } @else {
+        <aside
+          id="graph-panel"
+          class="panel"
+          aria-labelledby="graph-panel-title"
+          [hidden]="!inspectorOpen()"
+        >
+          <ng-container *ngTemplateOutlet="panelContent" />
+        </aside>
+      }
     </div>
 
     <!-- Announcements only: the workspace takes all the visible height. -->
@@ -323,6 +873,104 @@
     </div>
   }
 </section>
+
+@if (creationContext(); as context) {
+  @if (!creationKind()) {
+    <app-create-type-chooser
+      [sections]="store.sections()"
+      [initialSectionId]="context.sectionId ?? ''"
+      [allowSectionCreation]="canCreateSections() && !context.sectionId"
+      (chosen)="onCreateChosen($event)"
+      (cancelled)="closeCreation()"
+    />
+  } @else {
+    <app-node-creation-wizard
+      [presentation]="creatingSection() ? 'drawer' : 'editor'"
+      [initialKind]="creationKind()"
+      [initialDraft]="wizardDraft()"
+      [canCreateChallenge]="canAuthorChallenges()"
+      [challengeAuthoring]="challengeAuthoring()"
+      [challengePool]="challengePoolStore.catalog()"
+      [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+      [maxRetries]="courseParameters.maxRetries()"
+      [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
+      [materialsOf]="materialsOf"
+      [aiEnabled]="false"
+      [courseCohortId]="courseCohortId()"
+      [requireLinkedCourseSection]="true"
+      [contentUploading]="contentUploading()"
+      [contentUploadError]="contentUploadError()"
+      [uploadedContent]="uploadedContent()"
+      (contentUploadRequested)="publishContent($event)"
+      (createChallenge)="onWizardCreateChallenge($event)"
+      (retryChallengePool)="challengePoolStore.reload()"
+      (retryMaterials)="store.loadMaterials()"
+      [sections]="store.sections()"
+      [connections]="store.connections()"
+      [initialSectionId]="context.sectionId ?? ''"
+      [initialPrerequisiteId]="context.prerequisiteId ?? ''"
+      [initialPrerequisiteKind]="context.prerequisiteKind ?? 'node'"
+      [allowSectionCreation]="canCreateSections()"
+      [saving]="creationSaving()"
+      (cancelled)="closeCreation()"
+      (completed)="saveCreatedNode($event)"
+      (sectionCompleted)="saveCreatedSection($event)"
+      (subsectionCompleted)="saveCreatedSubsection($event)"
+    />
+  }
+} @else if (editingNode(); as node) {
+  <app-entity-editor-dialog
+    kind="node"
+    [heading]="
+      changingNode()
+        ? ('graphEditor.nodeActions.changeHeading' | t)
+        : ('courseBuilder.editNodeHeading' | t)
+    "
+    [saving]="editingNodeSaving()"
+    [initialTitle]="node.name"
+    [initialDescription]="node.description ?? ''"
+    [initialNodeType]="node.type"
+    [initialUrl]="node.resourceUrl ?? ''"
+    [initialChallengeId]="node.challengeId ?? ''"
+    [initialIsMandatory]="node.isMandatory"
+    [initialLivesPolicy]="node.livesPolicy ?? 'STANDARD'"
+    [initialAvailable]="node.available ?? true"
+    [challengeUnavailable]="node.challengeUnavailable ?? false"
+    [initialIconKey]="node.iconKey"
+    [initialContentId]="node.contentId"
+    [initialDifficulty]="node.difficulty"
+    [initialAvailableFrom]="node.availableFrom"
+    [initialAvailableUntil]="node.availableUntil"
+    [initialAllowedRetries]="node.allowedRetries"
+    [initialTimeLimitMinutes]="node.timeLimitMinutes ?? undefined"
+    [initialItemEffects]="node.allowedItemEffects"
+    [initialUsesAi]="node.usesAi ?? null"
+    [initialAiRoles]="node.aiRoles"
+    [itemOffers]="itemOffers()"
+    [materials]="store.materialChoicesOf(owner()?.unitId ?? '')"
+    [courseCohortId]="courseCohortId()"
+    [courseSectionId]="store.sectionById(owner()?.unitId ?? '')?.courseSectionId"
+    [challengePool]="challengePoolStore.catalog()"
+    [difficultyOptionsInput]="courseParameters.difficultyOptions()"
+    [maxRetries]="courseParameters.maxRetries()"
+    [defaultExamTimeLimitMinutes]="courseParameters.examTimeLimitMinutes()"
+    [hideNodeType]="
+      !changingNode() &&
+      (node.type === 'theoretical-challenge' || node.type === 'practical-challenge')
+    "
+    [ruleCandidates]="editingNodeCandidates()"
+    [ruleOptions]="editingNodeOptions()"
+    [initialRule]="editingNodeRule()"
+    [rulesCombined]="!!editingNodeRule()"
+    [initialRuleMode]="editingNodeRule()?.op ?? 'AND'"
+    [initialRuleIds]="editingNodeRuleIds()"
+    (cancelled)="cancelNodeEdit()"
+    (saveResult)="saveNodeEdit($event)"
+    (retryMaterials)="store.loadMaterials()"
+    (retryChallengePool)="challengePoolStore.reload()"
+    (resourceUploaded)="store.loadMaterials()"
+  />
+}
 
 <generic-confirm-modal
   [destructive]="true"
@@ -346,3 +994,103 @@
   (confirmed)="resolveLeave(true)"
   (cancelled)="resolveLeave(false)"
 />
+
+<generic-confirm-modal
+  [destructive]="true"
+  [open]="!!pendingSectionRemoval()"
+  [title]="'graphEditor.inspector.remove' | t"
+  [message]="'graphEditor.inspector.confirm' | t: { name: pendingSectionRemoval()?.name ?? '' }"
+  [confirmLabel]="'graphEditor.inspector.remove' | t"
+  [cancelLabel]="'graphEditor.inspector.cancel' | t"
+  (confirmed)="confirmSectionRemoval()"
+  (cancelled)="pendingSectionRemoval.set(null)"
+/>
+
+<generic-confirm-modal
+  [open]="!!deletingSectionId()"
+  [title]="'graphEditor.sectionActions.delete' | t"
+  [message]="'graphEditor.sectionActions.confirmDelete' | t"
+  [confirmLabel]="'graphEditor.sectionActions.delete' | t"
+  [cancelLabel]="'graphEditor.inspector.cancel' | t"
+  [destructive]="true"
+  (confirmed)="deleteSection()"
+  (cancelled)="deletingSectionId.set(null)"
+/>
+
+@if (managedEditing(); as section) {
+  <app-section-form-modal
+    mode="edit"
+    [entityKind]="section.parentSectionId ? 'subsection' : 'section'"
+    [section]="section"
+    [submitting]="sectionActionBusy()"
+    [requestError]="managedError()"
+    (submitted)="saveManagedSection($event)"
+    (cancelled)="managedEditing.set(null)"
+  />
+}
+@if (managedCreating()) {
+  <app-section-form-modal
+    mode="create"
+    entityKind="section"
+    [defaultVisible]="true"
+    [submitting]="sectionActionBusy()"
+    [requestError]="managedError()"
+    (submitted)="createManagedSection($event)"
+    (cancelled)="managedCreating.set(false)"
+  />
+}
+@if (managedParent()) {
+  <app-section-form-modal
+    mode="create"
+    entityKind="subsection"
+    [submitting]="sectionActionBusy()"
+    [requestError]="managedError()"
+    (submitted)="saveManagedSection($event)"
+    (cancelled)="managedParent.set(null)"
+  />
+}
+@if (managedDeleting(); as section) {
+  <app-section-delete-confirm-modal
+    [section]="section"
+    [submitting]="sectionActionBusy()"
+    [error]="managedError()"
+    (confirmed)="deleteManagedSection()"
+    (cancelled)="managedDeleting.set(null)"
+  />
+}
+
+@if (showNodeDeleteDialog()) {
+  <generic-modal
+    [open]="true"
+    [title]="'courseMap.deleteDependentsTitle' | t: { name: nodesByIdForDeletion()?.name ?? '' }"
+    size="lg"
+    [closeLabel]="'common.actions.cancel' | t"
+    (openChange)="!$event && cancelNodeDelete()"
+  >
+    <p>{{ 'courseMap.deleteDependentsLead' | t }}</p>
+    <ul>
+      @for (dependent of deleteDependents(); track dependent.owner + dependent.id) {
+        <li>{{ dependent.name }}</li>
+      }
+    </ul>
+    <p>{{ 'courseMap.deleteDependentsAnywayNote' | t }}</p>
+    @if (nodeDeleteError()) {
+      <generic-callout tone="danger">{{ nodeDeleteError() }}</generic-callout>
+    }
+    <div class="node-delete-actions" footer>
+      <generic-button variant="ghost" [disabled]="editingNodeSaving()" (click)="cancelNodeDelete()">
+        {{ 'common.actions.cancel' | t }}
+      </generic-button>
+      <generic-button variant="danger" [disabled]="editingNodeSaving()" (click)="deleteNode()">
+        {{ 'courseMap.deleteAnyway' | t }}
+      </generic-button>
+      <generic-button
+        variant="primary"
+        [disabled]="editingNodeSaving()"
+        (click)="editNodeDependents()"
+      >
+        {{ 'courseMap.editDependents' | t }}
+      </generic-button>
+    </div>
+  </generic-modal>
+}
