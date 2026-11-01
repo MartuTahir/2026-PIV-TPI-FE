@@ -217,7 +217,7 @@ export type XpMovementKind =
 
 /** i18n key of the name of each XP movement kind. */
 export const XP_KIND_KEYS: Readonly<Record<XpMovementKind, string>> = {
-  RECTIFICATION: 'accounting.movements.kinds.xp.RECTIFICATION',
+  RECTIFICATION: GRADE_CORRECTION_KEY,
   POST_PASS_REPEAT: 'accounting.movements.kinds.xp.POST_PASS_REPEAT',
   APPROVED: 'accounting.movements.kinds.xp.APPROVED',
   DISAPPROVED: 'accounting.movements.kinds.xp.DISAPPROVED',
@@ -430,9 +430,13 @@ export function toWalletMovements(
       .map((entry, index) => {
         const kind = xpMovementKind(entry);
         const title = challengeTitles.get(entry.idAttempt?.toLowerCase() ?? '');
+        const challengeKey =
+          kind === 'RECTIFICATION'
+            ? GRADE_CORRECTION_CHALLENGE_KEY
+            : `accounting.movements.withChallenge.xp.${kind}`;
         const kindName =
           kind !== 'OTHER' && title !== undefined
-            ? translate(`accounting.movements.withChallenge.xp.${kind}`, { challenge: title })
+            ? translate(challengeKey, { challenge: title })
             : name(XP_KIND_KEYS[kind]);
         return {
           // Roadmap sends no row id: the attempt and its revision identify the movement, and
@@ -505,9 +509,8 @@ export function filterMovements(
  * Totals of the given movements. A coins reversal is not a new gain or spend: a refund (positive)
  * is netted against what was spent and a reversed credit (negative) against what was gained. The
  * reversed movement can fall outside the period, so neither side crosses zero. A correction of a
- * grade, or its reversal, only moves what was gained. Lives and XP are
- * a single net number: a correction of a grade subtracts from the XP of the period. Item movements
- * count none of them.
+ * grade, or its reversal, only moves what was gained. Lives and XP are a single net number: a
+ * correction of a grade subtracts from the XP of the period. Item movements count none of them.
  */
 export function summarizeMovements(movements: readonly WalletMovement[]): MovementSummary {
   let gained = 0;

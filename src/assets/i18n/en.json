@@ -15319,7 +15319,6 @@
         "xp": {
           "APPROVED": "Challenge passed - {{ challenge }}",
           "DISAPPROVED": "Challenge failed - {{ challenge }}",
-          "RECTIFICATION": "Grade correction - {{ challenge }}",
           "POST_PASS_REPEAT": "Repeat, no XP - {{ challenge }}"
         }
       },
@@ -15345,7 +15344,6 @@
         "xp": {
           "APPROVED": "Challenge passed",
           "DISAPPROVED": "Challenge failed",
-          "RECTIFICATION": "Grade correction",
           "POST_PASS_REPEAT": "Repeat, no XP"
         },
         "otherXp": "Other XP movement"

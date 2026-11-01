@@ -561,6 +561,16 @@ describe('XP movements', () => {
     expect(row.title).toBe('Desafío aprobado - Recursión');
   });
 
+  it('names a correction of the XP with the challenge, like the coins and lives ones', () => {
+    const titles = new Map([['a-1', 'Recursión']]);
+
+    const [row] = toWalletMovements([], [], translateEs, titles, [
+      xpMovement(-30, at, { resultRevision: 2, previousResultRevision: 1 }),
+    ]);
+
+    expect(row.title).toContain('Corrección de nota - Recursión');
+  });
+
   it('reads a correction of the grade as one, with its sign, whatever the status says', () => {
     const [row] = toWalletMovements([], [], translateEs, new Map(), [
       xpMovement(-30, at, { resultRevision: 2, previousResultRevision: 1 }),

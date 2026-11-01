@@ -15355,7 +15355,6 @@
         "xp": {
           "APPROVED": "Desafio aprovado - {{ challenge }}",
           "DISAPPROVED": "Desafio reprovado - {{ challenge }}",
-          "RECTIFICATION": "Correção de nota - {{ challenge }}",
           "POST_PASS_REPEAT": "Repetição, sem XP - {{ challenge }}"
         }
       },
@@ -15381,7 +15380,6 @@
         "xp": {
           "APPROVED": "Desafio aprovado",
           "DISAPPROVED": "Desafio reprovado",
-          "RECTIFICATION": "Correção de nota",
           "POST_PASS_REPEAT": "Repetição, sem XP"
         },
         "otherXp": "Outro movimento de XP"
