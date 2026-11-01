@@ -324,6 +324,31 @@ describe('PostEditorPageComponent', () => {
     fixture.detectChanges();
   });
 
+  it('titles the editor with an h2: the course header owns the only h1', () => {
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelectorAll('h1, [aria-level="1"]')).toHaveLength(0);
+    expect(root.querySelector('app-post-editor [aria-level="2"]')?.textContent?.trim()).toBe(
+      'Hacer una pregunta',
+    );
+  });
+
+  it('adds only Comunidad in front of the trail and leaves the course to the layout', () => {
+    const [crumbs, placement] = vi.mocked(TestBed.inject(BreadcrumbService).bindPageCrumbs).mock
+      .calls[0];
+
+    // The course layout already puts the course in front of the trail.
+    expect(placement).toBe('before');
+    expect(crumbs()).toEqual([{ label: 'Comunidad', path: '/courses/cohort-100/community' }]);
+  });
+
+  it('adds no crumb when the feed hosts the editor in its drawer', () => {
+    fixture.componentRef.setInput('embedded', true);
+    const [crumbs] = vi.mocked(TestBed.inject(BreadcrumbService).bindPageCrumbs).mock.calls[0];
+
+    expect(crumbs()).toEqual([]);
+  });
+
   it('asks for the agent of its cohort and tells the editor when it is turned off', () => {
     const editor = fixture.debugElement.query(By.directive(PostEditorComponent))
       .componentInstance as PostEditorComponent;
