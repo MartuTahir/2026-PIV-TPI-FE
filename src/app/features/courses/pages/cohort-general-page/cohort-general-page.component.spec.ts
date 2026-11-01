@@ -797,15 +797,67 @@ describe('CohortGeneralPageComponent', () => {
       });
       (sectionsService.sectionsResource.reload as ReturnType<typeof vi.fn>).mockClear();
       (component.roadmapsResource.reload as ReturnType<typeof vi.fn>) = vi.fn();
-      Object.defineProperty(component.roadmapsResource, 'error', {
-        value: () => new Error('roadmaps down'),
-        configurable: true,
-      });
+      // The fake resource reads this signal: writing it invalidates the computeds that watch it.
+      roadmapsError.set(new Error('roadmaps down'));
 
       component.reloadContent();
 
       expect(sectionsService.sectionsResource.reload).toHaveBeenCalled();
       expect(component.roadmapsResource.reload).toHaveBeenCalled();
+    });
+
+    it('reads a missing roadmap list as "no roadmap", not as a failure (error sheet, course404)', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      roadmapsError.set(new HttpErrorResponse({ status: 404 }));
+      fixture.detectChanges();
+
+      expect(component.contentError()).toBe(false);
+      expect(component.hasNoVisibleRoadmaps()).toBe(true);
+    });
+
+    it('reads the interceptor 404 (ApiError) as "no roadmap" too', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      // The interceptor delivers an ApiError, not the raw HttpErrorResponse.
+      const problem: ProblemDetails = {
+        type: 'https://tpi.utn.frc/errors/resource-not-found',
+        title: 'Not Found',
+        status: 404,
+        detail: 'Course roadmap not found',
+        instance: '/roadmap/courses/c/roadmaps',
+        requestId: 'req-1',
+      };
+      roadmapsError.set(new ApiError(problem, problemSlug(problem)));
+      fixture.detectChanges();
+
+      expect(component.contentError()).toBe(false);
+      expect(component.hasNoVisibleRoadmaps()).toBe(true);
+    });
+
+    it('keeps any other roadmap list failure an error for a student', () => {
+      const component = fixture.componentInstance;
+      facade.setMembership({
+        courseCohortId: mockCohort.id,
+        role: 'STUDENT',
+        canRead: true,
+        canWrite: false,
+      });
+      roadmapsError.set(new HttpErrorResponse({ status: 500 }));
+      fixture.detectChanges();
+
+      expect(component.contentError()).toBe(true);
+      expect(component.hasNoVisibleRoadmaps()).toBe(false);
     });
 
     it('reloads sectionsResource when teaching staff retries without roadmap error or non-primary roadmap', () => {

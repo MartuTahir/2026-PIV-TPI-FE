@@ -942,6 +942,18 @@ describe('SectionResourcesContainerComponent', () => {
     expect(open).not.toHaveBeenCalled();
   });
 
+  it('opens the cohort roadmap for the pages embedding this container', () => {
+    const store = TestBed.inject(RoadmapStore);
+    const ensureOpen = vi.spyOn(store, 'ensureOpen');
+
+    const local = TestBed.createComponent(SectionResourcesContainerComponent);
+    local.componentRef.setInput('courseCohortId', 'cohort-2');
+    local.componentRef.setInput('courseSectionId', 'section-2');
+    local.detectChanges();
+
+    expect(ensureOpen).toHaveBeenCalledWith('cohort-2');
+  });
+
   describe('HTML pages of the section', () => {
     const PAGE = {
       ...FILE_CONTENT,

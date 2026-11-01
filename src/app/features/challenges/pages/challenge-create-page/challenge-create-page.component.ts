@@ -33,8 +33,8 @@ import {
 import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
-import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { GRADING_PLAN_ENABLED } from '../../practical-challenges/data-access/grading-plan.flag';
 import { GradingPlanService } from '../../practical-challenges/data-access/grading-plan.service';
@@ -47,9 +47,11 @@ import {
   WriteHttpError,
 } from '../../practical-challenges/data-access/write-http-error';
 import { TechnologySelectionStore } from '../../practical-challenges/data-access/technology-selection.store';
+import type { ChallengeComposition } from '../../practical-challenges/data-access/technology-selection.models';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { TeachingOptionsService } from '../../data-access/teaching-options.service';
 import { TeachingDestination } from '../../data-access/teaching-options.models';
+import { TeachingDestinationPickerComponent } from '../../practical-challenges/ui/teaching-destination-picker/teaching-destination-picker.component';
 import { ChallengeAuthoringService } from '../../practical-challenges/data-access/challenge-authoring.service';
 import {
   ChallengeType as PracticalChallengeType,
@@ -81,6 +83,7 @@ import { CdkScrollable } from '@angular/cdk/scrolling';
 import { ChallengeImportExportDrawerComponent } from '../../ui/challenge-import-export-drawer/challenge-import-export-drawer.component';
 import { ChallengeCreateFormValues } from '../../utils/challenge-import-export.util';
 import { DESCRIPTION_HTML_MAX_LENGTH, normalizeDescription } from '../../utils/challenge-html.util';
+import { readChallengeFromState } from '../../utils/challenge-navigation.util';
 import {
   ChallengeFormField,
   challengeRefusal,
@@ -94,7 +97,6 @@ import {
   type ChallengeAuthoringContext,
 } from '../../utils/challenge-authoring-context.util';
 import { challengeAuthoringDestination } from '../../utils/challenge-authoring-destination.util';
-import { readChallengeFromState } from '../../utils/challenge-navigation.util';
 
 /** Routed creation form with optional settings kept separate from the basic definition. */
 @Component({
@@ -113,6 +115,7 @@ import { readChallengeFromState } from '../../utils/challenge-navigation.util';
     GenericEmptyState,
     GenericIcon,
     GenericSkeleton,
+    TeachingDestinationPickerComponent,
   ],
   providers: [TechnologySelectionStore],
   templateUrl: './challenge-create-page.component.html',
@@ -167,6 +170,18 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly needsPracticalPreparation = computed(
     () => !this.isEditing() && this.type() === 'PRACTICAL',
   );
+  /** Label of the primary button: its state machine lives here, not in a nested template ternary. */
+  readonly submitLabelKey = computed(() => {
+    if (this.submitting()) {
+      if (this.preparingPractical()) return 'challengeForm.practical.preparing';
+      return this.isEditing() ? 'challengeForm.saving' : 'challengeForm.creating';
+    }
+    if (this.createdChallenge()) return 'challengeForm.practical.retry';
+    if (!this.isEditing()) return 'challengeCreate.ui.page.continue';
+    return this.canContinueToContent() ? 'challengeForm.saveAndContinue' : 'challengeForm.save';
+  });
+  /** Cohort chosen without a course origin; undefined until the professor picks one. */
+  readonly manualDestination = signal<TeachingDestination | undefined>(undefined);
   /** URL context identifies the cohort, not its parent course. Resolve both from writable assignments. */
   readonly practicalDestination = computed<TeachingDestination | undefined>(() => {
     if (this.createdDestination()) return this.createdDestination();
@@ -178,12 +193,48 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       const cohort = options.cohorts.find(option => option.value === cohortId);
       return cohort ? { courseId: cohort.courseId, cohortId: cohort.value } : undefined;
     }
-    const first = options.cohorts[0];
-    return first ? { courseId: first.courseId, cohortId: first.value } : undefined;
+    // A single cohort is unambiguous and still picked as before; several are never chosen for the
+    // professor: the picker asks which one, so no challenge lands on the wrong commission.
+    if (options.cohorts.length === 1) {
+      const only = options.cohorts[0];
+      return { courseId: only.courseId, cohortId: only.value };
+    }
+    const chosen = options.cohorts.find(
+      option => option.value === this.manualDestination()?.cohortId,
+    );
+    return chosen ? { courseId: chosen.courseId, cohortId: chosen.value } : undefined;
+  });
+  /**
+   * Several cohorts and no course origin: the professor has to choose the destination, so the
+   * picker replaces the "no cohort available" note while the options are usable.
+   */
+  readonly cohortPickerVisible = computed(
+    () =>
+      this.needsPracticalPreparation() &&
+      !this.teaching.loading() &&
+      !this.teaching.error() &&
+      this.teaching.enabled() &&
+      !this.hasCourseDestinationContext() &&
+      !this.createdDestination() &&
+      this.teaching.options().cohorts.length > 1,
+  );
+  /** The composition the backend resolved, sent back at creation; undefined while unresolved. */
+  readonly composition = computed<ChallengeComposition | undefined>(() => {
+    const answer = this.selection.result();
+    return this.selection.resolved() && answer
+      ? {
+          technologies: answer.selection,
+          compositionVersion: answer.compositionVersion,
+          executionFunction: answer.executionFunction,
+          persistenceKind: answer.persistenceKind,
+        }
+      : undefined;
   });
   readonly practicalConfigurationValid = computed(
     () => !!this.practicalDestination() && this.form.practicalChoiceValid(),
   );
+  /** Inline notice shown while creation is blocked; present exactly when that notice is on screen. */
+  private readonly destinationNotice = viewChild<ElementRef<HTMLElement>>('destinationNotice');
   /** Controls visibility of the import/export drawer. */
   readonly importExportOpen = signal(false);
   /** Receives the rules card's engine validation without duplicating its rules here. */
@@ -597,42 +648,6 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   readonly retriesError = this.form.retriesError;
   readonly approvalThresholdError = this.form.approvalThresholdError;
 
-  /** Keeps retries as a non-negative integer. */
-  onRetriesInput(event: Event): void {
-    const target = event.target as HTMLInputElement | null;
-    if (!target) {
-      return;
-    }
-    const cleanDigits = target.value.replace(/[^0-9]/g, '');
-    if (cleanDigits === '') {
-      target.value = '';
-      this.retries.set('');
-      return;
-    }
-    const strVal = String(parseInt(cleanDigits, 10));
-    target.value = strVal;
-    this.retries.set(strVal);
-  }
-
-  /** Keeps the threshold as an integer inside the default score scale. */
-  onApprovalThresholdInput(event: Event): void {
-    const target = event.target as HTMLInputElement | null;
-    if (!target) {
-      return;
-    }
-    const cleanDigits = target.value.replace(/[^0-9]/g, '');
-    if (cleanDigits === '') {
-      target.value = '';
-      this.approvalThreshold.set('');
-      return;
-    }
-    const maximum = this.maximumThreshold();
-    const num = Math.min(parseInt(cleanDigits, 10), maximum);
-    const strVal = String(num);
-    target.value = strVal;
-    this.approvalThreshold.set(strVal);
-  }
-
   /** Whether the basic information panel holds values the engine accepts. */
   readonly basicFieldsValid = computed(
     () => this.form.basicFieldsValid() && !this.titleBlocksCreate(),
@@ -903,6 +918,16 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   /**
    * Submits the creation form to the backend service.
    */
+  /** Enter on a single-line field submits, the way every other form of the app answers it. */
+  submitOnEnter(event: Event): void {
+    const target = event.target;
+    // Text inputs only: the description and every editor keep Enter as a newline.
+    if (!(target instanceof HTMLInputElement) || target.type !== 'text') return;
+    if (this.importExportOpen()) return;
+    event.preventDefault();
+    this.onSubmit();
+  }
+
   onSubmit(): void {
     if (this.submitting() || this.isReadOnly() || this.loadingFailed()) return;
     const created = this.createdChallenge();
@@ -934,6 +959,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       return;
     }
     if (this.needsPracticalPreparation() && !this.practicalConfigurationValid()) {
+      // The notice under the definition card already explains an unusable cohort: focusing it
+      // gives the feedback of the click as a single message, instead of a second callout
+      // worded differently (error sheet: "one message only").
+      const notice = this.destinationNotice();
+      if (!this.practicalDestination() && notice) {
+        notice.nativeElement.focus();
+        return;
+      }
       // A cohort that resolved but a modality the language does not offer is the author's to fix.
       const modalityOnly =
         !!this.practicalDestination() && !this.form.isCreatableType(this.practicalType());
@@ -941,7 +974,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
         this.i18n.t(
           modalityOnly
             ? 'challengeForm.practical.modalityUnavailable'
-            : 'challengeForm.practical.destinationRequired',
+            : this.cohortPickerVisible() && !this.practicalDestination()
+              ? 'challengeForm.practical.chooseCohort'
+              : 'challengeForm.practical.destinationRequired',
         ),
       );
       return;
@@ -1041,9 +1076,10 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       aiEvaluator:
         this.aiPermission() === 'allowed' && !this.aiHidden() ? this.aiEvaluator() : undefined,
     });
+    // The hand-over carries the challenge itself so the authoring screen can name it right away.
     return Object.keys(queryParams).length > 0
-      ? this.router.navigate(commands, { queryParams })
-      : this.router.navigate(commands);
+      ? this.router.navigate(commands, { queryParams, state: { challenge: createdChallenge } })
+      : this.router.navigate(commands, { state: { challenge: createdChallenge } });
   }
 
   /** Retain the created id on failure: retry preparation/navigation, never the Motor POST. */
@@ -1324,6 +1360,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.createdContext = null;
     this.createdChallenge.set(null);
     this.createdDestination.set(undefined);
+    this.manualDestination.set(undefined);
     this.practicalType.set(PracticalChallengeType.AlgorithmsWithAutomaticTests);
     this.programmingLanguage.set(ProgrammingLanguage.Java);
     this.frontendKind.set('none');
