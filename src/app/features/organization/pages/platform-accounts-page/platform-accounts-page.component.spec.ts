@@ -459,6 +459,8 @@ describe('PlatformAccountsPageComponent', () => {
     fixture.detectChanges();
 
     expect(root().textContent).toContain('pending@example.edu');
+    // The kit gives every row its own `listitem` role, so the list is announced with its items.
+    expect(root().querySelectorAll('.invitation-list > [role="listitem"]')).toHaveLength(1);
 
     internals().resendInvitation(sampleInvitation);
     expect(resendInvitation).toHaveBeenCalledWith('invitation-1');
