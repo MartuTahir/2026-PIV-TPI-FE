@@ -7,6 +7,7 @@
   isolation: isolate;
 
   /* The grid floor runs past the edges: `hidden` would leave the stage scrollable sideways. */
+  overflow: hidden;
   overflow: clip;
   min-height: 100vh;
   min-height: 100dvh;
@@ -71,6 +72,10 @@
    to 600px once the stepper collapses its labels by container width. */
 .wrap.wide {
   width: min(720px, 100%);
+
+  /* The fixed card height only applies where the whole card fits: on a shorter screen it would make
+     every step scroll, even the near-empty ones. The staff page reads the same variable. */
+  --invitation-min-height: 0rem;
 }
 
 /* The card and the hanging mascot spin a full turn together between steps. */
@@ -131,12 +136,18 @@ app-mascot {
   box-shadow: var(--shadow-card);
 }
 
+@media (height >= 58rem) {
+  .wrap.wide {
+    --invitation-min-height: 39rem;
+  }
+}
+
 /* Every step of an invitation flow keeps the height of the tallest one, so the card does not jump.
    Two rows: the empty router-outlet, then the routed page, which takes all the height. */
 .wrap.wide .card {
   display: grid;
   grid-template-rows: auto 1fr;
-  min-height: 39rem;
+  min-height: var(--invitation-min-height);
 }
 
 .organization-brand {

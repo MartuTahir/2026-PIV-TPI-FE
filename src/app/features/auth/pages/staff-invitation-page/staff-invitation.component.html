@@ -279,7 +279,7 @@
     </div>
   } @else {
     <!-- The h1 of the card already names the error, so the state only adds the reason. -->
-    <app-error-state appearance="plain" title="" [description]="message()">
+    <app-error-state appearance="plain" [description]="message()">
       <a stateAction genericButton variant="primary" size="lg" routerLink="/login">
         {{ 'auth.staffInvitation.signIn' | t }}
       </a>

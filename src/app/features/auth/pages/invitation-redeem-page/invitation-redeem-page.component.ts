@@ -90,11 +90,23 @@ import { InvitationEnrollmentStatusComponent } from '../../ui/invitation-enrollm
         }
 
         @if (sessionFailed()) {
-          <generic-button variant="primary" size="lg" class="submit" (click)="enterPlatform()">
+          <generic-button
+            variant="primary"
+            size="lg"
+            class="submit"
+            [block]="true"
+            (click)="enterPlatform()"
+          >
             {{ 'invitation.redeem.retrySession' | t }}
           </generic-button>
         } @else if (fatal()) {
-          <generic-button variant="ghost" size="lg" class="submit" (click)="backToLogin()">
+          <generic-button
+            variant="ghost"
+            size="lg"
+            class="submit"
+            [block]="true"
+            (click)="backToLogin()"
+          >
             {{ 'invitation.redeem.goToLogin' | t }}
           </generic-button>
         } @else {
@@ -102,6 +114,7 @@ import { InvitationEnrollmentStatusComponent } from '../../ui/invitation-enrollm
             variant="primary"
             size="lg"
             class="submit"
+            [block]="true"
             [disabled]="!code().trim() || loading()"
             (click)="submit()"
           >

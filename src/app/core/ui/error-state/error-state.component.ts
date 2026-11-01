@@ -64,7 +64,8 @@ import { GenericButton, GenericEmptyState, GenericEmptyStateAppearance } from '@
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ErrorStateComponent {
-  readonly title = input.required<string>();
+  /** Left empty when the container already names the failure, e.g. the heading of a card. */
+  readonly title = input<string>('');
   readonly description = input.required<string>();
   /** `plain` drops the dashed frame, for a container that already frames the content. */
   readonly appearance = input<GenericEmptyStateAppearance>('boxed');
