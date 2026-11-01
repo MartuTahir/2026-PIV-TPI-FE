@@ -147,9 +147,7 @@ const MIN_SCALE = 0.9;
                   </generic-button>
                 </generic-callout>
               } @else {
-                @if (!helpTopic() && description()) {
-                  <p>{{ description() }}</p>
-                }
+                <p>{{ description() }}</p>
               }
               <a
                 genericButton
@@ -164,9 +162,7 @@ const MIN_SCALE = 0.9;
               <generic-badge tone="gold" appearance="soft" size="md">
                 {{ 'marketplace.dashboard.comingSoon' | t }}
               </generic-badge>
-              @if (!helpTopic() && description()) {
-                <p>{{ description() }}</p>
-              }
+              <p>{{ description() }}</p>
             }
           </div>
         </div>
