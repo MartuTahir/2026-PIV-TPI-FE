@@ -8975,7 +8975,8 @@
         "gapOptions": "It must have between {{ min }} and {{ max }} complete options.",
         "expectedValue": "The expected value must be a number.",
         "tolerance": "The margin must be a number greater than or equal to 0.",
-        "points": "The points must be a number greater than 0, with up to 2 decimals."
+        "points": "The points must be a number greater than 0, with up to 2 decimals.",
+        "correctOptions": "Mark exactly {{ count }} correct options."
       },
       "conflicts": {
         "requestNotReady": "The request is not ready for review yet.",
@@ -9003,18 +9004,45 @@
         "unsupported": "This question type cannot be imported into the bank."
       },
       "title": "Review generated questions",
-      "subtitle": "Review each question: edit, regenerate or discard it. Only approved questions can be imported into your bank.",
+      "subtitle": "Approve the valid questions and discard those that do not meet the criteria. Only approved questions are added to the bank.",
       "loading": "Loading the draft…",
       "loadErrorTitle": "We could not open the draft",
       "retry": "Retry",
       "approvePending": "Approve all pending questions",
-      "approveSet": "Approve the set",
+      "approveSet": "Approve the set and continue",
+      "addTitle": "{{ count }} questions will be added to the course bank",
+      "addTitleNamed": "{{ count }} questions will be added to the bank of {{ course }}",
+      "byType": "By type",
+      "categories": {
+        "add": "Add category",
+        "forAll": "Apply to all",
+        "forAllLabel": "Categories for all the questions",
+        "questionLabel": "Categories of question {{ number }}",
+        "none": "none",
+        "empty": "You have no categories yet. You can create the first one here."
+      },
+      "categoriesNotApplied": "The categories could not be added to {{ count }} questions already in the bank",
+      "categoriesNotAppliedOne": "The categories could not be added to {{ count }} question already in the bank",
+      "importedCount": "{{ count }} questions are now in the bank",
+      "newRequest": "Make another request",
+      "addTitleOne": "{{ count }} question will be added to the course bank",
+      "addTitleNamedOne": "{{ count }} question will be added to the bank of {{ course }}",
+      "importedCountOne": "{{ count }} question is now in the bank",
+      "importButtonOne": "Add {{ count }} question to the bank",
+      "countApprovedOne": "{{ count }} approved",
+      "countDiscardedOne": "{{ count }} discarded",
+      "createdCountOne": "{{ count }} created in your bank.",
+      "existingCountOne": "{{ count }} was already in the bank. Edit it there to make changes.",
+      "outsideCourseCountOne": "{{ count }} was imported before the bank was per course: it does not show in this course bank.",
+      "selectedCountOne": "{{ count }} selected",
+      "approveSetHint": "When no question is left pending, approve the set: the version closes and you can add the approved questions to the bank.",
       "openVersion": "Open a new version",
       "actionError": "The action could not be completed",
       "approveAnyway": "Approve anyway",
-      "importTitle": "Import to the bank",
-      "importDone": "Import finished",
+      "importTitle": "Add to the bank",
+      "importDone": "We finished adding the questions",
       "questions": "Questions",
+      "filterLabel": "Filter questions",
       "filterEmpty": "No questions match this filter",
       "filterHint": "Choose another filter.",
       "filters": {
@@ -9027,10 +9055,15 @@
         "reviewed": "Question {{ position }}: {{ status }}.",
         "saved": "Question {{ position }} saved.",
         "regenerated": "Question {{ position }} regenerated.",
+        "regeneratedCountOne": "{{ count }} question was regenerated.",
+        "regeneratedCount": "{{ count }} questions were regenerated.",
+        "approvedCountOne": "{{ count }} question approved.",
+        "discardedCountOne": "{{ count }} question was discarded.",
+        "restoredCountOne": "{{ count }} question went back to pending.",
         "approvedCount": "{{ count }} questions approved.",
-        "approvedSet": "The set is approved. You can import it into your bank.",
+        "approvedSet": "The set is approved. You can add it to the bank.",
         "version": "Version {{ version }} opened.",
-        "imported": "Import finished: {{ created }} created, {{ existing }} already imported, {{ failed }} could not be imported.",
+        "imported": "Finished adding. Created: {{ created }}. Already there: {{ existing }}. Not added: {{ failed }}.",
         "discardedCount": "{{ count }} questions were discarded.",
         "restoredCount": "{{ count }} questions went back to pending."
       },
@@ -9040,57 +9073,89 @@
         "PENDING": "pending again"
       },
       "versionHeading": "Version {{ version }} · {{ status }}",
-      "counts": "{{ pending }} pending · {{ approved }} approved · {{ discarded }} discarded",
-      "progressLabel": "Review progress",
-      "progressText": "{{ reviewed }} of {{ total }} questions reviewed",
-      "importButton": "Import to the bank",
+      "countApproved": "{{ count }} approved",
+      "countDiscarded": "{{ count }} discarded",
+      "importButton": "Add {{ count }} questions to the bank",
       "confirm": {
+        "regeneratePending": {
+          "titleOne": "Regenerate {{ count }} pending question?",
+          "title": "Regenerate {{ count }} pending questions?",
+          "message": "Each one is replaced by a new one and uses one of its attempts. Approved and discarded questions and those with no attempts left are not included.",
+          "confirm": "Regenerate"
+        },
+        "regenerateSelected": {
+          "titleOne": "Regenerate {{ count }} question?",
+          "title": "Regenerate {{ count }} questions?",
+          "message": "Each one is replaced by a new one and uses one of its attempts. Approved questions and those with no attempts left are not included.",
+          "confirm": "Regenerate"
+        },
         "cancel": "Cancel",
         "approvePending": {
+          "titleOne": "Approve {{ count }} pending question?",
           "title": "Approve {{ count }} pending questions?",
           "message": "Every pending question that can be approved becomes approved. You can send each one back to pending later.",
           "confirm": "Approve {{ count }}"
         },
         "approveSet": {
           "title": "Approve version {{ version }}?",
-          "message": "{{ approved }} approved and {{ discarded }} discarded questions remain. The version cannot be changed afterwards: to fix it you will have to open a new one.",
+          "message": "Remaining: {{ approved }} and {{ discarded }}. The version cannot be changed afterwards: to fix it you will have to open a new one.",
           "confirm": "Approve the version"
         },
         "forceApprove": {
           "title": "Approve with retired material?",
-          "message": "Some questions come from material already retired from the course. The version is approved anyway, with {{ approved }} approved questions, and cannot be changed afterwards.",
+          "message": "Some questions come from material already retired from the course. The version is approved anyway, with {{ approved }}, and cannot be changed afterwards.",
           "confirm": "Approve anyway"
         },
         "import": {
-          "title": "Import {{ count }} questions into your bank?",
-          "message": "The approved questions are added to your question bank. Questions already imported are not duplicated.",
-          "confirm": "Import {{ count }}"
+          "titleOne": "Add {{ count }} question to the bank?",
+          "title": "Add {{ count }} questions to the bank?",
+          "message": "The approved questions are added to the course bank. Questions already there are not duplicated.",
+          "confirm": "Add {{ count }}"
         },
         "discardSelected": {
+          "titleOne": "Discard {{ count }} question?",
           "title": "Discard {{ count }} questions?",
           "message": "The questions are discarded and do not reach the bank. You can put them back to pending later.",
           "confirm": "Discard"
         }
       },
-      "importProgress": "Importing {{ current }} of {{ total }}…",
+      "importProgress": "Adding {{ current }} of {{ total }}…",
       "createdCount": "{{ count }} created in your bank.",
-      "existingCount": "{{ count }} were already imported. Edit them in your bank to make changes.",
+      "existingCount": "{{ count }} were already in the bank. Edit them there to make changes.",
       "outsideCourseCount": "{{ count }} were imported before the bank was per course: they do not show in this course bank.",
-      "goToBank": "Go to the course bank",
+      "goToBank": "Go to the question bank",
       "importFailure": "Question {{ position }}: {{ reason }}",
-      "importing": "Importing…",
+      "importing": "Adding…",
       "versionStatus": {
         "APPROVED": "Approved",
         "IN_REVIEW": "Under review"
       },
+      "startSelecting": "Select several",
+      "stopSelecting": "Finish selecting",
       "selectAll": "Select all",
       "clearSelection": "Clear selection",
       "selectedCount": "{{ count }} selected",
       "approveSelected": "Approve selected ({{ count }})",
       "discardSelected": "Discard selected ({{ count }})",
+      "regenerateSelected": "Regenerate selected ({{ count }})",
+      "regeneratePending": "Regenerate pending ({{ count }})",
+      "regenerateFailedCountOne": "{{ count }} question could not be regenerated.",
+      "regenerateFailedCount": "{{ count }} questions could not be regenerated.",
       "restoreSelected": "Back to pending ({{ count }})",
+      "toEnd": "Go to the end",
       "backToTop": "Back to top",
-      "dismissImport": "Close the import summary"
+      "dismissImport": "Close the summary",
+      "addPageTitle": "Add the questions to the bank",
+      "addPageLead": "Last step: the approved questions go into the course bank and become available for challenges.",
+      "seeAll": "See all in the review",
+      "hideAll": "Hide the review",
+      "versionApprovedAt": "Version {{ version }} · approved on {{ date }}",
+      "showing": "Showing {{ shown }} of {{ total }} questions",
+      "showingOne": "Showing {{ shown }} of {{ total }} question",
+      "newCount": "{{ count }} new",
+      "newCountOne": "{{ count }} new",
+      "existingShort": "{{ count }} existing, not duplicated",
+      "existingShortOne": "{{ count }} existing, not duplicated"
     },
     "aiQuiz": {
       "title": "Create a quiz with AI",
@@ -9125,6 +9190,12 @@
       }
     },
     "generator": {
+      "steps": {
+        "label": "Generator steps",
+        "request": "Request",
+        "review": "Review",
+        "addToBank": "Add to bank"
+      },
       "validation": {
         "documentRequired": "Choose at least one document from the course material.",
         "documentLimit": "Choose up to {{ max }} documents per request.",
@@ -9135,9 +9206,7 @@
         "questionCount": "Ask for between {{ min }} and {{ max }} questions in total.",
         "focus": "The focus topic accepts up to {{ max }} characters.",
         "instructions": "Instructions accept up to {{ max }} characters.",
-        "typeCount": "The number of each type must be a whole number, 0 or more.",
-        "difficultyWhole": "The number of each difficulty must be a whole number, 0 or more.",
-        "difficultyCount": "Spread the {{ total }} questions among the difficulties: they now add up to {{ assigned }}."
+        "typeCount": "The number of each type must be a whole number, 0 or more."
       },
       "failure": {
         "adjust": "Use \"Adjust the request\" to fix it.",
@@ -9182,7 +9251,6 @@
         "generic": "Review the instructions and the generation parameters you entered."
       },
       "title": "Generate questions with AI",
-      "subtitle": "The AI generator writes theoretical questions from the course material. Review them individually; only approved questions enter your bank.",
       "cohortsLoading": "Loading your courses…",
       "cohortsError": "We could not load your courses",
       "connectionHint": "Check your connection and try again.",
@@ -9200,6 +9268,13 @@
       "courseNotAllowed": "You cannot generate questions in this course",
       "courseNotAllowedHint": "The generator is available in courses where you are a full professor, with editing access.",
       "noCourse": "Open the generator from a course",
+      "view": {
+        "label": "List view",
+        "cards": "Grid",
+        "cardsTitle": "Show as a grid",
+        "list": "List",
+        "listTitle": "Show as a list"
+      },
       "noCourseHint": "The generator works with the material of one course: go to the course's question bank and select \"Generate with AI\".",
       "goToCourses": "Go to my courses",
       "newRequest": "New request",
@@ -9229,7 +9304,9 @@
         "PENDING": "Queued",
         "GENERATING": "Generating",
         "READY": "Ready for review",
-        "FAILED": "Failed"
+        "FAILED": "Failed",
+        "IN_REVIEW": "In review",
+        "APPROVED": "Approved"
       },
       "list": {
         "label": "Your generation requests",
@@ -9237,15 +9314,18 @@
         "count": "{{ count }} questions",
         "oneQuestion": "1 question",
         "date": "Requested on {{ date }}",
+        "material": "Material: {{ names }}",
+        "moreDocuments": "{{ name }} and {{ count }} more",
         "follow": "Follow the request from {{ date }}",
         "following": "Following",
         "showStatus": "View status"
       },
       "form": {
-        "material": "Course material",
-        "typeSplitHint": "The AI generates these {{ count }} question types. The other bank types (calculated, drag-and-drop and random matching) are not generated: you create them by hand in the question bank.",
-        "difficultySplit": "Difficulty",
-        "optional": "Optional instructions",
+        "material": "Material",
+        "totalOne": "Total: {{ count }} question",
+        "typeSplitHint": "You can ask for up to {{ max }} questions per request.",
+        "difficultyTotal": "Total by difficulty",
+        "topicAndInstructions": "Topic and instructions",
         "focus": "Focus topic",
         "instructions": "Instructions for the generator",
         "instructionsHint": "Optional. These do not change the number, types or difficulty.",
@@ -9257,8 +9337,6 @@
         "generate": "Generate questions",
         "pages": "{{ count }} pages",
         "onePage": "1 page",
-        "chosen": "Chosen: {{ count }} of {{ max }}",
-        "chosenEmpty": "You have not chosen any documents yet.",
         "catalog": "Available material",
         "searchLabel": "Search the material",
         "searchPlaceholder": "Search {{ count }} documents",
@@ -9266,19 +9344,25 @@
         "searchResults": "Showing {{ shown }} of {{ total }}",
         "searchEmpty": "No document matches “{{ query }}”.",
         "limitReached": "You reached the limit of {{ max }} documents. Remove one to choose another.",
-        "optionalSummary": "Focus topic and instructions for the generator",
+        "optionalBadge": "Optional",
         "pageFromShort": "From page",
         "pageToShort": "To page",
-        "questionsByType": "Questions by type",
+        "quantityTypeDifficulty": "Quantity, type and difficulty",
         "total": "Total: {{ count }} questions",
         "addType": "Add type",
         "removeType": "Remove {{ type }}",
         "typesEmpty": "You have not chosen any question types yet. Add at least one.",
-        "totalLabel": "Total questions",
-        "totalOf": "{{ count }} of {{ max }}",
-        "assignedLabel": "Questions spread by difficulty",
-        "assigned": "You spread {{ count }} of {{ total }} questions.",
-        "spreadEvenly": "Split evenly"
+        "spreadEvenly": "Split evenly",
+        "documentsBadge": "{{ count }} documents",
+        "documentsBadgeOne": "{{ count }} document",
+        "questionsBadge": "{{ count }} questions",
+        "questionsBadgeOne": "{{ count }} question",
+        "generateCount": "Generate {{ count }} questions",
+        "generateCountOne": "Generate {{ count }} question",
+        "pagesRange": "Pages",
+        "pagesRangeTo": "to",
+        "decrease": "One less: {{ label }}",
+        "increase": "One more: {{ label }}"
       },
       "types": {
         "MULTIPLE_CHOICE": "Multiple choice",
@@ -9308,7 +9392,33 @@
         "CLOZE": "Fill in a text with several gaps."
       },
       "dismiss": "Close the notice",
-      "materialLoadFailed": "The course material could not be loaded. Reload the list to continue."
+      "materialLoadFailed": "The course material could not be loaded. Reload the list to continue.",
+      "mode": {
+        "label": "Difficulty of {{ type }}",
+        "edit": "Edit",
+        "RANDOM": "Random",
+        "EASY": "Easy",
+        "HARD": "Hard",
+        "CUSTOM": "Custom"
+      },
+      "custom": {
+        "back": "Back to the request",
+        "title": "Custom · {{ type }}",
+        "hint": "Set how many questions of each difficulty you want. The generator writes them accordingly.",
+        "hintChoice": "Set how many questions of each difficulty you want and how each one is built.",
+        "byDifficulty": "Questions by difficulty",
+        "assigned": "{{ count }} of {{ total }}",
+        "sumHint": "The sum must match the {{ type }} questions of the request ({{ count }}).",
+        "eachQuestion": "Each question",
+        "questions": "{{ count }}",
+        "eachQuestionHint": "The difficulty of each question comes from step 1. Here you only set the options and the correct answers.",
+        "questionColumn": "Question",
+        "difficultyColumn": "Difficulty",
+        "options": "Options",
+        "correct": "Correct answers",
+        "choicesError": "Each question takes {{ min }} to {{ max }} options, at least one correct and at least one wrong.",
+        "done": "Done"
+      }
     },
     "draftQuestion": {
       "generationError": "This question could not be generated",
@@ -9319,10 +9429,13 @@
       "expectedWord": "Expected answer (one word)",
       "guide": "Guide answer for grading",
       "cancel": "Cancel",
-      "correct": "(correct)",
+      "correctBadge": "Correct",
+      "requestedDifficulty": "Requested: {{ difficulty }}",
+      "undo": "Undo",
+      "undoApproval": "Undo the approval of question {{ number }}",
       "answerLabel": "Answer:",
-      "expected": "Expected answer:",
-      "guideLabel": "Guide answer:",
+      "expected": "Expected answer",
+      "guideLabel": "Guide answer",
       "source": "Source material excerpt",
       "suspicious": "Suspicious excerpt",
       "suspiciousHint": "This excerpt appears to contain embedded instructions. Review the question carefully.",
@@ -9350,17 +9463,17 @@
       "save": "Save changes",
       "saving": "Saving…",
       "working": "Working…",
-      "regenerate": "Regenerate ({{ count }} remaining)",
+      "regenerate": "Regenerate",
       "optionFallback": "Option {{ number }}",
       "highlight": "Review this question",
-      "pairsLabel": "Correct pairs:",
-      "pair": "{{ left }} → {{ right }}",
+      "pairsLabel": "Correct pairs",
+      "pairWith": "matches",
       "pairLeft": "Item {{ number }}",
       "pairRight": "Match for item {{ number }}",
       "addPair": "Add pair",
       "removePair": "Remove",
       "removePairLabel": "Remove pair {{ number }}",
-      "orderLabel": "Correct order:",
+      "orderLabel": "Correct order",
       "position": "Position {{ number }}",
       "moveUp": "Move up",
       "moveDown": "Move down",
@@ -9372,7 +9485,7 @@
       "moved": "Item moved to position {{ number }}.",
       "text": "Text with gaps",
       "textHint": "Mark each gap with ___ (three underscores).",
-      "textLabel": "Text:",
+      "textLabel": "Text",
       "gap": "Gap {{ number }}",
       "gapOption": "Option {{ option }} of gap {{ number }}",
       "gapCorrect": "Correct option of gap {{ number }}",
@@ -9381,7 +9494,7 @@
       "removeOptionLabel": "Remove the last option of gap {{ number }}",
       "expectedValue": "Expected value",
       "tolerance": "Margin (±)",
-      "expectedValueLabel": "Expected value:",
+      "expectedValueLabel": "Expected value",
       "toleranceLabel": "Margin: ± {{ value }}",
       "exact": "Exact value, no margin",
       "blankType": "Type of blank {{ number }}",
@@ -9394,8 +9507,10 @@
       "blankValue": "Expected value of blank {{ number }}",
       "blankTolerance": "Margin (±) of blank {{ number }}",
       "pairTitle": "Pair {{ number }}",
-      "sourceLine": "Source: {{ name }}, p. {{ page }}",
-      "select": "Select question {{ number }}"
+      "sourcePage": "· p. {{ page }}",
+      "select": "Select question {{ number }}",
+      "moreActions": "More actions for question {{ number }}",
+      "correctOptions": "Mark the {{ count }} correct options"
     }
   },
   "languageCatalog": {
@@ -24549,9 +24664,9 @@
         "step3": "An approved version no longer changes: to fix it, open a new version."
       },
       "draftImport": {
-        "title": "Import into the bank",
-        "step1": "Importing copies the approved questions into the question bank of your course.",
-        "step2": "A question that was already imported is not duplicated."
+        "title": "Add to the bank",
+        "step1": "Adding copies the approved questions to the course bank.",
+        "step2": "A question already in the bank is not duplicated."
       }
     },
     "title": "Question bank",
