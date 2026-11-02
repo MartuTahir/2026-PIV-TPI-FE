@@ -253,7 +253,8 @@ export class TheoryBankService {
   fetchAll(query: Omit<BankPageQuery, 'page' | 'size'>): Observable<TheoryItemSummary[]> {
     const page = (index: number): Observable<BankPage<TheoryItemSummary>> => {
       const { url, params } = bankPageRequest({ ...query, page: index, size: BANK_MAX_PAGE_SIZE });
-      // Its only caller, «add all» of the composer, says a failure itself (addAllFailed).
+      // Quiet for every caller: «add all» of the composer says a failure itself (addAllFailed), and
+      // check:error-toasts holds any other caller to telling it too.
       return this.httpService.get<BankPage<TheoryItemSummary>>(url, {
         params: params as Record<string, string | number>,
         context: skipErrorToast(),

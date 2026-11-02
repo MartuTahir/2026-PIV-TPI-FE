@@ -280,6 +280,66 @@ test('reads a handler that delegates the message, and a typed of() as absorbing'
   assert.equal(absorbed[0].kind, 'error absorbed by the caller');
 });
 
+test('checks every caller of a method that silences its own request', () => {
+  const service = `  save(): Observable<void> {
+    return this.http.post<void>('/things', {}, { context: skipErrorToast() });
+  }`;
+  assert.deepEqual(
+    scenario({ service, page: `  run(): void { this.things.save()${shows}; }` }),
+    [],
+  );
+  const silent = scenario({
+    service,
+    page: `  run(): void {
+    this.things.save().subscribe({ error: () => this.saving.set(false) });
+  }`,
+  });
+  assert.equal(silent.length, 1);
+  assert.equal(silent[0].kind, 'quiet, but the handler does not tell the failure');
+  // A method that absorbs its own failure hands its callers none.
+  const absorbed = `  load(): Observable<string> {
+    return this.http
+      .get<string>('/things', { context: skipErrorToast() })
+      .pipe(catchError(() => of('default')));
+  }`;
+  assert.deepEqual(
+    scenario({ service: absorbed, page: `  run(): void { this.things.load().subscribe(); }` }),
+    [],
+  );
+});
+
+test('reads a quiet option under a condition with its default', () => {
+  const page = method => `  run(): void { this.things.${method}()${shows}; }`;
+  const loudByDefault = `  remove(options: { quiet?: boolean } = {}): Observable<void> {
+    return this.http.delete<void>('/things', options.quiet ? { context: skipErrorToast() } : undefined);
+  }`;
+  const quietByDefault = `  list(options: { quiet?: boolean } = {}): Observable<string[]> {
+    return this.http.get<string[]>('/things', options.quiet !== false ? { context: skipErrorToast() } : undefined);
+  }`;
+  assert.equal(scenario({ service: loudByDefault, page: page('remove') }).length, 1);
+  assert.deepEqual(
+    scenario({
+      service: loudByDefault,
+      page: `  run(): void { this.things.remove({ quiet: true })${shows}; }`,
+    }),
+    [],
+  );
+  assert.deepEqual(scenario({ service: quietByDefault, page: page('list') }), []);
+});
+
+test('follows a call to a method of the same class', () => {
+  const findings = run({
+    'src/app/things.page.ts': `export class ThingsPage {
+  private readonly http = inject(HttpGenericService);
+  readonly error = signal('');
+  private load(): Observable<string[]> { return this.http.get<string[]>('/things'); }
+  run(): void { this.load()${shows}; }
+}`,
+  });
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].target, 'ThingsPage.load');
+});
+
 test('flags a resource whose error the template shows', () => {
   const service = `  listResource(): HttpResourceRef<string[] | undefined> {
     return this.http.resource<string[]>(() => '/things');

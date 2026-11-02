@@ -1,5 +1,5 @@
 /**
- * Rules of check-error-toasts (AGENTS.md FORBIDDEN #12): a request whose caller handles its failure
+ * Rules of check-error-toasts (AGENTS.md FORBIDDEN #14): a request whose caller handles its failure
  * must carry `skipErrorToast()`, or the person reads the same failure twice (the screen's message
  * and the global toast). Since the interceptor stopped muting `validation`, `access-denied` and
  * `too-many-attempts`, a missed declaration shows for those too. The other way round, a request the
@@ -10,7 +10,7 @@
  * constructor parameter), `inject(X).<method>()`, and a local or parameter set to `inject(X)`
  * (functions, guards, `withMethods` of a signal store). A class is told from another of the same
  * name by the import of the calling file. Calls on `HttpGenericService` and `HttpClient`, and
- * `httpResource()`, are checked like any other.
+ * `httpResource()`, are checked like any other, and so are calls to a method of the same class.
  *
  * A call whose request is not quiet is flagged when the caller
  *   - subscribes with an error handler or a `catchError` that shows something (a toast, an error
@@ -18,14 +18,20 @@
  *     failure (`of(...)`, `EMPTY`), or
  *   - keeps a resource whose `error()` or `status()` the class or its template reads.
  * A handler that only resets state (`saving.set(false)`) leaves the toast as the one notice, so it
- * is not flagged. A call the caller itself makes quiet (by its arguments) while its handler only
- * resets state, or with no error handler at all, is flagged too: that failure reaches nobody.
+ * is not flagged. A quiet call whose handler only resets state, or that has no error handler at
+ * all, is flagged too: that failure reaches nobody. That holds whether the caller made it quiet (by
+ * its arguments) or the method is quiet for every caller, so a method that silences its request on
+ * behalf of its callers has each of them checked, the ones added later included. A method whose own
+ * statement absorbs or tells every failure (`catchError(() => of(fallback))`) hands its callers no
+ * failure, so they are not.
  *
  * Quiet is recognized from `skipErrorToast()`, `SKIP_ERROR_TOAST, true`, `quiet: true`/`silent:
  * true`, the helpers that build them (found by what they return, not by name), and a local or
  * parameter of the calling function whose value is one of those. A bare `true` counts only in the
  * position of a method's own quiet parameter (`create(item, true)` for `create(item, ownError?:
- * boolean)`).
+ * boolean)`). A request quiet under a condition on the method's options (`options.quiet ? QUIET :
+ * undefined`) lets the caller decide, and a call without options gets what the condition gives
+ * with every option unset (`options.quiet !== false` is quiet by default).
  *
  * Not seen: a request built outside a class or function the call reaches (a callback handed over
  * from another file), a service reached through an alias of a field (`const s = this.service`), a
@@ -69,7 +75,7 @@ const HELPER_MEMBER = /quiet|silent|skip|inline|context|option|idempot|failure|w
 const OPTION_PARAM = /option|opts|context|quiet|silent|config|own/i;
 /** What a handler does when it tells the failure. */
 const SHOWS =
-  /toast|feedback|notify|\.error\(|[Ee]rror[A-Za-z]*\.set\(|[Mm]essage|[Ff]ail|announce|liveAlert|alert|emit\(|problem|errorKey|[Nn]otice|[Ww]arning|patchState\([^)]*\berror/;
+  /toast|feedback|notify|\.error\(|[Ee]rror[A-Za-z]*\.set\(|[Mm]essage|[Ff]ail|announce|liveAlert|alert|emit\(|problem|errorKey|[Nn]otice|[Ww]arning|patchState\([^)]*\berror|['"](error|failed)['"]/;
 const ABSORBS = /\bof\s*(<[^>()]*>)?\s*\(|EMPTY|return null|return undefined/;
 /** How much of a method or local function a handler calls is read with it. */
 const FOLLOWED_LENGTH = 1500;
@@ -441,6 +447,8 @@ export function findDoubleErrors(files, readTemplate, repoRoot) {
     let loud = false;
     let quiet = false;
     let param = false;
+    // A caller that passes no options gets the quiet request.
+    let defaultQuiet = false;
     const options = entry.params
       .map((name, index) => ({ name, index }))
       .filter(({ name }) => OPTION_PARAM.test(name));
@@ -451,13 +459,49 @@ export function findDoubleErrors(files, readTemplate, repoRoot) {
           new RegExp(`\\b${name.replace('$', '\\$')}\\b`).test(textOf(arg, cls.sf)),
         ),
       );
+    const namesOption = node =>
+      optionNames.some(name =>
+        new RegExp(`\\b${name.replace('$', '\\$')}\\b`).test(textOf(node, cls.sf)),
+      );
+    // `options.quiet ? { context: QUIET() } : undefined`: the caller decides. Without options the
+    // condition is read with every option unset, so `options.quiet !== false ? QUIET : undefined`
+    // is quiet by default.
+    const onOption = call => {
+      for (const arg of call.arguments) {
+        let node = arg;
+        while (ts.isParenthesizedExpression(node)) node = node.expression;
+        if (ts.isConditionalExpression(node) && namesOption(node.condition)) {
+          const unset = defaultOf(node.condition, namesOption);
+          const branch = unset === UNKNOWN ? null : unset ? node.whenTrue : node.whenFalse;
+          return { defaultQuiet: !!branch && quietArg(cls.file, cls.sf, branch) };
+        }
+      }
+      return null;
+    };
+    // A quiet request whose own statement tells or absorbs every failure (`catchError(() => of(x))`)
+    // hands its callers no failure: the method is not quiet for them.
+    const silences = call => {
+      const handling = handlingOf(call, ctx);
+      return !handling.told || /throwError/.test(handling.handler);
+    };
     const judge = (reached, call) => {
-      if (reached.result === 'quiet') quiet = true;
+      if (reached.result === 'quiet') quiet ||= silences(call);
       else if (reached.result === 'loud') loud = true;
       else if (reached.result === 'param') {
-        if (quietCall(ctx, call, reached.options)) quiet = true;
-        else if (forwards(call)) param = true;
-        else loud = true;
+        const choice = onOption(call);
+        if (choice) {
+          param = true;
+          defaultQuiet ||= choice.defaultQuiet;
+        } else if (quietCall(ctx, call, reached.options)) {
+          quiet ||= silences(call);
+        } else if (forwards(call)) {
+          param = true;
+          defaultQuiet ||= !!reached.defaultQuiet;
+        } else if (reached.defaultQuiet && !passesOptions(call, reached.options)) {
+          quiet ||= silences(call);
+        } else {
+          loud = true;
+        }
       }
     };
     const visit = node => {
@@ -480,9 +524,58 @@ export function findDoubleErrors(files, readTemplate, repoRoot) {
           : quiet
             ? 'quiet'
             : 'none';
-    const judged = { result, options: options.map(({ index }) => index) };
+    const judged = {
+      result,
+      options: options.map(({ index }) => index),
+      defaultQuiet: result === 'param' && !loud && defaultQuiet,
+    };
     memo.set(key, judged);
     return judged;
+  };
+
+  /** Does the call pass anything in the option positions of the method? */
+  const passesOptions = (call, optionIndexes) =>
+    optionIndexes.some(index => !!call.arguments[index]);
+
+  const UNKNOWN = Symbol('unknown');
+  /**
+   * The value of a condition when every option is unset (`undefined`), or UNKNOWN. Enough for
+   * `options.quiet`, `!options.quiet`, `options.quiet !== false`, `options?.quiet ?? true`.
+   */
+  const defaultOf = (node, namesOption) => {
+    while (ts.isParenthesizedExpression(node)) node = node.expression;
+    if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
+    if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
+    if (ts.isIdentifier(node) && node.text === 'undefined') return undefined;
+    if ((ts.isPropertyAccessExpression(node) || ts.isIdentifier(node)) && namesOption(node)) {
+      return undefined;
+    }
+    if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
+      const value = defaultOf(node.operand, namesOption);
+      return value === UNKNOWN ? UNKNOWN : !value;
+    }
+    if (ts.isBinaryExpression(node)) {
+      const left = defaultOf(node.left, namesOption);
+      const right = defaultOf(node.right, namesOption);
+      if (left === UNKNOWN || right === UNKNOWN) return UNKNOWN;
+      switch (node.operatorToken.kind) {
+        case ts.SyntaxKind.EqualsEqualsEqualsToken:
+          return left === right;
+        case ts.SyntaxKind.ExclamationEqualsEqualsToken:
+          return left !== right;
+        case ts.SyntaxKind.EqualsEqualsToken:
+          return left == right;
+        case ts.SyntaxKind.ExclamationEqualsToken:
+          return left != right;
+        case ts.SyntaxKind.AmpersandAmpersandToken:
+          return left && right;
+        case ts.SyntaxKind.BarBarToken:
+          return left || right;
+        case ts.SyntaxKind.QuestionQuestionToken:
+          return left ?? right;
+      }
+    }
+    return UNKNOWN;
   };
 
   const statementOf = node => {
@@ -555,6 +648,31 @@ export function findDoubleErrors(files, readTemplate, repoRoot) {
     return texts.length ? `\n${texts.join('\n')}` : '';
   };
 
+  /**
+   * How the statement of a call handles a failure: its handler text, whether it only rethrows, and
+   * `told`, the kind of handling when it shows or absorbs the failure (null otherwise).
+   */
+  const handlingOf = (call, ctx) => {
+    const statement = statementOf(call);
+    const text = handledText(statement, ctx.sf);
+    // Every handler of the statement: `error:` keys of an observer (not an `(error: unknown)`
+    // parameter) and `catchError(...)`.
+    const observers = [...text.matchAll(/[{,]\s*error\s*:[\s\S]{0,900}/g)].map(([match]) => match);
+    const catches = [...text.matchAll(/catchError\s*\([\s\S]{0,900}/g)].map(([match]) => match);
+    const own = [...observers, ...catches].join('\n');
+    const rethrowsOnly =
+      !observers.length &&
+      catches.length > 0 &&
+      catches.every(handler => /throwError/.test(handler) && !ABSORBS.test(handler));
+    const handler = own && !rethrowsOnly ? own + followedBy(own, statement, ctx) : own;
+    let told = null;
+    if (handler && !rethrowsOnly) {
+      if (SHOWS.test(handler)) told = 'error shown by the caller';
+      else if (ABSORBS.test(handler)) told = 'error absorbed by the caller';
+    }
+    return { statement, text, handler, rethrowsOnly, told };
+  };
+
   const nameOf = node => {
     for (let current = node; current; current = current.parent) {
       if (ts.isClassDeclaration(current) && current.name) return current.name.text;
@@ -593,30 +711,24 @@ export function findDoubleErrors(files, readTemplate, repoRoot) {
     };
     const check = (call, ctx) => {
       const target = targetOf(call, ctx);
-      if (!target || target.self) return;
-      const reached = target.pass ? PARAM : loudness(target.key, target.method);
+      if (!target) return;
+      const targetKey = target.self ? ctx.cls.key : target.key;
+      const targetMethod = target.self ?? target.method;
+      const reached = target.pass ? PARAM : loudness(targetKey, targetMethod);
       let loud = reached.result === 'loud';
+      // Quiet whoever calls: the method silences its own request.
+      let quietInside = reached.result === 'quiet';
       let silencedHere = false;
       if (reached.result === 'param') {
         silencedHere = quietCall(ctx, call, target.pass ? undefined : reached.options);
-        loud = !silencedHere;
+        // Quiet by default: a call that passes no options gets the quiet request.
+        quietInside =
+          !silencedHere && !!reached.defaultQuiet && !passesOptions(call, reached.options);
+        loud = !silencedHere && !quietInside;
       }
-      if (!loud && !silencedHere) return;
+      if (!loud && !silencedHere && !quietInside) return;
 
-      const statement = statementOf(call);
-      const text = handledText(statement, sf);
-      // Every handler of the statement: `error:` keys of an observer (not an `(error: unknown)`
-      // parameter) and `catchError(...)`.
-      const observers = [...text.matchAll(/[{,]\s*error\s*:[\s\S]{0,900}/g)].map(
-        ([match]) => match,
-      );
-      const catches = [...text.matchAll(/catchError\s*\([\s\S]{0,900}/g)].map(([match]) => match);
-      const own = [...observers, ...catches].join('\n');
-      const rethrowsOnly =
-        !observers.length &&
-        catches.length > 0 &&
-        catches.every(handler => /throwError/.test(handler) && !ABSORBS.test(handler));
-      const handler = own && !rethrowsOnly ? own + followedBy(own, statement, ctx) : own;
+      const { statement, text, handler, rethrowsOnly, told } = handlingOf(call, ctx);
       let kind = null;
       const property = ts.isPropertyDeclaration(statement) && ts.isIdentifier(statement.name);
       if (property && ctx.cls) {
@@ -625,12 +737,10 @@ export function findDoubleErrors(files, readTemplate, repoRoot) {
           kind = 'resource error shown';
         }
       }
-      if (!kind && handler && !rethrowsOnly) {
-        if (SHOWS.test(handler)) kind = 'error shown by the caller';
-        else if (ABSORBS.test(handler)) kind = 'error absorbed by the caller';
-      }
-      if (silencedHere) {
-        // The caller asked for silence: its handler must tell the failure, or nobody does.
+      kind ??= told;
+      if (silencedHere || quietInside) {
+        // The request is silenced, by this caller or by the method for every caller: the handler
+        // of this caller must tell the failure, or nobody does.
         const subscribed = /\.subscribe\s*\(/.test(text);
         if (kind || property || !subscribed || rethrowsOnly) return;
         kind = handler
@@ -643,7 +753,7 @@ export function findDoubleErrors(files, readTemplate, repoRoot) {
         ? target.method
           ? `${target.pass}.${target.method}`
           : target.pass
-        : `${classes.get(target.key).name}.${target.method}`;
+        : `${classes.get(targetKey).name}.${targetMethod}`;
       const line = sf.getLineAndCharacterOfPosition(call.getStart(sf)).line + 1;
       findings.push({ file, line, caller: nameOf(call), target: targetName, kind });
     };

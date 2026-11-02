@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
- * Double error gate (AGENTS.md FORBIDDEN #12): a request whose screen shows or absorbs its failure
+ * Double error gate (AGENTS.md FORBIDDEN #14): a request whose screen shows or absorbs its failure
  * carries `skipErrorToast()`; otherwise the person reads the failure twice, the screen's message
- * and the global toast. See error-toast-rules.mjs for what counts as showing and as quiet.
+ * and the global toast. The other way round, a quiet request is told by its caller, or nobody tells
+ * it. See error-toast-rules.mjs for what counts as showing and as quiet.
  *
  * Existing debt lives in .harness/error-toasts-baseline.json (ratchet, same model as check-i18n):
  * a file keeps its current count but never exceeds it; new files start at zero.
@@ -80,7 +81,7 @@ if (update) {
 
 if (over.length) {
   console.error(
-    '[check:error-toasts] A request whose screen shows or absorbs its failure still raises the global toast:',
+    '[check:error-toasts] A request failure is told twice (by its screen and by the global toast) or by nobody:',
   );
   for (const finding of findings.filter(f => over.some(([file]) => file === f.file))) {
     console.error(
@@ -88,7 +89,7 @@ if (over.length) {
     );
   }
   console.error(
-    '  Pass `{ context: skipErrorToast() }` (or the quiet option of the method), or, if the toast is the only notice on purpose, add `error-toast-exempt: <reason>` on that line.',
+    '  Told twice: pass `{ context: skipErrorToast() }` (or the quiet option of the method). Told by nobody: say the failure in the handler, or let the toast say it. If either is on purpose, add `error-toast-exempt: <reason>` on that line.',
   );
   process.exit(1);
 }
