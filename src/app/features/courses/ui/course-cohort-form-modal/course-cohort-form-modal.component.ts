@@ -27,7 +27,6 @@ import {
   GenericRadioOption,
   GenericSegmented,
   GenericSegmentedOption,
-  GenericSelect,
   GenericSelectOption,
   GenericStep,
   GenericStepper,
@@ -59,6 +58,7 @@ import {
 import {
   CloneCourseCohortRequest,
   CohortModality,
+  CohortProfessorRole,
   CourseCohortItem,
   CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
@@ -110,7 +110,6 @@ function cohortYear(startDate: string): number {
     GenericDrawer,
     GenericRadioGroup,
     GenericSegmented,
-    GenericSelect,
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
@@ -367,21 +366,8 @@ function cohortYear(startDate: string): number {
                 />
               </div>
 
-              <!-- Color, uso de IA y Visibilidad -->
-              <div class="grid-3">
-                <div class="color-select-row">
-                  <generic-select
-                    [label]="'courses.cohortForm.color' | t"
-                    [options]="colorOptions()"
-                    [disabled]="submitting()"
-                    [value]="selectsReady() ? color() : ''"
-                    (valueChange)="color.set($event)"
-                  />
-                  @if (color()) {
-                    <span class="swatch" [style.background]="color()" aria-hidden="true"></span>
-                  }
-                </div>
-
+              <!-- Uso de IA y Visibilidad -->
+              <div class="grid-2">
                 <div class="field-box">
                   <span class="field-label" id="ai-enabled-label">
                     {{ 'courses.cohortForm.aiLabel' | t }}
@@ -805,12 +791,6 @@ function cohortYear(startDate: string): number {
                   <div class="flex-between summary-row">
                     <span class="summary-key">{{ 'courses.cohortForm.summary.tags' | t }}</span>
                     <span class="summary-val">{{ tags() }}</span>
-                  </div>
-                }
-                @if (color()) {
-                  <div class="flex-between summary-row">
-                    <span class="summary-key">{{ 'courses.cohortForm.summary.color' | t }}</span>
-                    <span class="summary-val" [style.color]="color()">{{ color() }}</span>
                   </div>
                 }
                 @if (gitOrganization().trim()) {
@@ -1804,7 +1784,9 @@ export class CourseCohortFormModalComponent {
 
   addProfessor(prof: ProfessorOption): void {
     if (!this.assignedProfessors().some(p => p.id === prof.id)) {
-      this.assignedProfessors.update(list => [...list, prof]);
+      const isGestorRole = (prof.role ?? '').toLowerCase() === 'gestor';
+      const normalizedProf: ProfessorOption = isGestorRole ? { ...prof, role: 'Gestor' } : prof;
+      this.assignedProfessors.update(list => [...list, normalizedProf]);
     }
     this.professorSearch.set('');
   }
@@ -1974,6 +1956,7 @@ export class CourseCohortFormModalComponent {
     }
 
     const assigned = this.assignedProfessors();
+    const selfId = this.authService?.currentUser()?.id;
     const primaryProfId = assigned.length > 0 ? assigned[0].id : undefined;
     const allProfIds = assigned.length > 0 ? assigned.map(p => p.id) : undefined;
     const deadline = this.enrollmentDeadline().trim() || undefined;
@@ -1999,7 +1982,10 @@ export class CourseCohortFormModalComponent {
       id: p.id,
       name: p.name,
       email: p.email,
-      role: p.role ?? 'Profesor',
+      role:
+        p.role === 'Gestor' || p.role === 'GESTOR' || (p.id === selfId && this.isGestor())
+          ? 'GESTOR'
+          : (p.role ?? 'Profesor'),
     }));
     const settingsPayload: Record<string, unknown> = {
       modality: this.modality(),
@@ -2019,6 +2005,12 @@ export class CourseCohortFormModalComponent {
       ...(profsList.length > 0 ? { professors: profsList } : {}),
     };
 
+    const explicitProfessorsPayload: { professorId: string; role: CohortProfessorRole }[] =
+      profsList.map(p => ({
+        professorId: p.id,
+        role: p.role === 'GESTOR' ? 'GESTOR' : 'PROFESSOR',
+      }));
+
     this.submitted.emit({
       courseBaseId: this.courseBaseId(),
       startDate: this.startDate().trim(),
@@ -2026,6 +2018,7 @@ export class CourseCohortFormModalComponent {
       ...(gitOrg ? { organization: gitOrg } : {}),
       ...(primaryProfId ? { professorId: primaryProfId } : {}),
       ...(allProfIds ? { professorIds: allProfIds } : {}),
+      ...(explicitProfessorsPayload.length > 0 ? { professors: explicitProfessorsPayload } : {}),
       settings: settingsPayload,
       aiEnabled: this.aiEnabled(),
     });

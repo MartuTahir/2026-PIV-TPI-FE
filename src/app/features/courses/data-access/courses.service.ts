@@ -128,6 +128,9 @@ export class CoursesService {
       ...(payload.professorIds && payload.professorIds.length > 0
         ? { professorIds: payload.professorIds }
         : {}),
+      ...(payload.professors && payload.professors.length > 0
+        ? { professors: payload.professors }
+        : {}),
       ...(payload.organization ? { organization: payload.organization } : {}),
       ...(payload.settings ? { settings: payload.settings } : {}),
       ...(payload.aiEnabled !== undefined ? { aiEnabled: payload.aiEnabled } : {}),

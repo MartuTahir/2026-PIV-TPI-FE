@@ -494,6 +494,10 @@ describe('CourseCohortFormModalComponent', () => {
       endDate: '2027-07-31',
       professorId: 'prof-1',
       professorIds: ['prof-1', 'prof-2'],
+      professors: [
+        { professorId: 'prof-1', role: 'PROFESSOR' },
+        { professorId: 'prof-2', role: 'PROFESSOR' },
+      ],
       settings: {
         modality: 'HYBRID',
         displayName: 'Programación IV-2027',
