@@ -10979,7 +10979,15 @@
       "distribution": {
         "title": "Distribuição por estrelas",
         "oneStar": "1 estrela",
-        "stars": "{{ count }} estrelas"
+        "stars": "{{ count }} estrelas",
+        "chartCaption": "Quantidade de respostas por estrelas"
+      },
+      "npsChart": {
+        "title": "Distribuição do NPS",
+        "caption": "Percentual de promotores, neutros e detratores",
+        "promoters": "Promotores",
+        "passives": "Neutros",
+        "detractors": "Detratores"
       },
       "empty": {
         "title": "Sem KPIs",

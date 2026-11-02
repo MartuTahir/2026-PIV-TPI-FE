@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   GenericButton,
   GenericCallout,
+  GenericChartPoint,
   GenericEmptyState,
   GenericInput,
   GenericSkeleton,
@@ -21,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
@@ -36,7 +38,7 @@ import { formatCount, formatNps, formatPercent } from '../../../../utils/kpi-for
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
 import { REPORT_CONFIG_ERROR_KEYS } from '../../../15-report-builder/data-access/report-config.validation';
-import { CsatKpi, CsatKpiStatus, csatKpiStatus } from '../../data-access/csat-kpi.models';
+import { CsatKpi, CsatKpiStatus, NpsKpi, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import {
   KpiDashboardService,
   KpiExportRequest,
@@ -69,6 +71,7 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
   imports: [
     CourseKpiCardComponent,
     CoursePickerComponent,
+    DashboardAccessibleChartComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
@@ -141,6 +144,37 @@ export class KpiDashboardPageComponent {
     return course === ''
       ? this.service.kpi()
       : (this.service.courseKpis().find(entry => entry.courseId === course) ?? null);
+  });
+
+  /** Points of the star chart, one per star, with the same labels as the text list under it. */
+  readonly starChartPoints = computed<GenericChartPoint[]>(() => {
+    const distribution = this.kpi()?.distribution ?? {};
+    // `lang()` makes the labels follow the language, which `t()` alone does not.
+    this.i18n.lang();
+    return STAR_KEYS.map(star => ({
+      label: this.i18n.t(
+        star === '1'
+          ? 'admin.kpiDashboard.distribution.oneStar'
+          : 'admin.kpiDashboard.distribution.stars',
+        { count: star },
+      ),
+      value: distribution[star] ?? 0,
+    }));
+  });
+
+  /** Points of the NPS donut; empty while any share is hidden, so no chart shows partial data. */
+  readonly npsChartPoints = computed<GenericChartPoint[]>(() => {
+    const nps: Partial<NpsKpi> = this.kpi()?.nps ?? {};
+    const { promotersPct = null, passivesPct = null, detractorsPct = null } = nps;
+    this.i18n.lang();
+    if (promotersPct === null || passivesPct === null || detractorsPct === null) {
+      return [];
+    }
+    return [
+      { label: this.i18n.t('admin.kpiDashboard.npsChart.promoters'), value: promotersPct },
+      { label: this.i18n.t('admin.kpiDashboard.npsChart.passives'), value: passivesPct },
+      { label: this.i18n.t('admin.kpiDashboard.npsChart.detractors'), value: detractorsPct },
+    ];
   });
 
   /** Start of the period selector: the last 30 days by default (S3-24). The KPIs have no period. */

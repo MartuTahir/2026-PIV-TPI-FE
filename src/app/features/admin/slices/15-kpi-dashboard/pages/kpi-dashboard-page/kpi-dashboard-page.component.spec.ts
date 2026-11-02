@@ -1,12 +1,14 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Provider, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
+import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { REPORT_CONFIG_ERROR_MESSAGES } from '../../../15-report-builder/data-access/report-config.validation';
@@ -151,6 +153,73 @@ describe('KpiDashboardPageComponent', () => {
     const text = host().textContent ?? '';
     expect(text).toContain('Distribución por estrellas');
     expect(text).toContain('5 estrellas');
+  });
+
+  describe('charts', () => {
+    /** Charts on screen, in order: the stars first, then the NPS split when there is one. */
+    const charts = (): DashboardAccessibleChartComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(DashboardAccessibleChartComponent))
+        .map(chart => chart.componentInstance as DashboardAccessibleChartComponent);
+
+    const NPS = {
+      score: 40,
+      promotersPct: 60,
+      passivesPct: 20,
+      detractorsPct: 20,
+      responses: 100,
+      distribution: {},
+    };
+
+    it('draws the stars as a bar chart named by a text caption', () => {
+      const [stars] = charts();
+
+      expect(stars.chartType()).toBe('bar');
+      expect(stars.caption()).toBe('Cantidad de respuestas por estrellas');
+      expect(stars.chartData()).toEqual([
+        { label: '1 estrella', value: 12 },
+        { label: '2 estrellas', value: 18 },
+        { label: '3 estrellas', value: 40 },
+        { label: '4 estrellas', value: 80 },
+        { label: '5 estrellas', value: 150 },
+      ]);
+    });
+
+    it('keeps the list of stars as the text alternative of the chart', () => {
+      expect(host().querySelectorAll('.star-distribution .star-row')).toHaveLength(5);
+    });
+
+    it('draws no chart while the distribution is hidden', () => {
+      kpi.set({ ...PLATFORM_KPI, distribution: {}, insufficientSample: true, nps: NPS });
+      fixture.detectChanges();
+
+      expect(charts()).toHaveLength(0);
+    });
+
+    it('draws the NPS split as a donut of promoters, passives and detractors', () => {
+      kpi.set({ ...PLATFORM_KPI, nps: NPS });
+      fixture.detectChanges();
+
+      const [, nps] = charts();
+
+      expect(charts()).toHaveLength(2);
+      expect(nps.chartType()).toBe('donut');
+      expect(nps.chartData()).toEqual([
+        { label: 'Promotores', value: 60 },
+        { label: 'Pasivos', value: 20 },
+        { label: 'Detractores', value: 20 },
+      ]);
+    });
+
+    it('draws no NPS chart when its shares are hidden', () => {
+      kpi.set({
+        ...PLATFORM_KPI,
+        nps: { ...NPS, score: null, promotersPct: null, passivesPct: null, detractorsPct: null },
+      });
+      fixture.detectChanges();
+
+      expect(charts()).toHaveLength(1);
+    });
   });
 
   describe('help', () => {
