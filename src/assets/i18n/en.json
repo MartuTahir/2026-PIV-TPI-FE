@@ -8754,7 +8754,6 @@
         "back": "Back to the attempt",
         "loading": "Loading your answers...",
         "loadErrorTitle": "We could not open your answers",
-        "retry": "Retry",
         "notFound": "We could not find an attempt available for review. Open it from the challenge again.",
         "forbidden": "You do not have permission to view these answers. Return to the challenge.",
         "generic": "The theoretical challenges service did not respond. Try again in a while.",

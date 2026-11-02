@@ -223,13 +223,15 @@ describe('AttemptReviewPageComponent', () => {
   it('offers to retry a load that failed for a reason that may pass, and reads it again', () => {
     service.load.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
     render();
-    const retry = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-callout generic-button'),
-    ).find(button => button.textContent?.trim() === 'Reintentar');
+    const state = (fixture.nativeElement as HTMLElement).querySelector('app-error-state');
+    const retry = Array.from(state?.querySelectorAll('button') ?? []).find(
+      button => button.textContent?.trim() === 'Reintentar',
+    );
 
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
     expect(retry).toBeDefined();
 
-    retry!.dispatchEvent(new Event('click'));
+    retry!.click();
     fixture.detectChanges();
     TestBed.tick();
     fixture.detectChanges();
@@ -247,7 +249,9 @@ describe('AttemptReviewPageComponent', () => {
       render();
 
       expect(text()).toContain('No pudimos abrir tus respuestas');
-      expect(text()).not.toContain('Reintentar');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-error-state button'),
+      ).toBeNull();
     }
   });
 

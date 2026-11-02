@@ -26,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { QuestionAppealComponent } from '../../ui/question-appeal/question-appeal.component';
 import { StudentAppeal } from '../../data-access/appeal.models';
@@ -181,6 +182,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     BackLinkComponent,
     StatementViewComponent,
     GenericBadge,
+    ErrorStateComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -206,14 +208,12 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
       @if (loading()) {
         <!-- The page loading above covers the first load. -->
       } @else if (errorKey(); as key) {
-        <generic-callout tone="danger" [title]="'theoretical.attempt.review.loadErrorTitle' | t">
-          <p>{{ key | t }}</p>
-          @if (canRetryLoad()) {
-            <generic-button action variant="secondary" size="sm" (click)="retryLoad()">
-              {{ 'theoretical.attempt.review.retry' | t }}
-            </generic-button>
-          }
-        </generic-callout>
+        <app-error-state
+          [title]="'theoretical.attempt.review.loadErrorTitle' | t"
+          [description]="key | t"
+          [retryLabel]="canRetryLoad() ? ('common.actions.retry' | t) : null"
+          (retry)="retryLoad()"
+        />
       } @else if (review(); as current) {
         @if (!current.submitted) {
           <generic-callout
