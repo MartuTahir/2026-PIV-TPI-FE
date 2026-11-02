@@ -391,6 +391,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly toast = inject(ToastService);
   private readonly regional = inject(RegionalFormatService);
   private readonly authoring = inject(AuthoringParametersService);
+
+  /** The base XP could not be loaded, which leaves its field blocked. */
+  protected readonly xpUnavailable = computed(() => this.authoring.failed());
+
+  protected retryXpParameters(): void {
+    this.authoring.reload();
+  }
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
