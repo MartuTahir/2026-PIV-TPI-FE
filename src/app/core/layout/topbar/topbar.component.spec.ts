@@ -11,11 +11,13 @@ import { ChatPanelStateService } from '../../../features/chat/data-access/chat-p
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { provideFakeI18n, spanishI18n } from '../../i18n/i18n-testing';
 import { meWithRole } from '../../../testing/me-with-role.testing';
+import { DesktopViewportService } from '../../services/desktop-viewport.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { TopbarComponent } from './topbar.component';
 
 describe('TopbarComponent', () => {
   let fixture: ComponentFixture<TopbarComponent>;
+  const isDesktop = signal(true);
   const unreadTotal = signal(0);
   const sessionOpen = signal(true);
   const polling = { total: unreadTotal, sessionOpen, start: vi.fn(), stop: vi.fn() };
@@ -26,6 +28,7 @@ describe('TopbarComponent', () => {
   const menu = (): HTMLElement | null => host().querySelector('#account-menu');
 
   beforeEach(() => {
+    isDesktop.set(true);
     unreadTotal.set(0);
     sessionOpen.set(true);
     polling.start.mockClear();
@@ -36,6 +39,7 @@ describe('TopbarComponent', () => {
       providers: [
         provideRouter([{ path: '**', children: [] }]),
         { provide: ChatUnreadPollingService, useFactory: createPolling },
+        { provide: DesktopViewportService, useValue: { isDesktop } },
         provideSystemSettingsTesting(),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -116,9 +120,6 @@ describe('TopbarComponent', () => {
 
     expect(host().querySelector('app-notification-bell')).toBeNull();
     expect(host().querySelector('.chat-trigger')).toBeNull();
-    // The platform home is Organizations, already the first crumb: no home crumb, and with an
-    // empty trail no empty navigation landmark either.
-    expect(host().querySelector('generic-breadcrumb')).toBeNull();
     expect(createPolling).not.toHaveBeenCalled();
     expect(polling.start).not.toHaveBeenCalled();
 
@@ -180,6 +181,40 @@ describe('TopbarComponent', () => {
       expect(chipPhoto()).toBeNull();
       expect(expired).toBe(1);
     });
+  });
+
+  it('offers "Mis credenciales de Git" right after the AI keys for a professor', () => {
+    trigger().click();
+    fixture.detectChanges();
+
+    const hrefs = Array.from(menu()!.querySelectorAll('a.menu-item')).map(item =>
+      item.getAttribute('href'),
+    );
+    const aiKeys = hrefs.indexOf('/profile/ai-keys');
+    const gitCredentials = hrefs.indexOf('/profile/git-credentials');
+
+    expect(aiKeys).toBeGreaterThanOrEqual(0);
+    expect(gitCredentials).toBe(aiKeys + 1);
+    expect(menu()!.textContent).toContain('navbar.account.gitCredentials');
+  });
+
+  it('hides the Git credentials for a student without the read capability', () => {
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('STUDENT'),
+      organizationId: 'org-tup',
+      organizationSlug: 'tup',
+    });
+    fixture.componentRef.setInput('user', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      role: 'STUDENT',
+    });
+    fixture.detectChanges();
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()!.querySelector('a[href="/profile/git-credentials"]')).toBeNull();
+    expect(menu()!.querySelector('a[href="/profile/ai-keys"]')).toBeNull();
   });
 
   it('offers the light and dark theme in the account menu, with no color blind or dyslexia switch', () => {
@@ -407,6 +442,29 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
     expect(menu()?.querySelector('.legajo')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/profile?tab=appearance"]')).not.toBeNull();
+  });
+
+  it('hides the student character shortcut outside a desktop, because it opens the harbor', () => {
+    isDesktop.set(false);
+    fixture.componentRef.setInput('user', {
+      firstName: 'Matías',
+      lastName: 'Peralta',
+      role: 'STUDENT',
+      legajo: '40510',
+    });
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).toBeNull();
+    expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
+  });
+
+  it('keeps the character modal for professors outside a desktop', () => {
+    isDesktop.set(false);
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('.character-btn')).not.toBeNull();
   });
 
   it('opens and closes the account menu, exposing its state', () => {

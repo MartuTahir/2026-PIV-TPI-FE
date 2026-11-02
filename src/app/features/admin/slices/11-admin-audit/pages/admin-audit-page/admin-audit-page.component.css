@@ -44,6 +44,16 @@
   font-weight: 600;
 }
 
+/* The export and the view toggle sit on the right, above the results, on one line. */
+.results-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
 /* A plain block: the pager measures its own box to choose its layout, and a grid or flex parent
    that shrinks it to its content makes it stack the page numbers vertically. */
 .pager-row {

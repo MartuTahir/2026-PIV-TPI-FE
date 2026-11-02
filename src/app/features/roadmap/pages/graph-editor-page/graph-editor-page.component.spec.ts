@@ -225,6 +225,9 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           moveActivityToSection,
           updateRelation,
           removeRelation,
+          // The real store words the error from its code; here the screen's own text is enough.
+          failureMessage: (err: unknown, fallback: string): string =>
+            (err as { reason?: string } | null)?.reason ?? fallback,
         },
       },
     ],
@@ -499,6 +502,7 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
       { mode: 'AND', prerequisiteIds: ['A', 'E'] },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
     const onOk = saveRules.mock.calls[0][2] as () => void;
     onOk();
@@ -519,11 +523,24 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
         operands: [{ elementId: 'A' }, { op: 'AND' }],
       },
     });
-    const onError = saveRules.mock.calls[0][3] as () => void;
-    onError();
+    const onError = saveRules.mock.calls[0][3] as (err: unknown) => void;
+    onError(new Error('save failed'));
 
     expect(page.dirty()).toBe(true);
     expect(page.saveState()).toBe('error');
+  });
+
+  it('says why a rule save failed in the footer, and asks the store for no toast', () => {
+    const { page, saveRules } = mount();
+    page.setOp(1, 'AND');
+
+    page.save();
+    expect(saveRules.mock.calls[0][4]).toEqual({ inlineError: true });
+    const onError = saveRules.mock.calls[0][3] as (err: unknown) => void;
+    onError({ reason: 'Esa regla cerraría un ciclo.' });
+
+    expect(page.saveState()).toBe('error');
+    expect(page.liveAlert()).toBe('Esa regla cerraría un ciclo.');
   });
 
   it('applies a batch to a new subgroup and filters relations without editing them', () => {
@@ -551,6 +568,7 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
       'RECOMMENDS',
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
     expect(page.dirty()).toBe(false);
   });
@@ -677,6 +695,7 @@ describe('GraphEditorPageComponent «Datos» tab', () => {
       }),
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
     page.saveData();
     expect(editActivity).toHaveBeenCalledTimes(1);
@@ -693,8 +712,8 @@ describe('GraphEditorPageComponent «Datos» tab', () => {
     page.dataName.set('Entrega integradora');
 
     page.saveData();
-    const onError = editActivity.mock.calls[0][4] as () => void;
-    onError();
+    const onError = editActivity.mock.calls[0][4] as (err: unknown) => void;
+    onError(new Error('save failed'));
     view.detectChanges();
 
     expect(page.dataSaving()).toBe(false);
@@ -764,9 +783,10 @@ describe('GraphEditorPageComponent edge editor', () => {
       { label: 'Conviene antes', visible: false },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
-    const onError = updateRelation.mock.calls[0][3] as () => void;
-    onError();
+    const onError = updateRelation.mock.calls[0][3] as (err: unknown) => void;
+    onError(new Error('save failed'));
     expect(page.edgeLabel()).toBe('  Conviene antes ');
     expect(page.edgeError()).toContain('La relación no se guardó');
   });
@@ -781,7 +801,9 @@ describe('GraphEditorPageComponent edge editor', () => {
     expect(removeRelation).not.toHaveBeenCalled();
 
     page.removeRelation();
-    expect(removeRelation).toHaveBeenCalledWith('r2', expect.any(Function), expect.any(Function));
+    expect(removeRelation).toHaveBeenCalledWith('r2', expect.any(Function), expect.any(Function), {
+      inlineError: true,
+    });
     const onOk = removeRelation.mock.calls[0][1] as () => void;
     onOk();
     expect(page.selectedRelation()).toBeNull();

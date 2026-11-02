@@ -13,6 +13,7 @@ import {
   BadgeCriterion,
   BadgeIconTier,
   BadgeType,
+  describeBadge,
 } from '../../data-access/badges/badges.models';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
@@ -1708,6 +1709,16 @@ describe('BadgesCatalogPageComponent', () => {
       expect(document.activeElement).toBe(
         harness.routeNativeElement!.querySelector('input[name="nombre"]'),
       );
+    });
+
+    it('opens the edit form blank for a built description, so it is built again on save', async () => {
+      const built = { ...PER_NODE_BADGE, description: describeBadge(PER_NODE_BADGE) };
+      const comp = await open([built]);
+
+      comp.startEdit(built);
+
+      expect(comp.description()).toBe('');
+      expect(comp.formDirty()).toBe(false);
     });
 
     it('keeps the form open and says why when the new name is already taken (409)', async () => {
