@@ -21,6 +21,7 @@
     class="viewport"
     [style.--map-zoom]="zoom()"
     [class.is-dragging]="dragging()"
+    [class.is-node-moving]="activeNodeMove() !== null"
     [class.is-linking]="relationDrag() !== null"
     [class.is-blocked]="
       relationDrag() !== null &&
@@ -144,7 +145,6 @@
                   [class.is-dragging]="
                     activeNodeMove()?.nodeId === node.id && activeNodeMove()?.moved
                   "
-                  [style.transform]="moveShift(node.id)"
                   [class.is-selected]="selectedId() === node.id"
                   [class.is-connecting]="
                     (keyboardSource()?.kind === 'node' && keyboardSource()?.id === node.id) ||

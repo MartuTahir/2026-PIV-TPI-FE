@@ -35,6 +35,7 @@ import {
   type EdgeCustomRoute,
   type EdgeAnchor,
 } from '../../domain/map-layout/edge-custom-route';
+import { SpatialGrid } from '../../domain/map-layout/spatial-grid';
 import { DagreLayoutEngine } from '../../domain/map-layout/dagre-layout.engine';
 import { offsetMapRegions, type RegionOffset } from '../../domain/map-layout/manual-map-layout';
 import {
@@ -431,9 +432,6 @@ export class LearningMapCanvasComponent {
     pointerId: number;
     x: number;
     y: number;
-    /** Where the pointer is now: the card follows it visually while it is held. */
-    px: number;
-    py: number;
     moved: boolean;
     targetSectionId: string | null;
     targetIndex: number;
@@ -445,6 +443,9 @@ export class LearningMapCanvasComponent {
     const move = this.nodeMove();
     return move?.moved ? move : null;
   });
+  private nodeMoveElement: HTMLElement | null = null;
+  private moveHitCache: { layout: LayoutResult; area: MapRect } | null = null;
+  private readonly moveValidations = new Map<string, LearningMapConnectionValidation>();
   private suppressNodeClick = false;
   private longPress: {
     pointerId: number;
@@ -685,6 +686,19 @@ export class LearningMapCanvasComponent {
     offsetMapRegions(this.automaticLayout(), this.regionOffsets()),
   );
 
+  private readonly spatial = computed(() => {
+    const layout = this.layout();
+    return {
+      nodes: SpatialGrid.build(
+        [...layout.nodes].map(([id, rect], order) => ({ ...rect, id, order })),
+      ),
+      regions: SpatialGrid.build(
+        [...layout.regions].map(([id, rect], order) => ({ ...rect, id, order })),
+      ),
+    };
+  });
+  private readonly unitsById = computed(() => new Map(this.units().map(unit => [unit.id, unit])));
+
   private writeRegionOffset(id: string, offset: RegionOffset): void {
     const next = new Map(this.regionOffsets());
     next.set(id, offset);
@@ -825,7 +839,8 @@ export class LearningMapCanvasComponent {
         if (cur === b) return true;
       return false;
     };
-    for (const [otherId, other] of regions) {
+    for (const other of this.spatial().regions.queryRect(region)) {
+      const otherId = other.id;
       if (otherId === id || related(id, otherId) || related(otherId, id)) continue;
       if (
         region.x < other.x + other.width &&
@@ -1216,7 +1231,7 @@ export class LearningMapCanvasComponent {
     const { ordered, routes, inputsById } = this.routed();
     const focus = this.focus();
     const zoom = this.labelZoom();
-    const placed: MapRect[] = [];
+    const placed = SpatialGrid.build<MapRect>([], 176);
     const labelledBuses = new Set<string>();
     const selectedRelation = this.selectedRelationKey();
     // Bus members are drawn first so the shared run is labelled once, by its first member.
@@ -1276,15 +1291,17 @@ export class LearningMapCanvasComponent {
         const width = labelWidthOf(relation.label);
         const fits = route.labelRoom >= width + 8;
         const box = { x: route.label.x - width / 2, y: route.label.y - 9, width, height: 18 };
-        const overlaps = placed.some(
-          other =>
-            box.x < other.x + other.width &&
-            other.x < box.x + box.width &&
-            box.y < other.y + other.height &&
-            other.y < box.y + box.height,
-        );
+        const overlaps = placed
+          .queryRect(box)
+          .some(
+            other =>
+              box.x < other.x + other.width &&
+              other.x < box.x + box.width &&
+              box.y < other.y + other.height &&
+              other.y < box.y + box.height,
+          );
         if (forced || (fits && !overlaps)) {
-          placed.push(box);
+          placed.insert(box);
           showLabel = true;
           if (route.bundle) labelledBuses.add(route.bundle);
         }
@@ -1596,17 +1613,8 @@ export class LearningMapCanvasComponent {
    * `event.target`, which the captured pointer always reports as the viewport.
    */
   private nodeAt(point: { x: number; y: number }): string | null {
-    for (const [id, node] of this.layout().nodes) {
-      if (
-        point.x >= node.x &&
-        point.x <= node.x + node.width &&
-        point.y >= node.y &&
-        point.y <= node.y + node.height
-      ) {
-        return id;
-      }
-    }
-    return null;
+    const candidates = this.spatial().nodes.query(point);
+    return candidates.length ? candidates.reduce((a, b) => (a.order < b.order ? a : b)).id : null;
   }
 
   /** Validates identity locally before consulting the caller. */
@@ -1622,19 +1630,11 @@ export class LearningMapCanvasComponent {
 
   /** Find the deepest containing section; only the header is a connection endpoint. */
   private sectionAt(point: { x: number; y: number }): { id: string; header: boolean } | null {
-    const candidates = [...this.layout().regions.entries()]
-      .filter(
-        ([, box]) =>
-          point.x >= box.x &&
-          point.x <= box.x + box.width &&
-          point.y >= box.y &&
-          point.y <= box.y + box.height,
-      )
-      .sort((a, b) => (b[1].depth ?? 0) - (a[1].depth ?? 0));
-    const found = candidates[0];
-    return found
-      ? { id: found[0], header: point.y <= found[1].y + MAP_METRICS.regionHeader }
-      : null;
+    const candidates = this.spatial().regions.query(point);
+    const found = candidates.sort(
+      (a, b) => (b.depth ?? 0) - (a.depth ?? 0) || a.order - b.order,
+    )[0];
+    return found ? { id: found.id, header: point.y <= found.y + MAP_METRICS.regionHeader } : null;
   }
 
   protected dropState(nodeId: string): 'source' | 'valid' | 'invalid' | null {
@@ -2227,14 +2227,6 @@ export class LearningMapCanvasComponent {
    * A cancelled pointer (system gesture, lost window) ends a relation drag without creating it;
    * any other cancelled pointer ends a pan like a release.
    */
-  /** Visual offset of the card being dragged; released, it glides back to its slot. */
-  protected moveShift(nodeId: string): string | null {
-    const drag = this.nodeMove();
-    if (drag?.nodeId !== nodeId || !drag.moved) return null;
-    const zoom = this.zoom();
-    return `translate(${(drag.px - drag.x) / zoom}px, ${(drag.py - drag.y) / zoom}px)`;
-  }
-
   /** The popover's node menu keeps only what the map has no button for: no ordering here. */
   protected readonly popoverNodeMenus = computed(() => {
     const menus = new Map<string, GenericMenuItem[]>();
@@ -2254,14 +2246,15 @@ export class LearningMapCanvasComponent {
   protected startNodeMove(event: PointerEvent, nodeId: string, sectionId: string): void {
     if (event.button !== 0 || this.connectMode() || this.keyboardSource() || this.relationDrag())
       return;
+    this.moveValidations.clear();
+    this.nodeMoveElement =
+      (event.currentTarget as HTMLElement | null)?.closest<HTMLElement>('.card-slot') ?? null;
     this.nodeMove.set({
       nodeId,
       sectionId,
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
-      px: event.clientX,
-      py: event.clientY,
       moved: false,
       targetSectionId: null,
       targetIndex: -1,
@@ -2280,25 +2273,79 @@ export class LearningMapCanvasComponent {
     const drag = this.nodeMove();
     if (drag?.pointerId !== event.pointerId) return;
     const moved = drag.moved || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 4;
-    if (moved) this.closePopover();
     if (!moved) return;
+    if (this.nodeMoveElement) {
+      this.nodeMoveElement.style.transform = `translate(${(event.clientX - drag.x) / this.zoom()}px, ${(event.clientY - drag.y) / this.zoom()}px)`;
+    }
     const point = this.toWorld(event.clientX, event.clientY);
+    const cached = this.moveHitCache;
+    if (
+      drag.moved &&
+      cached?.layout === this.layout() &&
+      point.x > cached.area.x &&
+      point.x < cached.area.x + cached.area.width &&
+      point.y > cached.area.y &&
+      point.y < cached.area.y + cached.area.height
+    )
+      return;
+    this.moveHitCache = null;
     const targetSectionId = this.sectionAt(point)?.id ?? null;
     const targetNodeId = this.nodeAt(point);
-    const targetUnit = this.units().find(unit => unit.id === targetSectionId);
+    const targetUnit = targetSectionId ? this.unitsById().get(targetSectionId) : undefined;
     const nodes = targetUnit?.nodes.filter(node => node.id !== drag.nodeId) ?? [];
     const index = nodes.findIndex(node => node.id === targetNodeId);
     const rect = targetNodeId ? this.layout().nodes.get(targetNodeId) : null;
     const targetIndex =
       index < 0 ? nodes.length : index + (rect && point.x > rect.x + rect.width / 2 ? 1 : 0);
-    const validation =
-      targetSectionId && targetSectionId !== drag.sectionId
-        ? this.validateMove()(drag.nodeId, targetSectionId)
-        : { allowed: !!targetSectionId, reason: '' };
+    if (targetSectionId && targetNodeId && rect) {
+      const spatial = this.spatial();
+      const section = spatial.regions.query(point).find(item => item.id === targetSectionId);
+      const node = spatial.nodes.query(point).find(item => item.id === targetNodeId);
+      if (section && node) {
+        const left = Math.max(
+          section.x,
+          node.x,
+          point.x > node.x + node.width / 2 ? node.x + node.width / 2 : node.x,
+        );
+        const right = Math.min(
+          section.x + section.width,
+          node.x + node.width,
+          point.x > node.x + node.width / 2 ? node.x + node.width : node.x + node.width / 2,
+        );
+        const top = Math.max(section.y, node.y);
+        const bottom = Math.min(section.y + section.height, node.y + node.height);
+        const area = { x: left, y: top, width: right - left, height: bottom - top };
+        const competingNode = spatial.nodes.queryRect(area).some(item => item.order < node.order);
+        const competingSection = spatial.regions
+          .queryRect(area)
+          .some(
+            item =>
+              item.id !== section.id &&
+              ((item.depth ?? 0) > (section.depth ?? 0) ||
+                ((item.depth ?? 0) === (section.depth ?? 0) && item.order < section.order)),
+          );
+        if (!competingNode && !competingSection)
+          this.moveHitCache = { layout: this.layout(), area };
+      }
+    }
+    let validation = targetSectionId ? this.moveValidations.get(targetSectionId) : undefined;
+    if (!validation) {
+      validation =
+        targetSectionId && targetSectionId !== drag.sectionId
+          ? this.validateMove()(drag.nodeId, targetSectionId)
+          : { allowed: !!targetSectionId, reason: '' };
+      if (targetSectionId) this.moveValidations.set(targetSectionId, validation);
+    }
+    if (
+      drag.moved === moved &&
+      drag.targetSectionId === targetSectionId &&
+      drag.targetIndex === targetIndex &&
+      drag.reason === validation.reason &&
+      drag.valid === validation.allowed
+    )
+      return;
     this.nodeMove.set({
       ...drag,
-      px: event.clientX,
-      py: event.clientY,
       moved,
       targetSectionId,
       targetIndex,
@@ -2307,13 +2354,21 @@ export class LearningMapCanvasComponent {
     });
   }
 
+  private clearNodeMove(): void {
+    if (this.nodeMoveElement) this.nodeMoveElement.style.transform = '';
+    this.nodeMoveElement = null;
+    this.moveHitCache = null;
+    this.moveValidations.clear();
+    this.nodeMove.set(null);
+  }
+
   protected onPointerCancel(event: PointerEvent): void {
     this.flushPointerMove();
     if (this.longPress?.pointerId === event.pointerId) this.clearLongPress();
     this.touches.delete(event.pointerId);
     this.pinch = null;
     if (this.nodeMove()?.pointerId === event.pointerId) {
-      this.nodeMove.set(null);
+      this.clearNodeMove();
       return;
     }
     if (this.relationDrag()?.pointerId === event.pointerId) {
@@ -2459,7 +2514,7 @@ export class LearningMapCanvasComponent {
     if (this.nodeMove()?.pointerId === event.pointerId) {
       this.updateNodeMove(event);
       const drag = this.nodeMove();
-      this.nodeMove.set(null);
+      this.clearNodeMove();
       if (drag?.moved) {
         this.suppressNodeClick = true;
         setTimeout(() => {
