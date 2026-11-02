@@ -29,7 +29,9 @@ export class ProfessorNpcController {
   private oneShot: THREE.AnimationAction | null = null;
   private state: NpcState = 'patrol';
   private target: THREE.Vector3;
-  private pauseLeft = 3.0 + Math.random() * 3.0;
+  private pauseLeft = 0.5;
+  private greetDuration = 0;
+  private greetCooldown = 0;
 
   constructor(
     readonly root: THREE.Group,
@@ -54,18 +56,34 @@ export class ProfessorNpcController {
     this.mixer.addEventListener('finished', () => {
       this.oneShot?.fadeOut(0.2);
       this.oneShot = null;
-      this.loop('idle');
+      if (this.state === 'patrol') {
+        this.loop(this.pauseLeft > 0 ? 'idle' : 'walk');
+      } else {
+        this.loop('idle');
+      }
     });
     this.loop('idle');
   }
 
   update(dt: number, player: THREE.Vector3): void {
+    if (this.greetCooldown > 0) {
+      this.greetCooldown = Math.max(0, this.greetCooldown - dt);
+    }
+
     const toPlayer = Math.hypot(player.x - this.root.position.x, player.z - this.root.position.z);
-    if (this.state === 'patrol' && toPlayer < NPC_GREET_RADIUS) {
-      this.state = 'greet';
-      this.react('wave');
-    } else if (this.state === 'greet' && toPlayer > FORGET_RADIUS) {
-      this.state = 'patrol';
+
+    if (this.state === 'patrol') {
+      if (toPlayer < NPC_GREET_RADIUS && this.greetCooldown <= 0) {
+        this.state = 'greet';
+        this.greetDuration = 2.5;
+        this.react('wave');
+      }
+    } else if (this.state === 'greet') {
+      this.greetDuration -= dt;
+      if (this.greetDuration <= 0 || toPlayer > FORGET_RADIUS) {
+        this.state = 'patrol';
+        this.greetCooldown = 15.0;
+      }
     }
 
     if (this.state === 'patrol') {
@@ -82,7 +100,8 @@ export class ProfessorNpcController {
   }
 
   endTalk(): void {
-    this.state = 'greet';
+    this.state = 'patrol';
+    this.greetCooldown = 10.0;
   }
 
   react(reaction: NpcReaction): void {
@@ -116,9 +135,11 @@ export class ProfessorNpcController {
     const d = Math.hypot(dx, dz);
 
     if (d < 0.1) {
-      this.pauseLeft = 3.0 + Math.random() * 3.0;
+      this.pauseLeft = Math.random() < 0.25 ? 1.5 + Math.random() * 1.5 : 0;
       this.target = this.pickNextTarget(p);
-      this.loop('idle');
+      if (this.pauseLeft > 0) {
+        this.loop('idle');
+      }
       return;
     }
 

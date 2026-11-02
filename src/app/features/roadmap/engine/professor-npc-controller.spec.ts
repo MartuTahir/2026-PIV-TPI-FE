@@ -81,4 +81,24 @@ describe('ProfessorNpcController', () => {
     expect(root.position.x).toBeGreaterThan(0);
     ctl.dispose();
   });
+
+  it('resumes patrol after greeting without remaining permanently frozen', () => {
+    const root = createMockGroup();
+    const startPos = new THREE.Vector3(0, 0, 0);
+    const nextTarget = new THREE.Vector3(10, 0, 0);
+    const pickTarget = vi.fn(() => nextTarget);
+
+    const ctl = new ProfessorNpcController(root, createMockClips(), startPos, pickTarget);
+
+    const nearPlayer = new THREE.Vector3(0, 0, 2);
+    // Greet triggered
+    ctl.update(0.1, nearPlayer);
+    // Wait for greet duration (2.5s) to elapse while player is still at distance 2
+    for (let i = 0; i < 35; i++) {
+      ctl.update(0.1, nearPlayer);
+    }
+    // Now greeting ended and professor resumes patrol toward (10, 0, 0)
+    expect(root.position.x).toBeGreaterThan(0);
+    ctl.dispose();
+  });
 });

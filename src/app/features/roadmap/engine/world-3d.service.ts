@@ -3582,6 +3582,20 @@ export class World3dService {
     const walkableTiles = [...this.layout.tiles, ...this.layout.roads];
     if (walkableTiles.length === 0) return;
 
+    const [spawnX, spawnZ] = this.ax(this.layout.spawn.q, this.layout.spawn.r);
+    const farTiles = walkableTiles.filter(t => {
+      const [tx, tz] = this.ax(t.q, t.r);
+      return Math.hypot(tx - spawnX, tz - spawnZ) >= 8.0;
+    });
+    const candidateTiles =
+      farTiles.length > 0
+        ? farTiles
+        : walkableTiles.filter(t => {
+            const [tx, tz] = this.ax(t.q, t.r);
+            return Math.hypot(tx - spawnX, tz - spawnZ) >= 4.0;
+          });
+    const pool = candidateTiles.length > 0 ? candidateTiles : walkableTiles;
+
     const clipSets = await Promise.all(
       ADVENTURER_CLIPS.map(url =>
         this.assets.loadClips(url).catch(() => [] as THREE.AnimationClip[]),
@@ -3601,8 +3615,9 @@ export class World3dService {
     for (let i = 0; i < professors.length; i++) {
       const prof = professors[i];
       try {
-        const startIdx = Math.min(2 + i * 4, walkableTiles.length - 1);
-        const startTile = walkableTiles[startIdx] ?? walkableTiles[0];
+        const step = Math.max(1, Math.floor(pool.length / professors.length));
+        const startIdx = (i * step + Math.floor(step / 2)) % pool.length;
+        const startTile = pool[startIdx];
         const [startX, startZ] = this.ax(startTile.q, startTile.r);
 
         const config = prof.avatar
@@ -3618,6 +3633,9 @@ export class World3dService {
             : new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y || 1;
         model.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
         model.position.set(startX, 0, startZ);
+
+        let lastTileQ = startTile.q;
+        let lastTileR = startTile.r;
 
         const pickNextTarget = (currentPos: THREE.Vector3): THREE.Vector3 => {
           let closestTile = startTile;
@@ -3640,10 +3658,19 @@ export class World3dService {
             }
           }
 
+          // Avoid immediately backtracking to the previous hex if forward options exist
+          const forwardNeighbors = validNeighbors.filter(
+            n => n.q !== lastTileQ || n.r !== lastTileR,
+          );
+          const candidates = forwardNeighbors.length > 0 ? forwardNeighbors : validNeighbors;
+
           const picked =
-            validNeighbors.length > 0
-              ? validNeighbors[Math.floor(Math.random() * validNeighbors.length)]
+            candidates.length > 0
+              ? candidates[Math.floor(Math.random() * candidates.length)]
               : walkableTiles[Math.floor(Math.random() * walkableTiles.length)];
+
+          lastTileQ = closestTile.q;
+          lastTileR = closestTile.r;
 
           const [nx, nz] = this.ax(picked.q, picked.r);
           return new THREE.Vector3(nx, 0, nz);
