@@ -5,6 +5,8 @@ import { By } from '@angular/platform-browser';
 import { Observable, of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { GenericDisclosure } from '@2026-p4-fe/ui';
+
 import { AuthService } from '../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -387,6 +389,44 @@ describe('CohortParametersPageComponent', () => {
     expect(component.streakSettings()).toEqual(settings);
     expect(streakEditor.dirty()).toBe(false);
     expect(text()).toContain(es.t('courses.streaks.settings.saved'));
+  });
+
+  it('reflects the complete settings returned by the server after a successful save', () => {
+    const savedSettings = { ...streakSettingsFixture(), timezone: 'UTC' };
+    saveStreaks.mockReturnValueOnce(of(savedSettings));
+    const streakEditor = fixture.debugElement.query(
+      By.directive(CohortStreakSettingsEditorComponent),
+    ).componentInstance as CohortStreakSettingsEditorComponent;
+
+    streakEditor.updateEnabled('dailyGoal', true);
+    streakEditor.submit();
+    fixture.detectChanges();
+
+    expect(component.streakSettings()).toEqual(savedSettings);
+    expect(streakEditor.draft().timezone).toBe('UTC');
+    expect(component.streakSaved()).toBe(true);
+    expect(text()).toContain(es.t('courses.streaks.settings.saved'));
+  });
+
+  it('opens the streak disclosure before focusing an invalid field', async () => {
+    const disclosure = fixture.debugElement.query(By.directive(GenericDisclosure))
+      .componentInstance as GenericDisclosure;
+    const streakEditor = fixture.debugElement.query(
+      By.directive(CohortStreakSettingsEditorComponent),
+    ).componentInstance as CohortStreakSettingsEditorComponent;
+    expect(disclosure.open()).toBe(false);
+
+    streakEditor.updateNumber('dailyGoal', 'targetChallenges', '');
+    streakEditor.submit();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const invalid = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'app-cohort-streak-settings-editor [aria-invalid="true"]',
+    );
+    expect(disclosure.open()).toBe(true);
+    expect(invalid).not.toBeNull();
+    expect(document.activeElement).toBe(invalid);
   });
 
   it('retains the draft after a failed streak save and maps 400, 403 and 404 safely', () => {

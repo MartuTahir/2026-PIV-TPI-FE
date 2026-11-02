@@ -39,8 +39,8 @@ describe('streak settings mapper and validation', () => {
 
   for (const group of STREAK_GROUPS) {
     for (const field of STREAK_FIELDS[group]) {
-      it(`rejects blank, negative, fractional and nonnumeric ${group}.${field}`, () => {
-        for (const value of ['', '-1', '1.5', 'NaN', 'Infinity']) {
+      it(`rejects blank, negative, fractional, non-decimal and nonnumeric ${group}.${field}`, () => {
+        for (const value of ['', '-1', '1.5', '1e3', '0x10', 'NaN', 'Infinity']) {
           const draft = streakSettingsDraft(streakSettingsFixture());
           draft.groups[group].values[field] = value;
           expect(streakSettingsErrors(draft)[`${group}.${field}`]).toBeTruthy();

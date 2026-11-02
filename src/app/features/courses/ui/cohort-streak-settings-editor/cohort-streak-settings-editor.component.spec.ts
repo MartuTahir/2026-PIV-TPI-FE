@@ -79,7 +79,7 @@ describe('CohortStreakSettingsEditorComponent', () => {
     component.updateNumber('dailyStreak', 'minDays', '');
     component.submit();
     fixture.detectChanges();
-    await new Promise(resolve => setTimeout(resolve));
+    await fixture.whenStable();
     expect(saved).toEqual([]);
     expect(invalidSubmissions).toBe(1);
     expect(component.draft().groups.dailyStreak.values.minDays).toBe('');

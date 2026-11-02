@@ -87,9 +87,10 @@ export function streakSettingsErrors(draft: StreakSettingsDraft): Record<string,
   for (const group of STREAK_GROUPS) {
     for (const field of STREAK_FIELDS[group]) {
       const raw = draft.groups[group].values[field] ?? '';
-      const number = Number(raw);
+      const normalized = raw.trim();
+      const number = Number(normalized);
       const minimum = streakFieldMinimum(field);
-      if (!raw.trim() || !Number.isSafeInteger(number) || number < minimum) {
+      if (!/^\d+$/.test(normalized) || !Number.isSafeInteger(number) || number < minimum) {
         errors[`${group}.${field}`] =
           minimum === 1
             ? 'courses.streaks.validation.positive'

@@ -35,6 +35,7 @@ import {
 import type { ExternalInvitation } from '../../data-access/models/external-invitations.model';
 import { ExternalInvitationsService } from '../../data-access/services/external-invitations.service';
 import { PersonalPreferencesService } from '../../data-access/services/personal-preferences.service';
+import { NotificationChannelsComponent } from '../../ui/notification-channels/notification-channels.component';
 import { HISTORY_PAGE_SIZE, NotificationsPageComponent } from './notifications-page.component';
 
 class FakeEventSource {
@@ -158,6 +159,7 @@ describe('NotificationsPageComponent', () => {
           useValue: {
             createPreferencesResource: (): Record<string, () => unknown> => ({
               value: (): undefined => undefined,
+              hasValue: (): boolean => false,
               isLoading: (): boolean => true,
               error: (): undefined => undefined,
               reload: (): void => undefined,
@@ -339,6 +341,57 @@ describe('NotificationsPageComponent', () => {
     expect(extras['queryParamsHandling']).toBe('merge');
   });
 
+  describe('unsaved changes of the channels tab', () => {
+    function changeChannels(): void {
+      const channels = fixture.debugElement.query(By.directive(NotificationChannelsComponent))
+        .componentInstance as NotificationChannelsComponent;
+      vi.spyOn(channels, 'isDirty').mockReturnValue(true);
+    }
+
+    it('lets the person leave right away when nothing changed', () => {
+      create({ tab: 'channels' });
+
+      expect(fixture.componentInstance.canLeave()).toBe(true);
+    });
+
+    it('asks before switching tabs, and stays on channels when the person goes back', async () => {
+      create({ tab: 'channels' });
+      changeChannels();
+      router.navigate.mockClear();
+
+      fixture.componentInstance.selectTab('history');
+      expect(fixture.componentInstance.confirmLeave()).toBe(true);
+      expect(router.navigate).not.toHaveBeenCalled();
+
+      fixture.componentInstance.resolveLeave(false);
+      await Promise.resolve();
+      expect(router.navigate).not.toHaveBeenCalled();
+      const tabs = fixture.debugElement.query(By.directive(GenericTabs))
+        .componentInstance as GenericTabs;
+      expect(tabs.activeId()).toBe('channels');
+    });
+
+    it('switches tabs once the person confirms dropping the changes', async () => {
+      create({ tab: 'channels' });
+      changeChannels();
+      router.navigate.mockClear();
+
+      fixture.componentInstance.selectTab('history');
+      fixture.componentInstance.resolveLeave(true);
+      await Promise.resolve();
+
+      const [, extras] = router.navigate.mock.calls.at(-1) as [unknown[], Record<string, unknown>];
+      expect(extras['queryParams']).toEqual({ tab: null });
+    });
+
+    it('asks the route guard too, before leaving the page', () => {
+      create({ tab: 'channels' });
+      changeChannels();
+
+      expect(fixture.componentInstance.canLeave()).toBeInstanceOf(Promise);
+    });
+  });
+
   it('says there are no unread notifications and nothing else', () => {
     create({ unread: '1' });
 
@@ -363,7 +416,9 @@ describe('NotificationsPageComponent', () => {
     http.fail = true;
     create();
 
-    expect(host().textContent).toContain('No se pudieron cargar las notificaciones.');
+    expect(host().querySelector('app-error-state [role="alert"]')?.textContent).toContain(
+      'No se pudieron cargar las notificaciones.',
+    );
     http.fail = false;
     http.items = [notification('a')];
     fixture.componentInstance.reload();

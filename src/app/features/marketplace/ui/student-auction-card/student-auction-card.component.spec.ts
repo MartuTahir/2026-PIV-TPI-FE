@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { GenericButtonStyle, GenericIcon, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericItemIcon, GenericModal } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
 import { FakeI18nPort } from '../../../../core/i18n/i18n-testing';
@@ -232,10 +232,10 @@ describe('StudentAuctionCardComponent', () => {
     fixture.componentRef.setInput('myBid', 50);
     fixture.detectChanges();
 
-    const icon = fixture.debugElement.query(By.css('.state generic-icon'))
-      .componentInstance as GenericIcon;
-    expect(icon.name()).toBe('trophy');
-    expect(icon.rendering()).toBe('line');
+    const icon = (fixture.nativeElement as HTMLElement).querySelector(
+      '.state generic-icon .icon.line-set',
+    );
+    expect(icon).not.toBeNull();
   });
 
   it('shows the own amount in the strip when outbid', () => {

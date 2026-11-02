@@ -16612,6 +16612,8 @@
       },
       "settings": {
         "title": "Metas e sequências de desafios",
+        "disclosureSummary": "Ajuste as metas, regras e recompensas das sequências.",
+        "helpAria": "Ajuda sobre as sequências de desafios",
         "loading": "Carregando configurações de sequências",
         "noticeTitle": "Como as alterações são aplicadas",
         "futureOnly": "As alterações se aplicam às tentativas corrigidas após salvar. Os prêmios já pagos não mudam.",

@@ -3,6 +3,8 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -53,6 +55,7 @@ import {
 })
 export class CohortStreakSettingsEditorComponent {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   readonly settings = input.required<CohortStreakSettings>();
   readonly readOnly = input(false);
   readonly saving = input(false);
@@ -176,8 +179,9 @@ export class CohortStreakSettingsEditorComponent {
   }
 
   private focusInvalidField(): void {
-    setTimeout(() =>
-      this.element.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+    afterNextRender(
+      () => this.element.nativeElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      { injector: this.injector },
     );
   }
 

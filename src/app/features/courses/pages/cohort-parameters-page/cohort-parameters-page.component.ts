@@ -13,7 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import {
-  GenericButton,
+  GenericButtonStyle,
   GenericCallout,
   GenericDisclosure,
   GenericPageLoading,
@@ -55,7 +55,7 @@ const STALE_REVISION_STATUSES = new Set([409, 428]);
     CohortParametersEditorComponent,
     CohortStreakSettingsEditorComponent,
     ErrorStateComponent,
-    GenericButton,
+    GenericButtonStyle,
     GenericCallout,
     GenericDisclosure,
     GenericPageLoading,
@@ -86,25 +86,28 @@ const STALE_REVISION_STATUSES = new Set([409, 428]);
         />
         @if (canConfigureStreaks()) {
           <div class="streak-settings">
-            <generic-tooltip [text]="'courses.streaks.progress.description' | t" position="right">
-              <button
-                type="button"
-                genericButton
-                variant="quiet"
-                size="sm"
-                iconOnly
-                class="streak-help"
-                [attr.aria-label]="'courses.streaks.settings.helpAria' | t"
-              >
-                <generic-status-icon tone="info" [size]="18" />
-              </button>
-            </generic-tooltip>
             <generic-disclosure
               [title]="'courses.streaks.settings.title' | t"
               [summary]="'courses.streaks.settings.disclosureSummary' | t"
               [open]="streakSettingsOpen()"
               (openChange)="streakSettingsOpen.set($event)"
             >
+              <generic-tooltip
+                disclosureActions
+                [text]="'courses.streaks.progress.description' | t"
+                position="right"
+              >
+                <button
+                  type="button"
+                  genericButton
+                  variant="quiet"
+                  size="sm"
+                  iconOnly
+                  [attr.aria-label]="'courses.streaks.settings.helpAria' | t"
+                >
+                  <generic-status-icon tone="info" [size]="18" />
+                </button>
+              </generic-tooltip>
               @if (streakReadOnlyReason()) {
                 <generic-callout tone="info" [title]="'courses.settings.readOnlyTitle' | t">
                   <p>{{ streakReadOnlyReason() }}</p>
