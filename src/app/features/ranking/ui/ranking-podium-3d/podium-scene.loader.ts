@@ -5,6 +5,7 @@ import type { PodiumSceneContent } from './podium-scene/scene';
 import type { PodiumPresentationFrame } from './podium-scene/presentation';
 import type { RankingPodiumStageStep } from './ranking-podium-3d.models';
 import type { AvatarDanceId } from '../../../harbor/data-access/avatar-dances';
+import type { CelebrationLook } from '../../data-access/ranking.models';
 
 export type PodiumDanceLoader = (id: AvatarDanceId) => Promise<import('three').AnimationClip>;
 export const PODIUM_DANCE_LOADER = new InjectionToken<PodiumDanceLoader>('PODIUM_DANCE_LOADER', {
@@ -59,9 +60,11 @@ export const PODIUM_SCENE_FACTORY = new InjectionToken<PodiumSceneFactory>('PODI
   },
 });
 
-/** Who an avatar is asked for: the student's own one, or a stand-in made from a seed. */
+/** Who an avatar is asked for: the own one, the look the ranking published, or a stand-in. */
 export interface PodiumAvatarRequest {
   celebrationDance?: AvatarDanceId;
+  /** Look of somebody else's character on the podium, from the ranking; null for a stand-in. */
+  celebrationAvatar?: CelebrationLook | null;
   own: boolean;
   tier: RankingPodiumStageStep['tier'];
   /** The name shown on the step (an alias for the others): it picks the stand-in character. */
@@ -71,10 +74,10 @@ export interface PodiumAvatarRequest {
 /**
  * Loads the avatar of a step, fitted to the height of the figure it replaces. For the student's
  * own step it is their character of "My character" (or a stand-in when they have none). For the
- * others it is a stand-in character picked from the alias: the backend serves no other student's
- * avatar and must not (RF-RNK-03), so it is never theirs. It goes through the avatar service of
- * the harbor, which owns the assembly and its caches, and is fetched on demand, apart from the
- * scene. Null when no avatar could be built.
+ * others it is the look the ranking publishes for the podium (catalog pieces and colors, no
+ * identity, RF-RNK-03), over a stand-in picked from the alias that fills what it leaves out. It
+ * goes through the avatar service of the harbor, which owns the assembly and its caches, and is
+ * fetched on demand, apart from the scene. Null when no avatar could be built.
  */
 export type PodiumAvatarLoader = (request: PodiumAvatarRequest) => Promise<PodiumAvatar | null>;
 
@@ -112,7 +115,7 @@ export const PODIUM_AVATAR_LOADER = new InjectionToken<PodiumAvatarLoader>('PODI
   providedIn: 'root',
   factory: () => {
     const injector = inject(Injector);
-    return async ({ own, seed, tier, celebrationDance }) => {
+    return async ({ own, seed, tier, celebrationDance, celebrationAvatar }) => {
       const [
         { AvatarModularService },
         { AvatarAnimationsService },
@@ -132,7 +135,7 @@ export const PODIUM_AVATAR_LOADER = new InjectionToken<PodiumAvatarLoader>('PODI
         await avatars.load();
         config = avatars.read();
       }
-      config ??= sanitizeModularConfig(standInConfig(seed));
+      config ??= sanitizeModularConfig({ ...standInConfig(seed), ...(celebrationAvatar ?? {}) });
       // On the podium the character stands alone: no pet and nothing in the hands.
       const build = await avatars.buildAvatar({
         ...config,

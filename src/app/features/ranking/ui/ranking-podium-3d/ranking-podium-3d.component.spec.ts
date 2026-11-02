@@ -491,6 +491,16 @@ describe('RankingPodium3dComponent', () => {
         expect(scene.setStepAvatar).toHaveBeenCalledWith('silver', made[1]);
       });
 
+      it("dresses somebody else's step with the look the ranking publishes", async () => {
+        const look = { characterClass: 'Mage', hairColor: '#c0ffee' };
+        render(STEPS.map(s => (s.tier === 'gold' ? { ...s, celebrationAvatar: look } : s)));
+        await settle();
+
+        expect(loadAvatar).toHaveBeenCalledWith(
+          expect.objectContaining({ own: false, tier: 'gold', celebrationAvatar: look }),
+        );
+      });
+
       it('asks again only for the step whose holder changed, and lets the old one go', async () => {
         render(STEPS);
         await settle();

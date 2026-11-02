@@ -1427,6 +1427,7 @@ export class RankingPageComponent {
     const score = this.currentOrder() === 'SCORE';
     return this.podium().map(step => ({
       celebrationDance: step.lead?.row.celebrationDance,
+      celebrationAvatar: step.lead?.row.celebrationAvatar ?? null,
       badges: step.lead?.badges,
       level: step.lead?.level,
       tier: step.tier,

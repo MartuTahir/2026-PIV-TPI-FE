@@ -4,12 +4,15 @@
  * anonymous rows, RF-RNK-03) and nothing here identifies somebody else.
  */
 import type { AvatarDanceId } from '../../../harbor/data-access/avatar-dances';
+import type { CelebrationLook } from '../../data-access/ranking.models';
 
 export interface RankingPodiumStageStep {
   /** Public aggregates already permitted in the ranking; no private badge records are fetched. */
   badges?: number;
   level?: number | null;
   celebrationDance?: AvatarDanceId;
+  /** Look of the student's own character; null shows a stand-in made from the label. */
+  celebrationAvatar?: CelebrationLook | null;
   tier: 'gold' | 'silver' | 'bronze';
   /** Dictionary key of the medal name. */
   medalKey: string;

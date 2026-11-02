@@ -25,6 +25,7 @@ import {
   type AvatarDanceId,
 } from '../../../harbor/data-access/avatar-dances';
 import { sanitizeModularConfig } from '../../../harbor/data-access/avatar-config';
+import type { CelebrationLook } from '../../data-access/ranking.models';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
@@ -466,7 +467,7 @@ export class RankingPodium3dComponent {
     if (!this.scene) return;
     for (const step of steps) {
       const key = step.label
-        ? `${step.isMe ? 'me' : 'seed'}:${step.label}:${step.celebrationDance ?? ''}`
+        ? `${step.isMe ? 'me' : 'seed'}:${step.label}:${step.celebrationDance ?? ''}:${JSON.stringify(step.celebrationAvatar ?? null)}`
         : '';
       if (this.avatars.get(step.tier)?.key === key) continue;
       this.releaseAvatar(step.tier);
@@ -478,6 +479,7 @@ export class RankingPodium3dComponent {
         seed: step.label,
         tier: step.tier,
         celebrationDance: step.celebrationDance,
+        celebrationAvatar: step.celebrationAvatar,
       });
     }
     this.maybePresent();
@@ -491,6 +493,7 @@ export class RankingPodium3dComponent {
       seed: string;
       tier: RankingPodiumStageStep['tier'];
       celebrationDance?: AvatarDanceId;
+      celebrationAvatar?: CelebrationLook | null;
     },
   ): Promise<void> {
     let avatar: PodiumAvatar | null = null;
