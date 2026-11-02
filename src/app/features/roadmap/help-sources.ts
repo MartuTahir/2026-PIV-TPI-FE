@@ -1,7 +1,7 @@
 import type { HelpSources } from '../../core/ui/help-hint/help-hint.models';
 import type { ROADMAP_HELP_TOPICS } from './help-topics';
 
-const OWNER = 'defined by roadmap & entity editor team, 2026-10-30';
+const OWNER = 'defined by Julieta Abadin Arce, 2026-11-01';
 
 export const ROADMAP_HELP_SOURCES: Readonly<Record<keyof typeof ROADMAP_HELP_TOPICS, HelpSources>> =
   {

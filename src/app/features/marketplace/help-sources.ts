@@ -1,7 +1,7 @@
 import type { HelpSources } from '../../core/ui/help-hint/help-hint.models';
 import type { MARKET_CATALOG_HELP_TOPICS, MARKETPLACE_HELP_TOPICS } from './help-topics';
 
-const OWNER = 'defined by market team, 2026-10-30';
+const OWNER = 'defined by Julieta Abadin Arce, 2026-11-01';
 
 export const MARKETPLACE_HELP_SOURCES: Readonly<
   Record<keyof typeof MARKETPLACE_HELP_TOPICS, HelpSources>
