@@ -155,19 +155,21 @@
               </li>
             }
             @if (isStudent()) {
-              <li>
-                <a
-                  class="menu-item"
-                  [routerLink]="scopePath('/harbor')"
-                  [queryParams]="{ editor: true }"
-                  (click)="closeMenu()"
-                >
-                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                    <use href="#nav-shirt" />
-                  </svg>
-                  {{ 'navbar.account.character' | t }}
-                </a>
-              </li>
+              @if (canOpenHarbor()) {
+                <li>
+                  <a
+                    class="menu-item"
+                    [routerLink]="scopePath('/harbor')"
+                    [queryParams]="{ editor: true }"
+                    (click)="closeMenu()"
+                  >
+                    <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                      <use href="#nav-shirt" />
+                    </svg>
+                    {{ 'navbar.account.character' | t }}
+                  </a>
+                </li>
+              }
               <li>
                 <a
                   class="menu-item"

@@ -11,11 +11,13 @@ import { ChatPanelStateService } from '../../../features/chat/data-access/chat-p
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { provideFakeI18n, spanishI18n } from '../../i18n/i18n-testing';
 import { meWithRole } from '../../../testing/me-with-role.testing';
+import { DesktopViewportService } from '../../services/desktop-viewport.service';
 import { TokenStoreService } from '../../services/token-store.service';
 import { TopbarComponent } from './topbar.component';
 
 describe('TopbarComponent', () => {
   let fixture: ComponentFixture<TopbarComponent>;
+  const isDesktop = signal(true);
   const unreadTotal = signal(0);
   const sessionOpen = signal(true);
   const polling = { total: unreadTotal, sessionOpen, start: vi.fn(), stop: vi.fn() };
@@ -26,6 +28,7 @@ describe('TopbarComponent', () => {
   const menu = (): HTMLElement | null => host().querySelector('#account-menu');
 
   beforeEach(() => {
+    isDesktop.set(true);
     unreadTotal.set(0);
     sessionOpen.set(true);
     polling.start.mockClear();
@@ -36,6 +39,7 @@ describe('TopbarComponent', () => {
       providers: [
         provideRouter([{ path: '**', children: [] }]),
         { provide: ChatUnreadPollingService, useFactory: createPolling },
+        { provide: DesktopViewportService, useValue: { isDesktop } },
         provideSystemSettingsTesting(),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -404,6 +408,29 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
     expect(menu()?.querySelector('.legajo')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/profile?tab=appearance"]')).not.toBeNull();
+  });
+
+  it('hides the student character shortcut outside a desktop, because it opens the harbor', () => {
+    isDesktop.set(false);
+    fixture.componentRef.setInput('user', {
+      firstName: 'Matías',
+      lastName: 'Peralta',
+      role: 'STUDENT',
+      legajo: '40510',
+    });
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).toBeNull();
+    expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
+  });
+
+  it('keeps the character modal for professors outside a desktop', () => {
+    isDesktop.set(false);
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()?.querySelector('.character-btn')).not.toBeNull();
   });
 
   it('opens and closes the account menu, exposing its state', () => {
