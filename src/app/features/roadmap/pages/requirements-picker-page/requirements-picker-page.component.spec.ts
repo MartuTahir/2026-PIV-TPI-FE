@@ -93,6 +93,14 @@ function mount(): {
 describe('RequirementsPickerPageComponent route reuse', () => {
   afterEach(() => TestBed.resetTestingModule());
 
+  it('announces selection counts and save status', () => {
+    const { fixture } = mount();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.picked-count')?.getAttribute('role')).toBe('status');
+    expect(host.querySelector('.foot-status')?.getAttribute('role')).toBe('status');
+  });
+
   it('loads the new node rule instead of saving the previous node draft', () => {
     const { page, query, saveRules } = mount();
     expect(page.leafIds()).toEqual(['a']);

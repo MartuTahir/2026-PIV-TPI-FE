@@ -16,6 +16,8 @@ describe('NodeConnectionsComponent', () => {
     expect(host.textContent).toContain('Necesita');
     expect(host.textContent).toContain('Desbloquea');
     expect(host.querySelector('.connections-toggle')).toBeNull();
+    expect(host.querySelectorAll('h4.connections-title')).toHaveLength(1);
+    expect(host.querySelectorAll('h5.section-label')).toHaveLength(2);
     fixture.componentRef.setInput('minimumXp', 150);
     fixture.detectChanges();
     expect(host.querySelector('.xp-pill')?.textContent?.trim()).toBe('150 XP');

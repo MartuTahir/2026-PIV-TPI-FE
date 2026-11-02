@@ -3618,7 +3618,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * opens the quick picker next to the drop with the first allowed type chosen, announces the
    * pair and focuses the first enabled option. Nothing is created or drafted yet.
    */
+  private pendingTrigger: HTMLElement | null = null;
+
   onConnect(edge: LearningMapConnection): void {
+    this.pendingTrigger =
+      document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+        ? document.activeElement
+        : null;
     this.pending.set({ from: edge.from, to: edge.to });
     this.pendingError.set('');
     this.pendingInInspector.set(false);
@@ -3756,10 +3762,16 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    */
   cancelPending(announce = true): void {
     if (!this.pending()) return;
+    const restoreFocus = announce && this.host.nativeElement.contains(document.activeElement);
+    const trigger = this.pendingTrigger;
+    this.pendingTrigger = null;
     this.pending.set(null);
     this.pendingAnchor.set(null);
     this.pendingInInspector.set(false);
     this.pendingError.set('');
+    if (restoreFocus && trigger?.isConnected) {
+      afterNextRender(() => trigger.isConnected && trigger.focus(), { injector: this.injector });
+    }
     if (announce) this.announce('graphEditor.announce.pendingCancelled');
   }
 

@@ -2,10 +2,10 @@
   <h4 class="connections-title">{{ 'graphEditor.connections.label' | t }}</h4>
   @for (group of groups(); track group.key) {
     <section class="connection-group" [attr.aria-labelledby]="'connections-' + group.key">
-      <h4 class="section-label" [id]="'connections-' + group.key">
+      <h5 class="section-label" [id]="'connections-' + group.key">
         <span aria-hidden="true">{{ group.key === 'in' ? '↑' : '↓' }}</span>
         {{ group.title | t }}
-      </h4>
+      </h5>
       @if (group.rows.length === 0 && !(group.key === 'in' && minimumXp() !== undefined)) {
         <p class="empty">{{ 'graphEditor.connections.empty' | t }}</p>
       }

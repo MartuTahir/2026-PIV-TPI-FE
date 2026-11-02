@@ -85,7 +85,7 @@
                 <!-- ui-review: full name of a truncated label -->
                 <span class="row-name" [attr.title]="item.name">{{ item.name }}</span>
                 @if (!item.eligible && !item.picked) {
-                  <span class="row-sub is-refused">{{ item.short }}</span>
+                  <span class="row-sub is-refused">{{ item.full || item.short }}</span>
                 }
               </span>
               <span class="row-count">
@@ -157,7 +157,7 @@
                         <!-- ui-review: full name of a truncated label -->
                         <span class="content-name" [attr.title]="node.name">{{ node.name }}</span>
                         @if (!node.eligible && !node.picked) {
-                          <span class="row-sub is-refused">{{ node.short }}</span>
+                          <span class="row-sub is-refused">{{ node.full || node.short }}</span>
                         }
                       </span>
                       <span class="content-type">{{ node.type }}</span>
@@ -208,7 +208,7 @@
           {{ 'requirementsPicker.access.title' | t }}
         </h2>
 
-        <p class="picked-count">{{ pickedText() }}</p>
+        <p class="picked-count" role="status">{{ pickedText() }}</p>
 
         @if (invalidLeafIds().length > 0) {
           <p class="note is-error">
@@ -315,6 +315,7 @@
       <footer class="access-foot">
         <p
           class="foot-status"
+          role="status"
           [class.is-dirty]="dirty()"
           [class.is-error]="!!saveError() || !!ruleProblem()"
         >
