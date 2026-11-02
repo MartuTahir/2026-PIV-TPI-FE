@@ -11990,6 +11990,8 @@
         "retry": "Reintentar",
         "topUpToast": "Se agregó saldo a {{ key }}.",
         "correctToast": "Se corrigió el saldo de {{ key }}.",
+        "previewTopUp": "Quedará en {{ amount }}",
+        "previewCorrect": "Diferencia con el estimado: {{ amount }}",
         "errors": {
           "amountRequired": "El monto es obligatorio.",
           "amountInvalid": "El monto debe ser un número positivo con hasta 4 decimales.",
@@ -13651,7 +13653,6 @@
         "courseTitle": "Claves del curso",
         "courseLede": "Claves de API propias del curso. Con una clave propia, el proveedor le cobra a la cuenta del curso.",
         "courseBudget": "El consumo con estas claves también descuenta del presupuesto de IA del curso.",
-        "globalNote": "Configuración global. Cada curso puede usar sus propias claves desde su configuración.",
         "add": "Agregar proveedor",
         "insideService": "dentro de llm-service",
         "notConfigured": "sin configurar",
@@ -13659,19 +13660,33 @@
         "loadError": "No se pudieron cargar los proveedores",
         "protocolsLoadFailedTitle": "No se pudieron cargar los proveedores disponibles",
         "protocolsLoadFailedBody": "No podés agregar un proveedor hasta que se recupere la lista. Reintentá la consulta.",
-        "vaultStatusLoadFailedTitle": "No se pudo verificar el estado del Vault",
+        "vaultStatusLoadFailedTitle": "No pudimos verificar las claves protegidas",
         "vaultStatusLoadFailedBody": "Podés seguir viendo los proveedores, pero no pudimos confirmar si el servicio de claves está disponible. Reintentá la consulta.",
         "emptyTitle": "Todavía no hay proveedores",
         "empty": "Agregá un proveedor con su clave para que las funciones de IA tengan modelos para elegir.",
         "emptyCourseTitle": "Este curso usa las claves de la plataforma",
         "emptyCourse": "Cargá una clave propia si querés que el proveedor le cobre a la cuenta del curso.",
         "vault": {
-          "up": "Vault conectado",
-          "upBody": "Las claves se guardan en el vault.",
-          "down": "El vault no responde",
-          "downBody": "Podés ver los proveedores, pero no agregar ni rotar claves hasta que vuelva.",
-          "downShort": "El vault no responde",
+          "up": "Claves activas",
+          "down": "Claves inactivas",
+          "downBody": "Podés ver los proveedores, pero no agregar ni cambiar claves hasta que vuelva.",
+          "downShort": "No podemos acceder a las claves protegidas",
           "counts": "Proveedores: {{ providers }} · Claves: {{ keys }}"
+        },
+        "secure": {
+          "label": "Tus claves se guardan de forma segura"
+        },
+        "help": {
+          "global": {
+            "step1": "Un proveedor es la empresa que ofrece los modelos de IA que usa la plataforma, como OpenAI, Anthropic o Groq.",
+            "step2": "Para conectarlo, cargás la clave que te da esa empresa. Después, en Modelos LLM, elegís qué modelo usa cada función (por ejemplo, el Tutor o el Evaluador).",
+            "step3": "Lo que configurás acá vale para toda la plataforma. Cada curso puede cargar sus propias claves desde su configuración."
+          },
+          "vault": {
+            "step1": "Las claves de los proveedores se guardan en un depósito seguro de la plataforma, separado del resto de los datos.",
+            "step2": "Se cargan una sola vez. Después nadie puede volver a verlas completas, ni siquiera vos: solo se muestra una parte, por ejemplo gsk_…a91f.",
+            "step3": "Si el depósito no responde, podés seguir viendo los proveedores, pero no vas a poder agregar ni cambiar claves hasta que vuelva."
+          }
         },
         "view": {
           "label": "Vista de proveedores",
@@ -13694,6 +13709,7 @@
           "custom": "Ollama u otro servidor compatible. Pedís la URL base y la clave."
         },
         "card": {
+          "move": "Mover {{ name }}. Arrastralo o usá las flechas para cambiar el orden.",
           "actions": "Acciones",
           "createdAt": "Cargada el {{ date }}",
           "rotatedAt": "Rotada el {{ date }}",
@@ -13730,7 +13746,10 @@
           "kindEmbedding": "Embeddings",
           "usedBy": "Usado por",
           "inCourse": "(en un curso)",
-          "noUsage": "Ninguna función usa este proveedor."
+          "noUsage": "Ninguna función usa este proveedor.",
+          "consumption": "Consumo",
+          "connection": "Conexión",
+          "ofFunded": "de {{ funded }}"
         },
         "drawer": {
           "addTitle": "Agregar proveedor",
@@ -13746,6 +13765,7 @@
           "continue": "Continuar",
           "whichPreset": "¿A cuál te conectás?",
           "presetHint": "Completa el nombre y la URL. Los podés cambiar.",
+          "optionInfo": "Más información",
           "customPreset": "Otro",
           "protocol": "Protocolo",
           "protocolFixed": "{{ name }} · no se puede cambiar",
@@ -13799,7 +13819,7 @@
           "providerNotFound": "El proveedor ya no está disponible. Actualizá la lista e intentá de nuevo.",
           "rotateRejectedTitle": "El proveedor rechazó la clave nueva",
           "rotateRejectedBody": "La clave actual sigue activa. Revisá la clave e intentá de nuevo.",
-          "vaultDownTitle": "El vault no responde",
+          "vaultDownTitle": "No podemos acceder a las claves protegidas",
           "vaultDownBody": "No se guardó nada. Probá de nuevo en unos minutos.",
           "vaultDownRotate": "La clave actual sigue activa. Probá de nuevo en unos minutos.",
           "saveFailed": "No pudimos guardar el proveedor. Revisá los datos ingresados y volvé a intentar.",
@@ -13909,6 +13929,14 @@
         "test": "Probar",
         "testSlot": "Probar {{ slot }}",
         "removeBackup": "Quitar respaldo {{ n }}",
+        "inUseTitle": "En uso",
+        "moveCard": "Mover {{ name }}. Arrastralo o usá las flechas para cambiar el orden.",
+        "view": {
+          "label": "Vista de modelos",
+          "cards": "Tarjetas",
+          "list": "Lista"
+        },
+        "moveSlot": "Mover {{ slot }}. Arrastralo o usá las flechas arriba y abajo para cambiar el orden.",
         "remove": "Quitar",
         "pipelineTitle": "Cadena de ejecución",
         "failoverStep": "si falla o agota cuota",
@@ -13936,6 +13964,8 @@
         "readOnlyNote": "Este modelo lo define la administración de la plataforma. Por ahora no se puede cambiar desde el curso.",
         "readOnlyNoteWithKey": "El modelo de la plataforma lo define la administración. Si querés, podés usar tu propia key en este curso.",
         "keyAction": "Usar mi key",
+        "byMyKey": "Tu key",
+        "byOtherKey": "Key de otro docente",
         "platformTest": "Lo prueba la administración",
         "chat": {
           "heading": "Prueba de chat",
@@ -19695,7 +19725,11 @@
       },
       "personal": {
         "title": "Tu key en este curso",
-        "fallbackTitle": "Si tu key falla sin llegar a responder, el curso sigue con:",
+        "fallbackTitle": "Si tu key falla, se usan las de la administración",
+        "optPlatform": "IA de la plataforma",
+        "optMine": "Mi key",
+        "inUse": "En uso",
+        "changeModel": "Cambiar modelo",
         "noKeys": "Todavía no cargaste una key personal. Cargala en la pestaña Proveedores. Queda en tu cuenta y vale para todos tus cursos, pero se usa solo donde la actives.",
         "noModels": "Tus keys todavía no ofrecen modelos de chat.",
         "model": "Modelo de tu key",

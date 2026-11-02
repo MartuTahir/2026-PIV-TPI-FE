@@ -12146,6 +12146,8 @@
         "retry": "Tentar novamente",
         "topUpToast": "Saldo adicionado a {{ key }}.",
         "correctToast": "O saldo de {{ key }} foi corrigido.",
+        "previewTopUp": "Ficará em {{ amount }}",
+        "previewCorrect": "Diferença em relação à estimativa: {{ amount }}",
         "errors": {
           "amountRequired": "O valor é obrigatório.",
           "amountInvalid": "O valor deve ser um número positivo com até 4 casas decimais.",
@@ -13651,7 +13653,6 @@
         "courseTitle": "Chaves do curso",
         "courseLede": "Chaves de API próprias do curso. Com uma chave própria, o provedor cobra da conta do curso.",
         "courseBudget": "O consumo com essas chaves também é deduzido do orçamento de IA do curso.",
-        "globalNote": "Configuração global. Cada curso pode usar suas próprias chaves na sua configuração.",
         "add": "Adicionar fornecedor",
         "insideService": "dentro do llm-service",
         "notConfigured": "não configurado",
@@ -13659,19 +13660,33 @@
         "loadError": "Não foi possível carregar os provedores",
         "protocolsLoadFailedTitle": "Não foi possível carregar os provedores disponíveis",
         "protocolsLoadFailedBody": "Você não pode adicionar um provedor até que a lista seja recuperada. Tente a consulta de novo.",
-        "vaultStatusLoadFailedTitle": "Não foi possível verificar o estado do Vault",
+        "vaultStatusLoadFailedTitle": "Não foi possível verificar as chaves protegidas",
         "vaultStatusLoadFailedBody": "Você pode continuar vendo os provedores, mas não conseguimos confirmar se o serviço de chaves está disponível. Tente a consulta de novo.",
         "emptyTitle": "Ainda não há provedores",
         "empty": "Adicione um provedor com sua chave para que as funções de IA tenham modelos para escolher.",
         "emptyCourseTitle": "Este curso usa as chaves da plataforma",
         "emptyCourse": "Carregue uma chave própria se quiser que o provedor cobre da conta do curso.",
         "vault": {
-          "up": "Cofre conectado",
-          "upBody": "As chaves são guardadas no vault.",
-          "down": "O vault não responde",
-          "downBody": "Você pode ver os provedores, mas não pode adicionar nem rotacionar chaves até que volte.",
-          "downShort": "O vault não responde",
+          "up": "Chaves ativas",
+          "down": "Chaves inativas",
+          "downBody": "Você pode ver os provedores, mas não pode adicionar nem trocar chaves até que volte.",
+          "downShort": "Não conseguimos acessar as chaves protegidas",
           "counts": "Provedores: {{ providers }} · Chaves: {{ keys }}"
+        },
+        "secure": {
+          "label": "Suas chaves são guardadas com segurança"
+        },
+        "help": {
+          "global": {
+            "step1": "Um provedor é a empresa que oferece os modelos de IA que a plataforma usa, como OpenAI, Anthropic ou Groq.",
+            "step2": "Para conectá-lo, você carrega a chave que essa empresa te dá. Depois, em Modelos LLM, escolhe qual modelo cada função usa (por exemplo, o Tutor ou o Avaliador).",
+            "step3": "O que você configura aqui vale para toda a plataforma. Cada curso pode carregar suas próprias chaves na sua configuração."
+          },
+          "vault": {
+            "step1": "As chaves dos provedores ficam guardadas em um depósito seguro da plataforma, separado do resto dos dados.",
+            "step2": "Elas são carregadas uma única vez. Depois ninguém pode vê-las completas de novo, nem você: só aparece uma parte, por exemplo gsk_…a91f.",
+            "step3": "Se o depósito não responder, você continua vendo os provedores, mas não pode adicionar nem trocar chaves até que volte."
+          }
         },
         "view": {
           "label": "Visão do fornecedor",
@@ -13694,6 +13709,7 @@
           "custom": "Ollama ou outro servidor compatível. Pede-se a URL base e a chave."
         },
         "card": {
+          "move": "Mover {{ name }}. Arraste ou use as setas para mudar a ordem.",
           "actions": "Ações",
           "createdAt": "Carregada em {{ date }}",
           "rotatedAt": "Rotacionada em {{ date }}",
@@ -13730,7 +13746,10 @@
           "kindEmbedding": "Embeddings",
           "usedBy": "Usado por",
           "inCourse": "(em um curso)",
-          "noUsage": "Nenhuma função usa este provedor."
+          "noUsage": "Nenhuma função usa este provedor.",
+          "consumption": "Consumo",
+          "connection": "Conexão",
+          "ofFunded": "de {{ funded }}"
         },
         "drawer": {
           "addTitle": "Adicionar fornecedor",
@@ -13746,6 +13765,7 @@
           "continue": "Continuar",
           "whichPreset": "Com qual você se conecta?",
           "presetHint": "Complete o nome e a URL. Você pode alterá-los.",
+          "optionInfo": "Mais informações",
           "customPreset": "Outro",
           "protocol": "Protocolo",
           "protocolFixed": "{{ name }} · não pode ser alterado",
@@ -13799,7 +13819,7 @@
           "providerNotFound": "O provedor não está mais disponível. Atualize a lista e tente novamente.",
           "rotateRejectedTitle": "O provedor rejeitou a nova chave",
           "rotateRejectedBody": "A chave atual continua ativa. Confira a chave e tente de novo.",
-          "vaultDownTitle": "O vault não responde",
+          "vaultDownTitle": "Não conseguimos acessar as chaves protegidas",
           "vaultDownBody": "Nada foi salvo. Tente novamente em alguns minutos.",
           "vaultDownRotate": "A chave atual ainda está ativa. Tente novamente em alguns minutos.",
           "saveFailed": "Não conseguimos salvar o fornecedor. Revise os dados inseridos e tente novamente.",
@@ -13909,6 +13929,14 @@
         "test": "Testar",
         "testSlot": "Testar {{ slot }}",
         "removeBackup": "Remover reserva {{ n }}",
+        "inUseTitle": "Em uso",
+        "moveCard": "Mover {{ name }}. Arraste ou use as setas para mudar a ordem.",
+        "view": {
+          "label": "Vista de modelos",
+          "cards": "Cartões",
+          "list": "Lista"
+        },
+        "moveSlot": "Mover {{ slot }}. Arraste ou use as setas para cima e para baixo para mudar a ordem.",
         "remove": "Remover",
         "pipelineTitle": "Cadeia de execução",
         "failoverStep": "se falhar ou esgotar a cota",
@@ -13936,6 +13964,8 @@
         "readOnlyNote": "Este modelo é definido pela administração da plataforma. Por enquanto não pode ser alterado do curso.",
         "readOnlyNoteWithKey": "O modelo da plataforma é definido pela administração. Se desejar, você pode usar sua própria chave neste curso.",
         "keyAction": "Usar minha chave",
+        "byMyKey": "Sua chave",
+        "byOtherKey": "Chave de outro docente",
         "platformTest": "Quem prova é a administração",
         "chat": {
           "heading": "Teste de chat",
@@ -19696,7 +19726,11 @@
       },
       "personal": {
         "title": "Sua key neste curso",
-        "fallbackTitle": "Se a sua key falhar sem chegar a responder, o curso continua com:",
+        "fallbackTitle": "Se a sua chave falhar, são usados os modelos da administração",
+        "optPlatform": "IA da plataforma",
+        "optMine": "Minha chave",
+        "inUse": "Em uso",
+        "changeModel": "Alterar modelo",
         "noKeys": "Você ainda não carregou uma key pessoal. Carregue-a na aba Provedores. Ela fica na sua conta e vale para todos os seus cursos, mas só é usada onde você a ativar.",
         "noModels": "Suas keys ainda não oferecem modelos de chat.",
         "model": "Modelo da sua key",

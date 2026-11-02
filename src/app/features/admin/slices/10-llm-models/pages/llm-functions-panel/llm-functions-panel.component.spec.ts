@@ -291,6 +291,71 @@ describe('LlmFunctionsPanelComponent', () => {
     ]);
   });
 
+  describe('reordering and viewing the cards', () => {
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
+
+    const ids = (): string[] => panel.items().map(item => item.id);
+
+    it('theChatModeratorIsOneMoreCardInTheDefaultOrder', () => {
+      render();
+
+      expect(ids()).toEqual([
+        'TUTOR',
+        'AGENT',
+        'MODERATOR',
+        'EVALUATOR',
+        'OPEN_ANSWER_GRADER',
+        'GENERATOR',
+        'AUTHORING',
+        'CHAT_MODERATION',
+        'PRACTICAL_GRADER',
+        'EMBEDDING',
+      ]);
+    });
+
+    it('draggingACard_changesTheOrder_andTheNextVisitFindsItThere', () => {
+      const host = render();
+
+      panel.drop({ previousIndex: 7, currentIndex: 0 } as never);
+      fixture.detectChanges();
+
+      expect(ids().slice(0, 3)).toEqual(['CHAT_MODERATION', 'TUTOR', 'AGENT']);
+      expect(host.querySelector('.grid')?.firstElementChild?.tagName.toLowerCase()).toBe(
+        'app-chat-moderation-card',
+      );
+
+      // A new visit reads the saved order.
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      render();
+      expect(ids().slice(0, 3)).toEqual(['CHAT_MODERATION', 'TUTOR', 'AGENT']);
+    });
+
+    it('theHandleOfACardMovesItOnePlaceWithTheKeyboard_andTheEndsDoNotMove', () => {
+      render();
+
+      panel.moveCard(1, -1);
+      expect(ids().slice(0, 2)).toEqual(['AGENT', 'TUTOR']);
+      panel.moveCard(0, -1);
+      expect(ids().slice(0, 2)).toEqual(['AGENT', 'TUTOR']);
+      panel.moveCard(9, 1);
+      expect(ids().at(-1)).toBe('EMBEDDING');
+    });
+
+    it('theListIsTheSameCardsInOneColumn_andTheChoiceIsKept', () => {
+      const host = render();
+      expect(host.querySelector('.grid')?.classList.contains('is-list')).toBe(false);
+
+      panel.setView('list');
+      fixture.detectChanges();
+
+      expect(host.querySelector('.grid')?.classList.contains('is-list')).toBe(true);
+      expect(host.querySelectorAll('.function.is-row').length).toBe(10);
+      expect(localStorage.getItem('tpi.view.admin.llmModels')).toBe('list');
+    });
+  });
+
   it('theOpenAnswerGraderHasItsOwnModel_savedAsASingleModel', () => {
     const host = render();
 

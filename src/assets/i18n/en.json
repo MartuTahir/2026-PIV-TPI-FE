@@ -11990,6 +11990,8 @@
         "retry": "Retry",
         "topUpToast": "Funds added to {{ key }}.",
         "correctToast": "Balance of {{ key }} corrected.",
+        "previewTopUp": "It will be {{ amount }}",
+        "previewCorrect": "Difference from the estimate: {{ amount }}",
         "errors": {
           "amountRequired": "The amount is required.",
           "amountInvalid": "The amount must be a positive number with up to 4 decimals.",
@@ -13651,7 +13653,6 @@
         "courseTitle": "Course keys",
         "courseLede": "API keys of this course. With its own key, the provider bills the course's account.",
         "courseBudget": "Usage with these keys also counts against the course's AI budget.",
-        "globalNote": "Platform-wide settings. Each course can use its own keys from its settings.",
         "add": "Add provider",
         "insideService": "inside llm-service",
         "notConfigured": "not configured",
@@ -13659,19 +13660,33 @@
         "loadError": "The providers could not be loaded",
         "protocolsLoadFailedTitle": "Could not load available providers",
         "protocolsLoadFailedBody": "You cannot add a provider until the list is available. Try loading it again.",
-        "vaultStatusLoadFailedTitle": "Could not check Vault status",
+        "vaultStatusLoadFailedTitle": "We could not check the protected keys",
         "vaultStatusLoadFailedBody": "You can still view providers, but we could not confirm whether the key service is available. Try the check again.",
         "emptyTitle": "No providers yet",
         "empty": "Add a provider with its key so the AI functions have models to choose from.",
         "emptyCourseTitle": "This course uses the platform keys",
         "emptyCourse": "Add a key of your own if you want the provider to bill the course's account.",
         "vault": {
-          "up": "Vault connected",
-          "upBody": "Keys are stored in the vault.",
-          "down": "The vault is not responding",
-          "downBody": "You can see the providers, but you cannot add or rotate keys until it is back.",
-          "downShort": "The vault is not responding",
+          "up": "Keys active",
+          "down": "Keys inactive",
+          "downBody": "You can see the providers, but you cannot add or change keys until it is back.",
+          "downShort": "We cannot reach the protected keys",
           "counts": "Providers: {{ providers }} · Keys: {{ keys }}"
+        },
+        "secure": {
+          "label": "Your keys are stored securely"
+        },
+        "help": {
+          "global": {
+            "step1": "A provider is the company that offers the AI models the platform uses, such as OpenAI, Anthropic or Groq.",
+            "step2": "To connect it, you add the key that company gives you. Then, in LLM models, you choose which model each function uses (for example, the Tutor or the Evaluator).",
+            "step3": "What you set here applies to the whole platform. Each course can add its own keys from its settings."
+          },
+          "vault": {
+            "step1": "Provider keys are kept in a secure store of the platform, separate from the rest of the data.",
+            "step2": "They are entered only once. After that nobody can see them in full again, not even you: only a part is shown, for example gsk_…a91f.",
+            "step3": "If the store does not respond, you can still see the providers, but you cannot add or change keys until it is back."
+          }
         },
         "view": {
           "label": "Providers view",
@@ -13694,6 +13709,7 @@
           "custom": "Ollama or another compatible server. You provide the base URL and key."
         },
         "card": {
+          "move": "Move {{ name }}. Drag it or use the arrow keys to change the order.",
           "actions": "Actions",
           "createdAt": "Loaded on {{ date }}",
           "rotatedAt": "Rotated on {{ date }}",
@@ -13730,7 +13746,10 @@
           "kindEmbedding": "Embeddings",
           "usedBy": "Used by",
           "inCourse": "(in a course)",
-          "noUsage": "No function uses this provider."
+          "noUsage": "No function uses this provider.",
+          "consumption": "Usage",
+          "connection": "Connection",
+          "ofFunded": "of {{ funded }}"
         },
         "drawer": {
           "addTitle": "Add provider",
@@ -13746,6 +13765,7 @@
           "continue": "Continue",
           "whichPreset": "Which one do you connect to?",
           "presetHint": "It fills the name and the URL. You can change them.",
+          "optionInfo": "More information",
           "customPreset": "Other",
           "protocol": "Protocol",
           "protocolFixed": "{{ name }} · cannot be changed",
@@ -13799,7 +13819,7 @@
           "providerNotFound": "The provider is no longer available. Refresh the list and try again.",
           "rotateRejectedTitle": "The provider rejected the new key",
           "rotateRejectedBody": "The current key stays active. Check the key and try again.",
-          "vaultDownTitle": "The vault is not responding",
+          "vaultDownTitle": "We cannot reach the protected keys",
           "vaultDownBody": "Nothing was stored. Try again in a few minutes.",
           "vaultDownRotate": "The current key stays active. Try again in a few minutes.",
           "saveFailed": "We couldn't save the provider. Check the data you entered and try again.",
@@ -13909,6 +13929,14 @@
         "test": "Test",
         "testSlot": "Test {{ slot }}",
         "removeBackup": "Remove backup {{ n }}",
+        "inUseTitle": "In use",
+        "moveCard": "Move {{ name }}. Drag it or use the arrow keys to change the order.",
+        "view": {
+          "label": "Models view",
+          "cards": "Cards",
+          "list": "List"
+        },
+        "moveSlot": "Move {{ slot }}. Drag it or use the up and down arrows to change the order.",
         "remove": "Remove",
         "pipelineTitle": "Execution chain",
         "failoverStep": "if fails or quota exhausted",
@@ -13936,6 +13964,8 @@
         "readOnlyNote": "The platform administration sets this model. For now it cannot be changed from the course.",
         "readOnlyNoteWithKey": "The platform administration sets the platform model. If you want, you can use your own key in this course.",
         "keyAction": "Use my key",
+        "byMyKey": "Your key",
+        "byOtherKey": "Another teacher's key",
         "platformTest": "Tested by the administration",
         "chat": {
           "heading": "Test chat",
@@ -19695,7 +19725,11 @@
       },
       "personal": {
         "title": "Your key in this course",
-        "fallbackTitle": "If your key fails before answering, the course continues with:",
+        "fallbackTitle": "If your key fails, the administration's models are used",
+        "optPlatform": "Platform AI",
+        "optMine": "My key",
+        "inUse": "In use",
+        "changeModel": "Change model",
         "noKeys": "You have not added a personal key yet. Add it in the Providers tab. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
         "model": "Model of your key",
