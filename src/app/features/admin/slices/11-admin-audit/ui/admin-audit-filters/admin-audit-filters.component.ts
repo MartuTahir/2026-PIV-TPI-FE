@@ -240,7 +240,8 @@ export class AdminAuditFiltersComponent {
     const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
     const entity = this.entity() === 'all' ? '' : this.entity();
     return {
-      resource: this.search().trim(),
+      resource: '',
+      q: this.search().trim(),
       actorId: '',
       eventType: this.eventTypesFor(entity),
       entity,
@@ -261,10 +262,12 @@ export class AdminAuditFiltersComponent {
     if (filters === null || sameFilters(filters, this.lastEmitted)) {
       return;
     }
+    const typed = (value: AuditFilters): string =>
+      `${value.q ?? ''}${value.resource}${value.actorId}`;
     const typing =
       this.lastEmitted !== null &&
-      filters.resource + filters.actorId !== '' &&
-      filters.resource + filters.actorId !== this.lastEmitted.resource + this.lastEmitted.actorId;
+      typed(filters) !== '' &&
+      typed(filters) !== typed(this.lastEmitted);
     if (!typing) {
       untracked(() => this.emit(filters));
       return;
@@ -309,6 +312,7 @@ function sameFilters(a: AuditFilters, b: AuditFilters | null): boolean {
   return (
     b !== null &&
     a.resource === b.resource &&
+    (a.q ?? '') === (b.q ?? '') &&
     a.actorId === b.actorId &&
     a.eventType === b.eventType &&
     a.entity === b.entity &&

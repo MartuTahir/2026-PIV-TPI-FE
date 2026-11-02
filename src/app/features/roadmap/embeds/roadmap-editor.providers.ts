@@ -1,10 +1,12 @@
 import type { Provider } from '@angular/core';
 
 import { ChallengePoolStore } from '../data-access/challenge-pool/challenge-pool.store';
+import { CourseParametersStore } from '../data-access/course-parameters/course-parameters.store';
 import { HttpRoadmapAdapter } from '../data-access/roadmap-http/http-roadmap.adapter';
 import { RoadmapDataPort } from '../data-access/roadmap/roadmap-data.port';
 import { RoadmapSelection } from '../data-access/roadmap/roadmap-selection';
 import { RoadmapStore } from '../data-access/roadmap/roadmap.store';
+import { RecoveryNodeService } from '../data-access/recovery/recovery-node.service';
 
 /**
  * What a page outside `/roadmap` needs to edit a cohort's roadmap with the embeds: the HTTP port
@@ -17,5 +19,7 @@ export function provideRoadmapEditor(): Provider[] {
     RoadmapSelection,
     RoadmapStore,
     ChallengePoolStore,
+    CourseParametersStore,
+    RecoveryNodeService,
   ];
 }

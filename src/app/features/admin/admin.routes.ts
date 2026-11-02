@@ -3,8 +3,7 @@ import { Routes } from '@angular/router';
 
 import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
-
-import { unsavedSettingsGuard } from './slices/18-system-settings/data-access/unsaved-settings.guard';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
@@ -61,7 +60,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'settings',
         canMatch: [permissionGuard('openSystemSettings')],
-        canDeactivate: [unsavedSettingsGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./slices/18-system-settings/pages/system-settings-page/system-settings-page.component').then(
             m => m.SystemSettingsPageComponent,
@@ -124,6 +123,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'llm/golden-set/cases/:versionId/cases/:caseId',
         canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./slices/12-golden-set-cases/pages/golden-set-case-page/golden-set-case-page.component').then(
             m => m.GoldenSetCasePageComponent,
@@ -160,6 +160,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'llm/golden-set/rubric-templates/:id',
         canMatch: [permissionGuard('viewAiRubricTemplates')],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component').then(
             m => m.RubricTemplateEditorPageComponent,

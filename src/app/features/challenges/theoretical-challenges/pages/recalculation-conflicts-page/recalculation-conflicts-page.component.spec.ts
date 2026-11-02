@@ -139,7 +139,7 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
     expect(text()).not.toContain('No hay conflictos pendientes');
   });
 
-  it('shows the score conflicts with their numbers in the scale of the quiz, and a way to the correction queue', () => {
+  it('shows the score conflicts with their numbers in the scale of the quiz', () => {
     points = resource<RecalculationConflict[]>([pointsConflict()]);
     service.pointsConflicts = points;
     render();
@@ -148,8 +148,6 @@ describe('RecalculationConflictsPageComponent (O-6, HU53)', () => {
     expect(text()).toContain('Tu puntaje: 9,00');
     expect(text()).toContain('Máximo nuevo: 5,00');
     expect(text()).toContain('Máximo vigente: 8,00');
-    const link = (fixture.nativeElement as HTMLElement).querySelector('a.correction-link');
-    expect(link?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
   });
 
   it('keeps the manual grade only after the professor confirms, and calls the keep decision', () => {

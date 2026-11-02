@@ -26,9 +26,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import { authScopedPath, isPlatformNamespace } from '../../../../core/auth/auth-navigation.util';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { VERIFICATION_CODE_LENGTH } from '../../../../core/utils/verification-code';
 import { AuthCardHead } from '../../ui/auth-card-head/auth-card-head';
@@ -36,6 +37,7 @@ import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 import { AuthSteps, InvitationStep } from '../../ui/auth-steps/auth-steps';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
 import {
   StaffInvitationPeek,
@@ -66,6 +68,13 @@ function passwordsMatch(group: {
     : { mismatch: true };
 }
 
+/** The server refused the typed code, not the invitation: the code step stays open to retry. */
+function isRejectedCode(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.slug === 'invalid-code' || error.slug === 'validation')
+  );
+}
+
 /**
  * No connection, too many requests or a server failure: the invitation itself may still be
  * fine, so the person can retry the same step instead of being told the link is invalid.
@@ -81,6 +90,7 @@ function isTransientFailure(error: unknown): boolean {
   imports: [
     AuthCardHead,
     AuthSteps,
+    ErrorStateComponent,
     ReactiveFormsModule,
     RouterLink,
     GenericAvatar,
@@ -104,6 +114,8 @@ export class StaffInvitationComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly organizationContext = inject(OrganizationContextService);
+  /** `/platform/staff-invitation`: the invitation carries a platform pack, not an organization role. */
+  private readonly onPlatform = isPlatformNamespace(this.router);
   protected readonly loginUrl = computed(() => {
     const organizationSlug = this.organizationContext.slug();
     return organizationSlug
@@ -135,6 +147,8 @@ export class StaffInvitationComponent {
   protected readonly codeLength = VERIFICATION_CODE_LENGTH;
   /** A lost verification response may arrive after the account was already activated. */
   protected readonly verificationUncertain = signal(false);
+  /** The new code could not be asked for (no connection, server failure): not the generic answer. */
+  protected readonly resendFailed = signal(false);
   protected readonly form = this.fb.nonNullable.group(
     {
       firstNames: ['', Validators.required],
@@ -218,8 +232,6 @@ export class StaffInvitationComponent {
         return this.i18n.t('auth.staffInvitation.existing.description');
       case 'login':
         return this.i18n.t('auth.staffInvitation.login.description');
-      case 'error':
-        return this.message();
       default:
         return undefined;
     }
@@ -443,6 +455,7 @@ export class StaffInvitationComponent {
     }
     this.busy.set(true);
     this.message.set('');
+    this.resendFailed.set(false);
     this.invitationService.verifyOtp(this.token, this.otpForm.controls.code.value).subscribe({
       next: step => {
         if (step.nextStep === 'portal' && step.expiresIn != null) {
@@ -471,32 +484,56 @@ export class StaffInvitationComponent {
       error: (error: unknown) => {
         this.busy.set(false);
         this.startled();
+        if (isRejectedCode(error)) {
+          // A mistyped code is not a dead invitation: the person fixes it on this same step.
+          this.message.set(
+            invitationErrorMessage(
+              error,
+              this.i18n.t('auth.staffInvitation.errors.validation'),
+              this.i18n,
+            ),
+          );
+          return;
+        }
         this.showFailure(error, 'otp');
       },
     });
   }
 
   protected goToPortal(): void {
-    void this.router.navigateByUrl('/dashboard');
+    void this.router.navigateByUrl(this.onPlatform ? '/platform' : '/dashboard');
   }
 
   protected resendOtp(): void {
     if (this.busy()) return;
     this.busy.set(true);
+    this.resendFailed.set(false);
     this.invitationService.resendOtp(this.token).subscribe({
       next: () => {
         this.busy.set(false);
         this.message.set(this.i18n.t('auth.staffInvitation.otp.resendGeneric'));
       },
-      error: () => {
+      error: (error: unknown) => {
         this.busy.set(false);
-        this.message.set(this.i18n.t('auth.staffInvitation.otp.resendGeneric'));
+        // A rejected token gets the same answer as a success, so the link's state is not revealed;
+        // a failure that never reached a decision says so instead of promising a code.
+        const transient = isTransientFailure(error);
+        this.resendFailed.set(transient);
+        this.message.set(
+          this.i18n.t(
+            transient
+              ? 'auth.staffInvitation.errors.unavailable'
+              : 'auth.staffInvitation.otp.resendGeneric',
+          ),
+        );
       },
     });
   }
 
   protected roleName(): string {
     this.i18n.lang();
+    // Naming an organization role would mislead: the operator chose the access through a pack.
+    if (this.onPlatform) return this.i18n.t('auth.staffInvitation.platformRole');
     const role = this.invitation()?.role;
     return this.i18n.t(`navbar.roles.${role ?? 'PROFESSOR'}`);
   }

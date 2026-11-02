@@ -188,6 +188,23 @@ describe('CourseRoadmapsService', () => {
     expect((failure as RoadmapApiError).code).toBe('roadmap.group-unknown');
   });
 
+  it('hides a roadmap from students with PATCH is_hidden', () => {
+    service.update('r-2', { isHidden: true }).subscribe();
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ isHidden: true });
+    request.flush(envelope({ ...PRIMARY, isPrimary: false, isHidden: true }));
+  });
+
+  it('archives a roadmap with POST /roadmaps/{id}/archive', () => {
+    let done = false;
+    service.archive('r 1').subscribe(() => (done = true));
+    const request = http.expectOne('/api/roadmap/roadmaps/r%201/archive');
+    expect(request.request.method).toBe('POST');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(done).toBe(true);
+  });
+
   it('clones a roadmap with POST /roadmaps/{id}/clone and returns what lost its anchor', () => {
     let cloned: ClonedRoadmap | undefined;
     service.clone('r-1', 'c-2', 'Práctico B').subscribe(roadmap => (cloned = roadmap));
@@ -272,6 +289,8 @@ describe('roadmap management error messages', () => {
     ['roadmap.name-taken', 'courseRoadmaps.errors.nameTaken'],
     ['roadmap.name-required', 'courseRoadmaps.errors.nameRequired'],
     ['roadmap.primary-unset', 'courseRoadmaps.errors.primaryUnset'],
+    ['roadmap.primary-archive', 'courseRoadmaps.errors.primaryArchive'],
+    ['roadmap.primary-hidden', 'courseRoadmaps.errors.primaryHidden'],
     ['course.archived', 'courseRoadmaps.errors.courseArchived'],
     ['course.not-owner', 'courseRoadmaps.errors.notOwner'],
     ['roadmap.not-found-by-id', 'courseRoadmaps.errors.notFound'],

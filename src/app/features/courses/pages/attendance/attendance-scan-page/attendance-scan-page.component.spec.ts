@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
@@ -88,7 +88,7 @@ describe('AttendanceScanPageComponent', () => {
     claimCall.mockReset().mockReturnValue(of(undefined));
     currentClaim.mockReset().mockReturnValue(of(pending));
     confirmCall.mockReset().mockReturnValue(of({ ...pending, registered: true }));
-    logout.mockClear();
+    logout.mockReset().mockReturnValue(of(undefined));
   });
 
   afterEach(() => window.history.replaceState(null, '', '/'));
@@ -183,7 +183,7 @@ describe('AttendanceScanPageComponent', () => {
 
     await open('', true);
 
-    expect(text()).toContain('El código venció');
+    expect(text()).toContain('El escaneo venció');
   });
 
   it('explains when the student is not enabled in the course', async () => {
@@ -204,9 +204,82 @@ describe('AttendanceScanPageComponent', () => {
     expect(text()).toContain('Iniciar sesión');
   });
 
+  it('blocks confirmation while switching accounts and follows the logout service result', async () => {
+    const response = new Subject<void>();
+    logout.mockReturnValue(response);
+    await open('#c=class-1&t=abc123', true);
+    button('¿No sos Ana Lopez? Cerrar sesión').click();
+    fixture.detectChanges();
+    button('Confirmar asistencia').click();
+    expect(confirmCall).not.toHaveBeenCalled();
+    response.next(undefined);
+    fixture.detectChanges();
+    expect(text()).toContain('Iniciar sesión');
+  });
+
   it('never shows suspicion alerts to the student', async () => {
     await open('#c=class-1&t=abc123', true);
 
     expect(text().toLowerCase()).not.toContain('alerta');
+  });
+  for (const hash of [
+    '#c=class-1',
+    '#t=secret',
+    '#c=&t=secret',
+    '#c=%20&t=secret',
+    '#c=class-1&t=%20',
+    '#c=class-1&c=class-2&t=secret',
+    '#c=class-1&t=one&t=two',
+  ]) {
+    it(`rejects malformed scan ${hash} without falling back to an older ticket`, async () => {
+      await open(hash, true);
+      expect(window.location.hash).toBe('');
+      expect(claimCall).not.toHaveBeenCalled();
+      expect(currentClaim).not.toHaveBeenCalled();
+      expect(text()).toContain('El enlace del QR está incompleto');
+      expect(text()).not.toContain('Reintentar');
+      expect(text()).toContain('manualmente');
+    });
+  }
+
+  it('retries a failed ticket request with the scanned data kept only in memory', async () => {
+    claimCall
+      .mockReturnValueOnce(throwError(() => problem(503, '')))
+      .mockReturnValue(of(undefined));
+    await open('#c=class-1&t=secret', true);
+    expect(window.location.hash).toBe('');
+    button('Reintentar').click();
+    fixture.detectChanges();
+    expect(claimCall).toHaveBeenCalledTimes(2);
+    expect(claimCall.mock.calls.at(-1)).toEqual(['class-1', 'secret']);
+    expect(text()).toContain('Confirmar asistencia');
+  });
+
+  it('reconciles an uncertain confirmation through the ticket before sending another command', async () => {
+    confirmCall.mockReturnValue(throwError(() => problem(0, '')));
+    await open('#c=class-1&t=secret', true);
+    button('Confirmar asistencia').click();
+    fixture.detectChanges();
+    currentClaim.mockReturnValue(of({ ...pending, registered: true }));
+    button('Reintentar').click();
+    fixture.detectChanges();
+    expect(confirmCall).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('Asistencia registrada');
+  });
+
+  it('explains a ticket already used by another student', async () => {
+    claimCall.mockReturnValue(throwError(() => problem(400, 'TICKET_ALREADY_USED')));
+    await open('#c=class-1&t=used', true);
+    expect(text()).toContain('Este escaneo ya lo usó otro estudiante');
+  });
+
+  it('sends only one confirmation while its response is pending', async () => {
+    const response = new Subject<AttendanceClaim>();
+    confirmCall.mockReturnValue(response);
+    await open('#c=class-1&t=secret', true);
+    const confirmButton = button('Confirmar asistencia');
+    confirmButton.click();
+    confirmButton.click();
+    expect(confirmCall).toHaveBeenCalledTimes(1);
   });
 });

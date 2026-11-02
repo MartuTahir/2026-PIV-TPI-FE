@@ -14,6 +14,7 @@ import { LANGUAGE_REGISTRY } from './language-registry';
 export enum ProgrammingLanguage {
   Java = 'JAVA',
   JavaScript = 'JAVASCRIPT',
+  CSharp = 'CSHARP',
   /** Language of the SQL query challenges, and of nothing else. */
   Sql = 'SQL',
 }
@@ -82,6 +83,14 @@ export interface AttemptDetail {
    */
   readonly resolutionMode?: ResolutionMode;
   readonly creationDatetime: string;
+  /**
+   * True when `statement` is the text the student was given when the attempt started. False for an
+   * attempt that predates the snapshot: `statement` is then the current text and may differ. Absent
+   * while the backend does not send it, which is read as "not recorded".
+   */
+  readonly statementFrozen?: boolean;
+  /** Commit of the challenge when the attempt started; null when it was not recorded. */
+  readonly statementChallengeSha?: string | null;
 }
 
 /**
@@ -197,6 +206,9 @@ export enum CorrectionReason {
  */
 export interface EvaluationResult {
   readonly attemptId: string;
+  /** Base challenge of the attempt, and the variant it was drawn on (equal when there is no pool). */
+  readonly challengeId?: string | null;
+  readonly variantId?: string | null;
   readonly status: EvaluationStatus;
   readonly verdict: EvaluationVerdict | null;
   readonly quality: number | null;
@@ -212,6 +224,33 @@ export interface EvaluationResult {
 export interface TutorMessageRequest {
   readonly content: string;
   readonly currentCode?: string;
+  /**
+   * Material the student chose for this message (1 to 100 ids). It is not
+   * stored by the backend, so it travels in every message; omitted when the
+   * student chose nothing and the tutor uses all the allowed material.
+   */
+  readonly documentIds?: readonly string[];
+}
+
+/**
+ * Maximum number of material ids the tutor accepts in one message.
+ */
+export const TUTOR_MAX_DOCUMENT_IDS = 100;
+
+/**
+ * One piece of course material the student can restrict the tutor to.
+ */
+export interface TutorMaterial {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * Material the tutor can use for an attempt: the unit of the challenge and
+ * the previous ones, already filtered by the backend.
+ */
+export interface TutorMaterialsResponse {
+  readonly items: readonly TutorMaterial[];
 }
 
 /**

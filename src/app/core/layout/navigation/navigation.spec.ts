@@ -190,20 +190,20 @@ describe('shell navigation', () => {
     expect(admin.secondary).toEqual([]);
   });
 
-  it('offers platform audit only with platform access capability', () => {
-    const withoutAccess = platformNavigation(() => false);
-    const withAccess = platformNavigation(capability => capability === 'readPlatformAccess');
+  it('offers no platform audit entry, even with every capability', () => {
+    const paths = platformNavigation(() => true).primary.map(item => item.path);
 
-    expect(withoutAccess.primary.map(item => item.path)).not.toContain('/platform/audit');
-    expect(withAccess.primary.map(item => item.path)).toContain('/platform/audit');
+    expect(paths).not.toContain('/platform/audit');
   });
 
-  it('offers the base packs only with platform access capability', () => {
-    const withoutAccess = platformNavigation(() => false);
-    const withAccess = platformNavigation(capability => capability === 'readPlatformAccess');
+  it('reaches the base packs from the permissions item, not from its own menu entry', () => {
+    const paths = platformNavigation(() => true).primary.map(item => item.path);
+    const permissions = platformNavigation(() => true).primary.find(
+      item => item.path === '/platform/permissions',
+    );
 
-    expect(withoutAccess.primary.map(item => item.path)).not.toContain('/platform/base-packs');
-    expect(withAccess.primary.map(item => item.path)).toContain('/platform/base-packs');
+    expect(paths).not.toContain('/platform/base-packs');
+    expect(permissions?.match).toContain('/platform/base-packs');
   });
 
   it('keeps platform navigation inside the platform consoles with no course destination', () => {

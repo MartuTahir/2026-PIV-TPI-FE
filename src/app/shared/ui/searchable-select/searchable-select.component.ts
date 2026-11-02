@@ -25,8 +25,11 @@ export interface SearchableSelectOption {
 /** Unique ids per instance, so two pickers on one page never share their list or label. */
 let nextInstanceId = 0;
 
-/** Lower case without accents, so "programacion" finds "Programación". */
-function normalize(text: string): string {
+/**
+ * Lower case without accents, so "programacion" finds "Programación". Exported for the forms that
+ * filter a picker themselves (`filterLocally` off), so they match the same way.
+ */
+export function normalize(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 

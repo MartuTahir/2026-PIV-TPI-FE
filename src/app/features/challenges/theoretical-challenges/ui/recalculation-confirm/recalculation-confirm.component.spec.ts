@@ -37,17 +37,12 @@ describe('RecalculationConfirmComponent (HU51)', () => {
     TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   });
 
-  it('is an alertdialog named by its title that reads the warning with the count (CI-66)', () => {
+  it('is a side panel named by its title that reads the warning with the count (CI-66)', () => {
     const host = render(IMPACT);
 
-    const dialog = host.querySelector('[role="alertdialog"]')!;
-    expect(dialog.getAttribute('aria-modal')).toBe('true');
-    expect(host.querySelector(`#${dialog.getAttribute('aria-labelledby')}`)?.textContent).toContain(
-      'Confirmar el recálculo',
-    );
-    expect(
-      host.querySelector(`#${dialog.getAttribute('aria-describedby')}`)?.textContent,
-    ).toContain('Esto recalcula 20 entregas; algunas notas pueden bajar.');
+    const dialog = host.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('Confirmar el recálculo');
+    expect(dialog.textContent).toContain('Esto recalcula 20 entregas; algunas notas pueden bajar.');
   });
 
   it('says how many answers go back to the queue only when there are some', () => {
@@ -102,6 +97,7 @@ describe('RecalculationConfirmComponent (HU51)', () => {
     host = render(IMPACT);
     button(host, 'Cancelar').click();
     expect(events).toEqual(['cancelled']);
+    expect(fixture.componentInstance.open()).toBe(false);
   });
 
   it('keeps the reason the professor types', () => {
@@ -237,25 +233,12 @@ describe('RecalculationConfirmComponent (HU51)', () => {
       );
     });
 
-    it('counts apart the deliveries with a total grade set by hand and says the grade is kept', () => {
-      const host = renderWith(
-        preview({
-          manualTotalCount: 1,
-          students: [
-            {
-              deliveryId: 'delivery-7f3a9c10-aaaa',
-              previousGrade: 90,
-              newGrade: 40,
-              status: 'MANUAL_TOTAL',
-            },
-          ],
-        }),
-      );
+    it('counts apart the deliveries with a total grade set by hand', () => {
+      const host = renderWith(preview({ manualTotalCount: 1 }));
 
       expect(host.querySelector('.impact-students-counts')?.textContent).toContain(
         '1 entrega tiene la nota total fijada a mano',
       );
-      expect(host.textContent).toContain('Se conserva la nota manual');
     });
 
     it('shows the pass changes only when the request sent a passing grade', () => {
@@ -270,47 +253,17 @@ describe('RecalculationConfirmComponent (HU51)', () => {
       );
     });
 
-    it('lists each delivery by a shortened id with its grade before and after, never the full id', () => {
+    it('never lists a delivery or a student, only the totals', () => {
       const host = renderWith(
         preview({
           students: [
-            {
-              deliveryId: 'delivery-7f3a9c10-aaaa',
-              previousGrade: 60,
-              newGrade: 70,
-              status: 'INCREASED',
-            },
-            {
-              deliveryId: 'delivery-2b1d4e55-bbbb',
-              previousGrade: 80,
-              newGrade: null,
-              status: 'X',
-            },
+            { deliveryId: 'delivery-7f3a9c10-aaaa', previousGrade: 60, newGrade: 70, status: 'X' },
           ],
         }),
       );
 
-      const rows = Array.from(host.querySelectorAll('.impact-students-table tbody tr'));
-      expect(rows.length).toBe(2);
-      expect(host.textContent).toContain('delivery');
-      expect(host.textContent).not.toContain('delivery-7f3a9c10-aaaa');
-      expect(host.textContent).toContain('70,00');
-      expect(host.textContent).toContain('Sin nota');
-    });
-
-    it('lists at most ten deliveries and says how many are left out', () => {
-      const students = Array.from({ length: 12 }, (_, index) => ({
-        deliveryId: `d${index}-id`,
-        previousGrade: 50,
-        newGrade: 60,
-        status: 'INCREASED',
-      }));
-      const host = renderWith(preview({ students }));
-
-      expect(host.querySelectorAll('.impact-students-table tbody tr').length).toBe(10);
-      expect(host.querySelector('.impact-students-more')?.textContent).toContain(
-        'Y 2 más, que no se listan.',
-      );
+      expect(host.querySelector('table')).toBeNull();
+      expect(host.textContent).not.toContain('delivery');
     });
 
     it('is absent when the page has no preview of the deliveries (question editor)', () => {

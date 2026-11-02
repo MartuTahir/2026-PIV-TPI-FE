@@ -69,8 +69,8 @@ describe('ParameterMutationService', () => {
     expect(httpService.putBody).toEqual({ value: 5, reason: 'Ajuste de sprint' });
   });
 
-  it('sends the DELETE that restores the shared value to /backoffice/parameters/{key}', () => {
-    service.restoreSharedValue('PAR-13').subscribe();
+  it('sends the DELETE to /backoffice/parameters/{key}', () => {
+    service.deleteParameter('PAR-13').subscribe();
 
     expect(httpService.deleteEndpoint).toBe('/backoffice/parameters/PAR-13');
   });
@@ -181,20 +181,25 @@ describe('ParameterMutationService wire contract', () => {
     expect(result).toEqual({ key: 'PAR-09', value, version: 3 });
   });
 
-  it('restoreSharedValue_validKey_sendsDeleteRequest', () => {
+  it('deleteParameter_validKey_sendsDeleteRequest', () => {
     // GIVEN
     const service = TestBed.inject(ParameterMutationService);
     let result: ParameterToEdit | undefined;
 
     // WHEN
-    service.restoreSharedValue('PAR-09').subscribe(r => {
+    service.deleteParameter('PAR-09').subscribe(r => {
       result = r;
     });
     const request = httpTesting.expectOne('/api/backoffice/parameters/PAR-09');
-    request.flush({ key: 'PAR-09', value: 3, version: 4 });
+    request.flush({ key: 'PAR-09', value: 3, version: 4, status: 'DEPRECATED' });
 
     // THEN
     expect(request.request.method).toBe('DELETE');
-    expect(result).toEqual({ key: 'PAR-09', value: 3, version: 4 });
+    expect(result).toEqual({
+      key: 'PAR-09',
+      value: 3,
+      version: 4,
+      status: 'DEPRECATED',
+    } as unknown as ParameterToEdit);
   });
 });

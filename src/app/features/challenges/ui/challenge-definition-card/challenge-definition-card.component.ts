@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   model,
@@ -25,6 +26,8 @@ import { TechnologySelectionStore } from '../../practical-challenges/data-access
 import { LanguageCatalogNoticeComponent } from '../../practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 import { TechnologyCompositionSummaryComponent } from '../../practical-challenges/ui/technology-composition-summary/technology-composition-summary.component';
 import { TechnologySelectorComponent } from '../../practical-challenges/ui/technology-selector/technology-selector.component';
+import { WebStackCatalogNoticeComponent } from '../../practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
+import { WebStackSelectorComponent } from '../../practical-challenges/ui/web-stack-selector/web-stack-selector.component';
 
 @Component({
   selector: 'app-challenge-definition-card',
@@ -41,6 +44,8 @@ import { TechnologySelectorComponent } from '../../practical-challenges/ui/techn
     LanguageCatalogNoticeComponent,
     TechnologyCompositionSummaryComponent,
     TechnologySelectorComponent,
+    WebStackCatalogNoticeComponent,
+    WebStackSelectorComponent,
   ],
   templateUrl: './challenge-definition-card.component.html',
   styleUrl: './challenge-definition-card.component.css',
@@ -70,12 +75,21 @@ export class ChallengeDefinitionCardComponent {
   protected readonly availableCount = computed(
     () => this.selection.options().filter(option => option.available).length,
   );
+  /**
+   * Whether the card reads and shows the stacks of the backend: only a practical challenge being
+   * authored shows them, and a read-only card pays nothing for a catalog it cannot change.
+   */
+  protected readonly offersStacks = computed(
+    () => this.type() === 'PRACTICAL' && !this.hidePracticalFields() && !this.readOnly(),
+  );
 
   readonly disabled = input(false);
   readonly isTypeLocked = input(false);
   readonly hidePracticalFields = input(false);
   readonly readOnly = input(false);
   readonly titleError = input('');
+  /** Selects the hint for a title inherited from a roadmap node. */
+  readonly titleFromNode = input(false);
   readonly descriptionError = input('');
   readonly typeError = input('');
   readonly difficultyError = input('');
@@ -122,6 +136,18 @@ export class ChallengeDefinitionCardComponent {
   });
 
   readonly formatHidden = signal(false);
+
+  constructor() {
+    // The stack catalog is only paid for by the card that offers a stack: a challenge being
+    // edited, or a theoretical one, never reads it.
+    effect(() => {
+      if (this.offersStacks()) this.selection.openStacks();
+    });
+  }
+
+  onTechnologyToggled(id: string, checked: boolean): void {
+    this.selection.toggle(id, checked);
+  }
   onModeChange(mode: string, editor: ChallengeRichTextFieldComponent): void {
     const nextMode = mode as 'rich' | 'manual';
     this.mode.set(nextMode);

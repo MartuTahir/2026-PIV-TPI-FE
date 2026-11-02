@@ -8,11 +8,37 @@
   gap: var(--page-gap);
 }
 
+/* The same card and the same grid as the parameters tab, so both toolbars read as one. */
 .toolbar {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 18rem));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--space-4);
   align-items: end;
+  padding: var(--space-4);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-card);
+}
+
+/* The actions share the height of a field, so the export button lines up with the inputs. */
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+}
+
+/* Four filters and the actions on one row; the custom dates, when chosen, wrap to the next. */
+@media (width >= 960px) {
+  .toolbar {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  }
+
+  .toolbar-actions {
+    grid-column: 5;
+    grid-row: 1;
+  }
 }
 
 /* A plain block: the pager measures its own box to choose its layout. */

@@ -20,6 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, catchError, of, skip, switchMap } from 'rxjs';
 
 import {
+  AccentService,
   AppearanceName,
   AppearanceService,
   GenericBadge,
@@ -29,6 +30,7 @@ import {
   GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
+  GenericIcon,
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
@@ -38,10 +40,8 @@ import {
   GenericTabs,
   ThemeName,
   ThemeService,
-  GenericIcon,
 } from '@2026-p4-fe/ui';
 
-import { AccentService } from '../../../../core/accent/accent.service';
 import { signOutLoginPath } from '../../../../core/auth/auth-navigation.util';
 import { LocalDayPipe } from '../../../../core/format';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -526,7 +526,9 @@ export class ProfilePageComponent {
     this.photoDraft.set(null);
     this.photoUploadError.set(null);
     this.runPhoto(
-      this.profileService.deleteAvatar().pipe(switchMap(() => this.profileService.me())),
+      this.profileService
+        .deleteAvatar()
+        .pipe(switchMap(() => this.profileService.me({ quiet: true }))),
       'profile.photo.removed',
       'profile.photo.errors.removeFailed',
     );
@@ -823,7 +825,7 @@ export class ProfilePageComponent {
     const upcoming = this.upcomingTerms();
     if (!upcoming || this.upcomingDismissing()) return;
     this.runTermsAction(
-      this.termsService.dismissTermsNotice(upcoming.versionCode),
+      this.termsService.dismissTermsNotice(upcoming.versionCode, { quiet: true }),
       this.upcomingDismissing,
       this.upcomingActionError,
       'profile.terms.upcomingDismissFailed',

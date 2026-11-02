@@ -4,51 +4,49 @@
 
 .page {
   display: grid;
-  gap: var(--space-6);
-  width: min(100%, 75rem);
-  margin: 0 auto;
-  padding: var(--space-6);
+  gap: var(--page-gap);
 }
 
-.page-header,
-.section-heading,
-.role-section,
-.packs-section,
-.accounts-section,
-.role-pack,
+.screen,
+.detail,
+.detail-area,
 .loading {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  min-width: 0;
 }
 
-.section-heading {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+.screen-head,
+.rolebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
-.pack-toolbar,
-.pack-actions,
-.overlay-actions {
+.title-row,
+.rolebar-filters,
+.rolebar-actions,
+.tags,
+.actions,
+.role-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
-.pack-toolbar,
-.overlay-actions {
-  justify-content: flex-end;
+.rolebar-actions {
+  margin-left: auto;
 }
 
 h1,
 h2,
 h3,
+h4,
 p {
   margin: 0;
-}
-
-h1 {
-  font-size: var(--fs-h1);
 }
 
 h2 {
@@ -59,160 +57,165 @@ h3 {
   font-size: var(--fs-h3);
 }
 
-.page-header p,
-.section-heading p,
-.role-pack p,
-.pack-card p,
-.edit-description,
-.dialog-text {
+h4 {
+  font-size: var(--fs-body);
+}
+
+.meta {
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
-.role-pack-heading,
-.pack-card-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
-.role-default {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.role-default-value {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.pack-default-role {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.pack-name {
-  font-weight: 600;
-}
-
-.permission-picker {
-  display: grid;
-  gap: var(--space-3);
-  max-height: 50vh;
-  overflow: auto;
-  padding: var(--space-4);
+.note {
+  padding: var(--space-3);
   border: 1px solid var(--tpi-border);
   border-radius: var(--radius-card);
-}
-
-.permission-list,
-.technical-codes,
-.pack-cards {
-  display: grid;
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.permission-list li {
-  display: grid;
-  gap: var(--space-1);
-  padding-block: var(--space-2);
-  border-bottom: 1px solid var(--tpi-border);
-}
-
-.permission-list li > span {
-  font-weight: 600;
-}
-
-.permission-list p {
+  background: var(--tpi-surface);
   color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
-.technical-codes {
-  margin-top: var(--space-3);
-  overflow-wrap: anywhere;
-}
-
-.technical-codes code {
-  color: var(--tpi-text-secondary);
-  user-select: text;
-  overflow-wrap: anywhere;
-}
-
-.pack-cards {
-  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
-}
-
-.pack-card {
+.fields {
   display: grid;
-  align-content: start;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.pack-row-detail {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
-
-.pack-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
-.pack-fields generic-textarea {
+.fields > * {
+  grid-column: span 2;
+}
+
+.fields .wide {
   grid-column: 1 / -1;
 }
 
-.pagination {
-  display: flex;
-  justify-content: center;
-  padding-block: var(--space-4);
+/* The name and the description take a whole row each; "Partir de" and "Predeterminado para" share the next one. */
+.fields .desc {
+  grid-column: 1 / -1;
+}
+
+.fields .from {
+  grid-column: span 2;
+}
+
+.fields .default-for {
+  grid-column: span 2;
+}
+
+/* Editing: the description gets three quarters of the row, the default role the rest. */
+.fields .desc-edit {
+  grid-column: span 3;
+}
+
+.fields .default-for.compact {
+  grid-column: span 1;
+}
+
+.field {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* The directive places it beside the label and shows it; until then it stays hidden. */
+.hint {
+  position: absolute;
+  visibility: hidden;
+  margin-left: var(--space-3);
+}
+
+/* A long description keeps its place: one line with an ellipsis; the whole text is in the pack detail. */
+.pack-desc {
+  display: block;
+  max-width: 24rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-stack {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* Same look as the kit's field labels, for the controls that are a menu button. */
+.field-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.section-title {
+  font-size: var(--fs-h3);
+}
+
+/* Long unbroken words wrap instead of pushing the panel sideways. */
+.detail {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.detail ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.actions {
+  justify-content: flex-end;
 }
 
 .loading {
   grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
 }
 
-.overlay-actions {
-  margin-top: var(--space-2);
-}
-
-.dialog-text {
-  line-height: 1.5;
-}
-
 @media (width <= 48rem) {
-  .page {
-    padding: var(--space-4);
-  }
-
-  .section-heading,
-  .role-pack-heading,
-  .pack-card-heading,
-  .pack-fields {
+  .fields {
     grid-template-columns: minmax(0, 1fr);
-    flex-direction: column;
-    align-items: start;
   }
 
-  .pack-toolbar {
-    justify-content: flex-start;
+  .fields > *,
+  .fields .desc,
+  .fields .desc-edit,
+  .fields .from,
+  .fields .default-for {
+    grid-column: 1 / -1;
   }
 }
 
-@media (width <= 34rem) {
-  .pack-toolbar > generic-button,
-  .pack-actions > generic-button,
-  .overlay-actions > generic-button {
-    flex: 1 1 100%;
-  }
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.toolbar-search {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+
+.toolbar-count {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  align-self: center;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

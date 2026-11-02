@@ -104,6 +104,68 @@ describe('RubricTemplateEditorPageComponent', () => {
     expect(resource.reload).not.toHaveBeenCalled();
   });
 
+  it('asks before publishing, since a published version cannot be edited nor deleted', () => {
+    const host = render(template('DRAFT', [20, 20, 20, 20, 20]));
+
+    Array.from(host.querySelectorAll<HTMLButtonElement>('.actions generic-button button'))
+      .find(button => button.textContent?.includes('admin.rubricTemplates.editor.publish'))!
+      .click();
+    fixture.detectChanges();
+
+    expect(page.confirmingPublish()).toBe(true);
+    expect(host.textContent).toContain('admin.rubricTemplates.editor.publishConfirm.title');
+    const publishModal = Array.from(host.querySelectorAll('generic-confirm-modal')).find(modal =>
+      modal.textContent?.includes('admin.rubricTemplates.editor.publishConfirm.title'),
+    );
+    expect(publishModal?.hasAttribute('destructive')).toBe(true);
+    expect(api.publish).not.toHaveBeenCalled();
+
+    page.cancelPublish();
+    expect(api.publish).not.toHaveBeenCalled();
+
+    page.requestPublish();
+    page.confirmPublish();
+    expect(api.publish).toHaveBeenCalledWith('t1');
+  });
+
+  it('does not ask to publish a draft that is not valid: it shows its first problem', () => {
+    render(template('DRAFT', [20, 20, 20, 20, 10]));
+
+    page.requestPublish();
+
+    expect(page.confirmingPublish()).toBe(false);
+    expect(Object.keys(page.errors()).length).toBeGreaterThan(0);
+  });
+
+  it('asks before leaving with unsaved changes, and not after saving them', async () => {
+    const host = render(template('DRAFT', [20, 20, 20, 20, 20]));
+    expect(page.canLeave()).toBe(true);
+
+    page.setName('Institucional 2027');
+    const answer = page.canLeave();
+    fixture.detectChanges();
+
+    expect(answer).toBeInstanceOf(Promise);
+    expect(host.textContent).toContain('admin.rubricTemplates.editor.leave.title');
+    page.stay();
+    await expect(answer).resolves.toBe(false);
+    expect(page.name()).toBe('Institucional 2027');
+
+    page.save();
+    expect(page.dirty()).toBe(false);
+    expect(page.canLeave()).toBe(true);
+  });
+
+  it('leaves without saving when the admin confirms it', async () => {
+    render(template('DRAFT', [20, 20, 20, 20, 20]));
+    page.setWeight('CLARITY', '30');
+
+    const answer = page.canLeave();
+    page.leave();
+
+    await expect(answer).resolves.toBe(true);
+  });
+
   it('reloads the version when the router refuses to go back to the list', async () => {
     render(template('DRAFT', [20, 20, 20, 20, 20]));
     navigate.mockResolvedValue(false);
@@ -154,6 +216,73 @@ describe('RubricTemplateEditorPageComponent', () => {
 
     expect(page.notDraft()).toBe(true);
     expect(page.publishError()).toBe(false);
+  });
+
+  it('shows the five fixed criteria in master and detail, with no add, remove nor rename', () => {
+    const host = render(template('DRAFT', [20, 20, 20, 20, 20]));
+
+    expect(host.querySelector('app-criteria-editor app-plan-total')).not.toBeNull();
+    expect(host.querySelectorAll('app-criteria-editor .list li')).toHaveLength(5);
+    expect(host.textContent).not.toContain('calibrationFlow.criteria.add');
+    expect(host.textContent).not.toContain('calibrationFlow.criteria.remove');
+    expect(host.textContent).not.toContain('calibrationFlow.criteria.undo');
+    expect(host.querySelectorAll('app-levels-editor app-score-bar')).toHaveLength(3);
+    expect(host.textContent).not.toMatch(/preset|golden set/i);
+  });
+
+  it('edits the criterion and the weight of the chosen dimension only', () => {
+    render(template('DRAFT', [20, 20, 20, 20, 20]));
+
+    page.select(1);
+    page.editCriterion({ index: 1, field: 'description', value: 'Explica qué hace' });
+    page.editCriterion({ index: 1, field: 'weight', value: 30 });
+    page.editCriterion({ index: 1, field: 'name', value: 'Otro nombre' });
+
+    expect(page.dimensions()[1]).toEqual(
+      expect.objectContaining({ key: 'CLARITY', criterion: 'Explica qué hace', weight: 30 }),
+    );
+    expect(page.dimensions()[1].label).toBeNull();
+    expect(page.balance().total).toBe(110);
+  });
+
+  it('adjusts the weights to 100 in proportion, whole numbers', () => {
+    render(template('DRAFT', [20, 20, 20, 20, 10]));
+
+    page.adjustWeights();
+
+    expect(page.dimensions().map(item => item.weight)).toEqual([23, 22, 22, 22, 11]);
+    expect(page.balance().valid).toBe(true);
+  });
+
+  it('changes the levels of the chosen dimension and goes through them in a loop', () => {
+    render(template('DRAFT', [20, 20, 20, 20, 20]));
+
+    page.move(-1);
+    expect(page.selected()).toBe(4);
+    page.changeLevel({ level: 2, patch: { score: 95 } });
+    page.changeLevel({ level: 0, patch: { behavior: 'casi nada', example: 'no prueba' } });
+
+    expect(page.dimensions()[4].anchors?.high?.reference_score).toBe(95);
+    expect(page.dimensions()[4].anchors?.low).toEqual({
+      behavior: 'casi nada',
+      reference_score: 30,
+      example: 'no prueba',
+    });
+    expect(page.levels().levels.map(level => level.score)).toEqual([30, 60, 95]);
+  });
+
+  it('shows the dimension of the first problem when publishing is refused', () => {
+    const loaded = template('DRAFT', [20, 20, 20, 20, 20]);
+    loaded.dimensions![3].anchors!.medium!.behavior = '';
+    render(loaded);
+
+    page.requestPublish();
+
+    expect(page.selected()).toBe(3);
+    expect(page.levelErrors()).toEqual({
+      'medium.behavior': 'courses.calibration.rubricEditor.errors.behavior',
+    });
+    expect(page.flagged()).toEqual([false, false, false, true, false]);
   });
 
   it('a published version is read-only and changes by creating the next one', () => {

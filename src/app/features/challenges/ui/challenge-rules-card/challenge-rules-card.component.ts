@@ -17,6 +17,7 @@ import {
   GenericFilterChips,
   GenericInput,
   GenericSelect,
+  type GenericSelectOption,
   GenericSwitch,
 } from '@2026-p4-fe/ui';
 
@@ -95,6 +96,44 @@ export class ChallengeRulesCardComponent {
   readonly evaluatorReason = input('');
   readonly aiEvaluator = model(false);
   readonly aiRetry = output<void>();
+  /**
+   * Retries to choose from («Reintentos») instead of typing the attempts. A page that fixes the
+   * choices passes them; without them the attempts stepper stays.
+   */
+  readonly retryChoices = input<readonly number[] | null>(null);
+  /**
+   * Most minutes per attempt. A page that sets it shows the time as a switch (off: no limit) and,
+   * on, hours and minutes to combine up to this; without it the minutes stepper stays.
+   */
+  readonly timeLimitMax = input<number | null>(null);
+  /** Minutes the switch gives back when it is turned on again. */
+  private lastTimeLimit = 30;
+  readonly timeHours = computed(() => Math.floor((this.timeLimit() ?? 0) / 60));
+  readonly timeMinutes = computed(() => (this.timeLimit() ?? 0) % 60);
+  readonly timeHourOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    const hours = Math.floor((this.timeLimitMax() ?? 0) / 60);
+    return Array.from({ length: hours + 1 }, (_, count) => ({
+      value: String(count),
+      label: this.i18n.t('challengeCreate.rules.timeHoursOption', { count }),
+    }));
+  });
+  readonly timeMinuteOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return Array.from({ length: 60 }, (_, count) => ({
+      value: String(count),
+      label: this.i18n.t('challengeCreate.rules.timeMinutesOption', { count }),
+    }));
+  });
+  /** The cap in hours and minutes, for the note under the time. */
+  readonly timeMaxParams = computed(() => {
+    const max = this.timeLimitMax() ?? 0;
+    return { hours: Math.floor(max / 60), minutes: max % 60 };
+  });
+  /** Shows the two AI uses as switches, each one on or off, instead of chips in a box. */
+  readonly aiSwitches = input(false);
+  /** Shows the store-items switch; a page that puts it on top of its item list hides it here. */
+  readonly itemsField = input(true);
 
   constructor() {
     trackLoadedXpRange(this.settings, this.context, this.xpEdited, this.loadedXpRange);
@@ -260,6 +299,53 @@ export class ChallengeRulesCardComponent {
 
   updateAttempts(value: number | null): void {
     if (value !== null) this.retries.set(String(Math.max(0, Math.trunc(value) - 1)));
+  }
+
+  /** The retry choices, plus the value already held when it is not one of them (an edit). */
+  readonly retryOptions = computed<GenericSelectOption[]>(() => {
+    const current = Number(this.retries());
+    const held = Number.isInteger(current) && current >= 0 ? [current] : [];
+    return [...new Set([...(this.retryChoices() ?? []), ...held])]
+      .sort((a, b) => a - b)
+      .map(value => ({ value: String(value), label: String(value) }));
+  });
+
+  setRetries(value: string): void {
+    if (/^\d+$/.test(value)) this.retries.set(value);
+  }
+
+  /** The time switch: off is no limit; on gives back the time last set, or half an hour. */
+  setTimeLimitOn(on: boolean): void {
+    if (!on) {
+      // A zero is not worth giving back: the switch then returns to the time before it.
+      const current = this.timeLimit();
+      if (current) this.lastTimeLimit = current;
+      this.updateTimeLimit(null);
+      return;
+    }
+    this.updateTimeLimit(Math.min(this.lastTimeLimit, this.timeLimitMax() ?? Infinity));
+  }
+
+  setTimeHours(value: string): void {
+    this.setTimeParts(Number(value), this.timeMinutes());
+  }
+
+  setTimeMinutes(value: string): void {
+    this.setTimeParts(this.timeHours(), Number(value));
+  }
+
+  /** Hours and minutes back into minutes, within the maximum. Zero stays, flagged as an error. */
+  private setTimeParts(hours: number, minutes: number): void {
+    if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return;
+    this.updateTimeLimit(Math.min(hours * 60 + minutes, this.timeLimitMax() ?? Infinity));
+  }
+
+  /** One AI use switched on or off; the other keeps its state. */
+  setAiUse(use: 'tutor' | 'evaluator', on: boolean): void {
+    const uses = new Set(this.aiUses());
+    if (on) uses.add(use);
+    else uses.delete(use);
+    this.setAiUses([...uses]);
   }
 
   updateTimeLimit(value: number | null): void {

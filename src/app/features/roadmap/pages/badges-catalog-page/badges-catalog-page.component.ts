@@ -13,7 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 
 import {
   type Observable,
@@ -55,13 +55,10 @@ import {
   GenericTextarea,
   GenericTitle,
   GenericViewToggle,
-  ThemeService as UiThemeService,
   type ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
-import { VisionService } from '../../../../core/a11y/vision.service';
-import { AccentService } from '../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -70,6 +67,7 @@ import {
   persistViewMode,
   readPersistedViewMode,
 } from '../../../../core/utils/persisted-view-mode.util';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 
 import { BadgesDataPort } from '../../data-access/badges/badges-data.port';
 import { BadgesApiError } from '../../data-access/badges-http/http-badges.adapter';
@@ -98,7 +96,6 @@ import {
 } from '../../data-access/badges/badge-text';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
-import { ThemeService as RoadmapThemeService } from '../../data-access/theme/theme.service';
 import { BadgeCatalogCardComponent } from '../../ui/badge-catalog-card/badge-catalog-card.component';
 import { StudentBadgesComponent } from '../../ui/student-badges/student-badges.component';
 import { BADGE_ICONS } from '../../ui/badge-icons/badge-icons';
@@ -114,6 +111,7 @@ import { GENERIC_ICONS } from '../../ui/badge-icons/generic-icons';
 import type { GenericIcon } from '../../ui/badge-icons/generic-icons';
 import { insigniaArtOf, insigniaColorOf } from '../../ui/badge-icons/insignia-art';
 import { insignia3dImageOf } from '../../ui/badge-icons/insignia-3d';
+import { injectInsigniaThemeKey } from '../../ui/badge-icons/insignia-theme-key';
 import { BADGES_CATALOG_HELP_TOPICS } from './help-topics';
 import { BadgeStatsComponent } from '../../ui/badge-stats/badge-stats.component';
 import { PixelIconComponent } from '../../ui/pixel-icon/pixel-icon.component';
@@ -178,6 +176,8 @@ const TOP_PERCENT_MAX = 50;
 /** Most levels a course can have (PAR-09 allows 200); used while the real count is not known. */
 const LEVELS_MAX = 200;
 const VIEW_KEY = 'tpi.view.roadmap.badges';
+/** Where the student's choice of cards or list in «Mis insignias» is remembered. */
+const MINE_VIEW_KEY = 'tpi.view.roadmap.mybadges';
 /** Value of the «all» option of a filter list, which cannot use an empty one. */
 const ALL = 'all';
 
@@ -295,10 +295,8 @@ function createErrorKey(err: unknown, editing = false): string {
 export class BadgesCatalogPageComponent {
   protected readonly help = BADGES_CATALOG_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
-  private readonly uiTheme = inject(UiThemeService);
-  private readonly accent = inject(AccentService);
-  private readonly vision = inject(VisionService);
-  private readonly roadmapTheme = inject(RoadmapThemeService);
+  /** What the drawn badge images depend on; shared by every screen that draws them. */
+  private readonly insigniaThemeKey = injectInsigniaThemeKey();
   private readonly injector = inject(Injector);
   protected readonly roles = inject(RoadmapRoleService);
   /** A student sees «Mis insignias» instead of the catalog. */
@@ -357,6 +355,14 @@ export class BadgesCatalogPageComponent {
   // ── layout (cards or list) ─────────────────────────────────
   protected readonly view = signal<ViewMode>(readPersistedViewMode(VIEW_KEY, 'cards'));
   protected readonly isTeacher = computed(() => this.roles.role() === 'TEACHER');
+
+  /** Cards or list of «Mis insignias»; the toggle sits in the header, next to the title. */
+  protected readonly mineView = signal<ViewMode>(readPersistedViewMode(MINE_VIEW_KEY, 'cards'));
+
+  protected onMineViewChange(mode: ViewMode): void {
+    this.mineView.set(mode);
+    persistViewMode(MINE_VIEW_KEY, mode);
+  }
 
   protected onViewChange(mode: ViewMode): void {
     this.view.set(mode);
@@ -574,8 +580,25 @@ export class BadgesCatalogPageComponent {
     if (id) untracked(() => this.store.open(id));
   }
 
-  /** The course the student goes back to from «Mis insignias». */
-  protected readonly courseLink = computed(() => ['/courses', this.courseCohortId(), 'general']);
+  private readonly router = inject(Router);
+
+  /** Where the student came from, when the celebration sent them here (only a local path). */
+  private readonly returnUrl = toSignal(
+    this.route.queryParamMap.pipe(map(params => safeReturnUrl(params.get('returnUrl')))),
+    { initialValue: safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl')) },
+  );
+
+  /** The place the student goes back to from «Mis insignias»: where they came from, or the course. */
+  protected readonly courseLink = computed(() => {
+    const returnUrl = this.returnUrl();
+    return returnUrl
+      ? this.router.parseUrl(returnUrl)
+      : ['/courses', this.courseCohortId(), 'general'];
+  });
+
+  protected readonly backLabelKey = computed(() =>
+    this.returnUrl() ? 'badges.mine.backToRoadmap' : 'badges.mine.backLabel',
+  );
 
   /** Every node of the roadmap with its unit, by id, for the badges that are tied to a node. */
   protected readonly nodes = computed(
@@ -1395,12 +1418,7 @@ export class BadgesCatalogPageComponent {
   });
 
   protected insigniaImage(code: string, tier?: BadgeIconTier | null): string | undefined {
-    const themeKey = [
-      this.uiTheme.theme(),
-      this.accent.active(),
-      this.vision.mode(),
-      this.roadmapTheme.environment(),
-    ].join('|');
+    const themeKey = this.insigniaThemeKey();
     return insignia3dImageOf(code, themeKey, tier);
   }
 

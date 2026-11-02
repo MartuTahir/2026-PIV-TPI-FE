@@ -14,16 +14,17 @@ import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
-import { unsavedChangesGuard } from '../../../challenges/data-access/unsaved-changes.guard';
+import { unsavedChangesGuard } from '../../../../core/guards/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CohortParametersPageComponent } from '../cohort-parameters-page/cohort-parameters-page.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
-import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
+import { isDisclosureOpen } from '../../../../testing/disclosure.testing';
 
 /**
  * Page-level tests for the settings screen: the real page, form, sections and kit
@@ -42,15 +43,6 @@ class CoursesServiceStub {
   deactivateCourseCohort = vi.fn<(id: string) => Observable<void>>(() => of(undefined));
   archiveCourseCohort = vi.fn();
   activateCourseCohort = vi.fn();
-  getCohortRosterResource = vi.fn(
-    () =>
-      ({
-        value: signal(undefined),
-        isLoading: signal(false),
-        error: signal<unknown>(null),
-        reload: vi.fn(),
-      }) as unknown as HttpResourceRef<undefined>,
-  );
   getCohortParametersResource = vi.fn(
     () =>
       ({
@@ -162,7 +154,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
             canDeactivate: [unsavedChangesGuard],
             component: CohortSettingsPageComponent,
           },
-          { path: 'courses/:cohortId/settings/calibration', component: GeneralPageStub },
+          { path: 'courses/:cohortId/ai-consumption/calibration', component: GeneralPageStub },
           { path: 'courses/:cohortId/general', component: GeneralPageStub },
           { path: 'courses/:cohortId/parameters', component: CohortParametersPageComponent },
           { path: 'courses', component: GeneralPageStub },
@@ -196,7 +188,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
 
   it('rereads calibration when returning from another child route', async () => {
     await open(true, 'DRAFT');
-    await harness.navigateByUrl('/courses/cohort-1/settings/calibration');
+    await harness.navigateByUrl('/courses/cohort-1/ai-consumption/calibration');
     service.getCohortById.mockClear();
     service.getCohortById.mockReturnValueOnce(
       of({ ...cohort, status: 'DRAFT', aiEnabled: true, calibrationStatus: 'APPROVED' }),
@@ -210,9 +202,8 @@ describe('CohortSettingsPageComponent (integration)', () => {
 
     expect(service.getCohortById).toHaveBeenCalledExactlyOnceWith('cohort-1', { quiet: true });
     expect(approved.calibrationRequirement()).toBe('met');
-    expect(approved.aiCalibrationHint()).toBe('');
 
-    await harness.navigateByUrl('/courses/cohort-1/settings/calibration');
+    await harness.navigateByUrl('/courses/cohort-1/ai-consumption/calibration');
     service.getCohortById.mockReturnValueOnce(
       of({ ...cohort, status: 'DRAFT', aiEnabled: true, calibrationStatus: 'PENDING' }),
     );
@@ -224,56 +215,12 @@ describe('CohortSettingsPageComponent (integration)', () => {
 
     expect(service.getCohortById).toHaveBeenCalledTimes(2);
     expect(suspended.calibrationRequirement()).toBe('unmet');
-    expect(suspended.aiCalibrationHint()).toContain('calibración');
   });
 
-  it('treats an accepted AI request as saved while waiting for calibration', async () => {
-    service.updateCohortConfiguration.mockReturnValueOnce(
-      of({
-        ...cohort,
-        aiEnabled: false,
-        calibrationStatus: 'PENDING',
-        aiRequestedAt: '2026-10-24T05:20:15Z',
-        nextStep: 'calibrate',
-      }),
-    );
+  it('keeps AI controls out of course settings', async () => {
     await open();
-    facade.setCohort({ ...cohort, aiEnabled: false, calibrationStatus: 'PENDING' });
-    await settle();
-    disclosureToggle(section('ai'))!.click();
-    const aiSwitch = section('ai').querySelector<HTMLInputElement>('generic-switch input');
-    aiSwitch!.click();
-    await settle();
-    expect(saveStatus()).toContain('1 cambio sin guardar');
-    saveBarButton('Guardar cambios').click();
-    await settle();
-    const settings = harness.routeDebugElement!.componentInstance as CohortSettingsPageComponent;
-    expect(facade.cohort()?.aiEnabled).toBe(false);
-    expect(settings.aiRequested()).toBe(true);
-    expect(saveStatus()).toBe('Cambios guardados');
-    expect(saveBarButton('Guardar cambios').disabled).toBe(true);
-    expect(aiSwitch?.checked).toBe(true);
-    expect(section('ai').textContent).toContain('Pedido de IA registrado');
-    expect(disclosureToggle(section('ai'))?.textContent).toContain('Pedido de IA pendiente');
-
-    aiSwitch!.click();
-    await settle();
-    service.updateCohortConfiguration.mockReturnValueOnce(
-      of({
-        ...cohort,
-        aiEnabled: false,
-        calibrationStatus: 'PENDING',
-        aiRequestedAt: null,
-      }),
-    );
-    saveBarButton('Guardar cambios').click();
-    await settle();
-    expect(service.updateCohortConfiguration).toHaveBeenLastCalledWith('cohort-1', {
-      aiEnabled: false,
-    });
-    expect(facade.cohort()?.aiRequestedAt).toBeNull();
-    expect(saveStatus()).toBe('Cambios guardados');
-    expect(saveBarButton('Guardar cambios').disabled).toBe(true);
+    expect(root().querySelector('[data-section="ai"]')).toBeNull();
+    expect(service.updateCohortConfiguration).not.toHaveBeenCalled();
   });
 
   it('marks the edited section and counts the change in the save bar', async () => {
@@ -314,35 +261,25 @@ describe('CohortSettingsPageComponent (integration)', () => {
 
   it('saves an authoring-only change from the AI section without changing AI', async () => {
     service.updateCohortConfiguration.mockImplementation((_id, payload) =>
-      of({
-        ...cohort,
-        aiEnabled: true,
-        authoringEnabled: payload.authoringEnabled,
-      }),
+      of({ ...cohort, aiEnabled: true, authoringEnabled: payload.authoringEnabled }),
     );
     await open();
     facade.setCohort({ ...cohort, aiEnabled: true, authoringEnabled: false });
-    harness.detectChanges();
-
-    const switches = section('ai').querySelectorAll<HTMLInputElement>('generic-switch input');
-    expect(switches.length).toBe(2);
+    const fixture = TestBed.createComponent(CourseAiSettingsComponent);
+    fixture.detectChanges();
+    const switches = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+      'generic-switch input',
+    );
     expect(switches[0].checked).toBe(true);
     expect(switches[1].checked).toBe(false);
-    expect(switches[1].disabled).toBe(false);
-
     switches[1].click();
-    harness.detectChanges();
-    expect(saveStatus()).toBe('Tenés 1 cambio sin guardar');
-    expect(section('ai').textContent).toContain('Autoría: habilitada');
-
-    saveBarButton('Guardar cambios').click();
-    await settle();
-
+    fixture.detectChanges();
+    fixture.componentInstance.save();
+    fixture.detectChanges();
     expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
       authoringEnabled: true,
     });
-    expect(saveStatus()).toBe('Cambios guardados');
-    expect(switches[0].checked).toBe(true);
+    expect(fixture.componentInstance.success()).toBe(true);
     expect(switches[1].checked).toBe(true);
   });
 
@@ -490,7 +427,6 @@ describe('CohortSettingsPageComponent (integration)', () => {
 describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
   let harness: RouterTestingHarness;
   let controller: HttpTestingController;
-  let service: CoursesService;
   let facade: CohortContextFacade;
 
   const cohort: CourseCohortDetail = {
@@ -508,22 +444,16 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
     return harness.routeNativeElement!;
   }
 
-  function section(id: string): HTMLElement {
-    return root().querySelector<HTMLElement>(`app-cohort-settings-section[data-section="${id}"]`)!;
-  }
-
   function saveStatus(): string {
-    return root().querySelector('.save-status')?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+    return root().querySelector('p[aria-live]')?.textContent?.trim() ?? '';
   }
-
   function saveBarButton(label: string): HTMLButtonElement {
-    return [...root().querySelectorAll<HTMLButtonElement>('.save-bar .actions button')].find(
-      button => button.textContent?.includes(label),
+    return [...root().querySelectorAll<HTMLButtonElement>('generic-button button')].find(button =>
+      button.textContent?.includes(label),
     )!;
   }
-
   function switches(): HTMLInputElement[] {
-    return [...section('ai').querySelectorAll<HTMLInputElement>('generic-switch input')];
+    return [...root().querySelectorAll<HTMLInputElement>('generic-switch input')];
   }
 
   async function settle(): Promise<void> {
@@ -539,17 +469,7 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       canRead: true,
       canWrite: true,
     });
-    await harness.navigateByUrl('/courses/cohort-1/settings', CohortSettingsPageComponent);
-    await answerCohortReread(overrides);
-    await settle();
-  }
-
-  /**
-   * Answers the cohort reread the page starts on entry to refresh the calibration status.
-   * Its detail also reads the teaching staff and Git configuration, so all entry reads are
-   * answered before the save under test; anything else fails through `controller.verify()`.
-   */
-  async function answerCohortReread(overrides: Partial<CourseCohortDetail> = {}): Promise<void> {
+    await harness.navigateByUrl('/courses/cohort-1/ai', CourseAiSettingsComponent);
     const detail = { ...cohort, ...overrides };
     const reread = controller.expectOne('/api/course/course-cohorts/cohort-1');
     expect(reread.request.method).toBe('GET');
@@ -566,17 +486,12 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       authoring_enabled: detail.authoringEnabled,
       calibration_status: detail.calibrationStatus,
     });
-
     for (const role of ['PROFESSOR', 'PROFESSOR_READ_ONLY']) {
       const staff = controller.expectOne(
         `/api/course/course-cohorts/cohort-1/participants?role=${role}&size=50`,
       );
-      expect(staff.request.method).toBe('GET');
       staff.flush({ content: [] });
     }
-    const gitConfig = controller.expectOne('/api/course/course-cohorts/cohort-1/git');
-    expect(gitConfig.request.method).toBe('GET');
-    gitConfig.flush({ provider: 'GITHUB', configured: false, enabled: false });
     await settle();
   }
 
@@ -587,7 +502,7 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         provideRouter([
-          { path: 'courses/:cohortId/settings', component: CohortSettingsPageComponent },
+          { path: 'courses/:cohortId/ai', component: CourseAiSettingsComponent },
           { path: 'courses', component: GeneralPageStub },
         ]),
         CohortContextFacade,
@@ -609,13 +524,6 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
       ],
     });
     controller = TestBed.inject(HttpTestingController);
-    service = TestBed.inject(CoursesService);
-    vi.spyOn(service, 'getCohortRosterResource').mockReturnValue({
-      value: signal(undefined),
-      isLoading: signal(false),
-      error: signal<unknown>(null),
-      reload: vi.fn(),
-    } as unknown as HttpResourceRef<undefined>);
     facade = TestBed.inject(CohortContextFacade);
     harness = await RouterTestingHarness.create();
   });
@@ -689,16 +597,13 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
     );
     await settle();
 
-    const page = harness.routeDebugElement!.componentInstance as CohortSettingsPageComponent;
-    expect(page.aiEnabled()).toBe(false);
-    expect(page.authoringEnabled()).toBe(true);
+    const page = harness.routeDebugElement!.componentInstance as CourseAiSettingsComponent;
+    expect(facade.cohort()?.aiEnabled).toBe(false);
+    expect(facade.cohort()?.authoringEnabled).toBe(true);
     expect(facade.authoringAvailable()).toBe(false);
-    expect(page.calibrationRequirement()).toBe('unmet');
-    expect(page.aiCalibrationHint()).toBe(
-      'Sin una calibración aprobada, al guardar se registra el pedido de IA y se enciende cuando la calibración quede activa.',
-    );
-    expect(page.saveSuccess()).toBe(true);
-    expect(page.saveError()).toBe('');
+    expect(page.calibrationHint()).toBeTruthy();
+    expect(page.success()).toBe(true);
+    expect(page.error()).toBe('');
     expect(switches()[1].checked).toBe(true);
     controller.verify();
   });

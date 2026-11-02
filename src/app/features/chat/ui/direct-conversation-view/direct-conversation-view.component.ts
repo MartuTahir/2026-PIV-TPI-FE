@@ -183,6 +183,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
                 [message]="message"
                 [institutional]="institutional()"
                 [seen]="message.id === seenId()"
+                [reportable]="false"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
                 (loadAudio)="message.audio && loadAudio.emit(message.audio.attachmentId)"
@@ -208,6 +209,14 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
         } @else if (blockState() === 'BY_PEER') {
           <generic-callout tone="warning" [title]="'chat.block.byPeerTitle' | t">
             <p>{{ 'chat.block.byPeerNotice' | t }}</p>
+          </generic-callout>
+        } @else if (requestStatus() === 'PENDING') {
+          <generic-callout tone="info" [title]="'chat.teacherDirect.requestPendingTitle' | t">
+            <p>{{ 'chat.teacherDirect.requestPendingNotice' | t }}</p>
+          </generic-callout>
+        } @else if (requestStatus() === 'DECLINED') {
+          <generic-callout tone="warning" [title]="'chat.teacherDirect.requestDeclinedTitle' | t">
+            <p>{{ 'chat.teacherDirect.requestDeclinedNotice' | t }}</p>
           </generic-callout>
         } @else if (readOnly()) {
           <generic-callout tone="warning" [title]="'chat.teacherDirect.readOnlyTitle' | t">
@@ -383,7 +392,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       min-height: 16rem;
       overflow-x: hidden;
       overflow-y: auto;
-      padding: 0.5rem;
+      padding: 0.75rem;
       border: 1px solid var(--tpi-border, #e5e7eb);
       border-radius: var(--radius-control, 0.375rem);
       background: var(--tpi-bg, #f9fafb);
@@ -520,7 +529,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
       flex: 1 1 0;
       min-width: 0;
       min-height: 0;
-      padding: var(--space-1);
+      padding: var(--space-2);
       border: 0;
       border-radius: 0;
       background: transparent;
@@ -561,6 +570,11 @@ export class DirectConversationViewComponent {
   readonly blockable = input(false);
   /** Who stopped this chat, if anyone; any block locks the composer, since it cuts both ways. */
   readonly blockState = input<ChatBlockState>('NONE');
+  /**
+   * State of the caller's message request while nobody accepted it: waiting for the other person, or
+   * declined by them. Either way the room cannot be written in, and the notice says why.
+   */
+  readonly requestStatus = input<'PENDING' | 'DECLINED' | null>(null);
   /** True while a block or unblock is in flight. */
   readonly blockBusy = input(false);
   /** Who the next message answers (HU3/22); null when it answers nothing. */
@@ -634,8 +648,13 @@ export class DirectConversationViewComponent {
       : lastSeenOwnId(channelId, this.selfId(), this.memberIds(), this.messages());
   });
 
-  /** The text field is closed in a read-only room and while a block stands, in either way. */
-  readonly composerLocked = computed(() => this.readOnly() || this.blockState() !== 'NONE');
+  /**
+   * The text field is closed in a read-only room, while a block stands (in either way) and while a
+   * message request waits for its answer or was declined.
+   */
+  readonly composerLocked = computed(
+    () => this.readOnly() || this.blockState() !== 'NONE' || this.requestStatus() !== null,
+  );
 
   private readonly composer = viewChild<ElementRef<HTMLElement>>('composer');
   private readonly feed = viewChild<ElementRef<HTMLElement>>('feed');

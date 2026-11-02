@@ -116,6 +116,9 @@ describe('TopbarComponent', () => {
 
     expect(host().querySelector('app-notification-bell')).toBeNull();
     expect(host().querySelector('.chat-trigger')).toBeNull();
+    // The platform home is Organizations, already the first crumb: no home crumb, and with an
+    // empty trail no empty navigation landmark either.
+    expect(host().querySelector('generic-breadcrumb')).toBeNull();
     expect(createPolling).not.toHaveBeenCalled();
     expect(polling.start).not.toHaveBeenCalled();
 
@@ -373,6 +376,21 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
+  it('offers the character modal button to professors and opens it when clicked', () => {
+    trigger().click();
+    fixture.detectChanges();
+
+    const charBtn = menu()?.querySelector<HTMLButtonElement>('.character-btn');
+    expect(charBtn).not.toBeNull();
+    expect(charBtn?.textContent).toContain('navbar.account.character');
+    expect(host().querySelector('app-character-modal')).toBeNull();
+
+    charBtn?.click();
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-character-modal')).not.toBeNull();
+  });
+
   it('offers the character and inventory shortcuts to students', () => {
     fixture.componentRef.setInput('user', {
       firstName: 'Matías',
@@ -384,6 +402,7 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).not.toBeNull();
+    expect(menu()?.querySelector('.character-btn')).toBeNull();
     expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
     expect(menu()?.querySelector('.legajo')).not.toBeNull();

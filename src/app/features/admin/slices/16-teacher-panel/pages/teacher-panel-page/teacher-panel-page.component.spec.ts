@@ -43,7 +43,6 @@ import { CsatKpi } from '../../../15-kpi-dashboard/data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../../15-kpi-dashboard/data-access/kpi-dashboard.service';
 import { SourceIngestionStats } from '../../../06-ingestion-monitor/data-access/ingestion-event.model';
 import { TeacherPanel } from '../../data-access/teacher-panel.models';
-import { StudentRowView } from '../../data-access/teacher-panel.view';
 import {
   FRESHNESS_REFRESH_MS,
   PANEL_REFRESH_MS,
@@ -2907,186 +2906,7 @@ describe('TeacherPanelPageComponent', () => {
     });
   });
 
-  describe('manual notice modal', () => {
-    const testRow = (overrides: Partial<StudentRowView> = {}): StudentRowView => ({
-      studentId: 'stu-1',
-      courseId: 'C-1',
-      name: 'Ana Pérez',
-      email: 'ana@example.com',
-      hasAccount: true,
-      legajo: 'L-1234',
-      riskWords: 'Riesgo bajo',
-      riskTone: 'success',
-      progressTone: 'success',
-      factorList: [],
-      evolution: {
-        trend: 'SAME',
-        words: 'Sin cambios',
-        symbol: '=',
-        from: null,
-        to: 'Riesgo bajo',
-      },
-      computedAt: '2026-10-16 20:00',
-      lastActivity: '2026-10-16 20:00',
-      attempts: 5,
-      passed: 5,
-      passedText: '5 aprobados',
-      progressMax: 5,
-      failed: 0,
-      failedText: '0 fallidos',
-      livesExhausted: 0,
-      livesExhaustedText: '0 veces',
-      level: 1,
-      currentXp: 500,
-      levelXp: 500,
-      lives: 5,
-      maxLives: 5,
-      livesSource: 'COHORT',
-      coins: 125,
-      actions: [],
-      ...overrides,
-    });
-
-    it('openRemindModal_whenTriggeredByDetail_opensModalAndSetsStudent', () => {
-      // GIVEN
-      const comp = fixture.componentInstance;
-      const testStudent = testRow();
-
-      // WHEN
-      comp.openRemindModal(testStudent);
-
-      // THEN
-      expect(comp.remindModalOpen()).toBe(true);
-      expect(comp.remindStudent()).toEqual(testStudent);
-    });
-
-    it('closeRemindModal_whenNotSending_closesModal', () => {
-      // GIVEN
-      const comp = fixture.componentInstance;
-      comp.remindModalOpen.set(true);
-
-      // WHEN
-      comp.closeRemindModal();
-
-      // THEN
-      expect(comp.remindModalOpen()).toBe(false);
-    });
-
-    it('closeRemindModal_whenSending_keepsModalOpen', () => {
-      // GIVEN
-      const comp = fixture.componentInstance;
-      comp.remindModalOpen.set(true);
-      comp.remindSending.set(true);
-
-      // WHEN
-      comp.closeRemindModal();
-
-      // THEN
-      expect(comp.remindModalOpen()).toBe(true);
-    });
-
-    it('confirmRemindNotice_whenSuccessful_dispatchesNoticeAndClosesModal', async () => {
-      // GIVEN
-      const toastService = TestBed.inject(ToastService);
-      const toastSpy = vi.spyOn(toastService, 'success');
-      openCourse();
-      await answer(panel());
-      const comp = fixture.componentInstance;
-      const testStudent = testRow();
-      comp.openRemindModal(testStudent);
-      const keyBeforeSend = comp.remindIdempotencyKey();
-
-      // WHEN
-      comp.confirmRemindNotice('Por favor completar la entrega');
-
-      // THEN
-      const req = http.expectOne('/api/backoffice/reports/alerts/manual');
-      expect(req.request.method).toBe('POST');
-      expect(req.request.headers.get('Idempotency-Key')).toBe(keyBeforeSend);
-      expect(req.request.body).toEqual({
-        courseId: 'CURS-1',
-        title: 'Aviso del docente',
-        message: 'Por favor completar la entrega',
-        recipients: 'SELECTED',
-        studentIds: ['stu-1'],
-      });
-
-      req.flush({
-        id: 'not-1',
-        courseId: 'CURS-1',
-        title: 'Aviso del docente',
-        message: 'Aviso',
-        recipients: 'SELECTED',
-        noticesCount: 1,
-        createdBy: 'prof-1',
-        createdAt: '2026-10-16T20:00:00Z',
-        replayed: false,
-      });
-
-      expect(comp.remindSending()).toBe(false);
-      expect(comp.remindModalOpen()).toBe(false);
-      expect(comp.remindIdempotencyKey()).toBe('');
-      expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
-    });
-
-    it('confirmRemindNotice_whenFailed_reusesIdempotencyKeyAndShowsError', async () => {
-      // GIVEN
-      const toastService = TestBed.inject(ToastService);
-      const toastErrorSpy = vi.spyOn(toastService, 'error');
-      openCourse();
-      await answer(panel());
-      const comp = fixture.componentInstance;
-      const testStudent = testRow();
-      comp.openRemindModal(testStudent);
-      const initialKey = comp.remindIdempotencyKey();
-
-      // WHEN - first try fails
-      comp.confirmRemindNotice('Error test');
-      const req1 = http.expectOne('/api/backoffice/reports/alerts/manual');
-      req1.flush({ message: 'Internal Server Error' }, { status: 500, statusText: 'Error' });
-
-      // THEN
-      expect(comp.remindSending()).toBe(false);
-      expect(comp.remindModalOpen()).toBe(true);
-      expect(comp.remindIdempotencyKey()).toBe(initialKey);
-      expect(toastErrorSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.failed');
-
-      // WHEN - retry within the same modal session
-      comp.confirmRemindNotice('Error test');
-      const req2 = http.expectOne('/api/backoffice/reports/alerts/manual');
-
-      // THEN
-      expect(req2.request.headers.get('Idempotency-Key')).toBe(initialKey);
-      req2.flush({
-        id: 'not-1',
-        courseId: 'CURS-1',
-        title: 'Aviso del docente',
-        message: 'Aviso',
-        recipients: 'SELECTED',
-        noticesCount: 1,
-        createdBy: 'prof-1',
-        createdAt: '2026-10-16T20:00:00Z',
-        replayed: false,
-      });
-      expect(comp.remindSending()).toBe(false);
-      expect(comp.remindModalOpen()).toBe(false);
-      expect(comp.remindIdempotencyKey()).toBe('');
-    });
-
-    it('closeDetail_whenRemindModalIsOpen_doesNotCloseDrawer', () => {
-      // GIVEN
-      const comp = fixture.componentInstance;
-      const testStudent = testRow();
-      comp.selectedStudentId.set('stu-1');
-      comp.openRemindModal(testStudent);
-
-      // WHEN
-      comp.closeDetail();
-
-      // THEN
-      expect(comp.selectedStudentId()).toBe('stu-1');
-    });
-
+  describe('detail notices and comparator', () => {
     it('table_rendersGenericProgressAndGenericBadge_forChallengesAndStatusColumns', async () => {
       // GIVEN: course opened with students
       openCourse();
@@ -3398,8 +3218,6 @@ describe('TeacherPanelPageComponent', () => {
       // THEN
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
       expect(comp.remindSending()).toBe(false);
-      // Luciano review: confirm modal remains closed and single POST occurs
-      expect(comp.remindModalOpen()).toBe(false);
     });
 
     it('openComparator_opensComparatorDrawer', async () => {
@@ -3562,10 +3380,9 @@ describe('TeacherPanelPageComponent', () => {
       const target = page
         .rows()
         .find(row => row.courseId === 'CURS-2' && row.studentId === 'red-0001');
-      page.openRemindModal(target!);
 
       // WHEN
-      page.confirmRemindNotice('Por favor completar la entrega');
+      page.onInlineSendNotice({ student: target!, reason: 'Por favor completar la entrega' });
 
       // THEN
       const request = http.expectOne('/api/backoffice/reports/alerts/manual');

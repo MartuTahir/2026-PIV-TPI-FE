@@ -15,6 +15,7 @@ import {
   SectionResponse,
 } from '../../data-access/section.models';
 import { provideRoadmapEditorTesting } from '../../../roadmap/embeds/roadmap-editor.testing';
+import { NodeDraftStorage } from '../../../roadmap/data-access/node-draft/node-draft.storage';
 import { GeneralSectionCardComponent, SectionCardAction } from './general-section-card.component';
 
 const SECTION: SectionResponse = {
@@ -458,6 +459,32 @@ describe('GeneralSectionCardComponent', () => {
     expect(details?.open).toBe(false);
   });
 
+  it('opens a unit of its own roadmap that waits for a node draft, so the node dialog comes back', () => {
+    TestBed.inject(NodeDraftStorage).save({
+      unitId: SECTION.id,
+      courseSectionId: '',
+      intent: 'challenge',
+      knownIds: [],
+      savedAt: Date.now(),
+      form: {
+        heading: 'roadmapNodes.newChallengeHeading',
+        title: 'Bucles',
+        description: '',
+        url: '',
+        isMandatory: true,
+        nodeType: 'theoretical-challenge',
+      },
+    });
+    fixture = TestBed.createComponent(GeneralSectionCardComponent);
+    fixture.componentRef.setInput('section', SECTION);
+    fixture.componentRef.setInput('position', 0);
+    fixture.componentRef.setInput('roadmapOnly', true);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+    TestBed.inject(NodeDraftStorage).clear();
+  });
+
   it('preserves user collapsed state when section input is updated', () => {
     fixture.detectChanges();
     fixture.componentInstance.setSectionExpanded({
@@ -492,6 +519,10 @@ describe('GeneralSectionCardComponent', () => {
       ...SECTION,
       settings: {
         ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        content: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.content,
+          html: '<p>Cuerpo de la sección</p>',
+        },
         presentation: {
           ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
           showDescription: false,
@@ -504,6 +535,26 @@ describe('GeneralSectionCardComponent', () => {
     fixture.componentInstance.sectionExpanded.set(true);
     fixture.detectChanges();
     expect(host().querySelector('.section-content')).not.toBeNull();
+  });
+
+  it('does not duplicate description as section content when content is empty or matches description', () => {
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      description: 'HOLAAA',
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        content: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.content,
+          html: '',
+        },
+      },
+    });
+    fixture.detectChanges();
+    fixture.componentInstance.sectionExpanded.set(true);
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-rich-content.section-description')).not.toBeNull();
+    expect(host().querySelector('.section-content')).toBeNull();
   });
 
   it('hides stats when showActivityCount is false', () => {

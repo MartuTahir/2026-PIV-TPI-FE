@@ -5,19 +5,18 @@ import { GenericNavTabItem, GenericNavTabLink, GenericNavTabs } from '@2026-p4-f
 
 import { I18nPort } from '../../../../core/i18n';
 
-/** The two sibling sections of a course's AI area. */
-export type CourseAiSection = 'consumption' | 'credits';
-
 /**
- * Switches between AI Consumption and Credits of one course. Each section is its own route, so the
- * tabs are real links: deep links keep working and the browser history follows the sections.
+ * The five sections of a course's AI area. Rubrics and test cases live inside Calibration, so
+ * they have no section of their own.
  */
+export type CourseAiSection = 'providers' | 'models' | 'calibration' | 'credits' | 'consumption';
+
+/** Navigates between the course AI sections with links that preserve browser history. */
 @Component({
   selector: 'app-course-ai-section-nav',
   imports: [GenericNavTabs, GenericNavTabLink, RouterLink],
   template: `
     <generic-nav-tabs [items]="items()" [activeId]="active()" [navLabel]="navLabel()">
-      <!-- The kit asks the link template for its own tab class and aria-current. -->
       <ng-template genericNavTabLink let-item let-active="active">
         <a
           class="tpi-tab"
@@ -35,24 +34,28 @@ export type CourseAiSection = 'consumption' | 'credits';
 export class CourseAiSectionNavComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
-
   /** Course cohort whose AI area is shown. */
   readonly cohortId = input.required<string>();
   /** Section on display. */
   readonly active = input.required<CourseAiSection>();
-
   protected readonly navLabel = computed(() => this.i18n.t('courses.aiSections.label'));
-  protected readonly items = computed<GenericNavTabItem[]>(() =>
-    (['consumption', 'credits'] as const).map(id => ({
+  protected readonly items = computed<GenericNavTabItem[]>(() => {
+    const sections: CourseAiSection[] = [
+      'providers',
+      'models',
+      'calibration',
+      'credits',
+      'consumption',
+    ];
+    return sections.map(id => ({
       id,
       label: this.i18n.t('courses.aiSections.' + id),
       href: this.router.serializeUrl(this.router.createUrlTree(this.link(id))),
-    })),
-  );
-
-  /** Absolute route of a section: the tabs are rendered outside each section's own route. */
+    }));
+  });
+  /** Absolute route for a section. */
   protected link(id: string): string[] {
     const base = ['/courses', this.cohortId(), 'ai-consumption'];
-    return id === 'credits' ? [...base, 'credits'] : base;
+    return id === 'consumption' ? base : [...base, id];
   }
 }

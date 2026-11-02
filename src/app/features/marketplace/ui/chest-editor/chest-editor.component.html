@@ -16,11 +16,19 @@
           </fieldset>
         }
         @case (1) {
-          <fieldset class="pane placeholder-pane" tabindex="-1">
-            <legend class="pane-title">
-              {{ 'marketplace.chests.editor.steps.prizes' | t }}
-            </legend>
-            <p class="pane-hint">{{ 'marketplace.chests.editor.pending.prizes' | t }}</p>
+          <fieldset class="pane pane-fill" tabindex="-1">
+            <legend class="tpi-sr-only">{{ 'marketplace.chests.editor.steps.prizes' | t }}</legend>
+            <app-chest-step-prizes
+              [form]="value()"
+              [offers]="pickerOffers()"
+              [prizeValues]="prizeValues()"
+              [blockedPrizeNames]="blockedPrizeNames()"
+              [keptOfferIds]="keptOfferIds()"
+              [isFrozen]="frozen()"
+              [touched]="prizesStepTouched()"
+              [createOfferLink]="createOfferLink()"
+              (offerToggled)="toggleOffer($event)"
+            />
           </fieldset>
         }
         @case (2) {
@@ -55,5 +63,10 @@
     </div>
   </generic-card>
 
-  <app-chest-preview [form]="value()" />
+  <app-chest-preview
+    [form]="value()"
+    [prizes]="prizeItems()"
+    [canRemove]="!frozen()"
+    (prizeRemoved)="removePrize($event)"
+  />
 </div>
