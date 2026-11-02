@@ -782,6 +782,21 @@ describe('graph connection requests', () => {
 describe('GraphEditorPageComponent roadmap context', () => {
   afterEach(() => TestBed.resetTestingModule());
 
+  it('offers node rule editing in the menu and navigates with a node owner', () => {
+    const { page } = mount();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    expect(
+      page
+        .nodeMenus()
+        .get('E')
+        ?.map(item => item.id),
+    ).toContain('rule');
+    page.nodeAction({ id: 'E', action: 'rule' });
+    expect(navigate).toHaveBeenCalledWith([page.unitRulesLink()], {
+      queryParams: { owner: 'node', id: 'E', returnUrl: TestBed.inject(Router).url },
+    });
+  });
+
   it('navigates to the selected secondary roadmap', async () => {
     const { page } = mount({});
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

@@ -94,6 +94,7 @@ let fixture: ComponentFixture<LearningMapCanvasComponent>;
 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+  vi.stubGlobal('requestAnimationFrame', undefined);
   TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
   fixture = TestBed.createComponent(LearningMapCanvasComponent);
   fixture.componentRef.setInput('units', UNITS);

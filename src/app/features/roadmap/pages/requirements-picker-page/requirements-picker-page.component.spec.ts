@@ -175,7 +175,10 @@ describe('RequirementsPickerPageComponent selector', () => {
 
   it('shows a refused candidate disabled with a short reason, and never adds it', () => {
     const { page } = mount();
-    const cycle = page.candidates().find(candidate => candidate.id === 'c');
+    const cycle = page
+      .candidates()
+      .flatMap(candidate => candidate.contents)
+      .find(candidate => candidate.id === 'c');
 
     expect(cycle?.eligible).toBe(false);
     expect(cycle?.short).not.toBe('');
@@ -189,7 +192,12 @@ describe('RequirementsPickerPageComponent selector', () => {
 
     page.setListFilter('picked');
 
-    expect(page.candidates().map(candidate => candidate.id)).toEqual(['a', 'e']);
+    expect(
+      page.candidates().map(candidate => [candidate.id, candidate.contents.map(node => node.id)]),
+    ).toEqual([
+      ['unit', ['a']],
+      ['other', ['e']],
+    ]);
   });
 
   it('is not dirty after undoing a pick, and goes back without saving', () => {

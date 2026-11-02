@@ -15,6 +15,7 @@ import {
   nodesThatWouldCloseCycle,
   prerequisitesOf,
   previousInUnit,
+  ruleElementNames,
   sectionLockState,
   unitLockReasonKey,
   unitLockMessage,
@@ -598,6 +599,18 @@ describe('sectionLockState (front-derived unit lock)', () => {
     );
   });
 
+  it('opens a node gated by a section leaf once that unit is complete', () => {
+    const required = unit('required', [act('a', 'theory'), act('b', 'theory')]);
+    const target = unit('target', [
+      act('c', 'theory', {
+        rule: { op: 'AND', operands: [{ elementId: 'required', elementType: 'SECTION' }] },
+      }),
+    ]);
+    const graph = roadmap([required, target]);
+    expect(sectionLockState(target, graph, progress([done('a')])).locked).toBe(true);
+    expect(sectionLockState(target, graph, progress([done('a'), done('b')])).locked).toBe(false);
+  });
+
   it('is not locked while one node can still be entered first', () => {
     const s = unit('u1', [act('c-1', 'theory'), act('q-1', 'practical-challenge')]);
     // q-1 waits for a node of another unit, but c-1 can be entered first.
@@ -829,6 +842,19 @@ describe('mixed rule candidate kinds', () => {
     second.rule = { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] };
     expect(unitRuleCandidates([first, second], 'u2').filter(item => item.id === 'a')).toEqual([
       { id: 'a', name: first.activities[0].name, blocked: true, misplaced: false },
+    ]);
+  });
+});
+
+describe('ruleElementNames', () => {
+  it('resolves units, zones and nodes', () => {
+    const unit = section('unit', ['node']);
+    unit.subsections = [section('zone', ['zone-node'])];
+    expect([...ruleElementNames([unit])]).toEqual([
+      ['unit', 'unit'],
+      ['node', 'node'],
+      ['zone', 'zone'],
+      ['zone-node', 'zone-node'],
     ]);
   });
 });

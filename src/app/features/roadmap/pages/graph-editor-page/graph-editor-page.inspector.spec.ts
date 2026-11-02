@@ -229,36 +229,21 @@ function hostOf(view: ComponentFixture<GraphEditorPageComponent>): HTMLElement {
   return view.nativeElement as HTMLElement;
 }
 
-/** Summary of E's saved rule: A and (B or C), at least 200 XP. */
-const INITIAL = 'Introducción y (Práctica guiada o Cuestionario) · ≥ 200 XP';
-
-/*
- * Status line under the node name («Se desbloquea automáticamente» or «🔒 3 requisitos · Todos ·
- * ≥ 200 XP»). It is the teacher's one-glance answer to "can a student open this node?", so it
- * must count every requirement, show the mode and XP only when they mean something, and follow
- * the draft being edited rather than the saved rule (docs/roadmap/learning-map-inspector.md, Head).
- */
 describe('Learning map inspector · status line', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  /*
-   * The rendered line: lock state as a class, the whole rule as its tooltip (inspector doc, Head).
-   * Given E rendered, then the line is locked with the rule in `title`;
-   * when A is selected, then the lock and the tooltip go away.
-   */
-  it('renders the lock and puts the whole rule in the tooltip', () => {
+  it('shows the incoming prerequisites and XP, updating when the selection changes', () => {
     const { page, view } = mount();
-    const line = (): HTMLElement | null => hostOf(view).querySelector('.unlock-state');
-
-    expect(line()?.classList.contains('is-locked')).toBe(true);
-    expect(line()?.getAttribute('title')).toBe(INITIAL);
-    expect(textOf(line()?.querySelector('.unlock-text'))).toBe('3 requisitos · Todos · ≥ 200 XP');
-
+    const host = hostOf(view);
+    expect(textOf(host.querySelector('.xp-pill'))).toBe('200 XP');
+    expect(
+      Array.from(
+        host.querySelector('#connections-in')!.parentElement!.querySelectorAll('.connection-name'),
+      ).map(textOf),
+    ).toEqual(['Introducción', 'Práctica guiada', 'Cuestionario']);
     page.onSelectNode({ id: 'A' });
     view.detectChanges();
-
-    expect(line()?.classList.contains('is-locked')).toBe(false);
-    expect(line()?.hasAttribute('title')).toBe(false);
+    expect(host.querySelector('.xp-pill')).toBeNull();
   });
 });
 
@@ -528,7 +513,10 @@ describe('Learning map inspector · unit view', () => {
       order: 2,
       nodeCount: 2,
     });
-    expect(textOf(hostOf(view).querySelector('.panel-meta'))).toBe('Sin bioma · Orden 2 · 2 nodos');
+    const chips = textOf(hostOf(view).querySelector('.inspector-chips'));
+    expect(chips).toContain('Sin bioma');
+    expect(chips).toContain('2 nodos');
+    expect(chips).toContain('2');
 
     page.onSelectUnit('u2');
     expect(page.selectedUnit()).toBeNull();

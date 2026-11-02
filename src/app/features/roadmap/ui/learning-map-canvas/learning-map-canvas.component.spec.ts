@@ -1,6 +1,6 @@
 import type { OutputEmitterRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { LayoutResult } from '../../domain/map-layout/map-layout';
@@ -250,6 +250,7 @@ describe('LearningMapCanvasComponent', () => {
     expect(labels).toContain('Editar');
     expect(labels).toContain('Cambiar');
     expect(labels).not.toContain('Añadir');
+    expect(labels).not.toContain('Conectar');
     const change = Array.from(
       host().querySelectorAll<HTMLButtonElement>('.map-popover button'),
     ).find(item => text(item) === 'Cambiar')!;
@@ -263,6 +264,9 @@ describe('LearningMapCanvasComponent', () => {
     clickButton(region('u1').querySelector<HTMLButtonElement>('.region-name')!);
     expect(text(host().querySelector('.map-popover'))).toContain('Fundamentos');
     expect(text(host().querySelector('.map-popover'))).toContain('2 nodos');
+    expect(
+      Array.from(host().querySelectorAll<HTMLButtonElement>('.map-popover button')).map(text),
+    ).not.toContain('Conectar');
     expect(region('u4').classList.contains('is-empty')).toBe(true);
   });
 
@@ -399,6 +403,7 @@ describe('LearningMapCanvasComponent', () => {
   });
 
   it('draws the ghost and requests a valid pointer connection without selecting a node', () => {
+    vi.stubGlobal('requestAnimationFrame', undefined);
     const requests = collect(fixture.componentInstance.connectRequested);
     const selected = collect(fixture.componentInstance.selectNode);
     const canvas = fixture.componentInstance as unknown as {
@@ -427,6 +432,7 @@ describe('LearningMapCanvasComponent', () => {
       { sourceId: 'A', sourceKind: 'node', targetId: 'E', targetKind: 'node' },
     ]);
     expect(selected).toEqual([]);
+    vi.unstubAllGlobals();
   });
 
   it('supports keyboard port connections to section headers and validation feedback', () => {

@@ -530,6 +530,31 @@ describe('RequirementsPickerPage flows: saving', () => {
     expect(saveUnitRules).toHaveBeenCalledTimes(1);
   });
 
+  it('saves a unit and a node together in a node rule with the unit typed as SECTION', () => {
+    const { page, saveRules } = nodeOwner();
+    pick(page, 'u1', 'n7');
+    page.save();
+    expect(saveRules).toHaveBeenCalledWith(
+      'n3',
+      expect.objectContaining({
+        rule: {
+          op: 'AND',
+          operands: [{ elementId: 'u1', elementType: 'SECTION' }, { elementId: 'n7' }],
+        },
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('refuses the owner unit while offering its other nodes but not the owner node', () => {
+    const { page } = nodeOwner('n2');
+    const ownerUnit = candidate(page, 'u1')!;
+    expect(ownerUnit.eligible).toBe(false);
+    expect(ownerUnit.contents.find(node => node.id === 'n1')?.eligible).toBe(true);
+    expect(ownerUnit.contents.map(node => node.id)).not.toContain('n2');
+  });
+
   // A node rule is saved with `saveRules`, node ids in course order across units (screen doc
   // «Saving and leaving»).
   // Given the node «Listas» as owner
@@ -573,19 +598,14 @@ describe('RequirementsPickerPage flows: search and filters', () => {
     expect(candidateIds(page)).toEqual(['u3']);
   });
 
-  // A node row reads «Tipo · Unidad» and the search covers it (screen doc, «Candidate list»), so
-  // «desafio» finds every challenge and a unit name finds its nodes.
-  // Given the node «Listas» as owner
-  // When «desafio» and then «algebra» are typed
-  // Then the two challenges are listed, and then the three nodes of «Álgebra»
-  it('searches node rows by name, type and unit', () => {
+  it('searches unit cards and nested nodes by name', () => {
     const { page } = nodeOwner();
-
-    page.search.set('desafio');
-    expect(candidateIds(page)).toEqual(['n2', 'n9']);
-
+    page.search.set('sockets');
+    expect(candidateIds(page)).toEqual(['z5']);
+    expect(candidate(page, 'z5')?.contents.map(node => node.id)).toEqual(['n9']);
     page.search.set('algebra');
-    expect(candidateIds(page)).toEqual(['n4', 'n5', 'n6']);
+    expect(candidateIds(page)).toEqual(['u3']);
+    expect(candidate(page, 'u3')?.contents.map(node => node.id)).toEqual(['n5']);
   });
 
   // «Todas / Disponibles / Seleccionadas» replaces a second list of picks (screen doc, «Filter»).
@@ -620,9 +640,9 @@ describe('RequirementsPickerPage flows: search and filters', () => {
     const unit = unitOwner();
     pick(unit.page, 'u1', 'u2');
     expect(unit.page.filterOptions()).toEqual([
-      { value: 'all', label: 'Todas' },
+      { value: 'all', label: 'Todos' },
       { value: 'available', label: 'Disponibles' },
-      { value: 'picked', label: 'Seleccionadas', count: 2 },
+      { value: 'picked', label: 'Seleccionados', count: 2 },
     ]);
     TestBed.resetTestingModule();
 
@@ -636,32 +656,6 @@ describe('RequirementsPickerPage flows: search and filters', () => {
     ]);
   });
 
-  // A node owner gets a unit filter (screen doc, «Candidate list»); a unit whose only node is the
-  // owner has nothing to offer, so it is not an option.
-  // Given the node «Listas», alone in «Estructuras»
-  // When the unit filter is read and set to «Álgebra», then combined with «Disponibles»
-  // Then «Estructuras» is not offered, «Álgebra» lists its three nodes, and only n4 is available
-  it('narrows node candidates by unit', () => {
-    const { page } = nodeOwner();
-
-    expect(page.unitOptions().map(option => option.value)).toEqual([
-      'all',
-      'u1',
-      'u3',
-      'u4',
-      'u5',
-      'z5',
-      'u6',
-    ]);
-
-    page.unitFilter.set('u3');
-    expect(candidateIds(page)).toEqual(['n4', 'n5', 'n6']);
-    expect(candidate(page, 'n4')?.meta).toBe('Contenido · Álgebra');
-
-    page.setListFilter('available');
-    expect(candidateIds(page)).toEqual(['n4']);
-  });
-
   // Node candidates follow the same policy: a node that already requires the owner closes a
   // cycle, an optional one can be skipped (prerequisite policy; screen doc, «Refused row»).
   // Given the node «Listas», required by the boss «Examen de álgebra», and the optional n6
@@ -671,11 +665,11 @@ describe('RequirementsPickerPage flows: search and filters', () => {
     const { page } = nodeOwner();
 
     expect(candidateIds(page)).not.toContain('n3');
-    expect(candidate(page, 'n5')).toMatchObject({
+    expect(candidate(page, 'u3')?.contents.find(node => node.id === 'n5')).toMatchObject({
       eligible: false,
       short: 'Crearía una dependencia circular',
     });
-    expect(candidate(page, 'n6')).toMatchObject({
+    expect(candidate(page, 'u3')?.contents.find(node => node.id === 'n6')).toMatchObject({
       eligible: false,
       short: 'No se puede usar como prerrequisito',
       full: 'es opcional y el alumno puede saltearlo',
@@ -772,14 +766,9 @@ describe('RequirementsPickerPage flows: unit contents accordion', () => {
     ]);
   });
 
-  // Node rows have nothing to unfold: the row already is the node (design decision).
-  // Given the node «Listas» as owner
-  // When the candidates are read
-  // Then none carries contents, so no chevron is drawn
-  it('gives node candidates no contents to unfold', () => {
+  it('offers nodes inside their unit cards for a node owner', () => {
     const { page } = nodeOwner();
-
-    expect(page.candidates().every(item => item.contents.length === 0)).toBe(true);
+    expect(candidate(page, 'u3')?.contents.map(node => node.id)).toEqual(['n4', 'n5', 'n6']);
   });
 });
 
@@ -797,7 +786,7 @@ describe('RequirementsPickerPage flows: access settings', () => {
   // Then the line reads none / one / many, worded for units or for nodes
   it('words the picked count for zero, one and many, for units and nodes', () => {
     const unit = unitOwner();
-    expect(unit.page.pickedText()).toBe('Ninguna unidad seleccionada');
+    expect(unit.page.pickedText()).toBe('Ningún elemento seleccionado');
     pick(unit.page, 'u1');
     expect(unit.page.pickedText()).toBe('1 unidad seleccionada');
     pick(unit.page, 'u2');
@@ -805,7 +794,7 @@ describe('RequirementsPickerPage flows: access settings', () => {
     TestBed.resetTestingModule();
 
     const node = nodeOwner();
-    expect(node.page.pickedText()).toBe('Ningún nodo seleccionado');
+    expect(node.page.pickedText()).toBe('Ningún elemento seleccionado');
     pick(node.page, 'n1');
     expect(node.page.pickedText()).toBe('1 nodo seleccionado');
     pick(node.page, 'n7');
