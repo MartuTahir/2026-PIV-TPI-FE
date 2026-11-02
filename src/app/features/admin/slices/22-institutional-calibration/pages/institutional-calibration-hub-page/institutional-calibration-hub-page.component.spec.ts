@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { afterEach, describe, expect, it, Mock, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import {
   fakeHttpResource,
   fakeResource,
@@ -21,7 +22,11 @@ describe('InstitutionalCalibrationHubPageComponent', () => {
   let fixture: ComponentFixture<InstitutionalCalibrationHubPageComponent>;
   let navigate: Mock;
 
-  function render(profile: unknown = PROFILE, evaluator: unknown = EVALUATOR): HTMLElement {
+  function render(
+    profile: unknown = PROFILE,
+    evaluator: unknown = EVALUATOR,
+    allowed: readonly string[] = ['viewAiRubricTemplates', 'viewInstitutionalGoldenSet'],
+  ): HTMLElement {
     const profileResource = fakeHttpResource<unknown>(profile);
     if (profile instanceof HttpErrorResponse) profileResource.error.set(profile);
     TestBed.configureTestingModule({
@@ -29,6 +34,10 @@ describe('InstitutionalCalibrationHubPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        {
+          provide: PermissionsService,
+          useValue: { can: (name: string) => allowed.includes(name) },
+        },
         {
           provide: CalibrationProfileService,
           useValue: { profileResource: () => profileResource },
@@ -89,5 +98,20 @@ describe('InstitutionalCalibrationHubPageComponent', () => {
     expect([manual, ai, external].every(button => button.disabled)).toBe(true);
     launch.click();
     expect(navigate).toHaveBeenCalledWith(['/admin/llm/golden-set', 'launch']);
+  });
+
+  it('links the templates and the test cases, each one only with its permission', () => {
+    const hrefs = (host: HTMLElement): (string | null)[] =>
+      [...host.querySelectorAll('.page-links a')].map(link => link.getAttribute('href'));
+
+    expect(hrefs(render())).toEqual([
+      '/admin/llm/golden-set/rubric-templates',
+      '/admin/llm/golden-set/cases',
+    ]);
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    expect(hrefs(render(PROFILE, EVALUATOR, ['viewInstitutionalGoldenSet']))).toEqual([
+      '/admin/llm/golden-set/cases',
+    ]);
   });
 });
