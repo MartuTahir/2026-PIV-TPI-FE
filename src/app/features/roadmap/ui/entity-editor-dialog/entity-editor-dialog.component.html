@@ -1225,7 +1225,8 @@
               @for (entry of entries; track entry.editedAt) {
                 <li>
                   <strong>{{ entry.editedAt | date: 'short' }}</strong>
-                  · {{ 'entityEditor.history.author' | t }}: {{ entry.editedBy ?? '—' }}
+                  · {{ 'entityEditor.history.author' | t }}:
+                  {{ people.nameOf(entry.editedBy) ?? '—' }}
                   <br />
                   {{ 'entityEditor.history.fields' | t }}: {{ entry.changedFields.join(', ') }}
                   <br />

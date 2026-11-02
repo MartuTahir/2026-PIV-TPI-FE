@@ -13,6 +13,9 @@ import {
 } from '@angular/core';
 import { finalize, map } from 'rxjs';
 
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
+
 import {
   GenericBadge,
   GenericBreadcrumb,
@@ -534,6 +537,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeSelected = output<string>();
 
   private readonly i18n = inject(I18nPort);
+  private readonly tokenStore = inject(TokenStoreService);
+  protected readonly people = inject(ChatPeopleNamesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
@@ -1129,8 +1134,14 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The node editor is split in tabs; the other kinds keep their short form in one column. */
   readonly showTabs = computed(() => this.kind() === 'node');
 
-  /** A node that was never saved has no history, so the tab does not exist for it. */
-  readonly showHistory = computed(() => this.kind() === 'node' && !this.isNew() && !!this.nodeId());
+  /** Only managers and admins see the history; a node never saved has none. */
+  readonly showHistory = computed(
+    () =>
+      this.kind() === 'node' &&
+      !this.isNew() &&
+      !!this.nodeId() &&
+      this.tokenStore.hasAnyRole(['GESTOR', 'ADMIN']),
+  );
 
   /**
    * Tabs of the node editor. Rules only exist once the node has something it can require; the
@@ -1305,7 +1316,10 @@ export class EntityEditorDialogComponent implements OnInit {
         if (this.editLog() !== null) return;
         this.editLogFailed.set(false);
         this.port?.getNodeEditLog(nodeId).subscribe({
-          next: entries => this.editLog.set(entries),
+          next: entries => {
+            this.people.request(entries.flatMap(e => (e.editedBy ? [e.editedBy] : [])));
+            this.editLog.set(entries);
+          },
           error: () => this.editLogFailed.set(true),
         });
       });
