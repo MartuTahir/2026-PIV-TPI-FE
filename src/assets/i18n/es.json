@@ -1714,14 +1714,7 @@
         "description": "Compará este intento con las entregas de otros alumnos del mismo desafío y curso."
       },
       "origin": {
-        "tab": "Origen y proceso",
-        "title": "Origen del código y cómo cambió",
-        "description": "Una estimación de cómo apareció el código y la secuencia de cambios, archivo por archivo."
-      },
-      "defense": {
-        "tab": "Defensa oral",
-        "title": "Puntos para preguntar",
-        "description": "Fragmentos del código que conviene pedirle al alumno que explique."
+        "tab": "Origen y proceso"
       }
     },
     "help": {
@@ -2840,7 +2833,7 @@
       "timeZone": "Horario local · {{ zone }}",
       "technical": {
         "label": "Mostrar eventos técnicos",
-        "hidden": "Hay {{ count }} eventos del sistema ocultos (latidos, copias de archivos, envíos automáticos). Siguen en la evidencia.",
+        "hidden": "Hay {{ count }} eventos del sistema ocultos (latidos, copias de archivos, envíos automáticos, carga del código inicial). Siguen en la evidencia.",
         "shown": "Se muestran los {{ count }} eventos del sistema, que no son acciones del alumno."
       }
     },
@@ -3088,7 +3081,7 @@
           },
           "skipped": {
             "title": "Este intento no se pudo comparar",
-            "description": "No tiene código suficiente propio, o no tiene archivos (por ejemplo, un desafío en línea). Que no haya resultado no dice nada del trabajo."
+            "description": "Para comparar hace falta un mínimo de código propio: se descuenta el código inicial del desafío y tienen que quedar al menos 100 elementos (palabras y símbolos), unas 10 a 15 líneas. Una entrega que cambia solo un par de líneas, o que no es un repositorio Git, no se compara. Que no haya resultado no dice nada del trabajo."
           },
           "failed": {
             "title": "La comparación falló",
@@ -3137,44 +3130,21 @@
             "label": "Sin explicación",
             "help": "Un bloque grande que ningún pegado registrado explica. Puede venir de autocompletado, de un formateo o de una herramienta."
           }
-        }
-      },
-      "replay": {
-        "title": "Reproducción del código",
-        "note": "Cada paso muestra el archivo completo después del cambio. Un paso marcado como parcial se cortó en el límite de lo que se registra: su contenido está incompleto.",
-        "empty": {
-          "title": "No hay cambios registrados",
-          "description": "El intento no registró ediciones de archivos."
         },
-        "barLabel": "Pasos de la reproducción",
-        "counter": "Paso {{ current }} de {{ loaded }} cargados ({{ total }} en total)",
-        "previous": "Paso anterior",
-        "next": "Paso siguiente",
-        "loadMore": "Cargar más pasos",
-        "pageFailed": "No se pudo cargar la siguiente página de pasos. Podés reintentar con \"Cargar más pasos\".",
-        "partial": "Parcial",
-        "partialNote": "Este paso es parcial: el texto registrado se cortó y el archivo que ves está incompleto.",
-        "erased": "El contenido de este paso fue borrado.",
-        "noContent": "Este paso no registró el contenido del archivo.",
-        "step": "Paso {{ index }}: {{ file }}, {{ time }} ({{ op }})"
-      },
-      "defense": {
-        "note": "Son motivos para preguntar, no acusaciones. Pedile al alumno que explique cada fragmento con sus palabras.",
-        "empty": {
-          "title": "No hay puntos para sugerir",
-          "description": "Ninguna señal apunta a un fragmento concreto de este intento."
+        "columns": {
+          "origin": "Cómo apareció",
+          "meaning": "Qué significa",
+          "chars": "Caracteres",
+          "percent": "Porcentaje"
         },
-        "chars": "{{ chars }} caracteres",
-        "file": "Archivo: {{ file }}",
-        "noFragment": "El texto de este punto no quedó registrado; mirá el evento que lo cita.",
-        "goToEvent": "Ver el evento"
+        "caption": "Cómo apareció el código del intento, por origen estimado"
       },
       "work": {
         "title": "Cómo se fue armando el código",
-        "note": "Muestra cuándo cambió el código y cuándo la app no estaba en primer plano. Describe tiempos: salir de la app o pegar texto no prueba que algo esté mal.",
-        "chartDescription": "Cantidad de líneas del código a lo largo del tiempo, con los pegados marcados con líneas verticales y las ausencias de la app sombreadas.",
-        "legend": "Línea punteada: pegado o bloque insertado de una vez. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo.",
-        "lines": "Líneas",
+        "note": "Muestra cuánto código agregó el alumno a lo largo del tiempo, sin contar el código inicial del desafío, y cuándo la app no estaba en primer plano. Describe tiempos: salir de la app o pegar texto no prueba que algo esté mal.",
+        "chartDescription": "Líneas de código agregadas a lo largo del tiempo, sin contar el código inicial, con los pegados marcados con líneas verticales y las ausencias de la app sombreadas.",
+        "legend": "Línea punteada: pegado o bloque insertado de una vez. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo. Hacé clic en un punto de la línea o en un pegado de la lista para ir a ese evento.",
+        "lines": "Líneas agregadas",
         "paste": "Pegado",
         "insertion": "Bloque insertado",
         "absence": "Fuera de la app",
@@ -3192,7 +3162,8 @@
           "title": "No hay cambios de código ni salidas de la app",
           "description": "Este intento no registró cambios de archivos, pegados ni cambios de foco."
         }
-      }
+      },
+      "hint": "Más información"
     }
   },
   "teacherCatalog": {
@@ -6537,7 +6508,10 @@
       "minHintShortOne": "Mínimo: 1 moneda",
       "bidActiveShort": "Total: {{ total }} monedas",
       "bidActiveShortOne": "Total: 1 moneda",
-      "listColumns": { "item": "Ítem", "status": "Tu estado" },
+      "listColumns": {
+        "item": "Ítem",
+        "status": "Tu estado"
+      },
       "minHintOne": "Oferta mínima: 1 moneda",
       "bidActiveOne": "Total a ofertar: 1 moneda",
       "raiseActiveOne": "Se descontará 1 moneda adicional",
@@ -18710,7 +18684,6 @@
         "status": "Estado",
         "allStatuses": "Todos los estados",
         "corrections": "Corregir pendientes",
-        "submissions": "Ver entregas",
         "section": "Sección",
         "allSections": "Todas las secciones",
         "type": "Tipo de desafío",
@@ -18735,7 +18708,8 @@
         "allChallenges": "Todos los desafíos",
         "searchChallenge": "Buscar desafío",
         "searchChallengePlaceholder": "Buscar por nombre...",
-        "noChallengesFound": "No se encontraron desafíos"
+        "noChallengesFound": "No se encontraron desafíos",
+        "submissions": "Ver entregas"
       },
       "table": {
         "caption": "Calificaciones de los alumnos por desafío",
@@ -25479,8 +25453,6 @@
       "unknown": "No pudimos completar la acción. Probá de nuevo."
     },
     "recalculation": {
-      "open": "Recalcular notas",
-      "openAria": "Recalcular las notas de {{ label }}",
       "routeTitle": "Recalcular notas",
       "title": "Recalcular notas",
       "subtitle": "Desafío {{ title }}",
@@ -25494,16 +25466,6 @@
         "title": "No pudimos cargar la página",
         "description": "Revisá tu conexión e intentá de nuevo.",
         "retry": "Reintentar"
-      },
-      "intro": {
-        "title": "Cómo funciona",
-        "body": "Cuando cambia el plan de corrección, las entregas ya corregidas pueden necesitar una nota nueva. Acá ves qué cambiaría antes de confirmar. Nada cambia hasta que confirmes."
-      },
-      "steps": {
-        "version": "Revisás la versión activa del plan.",
-        "preview": "Ves qué entregas cambiarían.",
-        "confirm": "Escribís el motivo y confirmás una sola vez.",
-        "result": "Revisás el resultado y decidís los casos en conflicto."
       },
       "activePlan": {
         "heading": "1. Versión activa del plan",
@@ -25610,6 +25572,18 @@
         "stale": "La nota cambió después del recálculo, o este conflicto ya se resolvió. Volvé a recalcular para ver el estado actual.",
         "failed": "No pudimos guardar tu decisión. Probá de nuevo.",
         "recalculateAgain": "Recalcular de nuevo"
+      },
+      "open": "Recalcular notas",
+      "openAria": "Recalcular las notas de {{ label }}",
+      "intro": {
+        "title": "Cómo funciona",
+        "body": "Cuando cambia el plan de corrección, las entregas ya corregidas pueden necesitar una nota nueva. Acá ves qué cambiaría antes de confirmar. Nada cambia hasta que confirmes."
+      },
+      "steps": {
+        "version": "Revisás la versión activa del plan.",
+        "preview": "Ves qué entregas cambiarían.",
+        "confirm": "Escribís el motivo y confirmás una sola vez.",
+        "result": "Revisás el resultado y decidís los casos en conflicto."
       }
     }
   },
@@ -29746,7 +29720,6 @@
     "reviewed": "Revisada",
     "allReviewed": {
       "title": "Intento revisado",
-
       "back": "Volver a la revisión de integridad"
     },
     "flagsExplanation": "Alertas de integridad abiertas en esta respuesta, como texto pegado de afuera o salidas del examen. No cambian la nota: revisalas en Revisión de integridad.",
