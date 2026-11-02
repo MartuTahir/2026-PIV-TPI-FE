@@ -517,10 +517,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.i18n.lang();
       const { npc, step } = talk;
       if (npc.role === 'professor') {
-        // i18n-exempt: fallback greeting
-        const text = npc.currentLine ?? '¡Hola!';
+        const text = npc.currentLine ?? this.i18n.t('courses.harbor.hud.defaultGreeting');
+        const profName = npc.professor?.professorName ?? npc.character.displayName;
+        const displayName = profName
+          ? this.i18n.t('courses.harbor.hud.professorPrefix', { name: profName })
+          : this.i18n.t(npc.character.name);
         return {
-          character: npc.character,
+          character: {
+            ...npc.character,
+            displayName,
+          },
           avatarConfig: npc.professor?.avatar ?? null,
           frame: {
             text,
@@ -2408,8 +2414,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (npc.role === 'professor') {
       const prof = npc.professor;
       const rawDialogues = prof?.dialogues?.filter(d => Boolean(d.trim())) ?? [];
-      // i18n-exempt: fallback greeting
-      const defaultDialogue = prof?.professorName ? `Hola, soy ${prof.professorName}` : '¡Hola!';
+      const defaultDialogue = prof?.professorName
+        ? this.i18n.t('courses.harbor.hud.defaultGreetingWithName', { name: prof.professorName })
+        : this.i18n.t('courses.harbor.hud.defaultGreeting');
       const dialogues = rawDialogues.length > 0 ? rawDialogues : [defaultDialogue];
       const currentLine = dialogues[Math.floor(Math.random() * dialogues.length)];
       npc.currentLine = currentLine;
@@ -2428,7 +2435,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected onTalkChoice(id: string): void {
     const talk = this.talk();
     if (!talk || talk.step === 'going') return;
-    if (talk.npc.role === 'professor') {
+    if (talk.npc?.role === 'professor') {
       this.closeTalk();
       return;
     }

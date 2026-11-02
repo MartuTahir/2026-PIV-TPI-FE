@@ -50,9 +50,6 @@
   "src/app/features/auth/pages/activate-page/activate-page.component.css": {
     "font-size": 1
   },
-  "src/app/features/auth/pages/invitation-page/invitation-page.component.css": {
-    "font-size": 1
-  },
   "src/app/features/auth/pages/resend-activation-page/resend-activation-page.component.css": {
     "font-size": 1
   },
@@ -143,9 +140,6 @@
   },
   "src/app/features/profile/ui/accent-picker/accent-picker.component.css": {
     "color": 10
-  },
-  "src/app/features/roadmap/pages/roadmap-shell/roadmap-shell.component.css": {
-    "font-size": 1
   },
   "src/app/shared/ui/multi-select-dropdown/multi-select-dropdown.component.css": {
     "color": 12,

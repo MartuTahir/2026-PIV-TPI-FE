@@ -19512,7 +19512,11 @@
         "dialogueLabel1": "Diálogo 1 (padrão)",
         "dialogueLabel2": "Diálogo 2 (opcional)",
         "dialogueLabel3": "Diálogo 3 (opcional)",
-        "dialoguePlaceholder": "Escreva uma frase aqui (máximo 200 caracteres)..."
+        "dialoguePlaceholder": "Escreva uma frase aqui (máximo 200 caracteres)...",
+        "defaultGreeting": "Olá!",
+        "defaultGreetingWithName": "Olá, eu sou {{ name }}",
+        "professorPrefix": "Prof. {{ name }}",
+        "saveFailed": "Falha ao salvar o personagem. Verifique sua conexão e tente novamente."
       },
       "backToCourse": "Voltar ao curso",
       "sceneAria": "Cenário 3D interativo do cais",

@@ -41,9 +41,6 @@ export class ProfessorCharacterService {
     avatar: AvatarModularConfig,
     dialogues: string[],
   ): Observable<ProfessorCharacter> {
-    const local = this.buildLocal(avatar, dialogues);
-    this.saveToLocal(local);
-
     return this.http
       .put<ApiResponse<BackendProfessorCharacter> | BackendProfessorCharacter>(
         `${this.basePath}/professors/me/character`,

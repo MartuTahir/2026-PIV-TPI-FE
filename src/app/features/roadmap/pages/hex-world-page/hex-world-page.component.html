@@ -792,7 +792,11 @@
     } @else if (nearNpc(); as npc) {
       <app-hex-npc-prompt
         [emoji]="npc.character.emoji"
-        [characterName]="npc.character.displayName ?? (npc.character.name | t)"
+        [characterName]="
+          npc.role === 'professor' && npc.character.displayName
+            ? ('courses.harbor.hud.professorPrefix' | t: { name: npc.character.displayName })
+            : (npc.character.displayName ?? (npc.character.name | t))
+        "
         (talk)="openTalk()"
       />
     } @else if (nearMarket()) {

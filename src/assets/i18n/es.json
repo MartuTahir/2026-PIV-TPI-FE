@@ -11108,9 +11108,7 @@
         "showingRange": "Mostrando {{ from }}–{{ to }} de {{ total }} movimientos",
         "filterAction": "Movimiento",
         "allActions": "Todos",
-
         "filterRole": "Rol",
-
         "allRoles": "Todos",
         "filterVersion": "Versión",
         "filterVersionPlaceholder": "Ej. 1.0.4",
@@ -19515,7 +19513,11 @@
         "dialogueLabel1": "Diálogo 1 (por defecto)",
         "dialogueLabel2": "Diálogo 2 (opcional)",
         "dialogueLabel3": "Diálogo 3 (opcional)",
-        "dialoguePlaceholder": "Escribí una frase aquí (máximo 200 caracteres)..."
+        "dialoguePlaceholder": "Escribí una frase aquí (máximo 200 caracteres)...",
+        "defaultGreeting": "¡Hola!",
+        "defaultGreetingWithName": "Hola, soy {{ name }}",
+        "professorPrefix": "Prof. {{ name }}",
+        "saveFailed": "Error al guardar el personaje. Revisá tu conexión e intentá de nuevo."
       },
       "backToCourse": "Volver al curso",
       "sceneAria": "Escenario 3D interactivo del muelle",

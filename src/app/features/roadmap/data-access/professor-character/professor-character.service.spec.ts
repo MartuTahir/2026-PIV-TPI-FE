@@ -187,4 +187,23 @@ describe('ProfessorCharacterService', () => {
     expect(profs[0].professorName).toBe('Prof. Ana');
     expect(profs[1].professorName).toBe('Prof. Carlos');
   });
+
+  it('does not persist to local storage when saving professor character fails', () => {
+    const avatar = { characterClass: 'Mage' } as AvatarModularConfig;
+    const dialogues = ['Falló'];
+
+    let failed = false;
+    service.saveMyCharacter(avatar, dialogues).subscribe({
+      error: () => {
+        failed = true;
+      },
+    });
+
+    const req = httpTesting.expectOne('/api/roadmap/professors/me/character');
+    expect(req.request.method).toBe('PUT');
+    req.flush('Internal Server Error', { status: 500, statusText: 'Error' });
+
+    expect(failed).toBe(true);
+    expect(localStorage.getItem('tpi.professor_character.user-prof-1')).toBeNull();
+  });
 });

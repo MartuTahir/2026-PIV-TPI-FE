@@ -1,10 +1,23 @@
 // @vitest-environment jsdom
-import { signal } from '@angular/core';
+import { Component, input, model, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
+
+import { AuthService } from '../../auth/auth.service';
+import { ToastService } from '../../services/toast.service';
+import { provideSpanishI18n } from '../../i18n/i18n-testing';
+import {
+  type AvatarModularConfig,
+  sanitizeModularConfig,
+} from '../../../features/harbor/data-access/avatar-config';
+import { AvatarModularService } from '../../../features/harbor/data-access/avatar-modular.service';
+import { HarborAvatarHudComponent } from '../../../features/harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component';
+import { MentorPreviewComponent } from '../../../features/roadmap/ui/mentor-preview/mentor-preview.component';
+import { ProfessorCharacterService } from '../../../features/roadmap/data-access/professor-character/professor-character.service';
+import { CharacterModalComponent } from './character-modal.component';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -12,50 +25,33 @@ try {
   // already initialized
 }
 
-vi.mock('../../../features/harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component', async () => {
-  const { Component: C, input: inp, model: mdl, output: out } = await import('@angular/core');
-  @C({
-    standalone: true,
-    selector: 'app-harbor-avatar-hud',
-    template: '<div data-testid="harbor-avatar-hud"></div>',
-  })
-  class MockHarborAvatarHudComponent {
-    embedded = inp(false);
-    config = inp<unknown>(null);
-    showDialogues = inp(false);
-    dialogues = mdl<string[]>([]);
-    configChange = out<unknown>();
-    ready = out<void>();
-    categoryFocus = out<string>();
-  }
-  return { HarborAvatarHudComponent: MockHarborAvatarHudComponent };
-});
+@Component({
+  standalone: true,
+  selector: 'app-harbor-avatar-hud',
+  template: '<div data-testid="harbor-avatar-hud"><ng-content select="[avatarPreview]" /></div>',
+})
+class MockHarborAvatarHudComponent {
+  readonly embedded = input(false);
+  readonly config = input<unknown>(null);
+  readonly showDialogues = input(false);
+  readonly dialogues = model<string[]>([]);
+  readonly configChange = output<unknown>();
+  readonly ready = output<void>();
+  readonly categoryFocus = output<string>();
+}
 
-vi.mock('../../../features/roadmap/ui/mentor-preview/mentor-preview.component', async () => {
-  const { Component: C, input: inp } = await import('@angular/core');
-  @C({
-    standalone: true,
-    selector: 'app-mentor-preview',
-    template: '<div data-testid="harbor-avatar-preview"></div>',
-  })
-  class MockMentorPreviewComponent {
-    name = inp<string>('');
-    avatarConfig = inp<unknown>(null);
-    companion = inp<string | null>(null);
-    framing = inp<number | null>(null);
-  }
-  return { MentorPreviewComponent: MockMentorPreviewComponent };
-});
-
-import { AuthService } from '../../auth/auth.service';
-import { provideSpanishI18n } from '../../i18n/i18n-testing';
-import {
-  type AvatarModularConfig,
-  sanitizeModularConfig,
-} from '../../../features/harbor/data-access/avatar-config';
-import { AvatarModularService } from '../../../features/harbor/data-access/avatar-modular.service';
-import { ProfessorCharacterService } from '../../../features/roadmap/data-access/professor-character/professor-character.service';
-import { CharacterModalComponent } from './character-modal.component';
+@Component({
+  standalone: true,
+  selector: 'app-mentor-preview',
+  template: '<div data-testid="harbor-avatar-preview"></div>',
+})
+class MockMentorPreviewComponent {
+  readonly name = input<string>('');
+  readonly avatarConfig = input<unknown>(null);
+  readonly companion = input<string | null>(null);
+  readonly framing = input<number | null>(null);
+  readonly transparent = input(false);
+}
 
 describe('CharacterModalComponent', () => {
   let fixture: ComponentFixture<CharacterModalComponent>;
@@ -99,6 +95,12 @@ describe('CharacterModalComponent', () => {
     }),
   };
 
+  const mockToastService = {
+    error: vi.fn(),
+    success: vi.fn(),
+    info: vi.fn(),
+  };
+
   beforeEach(async () => {
     vi.clearAllMocks();
     mockAvatarService.read.mockReturnValue(sanitizeModularConfig(null));
@@ -122,6 +124,11 @@ describe('CharacterModalComponent', () => {
       }),
     );
 
+    TestBed.overrideComponent(CharacterModalComponent, {
+      remove: { imports: [HarborAvatarHudComponent, MentorPreviewComponent] },
+      add: { imports: [MockHarborAvatarHudComponent, MockMentorPreviewComponent] },
+    });
+
     await TestBed.configureTestingModule({
       imports: [CharacterModalComponent],
       providers: [
@@ -129,6 +136,7 @@ describe('CharacterModalComponent', () => {
         { provide: AvatarModularService, useValue: mockAvatarService },
         { provide: ProfessorCharacterService, useValue: mockProfessorService },
         { provide: AuthService, useValue: mockAuthService },
+        { provide: ToastService, useValue: mockToastService },
       ],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
@@ -168,7 +176,6 @@ describe('CharacterModalComponent', () => {
     expect(saveBtn).toBeDefined();
     expect(saveBtn?.disabled).toBe(true);
 
-    // Simulate changing an option
     const modifiedConfig: AvatarModularConfig = {
       ...sanitizeModularConfig(null),
       characterClass: 'Mage',
@@ -176,11 +183,9 @@ describe('CharacterModalComponent', () => {
     const hud = root().querySelector('app-harbor-avatar-hud');
     expect(hud).not.toBeNull();
 
-    // Directly test dirty state through updateDraft / component api
     const avatarChangedSpy = vi.fn();
     component.avatarChanged.subscribe(avatarChangedSpy);
 
-    // Call updateDraft directly
     (component as unknown as { updateDraft: (c: AvatarModularConfig) => void }).updateDraft(
       modifiedConfig,
     );
@@ -189,7 +194,6 @@ describe('CharacterModalComponent', () => {
     expect(component.dirty()).toBe(true);
     expect(saveBtn?.disabled).toBe(false);
 
-    // Click save
     saveBtn?.click();
     fixture.detectChanges();
 
@@ -255,5 +259,32 @@ describe('CharacterModalComponent', () => {
   it('computes user display name for character preview', () => {
     const computedName = (component as unknown as { name: () => string }).name();
     expect(computedName).toBe('Profesor Tpi');
+  });
+
+  it('applies avatar locally but keeps dialogues dirty when professor service save fails', async () => {
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    mockProfessorService.saveMyCharacter.mockReturnValueOnce(
+      throwError(() => new Error('Network error')),
+    );
+
+    const avatarChangedSpy = vi.fn();
+    component.avatarChanged.subscribe(avatarChangedSpy);
+
+    (component as unknown as { updateDialogues: (d: string[]) => void }).updateDialogues([
+      'Nueva frase para mis alumnos',
+    ]);
+    fixture.detectChanges();
+
+    const saveBtn = root().querySelectorAll<HTMLButtonElement>('.character-modal-footer button')[1];
+    saveBtn?.click();
+    fixture.detectChanges();
+
+    expect(mockAvatarService.save).toHaveBeenCalled();
+    expect(avatarChangedSpy).toHaveBeenCalled();
+    expect(component.dirty()).toBe(true);
   });
 });

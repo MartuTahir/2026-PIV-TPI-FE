@@ -65,6 +65,7 @@ import {
   ADVENTURER_NPC_MODEL,
   LIBRARY_ID,
   type ModulePlaced,
+  type Placed,
   type NpcSpot,
   type PortalPlaced,
   type WorldLayout,
@@ -775,6 +776,7 @@ export class World3dService {
     root: THREE.Group;
     build?: AvatarBuild;
   }[] = [];
+  private professorGen = 0;
   /** Character within talking range (outside a conversation), and the one being talked to. */
   private nearNpc: { ctl: NpcController | ProfessorNpcController; spot: NpcSpot } | null = null;
   /** Arrow bobbing over a character the student is told to talk to, until `until` (clock time). */
@@ -3556,7 +3558,19 @@ export class World3dService {
 
   /** Despawns any wandering course professors. */
   despawnProfessors(): void {
+    this.professorGen++;
     for (const p of this.professorNpcs) {
+      if (this.nearNpc?.ctl === p.ctl) {
+        this.nearNpc = null;
+        this.ngZone.run(() => this.callbacks?.onNearNpc?.(null));
+      }
+      if (this.talkingNpc === p.ctl) {
+        this.talkingNpc = null;
+      }
+      if (this.npcArrow?.npc === p.ctl) {
+        this.npcArrow.until = 0;
+        this.npcArrow.mesh.visible = false;
+      }
       p.ctl.dispose();
       p.build?.detach();
       if (p.build?.groundPet) {
@@ -3574,10 +3588,38 @@ export class World3dService {
    */
   async spawnProfessors(professors: ProfessorCharacter[]): Promise<void> {
     this.despawnProfessors();
+    const gen = ++this.professorGen;
     if (!this.scene || !this.layout || professors.length === 0) return;
 
     const walkableTiles = [...this.layout.tiles, ...this.layout.roads];
     if (walkableTiles.length === 0) return;
+
+    const roadMap = new Map<string, Placed>();
+    for (const r of this.layout.roads) roadMap.set(`${r.q},${r.r}`, r);
+
+    const hexDirs: [number, number][] = [
+      [1, 0],
+      [1, -1],
+      [0, -1],
+      [-1, 0],
+      [-1, 1],
+      [0, 1],
+    ];
+
+    const isHexUnlocked = (q: number, r: number): boolean => {
+      const road = roadMap.get(`${q},${r}`);
+      if (road?.group) {
+        if (road.group === '__start') return true;
+        return Boolean(this.callbacks?.isOpenNode?.(road.group));
+      }
+      for (const [dq, dr] of hexDirs) {
+        const adj = roadMap.get(`${q + dq},${r + dr}`);
+        if (adj?.group && adj.group !== '__start' && !this.callbacks?.isOpenNode?.(adj.group)) {
+          return false;
+        }
+      }
+      return true;
+    };
 
     const decorColliders = (this.layout.decor ?? []).map(d => {
       const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
@@ -3593,7 +3635,13 @@ export class World3dService {
       const [tx, tz] = this.ax(t.q, t.r);
       return isPointFree(tx, tz);
     });
-    const poolOfTiles = structureFreeTiles.length > 0 ? structureFreeTiles : walkableTiles;
+    const unlockedTiles = structureFreeTiles.filter(t => isHexUnlocked(t.q, t.r));
+    const poolOfTiles =
+      unlockedTiles.length > 0
+        ? unlockedTiles
+        : structureFreeTiles.length > 0
+          ? structureFreeTiles
+          : walkableTiles;
 
     const [spawnX, spawnZ] = this.ax(this.layout.spawn.q, this.layout.spawn.r);
     const farTiles = poolOfTiles.filter(t => {
@@ -3614,16 +3662,8 @@ export class World3dService {
         this.assets.loadClips(url).catch(() => [] as THREE.AnimationClip[]),
       ),
     );
+    if (gen !== this.professorGen || !this.scene) return;
     const clips = clipSets.flat();
-
-    const hexDirs: [number, number][] = [
-      [1, 0],
-      [1, -1],
-      [0, -1],
-      [-1, 0],
-      [-1, 1],
-      [0, 1],
-    ];
 
     for (let i = 0; i < professors.length; i++) {
       const prof = professors[i];
@@ -3637,6 +3677,10 @@ export class World3dService {
           ? sanitizeModularConfig(prof.avatar)
           : sanitizeModularConfig(null);
         const build = await this.avatarModular.buildAvatar(config);
+        if (gen !== this.professorGen || !this.scene) {
+          build.detach();
+          return;
+        }
         const model = build.group;
         model.updateMatrixWorld(true);
 
@@ -3657,7 +3701,7 @@ export class World3dService {
         const pickNextTarget = (currentPos: THREE.Vector3): THREE.Vector3 => {
           let closestTile = startTile;
           let minD = Infinity;
-          for (const t of structureFreeTiles) {
+          for (const t of poolOfTiles) {
             const [tx, tz] = this.ax(t.q, t.r);
             const d = Math.hypot(tx - currentPos.x, tz - currentPos.z);
             if (d < minD) {
@@ -3670,7 +3714,7 @@ export class World3dService {
           for (const [dq, dr] of hexDirs) {
             const nq = closestTile.q + dq;
             const nr = closestTile.r + dr;
-            if (this.walk.has(`${nq},${nr}`)) {
+            if (this.walk.has(`${nq},${nr}`) && isHexUnlocked(nq, nr)) {
               const [nx, nz] = this.ax(nq, nr);
               if (isPointFree(nx, nz)) {
                 validNeighbors.push({ q: nq, r: nr });
@@ -3687,8 +3731,8 @@ export class World3dService {
           const picked =
             candidates.length > 0
               ? candidates[Math.floor(Math.random() * candidates.length)]
-              : structureFreeTiles.length > 0
-                ? structureFreeTiles[Math.floor(Math.random() * structureFreeTiles.length)]
+              : pool.length > 0
+                ? pool[Math.floor(Math.random() * pool.length)]
                 : startTile;
 
           lastTileQ = closestTile.q;
@@ -3718,12 +3762,11 @@ export class World3dService {
           moduleId: prof.professorId,
           character: {
             name: 'professor',
-            displayName: `Prof. ${prof.professorName}`,
+            displayName: prof.professorName,
             kind: 'adventurer',
             file: '',
             emoji: '🎓',
-            // i18n-exempt: default greeting fallback
-            greeting: '¡Hola!',
+            greeting: '',
           },
           professor: prof,
           dialogues: prof.dialogues,
@@ -3738,7 +3781,6 @@ export class World3dService {
       }
     }
   }
-
   /**
    * Archibaldo, the guide, assembled like the student's avatar (same modular service and rig
    * clips): the mage's robe, an open book in the left hand and the biome's accessory. Sized like

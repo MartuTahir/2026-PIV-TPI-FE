@@ -222,7 +222,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
                   <generic-textarea
                     [id]="'prof-dialogue-' + idx"
                     class="hud-dialogue-input"
-                    rows="2"
+                    [rows]="2"
                     [maxLength]="200"
                     [placeholder]="'courses.harbor.hud.dialoguePlaceholder' | t"
                     [value]="dialogues()[idx] ?? ''"

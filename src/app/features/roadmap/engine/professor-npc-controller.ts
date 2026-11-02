@@ -140,11 +140,9 @@ export class ProfessorNpcController {
     const d = Math.hypot(dx, dz);
 
     if (d < 0.1) {
-      this.pauseLeft = Math.random() < 0.25 ? 1.5 + Math.random() * 1.5 : 0;
+      this.pauseLeft = 3.0 + Math.random() * 3.0;
       this.target = this.pickNextTarget(p);
-      if (this.pauseLeft > 0) {
-        this.loop('idle');
-      }
+      this.loop('idle');
       return;
     }
 
