@@ -1,7 +1,6 @@
 /**
- * Turns serialized newline escapes into actual line breaks when a generated
- * text field contains no real line breaks. The guard preserves legitimate
- * source code and string literals that already use escaped newlines.
+ * Turns serialized newline escapes into line breaks in a generated summary.
+ * Do not use for file content, where escapes may be meaningful.
  * @param text text returned by the authoring copilot
  * @returns text with serialized line breaks restored when clearly escaped
  */

@@ -334,15 +334,13 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
     expect(previewed).toEqual([]);
 
-    rows[1].querySelector<HTMLElement>('.tpi-check-text > span')!.click();
+    const preview = rows[1].querySelector<HTMLButtonElement>(
+      '[data-testid="copilot-file-preview"] button',
+    )!;
+    expect(preview.getAttribute('aria-label')).toBe('Ver el cambio de src/test/Main.java');
+    preview.click();
     expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
     expect(previewed).toEqual(['src/test/Main.java']);
-    expect(rows[1].querySelector('[data-testid="copilot-file-preview"]')).toBeNull();
-
-    const checkbox = rows[1].querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    checkbox.focus();
-    checkbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    expect(previewed).toEqual(['src/test/Main.java', 'src/test/Main.java']);
   });
 
   it('blocks accepting an empty selection and explains it', () => {

@@ -1,6 +1,5 @@
 import { sha256Hex } from '../../data-access/sha256-hex';
 import { isValidAuthoringPath } from '../../data-access/authoring-file-templates';
-import { normalizeAuthoringText } from '../../data-access/normalize-authoring-text';
 
 /** File operation published by an authoring proposal. */
 export type AuthoringFileChangeKind = 'CREATE' | 'MODIFY' | 'DELETE';
@@ -319,7 +318,7 @@ async function planAuthoringAcceptance(
       } else if (base) {
         failures.push({ code: 'path-conflict', path });
       } else {
-        created.push({ path, content: normalizeAuthoringText(change.afterContent ?? '') });
+        created.push({ path, content: change.afterContent ?? '' });
       }
       continue;
     }
@@ -333,7 +332,7 @@ async function planAuthoringAcceptance(
       failures.push({ code: 'missing-file', path });
       continue;
     }
-    const proposedContent = normalizeAuthoringText(change.afterContent ?? '');
+    const proposedContent = change.afterContent ?? '';
     if (draft.content === proposedContent) continue;
     if (draft.content === base.content) {
       replacements.set(path, proposedContent);

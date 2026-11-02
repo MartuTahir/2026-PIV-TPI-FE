@@ -26765,6 +26765,7 @@
       "modify": "Modificado",
       "delete": "Excluído"
     },
+    "previewOf": "Ver a alteração de {{ path }}",
     "preview": "Pré-visualização",
     "previewTitle": "Versão proposta",
     "previewHint": "Comparação entre seu rascunho e o conteúdo proposto. Ao aceitar, a alteração se combina com suas edições locais e para se elas se sobrepuserem.",

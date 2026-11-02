@@ -6748,7 +6748,9 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(rows[0].textContent).not.toContain('src/main/');
       expect(rows[1].textContent).not.toContain('src/test/');
 
-      rows[1].querySelector<HTMLElement>('.tpi-check-text > span')!.click();
+      rows[1]
+        .querySelector<HTMLButtonElement>('[data-testid="copilot-file-preview"] button')!
+        .click();
       fixture.detectChanges();
 
       expect(page.copilotPreviewPath()).toBe('src/test/Main.java');

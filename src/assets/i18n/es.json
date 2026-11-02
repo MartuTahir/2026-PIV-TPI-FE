@@ -33178,6 +33178,7 @@
       "modify": "Modificado",
       "delete": "Eliminado"
     },
+    "previewOf": "Ver el cambio de {{ path }}",
     "preview": "Vista previa",
     "previewTitle": "Versión propuesta",
     "previewHint": "Comparación entre tu borrador y el contenido propuesto. Al aceptar, el cambio se combina con tus ediciones locales y se detiene si se pisan.",

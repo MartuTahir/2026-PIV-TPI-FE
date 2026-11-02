@@ -186,23 +186,6 @@ export class PracticalAuthoringPanelComponent {
     this.fileIncludedChange.emit({ path, included });
   }
 
-  /** Opens the diff from the filename while leaving the checkbox unchanged. */
-  previewFilename(event: MouseEvent, basename: string, path: string): void {
-    const clickedFilename = event
-      .composedPath()
-      .some(target => target instanceof HTMLElement && target.textContent?.trim() === basename);
-    if (!clickedFilename) return;
-    event.preventDefault();
-    this.previewFile.emit(path);
-  }
-
-  /** Opens the diff with Enter when the filename checkbox has keyboard focus. */
-  previewFileFromKeyboard(event: Event, path: string): void {
-    if (!(event instanceof KeyboardEvent) || !(event.target instanceof HTMLInputElement)) return;
-    event.preventDefault();
-    this.previewFile.emit(path);
-  }
-
   selectAllFiles(): void {
     this.selectAll.emit();
   }

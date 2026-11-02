@@ -173,9 +173,17 @@
                       [checked]="selected().has(file.path)"
                       [disabled]="deciding() || readOnly()"
                       (checkedChange)="setFileIncluded(file.path, $event)"
-                      (click)="previewFilename($event, file.basename, file.path)"
-                      (keydown.enter)="previewFileFromKeyboard($event, file.path)"
                     />
+                    <generic-button
+                      data-testid="copilot-file-preview"
+                      variant="link"
+                      size="sm"
+                      type="button"
+                      [ariaLabel]="'practicalAuthoringCopilot.previewOf' | t: { path: file.path }"
+                      (click)="previewFile.emit(file.path)"
+                    >
+                      {{ 'practicalAuthoringCopilot.preview' | t }}
+                    </generic-button>
                   </div>
                 </li>
               }

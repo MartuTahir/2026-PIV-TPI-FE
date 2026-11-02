@@ -33178,6 +33178,7 @@
       "modify": "Modified",
       "delete": "Deleted"
     },
+    "previewOf": "View the change to {{ path }}",
     "preview": "Preview",
     "previewTitle": "Proposed version",
     "previewHint": "Comparison between your draft and the proposed content. On accept, the change merges with your local edits and stops if they overlap.",
