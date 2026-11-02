@@ -1,3 +1,4 @@
+import type { HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +21,14 @@ import {
   AppealQueueService,
   resolveAppealEndpoint,
 } from './appeal-queue.service';
+
+/** The request the resource sends: its URL, and whether it skips the global toast. */
+function requestOf(
+  resource: ReturnType<typeof vi.fn>,
+): { url: string; quiet: boolean } | undefined {
+  const request = (resource.mock.calls[0]?.[0] as () => HttpResourceRequest | undefined)();
+  return request && { url: request.url, quiet: request.context?.get(SKIP_ERROR_TOAST) ?? false };
+}
 
 describe('AppealQueueService (HU122)', () => {
   const setup = (): {
@@ -50,9 +59,8 @@ describe('AppealQueueService (HU122)', () => {
     const { service, resource } = setup();
     service.pending();
 
-    const paths = resource.mock.calls.map(call => (call[0] as () => string)());
-
-    expect(paths).toEqual([APPEALS_PATH]);
+    // The queue shows a failed read in its own error state: no global toast.
+    expect(requestOf(resource)).toEqual({ url: APPEALS_PATH, quiet: true });
   });
 
   it('filtra la cola por cohorte', () => {
@@ -61,9 +69,7 @@ describe('AppealQueueService (HU122)', () => {
     });
     const { service, resource } = setup();
     service.pending();
-    expect((resource.mock.calls[0]?.[0] as () => string)()).toBe(
-      `${APPEALS_PATH}?cohortId=cohort-1`,
-    );
+    expect(requestOf(resource)?.url).toBe(`${APPEALS_PATH}?cohortId=cohort-1`);
   });
 
   it('pide al back las apelaciones de todas las versiones de un desafío', () => {
@@ -72,7 +78,7 @@ describe('AppealQueueService (HU122)', () => {
     });
     const { service, resource } = setup();
     service.pending(() => 'challenge-1');
-    expect((resource.mock.calls[0]?.[0] as () => string)()).toBe(
+    expect(requestOf(resource)?.url).toBe(
       `${APPEALS_PATH}?cohortId=cohort-1&challenge_id=challenge-1`,
     );
   });

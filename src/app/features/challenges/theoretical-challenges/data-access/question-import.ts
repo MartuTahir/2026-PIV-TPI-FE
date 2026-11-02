@@ -1,7 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, switchMap } from 'rxjs';
 
-import { HttpGenericService, RequestOptions, errorBody } from '../../../../core/http';
+import {
+  HttpGenericService,
+  RequestOptions,
+  errorBody,
+  skipErrorToast,
+} from '../../../../core/http';
 import { ProblemFieldError } from '../../../../core/models/problem-details.model';
 
 import { TheoryTranslate } from './theory-translate';
@@ -403,9 +408,16 @@ export class QuestionImportService {
     if (wanted.length === current.length) {
       return of(true);
     }
-    return this.http.put(`${ITEMS_PATH}/${item.itemId}/categories`, { categoryIds: wanted }).pipe(
-      map(() => true),
-      catchError(() => of(false)),
-    );
+    // An extra of the import: a failure is reported as false and the import says so, with no toast.
+    return this.http
+      .put(
+        `${ITEMS_PATH}/${item.itemId}/categories`,
+        { categoryIds: wanted },
+        { context: skipErrorToast() },
+      )
+      .pipe(
+        map(() => true),
+        catchError(() => of(false)),
+      );
   }
 }

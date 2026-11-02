@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, withSkipErrorToast } from '../../../../core/http';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
@@ -52,7 +52,8 @@ export class AppealQueueService {
         ...(cohort ? { cohortId: cohort } : {}),
         ...(challenge ? { challenge_id: challenge } : {}),
       }).toString();
-      return query ? `${APPEALS_PATH}?${query}` : APPEALS_PATH;
+      // The appeal queue shows a failed read in its own error state.
+      return withSkipErrorToast(query ? `${APPEALS_PATH}?${query}` : APPEALS_PATH);
     });
   }
 

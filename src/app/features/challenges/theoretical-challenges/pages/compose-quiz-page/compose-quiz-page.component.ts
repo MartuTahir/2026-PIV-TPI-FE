@@ -70,7 +70,7 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
-import { errorCodeMessage, HttpGenericService } from '../../../../../core/http';
+import { errorCodeMessage, HttpGenericService, withSkipErrorToast } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
@@ -806,15 +806,18 @@ export class ComposeQuizPageComponent {
     );
   });
 
+  // The bank panel shows a failed read in its own error state.
   readonly bank = this.httpService.resource<BankPage<TheoryItemSummary>>(() =>
     this.bankOpen()
-      ? bankPageRequest({
-          type: this.bankType(),
-          page: this.bankPage(),
-          size: this.bankPageSize(),
-          q: this.bankSearch(),
-          category: this.bankCategory(),
-        })
+      ? withSkipErrorToast(
+          bankPageRequest({
+            type: this.bankType(),
+            page: this.bankPage(),
+            size: this.bankPageSize(),
+            q: this.bankSearch(),
+            category: this.bankCategory(),
+          }),
+        )
       : undefined,
   );
 

@@ -28,6 +28,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { skipErrorToast } from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 import { MascotComponent } from '../../../../../core/ui/mascot/mascot.component';
@@ -909,7 +910,10 @@ export class DraftReviewPageComponent {
     let done: string;
     switch (action.kind) {
       case 'review':
-        call = this.generator.reviewQuestion(cohortId, requestId, question.id, action.status);
+        // Every action of this page says its failure in actionError.
+        call = this.generator.reviewQuestion(cohortId, requestId, question.id, action.status, {
+          context: skipErrorToast(),
+        });
         done = this.t('theoretical.draftReview.announcements.reviewed', {
           position: question.position,
           status: this.t('theoretical.draftReview.status.' + action.status),
@@ -976,7 +980,9 @@ export class DraftReviewPageComponent {
     from(questions)
       .pipe(
         concatMap(question =>
-          this.generator.reviewQuestion(this.cohortId(), this.requestId(), question.id, status),
+          this.generator.reviewQuestion(this.cohortId(), this.requestId(), question.id, status, {
+            context: skipErrorToast(),
+          }),
         ),
       )
       .subscribe({
@@ -1010,6 +1016,7 @@ export class DraftReviewPageComponent {
         this.cohortId(),
         this.requestId(),
         acknowledgeRetiredSources ? { acknowledgeRetiredSources: true } : {},
+        { context: skipErrorToast() },
       )
       .subscribe({
         next: approved => {
@@ -1077,7 +1084,7 @@ export class DraftReviewPageComponent {
             aiCorrection: courseHasAi && this.aiCorrectionOf(question.id),
           });
           const result: Observable<ImportResult> = request
-            ? this.importer.importItem(request, courseCohortId).pipe(
+            ? this.importer.importItem(request, courseCohortId, { context: skipErrorToast() }).pipe(
                 map(({ created, outsideCourse }): ImportResult => ({
                   position: question.position,
                   outcome: created ? 'created' : 'existing',

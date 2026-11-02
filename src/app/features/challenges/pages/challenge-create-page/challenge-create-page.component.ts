@@ -202,11 +202,14 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   );
   readonly readOnly = input(false);
   readonly isEditing = computed(() => !!this.activeChallengeId());
-  readonly catalogResource = this.challengesService.getChallengeResource(() =>
-    this.activeChallengeId(),
+  // The page shows a failed read of the challenge and of its versions itself.
+  readonly catalogResource = this.challengesService.getChallengeResource(
+    () => this.activeChallengeId(),
+    inlineErrors(),
   );
-  readonly versionsResource = this.challengesService.getChallengeVersionsResource(() =>
-    this.activeChallengeId(),
+  readonly versionsResource = this.challengesService.getChallengeVersionsResource(
+    () => this.activeChallengeId(),
+    inlineErrors(),
   );
   readonly openingResource = this.challengesService.getChallengeOpeningResource(() =>
     this.activeChallengeId(),

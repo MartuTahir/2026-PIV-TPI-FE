@@ -125,8 +125,15 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   readonly tab = input<string>();
 
   /** Background resources */
-  readonly catalogResource = this.service.getChallengeResource(() => this.challengeId());
-  readonly versionsResource = this.service.getChallengeVersionsResource(() => this.challengeId());
+  // The page shows a failed read of the challenge and of its versions itself.
+  readonly catalogResource = this.service.getChallengeResource(
+    () => this.challengeId(),
+    inlineErrors(),
+  );
+  readonly versionsResource = this.service.getChallengeVersionsResource(
+    () => this.challengeId(),
+    inlineErrors(),
+  );
 
   /** Form field signals */
   readonly title = signal<string>('');

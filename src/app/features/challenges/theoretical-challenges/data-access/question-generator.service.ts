@@ -242,9 +242,14 @@ export class QuestionGeneratorService {
         return undefined;
       }
       const wanted = version();
+      // The draft review shows a failed read in its own error state.
       return wanted === undefined
-        ? draftPath(cohort, request)
-        : { url: draftPath(cohort, request), params: { version: wanted } };
+        ? { url: draftPath(cohort, request), context: skipErrorToast() }
+        : {
+            url: draftPath(cohort, request),
+            params: { version: wanted },
+            context: skipErrorToast(),
+          };
     });
   }
 
@@ -263,9 +268,11 @@ export class QuestionGeneratorService {
     questionId: string,
     edit: DraftQuestionEdit,
   ): Observable<DraftQuestion> {
+    // The draft review says a failed action itself (actionError).
     return this.httpService.patch<DraftQuestion, DraftQuestionEdit>(
       draftQuestionPath(cohortId, requestId, questionId),
       edit,
+      { context: skipErrorToast() },
     );
   }
 
@@ -307,6 +314,7 @@ export class QuestionGeneratorService {
     return this.httpService.post<DraftQuestion, Record<string, never>>(
       `${draftQuestionPath(cohortId, requestId, questionId)}/regeneration`,
       {},
+      { context: skipErrorToast() },
     );
   }
 
@@ -340,6 +348,7 @@ export class QuestionGeneratorService {
     return this.httpService.post<DraftView, Record<string, never>>(
       `${draftPath(cohortId, requestId)}/versions`,
       {},
+      { context: skipErrorToast() },
     );
   }
 }

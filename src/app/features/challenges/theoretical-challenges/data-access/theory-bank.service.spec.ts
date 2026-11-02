@@ -227,7 +227,10 @@ describe('TheoryBankService', () => {
     expect(previewOptions.context).not.toBe(putOptions.context);
 
     service.deleteItem(42).subscribe();
-    expect(httpStub.delete).toHaveBeenCalledWith('/theoretical-challenge/items/42');
+    // The editor and the bank say a failed discard themselves: no toast.
+    const [url, options] = httpStub.delete.mock.calls.at(-1) as [string, { context: HttpContext }];
+    expect(url).toBe('/theoretical-challenge/items/42');
+    expect(options.context.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('resets filters and page to default values', () => {

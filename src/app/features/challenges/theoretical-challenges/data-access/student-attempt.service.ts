@@ -134,6 +134,8 @@ export class StudentAttemptService {
     return this.httpService
       .get<MyAttemptsWirePage>(
         `/engine-challenge/attempts/me?page=0&size=${OWN_ATTEMPTS_PAGE}&type=THEORETICAL`,
+        // Only the title of the attempt page: a failure leaves it untitled, with no toast.
+        { context: skipErrorToast() },
       )
       .pipe(
         map(
