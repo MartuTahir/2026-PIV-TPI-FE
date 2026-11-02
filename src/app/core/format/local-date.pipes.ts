@@ -11,7 +11,11 @@ import { RegionalFormatService } from './regional-format.service';
  * the language. They stay as names so existing templates keep working.
  */
 
-/** Day with the date part of SYS-03: `{{ at | localDay }}` is `24/10/2026`. */
+/**
+ * Day with the date part of SYS-03: `{{ at | localDay }}` is `24/10/2026`.
+ *
+ * @deprecated Alias of `appDate`; use `appDate` in new templates.
+ */
 @Pipe({ name: 'localDay', standalone: true, pure: false })
 export class LocalDayPipe implements PipeTransform {
   private readonly format = inject(RegionalFormatService);
@@ -22,7 +26,11 @@ export class LocalDayPipe implements PipeTransform {
   }
 }
 
-/** Day and time with the SYS-03 pattern: `{{ at | localDateTime }}` is `24/10/2026 15:45`. */
+/**
+ * Day and time with the SYS-03 pattern: `{{ at | localDateTime }}` is `24/10/2026 15:45`.
+ *
+ * @deprecated Alias of `appDateTime`; use `appDateTime` in new templates.
+ */
 @Pipe({ name: 'localDateTime', standalone: true, pure: false })
 export class LocalDateTimePipe implements PipeTransform {
   private readonly format = inject(RegionalFormatService);
