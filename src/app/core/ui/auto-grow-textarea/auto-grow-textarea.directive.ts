@@ -46,15 +46,30 @@ export class AutoGrowTextareaDirective {
     if (!area) {
       return;
     }
+    // Collapsing the field to measure it shrinks the page for a moment, and a scrolled container
+    // (the drawer body) clamps its scroll to the shorter content: the view jumps back to the top.
+    const scrolled = this.scrolledAncestors(area);
     area.style.overflowY = 'hidden';
     // `auto` first, so the field can also shrink when text is deleted.
     area.style.height = 'auto';
     // Hidden (a closed drawer) it measures zero: leave the height to the stylesheet until shown.
     if (area.scrollHeight === 0) {
       area.style.height = '';
-      return;
+    } else {
+      const borders = area.offsetHeight - area.clientHeight;
+      area.style.height = `${area.scrollHeight + borders}px`;
     }
-    const borders = area.offsetHeight - area.clientHeight;
-    area.style.height = `${area.scrollHeight + borders}px`;
+    scrolled.forEach(([element, top]) => (element.scrollTop = top));
+  }
+
+  /** The ancestors that are scrolled down, with how far, so the scroll can be put back. */
+  private scrolledAncestors(area: HTMLElement): [HTMLElement, number][] {
+    const found: [HTMLElement, number][] = [];
+    for (let el = area.parentElement; el; el = el.parentElement) {
+      if (el.scrollTop > 0) {
+        found.push([el, el.scrollTop]);
+      }
+    }
+    return found;
   }
 }
