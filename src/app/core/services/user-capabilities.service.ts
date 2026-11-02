@@ -2,6 +2,7 @@ import { computed, DestroyRef, effect, inject, Injectable, Injector, signal } fr
 
 import { Observable, finalize, of, shareReplay } from 'rxjs';
 
+import { withSkipErrorToast } from '../http/http-context-tokens';
 import { HttpGenericService } from '../http/http-generic.service';
 import { API } from '../config/api.config';
 import { TokenStoreService } from './token-store.service';
@@ -93,7 +94,9 @@ export class UserCapabilitiesService {
   private readonly resource = this.http.resource<UserCapabilities>(
     () => {
       this.refreshGeneration();
-      return this.requestedIdentity() ? API.meCapabilities : undefined;
+      // Read on every page: a failure leaves the capabilities unknown (state 'error'), and the
+      // screens that need them say so. A toast here would follow the person everywhere.
+      return this.requestedIdentity() ? withSkipErrorToast(API.meCapabilities) : undefined;
     },
     { parse: parseUserCapabilities },
   );

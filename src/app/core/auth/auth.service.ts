@@ -227,7 +227,9 @@ export class AuthService {
   private populateClaims(session: SessionResponse): Observable<SessionResponse> {
     this.tokenStore.markSessionEstablished();
     this.sessionNotice.lossReason.set(null);
-    return this.me().pipe(
+    // Every caller tells a failed sign-in itself (the login, 2FA, Google and invitation screens, a
+    // silent refresh its banner), so the read of the claims that ends it raises no toast.
+    return this.me({ silent: true }).pipe(
       tap(me => this.storeCurrentUser(me)),
       map(() => session),
     );
