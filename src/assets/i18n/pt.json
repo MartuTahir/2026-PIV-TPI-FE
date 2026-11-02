@@ -32164,10 +32164,18 @@
       "title": "Conexões ({{ n }})",
       "label": "Conexões",
       "incoming": "De entrada",
-      "outgoing": "De saída"
+      "outgoing": "De saída",
+      "needs": "Precisa",
+      "unlocks": "Desbloqueia",
+      "empty": "Ainda não há conexões aqui.",
+      "sectionNeeds": "Requisitos para entrar"
     },
     "inspector": {
       "open": "Inspetor",
+      "visibility": "Visibilidade",
+      "visible": "Visível",
+      "hidden": "Oculta",
+      "content": "Conteúdo",
       "close": "Ocultar o inspetor",
       "pick": "Escolher requisitos no mapa",
       "pickInstructions": "Selecione requisitos no mapa. Enter confirma e Esc cancela.",

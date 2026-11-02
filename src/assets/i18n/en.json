@@ -32917,11 +32917,18 @@
       "title": "Connections ({{ n }})",
       "label": "Connections",
       "incoming": "Incoming",
-      "outgoing": "Outgoing"
+      "outgoing": "Outgoing",
+      "needs": "Needs",
+      "unlocks": "Unlocks",
+      "empty": "No connections here yet.",
+      "sectionNeeds": "Entry requirements"
     },
     "inspector": {
       "editHint": "To edit, use the ⋮ menu on the map.",
       "open": "Inspector",
+      "visibility": "Visibility",
+      "visible": "Visible",
+      "hidden": "Hidden",
       "close": "Hide the inspector",
       "prerequisites": "Prerequisites",
       "dependents": "Dependents",
@@ -32932,6 +32939,7 @@
       "mandatory": "Required",
       "optional": "Optional",
       "assignedChallenge": "Assigned challenge",
+      "content": "Content",
       "attempts": "Attempts",
       "maxAttempts": "Maximum attempts",
       "retriesAllowed": "Retries allowed",

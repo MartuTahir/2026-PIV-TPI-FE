@@ -1,9 +1,19 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
-import { GenericBadge } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericCallout,
+  GenericCard,
+  GenericIcon,
+  GenericIconButton,
+  GenericSectionCard,
+  GenericStat,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import type { Activity } from '../../data-access/roadmap/roadmap.models';
+import { nodeGlyphOf } from '../../domain/region-theme';
 
 /** Tabs of the node view: «Datos» (`data`) and «Desbloqueo» (`rule`). */
 export type NodeInspectorTab = 'data' | 'rule';
@@ -42,12 +52,24 @@ export interface InspectorConnection {
 @Component({
   selector: 'app-node-inspector',
   standalone: true,
-  imports: [GenericBadge, TPipe],
+  imports: [
+    GenericBadge,
+    GenericCallout,
+    GenericCard,
+    GenericIcon,
+    GenericIconButton,
+    GenericSectionCard,
+    GenericStat,
+    GenericTitle,
+    TPipe,
+  ],
   templateUrl: './node-inspector.component.html',
   styleUrl: './node-inspector.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NodeInspectorComponent {
+  protected readonly nodeGlyphOf = nodeGlyphOf;
+  readonly back = output<void>();
   readonly name = input.required<string>();
   readonly typeLabel = input('');
   readonly unitName = input('');

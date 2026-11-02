@@ -19,6 +19,10 @@ import { ActivatedRoute, Router, RouterLink, type UrlTree } from '@angular/route
 import { catchError, map, of, switchMap } from 'rxjs';
 
 import {
+  GenericBadge,
+  GenericCard,
+  GenericStat,
+  GenericTitle,
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
@@ -281,6 +285,10 @@ interface PendingConnection {
     EntityEditorDialogComponent,
     SectionFormModalComponent,
     SectionDeleteConfirmModalComponent,
+    GenericBadge,
+    GenericCard,
+    GenericStat,
+    GenericTitle,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -1026,7 +1034,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     const own = relation.label?.trim() ? relation.label : '';
     return {
       relation,
-      name: this.nameOf(otherId),
+      name: this.nameOf(
+        otherId,
+        otherId === relation.sourceId ? relation.sourceKind : relation.targetKind,
+      ),
       type: own || this.i18n.t(CATALOG_RELATION_LABEL_KEY[relation.type]),
       text,
     };
@@ -1042,6 +1053,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * The unit view: name, biome icon and label, position among the units (from 1) and node count.
    * `null` when nothing is selected or the id is no longer a unit.
    */
+  readonly selectedSectionDetails = computed(() =>
+    withSubsections(this.store.sections()).find(section => section.id === this.selectedUnitId()),
+  );
+  readonly selectedSectionAccent = computed(() => {
+    const accent = regionThemeOf(this.selectedSectionDetails()?.biome).accent;
+    return accent === 'neutral' ? null : accent === 'warning' ? 'gold' : accent;
+  });
+
   readonly selectedUnit = computed(() => {
     return editorSelectedUnitOf(
       withSubsections(this.store.sections()),
@@ -2319,10 +2338,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
    * `ownerRelationRows` keeps the active node's ones for «Conexiones».
    */
   readonly relationRows = computed(() =>
-    this.shownRelations().map(relation => ({
-      relation,
-      text: this.relationText(relation),
-    })),
+    this.relations()
+      .filter(relation => relation.kind === 'requires' || this.shownRelations().includes(relation))
+      .map(relation => ({ relation, text: this.relationText(relation) })),
   );
 
   /** «Entrega final requiere Introducción»; symmetric relations never read as a direction. */

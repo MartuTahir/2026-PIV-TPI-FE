@@ -9,44 +9,28 @@
   min-height: 0;
 }
 
-.inspector-head,
-.inspector-body,
-footer {
+.inspector-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  overflow-y: auto;
   padding: var(--space-3);
 }
 
-.inspector-head,
-.inspector-body {
+.hero {
   display: grid;
-  gap: var(--space-3);
-}
-
-.inspector-body {
-  overflow-y: auto;
-}
-
-h3,
-h4,
-p,
-dl,
-ul {
-  margin: 0;
-}
-
-h3 {
-  font-size: var(--fs-ui);
+  gap: var(--space-2);
   overflow-wrap: anywhere;
 }
 
-h4 {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
-  text-transform: uppercase;
-}
-
-section {
+.hero-icon {
   display: grid;
-  gap: var(--space-2);
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--space-3);
+  color: var(--tpi-primary);
+  background: var(--tpi-bg);
 }
 
 .chips {
@@ -55,27 +39,8 @@ section {
   gap: var(--space-1);
 }
 
-dl {
+.stats {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-1);
-}
-
-dt,
-footer {
-  color: var(--tpi-text-secondary);
-}
-
-dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-ul {
-  padding-inline-start: var(--space-4);
-}
-
-footer {
-  border-top: 1px solid var(--tpi-border);
-  font-size: var(--fs-micro);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
 }

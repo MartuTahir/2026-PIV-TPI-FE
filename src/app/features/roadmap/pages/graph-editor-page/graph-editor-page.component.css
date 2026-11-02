@@ -461,3 +461,54 @@
   margin: 0;
   color: var(--tpi-text-secondary);
 }
+
+.inspector-surface,
+.inspector-hero {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.inspector-biome {
+  font-size: var(--fs-title-1);
+}
+
+.inspector-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.inspector-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.inspector-connections {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--space-3);
+  background: var(--tpi-surface);
+}
+
+.inspector-connections h4,
+.inspector-connections p,
+.inspector-connections ul {
+  margin: 0;
+}
+
+.inspector-connections ul {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.inspector-connections li {
+  padding: var(--space-2);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--space-3);
+}

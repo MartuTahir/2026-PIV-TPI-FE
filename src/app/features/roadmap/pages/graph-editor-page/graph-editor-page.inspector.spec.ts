@@ -270,20 +270,11 @@ describe('Learning map inspector · status line', () => {
 describe('Learning map inspector · connections', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  /*
-   * Folded by default (inspector doc, Conexiones).
-   * Given the scene rendered on E, then `connectionsOpen` is false, the toggle says so and no row
-   * list is in the DOM.
-   */
-  it('starts folded', () => {
-    const { page, view } = mount();
-    const toggle = hostOf(view).querySelector('.connections-toggle');
-
-    expect(page.connectionsOpen()).toBe(false);
-    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
-    expect(textOf(toggle?.querySelector('.connections-title'))).toBe('Conexiones');
-    expect(textOf(toggle?.querySelector('.connections-count'))).toBe('4');
-    expect(hostOf(view).querySelector('#graph-connections')).toBeNull();
+  it('shows the connection groups without a toggle', () => {
+    const { view } = mount();
+    expect(hostOf(view).querySelector('.connections-toggle')).toBeNull();
+    expect(hostOf(view).querySelector('#graph-connections')).not.toBeNull();
+    expect(textOf(hostOf(view).querySelector('.connections-title'))).toBe('Conexiones');
   });
 
   /*
@@ -360,18 +351,9 @@ describe('Learning map inspector · connections', () => {
     expect(page.outgoingRows().map(row => row.name)).toEqual(['Entrega final']);
   });
 
-  /*
-   * The teacher's fold choice stays while moving between nodes (design decision, `connectionsOpen`
-   * is not linked to the selection).
-   * Given «Conexiones» opened on E, when F is selected, then it is still open.
-   */
-  it('keeps the teacher’s fold choice while moving between nodes', () => {
+  it('shows the selected node’s incoming rows after moving to another node', () => {
     const { page } = mount();
-    page.connectionsOpen.set(true);
-
     page.onSelectNode({ id: 'F' });
-
-    expect(page.connectionsOpen()).toBe(true);
     expect(page.incomingRows().map(row => row.name)).toEqual(['Entrega final']);
   });
 });

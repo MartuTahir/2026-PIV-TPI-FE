@@ -30,6 +30,7 @@ describe('NodeInspectorComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Entrega');
     expect(element.textContent).toContain('Introducción');
-    expect(element.querySelector('input, select, button')).toBeNull();
+    expect(element.querySelector('input, select')).toBeNull();
+    expect(element.querySelector('button[genericIconButton]')).not.toBeNull();
   });
 });
