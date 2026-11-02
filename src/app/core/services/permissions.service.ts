@@ -176,6 +176,8 @@ const RULES = {
    * `GET /reports/platform/overview`, `backoffice.overview.read`, legacy role ADMIN).
    */
   viewPlatformOverview: ['ADMIN'],
+  /** Academic summary across all courses of the organization. */
+  viewAcademicSummary: ['ADMIN'],
   /** The dynamic report builder and its exports. */
   useReportBuilder: ['ADMIN'],
   /**
@@ -212,6 +214,12 @@ const RULES = {
   manageAiProviders: ['ADMIN'],
   manageAiModels: ['ADMIN'],
   manageAiFunds: ['ADMIN'],
+  /**
+   * Setting the student credit budget of a course (LLM `PUT /admin/courses/{cohort}/ai-budget`,
+   * `llm.budget-admin.write`, legacy role ADMIN). The front requires both the role and the code, like the other admin
+   * writes; the service itself checks the code alone for a person.
+   */
+  manageCourseAiBudget: ['ADMIN'],
   /**
    * Starting an institutional calibration run: `llm.calibration-admin.write` plus the human ADMIN role
    * (`requireHumanAdmin`). PROFESSOR holds the code and still gets 403, so both are required.
@@ -572,6 +580,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAiProviders: ['llm.provider.write'],
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],
+  manageCourseAiBudget: ['llm.budget-admin.write'],
   startInstitutionalCalibration: ['llm.calibration-admin.write'],
   manageBadges: ['roadmap.badges.read'],
   readGoalContributors: ['market.goal-contributors.read'],
@@ -610,6 +619,9 @@ export class PermissionsService {
         this.can('writeCourseGoldenSets') &&
         this.can('startCourseCalibration')
       );
+    }
+    if (capability === 'viewAcademicSummary') {
+      return this.can('viewPlatformOverview') && this.can('useReportBuilder');
     }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));

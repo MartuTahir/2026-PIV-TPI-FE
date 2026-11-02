@@ -480,7 +480,8 @@ const NODE_NAME_MIN = 2;
         [initialIsMandatory]="initialDraft()?.isMandatory ?? true"
         [initialLivesPolicy]="initialDraft()?.livesPolicy ?? 'STANDARD'"
         [initialAvailable]="initialDraft()?.available ?? true"
-        [initialUsesAi]="initialDraft()?.usesAi ?? false"
+        [initialUsesAi]="initialDraft()?.usesAi ?? null"
+        [initialAiRoles]="initialDraft()?.aiRoles"
         [initialAvailableFrom]="localDateTimeToIso(initialDraft()?.availableFromField ?? '')"
         [initialAvailableUntil]="localDateTimeToIso(initialDraft()?.availableUntilField ?? '')"
         [initialAllowedRetries]="countOf(initialDraft()?.allowedRetriesField ?? '') ?? undefined"
@@ -682,7 +683,7 @@ export class NodeCreationWizardComponent implements OnInit {
     this.difficulty.set(toNodeDifficulty(draft.difficulty));
     this.isMandatory.set(draft.isMandatory);
     this.livesPolicy.set(draft.livesPolicy === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
-    this.usesAi.set(draft.usesAi);
+    this.usesAi.set(draft.usesAi ?? null);
     this.available.set(draft.available);
     this.availableFromField.set(draft.availableFromField);
     this.availableUntilField.set(draft.availableUntilField);
@@ -792,8 +793,12 @@ export class NodeCreationWizardComponent implements OnInit {
   readonly isMandatory = signal(true);
   /** Lives of a challenge node: consumed per attempt or recovered. Never the LLM. */
   readonly livesPolicy = signal<'STANDARD' | 'RECOVERY'>('STANDARD');
-  /** Whether the new node uses the platform AI; locked off while the course has the AI disabled. */
-  readonly usesAi = signal(false);
+  /**
+   * Whether the new node uses the platform AI: `null` is the untouched default and means the node
+   * sets no override, so the challenge's own setting decides. `create()` forces `null` while the
+   * course has the AI disabled, so such a course cannot pin the node off for good.
+   */
+  readonly usesAi = signal<boolean | null>(null);
   /**
    * Availability window and challenge limits, as the node editor asks them (T-41.2). A new node is
    * available from today; emptying the field leaves it without a start bound.
@@ -946,7 +951,8 @@ export class NodeCreationWizardComponent implements OnInit {
       difficulty: result.difficulty ?? 'MEDIUM',
       isMandatory: result.isMandatory ?? true,
       livesPolicy: result.livesPolicy ?? 'STANDARD',
-      usesAi: result.usesAi ?? false,
+      usesAi: result.usesAi ?? null,
+      aiRoles: result.aiRoles,
       available: result.available ?? true,
       availableFromField: isoToLocalDateTime(result.availableFrom),
       availableUntilField: isoToLocalDateTime(result.availableUntil),
@@ -1793,8 +1799,9 @@ export class NodeCreationWizardComponent implements OnInit {
         : this.nodeType() === 'boss'
           ? 'STANDARD'
           : this.livesPolicy(),
-      // The AI flag is saved on its own endpoint by the store; a course with AI off never turns it on.
-      usesAi: this.aiAllowed() ? this.usesAi() : false,
+      // The AI flag is saved on its own endpoint by the store; a course with the AI off leaves the
+      // decision to the challenge (`null`) instead of pinning the node off for good.
+      usesAi: this.aiAllowed() ? this.usesAi() : null,
       availableFrom: localDateTimeToIso(this.availableFromField()),
       availableUntil: localDateTimeToIso(this.availableUntilField()),
       // Retries and the time limit only make sense for a challenge: absent lets the Motor decide,
