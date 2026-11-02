@@ -37,6 +37,7 @@ import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.di
 import {
   CHEST_RARITIES,
   ChestRarity,
+  ChestPrizeRequest,
   ChestRarityWeights,
   ChestRequest,
   ChestResponse,
@@ -48,14 +49,17 @@ import {
 } from '../../data-access/chest.models';
 import { auctionItemKind } from '../../data-access/auction-manage-view';
 import { ApiFieldErrors } from '../../data-access/catalog-manage.service';
+import { CHEST_COIN_PRIZES_ENABLED } from '../../data-access/chest-coin-prizes.flag';
 import {
   MAX_CHEST_DESCRIPTION_LENGTH,
   MAX_CHEST_NAME_LENGTH,
   MAX_CHEST_PRICE,
 } from '../../data-access/chest-editor-form';
+import { chestPrizeLabel } from '../../data-access/chest-prize-display';
 import {
   DIGIT_CHAR,
   MARKET_FIELD_LENGTH,
+  MAX_CHEST_COIN_PRIZE,
   MAX_CHEST_PURCHASE_LIMIT,
   MAX_CHEST_RARITY_WEIGHT,
 } from '../../data-access/market-input-limits';
@@ -68,16 +72,39 @@ import {
 import { ChestWarningPrize, chestWarningText } from '../../data-access/chest-warning.text';
 import { chestRarityClass, chestRarityLabelKey, chestRarityTone } from '../chest-rarity';
 
-/** Form model for one prize entry during editing. */
+/**
+ * Form model for one prize entry during editing. An `ITEM` row picks an offer (`sourceOfferId`);
+ * a `COINS` row types its `coinAmount` and has no offer (DEC-035 H6).
+ */
 export interface PrizeFormEntry {
   readonly id: number; // local unique id for track
+  /** `ITEM` when omitted, as the rows built before coins prizes. */
+  readonly kind?: 'ITEM' | 'COINS';
   sourceOfferId: number | null;
+  coinAmount?: number | null;
   rarity: ChestRarity;
   suggestedRarity: ChestRarity | null;
   isCustomRarity: boolean;
 }
 
 let nextPrizeId = 1;
+
+/** Whether a row is a coins prize. */
+function isCoinsEntry(entry: PrizeFormEntry): boolean {
+  return entry.kind === 'COINS';
+}
+
+/** Whether a row is sent: a coins row always, an item row once it has its offer. */
+function isSentEntry(entry: PrizeFormEntry): boolean {
+  return isCoinsEntry(entry) || entry.sourceOfferId != null;
+}
+
+/** Whether a coins amount is a whole number the market accepts (1 to `MAX_CHEST_COIN_PRIZE`). */
+function isValidCoinAmount(amount: number | null | undefined): amount is number {
+  return (
+    amount != null && Number.isInteger(amount) && amount >= 1 && amount <= MAX_CHEST_COIN_PRIZE
+  );
+}
 
 /**
  * Reusable presentational form for creating and editing course chests (US-12002).
@@ -109,6 +136,8 @@ export class ChestFormComponent {
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  /** Whether the professor can add coins prizes; saved ones show either way. */
+  protected readonly coinPrizesEnabled = inject(CHEST_COIN_PRIZES_ENABLED);
 
   readonly courseId = input.required<string>();
   readonly initialChest = input<ChestResponse | null>(null);
@@ -210,6 +239,9 @@ export class ChestFormComponent {
     return kinds;
   });
 
+  /** Whether some prize row is coins, so the first column names prizes, not offers. */
+  protected readonly hasCoinsPrize = computed(() => this.prizes().some(isCoinsEntry));
+
   /** Whether the course has at least one offer that can be a prize. */
   protected readonly hasEligibleOffers = computed(() => this.offerSelectOptions().length > 0);
 
@@ -281,14 +313,33 @@ export class ChestFormComponent {
   });
 
   /**
-   * Error of each prize row, by its local id: the offer the market refused on the last save
+   * Position of each sent prize row in the request, by its local id: item rows without an offer
+   * are not sent, so the market's `prizes[i]` counts only the others.
+   */
+  private readonly sentPositions = computed(() => {
+    const positions = new Map<number, number>();
+    for (const p of this.prizes()) {
+      if (isSentEntry(p)) positions.set(p.id, positions.size);
+    }
+    return positions;
+  });
+
+  /** Server error of a sent prize row for one field, in either case of the wire name. */
+  private serverPrizeError(entryId: number, snake: string, camel: string): boolean {
+    const index = this.sentPositions().get(entryId);
+    if (index == null) return false;
+    const server = this.activeServerErrors();
+    return Boolean(server[`prizes[${index}].${snake}`] || server[`prizes[${index}].${camel}`]);
+  }
+
+  /**
+   * Error of each item prize row, by its local id: the offer the market refused on the last save
    * (`prizes[i].source_offer_id`, `i` counting only the prizes sent), or, while prizes can
    * change, a prize that cannot be one: a saved prize by its saved copy, any other by its
-   * offer. Never the backend text.
+   * offer. Never the backend text. Coins rows have their own errors ({@link coinAmountErrors}).
    */
   protected readonly prizeOfferErrors = computed<Record<number, string>>(() => {
     const errors: Record<number, string> = {};
-    const server = this.activeServerErrors();
     const blocked = new Map<number, ChestPrizeBlock | null>();
     for (const o of this.availableOffers()) {
       if (o.blockedReason) blocked.set(o.id, o.blockedReason);
@@ -296,11 +347,9 @@ export class ChestFormComponent {
     // A saved prize keeps its copy when the draft is saved again (ChestPrizeMerger).
     for (const [id, prize] of this.savedPrizes()) blocked.set(id, prize.block);
     const frozen = this.isFrozen();
-    let sentIndex = 0;
     for (const p of this.prizes()) {
-      if (p.sourceOfferId == null) continue;
-      const index = sentIndex++;
-      if (server[`prizes[${index}].source_offer_id`] || server[`prizes[${index}].sourceOfferId`]) {
+      if (isCoinsEntry(p) || p.sourceOfferId == null) continue;
+      if (this.serverPrizeError(p.id, 'source_offer_id', 'sourceOfferId')) {
         errors[p.id] = this.i18n.t('marketplace.chests.prizeOffers.rowError.rejected');
         continue;
       }
@@ -316,8 +365,33 @@ export class ChestFormComponent {
   });
 
   /**
+   * Error of each coins prize row, by its local id: the market turning coins prizes down while
+   * its flag is off (`prizes[i].reward_kind`), the amount it refused (`prizes[i].coin_amount`),
+   * or, while prizes can change, an amount that is missing or out of range. Never the backend
+   * text.
+   */
+  protected readonly coinAmountErrors = computed<Record<number, string>>(() => {
+    const errors: Record<number, string> = {};
+    const frozen = this.isFrozen();
+    const submitted = this.submitted();
+    for (const p of this.prizes()) {
+      if (!isCoinsEntry(p)) continue;
+      if (this.serverPrizeError(p.id, 'reward_kind', 'rewardKind')) {
+        errors[p.id] = this.i18n.t('marketplace.chests.manage.form.coinsUnavailable');
+      } else if (
+        this.serverPrizeError(p.id, 'coin_amount', 'coinAmount') ||
+        (!frozen && !isValidCoinAmount(p.coinAmount) && (submitted || p.coinAmount != null))
+      ) {
+        errors[p.id] = this.i18n.t('marketplace.chests.manage.form.coinAmountError');
+      }
+    }
+    return errors;
+  });
+
+  /**
    * Server warnings in the professor's own words. A prize position is its index in the form
-   * list, as in the request; its name comes from the offer, or from the saved chest.
+   * list, as in the request; an item is named by its offer, or by the saved chest, and coins by
+   * their amount.
    */
   protected readonly warningTexts = computed(() => {
     const offers = this.availableOffers();
@@ -325,16 +399,19 @@ export class ChestFormComponent {
     const prizes: ChestWarningPrize[] = this.prizes().map((p, position) => ({
       position,
       rarity: p.rarity,
-      name:
-        offers.find(o => o.id === p.sourceOfferId)?.name ??
-        saved.find(s => s.sourceOfferId === p.sourceOfferId)?.name ??
-        '',
+      name: isCoinsEntry(p)
+        ? chestPrizeLabel({ rewardKind: 'COINS', coinAmount: p.coinAmount }, '', this.i18n)
+        : (offers.find(o => o.id === p.sourceOfferId)?.name ??
+          saved.find(s => !isCoinsPrize(s) && s.sourceOfferId === p.sourceOfferId)?.name ??
+          ''),
     }));
     return this.serverWarnings().map(w => chestWarningText(w, prizes, this.i18n));
   });
 
   // Expose String to template
   protected readonly String = String;
+
+  protected readonly isCoinsEntry = isCoinsEntry;
 
   protected readonly fieldLength = MARKET_FIELD_LENGTH;
   protected readonly digitChar = DIGIT_CHAR;
@@ -373,7 +450,7 @@ export class ChestFormComponent {
   readonly prizesError = computed(() => {
     const server = this.activeServerErrors()['prizes'];
     if (server) return server;
-    if (this.submitted() && !this.prizes().some(p => p.sourceOfferId != null)) {
+    if (this.submitted() && !this.prizes().some(isSentEntry)) {
       return this.i18n.t('marketplace.chests.manage.form.noPrizesError');
     }
     return '';
@@ -415,7 +492,7 @@ export class ChestFormComponent {
     // Count prizes per rarity
     const counts: Record<ChestRarity, number> = { COMMON: 0, RARE: 0, EPIC: 0, LEGENDARY: 0 };
     for (const p of list) {
-      if (p.sourceOfferId != null) {
+      if (isSentEntry(p)) {
         counts[p.rarity]++;
       }
     }
@@ -436,7 +513,7 @@ export class ChestFormComponent {
     }
 
     for (const p of list) {
-      if (p.sourceOfferId == null) {
+      if (!isSentEntry(p)) {
         result[p.id] = '-';
         continue;
       }
@@ -480,7 +557,9 @@ export class ChestFormComponent {
         this.prizes.set(
           initial.prizes.map(p => ({
             id: nextPrizeId++,
-            sourceOfferId: p.sourceOfferId,
+            ...(isCoinsPrize(p)
+              ? { kind: 'COINS' as const, sourceOfferId: null, coinAmount: p.coinAmount ?? null }
+              : { kind: 'ITEM' as const, sourceOfferId: p.sourceOfferId }),
             rarity: p.rarity,
             suggestedRarity: p.suggestedRarity,
             isCustomRarity: p.rarity !== p.suggestedRarity,
@@ -531,6 +610,7 @@ export class ChestFormComponent {
       ...prev,
       {
         id: nextPrizeId++,
+        kind: 'ITEM',
         sourceOfferId: null,
         rarity: 'COMMON',
         suggestedRarity: null,
@@ -538,6 +618,54 @@ export class ChestFormComponent {
       },
     ]);
     this.markDirty();
+  }
+
+  /** Adds a coins prize row, whose amount the professor types (DEC-035 H6). */
+  protected addCoinsPrize(): void {
+    if (this.isFrozen() || !this.coinPrizesEnabled) return;
+    this.prizes.update(prev => [
+      ...prev,
+      {
+        id: nextPrizeId++,
+        kind: 'COINS',
+        sourceOfferId: null,
+        coinAmount: null,
+        rarity: 'COMMON',
+        suggestedRarity: null,
+        isCustomRarity: false,
+      },
+    ]);
+    this.markDirty();
+  }
+
+  /** Text of a coins row's amount field: empty until the professor types one. */
+  protected coinAmountText(entry: PrizeFormEntry): string {
+    return entry.coinAmount == null ? '' : String(entry.coinAmount);
+  }
+
+  /** Takes the typed amount of a coins row and suggests its rarity as for an offer of that price. */
+  protected onCoinAmountChange(entry: PrizeFormEntry, value: string): void {
+    if (this.isFrozen()) return;
+    const parsed = value ? Number.parseInt(value, 10) : null;
+    entry.coinAmount = parsed == null || Number.isNaN(parsed) ? null : parsed;
+    this.suggestFor(entry, entry.coinAmount);
+    this.prizes.set([...this.prizes()]);
+    this.markDirty();
+  }
+
+  /**
+   * Suggests the rarity of a row worth `value` coins at the current price, the same rule as
+   * tpi-market; a custom rarity is kept. Does nothing without a value or a price.
+   */
+  private suggestFor(entry: PrizeFormEntry, value: number | null | undefined): boolean {
+    const price = this.coinPrice();
+    if (value == null || value <= 0 || !price || price <= 0) return false;
+    const suggested = suggestRarity(value, price);
+    entry.suggestedRarity = suggested;
+    if (!entry.isCustomRarity) {
+      entry.rarity = suggested;
+    }
+    return true;
   }
 
   protected removePrize(id: number): void {
@@ -551,15 +679,7 @@ export class ChestFormComponent {
     const offerId = offerIdStr ? Number.parseInt(offerIdStr, 10) : null;
     entry.sourceOfferId = offerId;
     if (offerId != null) {
-      const offer = this.availableOffers().find(o => o.id === offerId);
-      const price = this.coinPrice();
-      if (offer && price && price > 0) {
-        const suggested = suggestRarity(offer.coinPrice, price);
-        entry.suggestedRarity = suggested;
-        if (!entry.isCustomRarity) {
-          entry.rarity = suggested;
-        }
-      }
+      this.suggestFor(entry, this.availableOffers().find(o => o.id === offerId)?.coinPrice);
     }
     this.prizes.set([...this.prizes()]);
     this.markDirty();
@@ -580,17 +700,10 @@ export class ChestFormComponent {
     if (!price || price <= 0) return;
     let changed = false;
     for (const p of this.prizes()) {
-      if (p.sourceOfferId != null) {
-        const offer = this.availableOffers().find(o => o.id === p.sourceOfferId);
-        if (offer) {
-          const suggested = suggestRarity(offer.coinPrice, price);
-          p.suggestedRarity = suggested;
-          if (!p.isCustomRarity) {
-            p.rarity = suggested;
-          }
-          changed = true;
-        }
-      }
+      const value = isCoinsEntry(p)
+        ? p.coinAmount
+        : this.availableOffers().find(o => o.id === p.sourceOfferId)?.coinPrice;
+      if (this.suggestFor(p, value)) changed = true;
     }
     if (changed) {
       this.prizes.set([...this.prizes()]);
@@ -618,7 +731,8 @@ export class ChestFormComponent {
       this.weightsError() ||
       this.hasWeightOverLimit() ||
       this.limitMaxError() ||
-      Object.keys(this.prizeOfferErrors()).length > 0
+      Object.keys(this.prizeOfferErrors()).length > 0 ||
+      Object.keys(this.coinAmountErrors()).length > 0
     ) {
       this.focusFirstInvalidField();
       return;
@@ -642,13 +756,14 @@ export class ChestFormComponent {
             period: this.limitPeriod(),
           }
         : null,
+      // Item rows without an offer are left out; coins rows carry their amount and no offer.
       prizes: this.prizes()
-        .filter(p => p.sourceOfferId != null)
-        .map(p => ({
-          rewardKind: 'ITEM',
-          sourceOfferId: p.sourceOfferId!,
-          rarity: p.rarity,
-        })),
+        .filter(isSentEntry)
+        .map((p): ChestPrizeRequest =>
+          isCoinsEntry(p)
+            ? { rewardKind: 'COINS', coinAmount: p.coinAmount!, rarity: p.rarity }
+            : { rewardKind: 'ITEM', sourceOfferId: p.sourceOfferId!, rarity: p.rarity },
+        ),
     };
 
     this.save.emit(payload);

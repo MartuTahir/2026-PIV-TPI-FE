@@ -7759,7 +7759,13 @@
           "noPrizesError": "The chest needs at least one prize.",
           "weightRangeError": "Enter a number from 0 to 1000.",
           "priceHint": "From 1 to 999,999 coins.",
-          "limitMaxHint": "From 1 to 999."
+          "limitMaxHint": "From 1 to 999.",
+          "addCoinsPrize": "Add coins prize",
+          "prizeColumn": "Prize",
+          "coinAmountLabel": "Coin amount",
+          "coinAmountHint": "From 1 to 999,999 coins.",
+          "coinAmountError": "Enter a whole number from 1 to 999,999.",
+          "coinsUnavailable": "Coins prizes are not enabled yet. Remove this prize or pick an offer."
         },
         "list": {
           "countOne": "1 chest",

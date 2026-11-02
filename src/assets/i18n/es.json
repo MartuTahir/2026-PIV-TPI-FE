@@ -7759,7 +7759,13 @@
           "noPrizesError": "El cofre necesita al menos un premio.",
           "weightRangeError": "Ingresá un número de 0 a 1000.",
           "priceHint": "De 1 a 999.999 monedas.",
-          "limitMaxHint": "De 1 a 999."
+          "limitMaxHint": "De 1 a 999.",
+          "addCoinsPrize": "Agregar premio de monedas",
+          "prizeColumn": "Premio",
+          "coinAmountLabel": "Cantidad de monedas",
+          "coinAmountHint": "De 1 a 999.999 monedas.",
+          "coinAmountError": "Ingresá un número entero de 1 a 999.999.",
+          "coinsUnavailable": "Los premios de monedas todavía no están habilitados. Quitá este premio o elegí una oferta."
         },
         "list": {
           "countOne": "1 cofre",

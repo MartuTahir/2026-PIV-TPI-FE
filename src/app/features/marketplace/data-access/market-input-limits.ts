@@ -43,6 +43,7 @@ export const MARKET_FIELD_LENGTH = {
   chestPrice: String(MAX_OFFER_COIN_PRICE).length,
   chestPurchaseLimit: String(MAX_CHEST_PURCHASE_LIMIT).length,
   chestWeight: String(MAX_CHEST_RARITY_WEIGHT).length,
+  chestCoinPrize: String(MAX_CHEST_COIN_PRIZE).length,
 } as const;
 
 /** Whether a multiplier stays under the cap with at most two decimals (float-safe). */

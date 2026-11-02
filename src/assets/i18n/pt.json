@@ -7795,7 +7795,13 @@
           "noPrizesError": "O baú precisa de pelo menos um prêmio.",
           "weightRangeError": "Digite um número de 0 a 1000.",
           "priceHint": "De 1 a 999.999 moedas.",
-          "limitMaxHint": "De 1 a 999."
+          "limitMaxHint": "De 1 a 999.",
+          "addCoinsPrize": "Adicionar prêmio de moedas",
+          "prizeColumn": "Prêmio",
+          "coinAmountLabel": "Quantidade de moedas",
+          "coinAmountHint": "De 1 a 999.999 moedas.",
+          "coinAmountError": "Digite um número inteiro de 1 a 999.999.",
+          "coinsUnavailable": "Os prêmios de moedas ainda não estão habilitados. Remova este prêmio ou escolha uma oferta."
         },
         "list": {
           "countOne": "1 baú",
