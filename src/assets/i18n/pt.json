@@ -33030,6 +33030,7 @@
         "onlyExceptions": "Somente exceções",
         "lockedTitle": "Esta conta não pode ser editada",
         "lockedDescription": "É a única conta superadministradora ativa da plataforma: se perdesse uma permissão, a plataforma ficaria sem superadministrador.",
+        "packsError": "Não conseguimos carregar os pacotes que podem ser adicionados. Os que a conta já tem continuam iguais. Tente de novo para adicionar um.",
         "removePack": "Remover pacote",
         "removePackAria": "Remover o pacote {{ name }}",
         "removePackTitle": "Remover o pacote {{ name }}?",
