@@ -180,6 +180,19 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
 
       expect(notice()?.textContent).toContain('lista de alumnos está incompleta');
     });
+
+    it('does not warn about an incomplete list while the other roster pages are still arriving', () => {
+      roster.value.set({
+        students: [],
+        complete: false,
+        pendingPages: 2,
+        failedPages: [],
+        expectedCount: 250,
+      });
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
   });
 
   it('does not read a throwing roster value after failure', () => {

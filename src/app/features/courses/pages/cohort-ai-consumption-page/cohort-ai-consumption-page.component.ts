@@ -100,10 +100,13 @@ export class CohortAiConsumptionPageComponent {
   /**
    * Whether the roster that names the students is missing (it failed) or partial (some pages did).
    * Either way names are absent below, so the page says so instead of listing nameless students.
+   * While pages are still arriving the roster is not complete yet, but nothing is missing: it only
+   * counts as partial once every page was tried.
    */
   readonly rosterProblem = computed<'failed' | 'incomplete' | null>(() => {
     if (this.roster.error()) return 'failed';
-    return this.roster.value()?.complete === false ? 'incomplete' : null;
+    const roster = this.roster.value();
+    return roster?.pendingPages === 0 && !roster.complete ? 'incomplete' : null;
   });
   readonly rosterNames = computed<Record<string, string>>(() =>
     Object.fromEntries(this.rosterStudents().map(student => [student.id, student.name])),
