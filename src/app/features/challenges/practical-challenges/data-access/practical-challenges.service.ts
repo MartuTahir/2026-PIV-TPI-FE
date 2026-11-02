@@ -12,6 +12,7 @@ import {
   PracticalChallengeDetail,
   SubmitResult,
   TutorMessageRequest,
+  TutorMaterialsResponse,
   TutorMessageResponse,
   TutorSessionResponse,
   WorkspaceFileDto,
@@ -111,6 +112,15 @@ export const engineEvaluationEndpoint = (): string =>
  */
 export const tutorMessagesEndpoint = (intentoId: string): string =>
   `${attemptEndpoint(intentoId)}/tutor/messages`;
+
+/**
+ * Builds the endpoint that lists the course material the student can choose
+ * for the tutor of an attempt.
+ * @param intentoId attempt identifier
+ * @returns the tutor materials endpoint
+ */
+export const tutorMaterialsEndpoint = (intentoId: string): string =>
+  `${attemptEndpoint(intentoId)}/tutor/materials`;
 
 /**
  * Builds the endpoint that retrieves or initializes the tutor session associated
@@ -346,15 +356,40 @@ export class PracticalChallengesService {
    * the selected attempt.
    * @param content normalized student question
    * @param currentCode serialized current workspace, when available
+   * @param documentIds material chosen by the student; omitted from the body when empty
    * @returns the tutor message accepted by the backend
    */
-  sendTutorMessage(content: string, currentCode?: string): Observable<TutorMessageResponse> {
+  sendTutorMessage(
+    content: string,
+    currentCode?: string,
+    documentIds?: readonly string[],
+  ): Observable<TutorMessageResponse> {
     const intentoId = this.attemptId();
     if (!intentoId) {
       return throwError(() => new Error('No attempt selected: call select() first'));
     }
-    const request: TutorMessageRequest = { content, currentCode };
+    const request: TutorMessageRequest = {
+      content,
+      currentCode,
+      ...(documentIds && documentIds.length > 0 ? { documentIds } : {}),
+    };
     return this.writeJson<TutorMessageResponse>(tutorMessagesEndpoint(intentoId), request);
+  }
+
+  /**
+   * Lists the course material the student can restrict the tutor to for the
+   * selected attempt (its unit and the previous ones).
+   * @returns the available material, possibly empty
+   */
+  getTutorMaterials(): Observable<TutorMaterialsResponse> {
+    const intentoId = this.attemptId();
+    if (!intentoId) {
+      return throwError(() => new Error('No attempt selected: call select() first'));
+    }
+    const path = tutorMaterialsEndpoint(intentoId);
+    return this.httpService
+      .get<TutorMaterialsResponse>(path, { context: skipErrorToast() })
+      .pipe(catchError(error => throwError(() => this.toWriteError(error, `GET ${path}`))));
   }
 
   /**
