@@ -222,6 +222,11 @@
         {{ notice.key | t: notice.params }}
       </generic-callout>
     }
+    @if (identityIncomplete()) {
+      <generic-callout class="identity-notice" tone="warning">
+        {{ 'ranking.page.identityIncomplete' | t }}
+      </generic-callout>
+    }
 
     @if (groupsMode()) {
       <app-ranking-groups
