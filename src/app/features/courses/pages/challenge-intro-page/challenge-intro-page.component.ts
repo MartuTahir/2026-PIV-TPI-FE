@@ -16,7 +16,7 @@ import {
   GenericSkeleton,
 } from '@2026-p4-fe/ui';
 
-import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PageComponent } from '../../../../core/layout/page/page.component';
@@ -29,6 +29,13 @@ import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-
 import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
 import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { LIVES_POLICIES, LivesPolicy } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import {
+  IntroFact,
+  IntroTranslate,
+  formatIntroDate,
+  introAttemptsValue,
+  introFacts,
+} from '../../data-access/challenge-intro-facts';
 import { ChallengeIntroService } from '../../data-access/challenge-intro.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
@@ -38,13 +45,6 @@ const RUNNING_STATUSES = new Set(['PROVISIONING', 'STARTED', 'SUBMITTED', 'EVALU
 
 /** Read error statuses that a retry cannot fix: the challenge is not there for this student. */
 const UNAVAILABLE_STATUSES = new Set([403, 404]);
-
-/** One fact of the rules card, already in words. */
-interface IntroFact {
-  key: string;
-  label: string;
-  value: string;
-}
 
 /**
  * Intermediate screen between the roadmap node and the attempt (row 83 of the pending tasks): the
@@ -202,54 +202,24 @@ export class ChallengeIntroPageComponent {
     return difficulty ? this.i18n.t('challengePreview.difficulty.' + difficulty) : '';
   });
 
+  /**
+   * A practical challenge opens the launch wizard, so its boxes are named to morph into it (see
+   * `view-transitions.css`). The theoretical one keeps the plain navigation.
+   */
+  readonly morphs = computed(() => this.data()?.type === 'PRACTICAL');
+
   /** The rules that decide how the attempt goes, only the ones the challenge defines. */
   readonly facts = computed<IntroFact[]>(() => {
     this.i18n.lang();
     const intro = this.data();
     if (!intro) return [];
-    const t = (key: string, params?: I18nParams): string =>
-      this.i18n.t('courses.challengeIntro.' + key, params);
-    const facts: IntroFact[] = [];
-    facts.push({
-      key: 'attempts',
-      label: t('facts.attempts'),
-      value: this.attemptsValue(intro.retries, t),
-    });
-    facts.push({
-      key: 'time',
-      label: t('facts.time'),
-      value:
-        intro.timeLimitMinutes === null
-          ? t('facts.noTimeLimit')
-          : t('facts.minutes', { minutes: intro.timeLimitMinutes }),
-    });
-    if (intro.approvalThreshold !== null) {
-      facts.push({
-        key: 'threshold',
-        label: t('facts.threshold'),
-        value: t(intro.thresholdInclusive ? 'facts.thresholdFrom' : 'facts.thresholdAbove', {
-          score: intro.approvalThreshold,
-        }),
-      });
-    }
-    if (intro.dueDate) {
-      facts.push({ key: 'due', label: t('facts.due'), value: this.formatDate(intro.dueDate) });
-    }
-    if (intro.xp !== null) {
-      facts.push({
-        key: 'xp',
-        label: t('facts.xp'),
-        value: t('facts.xpValue', { amount: intro.xp }),
-      });
-    }
-    if (intro.coins !== null) {
-      facts.push({
-        key: 'coins',
-        label: t('facts.coins'),
-        value: t('facts.coinsValue', { amount: intro.coins }),
-      });
-    }
-    return facts;
+    const t: IntroTranslate = (key, params) => this.i18n.t('courses.challengeIntro.' + key, params);
+    return introFacts(
+      intro,
+      t,
+      introAttemptsValue(intro.retries, this.historyReady() ? this.attemptsUsed() : null, t),
+      value => this.formatDate(value),
+    );
   });
 
   /** Opens (or resumes) the attempt with the same command the roadmap node used to send. */
@@ -298,32 +268,11 @@ export class ChallengeIntroPageComponent {
     if (asked) this.attempts.cancelEntry(asked);
   }
 
-  /**
-   * Attempts in words: unlimited, used of total once the history is read, or only the total while
-   * it is not, so the screen never claims «0 used» it does not know.
-   * @param retries attempts the challenge allows, or null when unlimited
-   * @param t translator of the introduction keys
-   * @returns the attempts fact value
-   */
-  private attemptsValue(
-    retries: number | null,
-    t: (key: string, params?: I18nParams) => string,
-  ): string {
-    if (retries === null) return t('facts.unlimited');
-    if (!this.historyReady()) return t('facts.attemptsTotal', { total: retries });
-    return t('facts.attemptsOf', { used: this.attemptsUsed(), total: retries });
-  }
-
   retry(): void {
     this.intro.reload();
   }
 
   private formatDate(value: string): string {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    }).format(date);
+    return formatIntroDate(value, this.i18n.locale());
   }
 }
