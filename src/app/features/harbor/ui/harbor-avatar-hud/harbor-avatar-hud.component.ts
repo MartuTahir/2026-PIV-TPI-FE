@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericButton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericTextarea } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import type { AvatarModularConfig } from '../../data-access/avatar-config';
@@ -155,6 +155,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
   standalone: true,
   imports: [
     GenericButton,
+    GenericTextarea,
     HudCategoryRailComponent,
     HudOptionCarouselComponent,
     HudTrayHeadComponent,
@@ -218,15 +219,15 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
                       {{ (dialogues()[idx] ?? '').length }}/200
                     </span>
                   </div>
-                  <textarea
+                  <generic-textarea
                     [id]="'prof-dialogue-' + idx"
                     class="hud-dialogue-input"
                     rows="2"
-                    maxlength="200"
+                    [maxLength]="200"
                     [placeholder]="'courses.harbor.hud.dialoguePlaceholder' | t"
                     [value]="dialogues()[idx] ?? ''"
-                    (input)="onDialogueChange(idx, $any($event.target).value)"
-                  ></textarea>
+                    (valueChange)="onDialogueChange(idx, $event)"
+                  />
                 </div>
               }
             </div>
