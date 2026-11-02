@@ -388,7 +388,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   readonly courseParameters = inject(CourseParametersStore);
   /** The pool is only read once an editor that offers challenges opens. */
   private readonly enablePoolOnEditor = effect(() => {
-    if (this.creationContext() || this.editingNode()) {
+    if (this.creationContext() || this.editingNode() || this.inspectedActivity()?.challengeId) {
       untracked(() => this.challengePoolStore.enable());
     }
   });
@@ -2573,6 +2573,30 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   /** The node of the node view; `null` shows the empty inspector. */
+  readonly inspectedActivity = computed(
+    () => this.activities().get(this.selectedId() ?? '') ?? null,
+  );
+  readonly inspectedOrder = computed(() => {
+    const node = this.inspectedActivity();
+    const owner = this.owner();
+    if (!node || !owner) return null;
+    const siblings = this.store.sectionById(owner.unitId)?.activities ?? [];
+    return sortOrderOf(
+      node,
+      siblings.findIndex(item => item.id === node.id),
+    );
+  });
+  readonly inspectedChallengeName = computed(() => {
+    const id = this.inspectedActivity()?.challengeId;
+    if (!id) return '';
+    const catalog = this.challengePoolStore.catalog();
+    return (
+      [...catalog.PRACTICAL.challenges, ...catalog.THEORETICAL.challenges].find(
+        item => item.challengeId === id,
+      )?.title ?? ''
+    );
+  });
+
   readonly owner = computed<EditorNode | null>(() => {
     const id = this.selectedId();
     return id ? (this.nodesById().get(id) ?? null) : null;

@@ -1,75 +1,5 @@
-/* No box of its own: the view is a direct child of the inspector column. */
 :host {
   display: contents;
-}
-
-/* No button grows to a second line: short labels, never wrapped. */
-:host generic-button,
-:host [genericButton] {
-  white-space: nowrap;
-}
-
-/* Shared: flex row, centred. */
-.unlock-state,
-.with-info,
-.requirements-head,
-.inspector-foot,
-.foot-status {
-  display: flex;
-  align-items: center;
-}
-
-/* Shared: grid with a small gap. */
-.requirements,
-.unit-rules {
-  display: grid;
-  gap: var(--space-1);
-}
-
-/* Shared: secondary micro text. */
-.hint,
-.section-label,
-.panel-meta,
-.row-optional,
-.requirement-note,
-.foot-status {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
-}
-
-/* Shared: one-line truncation. */
-.unlock-text,
-.requirement-name,
-.foot-status {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Shared: no margin. */
-.hint,
-.section-label,
-.panel-title,
-.panel-meta,
-.foot-status {
-  margin: 0;
-}
-
-.hint.is-error {
-  color: var(--tpi-danger);
-}
-
-.section-label {
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.panel-title {
-  font-size: var(--fs-ui);
-  font-weight: 700;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
 }
 
 .inspector {
@@ -79,210 +9,73 @@
   min-height: 0;
 }
 
-/* 1 · Header: name, meta, status line, connections toggle */
-.inspector-head {
-  display: grid;
-  gap: 2px;
-  padding: var(--space-3) var(--space-6) var(--space-1) var(--space-3);
-}
-
-.unlock-state {
-  gap: var(--space-1);
-  min-width: 0;
-  margin: var(--space-1) 0 0;
-  color: var(--tpi-success);
-  font-size: var(--fs-micro);
-  font-weight: 600;
-}
-
-.unlock-state.is-locked {
-  color: var(--accent-gold);
-}
-
-/* 2 · Tabs stay; the body scrolls */
-.inspector-tabs {
-  display: block;
-  padding-inline: var(--space-2);
-}
-
-.inspector-body {
-  flex: 1;
-  min-height: 0;
+.inspector-head,
+.inspector-body,
+footer {
   padding: var(--space-3);
-  overflow-y: auto;
 }
 
-.tab-body {
+.inspector-head,
+.inspector-body {
   display: grid;
-  align-content: start;
   gap: var(--space-3);
 }
 
-.with-info {
-  gap: var(--space-1);
+.inspector-body {
+  overflow-y: auto;
 }
 
-.info {
-  color: var(--tpi-text-secondary);
-}
-
-/* Label | control rows: one line each while the panel is wide enough. */
-.rows {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
-
-.row-label {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.row-optional {
-  font-weight: 400;
-}
-
-.row-control {
-  min-width: 0;
-}
-
-.requirements-head {
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.requirements-count {
-  margin-inline-start: var(--space-1);
-  color: var(--tpi-text-secondary);
-}
-
-.requirement-list {
-  display: grid;
+h3,
+h4,
+p,
+dl,
+ul {
   margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.requirement {
+h3 {
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+
+h4 {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+  text-transform: uppercase;
+}
+
+section {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
   gap: var(--space-2);
-  padding-inline-start: var(--space-2);
-  border-bottom: 1px solid color-mix(in srgb, var(--tpi-border) 50%, transparent);
 }
 
-.requirement:last-child {
-  border-bottom: 0;
-}
-
-.requirement-text {
-  display: grid;
-  min-width: 0;
-}
-
-.requirement-note {
-  font-weight: 400;
-}
-
-.requirement.is-invalid .requirement-note {
-  color: var(--tpi-danger);
-}
-
-.unit-rules {
-  justify-items: start;
-}
-
-/* Kit buttons are one fixed-height centred line: a row of two lines undoes that. */
-.requirement-open {
-  display: grid;
-  place-content: center stretch;
-  justify-items: start;
-  gap: 0;
-  height: auto;
-  min-height: 2.5rem;
-  padding-inline: 0;
-  text-align: start;
-  white-space: normal;
-}
-
-/* 3 · Fixed actions on one line */
-.inspector-foot {
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-top: 1px solid color-mix(in srgb, var(--tpi-border) 60%, transparent);
-  background: var(--tpi-surface);
-}
-
-.foot-status {
-  flex: 1;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.foot-status[data-tone='dirty'] {
-  color: var(--tpi-text);
-}
-
-.foot-status[data-tone='error'] {
-  color: var(--tpi-danger);
-}
-
-.foot-dot {
-  color: var(--accent-gold);
-}
-
-/* Programmatic focus target (panel heading) keeps a visible ring. */
-.panel-title:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* A narrow inspector: label | control rows stack. */
-@container inspector (width < 21rem) {
-  .rows {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-1);
-  }
-}
-
-/* Narrow screens: the inspector moves under the map and the page scrolls. */
-@media (width <= 48.75rem) {
-  .inspector-body {
-    overflow-y: visible;
-  }
-}
-
-.confirmation {
+.chips {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--space-1);
 }
 
-.order-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-1);
 }
 
-@media (width < 48rem) {
-  .inspector-foot {
-    flex-wrap: wrap;
-  }
+dt,
+footer {
+  color: var(--tpi-text-secondary);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+ul {
+  padding-inline-start: var(--space-4);
+}
+
+footer {
+  border-top: 1px solid var(--tpi-border);
+  font-size: var(--fs-micro);
 }

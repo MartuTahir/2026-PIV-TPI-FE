@@ -592,104 +592,29 @@
             <p class="hint">{{ 'graphEditor.inspector.editHint' | t }}</p>
           </div>
         } @else if (owner(); as current) {
-          <div class="section-actions">
-            @for (action of nodeMenus().get(current.id) ?? []; track action.id) {
-              <button
-                type="button"
-                genericButton
-                variant="secondary"
-                size="sm"
-                [disabled]="editingNodeSaving() || moveSectionBusy()"
-                (click)="nodeAction({ id: current.id, action: action.id })"
-              >
-                {{ action.label }}
-              </button>
-            }
-          </div>
-          <app-node-inspector
-            [name]="current.name"
-            [prerequisites]="inspectorPrerequisites()"
-            [dependents]="inspectorDependents()"
-            (removeConnectionLeaf)="removeSavedConnection($event)"
-            [typeLabel]="typeLabel(current)"
-            [unitName]="current.unitName"
-            [unlockState]="unlockState()"
-            [tabs]="tabs()"
-            [tab]="tab()"
-            [dataName]="dataName()"
-            [nameError]="nameError()"
-            [nameMax]="nameMax"
-            [dataMandatory]="dataMandatory()"
-            [mandatoryEditable]="mandatoryEditable()"
-            [dataSaving]="dataSaving()"
-            [dataError]="dataError()"
-            [canMoveUp]="canMoveSelectedUp()"
-            [canMoveDown]="canMoveSelectedDown()"
-            (moveUp)="moveSelectedActivity(-1)"
-            (moveDown)="moveSelectedActivity(1)"
-            (connectRequested)="connectSelectedActivity()"
-            [moveSectionOptions]="moveSectionOptions()"
-            [moveSectionValue]="moveSectionTarget()"
-            [moveSectionBusy]="moveSectionBusy()"
-            [moveSectionReason]="moveSectionReason()"
-            [moveSectionBlocked]="!!moveSectionPreflight()"
-            (moveSectionValueChange)="setMoveSection($event)"
-            (moveSectionRequested)="moveSelectedToSection()"
-            [unlockOptions]="unlockOptions()"
-            [unlockChoice]="unlockChoice()"
-            [group]="activeGroupView()"
-            [invalidCount]="invalidLeafIds().length"
-            [groupOptions]="groupOptions()"
-            [matchOptions]="matchOptions()"
-            [invalidXpGroup]="invalidXpGroup()"
-            [requirementRows]="requirementRows()"
-            [visibleRequirementRows]="visibleRequirementRows()"
-            [hiddenRequirementCount]="hiddenRequirementCount()"
-            [showAllRequirements]="showAllRequirements()"
-            [unitRulesLink]="unitRulesLink()"
-            [unitRulesQuery]="unitRulesQuery()"
-            [pickerOpen]="pickerOpen()"
-            [pickerQuery]="pickerQuery()"
-            [unitOptions]="unitOptions()"
-            [unitFilter]="unitFilter()"
-            [pickerResults]="pickerResults()"
-            [pickerTotal]="pickerTotal()"
-            [footerStatus]="footerStatus()"
-            [footerDirty]="footerDirty()"
-            [footerBusy]="footerBusy()"
-            [footerBlocked]="footerBlocked()"
-            [dirtyNames]="dirtyNames()"
-            (tabChange)="setTab($event)"
-            (dataNameChange)="dataName.set($event)"
-            (dataMandatoryChange)="dataMandatory.set($event)"
-            (unlockChoiceChange)="setUnlockChoice($event)"
-            (activeGroupChange)="setActiveGroupValue($event)"
-            (matchChange)="setMatch($event)"
-            (xpChange)="setXp($event.groupId, $event.text)"
-            (removeLeaf)="removeLeaf($event)"
-            (removeGroup)="removeGroup($event)"
-            (openGroup)="setActiveGroup($event)"
-            (showAllRequirementsChange)="showAllRequirements.set($event)"
-            (pickerOpenChange)="setPickerOpen($event)"
-            (pickerQueryChange)="pickerQuery.set($event)"
-            (unitFilterChange)="setUnitFilter($event)"
-            (addRequirement)="addRequirement($event)"
-            (createGroup)="createGroup()"
-            (pickerDone)="closePicker()"
-            (save)="saveCurrent()"
-            (discard)="discardCurrent()"
-          >
-            @if (ownerRelationRows().length > 0) {
-              <app-node-connections
-                [incoming]="incomingRows()"
-                [outgoing]="outgoingRows()"
-                [open]="connectionsOpen()"
-                [selectedKey]="selectedRelationKey()"
-                (openChange)="connectionsOpen.set($event)"
-                (openRelation)="selectRelation($event)"
-              />
-            }
-          </app-node-inspector>
+          @if (inspectedActivity(); as activity) {
+            <app-node-inspector
+              [name]="current.name"
+              [typeLabel]="typeLabel(current)"
+              [unitName]="current.unitName"
+              [activity]="activity"
+              [order]="inspectedOrder()"
+              [challengeName]="inspectedChallengeName()"
+              [prerequisites]="inspectorPrerequisites()"
+              [dependents]="inspectorDependents()"
+            >
+              @if (ownerRelationRows().length > 0) {
+                <app-node-connections
+                  [incoming]="incomingRows()"
+                  [outgoing]="outgoingRows()"
+                  [open]="connectionsOpen()"
+                  [selectedKey]="selectedRelationKey()"
+                  (openChange)="connectionsOpen.set($event)"
+                  (openRelation)="selectRelation($event)"
+                />
+              }
+            </app-node-inspector>
+          }
         } @else {
           <app-graph-overview-panel
             [kicker]="overviewKicker()"
