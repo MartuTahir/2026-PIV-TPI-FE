@@ -470,6 +470,39 @@ describe('ResultSummaryComponent', () => {
     expect(xp()).toBe('+0');
   });
 
+  it('starts the XP segment animation when the breakdown arrives after the result', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      fixture.componentRef.setInput('experienceBreakdown', null);
+      fixture.componentRef.setInput('textAnimationKey', 'late-breakdown');
+      fixture.componentRef.setInput('textAnimationActive', true);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(900);
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('experienceBreakdown', {
+        totalAwarded: 80,
+        rows: [{ rowId: 'criterion-tests', xpAwarded: 70 }],
+        modifiers: [{ type: 'DAILY_STREAK_BOOST', bonusXp: 10, streakLength: 5, boostPercent: 10 }],
+      });
+      fixture.componentRef.setInput('experience', 80);
+      fixture.detectChanges();
+
+      expect(host.querySelector('.xp-journey')?.classList.contains('is-counting')).toBe(true);
+      expect(component.displayedExperienceText()).toBe('0');
+      vi.advanceTimersByTime(600);
+      fixture.detectChanges();
+      expect(Number(component.displayedExperienceText())).toBeGreaterThan(0);
+      expect(Number(component.displayedExperienceText())).toBeLessThan(80);
+      vi.advanceTimersByTime(2000);
+      fixture.detectChanges();
+      expect(component.displayedExperienceText()).toBe('80');
+      expect(host.querySelector('.xp-journey')?.classList.contains('is-counting')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('draws one segment per evaluation as wide as its points, with the pass mark', () => {
     expect(component.segments().map(segment => segment.width)).toEqual([40, 51.5]);
     expect(host.querySelectorAll('.seg').length).toBe(2);

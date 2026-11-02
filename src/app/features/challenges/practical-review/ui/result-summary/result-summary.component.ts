@@ -146,6 +146,7 @@ export class ResultSummaryComponent {
     const active = this.textAnimationActive();
     const result = this.resultValue();
     const experience = this.experience();
+    const segments = this.compact() ? [] : this.experienceSegments();
     if (!active || !key) {
       this.animationEntryActive = false;
       this.animationPlayedThisEntry.set(false);
@@ -155,7 +156,15 @@ export class ResultSummaryComponent {
       this.stopTextAnimation();
       return;
     }
-    if (this.animationEntryActive && this.lastAnimationKey === key) return;
+    const experienceArrived = this.animationExperienceTarget === null && experience !== null;
+    const segmentsArrived = this.animationExperienceSegments.length === 0 && segments.length > 0;
+    if (
+      this.animationEntryActive &&
+      this.lastAnimationKey === key &&
+      !experienceArrived &&
+      !segmentsArrived
+    )
+      return;
     if (result === null && experience === null) return;
 
     this.stopTextAnimation();
@@ -170,7 +179,7 @@ export class ResultSummaryComponent {
     this.animatedResult.set(result === null || !this.compact() ? null : 0);
     this.animatedExperience.set(experience === null ? null : 0);
     this.animatedCoins.set(this.animationCoinsTarget === null ? null : 0);
-    this.animationExperienceSegments = this.compact() ? [] : this.experienceSegments();
+    this.animationExperienceSegments = segments;
     this.animationAdjustmentDelta = this.compact()
       ? 0
       : adjustmentModifiersOf(this.experienceBreakdown()?.modifiers ?? []).reduce(
