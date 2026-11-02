@@ -47,6 +47,16 @@ The coins arrive a few seconds after the order is `CONFIRMED`: Market asks Accou
 - The prizes step shows a "Monedas" card above the offer grid, behind the same flag, with the amount, its suggested rarity and "Agregar monedas". It is there even when the course has no offers.
 - The preview names the coins prize by its amount with the coin; it is removed like any other prize.
 
+## Student orders
+
+The drawn prize (`drawnPrize`) is only shown by the chest opening, from the order stream or `getOrder`, and it already uses the shared display. No other screen reads it: the movements history names a chest purchase by the Mercado order (`customName` is the chest name and, without an `itemType`, the sprite is the chest), which is right for the coins spent on the chest itself. `StudentOrdersService.history` has no page yet.
+
+## Accounting movement (`features/accounting`)
+
+- `CHEST_REWARD_CREDIT` is in `BackendCoinMovementType` and in `COIN_KIND_KEYS`, shown as "Premio de cofre" (`accounting.movements.kinds.coins.CHEST_REWARD_CREDIT`, es / en / pt). It is a positive coins movement, so the totals count it as gained.
+- The name is the provisional one of the Accounting issue: if Accounting confirms another, rename the type, the key and its three translations. Until then, or if it ships with another name, the list does not break: an unknown type is shown as "Otro movimiento de monedas" (`UNKNOWN_KIND_KEYS`).
+- It is not in `ORDER_KINDS`, so its detail does not read a Mercado order: whether its `sourceReferenceId` is the `order_ref` the order endpoint takes is not confirmed yet.
+
 ## Decisions (2026-11-01)
 
 1. A front flag, `chestCoinPrizesEnabled` in `environment*.ts` (off in production), gates the professor's coins option. It is turned on together with the backend flag.
@@ -55,13 +65,13 @@ The coins arrive a few seconds after the order is `CONFIRMED`: Market asks Accou
 
 ## Progress
 
-| Step                                                                                             | Status                                            |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| 1. Models: `coinAmount`, `rewardKind` on the drawn prize, `MAX_CHEST_COIN_PRIZE`, `isCoinsPrize` | Done                                              |
-| 2. Shared prize icon (`coin` from the UI kit) and label                                          | Done                                              |
-| 3. Classic form behind the flag                                                                  | Done                                              |
-| 4. Step editor                                                                                   | Done (the editor still cannot save, Taiga #14156) |
-| 5. Professor detail, warnings, cards and rows                                                    | Done (covered by step 2)                          |
-| 6. Student view and opening: credit notice and delayed balance reload                            | Done                                              |
-| 7. Student orders                                                                                | Pending                                           |
-| 8. Accounting movement label                                                                     | Waiting for Accounting's final movement name      |
+| Step                                                                                             | Status                                                                                      |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| 1. Models: `coinAmount`, `rewardKind` on the drawn prize, `MAX_CHEST_COIN_PRIZE`, `isCoinsPrize` | Done                                                                                        |
+| 2. Shared prize icon (`coin` from the UI kit) and label                                          | Done                                                                                        |
+| 3. Classic form behind the flag                                                                  | Done                                                                                        |
+| 4. Step editor                                                                                   | Done (the editor still cannot save, Taiga #14156)                                           |
+| 5. Professor detail, warnings, cards and rows                                                    | Done (covered by step 2)                                                                    |
+| 6. Student view and opening: credit notice and delayed balance reload                            | Done                                                                                        |
+| 7. Student orders                                                                                | Done (nothing to change: only the chest opening shows the drawn prize)                      |
+| 8. Accounting movement label                                                                     | Done with the provisional name `CHEST_REWARD_CREDIT`; rename if Accounting confirms another |
