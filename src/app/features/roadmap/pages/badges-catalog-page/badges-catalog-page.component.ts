@@ -1038,10 +1038,7 @@ export class BadgesCatalogPageComponent {
     message: string;
   } | null>(null);
 
-  /**
-   * The offer shows while the course has no badge of XP, level or streak: the platform no longer
-   * brings them, so a new course would otherwise start without any.
-   */
+  /** The offer is available while the course has no XP, level or streak badge. */
   protected readonly canSuggest = computed(
     () =>
       this.isTeacher() &&
@@ -1049,11 +1046,16 @@ export class BadgesCatalogPageComponent {
       this.catalog.hasValue() &&
       !this.loadError() &&
       !this.badges().some(
-        b =>
-          b.criterion === 'MIN_XP' ||
-          b.criterion === 'LEVEL_REACHED' ||
-          b.criterion === 'MAX_STREAK',
+        badge =>
+          badge.criterion === 'MIN_XP' ||
+          badge.criterion === 'LEVEL_REACHED' ||
+          badge.criterion === 'MAX_STREAK',
       ),
+  );
+
+  /** Raw input stays as text so an empty or fractional number can show a field error. */
+  protected readonly suggestedValues = signal<Readonly<Record<string, string>>>(
+    Object.fromEntries(SUGGESTED_BADGES.map(badge => [badge.key, String(badge.value)])),
   );
 
   /**
@@ -1063,19 +1065,64 @@ export class BadgesCatalogPageComponent {
   protected readonly suggestedItems = computed(() => {
     this.i18n.lang();
     const existing = this.badges();
-    return SUGGESTED_BADGES.map(s => {
-      const name = this.i18n.t(`badges.suggested.items.${s.key}`);
+    const values = this.suggestedValues();
+    const picked = this.suggestedPicked();
+    const prepared = SUGGESTED_BADGES.map(s => {
+      const defaultName = this.i18n.t(`badges.suggested.items.${s.key}`);
+      const rawValue = values[s.key] ?? String(s.value);
+      const parsed = this.toPositiveNumber(rawValue);
+      const value = parsed !== null && Number.isInteger(parsed) ? parsed : null;
+      const max =
+        s.criterion === 'MIN_XP'
+          ? XP_MAX
+          : s.criterion === 'MAX_STREAK'
+            ? STREAK_MAX
+            : (this.levelCount() ?? LEVELS_MAX);
+      const name =
+        s.criterion === 'MAX_STREAK' && value !== null
+          ? this.i18n.t('badges.suggested.streakName', { value })
+          : defaultName;
       return {
         key: s.key,
         name,
         icon: s.icon,
-        rule: this.i18n.t(`badges.rule.${s.criterion}`, { value: s.value, node: '' }),
+        criterion: s.criterion,
+        rawValue,
+        value,
+        max,
+        valueLabel: this.i18n.t(`badges.suggested.valueLabel.${s.criterion}`),
+        rule: this.i18n.t(`badges.rule.${s.criterion}`, { value: value ?? '…', node: '' }),
         exists: existing.some(
           b =>
-            b.name.toLowerCase() === name.toLowerCase() ||
+            b.name.toLowerCase() === defaultName.toLowerCase() ||
             (b.criterion === s.criterion && b.valueCriterion === s.value),
         ),
       };
+    });
+    return prepared.map(item => {
+      const repeated =
+        item.value !== null &&
+        (existing.some(
+          badge =>
+            badge.name.toLowerCase() === item.name.toLowerCase() ||
+            (badge.criterion === item.criterion && badge.valueCriterion === item.value),
+        ) ||
+          prepared.some(
+            other =>
+              other.key !== item.key &&
+              !other.exists &&
+              picked.has(other.key) &&
+              other.criterion === item.criterion &&
+              other.value === item.value,
+          ));
+      const error = item.exists
+        ? ''
+        : item.value === null || item.value > item.max
+          ? this.i18n.t('badges.suggested.valueInvalid', { max: item.max })
+          : repeated
+            ? this.i18n.t('badges.suggested.duplicateValue')
+            : '';
+      return { ...item, error };
     });
   });
 
@@ -1086,10 +1133,16 @@ export class BadgesCatalogPageComponent {
   protected readonly suggestedCount = computed(
     () => this.suggestedItems().filter(i => !i.exists && this.suggestedPicked().has(i.key)).length,
   );
+  protected readonly suggestedSelectionValid = computed(() =>
+    this.suggestedItems().every(item => !this.suggestedPicked().has(item.key) || !item.error),
+  );
 
   /** Opens the modal with every badge that can be created already picked. */
   protected openSuggested(): void {
     this.suggestedOutcome.set(null);
+    this.suggestedValues.set(
+      Object.fromEntries(SUGGESTED_BADGES.map(badge => [badge.key, String(badge.value)])),
+    );
     this.suggestedPicked.set(
       new Set(
         this.suggestedItems()
@@ -1115,6 +1168,11 @@ export class BadgesCatalogPageComponent {
     });
   }
 
+  protected setSuggestedValue(key: string, value: string): void {
+    if (this.suggestedRunning()) return;
+    this.suggestedValues.update(current => ({ ...current, [key]: value }));
+  }
+
   /** Ticks every badge that can be created, or none. */
   protected pickAllSuggested(all: boolean): void {
     this.suggestedPicked.set(
@@ -1135,13 +1193,9 @@ export class BadgesCatalogPageComponent {
    */
   protected createSuggested(): void {
     if (this.suggestedRunning()) return;
-    const free = new Set(
-      this.suggestedItems()
-        .filter(i => !i.exists)
-        .map(i => i.key),
-    );
-    const chosen = SUGGESTED_BADGES.filter(
-      s => free.has(s.key) && this.suggestedPicked().has(s.key),
+    if (!this.suggestedSelectionValid()) return;
+    const chosen = this.suggestedItems().filter(
+      item => !item.exists && this.suggestedPicked().has(item.key),
     );
     if (chosen.length === 0) return;
     this.suggestedRunning.set(true);
@@ -1149,14 +1203,14 @@ export class BadgesCatalogPageComponent {
     const cohortId = this.courseCohortId();
     from(chosen)
       .pipe(
-        concatMap(s =>
+        concatMap(item =>
           this.data
             .create(cohortId, {
-              name: this.i18n.t(`badges.suggested.items.${s.key}`),
-              icon: s.icon,
+              name: item.name,
+              icon: item.icon,
               type: 'CROSS_CUTTING',
-              criterion: s.criterion,
-              valueCriterion: s.value,
+              criterion: item.criterion,
+              valueCriterion: item.value!,
             })
             .pipe(
               map(() => 'created' as const),

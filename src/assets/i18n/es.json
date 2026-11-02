@@ -4050,9 +4050,17 @@
       "panelTitle": "Insignias sugeridas",
       "cardPick": "Elegir",
       "cardPicked": "Elegida",
-      "panelHelp": "Elegí cuáles querés crear en este curso. Después podés editarlas o quitarlas.",
+      "panelHelp": "Elegí cuáles crear y, si querés, cambiá sus valores. También podés editarlas o quitarlas después.",
       "selectAll": "Elegir todas",
       "selectNone": "Ninguna",
+      "valueLabel": {
+        "MIN_XP": "XP necesarios",
+        "LEVEL_REACHED": "Nivel requerido",
+        "MAX_STREAK": "Días de racha"
+      },
+      "valueInvalid": "Ingresá un número entero entre 1 y {{ max }}.",
+      "duplicateValue": "Ya hay otra insignia con este nombre o con el mismo criterio y valor.",
+      "streakName": "Constancia · {{ value }} días",
       "selected": "{{ count }} de {{ total }} elegidas",
       "createSelected": "Crear {{ count }} insignias",
       "exists": "Ya existe",

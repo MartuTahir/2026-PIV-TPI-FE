@@ -635,33 +635,47 @@
     </div>
     <div class="suggested-grid">
       @for (item of suggestedItems(); track item.key) {
-        <generic-type-card
-          class="suggested-card"
-          [title]="item.name"
-          [description]="item.rule"
-          [selected]="!item.exists && suggestedPicked().has(item.key)"
-          [disabled]="item.exists || suggestedRunning()"
-          [actionLabel]="
-            item.exists
-              ? ('badges.suggested.exists' | t)
-              : suggestedPicked().has(item.key)
-                ? ('badges.suggested.cardPicked' | t)
-                : ('badges.suggested.cardPick' | t)
-          "
-          (picked)="toggleSuggested(item.key, !suggestedPicked().has(item.key))"
-        >
-          <span icon>
-            @if (insigniaImage(item.icon); as imageUrl) {
-              <img class="catalog-insignia-option" [src]="imageUrl" alt="" />
-            } @else {
-              <app-pixel-icon
-                [grid]="genericIcon(item.icon).grid"
-                [colors]="genericIcon(item.icon).colors"
-                [size]="32"
-              />
-            }
-          </span>
-        </generic-type-card>
+        <div class="suggested-choice">
+          <generic-type-card
+            class="suggested-card"
+            [title]="item.name"
+            [description]="item.rule"
+            [selected]="!item.exists && suggestedPicked().has(item.key)"
+            [disabled]="item.exists || suggestedRunning()"
+            [actionLabel]="
+              item.exists
+                ? ('badges.suggested.exists' | t)
+                : suggestedPicked().has(item.key)
+                  ? ('badges.suggested.cardPicked' | t)
+                  : ('badges.suggested.cardPick' | t)
+            "
+            (picked)="toggleSuggested(item.key, !suggestedPicked().has(item.key))"
+          >
+            <span icon>
+              @if (insigniaImage(item.icon); as imageUrl) {
+                <img class="catalog-insignia-option" [src]="imageUrl" alt="" />
+              } @else {
+                <app-pixel-icon
+                  [grid]="genericIcon(item.icon).grid"
+                  [colors]="genericIcon(item.icon).colors"
+                  [size]="32"
+                />
+              }
+            </span>
+          </generic-type-card>
+          <generic-input
+            type="number"
+            [name]="'suggested-' + item.key"
+            [min]="1"
+            [max]="item.max"
+            [step]="1"
+            [label]="item.valueLabel"
+            [value]="item.rawValue"
+            [error]="suggestedPicked().has(item.key) ? item.error : ''"
+            [disabled]="item.exists || !suggestedPicked().has(item.key) || suggestedRunning()"
+            (valueChange)="setSuggestedValue(item.key, $event)"
+          />
+        </div>
       }
     </div>
     <generic-text class="suggested-count" role="status">
@@ -683,7 +697,7 @@
         variant="primary"
         size="md"
         type="button"
-        [disabled]="suggestedCount() === 0 || suggestedRunning()"
+        [disabled]="suggestedCount() === 0 || !suggestedSelectionValid() || suggestedRunning()"
         (click)="createSuggested()"
       >
         {{

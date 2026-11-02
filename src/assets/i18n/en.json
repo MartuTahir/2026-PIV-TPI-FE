@@ -4050,9 +4050,17 @@
       "panelTitle": "Suggested badges",
       "cardPick": "Pick",
       "cardPicked": "Picked",
-      "panelHelp": "Pick which ones to create in this course. You can edit or remove them later.",
+      "panelHelp": "Choose which badges to create and change their values if you want. You can edit or remove them later.",
       "selectAll": "Select all",
       "selectNone": "None",
+      "valueLabel": {
+        "MIN_XP": "XP required",
+        "LEVEL_REACHED": "Level required",
+        "MAX_STREAK": "Streak days"
+      },
+      "valueInvalid": "Enter a whole number between 1 and {{ max }}.",
+      "duplicateValue": "Another badge already has this name or the same criterion and value.",
+      "streakName": "Consistency · {{ value }} days",
       "selected": "{{ count }} of {{ total }} selected",
       "createSelected": "Create {{ count }} badges",
       "exists": "Already exists",

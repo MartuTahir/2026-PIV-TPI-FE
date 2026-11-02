@@ -64,12 +64,23 @@ interface BadgesCatalogInternals {
   detailOpen: WritableSignal<boolean>;
   closeSuggested: () => void;
   toggleSuggested: (key: string, checked: boolean) => void;
+  setSuggestedValue: (key: string, value: string) => void;
   pickAllSuggested: (all: boolean) => void;
   suggestedPanelOpen: Signal<boolean>;
   suggestedPicked: Signal<ReadonlySet<string>>;
   suggestedCount: Signal<number>;
   suggestedAvailable: Signal<number>;
-  suggestedItems: Signal<{ key: string; exists: boolean }[]>;
+  suggestedItems: Signal<
+    {
+      key: string;
+      exists: boolean;
+      name: string;
+      rule: string;
+      value: number | null;
+      error: string;
+    }[]
+  >;
+  suggestedSelectionValid: Signal<boolean>;
   suggestedOutcome: Signal<{ tone: string; message: string } | null>;
   valueHint: Signal<string>;
   nodeId: WritableSignal<string | null>;
@@ -1030,11 +1041,11 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.repeatedRule()?.badgeId).toBe('b-5');
     });
 
-    it('offers the suggested badges only to a teacher whose course has none of XP, level or streak', async () => {
+    it('offers suggested badges to a teacher with no XP, level or streak badge', async () => {
       expect((await open([NODE_BADGE])).canSuggest()).toBe(true);
     });
 
-    it('does not offer them once the course has an XP badge', async () => {
+    it('does not offer suggestions once the course has an XP badge', async () => {
       expect((await open([SAMPLE_BADGE])).canSuggest()).toBe(false);
     });
 
@@ -1172,7 +1183,70 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.suggestedAvailable()).toBe(7);
       const root = harness.routeNativeElement!;
       expect(root.querySelectorAll('generic-type-card')).toHaveLength(7);
+      expect(root.querySelectorAll('.suggested-choice generic-input')).toHaveLength(7);
       expect(root.querySelector('.suggested-count')?.textContent).toContain('7 de 7 elegidas');
+    });
+
+    it('creates edited XP and streak values while leaving other defaults in place', async () => {
+      const comp = await open([NODE_BADGE]);
+      comp.openSuggested();
+
+      comp.setSuggestedValue('xpBronze', '750');
+      comp.setSuggestedValue('streak30', '45');
+      expect(comp.suggestedSelectionValid()).toBe(true);
+      expect(comp.suggestedItems().find(item => item.key === 'xpBronze')?.rule).toContain('750 XP');
+      expect(comp.suggestedItems().find(item => item.key === 'streak30')?.name).toBe(
+        'Constancia · 45 días',
+      );
+      comp.createSuggested();
+
+      const calls = badgesDataMock.create.mock.calls as [
+        string,
+        { valueCriterion: number; name: string },
+      ][];
+      expect(calls.map(([, badge]) => badge.valueCriterion)).toEqual([
+        750, 1800, 4200, 2, 45, 60, 90,
+      ]);
+      expect(calls[4]?.[1].name).toBe('Constancia · 45 días');
+    });
+
+    it('does not create selected badges with invalid or repeated values', async () => {
+      const comp = await open([NODE_BADGE]);
+      comp.openSuggested();
+
+      comp.setSuggestedValue('xpBronze', '0');
+      expect(comp.suggestedSelectionValid()).toBe(false);
+      comp.createSuggested();
+      expect(badgesDataMock.create).not.toHaveBeenCalled();
+
+      comp.setSuggestedValue('xpBronze', '1000001');
+      expect(comp.suggestedSelectionValid()).toBe(false);
+      comp.createSuggested();
+      expect(badgesDataMock.create).not.toHaveBeenCalled();
+
+      comp.setSuggestedValue('xpBronze', '750');
+      comp.setSuggestedValue('xpSilver', '750');
+      expect(comp.suggestedSelectionValid()).toBe(false);
+      expect(comp.suggestedItems().find(item => item.key === 'xpSilver')?.error).toContain(
+        'mismo criterio',
+      );
+      comp.createSuggested();
+      expect(badgesDataMock.create).not.toHaveBeenCalled();
+
+      comp.toggleSuggested('xpSilver', false);
+      expect(comp.suggestedSelectionValid()).toBe(true);
+    });
+
+    it('rejects an edited threshold already used by another course badge', async () => {
+      const existing = { ...SAMPLE_BADGE, valueCriterion: 750 };
+      const comp = await open([existing]);
+      comp.openSuggested();
+
+      comp.setSuggestedValue('xpBronze', '750');
+
+      expect(comp.suggestedSelectionValid()).toBe(false);
+      comp.createSuggested();
+      expect(badgesDataMock.create).not.toHaveBeenCalled();
     });
 
     it('creates only the ones left ticked', async () => {
