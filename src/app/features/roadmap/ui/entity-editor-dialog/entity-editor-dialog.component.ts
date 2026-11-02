@@ -1513,7 +1513,8 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /**
    * Handles the drawer close button, backdrop, Escape and the regular cancel action. With changes
-   * not saved yet it asks before discarding them, as the HTML editor already did for its code.
+   * not saved yet it asks before discarding them, as the HTML editor already did for its code. The
+   * drawer hands it the close decision (`confirmClose`), so it is still open while this asks.
    */
   requestCancel(): void {
     if (this.htmlSaving() || this.saving()) return;

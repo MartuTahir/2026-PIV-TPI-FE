@@ -1,7 +1,10 @@
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { describe, expect, it, vi } from 'vitest';
+
+import { GenericDrawer } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -3413,6 +3416,52 @@ describe('EntityEditorDialogComponent — nothing typed is lost or saved twice (
     component.cancelled.subscribe(() => (count += 1));
     return () => count;
   }
+
+  /** The drawer itself, as X, Escape and the backdrop reach it (GenericDrawer.close()). */
+  function drawer(): GenericDrawer {
+    return fixture.debugElement.query(By.directive(GenericDrawer)).componentInstance as GenericDrawer;
+  }
+
+  it('keeps the drawer open while it asks, when the teacher closes it with changes', async () => {
+    await open();
+    const cancelled = cancelCount();
+    component.title.set('Lectura 1 revisada');
+
+    drawer().close();
+    fixture.detectChanges();
+
+    expect(drawer().open()).toBe(true);
+    expect(component.discardConfirmationOpen()).toBe(true);
+    expect(cancelled()).toBe(0);
+
+    component.keepEditingForm();
+    fixture.detectChanges();
+    expect(drawer().open()).toBe(true);
+    expect(component.title()).toBe('Lectura 1 revisada');
+  });
+
+  it('closes through the drawer at once when nothing changed', async () => {
+    await open();
+    const cancelled = cancelCount();
+
+    drawer().close();
+
+    expect(component.discardConfirmationOpen()).toBe(false);
+    expect(cancelled()).toBe(1);
+  });
+
+  it('ignores the drawer close while the host is saving', async () => {
+    await open();
+    const cancelled = cancelCount();
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+
+    drawer().close();
+    fixture.detectChanges();
+
+    expect(drawer().open()).toBe(true);
+    expect(cancelled()).toBe(0);
+  });
 
   it('closes at once when nothing was changed', async () => {
     await open();

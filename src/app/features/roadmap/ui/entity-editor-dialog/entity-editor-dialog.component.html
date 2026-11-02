@@ -4,7 +4,8 @@
     [open]="true"
     [size]="htmlEditorOpen() ? 'xl' : 'lg'"
     [ariaLabel]="heading() || ('entityEditor.defaultHeading' | t)"
-    (closed)="requestCancel()"
+    [confirmClose]="true"
+    (closeRequested)="requestCancel()"
   >
     <ng-container [ngTemplateOutlet]="editorBody" />
     <div footer><ng-container [ngTemplateOutlet]="editorFooter" /></div>
