@@ -21730,7 +21730,7 @@
       "luna": "Doutora Luna",
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
-      "archibaldo": "Hernán",
+      "archibaldo": "Archibaldo",
       "panda": "Mestre Panda"
     },
     "greeting": {
@@ -22835,7 +22835,6 @@
     "understood": "Entendido",
     "editInCourse": "↗ Editar os nós na disciplina",
     "tabNodes": "Grafo",
-    "tabGuide": "Personagem",
     "tabRoadmaps": "Mapas do curso",
     "otherRoadmap": {
       "title": "Você está editando um roteiro que não é o principal",
@@ -26326,44 +26325,6 @@
     }
   },
   "mentorEditor": {
-    "errorSession": "Não foi possível salvar o personagem-guia porque sua sessão expirou. Faça login de novo.",
-    "errorUnavailable": "Não foi possível salvar o personagem-guia porque o serviço não está disponível por enquanto. Espere alguns minutos e tente de novo.",
-    "errorValidation": "Não foi possível salvar o personagem-guia com esses dados. Revise o nome e as opções escolhidas.",
-    "errorLimited": "Não foi possível salvar o personagem-guia porque houve solicitações demais. Espere alguns minutos e tente de novo.",
-    "errorNetwork": "Não conseguimos nos comunicar com o serviço para salvar o personagem-guia. Verifique sua conexão e tente de novo.",
-    "title": "Personagem guia",
-    "intro": "É quem recebe seus alunos na Biblioteca de cada unidade. Escolha como se chama e como se vê.",
-    "name": "Nome",
-    "nameHint": "Até {{ max }} caracteres. Vazio: Hernán.",
-    "hairLabel": "Cabelo",
-    "hair": {
-      "short": "Curto",
-      "long": "Longo",
-      "bald": "Careca"
-    },
-    "hairColor": "Cor do cabelo",
-    "beard": "Com barba",
-    "beardColor": "Cor da barba",
-    "color": {
-      "white": "Branco",
-      "lightGrey": "Cinza claro",
-      "grey": "Cinza",
-      "darkGrey": "Cinza escuro",
-      "black": "Preto",
-      "brown": "Castanho",
-      "blond": "Loiro",
-      "red": "Ruivo"
-    },
-    "fixed": "A túnica e o livro são sempre os mesmos; em cada bioma ele leva também um acessório próprio (um mate, um sabre e um papagaio...).",
-    "save": "Salvar",
-    "saving": "Salvando…",
-    "restore": "Voltar ao {{ name }} original",
-    "saved": "Personagem guia salvo",
-    "errorSave": "Não foi possível salvar o personagem-guia. Revise os campos e tente de novo em alguns minutos.",
-    "loadErrorTitle": "Não conseguimos carregar o personagem-guia do curso",
-    "loadErrorBody": "Por enquanto você não pode ver nem alterar o nome e a aparência. Tente de novo antes de salvar as alterações, para não sobrescrever o que já está configurado.",
-    "retry": "Tentar novamente",
-    "errorForbidden": "Só o professor responsável pelo curso pode alterar o personagem-guia.",
     "previewAria": "Pré-visualização de {{ name }}",
     "rotateHint": "Arraste para girar o personagem. Você também pode usar as setas esquerda e direita.",
     "noPreview": "Seu navegador não pode exibir a visualização 3D."

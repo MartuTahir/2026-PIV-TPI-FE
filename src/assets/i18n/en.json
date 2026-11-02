@@ -21694,7 +21694,7 @@
       "luna": "Doctor Luna",
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
-      "archibaldo": "Hernán",
+      "archibaldo": "Archibaldo",
       "panda": "Master Panda"
     },
     "greeting": {
@@ -22788,7 +22788,6 @@
     "understood": "Got it",
     "editInCourse": "↗ Edit the nodes in the subject",
     "tabNodes": "Graph",
-    "tabGuide": "Character",
     "tabRoadmaps": "Course maps",
     "otherRoadmap": {
       "title": "You are editing a roadmap that is not the primary one",
@@ -26144,44 +26143,6 @@
     }
   },
   "mentorEditor": {
-    "errorSession": "We could not save the course guide because your session expired. Sign in again.",
-    "errorUnavailable": "We could not save the course guide because the service is currently unavailable. Wait a few minutes and try again.",
-    "errorValidation": "We could not save the course guide with these values. Check its name and the selected options.",
-    "errorLimited": "We could not save the course guide because too many requests were made. Wait a few minutes and try again.",
-    "errorNetwork": "We could not reach the service to save the course guide. Check your connection and try again.",
-    "title": "Guide character",
-    "intro": "Welcomes your students at the Library of every unit. Choose its name and its look.",
-    "name": "Name",
-    "nameHint": "Up to {{ max }} characters. Empty: Hernán.",
-    "hairLabel": "Hair",
-    "hair": {
-      "short": "Short",
-      "long": "Long",
-      "bald": "Bald"
-    },
-    "hairColor": "Hair color",
-    "beard": "Beard",
-    "beardColor": "Beard color",
-    "color": {
-      "white": "White",
-      "lightGrey": "Light grey",
-      "grey": "Grey",
-      "darkGrey": "Dark grey",
-      "black": "Black",
-      "brown": "Brown",
-      "blond": "Blond",
-      "red": "Red"
-    },
-    "fixed": "The robe and the book never change; each biome also adds its own accessory (a mate, a cutlass and a parrot...).",
-    "save": "Save",
-    "saving": "Saving…",
-    "restore": "Back to the original {{ name }}",
-    "saved": "Guide character saved",
-    "errorSave": "We could not save the guide character. Check the fields and try again in a few minutes.",
-    "loadErrorTitle": "We could not load the course guide character",
-    "loadErrorBody": "You cannot see or change its name and look for now. Retry before saving changes, so you do not overwrite what is already set.",
-    "retry": "Retry",
-    "errorForbidden": "Only the professor in charge of the course can change the guide character.",
     "previewAria": "Preview of {{ name }}",
     "rotateHint": "Drag to rotate the character. You can also use the left and right arrow keys.",
     "noPreview": "Your browser cannot show the 3D preview."

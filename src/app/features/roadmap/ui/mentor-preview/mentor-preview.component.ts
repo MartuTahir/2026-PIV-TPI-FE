@@ -14,7 +14,7 @@ import * as THREE from 'three';
 
 import { TPipe } from '../../../../core/i18n';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
-import { mentorAvatarConfig, type MentorLook } from '../../domain/npc/mentor-look';
+import { mentorAvatarConfig } from '../../domain/npc/mentor-look';
 import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { AvatarAnimationsService } from '../../../harbor/data-access/avatar-animations.service';
 import type { AvatarBuild } from '../../engine/avatar-modular.service';
@@ -124,9 +124,9 @@ function aimBone(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vect
 }
 
 /**
- * 3D preview of the course's guide (T-69.2): the same modular avatar the world builds, in the
- * mage's robe, turning slowly (still when the user prefers reduced motion). Rebuilt on every look
- * change. Without WebGL it shows a short note instead. Only presentation.
+ * 3D preview of an avatar: the guide (Archibaldo, the mage the world builds) or the appearance it
+ * is given, turning slowly (still when the user prefers reduced motion). Without WebGL it shows a
+ * short note instead. Only presentation.
  */
 @Component({
   selector: 'app-mentor-preview',
@@ -161,8 +161,6 @@ function aimBone(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vect
   styleUrl: './mentor-preview.component.css',
 })
 export class MentorPreviewComponent {
-  /** Look to show. */
-  readonly look = input.required<MentorLook>();
   /** Name of the guide, for the screen reader description. */
   readonly name = input.required<string>();
   /** Renders without the scene background so the guide stands on the page. */
@@ -206,9 +204,8 @@ export class MentorPreviewComponent {
   constructor() {
     afterNextRender(() => this.start());
     effect(() => {
-      const look = this.look();
       this.avatarConfig();
-      if (this.renderer) void this.show(look);
+      if (this.renderer) void this.show();
     });
     inject(DestroyRef).onDestroy(() => this.stop());
   }
@@ -274,7 +271,7 @@ export class MentorPreviewComponent {
     const sun = new THREE.DirectionalLight(0xffffff, 2);
     sun.position.set(-2, 4, 3);
     this.scene.add(sun);
-    void this.show(this.look());
+    void this.show();
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const loop = (): void => {
       if (this.destroyed || !this.renderer) return;
@@ -299,8 +296,8 @@ export class MentorPreviewComponent {
     loop();
   }
 
-  /** Builds the guide with the look and frames it; a slower build never replaces a newer one. */
-  private async show(look: MentorLook): Promise<void> {
+  /** Builds the guide (or the given appearance) and frames it; a slower build never replaces a newer one. */
+  private async show(): Promise<void> {
     const ticket = ++this.build;
     let group: THREE.Group;
     let built: Awaited<ReturnType<AvatarModularService['buildAvatar']>>;
@@ -308,7 +305,7 @@ export class MentorPreviewComponent {
       const companion = this.companion();
       const config =
         this.avatarConfig() ??
-        (companion ? { ...mentorAvatarConfig(look), pet: companion } : mentorAvatarConfig(look));
+        (companion ? { ...mentorAvatarConfig(), pet: companion } : mentorAvatarConfig());
       built = await this.avatars.buildAvatar(config);
       group = built.group;
     } catch {

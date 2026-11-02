@@ -5,12 +5,11 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { AvatarAnimationsService } from '../../../harbor/data-access/avatar-animations.service';
 import { sanitizeModularConfig } from '../../../harbor/data-access/avatar-config';
-import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import * as THREE from 'three';
 
 import { findBone, MentorPreviewComponent, relaxedArmDirection } from './mentor-preview.component';
 
-describe('MentorPreviewComponent (T-69.2)', () => {
+describe('MentorPreviewComponent', () => {
   it('lets the player rotate the preview with keyboard and pointer drag', () => {
     TestBed.configureTestingModule({
       providers: [
@@ -19,7 +18,6 @@ describe('MentorPreviewComponent (T-69.2)', () => {
       ],
     });
     const fixture = TestBed.createComponent(MentorPreviewComponent);
-    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
     fixture.componentRef.setInput('name', 'Ana');
     fixture.componentRef.setInput('avatarConfig', sanitizeModularConfig(null));
     fixture.detectChanges();
@@ -75,14 +73,13 @@ describe('MentorPreviewComponent (T-69.2)', () => {
       ],
     });
     const fixture = TestBed.createComponent(MentorPreviewComponent);
-    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
     fixture.componentRef.setInput('name', 'Ana');
     fixture.componentRef.setInput('avatarConfig', sanitizeModularConfig(null));
     await (
       fixture.componentInstance as unknown as {
-        show(look: typeof DEFAULT_MENTOR_LOOK): Promise<void>;
+        show(): Promise<void>;
       }
-    ).show(DEFAULT_MENTOR_LOOK);
+    ).show();
     expect(body.position.x).toBeCloseTo(0.25);
     expect(tick).toHaveBeenCalledWith(0, 0);
     const camera = (fixture.componentInstance as unknown as { camera: THREE.PerspectiveCamera })
@@ -99,7 +96,6 @@ describe('MentorPreviewComponent (T-69.2)', () => {
       ],
     });
     const fixture = TestBed.createComponent(MentorPreviewComponent);
-    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
     fixture.componentRef.setInput('name', 'Marta');
     fixture.detectChanges();
     await fixture.whenStable();
@@ -122,7 +118,6 @@ describe('MentorPreviewComponent (T-69.2)', () => {
       ],
     });
     const fixture = TestBed.createComponent(MentorPreviewComponent);
-    fixture.componentRef.setInput('look', DEFAULT_MENTOR_LOOK);
     fixture.componentRef.setInput('name', 'Hernán');
     fixture.detectChanges();
     const box = (): Element | null =>
