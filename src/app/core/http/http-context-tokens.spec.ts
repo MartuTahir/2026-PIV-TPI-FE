@@ -1,7 +1,7 @@
 import { HttpContext } from '@angular/common/http';
 import { describe, expect, it } from 'vitest';
 
-import { SKIP_ERROR_TOAST, skipErrorToast } from './http-context-tokens';
+import { SKIP_ERROR_TOAST, skipErrorToast, withSkipErrorToast } from './http-context-tokens';
 
 describe('http-context-tokens', () => {
   it('marks SKIP_ERROR_TOAST as true by default in skipErrorToast', () => {
@@ -20,5 +20,27 @@ describe('http-context-tokens', () => {
     const result = skipErrorToast(existing);
     expect(result).toBe(existing);
     expect(result.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  describe('withSkipErrorToast', () => {
+    it('turns a URL into a request that skips the toast', () => {
+      const request = withSkipErrorToast('/api/things');
+
+      expect(request.url).toBe('/api/things');
+      expect(request.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('keeps the request and its own context, and adds the skip', () => {
+      const own = new HttpContext();
+      const request = withSkipErrorToast({ url: '/api/things', params: { page: 2 }, context: own });
+
+      expect(request.params).toEqual({ page: 2 });
+      expect(request.context).toBe(own);
+      expect(own.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
+    it('leaves no request as no request', () => {
+      expect(withSkipErrorToast(undefined)).toBeUndefined();
+    });
   });
 });
