@@ -533,7 +533,7 @@ function parseAmount(raw: string): number | undefined {
 
       <!-- Action buttons -->
       <div class="actions">
-        <generic-button variant="quiet" [disabled]="submitting()" (click)="cancelled.emit()">
+        <generic-button variant="ghost" [disabled]="submitting()" (click)="cancelled.emit()">
           {{ 'marketplace.goals.manage.form.cancel' | t }}
         </generic-button>
 

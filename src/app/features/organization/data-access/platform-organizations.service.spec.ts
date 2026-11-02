@@ -2,10 +2,12 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { API } from '../../../core/config/api.config';
 import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { LOGO_MAX_BYTES, LogoTooLargeError } from './organization-logo.models';
 import { PlatformOrganizationsService } from './platform-organizations.service';
 
 describe('PlatformOrganizationsService', () => {
@@ -173,7 +175,6 @@ describe('PlatformOrganizationsService', () => {
     service
       .updateBranding('org-1', {
         displayName: 'Ingeniería',
-        logoUrl: 'https://cdn.example.com/logo.png',
         primaryColor: null,
       })
       .subscribe();
@@ -183,9 +184,90 @@ describe('PlatformOrganizationsService', () => {
     expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({
       display_name: 'Ingeniería',
-      logo_url: 'https://cdn.example.com/logo.png',
       primary_color: null,
     });
     request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('asks for a presigned logo upload with the file type and size', () => {
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+    let key = '';
+    service.requestLogoUpload(file).subscribe(r => (key = r.key));
+
+    const request = http.expectOne(API.platformOrganizationLogoUploadUrl);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ content_type: 'image/png', size: 1 });
+    request.flush({
+      url: 'https://storage/put',
+      key: 'logos/k',
+      expires_at: '2026-10-01T00:00:00Z',
+    });
+    expect(key).toBe('logos/k');
+  });
+
+  it('confirms the uploaded logo key and emits the updated organization', () => {
+    let logoUrl: string | null | undefined;
+    service.confirmLogo('org-1', 'logos/k').subscribe(o => (logoUrl = o.logoUrl));
+
+    const request = http.expectOne(API.platformOrganizationLogo('org-1'));
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ key: 'logos/k' });
+    request.flush({ id: 'org-1', logo_url: '/api/users/public/organizations/eng/logo/2' });
+    expect(logoUrl).toBe('/api/users/public/organizations/eng/logo/2');
+  });
+
+  it('deletes the logo', () => {
+    service.deleteLogo('org-1').subscribe();
+
+    const request = http.expectOne(API.platformOrganizationLogo('org-1'));
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('uploads a logo: presign, PUT bytes, confirm', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', fetchMock);
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+    let logoUrl: string | null | undefined;
+    service.uploadLogo('org-1', file).subscribe(o => (logoUrl = o.logoUrl));
+
+    // The file is shrunk first (async), so the presign request goes out a tick later.
+    (await vi.waitFor(() => http.expectOne(API.platformOrganizationLogoUploadUrl))).flush({
+      url: 'https://storage/put',
+      key: 'logos/k',
+      expires_at: 'x',
+    });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    http.expectOne(API.platformOrganizationLogo('org-1')).flush({ logo_url: '/logo/1' });
+
+    expect(fetchMock.mock.calls[0][0]).toBe('https://storage/put');
+    expect(logoUrl).toBe('/logo/1');
+    vi.unstubAllGlobals();
+  });
+
+  it('uploads a logo for a new organization and returns only the key', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200 }));
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+    let key = '';
+    service.uploadLogoFile(file).subscribe(k => (key = k));
+
+    // The file is shrunk first (async), so the presign request goes out a tick later.
+    (await vi.waitFor(() => http.expectOne(API.platformOrganizationLogoUploadUrl))).flush({
+      url: 'https://storage/put',
+      key: 'logos/k',
+      expires_at: 'x',
+    });
+    await vi.waitFor(() => expect(key).toBe('logos/k'));
+    vi.unstubAllGlobals();
+  });
+
+  it('rejects a logo that is still over 2 MiB after shrinking, before asking for a presigned url', async () => {
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+    Object.defineProperty(file, 'size', { value: LOGO_MAX_BYTES + 1 });
+    let error: unknown;
+    service.uploadLogoFile(file).subscribe({ error: (e: unknown) => (error = e) });
+
+    await vi.waitFor(() => expect(error).toBeInstanceOf(LogoTooLargeError));
+    http.expectNone(API.platformOrganizationLogoUploadUrl);
   });
 });
