@@ -363,6 +363,17 @@ export class LearningMapCanvasComponent {
     moved: boolean;
     delta: RegionOffset;
     elements: HTMLElement[];
+    ports: Map<number, SVGGElement>;
+    pending: Map<
+      string,
+      {
+        path: SVGPathElement;
+        source: Point;
+        target: Point;
+        moveSource: boolean;
+        moveTarget: boolean;
+      }
+    >;
     edges: Map<
       string,
       {
@@ -779,6 +790,8 @@ export class LearningMapCanvasComponent {
       moved: false,
       delta: { x: 0, y: 0 },
       elements: [],
+      ports: new Map(),
+      pending: new Map(),
       edges: new Map(),
     };
   }
@@ -801,6 +814,36 @@ export class LearningMapCanvasComponent {
     drag.elements = [...root.querySelectorAll<HTMLElement>('[data-region-id]')].filter(element =>
       belongs(element.dataset['regionId'] ?? ''),
     );
+    const portOwners = [
+      ...[...regions.keys()].map(id => belongs(id)),
+      ...[...this.portNodes().keys()].map(id => belongs(this.unitOfNode().get(id) ?? '')),
+    ];
+    for (const element of root.querySelectorAll<SVGGElement>('[data-port-index]')) {
+      const index = Number(element.getAttribute('data-port-index'));
+      if (portOwners[index]) drag.ports.set(index, element);
+    }
+    const pendingElements = new Map(
+      [...root.querySelectorAll<SVGPathElement>('[data-pending-key]')].map(element => [
+        element.getAttribute('data-pending-key'),
+        element,
+      ]),
+    );
+    for (const link of this.pendingLinks()) {
+      const key = `${link.from}->${link.to}`;
+      const path = pendingElements.get(key);
+      const source = this.layout().nodes.get(link.from);
+      const target = this.layout().nodes.get(link.to);
+      const moveSource = belongs(this.unitOfNode().get(link.from) ?? '');
+      const moveTarget = belongs(this.unitOfNode().get(link.to) ?? '');
+      if (!path || !source || !target || (!moveSource && !moveTarget)) continue;
+      drag.pending.set(key, {
+        path,
+        source: { x: source.x + source.width, y: source.y + source.height / 2 },
+        target: { x: target.x - ARROW_GAP, y: target.y + target.height / 2 },
+        moveSource,
+        moveTarget,
+      });
+    }
     const groups = new Map(
       [...root.querySelectorAll<SVGGElement>('[data-edge-group]')].map(element => [
         element.getAttribute('data-edge-group'),
@@ -851,14 +894,24 @@ export class LearningMapCanvasComponent {
   private paintRegionPreview(drag: NonNullable<typeof this.regionMove>): void {
     const { x, y } = drag.delta;
     for (const element of drag.elements) element.style.transform = `translate(${x}px, ${y}px)`;
-    for (const edge of drag.edges.values()) {
+    for (const port of drag.ports.values()) port.setAttribute('transform', `translate(${x} ${y})`);
+    const paint = (edge: {
+      source: Point;
+      target: Point;
+      moveSource: boolean;
+      moveTarget: boolean;
+    }): string => {
       const sx = edge.source.x + (edge.moveSource ? x : 0);
       const sy = edge.source.y + (edge.moveSource ? y : 0);
       const tx = edge.target.x + (edge.moveTarget ? x : 0);
       const ty = edge.target.y + (edge.moveTarget ? y : 0);
-      const d = `M ${sx} ${sy} C ${(sx + tx) / 2} ${sy}, ${(sx + tx) / 2} ${ty}, ${tx} ${ty}`;
+      return `M ${sx} ${sy} C ${(sx + tx) / 2} ${sy}, ${(sx + tx) / 2} ${ty}, ${tx} ${ty}`;
+    };
+    for (const edge of drag.edges.values()) {
+      const d = paint(edge);
       for (const path of edge.paths) path.setAttribute('d', d);
     }
+    for (const item of drag.pending.values()) item.path.setAttribute('d', paint(item));
   }
 
   private clearRegionPreview(
@@ -868,6 +921,13 @@ export class LearningMapCanvasComponent {
     for (const element of drag.elements) {
       element.style.transform = '';
       element.style.willChange = '';
+    }
+    for (const port of drag.ports.values()) port.removeAttribute('transform');
+    const pending = restorePaths
+      ? new Map(this.pendingPaths().map(item => [item.key, item.d]))
+      : null;
+    for (const [key, item] of drag.pending) {
+      if (pending?.has(key)) item.path.setAttribute('d', pending.get(key)!);
     }
     const drawn = restorePaths
       ? new Map(this.drawn().map(item => [item.relation.key, item.route.d]))
@@ -934,6 +994,14 @@ export class LearningMapCanvasComponent {
   protected finishRegionMove(event: PointerEvent): void {
     if (this.regionMove?.pointer !== event.pointerId) return;
     event.stopPropagation();
+    if (event.type === 'pointercancel') {
+      if (this.regionFrame !== null) cancelAnimationFrame(this.regionFrame);
+      this.regionFrame = null;
+      this.pendingRegionMove = null;
+      this.clearRegionPreview(this.regionMove, true);
+      this.regionMove = null;
+      return;
+    }
     this.commitRegionMove();
   }
 
