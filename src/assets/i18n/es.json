@@ -13509,6 +13509,7 @@
         "globalNote": "Configuración global. Cada curso puede usar sus propias claves desde su configuración.",
         "add": "Agregar proveedor",
         "insideService": "dentro de llm-service",
+        "notConfigured": "sin configurar",
         "noun": "proveedores",
         "loadError": "No se pudieron cargar los proveedores",
         "protocolsLoadFailedTitle": "No se pudieron cargar los proveedores disponibles",
@@ -13537,7 +13538,7 @@
           "anthropic": "Modelos Claude. URL fija: api.anthropic.com",
           "gemini": "Google AI Studio. URL fija: generativelanguage.googleapis.com",
           "onnx-local": "Corre dentro de llm-service, sin clave. Viene instalado.",
-          "onnx-toxicity": "Clasificador de toxicidad propio, en Azure. Para la moderación del chat."
+          "onnx-toxicity": "Clasificador de toxicidad propio, corre fuera de llm-service. Para la moderación del chat."
         },
         "presets": {
           "groq": "Inferencia rápida. Compatible con OpenAI.",

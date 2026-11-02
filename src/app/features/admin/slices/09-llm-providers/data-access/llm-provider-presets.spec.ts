@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { displayUrl, hostOf, parentDomainOf } from './llm-provider-presets';
+import { displayUrl, hostOf, platformHostOf } from './llm-provider-presets';
 
 describe('llm-provider-presets', () => {
   describe('hostOf', () => {
@@ -21,26 +21,34 @@ describe('llm-provider-presets', () => {
     });
   });
 
-  describe('parentDomainOf', () => {
+  describe('platformHostOf', () => {
     it.each([
       [
         'https://tpi-llm-toxicity.orangepebble-8aa71ef1.chilecentral.azurecontainerapps.io',
         'azurecontainerapps.io',
       ],
-      ['https://svc.example.com:8443/v1', 'example.com'],
-      ['http://localhost:11434', 'localhost'],
-    ])('keepsTheLastTwoLabelsOf_%s', (url, domain) => {
-      expect(parentDomainOf(url)).toBe(domain);
+      ['https://svc.env.chilecentral.azurecontainerapps.io:8443/v1', 'azurecontainerapps.io'],
+      ['https://svc.env.chilecentral.azurecontainerapps.io.', 'azurecontainerapps.io'],
+      ['https://user:pw@svc.env.chilecentral.azurecontainerapps.io', 'azurecontainerapps.io'],
+      ['https://SVC.Env.ChileCentral.AzureContainerApps.io', 'azurecontainerapps.io'],
+    ])('namesOnlyTheHostingPlatformOf_%s', (url, domain) => {
+      expect(platformHostOf(url)).toBe(domain);
     });
-  });
 
-  describe('parentDomainOf with an IP address', () => {
     it.each([
+      ['https://toxicity.utn.edu.ar', 'toxicity.utn.edu.ar'],
+      ['https://svc.example.co.uk/v1', 'svc.example.co.uk'],
+      ['https://svc.example.com.', 'svc.example.com.'],
+      ['https://svc.example.com:8443/v1', 'svc.example.com:8443'],
+      ['https://user:pw@svc.example.com', 'svc.example.com'],
+      ['https://notazurecontainerapps.io', 'notazurecontainerapps.io'],
+      ['http://localhost:11434', 'localhost:11434'],
       ['https://10.0.0.5', '10.0.0.5'],
-      ['https://10.0.0.5:8443/v1', '10.0.0.5'],
-      ['https://[::1]:8443', '[::1]'],
-    ])('keepsTheWholeAddressOf_%s', (url, address) => {
-      expect(parentDomainOf(url)).toBe(address);
+      ['https://10.0.0.5:8443/v1', '10.0.0.5:8443'],
+      ['https://[::1]', '[::1]'],
+      ['https://[::1]:8443', '[::1]:8443'],
+    ])('keepsTheWholeHostOfAnyOtherUrl_%s', (url, host) => {
+      expect(platformHostOf(url)).toBe(host);
     });
   });
 

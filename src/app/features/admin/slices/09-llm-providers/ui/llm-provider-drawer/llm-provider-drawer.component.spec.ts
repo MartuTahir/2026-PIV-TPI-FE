@@ -99,12 +99,18 @@ describe('LlmProviderDrawerComponent', () => {
     expect(drawer.fieldPlaceholder(key)).toBe('');
   });
 
-  it('theToxicityServiceUrlExampleHasNoV1Path_andItsProtocolHasADescription', () => {
+  it('theUrlExampleComesFromTheProtocolHint_onceAndNotAsTheHint_andTheProtocolHasADescription', () => {
     const toxicity = {
       key: 'onnx-toxicity',
       displayName: 'Toxicidad ONNX (moderación)',
       credentialFields: [
-        { key: 'baseUrl', label: 'URL base', secret: false, required: true, hint: null },
+        {
+          key: 'baseUrl',
+          label: 'URL base',
+          secret: false,
+          required: true,
+          hint: 'https://<servicio>.azurecontainerapps.io',
+        },
         { key: 'apiKey', label: 'API key', secret: true, required: true, hint: null },
       ],
     };
@@ -114,7 +120,8 @@ describe('LlmProviderDrawerComponent', () => {
 
     const [url, key] = drawer.configFields().concat(drawer.secretFields());
 
-    expect(drawer.fieldPlaceholder(url)).toBe('https://….azurecontainerapps.io');
+    expect(drawer.fieldPlaceholder(url)).toBe('https://<servicio>.azurecontainerapps.io');
+    expect(drawer.fieldHint(url)).toBe('Tiene que ser HTTPS.');
     expect(drawer.fieldPlaceholder(key)).toBe('');
     expect(drawer.describe('onnx-toxicity')).toContain('toxicidad');
   });

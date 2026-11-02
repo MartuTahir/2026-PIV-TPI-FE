@@ -38,7 +38,6 @@ import {
   FIXED_DESTINATIONS,
   OPENAI_COMPATIBLE,
   OPENAI_COMPATIBLE_PRESETS,
-  TOXICITY_PROTOCOL,
 } from '../../data-access/llm-provider-presets';
 import { ProviderTestState } from '../llm-provider-card/llm-provider-card.component';
 
@@ -338,15 +337,15 @@ export class LlmProviderDrawerComponent {
 
   /**
    * @param field a protocol field; only the base URL has an example
-   * @returns the example; the toxicity service takes the bare host, with no `/v1` path
+   * @returns the example the protocol sends as the field hint (the toxicity service sends a bare
+   *   host), else the generic `https://…/v1`; {@link fieldHint} shows its own text, so the example
+   *   is not repeated
    */
   fieldPlaceholder(field: CredentialField): string {
     if (field.key !== 'baseUrl') {
       return '';
     }
-    return this.protocol()?.key === TOXICITY_PROTOCOL
-      ? 'https://….azurecontainerapps.io'
-      : 'https://…/v1';
+    return field.hint?.trim().length ? field.hint : 'https://…/v1';
   }
 
   /** "Probar conexión" in step 2. */
