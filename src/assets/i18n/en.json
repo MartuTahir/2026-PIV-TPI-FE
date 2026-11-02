@@ -8324,6 +8324,7 @@
       "invitedTo": "Invited you to {{ group }}",
       "wantsToWrite": "Wants to send you a message",
       "someone": "Someone",
+      "loadFailed": "We could not read your requests, so the list may be incomplete.",
       "acceptInvitationFrom": "Accept the invitation from {{ name }}",
       "declineInvitationFrom": "Decline the invitation from {{ name }}",
       "acceptRequestFrom": "Accept the request from {{ name }}",

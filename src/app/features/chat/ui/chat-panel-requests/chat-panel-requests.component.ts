@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output } f
 import {
   GenericAvatar,
   GenericButton,
+  GenericCallout,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
@@ -22,7 +23,15 @@ import {
 @Component({
   selector: 'app-chat-panel-requests',
   standalone: true,
-  imports: [GenericAvatar, GenericButton, GenericEmptyState, GenericIcon, GenericIconButton, TPipe],
+  imports: [
+    GenericAvatar,
+    GenericButton,
+    GenericCallout,
+    GenericEmptyState,
+    GenericIcon,
+    GenericIconButton,
+    TPipe,
+  ],
   template: `
     <div class="requests">
       <div class="requests-folders" role="group" [attr.aria-label]="'chat.requests.folders' | t">
@@ -56,13 +65,24 @@ import {
         <span class="requests-heading-new">{{ 'chat.requests.new' | t: { count: count() } }}</span>
       </div>
 
+      @if (failed()) {
+        <generic-callout class="requests-failed" tone="danger" density="compact">
+          <p>{{ 'chat.requests.loadFailed' | t }}</p>
+          <generic-button action variant="ghost" size="sm" type="button" (click)="retry.emit()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+
       @if (count() === 0) {
-        <generic-empty-state
-          [title]="'chat.requests.empty.title' | t"
-          [description]="
-            (folder() === 'SPAM' ? 'chat.requests.empty.spam' : 'chat.requests.empty.inbox') | t
-          "
-        />
+        @if (!failed()) {
+          <generic-empty-state
+            [title]="'chat.requests.empty.title' | t"
+            [description]="
+              (folder() === 'SPAM' ? 'chat.requests.empty.spam' : 'chat.requests.empty.inbox') | t
+            "
+          />
+        }
       } @else {
         <ul class="requests-list" role="list">
           @if (folder() === 'INBOX') {
@@ -337,8 +357,12 @@ export class ChatPanelRequestsComponent {
   readonly spamCount = input(0);
   /** Ids of the requests and invitations whose answer is in flight; their buttons wait. */
   readonly pendingIds = input<ReadonlySet<string>>(new Set());
+  /** A read of requests or invitations failed: an empty list may not mean there are none. */
+  readonly failed = input(false);
 
   readonly folderChange = output<MessageRequestFolder>();
+  /** Asks to read the requests and the invitations again. */
+  readonly retry = output<void>();
   readonly acceptRequest = output<MessageRequest>();
   readonly declineRequest = output<MessageRequest>();
   readonly acceptInvitation = output<GroupInvitation>();
