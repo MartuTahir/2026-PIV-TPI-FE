@@ -2,10 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
-  viewChild,
+  signal,
+  untracked,
 } from '@angular/core';
 
 import {
@@ -194,12 +197,10 @@ export class MyAiCreditsPageComponent {
       !this.history.page.error() &&
       (this.filtered() || this.historyDays().length <= RECENT_DAYS),
   );
-  private readonly fromControl = viewChild<GenericInput, ElementRef<HTMLElement>>('fromControl', {
-    read: ElementRef,
-  });
-  private readonly toControl = viewChild<GenericInput, ElementRef<HTMLElement>>('toControl', {
-    read: ElementRef,
-  });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  /** Movements on display when "Ver más" was asked for; the first one after them gets the focus. */
+  private readonly shownBeforeMore = signal<number | null>(null);
 
   constructor() {
     refreshCourseCreditsAutomatically(() => {
@@ -212,23 +213,56 @@ export class MyAiCreditsPageComponent {
         cohortId ? { cohortId, view: 'MOVEMENTS', ...this.context.range() } : undefined,
       );
     });
+    effect(() => {
+      const before = this.shownBeforeMore();
+      const items = this.history.items();
+      if (before === null || items.length === before) return;
+      untracked(() => {
+        this.shownBeforeMore.set(null);
+        // Fewer movements means a new course or range started again: nothing to follow.
+        if (items.length > before) this.focusAfterMore(items[before].id);
+      });
+    });
   }
 
-  /** Applies the typed range, or points at the field to fix, as the professor screen does. */
-  applyRange(): void {
-    if (!this.context.applyRange())
-      (this.context.from() ? this.toControl() : this.fromControl())?.nativeElement
-        .querySelector('input')
-        ?.focus();
+  /** Asks for the next page, remembering where it starts so the focus can follow. */
+  loadMore(): void {
+    this.shownBeforeMore.set(this.history.items().length);
+    this.history.loadMore();
+  }
+
+  /**
+   * Keyboard and screen reader users land on the first movement "Ver más" brought, instead of the
+   * top of the page when the button goes away with the last page. A movement of a day the recent
+   * view leaves out cannot take it: then the button keeps it, or the list title once it is gone.
+   */
+  private focusAfterMore(id: string): void {
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        const target =
+          [...host.querySelectorAll<HTMLElement>('[data-movement]')].find(
+            row => row.dataset['movement'] === id,
+          ) ??
+          host.querySelector<HTMLElement>('[data-load-more] button') ??
+          host.querySelector<HTMLElement>('#my-credits-history');
+        target?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   /**
    * Takes one day of the range. The range applies once both days are there, or clears once both
    * are empty; half a range waits without an error, so typing the first day is not a mistake.
+   *
+   * Focus never moves here, unlike the professor's explicit "Apply": the range applies as the
+   * student types, and each digit of a year already makes a date ("0002-10-25"). Moving focus to
+   * the field to fix would send the next digits elsewhere, so a year could not be typed.
    */
   setRangeDay(field: 'from' | 'to', value: string): void {
     (field === 'from' ? this.context.from : this.context.to).set(value);
-    if (!this.context.from() === !this.context.to()) this.applyRange();
+    if (!this.context.from() === !this.context.to()) this.context.applyRange();
     else this.context.rangeError.set(false);
   }
 

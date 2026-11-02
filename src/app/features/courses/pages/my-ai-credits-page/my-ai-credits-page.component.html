@@ -50,7 +50,7 @@
     <!-- Same ledger as the coin movements of Accounting, so both histories read alike. -->
     <section class="ledger" aria-labelledby="my-credits-history">
       <header class="head">
-        <h2 id="my-credits-history" class="title">
+        <h2 id="my-credits-history" class="title" tabindex="-1">
           <generic-icon name="star" [size]="18" />
           {{ 'myAiCredits.history.title' | t }}
         </h2>
@@ -69,7 +69,6 @@
           >
             <generic-input
               filters
-              #fromControl
               type="date"
               [label]="'aiCredits.period.from' | t"
               [value]="context.from()"
@@ -78,7 +77,6 @@
             />
             <generic-input
               filters
-              #toControl
               type="date"
               [label]="'aiCredits.period.to' | t"
               [value]="context.to()"
@@ -144,7 +142,8 @@
             </div>
             <ul class="list">
               @for (item of day.items; track item.id) {
-                <li class="row">
+                <!-- Focusable only by code: the first row "Ver más" brings receives the focus. -->
+                <li class="row" tabindex="-1" [attr.data-movement]="item.id">
                   <span class="ico" aria-hidden="true">
                     <generic-icon [name]="kindIcon(item.kind, item.direction)" [size]="20" />
                   </span>
@@ -186,8 +185,9 @@
               <generic-button
                 variant="secondary"
                 size="sm"
+                data-load-more
                 [disabled]="history.page.isLoading()"
-                (click)="history.loadMore()"
+                (click)="loadMore()"
               >
                 {{
                   (history.page.isLoading() ? 'aiCredits.loading' : 'aiCredits.history.more') | t

@@ -452,6 +452,29 @@ describe('MyAiCreditsPageComponent', () => {
     expect(http.match(req => req.url === HISTORY_URL)).toHaveLength(0);
   });
 
+  it('keeps the focus where the student types, even while the year is half typed', async () => {
+    await load(summary(), historyPage(onDays('2026-10-26')));
+    const page = fixture.componentInstance;
+    const [from] = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+        'input[type="date"]',
+      ),
+    ];
+    page.setRangeDay('to', '2026-11-01');
+    from.focus();
+    // The first digit of a year already makes a date: the range is wrong for now, but the next
+    // digits must still reach the same field.
+    page.setRangeDay('from', '0002-10-25');
+    tick();
+    expect(page.context.rangeError()).toBe(true);
+    expect(document.activeElement).toBe(from);
+    page.setRangeDay('from', '2026-10-25');
+    tick();
+    expect(page.context.rangeError()).toBe(false);
+    expect(document.activeElement).toBe(from);
+    http.expectOne(req => req.url === HISTORY_URL && req.params.get('from') === '2026-10-25');
+  });
+
   it('loads the next page with its cursor and keeps what was already shown', async () => {
     await load(
       summary(),
@@ -470,6 +493,10 @@ describe('MyAiCreditsPageComponent', () => {
     expect(text()).toContain('Recarga');
     expect(text()).toContain('Uso de asistencia');
     expect(text()).not.toContain('Ver más');
+    // The button is gone with the last page: the focus lands on the first movement it brought,
+    // not on the top of the page.
+    await fixture.whenStable();
+    expect((document.activeElement as HTMLElement | null)?.dataset['movement']).toBe('b');
   });
 
   it('tells a failed history apart from the balance, which stays on screen', async () => {

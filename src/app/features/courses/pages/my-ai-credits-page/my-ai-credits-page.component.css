@@ -122,6 +122,13 @@
   border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 55%, transparent);
 }
 
+/* The first movement "Ver más" brings takes the focus by code; keyboard users must see it. */
+.row:focus-visible,
+.title:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: -2px;
+}
+
 .row:last-child {
   border-bottom: 0;
 }
