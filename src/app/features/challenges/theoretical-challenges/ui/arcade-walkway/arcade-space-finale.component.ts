@@ -13,12 +13,18 @@ import {
 
 import { ArcadeActorComponent } from './arcade-actor.component';
 import {
+  ASTRONAUT_BODY_HEIGHT,
+  ROCKET_BODY_HEIGHT,
+  SPACE_PIXEL_ART,
+  SpacePixelSprite,
+  spaceSpriteStyle,
+} from './space-rocket-sprites';
+import {
   SPACE_ROCKET_ART,
   SPACE_ROCKET_DURATION_MS,
   SPACE_ROCKET_SOURCES,
   rocketAnimationFrame,
   rocketEase,
-  rocketFrameAt,
   rocketGeometry,
   rocketPose,
   rocketTrail,
@@ -74,20 +80,31 @@ export class ArcadeSpaceFinaleComponent {
   readonly vehicleTransform = computed(
     () => `translate3d(${this.pose().x}px, ${-this.pose().y}px, 0) rotate(${this.pose().angle}deg)`,
   );
-  readonly rocketSource = computed(() => `${this.art}/${rocketFrameAt(this.elapsed())}`);
+  readonly rocketSource = `${SPACE_PIXEL_ART}/rocket-closed.png`;
+  readonly rocketOpenSource = `${SPACE_PIXEL_ART}/rocket-open.png`;
+  readonly rocketStyle = computed(() =>
+    spaceSpriteStyle('rocket-closed', ROCKET_BODY_HEIGHT, this.scale(), this.geometry().baseY),
+  );
+  readonly hatchOpen = computed(
+    () => rocketEase(this.elapsed(), 350, 530) * (1 - rocketEase(this.elapsed(), 1660, 1820)),
+  );
+  readonly frontStyle = computed(() => {
+    const style = spaceSpriteStyle('rocket-closed', ROCKET_BODY_HEIGHT, this.scale());
+    return { ...style, left: `${this.geometry().baseX + parseFloat(style['left'])}px` };
+  });
   readonly boarding = computed(() => rocketEase(this.elapsed(), 1350, 1660));
   readonly petVisible = computed(() => this.elapsed() < 1660);
   readonly astronautVisible = computed(() => this.elapsed() < 1300);
-  readonly astronautSource = computed(() => {
+  private readonly astronautPose = computed<SpacePixelSprite>(() => {
     const time = this.elapsed();
-    const path =
-      time < 350
-        ? 'astronaut/astronaut_idle_01.png'
-        : time < 1050
-          ? rocketAnimationFrame('astronaut_walk', time - 350)
-          : rocketAnimationFrame('astronaut_board', time - 1050);
-    return `${this.art}/${path}`;
+    if (time < 350 || time >= 1050) return 'astronaut-idle';
+    const step = Math.floor((time - 350) / 110) % 4;
+    return step === 0 ? 'astronaut-walk' : step === 2 ? 'astronaut-walk-alt' : 'astronaut-idle';
   });
+  readonly astronautSource = computed(() => `${SPACE_PIXEL_ART}/${this.astronautPose()}.png`);
+  readonly astronautStyle = computed(() =>
+    spaceSpriteStyle(this.astronautPose(), ASTRONAUT_BODY_HEIGHT, this.scale()),
+  );
   readonly astronautTransform = computed(() => {
     const g = this.geometry();
     const time = this.elapsed();
@@ -95,7 +112,7 @@ export class ArcadeSpaceFinaleComponent {
     const enter = rocketEase(time, 1050, 1300);
     const x = g.baseX - 128 * g.scale + 96 * g.scale * walk + 32 * g.scale * enter;
     const y = 51 * g.scale * enter + Math.sin(enter * Math.PI) * 10 * g.scale;
-    return `translate3d(${x}px, ${-y}px, 0)`;
+    return `translate3d(${x}px, ${-y}px, 0) scale(${1 - enter * 0.25})`;
   });
   readonly astronautOpacity = computed(() => 1 - rocketEase(this.elapsed(), 1230, 1300));
   readonly petX = computed(

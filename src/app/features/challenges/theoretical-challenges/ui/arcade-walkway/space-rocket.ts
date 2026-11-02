@@ -1,8 +1,15 @@
 import manifest from '../../../../../../assets/theoretical-challenges/arcade/space/rocket-finale/manifest.json';
 
+import { ROCKET_BODY_HEIGHT, SPACE_PIXEL_SOURCES } from './space-rocket-sprites';
+
 export const SPACE_ROCKET_ART = 'assets/theoretical-challenges/arcade/space/rocket-finale';
 export const SPACE_ROCKET_DURATION_MS = 5070;
-export const SPACE_ROCKET_SOURCES = manifest.files.map(file => `${SPACE_ROCKET_ART}/${file.path}`);
+export const SPACE_ROCKET_SOURCES = [
+  ...manifest.files
+    .filter(file => file.path.startsWith('fx/'))
+    .map(file => `${SPACE_ROCKET_ART}/${file.path}`),
+  ...SPACE_PIXEL_SOURCES,
+];
 export interface RocketGeometry {
   scale: number;
   baseX: number;
@@ -31,11 +38,16 @@ export const rocketGeometry = (
   anchorScreenX: number,
   petSize: number,
 ): RocketGeometry => {
-  const scale = Math.min(0.7, Math.max(0.5, height / 1000));
-  const baseX = -petSize / 2 - 80 * scale;
+  // Opaque artwork is normalized to a 97-unit astronaut and a 288-unit rocket.
+  // Size the crew against the real pet, then reserve headroom for the launch trajectory.
+  const desiredScale = petSize / 108;
+  const availableScale = (height * (1 - floor / 100) - 32) / (ROCKET_BODY_HEIGHT + 24);
+  // Keep the approved silhouettes, with more breathing room around the parked crew.
+  const scale = Math.max(0.25, Math.min(desiredScale, availableScale) * 0.75);
+  const baseX = -petSize / 2 - 112 * scale;
   const baseY =
     (manifest.rocket_world_pivot_px[1] - manifest.rocket_flight_rotation_center_px[1]) * scale;
-  const room = Math.max(0, height * (1 - floor / 100) - 254 * scale - 32);
+  const room = Math.max(0, height * (1 - floor / 100) - ROCKET_BODY_HEIGHT * scale - 32);
   const fit = Math.min(1, room / (270 * scale));
   const rise = 140 * scale * fit;
   const radius = 130 * scale * fit;
@@ -78,7 +90,7 @@ export const rocketPose = (time: number, g: RocketGeometry): RocketPose => {
 
 export const rocketNozzle = (pose: RocketPose, scale: number): { x: number; y: number } => {
   const theta = (pose.angle * Math.PI) / 180;
-  return { x: pose.x - 110 * scale * Math.sin(theta), y: pose.y - 110 * scale * Math.cos(theta) };
+  return { x: pose.x - 94 * scale * Math.sin(theta), y: pose.y - 94 * scale * Math.cos(theta) };
 };
 
 export const rocketAnimationFrame = (

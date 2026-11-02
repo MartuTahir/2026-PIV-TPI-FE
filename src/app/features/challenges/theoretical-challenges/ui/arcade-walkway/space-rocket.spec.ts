@@ -9,6 +9,19 @@ import {
 
 describe('Space rocket finale geometry', () => {
   const geometry = rocketGeometry(1280, 720, 17.5, 1040, 216);
+  it('balances the crew against the pet without letting the rocket dominate the scene', () => {
+    for (const height of [288, 360, 720]) {
+      const petSize = height * 0.3;
+      const g = rocketGeometry(1280, height, 17.5, 1040, petSize);
+      const astronautHeight = 97 * g.scale;
+      const rocketHeight = 288 * g.scale;
+      expect(astronautHeight).toBeGreaterThanOrEqual(petSize * 0.5);
+      expect(astronautHeight).toBeLessThanOrEqual(petSize * 0.7);
+      expect(rocketHeight).toBeLessThanOrEqual(height * 0.56);
+      expect(rocketHeight).toBeGreaterThanOrEqual(astronautHeight * 2.9);
+    }
+  });
+
   it('keeps the rocket on the existing floor and uses a fixed pivot through liftoff', () => {
     const idle = rocketPose(0, geometry);
     const start = rocketPose(2620, geometry);
@@ -55,13 +68,11 @@ describe('Space rocket finale geometry', () => {
     expect(rocketFrameAt(2000)).toBe('rocket/rocket_armed.png');
     expect(rocketFrameAt(2620)).toBe('rocket/rocket_flight.png');
   });
-  it('uses a consistent relative scale and fits the arc in different scene heights', () => {
+  it('fits the enlarged rocket and its arc in different scene heights', () => {
     for (const height of [288, 360, 720]) {
       const g = rocketGeometry(960, height, 17.5, 720, height * 0.3);
-      expect(g.scale).toBeGreaterThanOrEqual(0.5);
-      expect(g.scale).toBeLessThanOrEqual(0.7);
       const at = rocketPose(4150, g);
-      expect(height * 0.825 - at.y - 128 * g.scale).toBeGreaterThanOrEqual(31.9);
+      expect(height * 0.825 - at.y - 162 * g.scale).toBeGreaterThanOrEqual(31.9);
     }
   });
 });

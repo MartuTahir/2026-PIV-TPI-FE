@@ -1,10 +1,13 @@
+@if (space()) {
+  <app-arcade-space-frame />
+}
 @if (meadow()) {
   <app-arcade-meadow-frame />
 }
 @if (pirate()) {
   <app-arcade-pirate-frame />
 }
-<h3 id="finish-sign-title" class="finish-title">
+<h3 id="finish-sign-title" class="finish-title" [class.empty-submission]="emptySubmission()">
   {{
     (emptySubmission()
       ? 'arcadeWalkway.finishEmptyTitle'

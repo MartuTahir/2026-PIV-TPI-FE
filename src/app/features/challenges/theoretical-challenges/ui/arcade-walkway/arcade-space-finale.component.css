@@ -33,6 +33,7 @@ img {
 }
 
 .astronaut {
+  transform-origin: 50% 85%;
   z-index: 30;
 }
 
@@ -45,7 +46,7 @@ img {
 
 .door-front {
   z-index: 35;
-  clip-path: inset(42% 24% 8% 24%);
+  clip-path: inset(77% 0 0);
 }
 
 .smoke {
@@ -54,4 +55,10 @@ img {
 
 .trail {
   z-index: 22;
+}
+
+/* Only the hatch insert is drawn, so the closed silhouette never changes at the door. */
+.rocket-open {
+  z-index: 3;
+  clip-path: inset(55% 36% 22%);
 }

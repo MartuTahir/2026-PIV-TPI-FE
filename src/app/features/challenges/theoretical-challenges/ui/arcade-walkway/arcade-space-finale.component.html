@@ -36,22 +36,20 @@
         [style.top.px]="102 * scale()"
       />
     }
+    <img class="rocket" [src]="rocketSource" alt="" [style]="rocketStyle()" />
     <img
-      class="rocket"
-      [src]="rocketSource()"
+      class="rocket-open"
+      [src]="rocketOpenSource"
       alt=""
-      [style.width.px]="256 * scale()"
-      [style.left.px]="-128 * scale()"
-      [style.bottom.px]="-160 * scale()"
+      [style]="rocketStyle()"
+      [style.opacity]="hatchOpen()"
     />
   </div>
   <img
     class="astronaut"
     [src]="astronautSource()"
     alt=""
-    [style.width.px]="128 * scale()"
-    [style.left.px]="-64 * scale()"
-    [style.bottom.px]="-14 * scale()"
+    [style]="astronautStyle()"
     [style.transform]="astronautTransform()"
     [style.opacity]="astronautOpacity()"
     [style.visibility]="astronautVisible() ? null : 'hidden'"
@@ -70,14 +68,7 @@
       [style.opacity]="petOpacity()"
     ></div>
     @if (elapsed() >= 1050 && elapsed() < 1660) {
-      <img
-        class="door-front"
-        [src]="art + '/rocket/door_front_overlay.png'"
-        alt=""
-        [style.width.px]="256 * scale()"
-        [style.left.px]="geometry().baseX - 128 * scale()"
-        [style.bottom.px]="-34 * scale()"
-      />
+      <img class="door-front" [src]="rocketSource" alt="" [style]="frontStyle()" />
     }
   }
 }

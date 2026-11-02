@@ -23,6 +23,7 @@ describe('Space rocket delivery integration', () => {
     fixture.componentRef.setInput('questions', [
       { itemVersionId: 1, statement: 'Test', type: 'TRUE_FALSE', points: 1, payload: {} },
     ]);
+    fixture.componentRef.setInput('answers', { 1: { value: true } });
     fixture.componentRef.setInput('world', 'SPACE');
     fixture.componentRef.setInput('pet', { kind: 'DRONE' });
     fixture.detectChanges();
@@ -51,11 +52,39 @@ describe('Space rocket delivery integration', () => {
     );
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('.world > img.finale')).toBeNull();
-    expect(finale().preloadSources).toHaveLength(35);
+    expect(finale().preloadSources).toContain(
+      'assets/theoretical-challenges/arcade/space/rocket-finale/pixel-v2/rocket-closed.png',
+    );
+    expect(finale().preloadSources.some(path => path.endsWith('/astronaut-walk-alt.png'))).toBe(
+      true,
+    );
     expect(finale().preloadSources.every(path => !path.includes('previews'))).toBe(true);
     expect(finale().geometry().baseX).toBeLessThan(0);
     expect(finale().petX()).toBe(finale().petOffset());
   });
+  it('uses the approved pixel sprites and retains rocket alignment while the hatch opens', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const rocket = root.querySelector<HTMLImageElement>('.rocket')!;
+    expect(rocket.src).toContain('pixel-v2/rocket-closed.png');
+    expect(root.querySelector<HTMLImageElement>('.astronaut')?.src).toContain(
+      'pixel-v2/astronaut-idle.png',
+    );
+    const placement = [rocket.style.left, rocket.style.bottom, rocket.style.width];
+    deliver();
+    finale().elapsed.set(600);
+    fixture.detectChanges();
+    expect([rocket.style.left, rocket.style.bottom, rocket.style.width]).toEqual(placement);
+    expect(root.querySelector<HTMLImageElement>('.rocket-open')?.src).toContain(
+      'pixel-v2/rocket-open.png',
+    );
+    expect(root.querySelector<HTMLImageElement>('.astronaut')?.src).toContain(
+      'pixel-v2/astronaut-walk',
+    );
+    finale().elapsed.set(1900);
+    fixture.detectChanges();
+    expect(root.querySelector<HTMLElement>('.rocket-open')?.style.opacity).toBe('0');
+  });
+
   it('starts only after delivery succeeds and submits once', () => {
     const exit = vi.fn();
     walkway.exit.subscribe(exit);

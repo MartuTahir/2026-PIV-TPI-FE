@@ -12,6 +12,7 @@ import {
   onGround,
   peakLevelBetween,
   stepPlayer,
+  stepAutopilot,
 } from './walkway-terrain';
 
 describe('walkway terrain', () => {
@@ -38,6 +39,38 @@ describe('walkway terrain', () => {
     mode: 'walk',
     ladder: null,
   });
+
+  for (const [from, to] of [
+    [1650, 1050],
+    [1050, 1150],
+    [1650, 50],
+    [50, 1650],
+  ]) {
+    it(`reaches ${to} from ${from} across repeated steps without revisiting ladders`, () => {
+      const route = buildTerrain({
+        ...fiveQuestions,
+        questions: Array.from({ length: 16 }, (_, index) => ({
+          npcX: 50 + index * 100,
+          lastX: 60 + index * 100,
+        })),
+        doorX: 1700,
+        ladderInset: 20,
+      });
+      let state = walker(from, levelAt(route, from));
+      const climbed: number[] = [];
+      for (let frame = 0; frame < 2000; frame++) {
+        const next = stepAutopilot(route, state, to, 8, 0.016);
+        expect(next).not.toBeNull();
+        if (next === null) break;
+        if (next.mode === 'climb' && state.mode !== 'climb') climbed.push(next.ladder!);
+        state = next;
+        if (state.mode === 'walk' && Math.abs(state.x - to) < 0.5) break;
+      }
+      expect(state.x).toBeCloseTo(to, 1);
+      expect(state.level).toBe(levelAt(route, to));
+      expect(new Set(climbed).size).toBe(climbed.length);
+    });
+  }
 
   it('builds a flat walkway without steps when the pattern is empty', () => {
     const flat = buildTerrain({ ...fiveQuestions, pattern: [] });

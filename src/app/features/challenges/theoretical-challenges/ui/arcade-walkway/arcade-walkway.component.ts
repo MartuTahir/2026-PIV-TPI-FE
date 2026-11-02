@@ -98,10 +98,9 @@ import {
   buildTerrain,
   Ladder,
   ladderPrompt,
-  LADDER_REACH,
   levelAt,
   onGround,
-  peakLevelBetween,
+  stepAutopilot,
   PlayerMode,
   PlayerState,
   stepPlayer,
@@ -109,6 +108,7 @@ import {
 } from './walkway-terrain';
 import { petArt } from './pet-art';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
 import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
 import { ArcadeCoinRainComponent } from './arcade-coin-rain.component';
@@ -392,6 +392,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeDeliverySignComponent,
     ArcadePirateFrameComponent,
     ArcadeMeadowFrameComponent,
+    ArcadeSpaceFrameComponent,
     ArcadeFinishSignComponent,
     ArcadeTerrainComponent,
     ArcadeBridgeComponent,
@@ -3565,29 +3566,9 @@ export class ArcadeWalkwayComponent {
   private autoStep(x: number, speed: number, seconds: number): boolean | null {
     const terrain = this.terrain();
     const state = this.playerState();
-    // A plateau in between has to be climbed even when the goal is on the player's own level: the
-    // walk goes over it by its ladder instead of pushing against its wall.
-    const goal = Math.max(levelAt(terrain, x), peakLevelBetween(terrain, state.x, x));
     const here = state.x;
-    const toward = (to: number): number =>
-      here + Math.sign(to - here) * Math.min(Math.abs(to - here), speed * seconds);
-    let targetX = toward(x);
-    let climb: -1 | 0 | 1 = 0;
-    if (state.mode === 'climb') {
-      climb = goal > state.level ? 1 : -1;
-    } else if (state.mode === 'walk' && state.level < goal) {
-      const ladder = this.ladderTo(x, state.level);
-      if (ladder === undefined) {
-        return null;
-      }
-      if (Math.abs(ladder.x - here) <= LADDER_REACH + Math.abs(ladder.x - ladder.edge)) {
-        climb = 1;
-      } else {
-        targetX = toward(ladder.x);
-      }
-    }
-    // Climbing and falling run at the pace the student chose, like the walk.
-    const next = stepPlayer(terrain, state, { targetX, climb }, seconds * this.speedFactor());
+    const next = stepAutopilot(terrain, state, x, speed * seconds, seconds * this.speedFactor());
+    if (next === null) return null;
     this.playerX.set(next.x);
     this.playerLevel.set(next.level);
     this.playerMode.set(next.mode);
@@ -3596,21 +3577,6 @@ export class ArcadeWalkwayComponent {
       this.facingLeft.set(next.x < here);
     }
     return next.mode !== 'walk' || next.x !== here || next.level !== state.level;
-  }
-
-  /**
-   * The ladder that leads up from a level towards a goal: the one that makes the shortest way, and
-   * the nearest to the player when two make the same one (a plateau between two points on one level).
-   * @param x the goal, in world pixels
-   * @param level the level the player stands on
-   * @returns the ladder, or undefined when none starts at that level
-   */
-  private ladderTo(x: number, level: number): Ladder | undefined {
-    const here = this.playerX();
-    const cost = (ladder: Ladder): number => Math.abs(ladder.x - here) + Math.abs(x - ladder.x);
-    return this.terrain()
-      .ladders.filter(ladder => ladder.low === level)
-      .sort((a, b) => cost(a) - cost(b) || Math.abs(a.x - here) - Math.abs(b.x - here))[0];
   }
 
   private stopAutoWalk(): void {

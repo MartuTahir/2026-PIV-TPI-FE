@@ -86,51 +86,92 @@ describe('ArcadeWalkwayComponent', () => {
     fixture.detectChanges();
   };
 
-  it('uses meadow modular artwork for questions, delivery and results without changing other worlds', () => {
-    const host = render('FREE', {}, 'MEADOW');
+  for (const world of ['MEADOW', 'SPACE'] as const) {
+    it(`uses ${world} modular artwork for questions, delivery and results without changing other worlds`, () => {
+      const theme = world === 'MEADOW' ? 'meadow' : 'space';
+      const host = render('FREE', {}, world);
+      fixture.componentRef.setInput('interactive', false);
+      fixture.componentRef.setInput('autopilot', true);
+      walkway.openIndex.set(0);
+      fixture.detectChanges();
+      expect(
+        host.querySelector(`.question-dialog.${theme}-panel app-arcade-${theme}-frame`),
+      ).not.toBeNull();
+      expect(host.querySelector('.dialog-ribbon')?.textContent).toContain('Pregunta');
+      expect(host.querySelector('app-arcade-pirate-frame')).toBeNull();
+      const code = Array.from({ length: 15 }, (_, index) => `const value${index} = ${index};`).join(
+        '\n',
+      );
+      fixture.componentRef.setInput('questions', [
+        {
+          ...questions[0],
+          statement: `Read the full program.\n\n\`\`\`typescript\n${code}\n\`\`\``,
+          payload: {
+            multipleAnswers: true,
+            options: ['A long explanation. '.repeat(30), 'Another explanation. '.repeat(30)],
+          },
+        },
+        ...questions.slice(1),
+      ]);
+      fixture.detectChanges();
+      expect(host.querySelector('.question-dialog.wide')).not.toBeNull();
+      expect(host.querySelector('.dialog-scroll')?.textContent).toContain('value14');
+      expect(host.querySelector('.dialog-scroll .dialog-actions')).toBeNull();
+      expect(host.querySelector('.question-dialog > .dialog-actions button')).not.toBeNull();
+      walkway.closeDialog();
+      walkway.confirmingExit.set(true);
+      fixture.detectChanges();
+      expect(
+        host.querySelector(`[arcadeDeliverySign].${theme}-panel app-arcade-${theme}-frame`),
+      ).not.toBeNull();
+      walkway.confirmingExit.set(false);
+      walkway.tourDone.set(true);
+      fixture.detectChanges();
+      expect(
+        host.querySelector(`[arcadeFinishSign].${theme}-panel app-arcade-${theme}-frame`),
+      ).not.toBeNull();
+      fixture.componentRef.setInput('world', 'SNOW');
+      fixture.detectChanges();
+      expect(host.querySelector(`app-arcade-${theme}-frame`)).toBeNull();
+    });
+  }
+
+  it('compacts short Japan questions and keeps long questions in the complete reading panel', () => {
+    const host = render('FREE', {}, 'JAPAN');
     fixture.componentRef.setInput('interactive', false);
     fixture.componentRef.setInput('autopilot', true);
     walkway.openIndex.set(0);
     fixture.detectChanges();
-    expect(
-      host.querySelector('.question-dialog.meadow-panel app-arcade-meadow-frame'),
-    ).not.toBeNull();
-    expect(host.querySelector('.dialog-ribbon')?.textContent).toContain('Pregunta');
-    expect(host.querySelector('app-arcade-pirate-frame')).toBeNull();
-    const code = Array.from({ length: 15 }, (_, index) => `const value${index} = ${index};`).join(
-      '\n',
-    );
+
+    expect(host.querySelector('.question-dialog.japan-compact')).not.toBeNull();
+    expect(host.querySelectorAll('.japan-compact-header').length).toBe(1);
+    expect(host.querySelector('.dialog-portrait')).not.toBeNull();
+    expect(host.querySelector('.dialog-scroll .dialog-actions')).toBeNull();
+
     fixture.componentRef.setInput('questions', [
-      {
-        ...questions[0],
-        statement: `Read the full program.\n\n\`\`\`typescript\n${code}\n\`\`\``,
-        payload: {
-          multipleAnswers: true,
-          options: ['A long explanation. '.repeat(30), 'Another explanation. '.repeat(30)],
-        },
-      },
+      { ...questions[0], statement: 'Read the complete explanation. '.repeat(100) },
       ...questions.slice(1),
     ]);
     fixture.detectChanges();
     expect(host.querySelector('.question-dialog.wide')).not.toBeNull();
-    expect(host.querySelector('.dialog-scroll')?.textContent).toContain('value14');
-    expect(host.querySelector('.dialog-scroll .dialog-actions')).toBeNull();
+    expect(host.querySelector('.japan-compact-header')).toBeNull();
     expect(host.querySelector('.question-dialog > .dialog-actions button')).not.toBeNull();
-    walkway.closeDialog();
-    walkway.confirmingExit.set(true);
+
+    fixture.componentRef.setInput('world', 'DESERT');
     fixture.detectChanges();
-    expect(
-      host.querySelector('[arcadeDeliverySign].meadow-panel app-arcade-meadow-frame'),
-    ).not.toBeNull();
-    walkway.confirmingExit.set(false);
-    walkway.tourDone.set(true);
-    fixture.detectChanges();
-    expect(
-      host.querySelector('[arcadeFinishSign].meadow-panel app-arcade-meadow-frame'),
-    ).not.toBeNull();
-    fixture.componentRef.setInput('world', 'SNOW');
-    fixture.detectChanges();
-    expect(host.querySelector('app-arcade-meadow-frame')).toBeNull();
+    expect(host.querySelector('.japan-compact')).toBeNull();
+  });
+
+  it('uses one grass surface with soil fill in Japan while retaining its platform and ladder layout', () => {
+    const japan = sceneArt('JAPAN');
+    const pirate = sceneArt('PIRATE_ISLAND');
+    expect(japan.floor).toBe(pirate.floor);
+    expect(japan.layers.at(-1)?.image).toBe(pirate.layers.at(-1)?.image);
+    expect(japan.terrain?.platformFill).toBe(pirate.terrain?.platformFill);
+    expect(japan.terrain?.platformTop).toBe(pirate.terrain?.platformTop);
+    expect(japan.terrain?.pattern).toEqual([0, 1, 2, 1, 0]);
+    expect(japan.terrain?.levelStep).toBe(17.8);
+    expect(japan.terrain?.ladder).toContain('/japan/');
   });
 
   it('jumps directly from a ladder to the selected HUD question without another automatic walk', () => {
@@ -1969,6 +2010,45 @@ describe('ArcadeWalkwayComponent', () => {
       window.matchMedia = originalMatchMedia;
       vi.unstubAllGlobals();
     });
+
+    for (const pendingIndex of [10, 11]) {
+      it(`returns from submission to unanswered Japan question ${pendingIndex + 1} without a ladder loop`, () => {
+        setReducedMotion(false);
+        const frames = queueFrames();
+        render('FREE', {}, 'JAPAN');
+        const longRun = Array.from({ length: 16 }, (_, index) => ({
+          ...questions[0],
+          itemVersionId: 100 + index,
+        }));
+        fixture.componentRef.setInput('questions', longRun);
+        fixture.componentRef.setInput(
+          'answers',
+          Object.fromEntries(
+            longRun
+              .slice(0, pendingIndex)
+              .map(question => [question.itemVersionId, { selectedIndexes: [0] }]),
+          ),
+        );
+        fixture.componentRef.setInput('interactive', false);
+        fixture.detectChanges();
+        walkway.measure(1000, 600);
+        walkway.playerX.set(walkway.doorX());
+        walkway.playerLevel.set(levelAt(walkway.terrain(), walkway.doorX()));
+        fixture.componentRef.setInput('autopilot', true);
+        walkway.confirmingExit.set(true);
+        walkway.cancelExit();
+
+        let now = performance.now();
+        for (let frame = 0; walkway.openIndex() === null && frame < 2000; frame++) {
+          now += 50;
+          runFrame(frames, now);
+        }
+        expect(walkway.confirmingExit()).toBe(false);
+        expect(walkway.openIndex()).toBe(pendingIndex);
+        expect(walkway.playerMode()).toBe('walk');
+        expect(walkway.grounded()).toBe(true);
+      });
+    }
 
     it('shows no outcome before the grade: no ✗ nor ½, every bubble a question mark', () => {
       const host = render();
