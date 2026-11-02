@@ -7,6 +7,7 @@ import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i1
 import { textOf } from '../../../../testing/dom.testing';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { UserLookup, UserLookupService } from '../../../admin/data-access/user-lookup.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CourseCalibration } from '../../data-access/ia-governance.models';
 import { IaGovernanceService } from '../../data-access/ia-governance.service';
 import { CourseCalibrationPageComponent } from './course-calibration-page.component';
@@ -114,6 +115,7 @@ describe('CourseCalibrationPageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: IaGovernanceService, useValue: serviceStub },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     })
       .overrideComponent(CourseCalibrationPageComponent, {
@@ -239,6 +241,7 @@ describe('CourseCalibrationPageComponent in English', () => {
         provideRouter([]),
         provideEnglishI18n(),
         { provide: IaGovernanceService, useValue: serviceStub },
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
       ],
     })
       .overrideComponent(CourseCalibrationPageComponent, {
@@ -295,5 +298,44 @@ describe('CourseCalibrationPageComponent in English', () => {
     serviceStub.errorSignal.set(httpError(500));
     fixture.detectChanges();
     expect(textOf(fixture)).toContain('The calibration server is not responding');
+  });
+});
+
+describe('CourseCalibrationPageComponent alerts link', () => {
+  function render(canSeeAlerts: boolean): HTMLElement {
+    TestBed.configureTestingModule({
+      imports: [CourseCalibrationPageComponent],
+      providers: [
+        provideRouter([]),
+        provideEnglishI18n(),
+        { provide: IaGovernanceService, useValue: new IaGovernanceServiceStub() },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'manageAlertThresholds' && canSeeAlerts,
+          },
+        },
+      ],
+    }).overrideComponent(CourseCalibrationPageComponent, {
+      set: {
+        providers: [
+          { provide: CourseLookupService, useValue: new CourseLookupStub() },
+          { provide: UserLookupService, useValue: new UserLookupStub() },
+        ],
+      },
+    });
+    const fixture = TestBed.createComponent(CourseCalibrationPageComponent);
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('offers the alerts screen to who can open it', () => {
+    expect(textOf(render(true))).toContain('See all alerts');
+  });
+
+  it('keeps the alerts link from a teacher, whose role cannot open that screen', () => {
+    expect(textOf(render(false))).not.toContain('See all alerts');
   });
 });
