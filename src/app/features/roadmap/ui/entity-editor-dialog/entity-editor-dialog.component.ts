@@ -14,8 +14,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map } from 'rxjs';
 
-import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
-
 import {
   GenericBadge,
   GenericBreadcrumb,
@@ -359,7 +357,6 @@ interface PublishedResource {
   imports: [
     NgTemplateOutlet,
     DatePipe,
-    ResolvedPersonNameComponent,
     AllowedItemsPickerComponent,
     QuizEditActionComponent,
     OverlayFocusDirective,
@@ -1151,8 +1148,8 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly showTabs = computed(() => this.kind() === 'node');
 
   /**
-   * The node edit history is hidden for every profile (PR #2058 review). The tab, its panel and
-   * the log load stay behind this switch, so turning it on again brings them back.
+   * TODO: remove the node history (tab, panel, log load) for good. It is hidden on every screen
+   * for now (PR #2058 review); a node never saved has no history either way.
    */
   readonly showHistory = computed(() => false);
 
@@ -1329,10 +1326,6 @@ export class EntityEditorDialogComponent implements OnInit {
   constructor() {
     this.destroyRef.onDestroy(() => {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
-    });
-    effect(() => {
-      // The permission snapshot can arrive with the dialog open and take the tab away.
-      if (this.showTabs() && this.stepIndex() < 0) this.activeTab.set('identity');
     });
     effect(() => {
       const nodeId = this.nodeId();

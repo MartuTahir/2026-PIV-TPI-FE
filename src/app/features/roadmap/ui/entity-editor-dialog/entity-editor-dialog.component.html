@@ -1256,15 +1256,10 @@
             <p>{{ 'entityEditor.history.empty' | t }}</p>
           } @else {
             <ul class="edit-log">
-              @for (entry of entries; track $index) {
+              @for (entry of entries; track entry.editedAt) {
                 <li>
                   <strong>{{ entry.editedAt | date: 'short' }}</strong>
-                  · {{ 'entityEditor.history.author' | t }}:
-                  @if (entry.editedBy; as authorId) {
-                    <app-resolved-person-name [userId]="authorId" />
-                  } @else {
-                    —
-                  }
+                  · {{ 'entityEditor.history.author' | t }}: {{ entry.editedBy ?? '—' }}
                   <br />
                   {{ 'entityEditor.history.fields' | t }}: {{ entry.changedFields.join(', ') }}
                   <br />
