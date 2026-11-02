@@ -2,7 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
@@ -117,7 +117,8 @@ export class ParametersService {
     return this.httpService.post<ParameterDefinitionResponse, ParameterDefinitionRequest>(
       PARAMETERS_ENDPOINT,
       payload,
-      { context: skipCaseConversion() },
+      // Both forms that create a parameter show the failure under it (createError).
+      { context: skipErrorToast(skipCaseConversion()) },
     );
   }
 
