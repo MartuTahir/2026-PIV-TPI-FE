@@ -64,8 +64,7 @@
         variant="secondary"
         size="sm"
         class="hud-inventory-link"
-        [routerLink]="['/accounting/inventory']"
-        [queryParams]="{ course: courseId() }"
+        [routerLink]="['/courses', courseId(), 'inventory', 'equipment']"
       >
         <generic-icon name="bag" [size]="16" />
         {{ 'courses.studentCard.backpack' | t }}

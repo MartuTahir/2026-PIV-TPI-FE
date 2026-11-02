@@ -4,6 +4,7 @@ import {
   ElementRef,
   computed,
   effect,
+  inject,
   input,
   output,
   signal,
@@ -12,8 +13,9 @@ import {
 } from '@angular/core';
 import { GenericItemIcon, ItemIconVariant, ItemKind } from '@2026-p4-fe/ui';
 
-import { ItemType } from '../../data-access/catalog-manage.models';
+import { I18nPort } from '../../../../core/i18n';
 import { ChestRarity, ChestStudentPrize, OrderChestReward } from '../../data-access/chest.models';
+import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { chestRarityClass } from '../chest-rarity/chest-rarity';
 
 export interface ChestSpinRound {
@@ -24,7 +26,8 @@ export interface ChestSpinRound {
 export interface RouletteTile {
   readonly name: string;
   readonly rarity: ChestRarity;
-  readonly itemType: ItemType;
+  /** Sprite of the prize: its item type's, or `coin` for a coins prize. */
+  readonly kind: ItemKind;
   readonly iconShape?: number | null;
   readonly iconVariant?: string | null;
 }
@@ -52,25 +55,18 @@ function sameTiles(a: readonly RouletteTile[], b: readonly RouletteTile[]): bool
       (tile, i) =>
         tile.name === b[i].name &&
         tile.rarity === b[i].rarity &&
-        tile.itemType === b[i].itemType &&
+        tile.kind === b[i].kind &&
         tile.iconShape === b[i].iconShape &&
         tile.iconVariant === b[i].iconVariant,
     )
   );
 }
 
-const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
-  SHIELD: 'shield',
-  BOOST_XP: 'xp-boost',
-  BOOST_COINS: 'coins-boost',
-  LIFE: 'heart',
-};
-
-function toRouletteTile(prize: ChestStudentPrize | OrderChestReward): RouletteTile {
+function toRouletteTile(prize: ChestStudentPrize | OrderChestReward, i18n: I18nPort): RouletteTile {
   return {
-    name: 'rewardName' in prize ? prize.rewardName : prize.name,
+    name: chestPrizeLabel(prize, 'rewardName' in prize ? prize.rewardName : prize.name, i18n),
     rarity: prize.rarity,
-    itemType: prize.itemType,
+    kind: chestPrizeKind(prize),
     iconShape: prize.iconShape,
     iconVariant: prize.iconVariant,
   };
@@ -102,7 +98,7 @@ function toRouletteTile(prize: ChestStudentPrize | OrderChestReward): RouletteTi
         @for (tile of tiles(); track $index) {
           <li [class]="'tile ' + rarityClass(tile.rarity)">
             <generic-item-icon
-              [kind]="itemKind(tile.itemType)"
+              [kind]="tile.kind"
               [tier]="tile.iconShape ?? 1"
               [variant]="iconVariant(tile.iconVariant)"
               [size]="64"
@@ -118,6 +114,7 @@ function toRouletteTile(prize: ChestStudentPrize | OrderChestReward): RouletteTi
 })
 export class ChestRouletteComponent {
   private readonly track = viewChild.required<ElementRef<HTMLElement>>('track');
+  private readonly i18n = inject(I18nPort);
 
   readonly prizes = input.required<readonly ChestStudentPrize[]>();
   readonly round = input<ChestSpinRound | null>(null);
@@ -145,9 +142,12 @@ export class ChestRouletteComponent {
    * the strip is not rebuilt: rebuilding after the spin sent it back to the start and left the
    * marker over a tile that was not the winner.
    */
-  private readonly prizeTiles = computed(() => this.prizes().map(toRouletteTile), {
-    equal: sameTiles,
-  });
+  private readonly prizeTiles = computed(
+    () => this.prizes().map(p => toRouletteTile(p, this.i18n)),
+    {
+      equal: sameTiles,
+    },
+  );
 
   constructor() {
     effect(() => {
@@ -191,17 +191,13 @@ export class ChestRouletteComponent {
     return chestRarityClass(rarity);
   }
 
-  protected itemKind(type: ItemType): ItemKind {
-    return ITEM_TYPE_KINDS[type] ?? 'shield';
-  }
-
   protected iconVariant(v?: string | null): ItemIconVariant {
     return (v as ItemIconVariant) || 'default';
   }
 
   private spin(winner: OrderChestReward | ChestStudentPrize): void {
     const strip = this.buildStrip(this.prizeTiles());
-    const winningTile = toRouletteTile(winner);
+    const winningTile = toRouletteTile(winner, this.i18n);
 
     const fullStrip = strip.map((tile, index) =>
       index === ROULETTE_WINNER_INDEX ? winningTile : tile,

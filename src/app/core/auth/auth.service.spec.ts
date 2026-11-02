@@ -440,6 +440,29 @@ describe('AuthService.restoreSessionOnBoot', () => {
     req.flush({}, { status: 503, statusText: 'Unavailable' });
   });
 
+  it('reads the claims as quietly as the request that opened the session', () => {
+    const claimsRead = (): boolean => {
+      const me = httpMock.expectOne(API.me);
+      const quiet = me.request.context.get(SKIP_ERROR_TOAST);
+      me.flush(meFor('STUDENT'));
+      return quiet;
+    };
+
+    // The login screen tells a failed sign-in, the claims read included.
+    auth.login({ email: 'a@b.c', password: 'x' }).subscribe({ error: () => undefined });
+    httpMock.expectOne(API.login).flush({ expiresIn: 900, trustedDevice: true });
+    expect(claimsRead()).toBe(true);
+
+    // A quiet refresh: its caller tells the failure.
+    auth.refresh({ quiet: true }).subscribe({ error: () => undefined });
+    httpMock.expectOne(API.refresh).flush({ expiresIn: 900 });
+    expect(claimsRead()).toBe(true);
+
+    // A session adopted by a caller that does not say it tells the failure: the toast does.
+    auth.adoptSession({ expiresIn: 900 }).subscribe({ error: () => undefined });
+    expect(claimsRead()).toBe(false);
+  });
+
   it('confirms the onboarding without the error toast: the page explains a failure', () => {
     auth.patchOnboarding({ tourOk: true }).subscribe({ error: () => undefined });
 

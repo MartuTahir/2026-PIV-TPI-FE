@@ -1147,8 +1147,11 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The node editor is split in tabs; the other kinds keep their short form in one column. */
   readonly showTabs = computed(() => this.kind() === 'node');
 
-  /** A node that was never saved has no history, so the tab does not exist for it. */
-  readonly showHistory = computed(() => this.kind() === 'node' && !this.isNew() && !!this.nodeId());
+  /**
+   * TODO: remove the node history (tab, panel, log load) for good. It is hidden on every screen
+   * for now (PR #2058 review); a node never saved has no history either way.
+   */
+  readonly showHistory = computed(() => false);
 
   /**
    * Tabs of the node editor. Rules only exist once the node has something it can require; the

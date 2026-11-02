@@ -39,19 +39,58 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
     });
   });
 
+  // The criterion is shown only when the AI corrects the question, so the course has AI by default.
   const render = (
     type: TheoryItemType,
     item: TheoryItem | null = null,
+    courseHasAi = true,
   ): ComponentFixture<TheoryItemFormComponent> => {
     const fixture = TestBed.createComponent(TheoryItemFormComponent);
     fixture.componentRef.setInput('type', type);
     fixture.componentRef.setInput('item', item);
+    fixture.componentRef.setInput('courseHasAi', courseHasAi);
     fixture.detectChanges();
     return fixture;
   };
 
   const element = (fixture: ComponentFixture<TheoryItemFormComponent>): HTMLElement =>
     fixture.nativeElement as HTMLElement;
+
+  describe('only when the AI corrects the question', () => {
+    const criterionOf = (fixture: ComponentFixture<TheoryItemFormComponent>): Element | null =>
+      element(fixture).querySelector('app-open-answer-criterion');
+
+    it('hides the criterion and its library when the professor turns the AI correction off', () => {
+      const fixture = render('OPEN_ANSWER');
+      expect(criterionOf(fixture)).not.toBeNull();
+
+      fixture.componentInstance.aiCorrection.set(false);
+      fixture.detectChanges();
+
+      expect(criterionOf(fixture)).toBeNull();
+      expect(element(fixture).querySelector('app-open-answer-criteria-library')).toBeNull();
+    });
+
+    it('hides the criterion in a course without AI, where nothing corrects with AI', () => {
+      expect(criterionOf(render('OPEN_ANSWER', null, false))).toBeNull();
+    });
+
+    it('keeps the hidden criterion: turning the AI back on shows it, and it is still sent', () => {
+      const fixture = render('OPEN_ANSWER', aiOpenAnswer());
+      const form = fixture.componentInstance;
+      form.aiCorrection.set(false);
+      fixture.detectChanges();
+
+      expect(form.buildRequest().criterion).toEqual(
+        expect.objectContaining({ gradingInstructions: 'Mentions abstractions' }),
+      );
+
+      form.aiCorrection.set(true);
+      fixture.detectChanges();
+      expect(criterionOf(fixture)).not.toBeNull();
+      expect(form.openGradingInstructions()).toBe('Mentions abstractions');
+    });
+  });
 
   describe('made by hand', () => {
     it('shows the statement as the only prompt: no folded corrector section, and the criterion stays', () => {
@@ -141,6 +180,7 @@ describe('TheoryItemFormComponent open answer (D-C, HU13)', () => {
 
     const withCriteria = (over: Partial<OpenAnswerCriterion> = {}): TheoryItem => ({
       ...aiOpenAnswer(),
+      aiCorrection: true,
       criterion: { criteria: CRITERIA.map(each => ({ ...each })), ...over },
     });
 

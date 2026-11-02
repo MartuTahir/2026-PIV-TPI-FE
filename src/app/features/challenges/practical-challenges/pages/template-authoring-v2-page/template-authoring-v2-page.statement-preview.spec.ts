@@ -62,6 +62,8 @@ describe('TemplateAuthoringV2PageComponent statement preview', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const preview = (): HTMLElement | null => host().querySelector<HTMLElement>(PREVIEW);
+  const badge = (): HTMLElement | null =>
+    host().querySelector<HTMLElement>('[data-testid="statement-missing-badge"]');
 
   const tabLabels = (): string[] =>
     Array.from(host().querySelectorAll('[role="tab"]')).map(tab => tab.textContent?.trim() ?? '');
@@ -70,16 +72,20 @@ describe('TemplateAuthoringV2PageComponent statement preview', () => {
     fixture.detectChanges();
   };
 
-  const render = (type: string, selected: string): void => {
-    const files: WorkspaceFileDto[] = [
+  const render = (
+    type: string,
+    selected: string,
+    statement = '',
+    files: WorkspaceFileDto[] = [
       { path: STATEMENT, content: '# Initial' },
       { path: NOTES, content: 'plain notes' },
-    ];
+    ],
+  ): void => {
     api.challenge.hasValue = (): boolean => true;
     api.challenge.value = (): unknown => ({
       id: 'challenge-1',
       title: 'Layers',
-      statement: '',
+      statement,
       difficulty: 'BASIC',
       type,
       language: 'JAVA',
@@ -197,5 +203,34 @@ describe('TemplateAuthoringV2PageComponent statement preview', () => {
     expect(tabLabels()).not.toContain('Vista previa');
     expect(preview()).toBeNull();
     expect(fixture.componentInstance.activeTab()).toBe('content');
+  });
+
+  it('stays quiet when neither the challenge nor the draft has a statement', () => {
+    render(ARCHITECTURE, NOTES, '', [{ path: NOTES, content: 'plain notes' }]);
+
+    expect(badge()).toBeNull();
+  });
+
+  it('asks to publish the statement when the template already carries consigna.md', () => {
+    render(ARCHITECTURE, STATEMENT);
+
+    expect(badge()?.textContent).toContain('La consigna no está publicada');
+    expect(fixture.componentInstance.saveNativeDisabled()).toBe(false);
+  });
+
+  it('takes the README that came with the template as the source of the statement', () => {
+    render(ARCHITECTURE, 'template/README.md', '', [
+      { path: 'template/README.md', content: '# Exercise\n\nDo the thing.' },
+      { path: NOTES, content: 'plain notes' },
+    ]);
+
+    expect(badge()?.textContent).toContain('La consigna no está publicada');
+    expect(fixture.componentInstance.saveNativeDisabled()).toBe(false);
+  });
+
+  it('hides the warning once the challenge has a statement', () => {
+    render(ARCHITECTURE, STATEMENT, '# Layers\n\nSplit the app in layers.');
+
+    expect(badge()).toBeNull();
   });
 });

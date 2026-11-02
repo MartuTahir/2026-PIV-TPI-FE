@@ -44,6 +44,7 @@ import {
 
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { injectCourseName } from '../../data-access/course-name';
@@ -2089,7 +2090,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     if (!created) return;
     const { [CREATED_CHALLENGE_STATE_KEY]: _consumed, ...rest } = state ?? {};
     this.location.replaceState(this.location.path(true), '', rest);
-    this.challenges.getOwnChallenges({ size: 100 }).subscribe({
+    // The editor says a failed lookup in its alert region (createdChallengeMissing).
+    this.challenges.getOwnChallenges({ size: 100 }, { context: skipErrorToast() }).subscribe({
       next: page => {
         const challenge = page.content.find(
           item => item.id === created.challengeId && item.status !== 'ARCHIVED',
