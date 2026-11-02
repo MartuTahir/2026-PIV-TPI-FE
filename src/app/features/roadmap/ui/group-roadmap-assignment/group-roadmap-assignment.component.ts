@@ -47,6 +47,7 @@ type AssignmentMode = 'share' | 'new' | 'clone';
   ],
   styleUrl: './group-roadmap-assignment.component.css',
   template: `
+    <!-- ui-review: the form in this modal comes from develop; this PR only routes its close to the page (audit theme 01). Moving it to a drawer is a redesign of its own. -->
     <generic-modal
       [open]="open()"
       [dismissable]="!busy()"
