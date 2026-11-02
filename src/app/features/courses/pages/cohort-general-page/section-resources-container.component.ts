@@ -58,7 +58,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import {
   NodeFeedbackService,
   type NodeCountedAttempt,
-} from '../../../roadmap/data-access/challenge-attempt/node-feedback.service';
+} from '../../../challenges/data-access/node-feedback.service';
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   isEditableActivity,

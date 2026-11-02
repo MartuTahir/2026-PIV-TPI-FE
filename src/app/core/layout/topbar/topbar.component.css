@@ -50,16 +50,16 @@
 }
 
 .brand {
+  --brand-logo-max-height: 2rem;
+  --brand-align: flex-start;
+
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  min-height: 2rem;
+  max-height: 2.5rem;
   min-width: 0;
-
-  /* Up to the centered search, so a long organization name shows whole when there is room. */
-  max-width: calc(50cqw - min(32.5rem, 40vw) / 2 - 2 * var(--space-5));
-
-  /* The organization logo fits the host (max-height: 100%): without a height it shows full size. */
-  height: 2.25rem;
+  max-width: min(34rem, 28vw);
   color: var(--text-primary);
   text-decoration: none;
 }

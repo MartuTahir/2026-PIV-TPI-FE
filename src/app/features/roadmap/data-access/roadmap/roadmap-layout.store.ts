@@ -40,16 +40,24 @@ export class RoadmapLayoutStore {
   private activeSave: Promise<void> | null = null;
   private missing = false;
   private migrating = false;
+  private beforeDestroy: (() => void) | null = null;
+
+  /** Flush a canvas gesture before the store checks for pending saves. */
+  setBeforeDestroy(flush: (() => void) | null): void {
+    this.beforeDestroy = flush;
+  }
 
   constructor() {
     this.destroy.onDestroy(() => {
+      this.beforeDestroy?.();
+      this.beforeDestroy = null;
       const pending = !!this.timer || this.saving;
       if (this.timer) clearTimeout(this.timer);
       // Leaving inside the debounce window must not lose the edit: keep a local copy and send it
       // now (the request outlives the component). A save already in flight only gets the copy.
       if (pending && this.remote && this.canWrite) {
         this.writeLocal();
-        this.writePending();
+        if (!this.hasPending(this.key)) this.writePending();
         if (!this.saving) void this.save(this.generation);
       }
       this.generation++;
@@ -124,8 +132,23 @@ export class RoadmapLayoutStore {
       if (generation !== this.generation) return;
       if (result) {
         this.etag = result.etag;
-        this.remote = true;
         const backupBase = this.readPending();
+        // Empty server documents have opaque tags, so only an unsynced browser can migrate.
+        if (
+          !result.document.regions.length &&
+          !result.document.edges.length &&
+          this.canWrite &&
+          !backupBase &&
+          !this.hasSynced() &&
+          this.revision === 0 &&
+          (this.regionOffsets().size || this.edgeRoutes().size)
+        ) {
+          this.missing = true;
+          await this.migrate(generation);
+          return;
+        }
+        this.writeSynced(this.key);
+        this.remote = true;
         this.base = result.document;
         this.savedGeometries = new Map(result.document.edges.map(e => [e.key, edgeGeometry(e)]));
         if (backupBase && this.canWrite && this.revision === 0) {
@@ -138,6 +161,7 @@ export class RoadmapLayoutStore {
           const maps = layoutMaps(result.document);
           this.regionOffsets.set(maps.offsets);
           this.edgeRoutes.set(maps.routes);
+          if (!backupBase) this.clearLocal();
         } else this.schedule();
       } else {
         this.missing = true;
@@ -171,8 +195,11 @@ export class RoadmapLayoutStore {
     const revision = this.revision;
     this.migrating = true;
     try {
-      const result = await firstValueFrom(this.port!.saveLayout(this.roadmapId, document, '*'));
+      const result = await firstValueFrom(
+        this.port!.saveLayout(this.roadmapId, document, this.etag ?? '*'),
+      );
       if (generation !== this.generation) return;
+      this.writeSynced(this.key);
       this.etag = result.etag;
       this.remote = true;
       this.missing = false;
@@ -197,8 +224,13 @@ export class RoadmapLayoutStore {
   }
   private changed(): void {
     this.revision++;
-    if (this.remote) this.schedule();
-    else {
+    if (this.remote) {
+      // Browser reload can terminate the page without running Angular destruction hooks.
+      // Keep the original merge base until this batch is confirmed by the server.
+      this.writeLocal();
+      if (!this.hasPending(this.key)) this.writePending();
+      this.schedule();
+    } else {
       this.writeLocal();
       if (this.missing && !this.migrating) {
         if (this.timer) clearTimeout(this.timer);
@@ -258,6 +290,7 @@ export class RoadmapLayoutStore {
         this.etag = result.etag;
         this.base = result.document;
       }
+      this.writeSynced(backupKey);
       // Only the backup this save confirmed goes: a later edit (made while it was in flight) keeps
       // its copy, and its marker, for the next open.
       if (revision === this.revision && this.hasPending(backupKey)) this.settlePending(backupKey);
@@ -303,6 +336,7 @@ export class RoadmapLayoutStore {
           await firstValueFrom(this.port.resetLayout(id, latest.etag));
         }
         if (generation === this.generation) {
+          this.writeSynced(this.key);
           this.remote = false;
           this.etag = null;
           this.base = null;
@@ -316,6 +350,22 @@ export class RoadmapLayoutStore {
         }
       }
     } else this.clearLocal();
+  }
+  private hasSynced(): boolean {
+    if (!this.key || typeof localStorage === 'undefined') return false;
+    try {
+      return localStorage.getItem(`${this.key}.synced`) !== null;
+    } catch {
+      return false;
+    }
+  }
+  private writeSynced(key: string): void {
+    if (!key || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(`${key}.synced`, '1');
+    } catch {
+      /* Session only. */
+    }
   }
   /** Marks the local copy as newer than the server's, with the document it was edited from. */
   private writePending(): void {

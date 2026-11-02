@@ -6109,6 +6109,27 @@
       "replacedMeanwhile": "Outro salvamento alterou este questionário enquanto você o editava e não o sobrescrevemos. Abra-o de novo para ver a versão vigente.",
       "conflict": "Não foi possível salvar o questionário no estado atual. Abra-o novamente pelo desafio para consultar seu estado."
     },
+    "draw": {
+      "label": "Sortear perguntas por aluno",
+      "help": "Cada aluno recebe uma seleção diferente das perguntas carregadas, em ordem aleatória. Os pontos são divididos automaticamente entre as que ele recebe.",
+      "helpLabel": "Mais informações",
+      "helpSplit": "Os pontos do questionário são divididos em partes iguais entre as perguntas que cada aluno recebe.",
+      "helpAll": "Se ele recebe todas, ninguém tem perguntas diferentes: só muda a ordem.",
+      "unsupportedHelp": "Este questionário tem perguntas fixas junto com sorteadas, ou vários grupos de sorteio. Foi criado fora do compositor e aqui o sorteio não pode ser ativado nem alterado.",
+      "openNotice": "Há perguntas abertas que não podem entrar no sorteio.",
+      "openHelp": "O professor corrige as abertas. Se uma estivesse no sorteio, um aluno que não a recebeu ficaria esperando uma correção que não existe. Por enquanto só são aceitas as de correção automática.",
+      "openNotAllowed": "As perguntas abertas ({{ positions }}) não podem entrar no sorteio. Remova-as do questionário.",
+      "removeOpen": "Remover as abertas",
+      "excluded": "Remova-a para sortear",
+      "each": "Cada aluno recebe",
+      "of": "de {{ total }} perguntas",
+      "fewer": "Uma pergunta a menos por aluno",
+      "more": "Uma pergunta a mais por aluno",
+      "share": "Cada pergunta vale {{ points }} pontos.",
+      "panelLabel": "Perguntas por aluno",
+      "reviewValue": "Sorteio: {{ count }} de {{ total }} por aluno",
+      "splitDoesNotFit": "Com {{ count }} perguntas por aluno os pontos não podem ser divididos em partes iguais e somar o total. Tente outra quantidade."
+    },
     "mode": {
       "navigation": "Navegação",
       "navigationFree": "Livre",
@@ -9179,7 +9200,8 @@
       "header": {
         "title": "Desafio teórico",
         "subtitle": "Responda às perguntas.",
-        "backToRoadmap": "Voltar ao roteiro"
+        "backToRoadmap": "Voltar ao roteiro",
+        "backToCourse": "Voltar ao curso"
       },
       "modeChoice": {
         "title": "Como você quer ver o desafio?",
@@ -9211,16 +9233,16 @@
         "noteLate": "O prazo venceu: valem as respostas que você salvou antes. Não pode ser revertido."
       },
       "sent": {
-        "sendingTitle": "Entregando",
         "sending": "Entregando sua tentativa…",
-        "title": "Entrega realizada com sucesso!",
-        "text": "Sua tentativa foi enviada com sucesso.",
-        "seeResult": "Ver resultado"
+        "waitingItems": "Verificando o que aconteceu com seus itens…",
+        "seeResult": "Ver o resultado sem esperar",
+        "title": "Entrega realizada com sucesso!"
       },
       "review": {
         "title": "Minhas respostas",
         "subtitle": "O que você respondeu e como cada pergunta saiu.",
-        "back": "Voltar à tentativa",
+        "backToAttempts": "Voltar às minhas tentativas",
+        "backToSummary": "Voltar ao resumo",
         "loading": "Carregando suas respostas...",
         "loadErrorTitle": "Não foi possível abrir suas respostas",
         "notFound": "Não foi encontrada uma tentativa disponível para revisão. Abra-a novamente pelo desafio.",
@@ -9264,6 +9286,7 @@
         "expiredTitle": "O prazo de correção venceu",
         "expiredText": "O prazo de correção terminou e a tentativa foi encerrada sem nota.",
         "viewAnswers": "Ver minhas respostas",
+        "viewSummary": "Ver resumo",
         "showDetail": "Ver detalhes nesta tela",
         "closedTitle": "A tentativa foi encerrada",
         "closedText": "O tempo acabou e esse desafio fecha sem entrega no vencimento, portanto não há nota.",
@@ -14524,7 +14547,7 @@
         "organizationLogo": {
           "label": "Logotipo da organização",
           "menu": "Alterar logotipo",
-          "hint": "SVG, PNG ou WebP, até 512 KB. Ele é exibido na barra lateral e na barra superior.",
+          "hint": "SVG, PNG ou WebP, até 512 KB. Exibido na navegação principal e na tela de login.",
           "upload": "Carregar logotipo",
           "change": "Alterar logotipo",
           "remove": "Remover logotipo",
@@ -15628,6 +15651,7 @@
   },
   "invitation": {
     "page": {
+      "errorTitle": "Não conseguimos abrir seu convite",
       "title": "Você foi convidado para um curso",
       "errorTitle": "Não conseguimos abrir seu convite",
       "invitationFor": "Convite para {{ email }}",
@@ -22952,6 +22976,35 @@
       "libraryAgainMany": "Você tem {{ count }} salvos: qual quer ver de novo?"
     }
   },
+  "challengeItemRecap": {
+    "title": "Seus itens depois do desafio",
+    "intro": "Assim ficaram os itens que você levou ao desafio.",
+    "itemNames": {
+      "ABSORB_FAILURE": "Escudo",
+      "BOOST_XP": "Potencializador de XP",
+      "BOOST_COINS": "Potencializador de moedas"
+    },
+    "itemUsed": "Foi usado durante o desafio.",
+    "itemKept": "Não foi usado e mantém suas cargas.",
+    "itemPending": "Ainda está sendo registrado se foi usado.",
+    "itemPendingHint": "Confira seu inventário em alguns minutos.",
+    "itemStatus": {
+      "ABSORB_FAILURE": {
+        "used": "O escudo absorveu uma falha.",
+        "kept": "O escudo não precisou ser ativado."
+      },
+      "BOOST_XP": {
+        "used": "O boost de experiência foi aplicado.",
+        "kept": "Não foi usado e mantém suas cargas."
+      },
+      "BOOST_COINS": {
+        "used": "O boost de moedas foi aplicado.",
+        "kept": "Não foi usado e mantém suas cargas."
+      }
+    },
+    "xpBonus": "+{{ xp }} XP pelo boost",
+    "coinsBoostApplied": "O boost foi aplicado às moedas que você ganhou."
+  },
   "hexWorld": {
     "readingFailed": "Não foi possível verificar seu progresso de leitura. Tente novamente para ver o status atualizado.",
     "zoneLinks": "Zonas desta ilha",
@@ -24007,6 +24060,7 @@
     "retiredBody": "Deixam de aparecer no percurso, junto com seus nós. Os alunos mantêm o progresso que tinham nelas, e se a unidade for reativada em Disciplinas, volta com seus nós.",
     "nodeOne": "1 nó",
     "nodeMany": "{{ n }} nós",
+    "pickedNodeCount": "{{ n }} nós selecionados",
     "understood": "Entendido",
     "editInCourse": "↗ Editar os nós na disciplina",
     "tabNodes": "Grafo",
@@ -24570,8 +24624,8 @@
       "xpLabel": "XP mínimo (opcional)",
       "xpHint": "Deixe vazio se não pedir um mínimo. É um número inteiro, 0 ou mais.",
       "xpInvalid": "Escreva um número inteiro igual a 0 ou mais, sem sinais ou decimais.",
-      "unsupportedTitle": "Esta regra tem grupos",
-      "unsupportedBody": "As regras de unidade são montadas com unidades e um XP mínimo. A regra salva é mostrada, mas não pode ser alterada daqui."
+      "unsupportedTitle": "Esta regra precisa de outro editor",
+      "unsupportedBody": "Esta regra inclui grupos ou nós. A regra salva é mostrada, mas não pode ser alterada aqui."
     },
     "combinedHint": "Este nó possui regras combinadas (com grupos): edite-as no editor de regras do nó.",
     "xpUnsupportedTitle": "Esta regra pede XP mínimo",
@@ -24733,17 +24787,12 @@
       "groupMissing": "O grupo ativo já não existe. Escolha outro grupo e aplique novamente."
     },
     "backToMap": "Voltar ao mapa",
-    "candidatesUnits": "Unidades disponíveis",
-    "candidatesNodes": "Nós disponíveis",
-    "searchUnit": "Pesquisar unidade",
-    "searchUnitPlaceholder": "Pesquisar unidade…",
-    "searchNode": "Pesquisar nó",
-    "searchNodePlaceholder": "Pesquisar nó…",
+    "candidatesUnits": "Unidades e nós disponíveis",
+    "searchUnit": "Pesquisar unidade ou nó",
+    "searchUnitPlaceholder": "Pesquisar unidade ou nó…",
     "filter": {
       "label": "Mostrar",
-      "all": "Todas",
       "available": "Disponíveis",
-      "picked": "Selecionadas",
       "allNodes": "Todos",
       "pickedNodes": "Selecionados"
     },
@@ -24777,11 +24826,9 @@
       "auto": "Automaticamente",
       "rules": "Com pré-requisitos",
       "match": "Cumprimento",
-      "all": "Todas",
       "allNodes": "Todos",
       "any": "Qualquer",
-      "matchHelpUnit": "Todas: deve concluir cada unidade escolhida. Qualquer: basta concluir uma.",
-      "matchHelpNode": "Todos: deve concluir cada nó escolhido. Qualquer: basta concluir um."
+      "matchHelpUnit": "Todos: deve concluir cada elemento escolhido. Qualquer: basta concluir um."
     },
     "pickedUnits": "Unidades selecionadas",
     "pickedNodes": "Nós selecionados",
@@ -24800,6 +24847,8 @@
       "xpToo": "Também precisa de {{ xp }} XP.",
       "none": "Sem pré-requisitos",
       "one": "Requer {{ name }}",
+      "allElements": "Requer os {{ n }} elementos selecionados",
+      "anyElements": "Requer qualquer um dos {{ n }} elementos",
       "allUnits": "Requer as {{ n }} unidades selecionadas",
       "anyUnits": "Requer qualquer uma das {{ n }} unidades",
       "allNodes": "Requer os {{ n }} nós selecionados",
@@ -24814,6 +24863,9 @@
       "title": "Configurações de acesso",
       "noneUnits": "Nenhuma unidade selecionada",
       "noneNodes": "Nenhum nó selecionado",
+      "noneElements": "Nenhum elemento selecionado",
+      "oneElement": "1 elemento selecionado",
+      "manyElements": "{{ n }} elementos selecionados",
       "oneUnit": "1 unidade selecionada",
       "manyUnits": "{{ n }} unidades selecionadas",
       "oneNode": "1 nó selecionado",
@@ -33001,6 +33053,11 @@
       "body": "O aluno começa com este texto. Você pode incluir uma dica ou a estrutura da consulta.",
       "file": "editor-inicial.sql"
     },
+    "source": {
+      "label": "Arquivo da resposta no repositório",
+      "hint": "Opcional. Com um arquivo aqui, o aluno resolve o exercício no app de desktop (quando a plataforma habilita) e entrega esse arquivo do repositório. Vazio, é resolvido no navegador.",
+      "placeholder": "solution.sql"
+    },
     "datasets": {
       "title": "Conjuntos de dados",
       "hint": "Carregue os registros usados para executar a consulta do aluno e a solução do professor.",
@@ -33055,6 +33112,8 @@
       "datasetsInvalid": "A chave precisa de 1 a 5 conjuntos de dados com identificadores únicos válidos.",
       "seedTooLong": "Cada conjunto permite até 100.000 caracteres de dados iniciais.",
       "toleranceInvalid": "A tolerância numérica salva deve ser um número maior ou igual a zero.",
+      "sourceInvalid": "O arquivo da resposta deve ser um caminho relativo ao repositório que termine em .sql, com até 5 pastas e 120 caracteres, sem nomes reservados.",
+      "sourceReserved": "starter.sql é o texto inicial do editor: escolha outro arquivo para a resposta.",
       "schemaRejected": "Revise o esquema inicial: use comandos CREATE, ALTER ou INSERT válidos para o banco do exercício.",
       "referenceRejected": "Revise a solução de referência: ela deve executar com o tipo de tarefa e os dados iniciais.",
       "verifyRejected": "Revise a consulta de verificação: deve ser uma única consulta SELECT que leia o estado final e produza o resultado esperado.",
@@ -33101,6 +33160,7 @@
     "nodeActions": {
       "menu": "Ações de {{ name }}",
       "edit": "Editar nó",
+      "rule": "Regra do nó",
       "change": "Alterar tipo",
       "changeHeading": "Alterar tipo de nó",
       "move": "Mover para seção",
@@ -33321,23 +33381,18 @@
       "createShort": "Criar"
     },
     "panel": {
-      "tabData": "Dados",
       "tabRule": "Regra de desbloqueio",
       "empty": "Escolha um nó do mapa para ver sua regra.",
-      "otherDrafts": "Alterações não salvas em: {{ names }}.",
-      "tabUnlock": "Desbloqueio"
+      "otherDrafts": "Alterações não salvas em: {{ names }}."
     },
     "data": {
       "name": "Nome",
       "mandatory": "Obrigatório para concluir a unidade",
       "editHint": "Os demais dados do nó são editados no mapa do curso.",
       "nameHint": "Entre {{ min }} e {{ max }} caracteres.",
-      "nameTooShort": "O nome precisa de pelo menos {{ n }} caracteres.",
-      "nameTooLong": "O nome admite até {{ n }} caracteres.",
       "mandatoryHint": "Só um nó obrigatório pode ser pré-requisito de outro.",
       "mandatoryFixed": "Este tipo de nó mantém seu valor de obrigatório.",
       "errorTitle": "Os dados não foram salvos",
-      "saveFailed": "Os dados não foram salvos. Tente novamente; o que você escreveu continua aqui.",
       "save": "Salvar dados",
       "saving": "Salvando…",
       "moveSection": {
@@ -33393,15 +33448,10 @@
       "connectOn": "Modo relacionar: escolha a origem e depois o destino.",
       "connectOff": "Modo selecionar.",
       "selected": "«{{ name }}», {{ unit }}. Desbloqueia com: {{ rule }}.",
-      "leafRemoved": "«{{ name }}» removido da regra (não salvo).",
       "subgroupAdded": "{{ group }} criado e ativo.",
-      "discarded": "Alterações descartadas.",
-      "saved": "Regra de «{{ name }}» salva.",
       "pending": "Relação proposta: «{{ source }}» → «{{ target }}». Escolha o tipo.",
       "pendingCancelled": "Relação cancelada; nada foi criado.",
-      "requiresDrafted": "«{{ source }}» adicionado à regra de «{{ target }}». Salve a regra para confirmar.",
-      "dataSaved": "Dados de «{{ name }}» salvos.",
-      "leafAdded": "{{ name }} adicionado a {{ group }}."
+      "requiresSaved": "«{{ source }}» adicionado como requisito de «{{ target }}»."
     },
     "edge": {
       "title": "Relação",
@@ -33438,10 +33488,8 @@
       "infoExplain": "Relação informativa: não bloqueia o acesso.",
       "removeRelation": "Excluir relação",
       "belongsOrigin": "Esta relação faz parte da regra de desbloqueio do nó de origem.",
-      "pendingTitle": "Exclusão pendente",
       "pendingBody": "A relação será excluída quando você salvar as alterações da regra.",
-      "undo": "Desfazer",
-      "undone": "A relação foi restaurada."
+      "undo": "Desfazer"
     },
     "leave": {
       "title": "Sair sem salvar as regras?",
@@ -33455,7 +33503,6 @@
       "subsection": "Subseção",
       "optional": "Opcional",
       "add": "Adicionar",
-      "connect": "Conectar",
       "edit": "Editar",
       "change": "Alterar",
       "resetRoute": "Redefinir trajeto",
@@ -33520,40 +33567,56 @@
       "title": "Conexões ({{ n }})",
       "label": "Conexões",
       "incoming": "De entrada",
-      "outgoing": "De saída"
+      "outgoing": "De saída",
+      "needs": "Precisa",
+      "unlocks": "Desbloqueia",
+      "empty": "Ainda não há conexões aqui.",
+      "sectionNeeds": "Requisitos para entrar"
     },
     "inspector": {
       "open": "Inspetor",
+      "visibility": "Visibilidade",
+      "window": "Janela",
+      "unbounded": "Sem limite",
+      "windowFrom": "Desde",
+      "windowUntil": "Até",
+      "visible": "Visível",
+      "hidden": "Oculta",
+      "content": "Conteúdo",
       "close": "Ocultar o inspetor",
-      "pick": "Escolher requisitos no mapa",
-      "pickInstructions": "Selecione requisitos no mapa. Enter confirma e Esc cancela.",
       "prerequisites": "Requisitos",
       "dependents": "Dependentes",
       "empty": "Sem conexões.",
       "node": "Nó",
       "section": "Seção",
-      "removeAria": "Remover conexão com {{ name }}",
-      "remove": "Remover",
-      "confirm": "Remover a conexão com {{ name }}?",
-      "confirmAria": "Confirmar remoção da conexão com {{ name }}",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "assignedChallenge": "Desafio atribuído",
+      "attempts": "Tentativas",
+      "contentKind": "Tipo de conteúdo",
+      "editHint": "Para editar, use o menu ⋮ do mapa.",
+      "fromChallenge": "Do desafio",
+      "fromNode": "Do nó",
+      "information": "Informações",
+      "mandatory": "Obrigatório",
+      "maxAttempts": "Máximo de tentativas",
+      "optional": "Opcional",
+      "order": "Ordem",
+      "retriesAllowed": "Novas tentativas permitidas",
+      "retrySource": "Configuração",
+      "type": "Tipo",
+      "unknown": "Não disponível",
+      "xpReward": "Recompensa de XP"
     },
     "unlock": {
       "stateLabel": "Estado",
-      "stateAuto": "Desbloqueia automaticamente",
-      "stateEmpty": "Ainda sem requisitos",
       "stateAll": "Requer todos os requisitos",
       "stateAny": "Requer qualquer um dos requisitos",
       "question": "Como é desbloqueado?",
-      "auto": "Automático",
-      "rules": "Com requisitos",
       "autoNote": "Disponível automaticamente",
       "group": "Grupo de requisitos",
       "active": "Ativo",
       "match": "Cumprimento",
       "matchHelp": "Todos: o aluno cumpre cada requisito (E). Qualquer: basta um (OU).",
-      "all": "Todos",
-      "any": "Qualquer",
       "xp": "XP mínimo",
       "optional": "Opcional",
       "xpAria": "XP mínimo (opcional)",
@@ -33566,10 +33629,7 @@
       "addSubgroup": "Subgrupo",
       "noRequirements": "Ainda não há requisitos. Use «+ Adicionar».",
       "leafKind": "Nó exigido",
-      "subgroupMeta": "{{ mode }} · {{ n }} elementos",
       "addSelected": "Adicionar ({{ n }})",
-      "countOne": "{{ n }} requisito",
-      "countMany": "{{ n }} requisitos",
       "info": "Mais informações",
       "pickerTitle": "Adicionar requisito",
       "searchLabel": "Pesquisar nó",
@@ -33586,7 +33646,6 @@
       "results": "Resultados"
     },
     "footer": {
-      "unsaved": "Não salvo",
       "saved": "Salvo",
       "saving": "Salvando…",
       "discard": "Descartar",
@@ -33661,6 +33720,12 @@
     "emptyMap": {
       "title": "Este mapa ainda não tem seções",
       "body": "Crie a primeira seção para começar a adicionar nós e regras."
+    },
+    "dialogs": {
+      "biome": "Alterar bioma da seção",
+      "moveNode": "Mover nó",
+      "newZone": "Criar subseção",
+      "rename": "Renomear seção"
     }
   },
   "organization": {
@@ -33721,7 +33786,8 @@
         "brand": "Plataforma",
         "permissions": "Perfis e permissões",
         "accounts": "Contas da plataforma",
-        "basePacks": "Pacotes base"
+        "basePacks": "Pacotes base",
+        "legalTerms": "Termos e Condições"
       },
       "readDeniedDescription": "Você poderá voltar à lista quando uma pessoa administradora atribuir a você a permissão de leitura.",
       "actionFailed": "Não foi possível aplicar a alteração",

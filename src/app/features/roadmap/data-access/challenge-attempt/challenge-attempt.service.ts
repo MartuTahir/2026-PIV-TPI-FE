@@ -529,6 +529,7 @@ export class ChallengeAttemptService {
       )
       .subscribe({
         next: attempt => {
+          command.opened?.(attempt.attemptId);
           if (command.nodeType === 'theoretical-challenge') {
             void this.navigate(command, attempt, studentId);
             return;

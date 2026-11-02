@@ -90,6 +90,8 @@ export class UserCapabilitiesService {
     };
   });
 
+  // The guards read a failed snapshot as a denial and redirect without a word, and `can()` hides
+  // what it guards. error-toast-exempt: the global toast is the one notice of that failure.
   private readonly resource = this.http.resource<UserCapabilities>(
     () => {
       this.refreshGeneration();

@@ -23,7 +23,7 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import type { NodeCountedAttempt } from '../../data-access/challenge-attempt/node-feedback.service';
+import type { NodeCountedAttempt } from '../../../challenges/data-access/node-feedback.service';
 import type { MissingRule, NodeType } from '../../data-access/roadmap/roadmap.models';
 import type { UnitNodeEntry } from '../../data-access/roadmap/unit-content';
 import { VisitService } from '../../data-access/roadmap/visit.service';

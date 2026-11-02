@@ -6109,6 +6109,27 @@
       "replacedMeanwhile": "Another save changed this quiz while you were editing it, so we did not overwrite it. Open it again to see the current version.",
       "conflict": "We could not save the quiz in its current state. Open it from the challenge again to check its status."
     },
+    "draw": {
+      "label": "Draw questions for each student",
+      "help": "Each student gets a different selection of the questions loaded, in random order. The points are split automatically between the ones they get.",
+      "helpLabel": "More information",
+      "helpSplit": "The points of the quiz are split evenly between the questions each student gets.",
+      "helpAll": "If they get all of them, nobody has different questions: only the order changes.",
+      "unsupportedHelp": "This quiz has fixed questions next to drawn ones, or several draw groups. It was created outside the composer and the draw cannot be turned on or changed here.",
+      "openNotice": "There are open questions that cannot be part of the draw.",
+      "openHelp": "The professor grades open questions. If one were in the draw, a student who did not get it would wait for a grading that does not exist. For now only the self-graded ones are allowed.",
+      "openNotAllowed": "Open questions ({{ positions }}) cannot be part of the draw. Remove them from the quiz.",
+      "removeOpen": "Remove open questions",
+      "excluded": "Remove it to draw",
+      "each": "Each student gets",
+      "of": "of {{ total }} questions",
+      "fewer": "One question fewer per student",
+      "more": "One question more per student",
+      "share": "Each question is worth {{ points }} points.",
+      "panelLabel": "Questions per student",
+      "reviewValue": "Draw: {{ count }} of {{ total }} per student",
+      "splitDoesNotFit": "With {{ count }} questions per student the points cannot be split evenly and add up to the total. Try another amount."
+    },
     "mode": {
       "navigation": "Navigation",
       "navigationFree": "Free",
@@ -9179,7 +9200,8 @@
       "header": {
         "title": "Theoretical challenge",
         "subtitle": "Answer the questions.",
-        "backToRoadmap": "Back to roadmap"
+        "backToRoadmap": "Back to roadmap",
+        "backToCourse": "Back to course"
       },
       "modeChoice": {
         "title": "How would you like to view the challenge?",
@@ -9211,16 +9233,16 @@
         "noteLate": "The deadline passed: the answers you saved before it are taken. This cannot be undone."
       },
       "sent": {
-        "sendingTitle": "Submitting",
         "sending": "Submitting your attempt…",
-        "title": "Submitted!",
-        "text": "Your attempt was delivered successfully.",
-        "seeResult": "See result"
+        "waitingItems": "Checking what happened to your items…",
+        "seeResult": "See the result without waiting",
+        "title": "Submitted!"
       },
       "review": {
         "title": "My answers",
         "subtitle": "What you answered and how each question went.",
-        "back": "Back to the attempt",
+        "backToAttempts": "Back to my attempts",
+        "backToSummary": "Back to summary",
         "loading": "Loading your answers...",
         "loadErrorTitle": "We could not open your answers",
         "notFound": "We could not find an attempt available for review. Open it from the challenge again.",
@@ -9264,6 +9286,7 @@
         "expiredTitle": "The correction period ended",
         "expiredText": "The grading deadline passed and the attempt closed without a grade.",
         "viewAnswers": "See my answers",
+        "viewSummary": "See summary",
         "showDetail": "Show details on this screen",
         "closedTitle": "The attempt was closed",
         "closedText": "The time ran out and this challenge closes without a submission, so there is no grade.",
@@ -14524,7 +14547,7 @@
         "organizationLogo": {
           "label": "Organization logo",
           "menu": "Change logo",
-          "hint": "SVG, PNG or WebP, up to 512 KB. It shows in the sidebar and the top bar.",
+          "hint": "SVG, PNG or WebP, up to 512 KB. Shown in the main navigation and on the sign-in screen.",
           "upload": "Upload logo",
           "change": "Change logo",
           "remove": "Remove logo",
@@ -22952,6 +22975,35 @@
       "libraryAgainMany": "You have {{ count }} saved: which one do you want to see again?"
     }
   },
+  "challengeItemRecap": {
+    "title": "Your items after the challenge",
+    "intro": "This is what happened to the items you brought into the challenge.",
+    "itemNames": {
+      "ABSORB_FAILURE": "Shield",
+      "BOOST_XP": "XP boost",
+      "BOOST_COINS": "Coin boost"
+    },
+    "itemUsed": "Used during the challenge.",
+    "itemKept": "Unused and its charges remain.",
+    "itemPending": "Whether it was used is still being recorded.",
+    "itemPendingHint": "Check your inventory in a few minutes.",
+    "itemStatus": {
+      "ABSORB_FAILURE": {
+        "used": "The shield absorbed a failure.",
+        "kept": "The shield did not need to activate."
+      },
+      "BOOST_XP": {
+        "used": "The XP boost was applied.",
+        "kept": "Unused and its charges remain."
+      },
+      "BOOST_COINS": {
+        "used": "The coin boost was applied.",
+        "kept": "Unused and its charges remain."
+      }
+    },
+    "xpBonus": "+{{ xp }} XP from the boost",
+    "coinsBoostApplied": "The boost was applied to the coins you earned."
+  },
   "hexWorld": {
     "readingFailed": "We could not read your reading progress. Try again to see its current state.",
     "zoneLinks": "Zones of this island",
@@ -24007,6 +24059,7 @@
     "retiredBody": "They no longer show in the path, along with their nodes. Students keep the progress they had in them, and if the unit is reactivated in Subjects it comes back with its nodes.",
     "nodeOne": "1 node",
     "nodeMany": "{{ n }} nodes",
+    "pickedNodeCount": "{{ n }} nodes selected",
     "understood": "Got it",
     "editInCourse": "↗ Edit the nodes in the subject",
     "tabNodes": "Graph",
@@ -24570,8 +24623,8 @@
       "xpLabel": "Minimum XP (optional)",
       "xpHint": "Leave it empty if you do not ask for a minimum. A whole number, 0 or more.",
       "xpInvalid": "Type a whole number of 0 or more, without sign or decimals.",
-      "unsupportedTitle": "This rule has groups",
-      "unsupportedBody": "Unit rules are made of units and a minimum XP. The saved rule is shown, but it cannot be changed from here."
+      "unsupportedTitle": "This rule needs another editor",
+      "unsupportedBody": "This rule includes groups or nodes. The saved rule is shown, but cannot be changed here."
     },
     "combinedHint": "This node has combined rules (with groups): edit them from the node rules editor.",
     "xpUnsupportedTitle": "This rule asks for a minimum XP",
@@ -24733,17 +24786,12 @@
       "groupMissing": "The active group no longer exists. Choose another group and apply again."
     },
     "backToMap": "Back to the map",
-    "candidatesUnits": "Available units",
-    "candidatesNodes": "Available nodes",
-    "searchUnit": "Search unit",
-    "searchUnitPlaceholder": "Search unit…",
-    "searchNode": "Search node",
-    "searchNodePlaceholder": "Search node…",
+    "candidatesUnits": "Available units and nodes",
+    "searchUnit": "Search units or nodes",
+    "searchUnitPlaceholder": "Search units or nodes…",
     "filter": {
       "label": "Show",
-      "all": "All",
       "available": "Available",
-      "picked": "Selected",
       "allNodes": "All",
       "pickedNodes": "Selected"
     },
@@ -24777,11 +24825,9 @@
       "auto": "Automatically",
       "rules": "With prerequisites",
       "match": "Completion",
-      "all": "All",
       "allNodes": "All",
       "any": "Any",
-      "matchHelpUnit": "All: every chosen unit must be completed. Any: one is enough.",
-      "matchHelpNode": "All: every chosen node must be completed. Any: one is enough."
+      "matchHelpUnit": "All: every chosen element must be completed. Any: one is enough."
     },
     "pickedUnits": "Selected units",
     "pickedNodes": "Selected nodes",
@@ -24800,6 +24846,8 @@
       "xpToo": "Also needs {{ xp }} XP.",
       "none": "No prerequisites",
       "one": "Requires {{ name }}",
+      "allElements": "Requires the {{ n }} selected elements",
+      "anyElements": "Requires any of the {{ n }} elements",
       "allUnits": "Requires the {{ n }} selected units",
       "anyUnits": "Requires any of the {{ n }} units",
       "allNodes": "Requires the {{ n }} selected nodes",
@@ -24814,6 +24862,9 @@
       "title": "Access settings",
       "noneUnits": "No unit selected",
       "noneNodes": "No node selected",
+      "noneElements": "No element selected",
+      "oneElement": "1 element selected",
+      "manyElements": "{{ n }} elements selected",
       "oneUnit": "1 unit selected",
       "manyUnits": "{{ n }} units selected",
       "oneNode": "1 node selected",
@@ -32769,7 +32820,8 @@
         "brand": "Platform",
         "permissions": "Roles and permissions",
         "accounts": "Platform accounts",
-        "basePacks": "Base packs"
+        "basePacks": "Base packs",
+        "legalTerms": "Terms and Conditions"
       },
       "readDeniedDescription": "You can return to the list when a platform administrator grants you read access.",
       "actionFailed": "We could not apply the change",
@@ -33730,6 +33782,11 @@
       "body": "The student starts with this text. You can include a hint or the outline of the query.",
       "file": "starter.sql"
     },
+    "source": {
+      "label": "Answer file in the repository",
+      "hint": "Optional. With a file here, the student solves the exercise in the desktop app (when the platform enables it) and delivers that file of the repository. Empty, it is solved in the browser.",
+      "placeholder": "solution.sql"
+    },
     "datasets": {
       "title": "Datasets",
       "hint": "Load the rows used to run the student's query and the teacher's solution.",
@@ -33784,6 +33841,8 @@
       "datasetsInvalid": "The key needs between 1 and 5 datasets with unique valid identifiers.",
       "seedTooLong": "Each dataset seed allows up to 100,000 characters.",
       "toleranceInvalid": "The stored numeric tolerance must be a number greater than or equal to zero.",
+      "sourceInvalid": "The answer file must be a path relative to the repository ending in .sql, with up to 5 folders and 120 characters, and no reserved names.",
+      "sourceReserved": "starter.sql is the starting text of the editor: choose another file for the answer.",
       "schemaRejected": "Review the initial schema: use valid CREATE, ALTER or INSERT statements for the exercise database.",
       "referenceRejected": "Review the reference solution: it must run successfully with the selected task kind and initial data.",
       "verifyRejected": "Review the verification query: it must be a single SELECT query that reads the final state and produces the expected result.",
@@ -33830,6 +33889,7 @@
     "nodeActions": {
       "menu": "Actions for {{ name }}",
       "edit": "Edit node",
+      "rule": "Node rule",
       "change": "Change type",
       "changeHeading": "Change node type",
       "move": "Move to section",
@@ -33841,6 +33901,12 @@
       "deleteFailed": "The node could not be removed.",
       "saved": "Node changes saved.",
       "deleted": "Node removed from the map."
+    },
+    "dialogs": {
+      "biome": "Change section biome",
+      "rename": "Rename section",
+      "newZone": "Create subsection",
+      "moveNode": "Move node"
     },
     "sectionActions": {
       "biome": "Theme / biome",
@@ -34050,23 +34116,18 @@
       "createShort": "Create"
     },
     "panel": {
-      "tabData": "Data",
       "tabRule": "Unlock rule",
       "empty": "Choose a node on the map to see its rule.",
-      "otherDrafts": "Unsaved changes in: {{ names }}.",
-      "tabUnlock": "Unlock"
+      "otherDrafts": "Unsaved changes in: {{ names }}."
     },
     "data": {
       "name": "Name",
       "mandatory": "Mandatory to complete the unit",
       "editHint": "The rest of the node is edited on the course map.",
       "nameHint": "Between {{ min }} and {{ max }} characters.",
-      "nameTooShort": "The name needs at least {{ n }} characters.",
-      "nameTooLong": "The name allows up to {{ n }} characters.",
       "mandatoryHint": "Only a mandatory node can be a prerequisite of another one.",
       "mandatoryFixed": "This node type keeps its mandatory setting.",
       "errorTitle": "The data was not saved",
-      "saveFailed": "The data was not saved. Try again; what you typed is still here.",
       "save": "Save data",
       "saving": "Saving…",
       "moveSection": {
@@ -34122,15 +34183,10 @@
       "connectOn": "Connect mode: choose the source, then the target.",
       "connectOff": "Select mode.",
       "selected": "“{{ name }}”, {{ unit }}. Unlocks with: {{ rule }}.",
-      "leafRemoved": "“{{ name }}” removed from the rule (not saved).",
       "subgroupAdded": "{{ group }} created and active.",
-      "discarded": "Changes discarded.",
-      "saved": "Rule of “{{ name }}” saved.",
       "pending": "Proposed relation: “{{ source }}” → “{{ target }}”. Choose its type.",
       "pendingCancelled": "Relation cancelled; nothing was created.",
-      "requiresDrafted": "“{{ source }}” added to the rule of “{{ target }}”. Save the rule to confirm it.",
-      "dataSaved": "Data of “{{ name }}” saved.",
-      "leafAdded": "{{ name }} added to {{ group }}."
+      "requiresSaved": "“{{ source }}” added as a requirement of “{{ target }}”."
     },
     "edge": {
       "title": "Relation",
@@ -34167,10 +34223,8 @@
       "infoExplain": "Informational relation: it does not block access.",
       "removeRelation": "Remove relation",
       "belongsOrigin": "This relation is part of the unlock rule of the origin node.",
-      "pendingTitle": "Pending removal",
       "pendingBody": "The relation will be removed when you save the rule changes.",
-      "undo": "Undo",
-      "undone": "The relation was restored."
+      "undo": "Undo"
     },
     "leave": {
       "title": "Leave without saving the rules?",
@@ -34184,7 +34238,6 @@
       "subsection": "Subsection",
       "optional": "Optional",
       "add": "Add",
-      "connect": "Connect",
       "edit": "Edit",
       "change": "Change",
       "resetRoute": "Reset route",
@@ -34249,40 +34302,56 @@
       "title": "Connections ({{ n }})",
       "label": "Connections",
       "incoming": "Incoming",
-      "outgoing": "Outgoing"
+      "outgoing": "Outgoing",
+      "needs": "Needs",
+      "unlocks": "Unlocks",
+      "empty": "No connections here yet.",
+      "sectionNeeds": "Entry requirements"
     },
     "inspector": {
+      "editHint": "To edit, use the ⋮ menu on the map.",
       "open": "Inspector",
+      "visibility": "Visibility",
+      "windowFrom": "From",
+      "windowUntil": "Until",
+      "visible": "Visible",
+      "hidden": "Hidden",
       "close": "Hide the inspector",
-      "pick": "Pick prerequisites on the map",
-      "pickInstructions": "Select prerequisites on the map. Enter confirms and Esc cancels.",
       "prerequisites": "Prerequisites",
       "dependents": "Dependents",
       "empty": "No connections.",
       "node": "Node",
       "section": "Section",
-      "removeAria": "Remove connection with {{ name }}",
-      "remove": "Remove",
-      "confirm": "Remove the connection with {{ name }}?",
-      "confirmAria": "Confirm removing the connection with {{ name }}",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "mandatory": "Required",
+      "optional": "Optional",
+      "assignedChallenge": "Assigned challenge",
+      "content": "Content",
+      "attempts": "Attempts",
+      "maxAttempts": "Maximum attempts",
+      "retriesAllowed": "Retries allowed",
+      "retrySource": "Configuration",
+      "fromChallenge": "From challenge",
+      "fromNode": "From node",
+      "window": "Window",
+      "unbounded": "Unbounded",
+      "information": "Information",
+      "type": "Type",
+      "order": "Order",
+      "xpReward": "XP reward",
+      "contentKind": "Content type",
+      "unknown": "Unavailable"
     },
     "unlock": {
       "stateLabel": "Status",
-      "stateAuto": "Unlocks automatically",
-      "stateEmpty": "No requirements yet",
       "stateAll": "Requires every requirement",
       "stateAny": "Requires any requirement",
       "question": "How does it unlock?",
-      "auto": "Automatic",
-      "rules": "With requirements",
       "autoNote": "Available automatically",
       "group": "Requirement group",
       "active": "Active",
       "match": "Completion",
       "matchHelp": "All: the student meets every requirement (AND). Any: one is enough (OR).",
-      "all": "All",
-      "any": "Any",
       "xp": "Minimum XP",
       "optional": "Optional",
       "xpAria": "Minimum XP (optional)",
@@ -34295,10 +34364,7 @@
       "addSubgroup": "Subgroup",
       "noRequirements": "No requirements yet. Use «+ Add».",
       "leafKind": "Required node",
-      "subgroupMeta": "{{ mode }} · {{ n }} items",
       "addSelected": "Add ({{ n }})",
-      "countOne": "{{ n }} requirement",
-      "countMany": "{{ n }} requirements",
       "info": "More information",
       "pickerTitle": "Add requirement",
       "searchLabel": "Search node",
@@ -34315,7 +34381,6 @@
       "results": "Results"
     },
     "footer": {
-      "unsaved": "Unsaved",
       "saved": "Saved",
       "saving": "Saving…",
       "discard": "Discard",

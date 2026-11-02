@@ -54,6 +54,7 @@ function stubTermsService(): TermsService {
     isLoading: (): boolean => false,
     error: (): unknown => undefined,
     hasValue: (): boolean => true,
+    reload: (): boolean => true,
   };
   return {
     currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
@@ -63,6 +64,7 @@ function stubTermsService(): TermsService {
     historyResource: (): unknown => pageResource,
     myHistoryResource: (): unknown => pageResource,
     revokeTerms: (): Observable<void> => of(undefined),
+    ownAcceptanceChanges: signal(0),
   } as unknown as TermsService;
 }
 
@@ -579,6 +581,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
 
   function emptyPageResource(): object {
     return {
+      reload: () => true,
       value: () => ({ content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
       isLoading: () => false,
       error: () => undefined,
@@ -648,6 +651,7 @@ describe('ProfilePageComponent upcoming terms notice', () => {
               dismissTermsNotice(versionCode),
             withdrawPreAcceptance: (): Observable<void> => withdrawPreAcceptance(),
             revokeTerms: (): Observable<void> => of(undefined),
+            ownAcceptanceChanges: signal(0),
           } as unknown as TermsService,
         },
         {
@@ -1269,6 +1273,7 @@ describe('ProfilePageComponent cancelled launch notice', () => {
             ...termsStub,
             dismissCancelledTermsNotice: (versionCode: string): Observable<void> =>
               dismissCancelledTermsNotice(versionCode),
+            ownAcceptanceChanges: signal(0),
           } as unknown as TermsService,
         },
         {

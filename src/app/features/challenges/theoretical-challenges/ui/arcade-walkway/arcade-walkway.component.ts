@@ -570,8 +570,8 @@ export class ArcadeWalkwayComponent {
    */
   readonly awaitingReview = input(false);
 
-  /** Whether the attempt came from a roadmap unit: the sign then leads back there, else it leads home. */
-  readonly hasRoadmap = input(false);
+  /** Whether the attempt's course is known: the sign then leads back to it, else it leads home. */
+  readonly hasCourse = input(false);
 
   /** The student asked to leave the delivered attempt, from the sign at the end of the tour. */
   readonly leave = output<void>();
