@@ -150,7 +150,9 @@ import { QuizEditSeed, quizEditSeed } from '../../ui/quiz-composer/quiz-edit-see
 import {
   DEFAULT_DRAW_COUNT,
   POOL_RULE,
+  adjacentFittingCount,
   clampDrawCount,
+  nearestFittingCount,
   excludedPositions,
   poolPointsFit,
   poolRules,
@@ -772,6 +774,26 @@ export class ComposeQuizPageComponent {
   readonly drawBlocked = signal<'wizard' | 'unsupported' | null>(null);
   /** The amount of questions each student gets, between 1 and the questions of the quiz. */
   readonly drawAmount = computed(() => clampDrawCount(this.drawCount(), this.selected().length));
+  /** The amount the stepper goes to with "fewer", or null when there is none that closes. */
+  readonly drawLess = computed(() =>
+    adjacentFittingCount(
+      this.drawAmount(),
+      -1,
+      this.selected().length,
+      this.fullScore(),
+      this.gradeScale(),
+    ),
+  );
+  /** The amount the stepper goes to with "more", or null when there is none that closes. */
+  readonly drawMore = computed(() =>
+    adjacentFittingCount(
+      this.drawAmount(),
+      1,
+      this.selected().length,
+      this.fullScore(),
+      this.gradeScale(),
+    ),
+  );
   /** What each question is worth while the draw is on. */
   readonly drawShareLabel = computed(() =>
     formatCents(poolShareCents(this.fullScore(), this.drawAmount()), this.i18n.locale()),
@@ -1490,7 +1512,11 @@ export class ComposeQuizPageComponent {
     if (this.drawBlocked() !== null) return;
     this.randomDraw.set(value);
     if (value) {
-      this.drawCount.set(clampDrawCount(DEFAULT_DRAW_COUNT, this.selected().length));
+      // Not clamped to the questions loaded so far: `drawAmount` does it, so questions added after
+      // turning the draw on do not find the amount stuck at 1.
+      this.drawCount.set(
+        nearestFittingCount(DEFAULT_DRAW_COUNT, this.fullScore(), this.gradeScale()),
+      );
       this.selected.update(list => this.withDrawPoints(list));
       return;
     }
@@ -1504,6 +1530,15 @@ export class ComposeQuizPageComponent {
   onDrawCountChange(count: number): void {
     this.drawCount.set(clampDrawCount(count, this.selected().length));
     this.selected.update(list => this.withDrawPoints(list));
+  }
+
+  /**
+   * Moves the amount of questions each student gets to the next one whose split closes.
+   * @param direction -1 for fewer, 1 for more
+   */
+  onDrawStep(direction: -1 | 1): void {
+    const next = direction < 0 ? this.drawLess() : this.drawMore();
+    if (next !== null) this.onDrawCountChange(next);
   }
 
   /** Takes the open questions out of the quiz: the draw cannot hold them. */

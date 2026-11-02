@@ -357,9 +357,9 @@
                   <generic-button
                     variant="ghost"
                     size="sm"
-                    [disabled]="drawAmount() <= 1"
+                    [disabled]="drawLess() === null"
                     [ariaLabel]="'myQuiz.draw.fewer' | t"
-                    (click)="onDrawCountChange(drawAmount() - 1)"
+                    (click)="onDrawStep(-1)"
                   >
                     −
                   </generic-button>
@@ -367,9 +367,9 @@
                   <generic-button
                     variant="ghost"
                     size="sm"
-                    [disabled]="drawAmount() >= selected().length"
+                    [disabled]="drawMore() === null"
                     [ariaLabel]="'myQuiz.draw.more' | t"
-                    (click)="onDrawCountChange(drawAmount() + 1)"
+                    (click)="onDrawStep(1)"
                   >
                     +
                   </generic-button>

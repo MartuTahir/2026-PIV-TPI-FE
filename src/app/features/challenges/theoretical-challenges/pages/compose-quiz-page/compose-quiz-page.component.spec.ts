@@ -2239,7 +2239,7 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.canSave()).toBe(false);
       expect(page.contentProblem()?.text).toContain('abiertas');
       expect(page.contentProblem()?.position).toBe(2);
-      expect(element.textContent).toContain('No entra al sorteo');
+      expect(element.textContent).toContain('Quitala para poder sortear');
 
       page.removeOpenQuestions();
 
@@ -2268,6 +2268,30 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.contentProblem()?.text).toContain('18');
       page.onDrawCountChange(17);
       expect(page.canSave()).toBe(true);
+    });
+
+    it('keeps asking 3 each student when the draw is turned on before the questions are added', async () => {
+      await start();
+      page.onRandomDrawChange(true);
+
+      manyQuestions(10).forEach(question => page.addItem(question));
+
+      expect(page.drawAmount()).toBe(3);
+      expect(points()[0]).toBe('33,33');
+    });
+
+    it('steps over the amounts whose split does not close and stops at the last one that does', async () => {
+      await start();
+      manyQuestions(19).forEach(question => page.addItem(question));
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(17);
+
+      expect(page.drawMore()).toBeNull();
+      page.onDrawStep(1);
+      expect(page.drawAmount()).toBe(17);
+      page.onDrawStep(-1);
+      expect(page.drawAmount()).toBe(16);
+      expect(page.drawMore()).toBe(17);
     });
 
     it('goes back to the automatic split and to fixed questions when it is turned off', async () => {

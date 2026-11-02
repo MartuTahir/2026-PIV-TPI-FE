@@ -58,6 +58,51 @@ export function poolPointsFit(count: number, fullScore: number, scale: GradeScal
   );
 }
 
+/** How far from the asked amount the composer looks for one whose split closes. */
+const FIT_SEARCH_LIMIT = 100;
+
+/**
+ * The amount of questions each student gets that the equal split can close, nearest to the asked one
+ * (the lower one when two are equally near). On a scale of 10 only 1, 2, 4, 5, 8, 10... close, so the
+ * default of 3 moves to 2.
+ * @param count the amount asked for
+ * @param fullScore the full score of the quiz, in cents of its scale
+ * @param scale the scale the points are typed in
+ * @returns the amount that closes, or the one asked for when none does
+ */
+export function nearestFittingCount(count: number, fullScore: number, scale: GradeScale): number {
+  const start = Math.max(1, Math.trunc(count));
+  for (let distance = 0; distance <= FIT_SEARCH_LIMIT; distance++) {
+    for (const candidate of [start - distance, start + distance]) {
+      if (candidate >= 1 && poolPointsFit(candidate, fullScore, scale)) return candidate;
+    }
+  }
+  return start;
+}
+
+/**
+ * The next amount in a direction that the equal split can close, so the stepper skips the ones the
+ * backend would refuse.
+ * @param count the current amount
+ * @param direction -1 for fewer questions, 1 for more
+ * @param questions how many questions the quiz has, the most a student can get
+ * @param fullScore the full score of the quiz, in cents of its scale
+ * @param scale the scale the points are typed in
+ * @returns the amount, or null when there is none between the current one and the end
+ */
+export function adjacentFittingCount(
+  count: number,
+  direction: -1 | 1,
+  questions: number,
+  fullScore: number,
+  scale: GradeScale,
+): number | null {
+  for (let next = count + direction; next >= 1 && next <= questions; next += direction) {
+    if (poolPointsFit(next, fullScore, scale)) return next;
+  }
+  return null;
+}
+
 /**
  * Where the questions a pool cannot hold are, in the order of the list.
  * @param types the type of each question of the quiz
