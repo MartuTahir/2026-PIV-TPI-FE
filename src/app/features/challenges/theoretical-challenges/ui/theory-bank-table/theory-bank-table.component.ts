@@ -38,7 +38,7 @@ const ROWS_PER_SCREEN = 50;
 const NARROW_QUERY = '(max-width: 80rem)';
 
 /**
- * Formats an ISO instant as a local `dd/mm/yyyy hh:mm` date.
+ * Formats an ISO instant as a local date with a 24-hour clock (`dd/mm/yyyy hh:mm`), never AM/PM.
  * @param iso the instant sent by the backend, always UTC
  * @param locale the locale of the active language
  * @returns the formatted date, or the raw value when it cannot be parsed
@@ -54,6 +54,8 @@ export const formatBankDate = (iso: string, locale = 'es-AR'): string => {
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
+    // h23 and not hour12:false: some locales print midnight as 24:00 with the latter.
+    hourCycle: 'h23',
   });
 };
 

@@ -34,7 +34,7 @@ export class LocalDayPipe implements PipeTransform {
   }
 }
 
-/** Day and time of the language: `{{ at | localDateTime }}` is `24/10/2026, 15:45` or `10/24/2026, 03:45 PM`. */
+/** Day and time of the language on a 24-hour clock, never AM/PM: `{{ at | localDateTime }}` is `24/10/2026, 15:45` or `10/24/2026, 15:45`. */
 @Pipe({ name: 'localDateTime', standalone: true, pure: false })
 export class LocalDateTimePipe implements PipeTransform {
   private readonly i18n = inject(I18nPort);
@@ -48,8 +48,8 @@ export class LocalDateTimePipe implements PipeTransform {
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-      // Argentina reads a 24-hour clock; English keeps the 12-hour one.
-      hour12: this.i18n.lang() === 'en',
+      // 24-hour clock in every language. h23 and not hour12:false: some locales print midnight as 24:00 with the latter.
+      hourCycle: 'h23',
     }).format(date);
   }
 }
