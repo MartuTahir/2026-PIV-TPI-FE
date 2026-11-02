@@ -207,11 +207,19 @@ describe('ChallengeEntryItemsService', () => {
 
     function answer(http: HttpTestingController, started: object, provisioning: object): void {
       http
-        .expectOne(req => req.url.includes('attempts/me') && req.url.includes('status=STARTED'))
+        .expectOne(
+          req =>
+            req.url.includes('attempts/me') &&
+            req.url.includes('status=STARTED') &&
+            req.url.includes('size=48'),
+        )
         .flush(started);
       http
         .expectOne(
-          req => req.url.includes('attempts/me') && req.url.includes('status=PROVISIONING'),
+          req =>
+            req.url.includes('attempts/me') &&
+            req.url.includes('status=PROVISIONING') &&
+            req.url.includes('size=48'),
         )
         .flush(provisioning);
     }

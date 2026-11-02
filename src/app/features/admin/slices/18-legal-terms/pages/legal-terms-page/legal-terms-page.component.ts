@@ -41,6 +41,7 @@ import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus
 import { FillDrawerHeightDirective } from '../../../../../../core/ui/fill-drawer-height/fill-drawer-height.directive';
 import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { LegalTextComponent } from '../../../../../../core/ui/legal-text/legal-text.component';
 import { valueOr } from '../../../../../../core/http';
 import {
   I18nParams,
@@ -278,6 +279,7 @@ function semVerOf(code: string | null | undefined): SemVer {
     GenericSegmented,
     GenericSelect,
     GenericSkeleton,
+    LegalTextComponent,
     LocalePickerComponent,
     TermsAuditComponent,
     GenericTextarea,
@@ -904,13 +906,28 @@ export class LegalTermsPageComponent {
       },
       error: (error: unknown) => {
         this.saving.set(false);
-        this.saveError.set(
-          error instanceof ApiError && error.slug === 'validation'
-            ? this.i18n.t('admin.legalTerms.errors.validation')
-            : this.i18n.t('admin.legalTerms.errors.saveFailed'),
-        );
+        this.saveError.set(this.saveFailureText(error));
       },
     });
+  }
+
+  /**
+   * Text for a failed save. A body past the limit also has the `validation` type, so it is told
+   * apart first: asking to complete the fallback language would send the person the wrong way.
+   */
+  private saveFailureText(error: unknown): string {
+    if (!(error instanceof ApiError)) return this.i18n.t('admin.legalTerms.errors.saveFailed');
+    if (error.code === 'PAYLOAD_TOO_LARGE') {
+      const max = error.params['max'];
+      return typeof max === 'number'
+        ? this.i18n.t('admin.legalTerms.errors.tooLarge', { maxKb: Math.floor(max / 1024) })
+        : error.message;
+    }
+    return this.i18n.t(
+      error.slug === 'validation'
+        ? 'admin.legalTerms.errors.validation'
+        : 'admin.legalTerms.errors.saveFailed',
+    );
   }
 
   /**

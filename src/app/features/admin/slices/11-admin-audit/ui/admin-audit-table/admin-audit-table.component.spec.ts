@@ -282,17 +282,35 @@ describe('AdminAuditTableComponent', () => {
     ]);
   });
 
-  it('columns_onlyThoseTheBackendCanOrder_areSortable', () => {
+  it('columns_everyDataColumn_isSortableAndTheActionsColumnIsNot', () => {
     // GIVEN / WHEN
     fixture.componentRef.setInput('entries', [entry]);
 
-    // THEN: the person, the name and the change are computed on screen, so the backend cannot order them
+    // THEN: the backend orders some of them; the rest are ordered on the page on screen
     expect(
       component
         .columns()
         .filter(column => column.sortable)
         .map(column => column.key),
-    ).toEqual(['occurredAt', 'resourceKey']);
+    ).toEqual(['occurredAt', 'actor', 'action', 'resource', 'resourceKey', 'change']);
+  });
+
+  it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
+    // GIVEN
+    const requested: string[] = [];
+    component.changeRequested.subscribe((id: string) => requested.push(id));
+    fixture.componentRef.setInput('view', 'cards');
+    fixture.componentRef.setInput('entries', [entry]);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelectorAll('li.audit-card').length).toBe(1);
+    expect(element.querySelector('generic-table')).toBeNull();
+    element.querySelector<HTMLButtonElement>('li.audit-card button')?.click();
+    expect(requested).toEqual([entry.eventId]);
   });
 
   it('sortChange_sortableColumn_asksTheBackendOrderByItsWireField', () => {

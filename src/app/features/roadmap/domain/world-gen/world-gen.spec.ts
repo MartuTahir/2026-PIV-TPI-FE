@@ -14,13 +14,11 @@ import {
   LIBRARY_ID,
   NB,
   faceDoor,
-  withCourseMentor,
   WORLD_BIOMES,
 } from './world-gen';
 import { CYBER, cyberFitOf, isCyberModel } from './cyberpunk-kit';
 import { zombieThin } from './zombie-assets';
 import { LIBRARIAN } from '../npc/npc-dialogue';
-import { DEFAULT_MENTOR_LOOK } from '../npc/mentor-look';
 
 const section = (over: Partial<Section> = {}): Section => ({
   id: 'u1',
@@ -963,46 +961,7 @@ describe('world-gen v2 (world per section)', () => {
   });
 });
 
-describe('withCourseMentor (T-69.2)', () => {
-  const look = { ...DEFAULT_MENTOR_LOOK, beard: false };
-
-  it('names the librarian as the teacher chose and carries the look for the engine', () => {
-    const w = withCourseMentor(genSectionWorld(section(), 'a1'), { name: 'Marta', look });
-    const librarian = w.npcs.find(n => n.role === 'librarian')!;
-    expect(librarian.character.displayName).toBe('Marta');
-    expect(w.mentorLook).toEqual(look);
-  });
-
-  it('never changes the shared LIBRARIAN character', () => {
-    withCourseMentor(genSectionWorld(section(), 'a1'), { name: 'Marta', look: null });
-    expect(LIBRARIAN.displayName).toBeUndefined();
-  });
-
-  it('keeps Hernán as he comes when the course did not change him', () => {
-    const w = withCourseMentor(genSectionWorld(section(), 'a1'), { name: null, look: null });
-    expect(w.npcs.find(n => n.role === 'librarian')!.character.displayName).toBeUndefined();
-    expect(w.mentorLook).toBeNull();
-  });
-
-  it('renames the librarian in space too, where it is the only character', () => {
-    const s = section({ biome: 'space' });
-    const withChallenges = {
-      ...s,
-      modules: s.modules.map((m, i) => ({
-        ...m,
-        challenge: i % 2 === 0 ? ('theoretical' as const) : ('practical' as const),
-      })),
-    };
-    const w = withCourseMentor(genSectionWorld(withChallenges, 'a1'), {
-      name: 'Marta',
-      look: null,
-    });
-    expect(w.npcs.map(n => n.role)).toEqual(['librarian']);
-    expect(w.npcs[0].character.displayName).toBe('Marta');
-  });
-});
-
-describe('the course guide is always placed (T-69.2)', () => {
+describe('Archibaldo, the guide of every course, is always placed', () => {
   // A crowded unit: many nodes and annexes around the start used to leave no room for it
   const crowded = (biome: Section['biome']): Section => {
     const s = section({ biome });

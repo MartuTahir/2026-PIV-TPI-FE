@@ -36,6 +36,66 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
     fixture.detectChanges();
   };
 
+  it('keeps a CLOZE field compact while allowing its long-option popup to expand', () => {
+    render('CLOZE', {
+      text: 'Java ___',
+      blanks: [
+        { type: 'MULTIPLE_CHOICE', payload: { options: ['long option '.repeat(100), 'second'] } },
+      ],
+    });
+    const control = fixture.debugElement.query(By.directive(GenericSelect))
+      .componentInstance as GenericSelect;
+    expect(control.inline()).toBe(true);
+    expect(control.chars()).toBe(14);
+    expect(control.variant()).toBe('listbox');
+  });
+
+  it('selects multiple long answers through actual checkbox clicks', () => {
+    const component = render('MULTIPLE_CHOICE', {
+      multipleAnswers: true,
+      options: ['long option '.repeat(100), 'second option '.repeat(100)],
+    });
+    const inputs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
+      'input[type="checkbox"]',
+    );
+    inputs[0].click();
+    fixture.detectChanges();
+    inputs[1].click();
+    fixture.detectChanges();
+    expect(component.response()).toEqual({ selectedIndexes: [0, 1] });
+  });
+
+  it('selects a long dropdown answer by opening the list and clicking its option', () => {
+    const component = render('MISSING_WORD', {
+      text: 'Complete ___',
+      gaps: [{ options: ['long option '.repeat(100), 'second option '.repeat(100)] }],
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('button[aria-haspopup="listbox"]')!.click();
+    fixture.detectChanges();
+    const option = Array.from(host.querySelectorAll<HTMLElement>('[role="option"]')).find(entry =>
+      entry.textContent?.includes('second option'),
+    );
+    expect(option).toBeDefined();
+    option!.click();
+    fixture.detectChanges();
+    expect(component.response()).toEqual({ selectedIndexes: [1] });
+  });
+
+  it('offers long gap options through a bounded listbox without changing answer indexes', () => {
+    const long = 'A long option with several words. '.repeat(30);
+    const component = render('MISSING_WORD', {
+      text: 'Complete ___',
+      gaps: [{ options: [long, 'short'] }],
+    });
+    const control = fixture.debugElement.query(By.directive(GenericSelect))
+      .componentInstance as GenericSelect;
+    expect(control.variant()).toBe('listbox');
+    change('generic-select', '1');
+    expect(component.response()).toEqual({ selectedIndexes: [1] });
+    expect(control.options()[0].label).toContain(long);
+  });
+
   it('stores a true/false selection as a boolean rather than its label', () => {
     const component = render('TRUE_FALSE', {});
     change('generic-radio-group', 'false');
@@ -108,11 +168,16 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
   });
 
   it('restores a complete saved ordering into the displayed rows', () => {
-    render('ORDERING', { items: ['First', 'Second'] }, { order: ['Second', 'First'] });
+    const component = render(
+      'ORDERING',
+      { items: ['First', 'Second'] },
+      { order: ['Second', 'First'] },
+    );
     const rows = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.ordering-row > span:first-child'),
     );
-    expect(rows.map(row => row.textContent?.trim())).toEqual(['Second', 'First']);
+    expect(rows.map(row => row.textContent?.trim())).toEqual(['B · Second', 'A · First']);
+    expect(component.response()).toEqual({ order: ['Second', 'First'] });
   });
 
   it('uses the original order when the saved answer has the wrong number of items', () => {
@@ -120,7 +185,7 @@ describe('TheoryQuestionAnswerComponent student interactions', () => {
     const rows = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.ordering-row > span:first-child'),
     );
-    expect(rows.map(row => row.textContent?.trim())).toEqual(['First', 'Second']);
+    expect(rows.map(row => row.textContent?.trim())).toEqual(['A · First', 'B · Second']);
   });
 
   it('offers no reordering actions after submission', () => {

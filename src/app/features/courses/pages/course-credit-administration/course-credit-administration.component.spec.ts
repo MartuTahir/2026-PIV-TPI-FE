@@ -74,6 +74,51 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(page.recipientError()).toContain('al menos un alumno');
     expect(page.confirming()).toBe(false);
   });
+  it('chooses one student alone from outside and leaves the amount ready to type', async () => {
+    await create();
+    const page = fixture.componentInstance;
+    page.selected.set(['b']);
+    page.query.set('br');
+    expect(page.choose('a')).toBe(true);
+    expect(page.recipients()).toEqual(['a']);
+    expect(page.query()).toBe('');
+    // Bruno was chosen before: dropping him is said, not done silently.
+    expect(page.replacedNote()).toBe('Se eligió solo a Ana; la selección anterior se quitó.');
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.chosen')?.textContent).toContain(
+      'la selección anterior se quitó',
+    );
+    await fixture.whenStable();
+    const amount = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-credit-amount] input',
+    );
+    expect(amount).not.toBeNull();
+    expect(document.activeElement).toBe(amount);
+  });
+
+  it('says nothing about a previous selection when there was none, and forgets it once changed', async () => {
+    await create();
+    const page = fixture.componentInstance;
+    page.choose('a');
+    expect(page.replacedNote()).toBe('');
+    page.selected.set(['b']);
+    page.choose('a');
+    expect(page.replacedNote()).not.toBe('');
+    page.toggle('b', true);
+    expect(page.replacedNote()).toBe('');
+  });
+
+  it('never chooses from outside a student who cannot receive credits, nor while locked', async () => {
+    await create();
+    const page = fixture.componentInstance;
+    expect(page.choose('gone')).toBe(false);
+    expect(page.recipients()).toEqual([]);
+    fixture.componentRef.setInput('canWrite', false);
+    fixture.detectChanges();
+    expect(page.choose('a')).toBe(false);
+    expect(page.recipients()).toEqual([]);
+  });
+
   it('chooses everyone once even when the roster repeats a student', async () => {
     await create();
     fixture.componentRef.setInput('students', [
@@ -251,6 +296,8 @@ describe('CourseCreditAdministrationComponent', () => {
     const page = fixture.componentInstance;
     page.query.set('Ana');
     fixture.detectChanges();
+    const nav = (fixture.nativeElement as HTMLElement).querySelector('generic-pagination nav');
+    expect(nav?.getAttribute('aria-label')).toMatch(/^Paginación de /);
     page.matchPage.set(2);
     expect(page.shownMatches()).toHaveLength(3);
     page.toggle('18', true);
@@ -273,6 +320,9 @@ describe('CourseCreditAdministrationComponent', () => {
     page.toggle('a', true);
     expect(page.editable()).toBe(false);
     expect(page.recipients()).toEqual([]);
+    const notice = (fixture.nativeElement as HTMLElement).querySelector('generic-callout');
+    expect(notice?.hasAttribute('role')).toBe(false);
+    expect(notice?.querySelectorAll('[role="status"]')).toHaveLength(1);
     page.review();
     expect(page.confirming()).toBe(false);
     page.retry();
@@ -384,6 +434,18 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(page.error()).toBeTruthy();
     expect(page.error()).not.toContain('Network');
     expect(page.saving()).toBe(false);
+  });
+  it('announces a failure once, through the live region of the kit callout', async () => {
+    await create();
+    const page = draft();
+    commands.execute.mockReturnValue(throwError(() => new Error('Network')));
+    page.review();
+    page.save();
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    // A role on the callout host would add a second live region around the kit's own.
+    expect(host.querySelector('generic-callout[role]')).toBeNull();
+    expect(host.querySelectorAll('generic-callout [role="alert"]')).toHaveLength(1);
   });
   it.each(['reason', 'student_ids', 'credits'])(
     'marks only the server-reported field on 422: %s',

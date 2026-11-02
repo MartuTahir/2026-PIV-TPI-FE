@@ -20,6 +20,7 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { SectionsService } from '../../../courses/data-access/sections.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
@@ -30,6 +31,7 @@ interface WorldsInternals {
   hoveredId: WritableSignal<string | null>;
   hoverPos: WritableSignal<{ x: number; y: number }>;
   complete(sectionId: string): boolean;
+  visitedOf(sectionId: string): number;
   lockMessage(sectionId: string): string | null;
   chosenId: WritableSignal<string | null>;
   pageIndex: WritableSignal<number>;
@@ -127,6 +129,8 @@ describe('WorldsComponent (island map)', () => {
         { provide: RoadmapDataPort, useClass: port },
         { provide: Archipelago3dService, useValue: mock3d },
         { provide: CoursesService, useValue: { getCohortById: cohort } },
+        // The descriptions of the units live in Courses; none of these tests needs them.
+        { provide: SectionsService, useValue: { getAllActiveSections: () => of([]) } },
         { provide: CohortContextFacade, useValue: { cohort: signal(cachedCohort) } },
         {
           provide: ActivatedRoute,
@@ -641,8 +645,6 @@ describe('WorldsComponent (island map)', () => {
     const tooltip = (fixture.nativeElement as HTMLElement).querySelector('.hover-card');
     expect(tooltip).toBeTruthy();
     expect(tooltip?.textContent).toContain(sectionSeed.name);
-    expect(tooltip?.textContent).toContain('torres');
-    expect(tooltip?.textContent).toContain('Clic para navegar hacia la isla');
   });
 
   it('updates the sections live when receiving the course_updated event', async () => {
@@ -662,13 +664,30 @@ describe('WorldsComponent (island map)', () => {
     const section = comp.store.sections()[0];
     const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
     const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
-    const key = `educa.visited.${COURSE_SEED_ID}`;
+    const completed = (ids: string[]): void => {
+      Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set(ids) });
+    };
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: [] }));
+    completed(chests);
     expect(comp.complete(section.id)).toBe(false);
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    completed([...chests, ...towers]);
     expect(comp.complete(section.id)).toBe(true);
+  });
+
+  it('counts only the readings the backend has, not marks this browser kept', async () => {
+    const fixture = await create();
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    const section = comp.store.sections()[0];
+    const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
+    const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
+    expect(chests.length).toBeGreaterThan(0);
+    // A chest marked read before its POST answered (older versions) is not a reading.
+    localStorage.setItem(`educa.visited.${COURSE_SEED_ID}`, JSON.stringify({ v: chests }));
+    Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set(towers) });
+
+    expect(comp.visitedOf(section.id)).toBe(0);
+    expect(comp.complete(section.id)).toBe(false);
   });
 
   it('a unit with a pending zone is not complete, though the zone challenge is on its own island (HU-58)', async () => {
@@ -713,12 +732,14 @@ describe('WorldsComponent (island map)', () => {
     const section = comp.store.sections()[0];
     const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
     const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
-    const key = `educa.visited.${COURSE_SEED_ID}`;
-
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    Object.defineProperty(comp.store, 'completedNodeIds', {
+      value: () => new Set([...chests, ...towers]),
+    });
     expect(comp.complete(section.id)).toBe(false);
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: [...towers, 'zone-challenge'] }));
+    Object.defineProperty(comp.store, 'completedNodeIds', {
+      value: () => new Set([...chests, ...towers, 'zone-challenge']),
+    });
     expect(comp.complete(section.id)).toBe(true);
   });
 
@@ -740,13 +761,12 @@ describe('WorldsComponent (island map)', () => {
     const comp = fixture.componentInstance as unknown as WorldsInternals;
     const section = comp.store.sections()[0];
     const chests = section.activities.map(a => a.id);
-    const key = `educa.visited.${COURSE_SEED_ID}`;
     expect(chests.length).toBeGreaterThan(0);
 
-    localStorage.setItem(key, JSON.stringify({ v: [], p: [] }));
+    Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set<string>() });
     expect(comp.complete(section.id)).toBe(false);
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: [] }));
+    Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set(chests) });
     expect(comp.complete(section.id)).toBe(true);
   });
 

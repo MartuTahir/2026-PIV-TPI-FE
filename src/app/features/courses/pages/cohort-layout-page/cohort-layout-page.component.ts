@@ -1,13 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  ElementRef,
   computed,
   effect,
   inject,
   input,
   signal,
-  viewChild,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { catchError, finalize, forkJoin, map, of, throwError } from 'rxjs';
@@ -17,7 +15,6 @@ import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/u
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
-import { stickyInsetOf } from '../../../../core/layout/page/sticky-inset';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -35,6 +32,7 @@ import {
 } from '../../data-access/professor-assignment.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
+import { EditedChallengeNoticeComponent } from '../../ui/edited-challenge-notice/edited-challenge-notice.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
 /**
@@ -66,6 +64,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     RouterOutlet,
     CohortProfessorHeaderComponent,
     CohortProfessorNavComponent,
+    EditedChallengeNoticeComponent,
     ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
@@ -110,18 +109,14 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           (openRoadmap)="openRoadmap(currentCohort.id)"
         />
 
-        <div #navSentinel class="sticky-nav-sentinel" aria-hidden="true"></div>
         <app-cohort-professor-nav
           [cohortId]="currentCohort.id"
-          [courseName]="courseDisplayName()"
-          [isSticky]="isNavSticky()"
           [canWrite]="canWrite()"
           [isStudent]="isStudent()"
           [aiEnabled]="currentCohort.aiEnabled === true"
           [hiddenTabs]="hiddenTabs()"
           [isArchived]="isArchived()"
           [canViewDashboard]="canViewDashboard()"
-          [canViewIntegrity]="canViewIntegrity()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -135,6 +130,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
+            <app-edited-challenge-notice [canWrite]="canWrite()" />
             <router-outlet />
           </div>
         </main>
@@ -156,6 +152,9 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
   `,
   styles: `
     :host {
+      /* Inside a course only the shell header stays in view: read by the page header. */
+      --page-head-position: static;
+
       display: block;
       min-height: 100vh;
       background: var(--tpi-bg);
@@ -190,17 +189,8 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
 
     /* A task page that leaves the course (adding a challenge to a section) hides the tabs too: the
        breadcrumb and its back link already say where it belongs and how to go back. */
-    :host:has([data-hide-course-nav]) app-cohort-professor-nav,
-    :host:has([data-hide-course-nav]) .sticky-nav-sentinel {
+    :host:has([data-hide-course-nav]) app-cohort-professor-nav {
       display: none;
-    }
-
-    .sticky-nav-sentinel {
-      height: 1px;
-      width: 100%;
-      margin-bottom: -1px;
-      opacity: 0;
-      pointer-events: none;
     }
 
     .state-container {
@@ -247,10 +237,6 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
-  /** The integrity board is the evidence of the attempts of the course: teachers only. */
-  readonly canViewIntegrity = computed(
-    () => !this.facade.isStudent() && this.permissions.can('viewAttemptEvidence'),
-  );
   readonly isStudent = this.facade.isStudent;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
@@ -337,11 +323,6 @@ export class CohortLayoutPageComponent {
     };
   });
 
-  private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
-  private readonly nav = viewChild(CohortProfessorNavComponent, { read: ElementRef });
-  readonly isNavSticky = signal(false);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const cohort = this.cohort();
@@ -354,48 +335,6 @@ export class CohortLayoutPageComponent {
       if (id) {
         this.facade.loadCohort(id);
       }
-    });
-
-    // The tabs stick under the shell header, so an `app-page` header inside a tab has to stick
-    // below them: publish where they end (`PageComponent` reads `--page-sticky-top`).
-    effect(onCleanup => {
-      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
-      if (!navHost || typeof ResizeObserver === 'undefined') return;
-      const style = this.host.nativeElement.style;
-      const publish = (): void => {
-        const inset = stickyInsetOf(navHost);
-        if (inset > 0) style.setProperty('--page-sticky-top', `${inset}px`);
-        else style.removeProperty('--page-sticky-top');
-      };
-      const observer = new ResizeObserver(publish);
-      observer.observe(navHost);
-      publish();
-      onCleanup(() => {
-        observer.disconnect();
-        style.removeProperty('--page-sticky-top');
-      });
-    });
-
-    effect(onCleanup => {
-      const sentinel = this.navSentinel()?.nativeElement;
-      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
-
-      // The nav sticks below the shell topbar, so it is stuck once the sentinel passes that line.
-      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
-      const stickyTop = navHost ? parseFloat(getComputedStyle(navHost).top) || 0 : 0;
-      const observer = new IntersectionObserver(
-        entries => {
-          for (const entry of entries) {
-            this.isNavSticky.set(
-              !entry.isIntersecting && entry.boundingClientRect.bottom <= stickyTop,
-            );
-          }
-        },
-        { threshold: [0, 1], rootMargin: `-${stickyTop}px 0px 0px 0px` },
-      );
-
-      observer.observe(sentinel);
-      onCleanup(() => observer.disconnect());
     });
   }
 

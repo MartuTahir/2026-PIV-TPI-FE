@@ -5,7 +5,7 @@ import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
-import { unsavedSettingsGuard } from './slices/18-system-settings/data-access/unsaved-settings.guard';
+import { platformAuthoringScope } from './slices/22-institutional-calibration/data-access/platform-authoring-scope';
 
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
@@ -62,7 +62,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'settings',
         canMatch: [permissionGuard('openSystemSettings')],
-        canDeactivate: [unsavedSettingsGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./slices/18-system-settings/pages/system-settings-page/system-settings-page.component').then(
             m => m.SystemSettingsPageComponent,
@@ -105,7 +105,7 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       // 12-golden-set-cases (ADMIN-only): the institutional golden set, llm-service
-      // /api/llm/admin/golden-sets. Has its own "Golden set institucional" tab, apart from "Calibración".
+      // /api/llm/admin/golden-sets. The test cases of the "Calibración" tab.
       {
         path: 'llm/golden-set/cases',
         canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
@@ -131,24 +131,56 @@ export const ADMIN_ROUTES: Routes = [
             m => m.GoldenSetCasePageComponent,
           ),
       },
-      // 12-golden-set-profile (ADMIN-only; the admin picks the pair, T07 owns the profile)
+      // 22-institutional-calibration (ADMIN-only): the single "Calibración" tab, the teacher's hub
+      // for the platform. "Lanzar calibración" saves the profile (template and golden set) and the
+      // model to calibrate, then starts the run; it replaced the profile and runs screens.
       {
-        path: 'llm/golden-set/profile',
+        path: 'llm/golden-set',
+        pathMatch: 'full',
         canMatch: [permissionGuard('viewAiCalibration')],
         loadComponent: () =>
-          import('./slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component').then(
-            m => m.GoldenSetProfilePageComponent,
+          import('./slices/22-institutional-calibration/pages/institutional-calibration-hub-page/institutional-calibration-hub-page.component').then(
+            m => m.InstitutionalCalibrationHubPageComponent,
           ),
       },
-      // 13-golden-set-runs (ADMIN-only)
       {
-        path: 'llm/golden-set/runs',
+        path: 'llm/golden-set/launch',
         canMatch: [permissionGuard('viewAiCalibration')],
         loadComponent: () =>
-          import('./slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component').then(
-            m => m.GoldenSetRunsPageComponent,
+          import('./slices/22-institutional-calibration/pages/institutional-launch-page/institutional-launch-page.component').then(
+            m => m.InstitutionalLaunchPageComponent,
           ),
       },
+      // The teacher's creation flow and new test cases, over the platform authoring (llm-service
+      // P8): the rubric is the institutional template that every course is offered.
+      {
+        path: 'llm/golden-set/create',
+        // Confirming also starts the calibration, so both capabilities are needed.
+        canMatch: [
+          permissionGuard('authorInstitutionalRubric'),
+          permissionGuard('startInstitutionalCalibration'),
+        ],
+        canDeactivate: [unsavedChangesGuard],
+        providers: [platformAuthoringScope()],
+        loadComponent: () =>
+          import('../course-calibration/pages/authoring-flow-page/authoring-flow-page.component').then(
+            m => m.AuthoringFlowPageComponent,
+          ),
+      },
+      {
+        path: 'llm/golden-set/new-cases',
+        canMatch: [
+          permissionGuard('authorInstitutionalRubric'),
+          permissionGuard('startInstitutionalCalibration'),
+        ],
+        providers: [platformAuthoringScope()],
+        loadComponent: () =>
+          import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(
+            m => m.NewCasesPageComponent,
+          ),
+      },
+      { path: 'llm/golden-set/profile', redirectTo: 'llm/golden-set', pathMatch: 'full' },
+      { path: 'llm/golden-set/runs', redirectTo: 'llm/golden-set/launch', pathMatch: 'full' },
       // 21-rubric-templates (ADMIN-only): institutional rubric templates, llm-service
       // /api/llm/admin/rubric-templates. Under golden-set so the "Calibración" tab stays selected.
       {
@@ -211,6 +243,15 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       {
+        path: 'ai-consumption/users/course/:courseId',
+        canMatch: [permissionGuard('viewAiConsumption')],
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
+            m => m.AiCreditsCoursePageComponent,
+          ),
+        data: { usageDetail: true },
+      },
+      {
         path: 'ai-consumption/users',
         canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
@@ -229,6 +270,8 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption/credits',
         canMatch: [permissionGuard('viewAiConsumption')],
+        canDeactivate: [unsavedChangesGuard],
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
             m => m.AiCreditsCoursePageComponent,
@@ -273,6 +316,15 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
+          ),
+      },
+      // 22-academic-summary: consolidated course indicators for administration (ADMIN-only)
+      {
+        path: 'reports/academic-summary',
+        canMatch: [permissionGuard('viewAcademicSummary')],
+        loadComponent: () =>
+          import('./slices/22-academic-summary/pages/academic-summary-page/academic-summary-page.component').then(
+            m => m.AcademicSummaryPageComponent,
           ),
       },
       // 15-kpi-dashboard (HU13, ADMIN-only platform view)
@@ -377,7 +429,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },
-      { path: 'calibration', redirectTo: 'llm/golden-set/runs', pathMatch: 'full' },
+      { path: 'calibration', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       // Accounts live on the single users list now; /admin/admins is a legacy deep link
       { path: 'admins', redirectTo: 'users', pathMatch: 'full' },
       // Deleting a user happens in a modal on the list now

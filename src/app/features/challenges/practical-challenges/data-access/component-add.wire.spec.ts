@@ -166,6 +166,35 @@ describe('component add wire', () => {
     expect(body.expectedRefs).toEqual([{ ref: 'refs/heads/main', sha: MAIN }]);
   });
 
+  it('sends the chosen stack and the example endpoints flag with the preview body', () => {
+    const body = toScaffoldPreviewRequest(
+      {
+        technologyId: 'java',
+        function: 'BACKEND',
+        name: 'api',
+        rootPath: 'api',
+        stackId: 'java-spring-boot-h2',
+        includeExamples: true,
+      },
+      [{ ref: 'refs/heads/main', sha: MAIN }],
+      [{ path: COMPOSITION_PATH, content: '{}' }],
+    );
+
+    expect(body.stackId).toBe('java-spring-boot-h2');
+    expect(body.includeExamples).toBe(true);
+  });
+
+  it('leaves both members out when no stack is chosen and no examples are asked', () => {
+    const body = toScaffoldPreviewRequest(
+      { technologyId: 'java', function: 'BACKEND', name: 'api', rootPath: 'api' },
+      [{ ref: 'refs/heads/main', sha: MAIN }],
+      [{ path: COMPOSITION_PATH, content: '{}' }],
+    );
+
+    expect('stackId' in body).toBe(false);
+    expect('includeExamples' in body).toBe(false);
+  });
+
   it('lists saved and unsaved components once', () => {
     const result = toExistingComponents(
       {

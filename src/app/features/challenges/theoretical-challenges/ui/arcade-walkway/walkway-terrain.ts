@@ -124,6 +124,63 @@ export function levelAt(terrain: Terrain, x: number): number {
 }
 
 /**
+ * The highest level of the walkway between two points, both included: the height the player has to
+ * reach to get across, even when the two points are on the same level.
+ * @param terrain the walkway
+ * @param a one point, in px
+ * @param b the other point, in px
+ * @returns the highest level of a segment that touches the stretch between them
+ */
+export function peakLevelBetween(terrain: Terrain, a: number, b: number): number {
+  const low = Math.min(a, b);
+  const high = Math.max(a, b);
+  return terrain.segments
+    .filter(segment => segment.from <= high && segment.to > low)
+    .reduce((peak, segment) => Math.max(peak, segment.level), 0);
+}
+
+/** Advances an automatic route using the same collisions and climbing speed as manual play. */
+export function stepAutopilot(
+  terrain: Terrain,
+  state: PlayerState,
+  destination: number,
+  distance: number,
+  seconds: number,
+): PlayerState | null {
+  const toward = (x: number): number =>
+    state.x + Math.sign(x - state.x) * Math.min(Math.abs(x - state.x), distance);
+  let targetX = toward(destination);
+  let climb: -1 | 0 | 1 = 0;
+  if (state.mode === 'climb') {
+    const ladder = state.ladder === null ? undefined : terrain.ladders[state.ladder];
+    if (!ladder) return null;
+    // Finish on the side of this ladder that leads toward the destination.
+    climb = (destination - ladder.edge) * ladder.upperSide >= 0 ? 1 : -1;
+  } else if (state.mode === 'walk') {
+    const direction = Math.sign(destination - state.x) as -1 | 0 | 1;
+    const edge = firstEdge(terrain, state.x, destination, direction);
+    if (edge !== null && enteringLevel(terrain, edge, direction) > state.level) {
+      // Resolve the next wall, not a distant peak or a cheaper ladder behind the player.
+      const ladder = terrain.ladders.find(item => item.edge === edge && item.low === state.level);
+      if (!ladder) return null;
+      if (Math.abs(ladder.x - state.x) <= LADDER_REACH + Math.abs(ladder.x - ladder.edge)) {
+        climb = 1;
+      } else {
+        targetX = toward(ladder.x);
+      }
+    } else if (edge !== null) {
+      // Land immediately beyond a descending edge before planning the next platform.
+      targetX = toward(
+        direction > 0
+          ? Math.min(destination, edge + STAND_OFF)
+          : Math.max(destination, edge - STAND_OFF),
+      );
+    }
+  }
+  return stepPlayer(terrain, state, { targetX, climb }, seconds);
+}
+
+/**
  * Moves the player for `seconds`, according to what they are doing.
  * Walking goes towards `targetX`, stops before a wall, and falls over an
  * edge down; a `climb` input grabs a ladder in reach at the right level;

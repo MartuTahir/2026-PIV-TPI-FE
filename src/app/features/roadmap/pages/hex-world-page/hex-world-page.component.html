@@ -1,8 +1,22 @@
 @if (missing()) {
   <generic-empty-state [title]="'hexWorld.notFound' | t">
-    <a genericButton action variant="primary" size="sm" routerLink="/courses">
-      {{ 'hexWorld.backToClasses' | t }}
-    </a>
+    @if (missingCourseId(); as courseId) {
+      <!-- The unit is not in this course's roadmap: back to its archipelago to pick one. -->
+      <a
+        genericButton
+        action
+        variant="primary"
+        size="sm"
+        [routerLink]="['/roadmap/play', courseId]"
+        [queryParams]="unitQuery()"
+      >
+        {{ 'hexWorld.backToArchipelago' | t }}
+      </a>
+    } @else {
+      <a genericButton action variant="primary" size="sm" routerLink="/courses">
+        {{ 'hexWorld.backToClasses' | t }}
+      </a>
+    }
   </generic-empty-state>
 } @else if (lookupFailed()) {
   <app-error-state
@@ -323,9 +337,8 @@
       <!-- Talking to a character: the dialogue box replaces every other HUD panel -->
       <app-npc-dialogue
         [class.hud-dialogue-beside-contents]="contentsOpen()"
-        [speaker]="talk.character.displayName ?? (talk.character.name | t)"
+        [speaker]="talk.character.name | t"
         [character]="talk.character"
-        [look]="currentLayout()?.mentorLook ?? null"
         [biome]="currentBiome()"
         [avatar]="talk.character.emoji"
         [frame]="talk.frame"
@@ -498,24 +511,8 @@
           {{ 'hexWorld.challengeTitle' | t: { title: challenge()!.title } }}
         </generic-title>
         @if (isStudentSession()) {
-          @if (question(); as q) {
-            <p class="hud-question">{{ q.text }}</p>
-            <div class="hud-options">
-              @for (o of q.options; track o) {
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  class="hud-answer"
-                  (click)="answer(o)"
-                >
-                  {{ o }}
-                </generic-button>
-              }
-            </div>
-            @if (wrongMsg()) {
-              <p class="hud-wrong ui-font">{{ wrongMsg() }} {{ 'hexWorld.tryAgain' | t }}</p>
-            }
-          }
+          <!-- Only towers without a challenge of the Motor open this panel for a student. -->
+          <p class="hud-text">{{ 'hexWorld.challengeUnavailable' | t }}</p>
         } @else {
           <!-- Teacher preview: the challenge as the roadmap knows it, read-only. -->
           @if (challengeActivity(); as a) {
@@ -629,10 +626,7 @@
             class="hud-btn"
             (click)="backToTalk()"
           >
-            {{
-              'hexWorld.backTo'
-                | t: { name: handed.from.character.displayName ?? (handed.from.character.name | t) }
-            }}
+            {{ 'hexWorld.backTo' | t: { name: handed.from.character.name | t } }}
           </generic-button>
         }
       </aside>
@@ -797,7 +791,7 @@
     } @else if (nearNpc(); as npc) {
       <app-hex-npc-prompt
         [emoji]="npc.character.emoji"
-        [characterName]="npc.character.displayName ?? (npc.character.name | t)"
+        [characterName]="npc.character.name | t"
         (talk)="openTalk()"
       />
     } @else if (nearMarket()) {

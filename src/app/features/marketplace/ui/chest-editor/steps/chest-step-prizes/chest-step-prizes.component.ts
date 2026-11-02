@@ -18,9 +18,11 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericCard,
   GenericEmptyState,
   GenericFilterChipOption,
   GenericFilterChips,
+  GenericInput,
   GenericItemIcon,
   GenericOfferCard,
   GenericOfferFact,
@@ -29,11 +31,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { CodeFieldDirective } from '../../../../../../core/ui/code-field/code-field.directive';
 import { ItemType } from '../../../../data-access/catalog-manage.models';
+import { CHEST_COIN_PRIZES_ENABLED } from '../../../../data-access/chest-coin-prizes.flag';
 import {
   ChestEditorFormValue,
   ChestPrizeValues,
   MAX_CHEST_PRIZES,
+  parseChestCoinAmount,
   validateChestPrizesStep,
 } from '../../../../data-access/chest-editor-form';
 import {
@@ -41,6 +46,7 @@ import {
   ChestOfferOption,
 } from '../../../../data-access/chest-prize-offers';
 import { suggestRarity } from '../../../../data-access/chest.models';
+import { DIGIT_CHAR, MARKET_FIELD_LENGTH } from '../../../../data-access/market-input-limits';
 import { CatalogOfferView } from '../../../catalog-offer/catalog-offer-view';
 import { chestRarityLabelKey } from '../../../chest-rarity';
 
@@ -87,12 +93,15 @@ function normalized(text: string): string {
   selector: 'app-chest-step-prizes',
   standalone: true,
   imports: [
+    CodeFieldDirective,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericCard,
     GenericEmptyState,
     GenericFilterChips,
+    GenericInput,
     GenericItemIcon,
     GenericOfferCard,
     GenericPagination,
@@ -110,6 +119,10 @@ export class ChestStepPrizesComponent {
   private readonly injector = inject(Injector);
   protected readonly maxPrizes = MAX_CHEST_PRIZES;
   protected readonly pageSize = CHEST_PRIZE_PAGE_SIZE;
+  /** Whether the professor can add coins prizes (DEC-035 H6). */
+  protected readonly coinPrizesEnabled = inject(CHEST_COIN_PRIZES_ENABLED);
+  protected readonly coinAmountLength = MARKET_FIELD_LENGTH.chestCoinPrize;
+  protected readonly digitChar = DIGIT_CHAR;
 
   readonly form = input.required<ChestEditorFormValue>();
   readonly offers = input<readonly ChestPickerOffer[]>([]);
@@ -129,6 +142,32 @@ export class ChestStepPrizesComponent {
 
   /** The professor adds or takes out an offer. */
   readonly offerToggled = output<number>();
+  /** The professor adds a coins prize, of this amount. */
+  readonly coinsPrizeAdded = output<number>();
+
+  /** What the professor typed in the coins amount, kept until it is added. */
+  readonly coinAmount = signal('');
+  /** Set when "Agregar" finds the amount invalid, so its error shows. */
+  private readonly coinAmountTried = signal(false);
+
+  protected readonly parsedCoinAmount = computed(() => parseChestCoinAmount(this.coinAmount()));
+
+  protected readonly coinAmountError = computed(() =>
+    this.parsedCoinAmount() == null && (this.coinAmountTried() || this.coinAmount().trim() !== '')
+      ? this.i18n.t('marketplace.chests.manage.form.coinAmountError')
+      : '',
+  );
+
+  /** "Rareza sugerida" of the typed amount at the current price, as an offer card shows it. */
+  protected readonly coinAmountHint = computed(() => {
+    const amount = this.parsedCoinAmount();
+    const price = Number(this.form().coinPrice);
+    return amount != null && Number.isInteger(price) && price > 0
+      ? this.i18n.t('marketplace.chests.editor.prizes.suggested', {
+          rarity: this.i18n.t(chestRarityLabelKey(suggestRarity(amount, price))),
+        })
+      : this.i18n.t('marketplace.chests.manage.form.coinAmountHint');
+  });
 
   readonly search = signal('');
   readonly typeFilter = signal<string[]>(['']);
@@ -211,6 +250,24 @@ export class ChestStepPrizesComponent {
         this.host.nativeElement.querySelector<HTMLElement>('generic-search-field input')?.focus(),
       { injector: this.injector },
     );
+  }
+
+  protected onCoinAmountChange(value: string): void {
+    this.coinAmount.set(value);
+    this.coinAmountTried.set(false);
+  }
+
+  /** Adds the typed amount as a coins prize and clears the field; an invalid one shows its error. */
+  protected addCoins(): void {
+    if (this.isFrozen() || this.full()) return;
+    const amount = this.parsedCoinAmount();
+    if (amount == null) {
+      this.coinAmountTried.set(true);
+      return;
+    }
+    this.coinsPrizeAdded.emit(amount);
+    this.coinAmount.set('');
+    this.coinAmountTried.set(false);
   }
 
   protected toggle(card: ChestPickerCard): void {

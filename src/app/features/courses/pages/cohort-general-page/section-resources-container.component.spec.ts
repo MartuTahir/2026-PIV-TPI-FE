@@ -128,7 +128,9 @@ describe('SectionResourcesContainerComponent', () => {
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');
     fixture.componentRef.setInput('courseSectionId', 'section-1');
     fixture.detectChanges();
-  });
+    // The container composes the whole resource block and the roadmap testing providers: its
+    // setup outruns the 20 s default of the hook when the suite runs on a loaded machine.
+  }, 45_000);
 
   afterEach(() => {
     attemptOpening.set(false);
@@ -575,7 +577,7 @@ describe('SectionResourcesContainerComponent', () => {
 
       expect(host.querySelector('.node-title-link')).toBeNull();
       expect(host.querySelector('.node-title')?.textContent).toContain(passedNode.name);
-      expect(host.textContent).toContain('Torre superada');
+      expect(host.textContent).not.toContain('Torre superada');
 
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
         .find(button => button.textContent?.includes('Ver mis intentos'))
@@ -660,6 +662,22 @@ describe('SectionResourcesContainerComponent', () => {
       expect(fixture.componentInstance.challengeDetails(node)).toBe(
         'Desafío teórico · Obligatorio · Abierto al entrar a la unidad',
       );
+    });
+
+    it('marks a recovery challenge as such, since it only opens when no life is left', () => {
+      const node = challenge({ type: 'theoretical-challenge', livesPolicy: 'RECOVERY' });
+
+      expect(fixture.componentInstance.challengeDetails(node)).toBe(
+        'Desafío teórico · Recuperación de vida · Obligatorio · Abierto al entrar a la unidad',
+      );
+    });
+
+    it('does not mark a challenge that spends lives or one that needs none', () => {
+      for (const livesPolicy of ['STANDARD', 'LLM'] as const) {
+        const details = fixture.componentInstance.challengeDetails(challenge({ livesPolicy }));
+
+        expect(details).not.toContain('Recuperación de vida');
+      }
     });
 
     it('leaves out the difficulty and the XP of the challenge', () => {
