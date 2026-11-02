@@ -249,7 +249,7 @@ async function open(url: string, options: Options = {}): Promise<Opened> {
           {
             path: 'courses/:cohortId/inventory',
             resolve: {
-              courseId: (route: ActivatedRouteSnapshot) => route.paramMap.get('cohortId'),
+              embeddedCourseId: (route: ActivatedRouteSnapshot) => route.paramMap.get('cohortId'),
             },
             children: COURSE_INVENTORY_ROUTES,
           },

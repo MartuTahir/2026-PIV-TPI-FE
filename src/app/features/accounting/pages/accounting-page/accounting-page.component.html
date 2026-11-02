@@ -28,7 +28,10 @@
           [label]="'accounting.page.backToWallet' | t"
         />
       </div>
-      @if (!courseId() && !cohorts.isLoading() && !coursesError() && selected(); as current) {
+      @if (
+        !embeddedCourseId() && !cohorts.isLoading() && !coursesError() && selected();
+        as current
+      ) {
         <app-course-switcher
           [courses]="switchableCourses()"
           [courseId]="current.courseId"

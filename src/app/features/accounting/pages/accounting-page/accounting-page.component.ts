@@ -202,10 +202,10 @@ export class AccountingPageComponent {
    * The course, when the page is embedded in a course (`/courses/:id/inventory`):
    * it wins over `?course=`, and the course picker is hidden.
    */
-  readonly courseId = input<string>();
+  readonly embeddedCourseId = input<string>();
   /** Root of the embedded hub; `null` for the global `/accounting`. */
   protected readonly base = computed(() => {
-    const id = this.courseId();
+    const id = this.embeddedCourseId();
     return id ? `/courses/${encodeURIComponent(id)}/inventory` : null;
   });
   protected readonly movementsPath = computed(() => economyPath(this.base(), 'movements'));
@@ -269,7 +269,7 @@ export class AccountingPageComponent {
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
       // Inside a course, the course header already names it.
-      if (this.courseId()) return [];
+      if (this.embeddedCourseId()) return [];
       // The picker's name, so two cohorts of the same subject also read apart in the crumb.
       const course = this.switcherName();
       return [{ label: this.section().label }, ...(course ? [{ label: course }] : [])];
@@ -392,7 +392,7 @@ export class AccountingPageComponent {
    */
   protected readonly selected = computed((): CourseRef | undefined => {
     const courses = this.data.courses();
-    const embedded = this.courseId();
+    const embedded = this.embeddedCourseId();
     if (embedded) return courses.find(c => c.courseId === embedded);
     return (
       courses.find(c => c.courseId === this.courseParam()) ??

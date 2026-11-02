@@ -495,7 +495,7 @@ export const COURSES_ROUTES: Routes = [
         path: 'inventory',
         title: titleOf('courses.nav.inventory'),
         canActivate: [cohortStudentGuard],
-        resolve: { courseId: resolveCohortId },
+        resolve: { embeddedCourseId: resolveCohortId },
         loadChildren: () =>
           import('../accounting/accounting.routes').then(m => m.COURSE_INVENTORY_ROUTES),
       },
