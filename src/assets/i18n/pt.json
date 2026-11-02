@@ -599,6 +599,7 @@
       "last-org-admin": "Deve permanecer pelo menos um administrador da organização.",
       "permission-conflict": "Não é possível excluir este pacote enquanto houver contas atribuídas a ele.",
       "permission-escalation": "Você não pode conceder permissões que não tem habilitadas.",
+      "permission-pack-name-taken": "Já existe um pacote com esse nome.",
       "permission-wrong-scope": "A permissão não corresponde a este tipo de conta.",
       "unknown-permission": "Essa permissão não está mais disponível. Atualize a tela e tente novamente."
     },
@@ -9814,7 +9815,7 @@
         "alertsAndThresholds": {
           "title": "Alertas e limites de monitoramento",
           "step1": "Um limiar fixa o intervalo aceitável de um indicador. Se vale para toda a plataforma, é medido em cada curso separadamente.",
-          "step2": "Por padrão, os limites ativados são medidos a cada 15 minutos. Se um valor estiver fora do intervalo, um alerta será acionado para esse curso.",
+          "step2": "Por padrão, os limites ativados são medidos a cada 15 minutos. Sem duração, o alerta é acionado na primeira medição fora do intervalo. Com duração, ele só é acionado quando uma medição posterior continua fora do intervalo e esse tempo já passou desde a primeira. Se o valor voltar ao intervalo, ou se você salvar, desativar ou excluir o limite, a contagem recomeça.",
           "step3": "O alerta fica Ativo enquanto o valor continuar fora da faixa e passa sozinho a Inativo quando volta. «Notificar alunos» aparece uma vez por alerta, nos ativos de um curso."
         }
       },
@@ -9867,14 +9868,13 @@
           "maxNegative": "O valor máximo não pode ser negativo.",
           "maxPercent": "A porcentagem máxima não pode superar 100%.",
           "noLimit": "Você deve especificar pelo menos um limite (mínimo ou máximo).",
-          "durationMinMultiple": "A duração deve ser de pelo menos 15 minutos e múltiplo de 15.",
-          "durationCannotClear": "Não é possível remover a duração de um limite existente; informe um valor em minutos."
+          "durationMinMultiple": "A duração deve ser de pelo menos 15 minutos e múltiplo de 15."
         },
         "editImmutableTitle": "Regra do limite",
         "editImmutableBody": "O indicador e o curso definem a que se aplica a métrica e não podem ser modificados em um limite existente. Se precisar alterá-los, você pode criar um novo limite.",
         "durationLabel": "Duração (minutos)",
         "durationPlaceholder": "Opcional (ex. 60)",
-        "durationHint": "Deve ser pelo menos 15 e múltiplo de 15."
+        "durationHint": "Opcional. Mínimo de 15, em múltiplos de 15. Vazio: ativar na primeira medição fora do intervalo."
       },
       "notifyModal": {
         "title": "Notificar alunos em risco",
@@ -20315,6 +20315,42 @@
     },
     "repositoryTree": {
       "aria": "Pastas e arquivos de {{ title }}"
+    },
+    "challengeIntro": {
+      "routeTitle": "Antes de começar",
+      "back": "Voltar ao curso",
+      "loading": "Carregando o desafio...",
+      "statement": "Enunciado",
+      "noStatement": "O professor não escreveu um enunciado para este desafio.",
+      "rules": "Como funciona a tentativa",
+      "itemsAllowed": "Você pode usar itens da sua mochila.",
+      "llmAllowed": "Você pode usar o assistente de IA.",
+      "start": "Começar desafio",
+      "resume": "Continuar tentativa",
+      "exhausted": "Você já usou todas as tentativas deste desafio.",
+      "openFromMap": "Abra o desafio pelo mapa do curso para começá-lo.",
+      "errorTitle": "Não conseguimos carregar o desafio",
+      "errorDescription": "Tente novamente em alguns segundos.",
+      "retry": "Tentar novamente",
+      "missingTitle": "Este desafio não está disponível",
+      "missingDescription": "Ele pode ainda não estar publicado, ter sido arquivado ou não estar disponível para você.",
+      "facts": {
+        "attempts": "Tentativas",
+        "attemptsOf": "{{ used }} de {{ total }} usadas",
+        "attemptsTotal": "{{ total }} no total",
+        "unlimited": "Sem limite",
+        "time": "Tempo",
+        "minutes": "{{ minutes }} min",
+        "noTimeLimit": "Sem limite de tempo",
+        "threshold": "Para aprovar",
+        "thresholdFrom": "{{ score }} ou mais",
+        "thresholdAbove": "Mais de {{ score }}",
+        "due": "Prazo",
+        "xp": "XP",
+        "xpValue": "+{{ amount }} XP",
+        "coins": "Moedas",
+        "coinsValue": "+{{ amount }} moedas"
+      }
     },
     "subjects": {
       "title": "Disciplinas",
@@ -32626,7 +32662,6 @@
           "step2": "Daqui você vê os pacotes que existem, cria novos e edita os seus."
         }
       },
-      "keyLabel": "Identificador",
       "packView": {
         "list": "Lista",
         "label": "Visualização de pacotes",
@@ -32674,7 +32709,7 @@
       "nameLabel": "Nome",
       "defaultPackSet": "O pacote padrão foi atualizado.",
       "errors": {
-        "required": "Informe um identificador, nome e pelo menos uma permissão.",
+        "required": "Informe um nome e pelo menos uma permissão.",
         "escalation": "Você não pode conceder permissões que não tem habilitadas.",
         "lastAdmin": "Deve permanecer uma pessoa administradora ativa da plataforma.",
         "generic": "Verifique a conexão e os dados e tente novamente.",
@@ -32810,7 +32845,7 @@
           "permissions": "Permissões"
         },
         "filterAll": "Todos",
-        "searchPacks": "Buscar pacote por nome ou chave",
+        "searchPacks": "Buscar pacote por nome",
         "emptyTable": "Nenhum pacote corresponde aos filtros.",
         "defaultAny": "Padrão para: qualquer um",
         "createdFromHint": "Escolha um pacote para copiar as permissões dele e ajustá-las, ou deixe vazio para começar do zero.",
@@ -32825,10 +32860,9 @@
         "packDeleted": "Pacote excluído.",
         "packReset": "Pacote restaurado ao padrão de fábrica.",
         "defaultSet": "Pacote padrão atualizado.",
-        "required": "Preencha o nome, a chave e pelo menos uma permissão.",
-        "duplicateKey": "Já existe um pacote com essa chave.",
+        "required": "Preencha o nome e pelo menos uma permissão.",
         "failed": "Não foi possível concluir a ação.",
-        "tooLong": "A chave admite até 60 caracteres e o nome até 120.",
+        "tooLong": "O nome admite até 120 caracteres.",
         "descriptionTooLong": "A descrição admite até 500 caracteres."
       },
       "account": {
@@ -32849,7 +32883,7 @@
       },
       "validation": {
         "required": "Preencha este campo.",
-        "keyTooLong": "Use até 60 caracteres.",
+        "nameTaken": "Já existe um pacote com esse nome.",
         "nameTooLong": "Use até 120 caracteres.",
         "descriptionTooLong": "Use até 500 caracteres."
       }

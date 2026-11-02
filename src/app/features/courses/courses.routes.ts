@@ -276,6 +276,15 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
+        path: 'challenges/:challengeId/intro',
+        title: () => inject(I18nPort).t('courses.challengeIntro.routeTitle'),
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('./pages/challenge-intro-page/challenge-intro-page.component').then(
+            m => m.ChallengeIntroPageComponent,
+          ),
+      },
+      {
         path: 'my-attempts',
         title: () => inject(I18nPort).t('courses.nav.myAttempts'),
         canActivate: [cohortStudentGuard],

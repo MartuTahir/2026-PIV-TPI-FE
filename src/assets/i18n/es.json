@@ -530,6 +530,7 @@
       "last-org-admin": "Tiene que quedar al menos un administrador de la organización.",
       "permission-conflict": "No se puede eliminar este pack mientras tenga cuentas asignadas.",
       "permission-escalation": "No podés otorgar permisos que no tenés habilitados.",
+      "permission-pack-name-taken": "Ya existe un pack con ese nombre.",
       "permission-wrong-scope": "El permiso no corresponde a este tipo de cuenta.",
       "unknown-permission": "Ese permiso ya no está disponible. Actualizá la pantalla e intentá de nuevo.",
       "invalid-transition": "Ese cambio no está permitido en el estado actual.",
@@ -9814,7 +9815,7 @@
         "alertsAndThresholds": {
           "title": "Alertas y umbrales de monitoreo",
           "step1": "Un umbral fija el rango aceptable de un indicador. Si vale para toda la plataforma, se mide en cada curso por separado.",
-          "step2": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Si un valor queda fuera del rango, se dispara una alerta para ese curso.",
+          "step2": "Por defecto, los umbrales habilitados se miden cada 15 minutos. Sin duración, la alerta se dispara en la primera medición fuera del rango. Con duración, se dispara recién cuando una medición posterior sigue fuera del rango y ya pasó ese tiempo desde la primera. Si el valor vuelve al rango, o si guardás, deshabilitás o eliminás el umbral, la cuenta empieza de nuevo.",
           "step3": "La alerta queda Activa mientras el valor siga fuera del rango y pasa sola a Inactiva cuando vuelve. «Notificar Alumnos» aparece una vez por alerta, en las activas de un curso."
         }
       },
@@ -9867,14 +9868,13 @@
           "maxNegative": "El valor máximo no puede ser negativo.",
           "maxPercent": "El porcentaje máximo no puede superar el 100%.",
           "noLimit": "Debés especificar al menos un límite (mínimo o máximo).",
-          "durationMinMultiple": "La duración debe ser de al menos 15 minutos y múltiplo de 15.",
-          "durationCannotClear": "No se puede quitar la duración de un umbral existente; ingresá un valor en minutos."
+          "durationMinMultiple": "La duración debe ser de al menos 15 minutos y múltiplo de 15."
         },
         "editImmutableTitle": "Regla del umbral",
         "editImmutableBody": "El indicador y el curso definen a qué aplica la métrica y no se pueden modificar en un umbral existente. Si necesitás cambiarlos, podés crear un nuevo umbral.",
         "durationLabel": "Duración (minutos)",
         "durationPlaceholder": "Opcional (ej. 60)",
-        "durationHint": "Debe ser al menos 15 y múltiplo de 15."
+        "durationHint": "Opcional. Mínimo 15, en múltiplos de 15. Vacío: se activa en la primera medición fuera del rango."
       },
       "notifyModal": {
         "title": "Notificar alumnos en riesgo",
@@ -20344,6 +20344,42 @@
     },
     "repositoryTree": {
       "aria": "Carpetas y archivos de {{ title }}"
+    },
+    "challengeIntro": {
+      "routeTitle": "Antes de empezar",
+      "back": "Volver al curso",
+      "loading": "Cargando el desafío...",
+      "statement": "Consigna",
+      "noStatement": "El profesor no escribió una consigna para este desafío.",
+      "rules": "Cómo es el intento",
+      "itemsAllowed": "Podés usar ítems de tu mochila.",
+      "llmAllowed": "Podés usar el asistente de IA.",
+      "start": "Empezar desafío",
+      "resume": "Continuar intento",
+      "exhausted": "Ya usaste todos los intentos de este desafío.",
+      "openFromMap": "Abrí el desafío desde el mapa del curso para empezarlo.",
+      "errorTitle": "No pudimos cargar el desafío",
+      "errorDescription": "Volvé a intentarlo en unos segundos.",
+      "retry": "Reintentar",
+      "missingTitle": "Este desafío no está disponible",
+      "missingDescription": "Puede que todavía no esté publicado, que lo hayan archivado o que no esté disponible para vos.",
+      "facts": {
+        "attempts": "Intentos",
+        "attemptsOf": "{{ used }} de {{ total }} usados",
+        "attemptsTotal": "{{ total }} en total",
+        "unlimited": "Sin límite",
+        "time": "Tiempo",
+        "minutes": "{{ minutes }} min",
+        "noTimeLimit": "Sin límite de tiempo",
+        "threshold": "Para aprobar",
+        "thresholdFrom": "{{ score }} o más",
+        "thresholdAbove": "Más de {{ score }}",
+        "due": "Fecha límite",
+        "xp": "XP",
+        "xpValue": "+{{ amount }} XP",
+        "coins": "Monedas",
+        "coinsValue": "+{{ amount }} monedas"
+      }
     },
     "subjects": {
       "title": "Materias",
@@ -31702,7 +31738,6 @@
           "step2": "Desde acá ves los packs que existen, creás nuevos y editás los tuyos."
         }
       },
-      "keyLabel": "Identificador",
       "packView": {
         "list": "Lista",
         "label": "Vista de packs",
@@ -31750,7 +31785,7 @@
       "nameLabel": "Nombre",
       "defaultPackSet": "Se actualizó el pack predeterminado.",
       "errors": {
-        "required": "Ingresá un identificador, nombre y al menos un permiso.",
+        "required": "Ingresá un nombre y al menos un permiso.",
         "escalation": "No podés otorgar permisos que no tenés habilitados.",
         "lastAdmin": "Tiene que quedar una persona administradora activa de plataforma.",
         "generic": "Revisá la conexión y los datos e intentá de nuevo.",
@@ -31886,7 +31921,7 @@
           "permissions": "Permisos"
         },
         "filterAll": "Todos",
-        "searchPacks": "Buscar pack por nombre o clave",
+        "searchPacks": "Buscar pack por nombre",
         "emptyTable": "Ningún pack coincide con los filtros.",
         "defaultAny": "Por defecto para: cualquiera",
         "createdFromHint": "Elegí un pack para copiar sus permisos y ajustarlos, o dejalo vacío para empezar de cero.",
@@ -31901,10 +31936,9 @@
         "packDeleted": "Pack borrado.",
         "packReset": "Pack restaurado a fábrica.",
         "defaultSet": "Pack por defecto actualizado.",
-        "required": "Completá el nombre, la clave y al menos un permiso.",
-        "duplicateKey": "Ya existe un pack con esa clave.",
+        "required": "Completá el nombre y al menos un permiso.",
         "failed": "No pudimos completar la acción.",
-        "tooLong": "La clave admite hasta 60 caracteres y el nombre hasta 120.",
+        "tooLong": "El nombre admite hasta 120 caracteres.",
         "descriptionTooLong": "La descripción admite hasta 500 caracteres."
       },
       "account": {
@@ -31925,7 +31959,7 @@
       },
       "validation": {
         "required": "Completá este campo.",
-        "keyTooLong": "Usá hasta 60 caracteres.",
+        "nameTaken": "Ya existe un pack con ese nombre.",
         "nameTooLong": "Usá hasta 120 caracteres.",
         "descriptionTooLong": "Usá hasta 500 caracteres."
       }

@@ -530,6 +530,7 @@
       "last-org-admin": "At least one organization administrator must remain.",
       "permission-conflict": "This permission pack cannot be deleted while it is assigned to accounts.",
       "permission-escalation": "You cannot grant permissions you do not have.",
+      "permission-pack-name-taken": "A pack with that name already exists.",
       "permission-wrong-scope": "This permission does not apply to this account type.",
       "unknown-permission": "This permission is no longer available. Refresh the page and try again.",
       "invalid-transition": "That change is not allowed in the current state.",
@@ -9814,7 +9815,7 @@
         "alertsAndThresholds": {
           "title": "Alerts and monitoring thresholds",
           "step1": "A threshold sets the acceptable range of an indicator. If it covers the whole platform, it is measured in each course separately.",
-          "step2": "By default, enabled thresholds are measured every 15 minutes. If a value falls outside the range, an alert is triggered for that course.",
+          "step2": "By default, enabled thresholds are measured every 15 minutes. With no duration, the alert is triggered on the first measurement outside the range. With a duration, it is triggered only when a later measurement is still outside the range and that time has passed since the first one. If the value comes back into the range, or you save, disable or delete the threshold, the count starts over.",
           "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once per alert, on the active alerts of a course."
         }
       },
@@ -9867,14 +9868,13 @@
           "maxNegative": "The maximum value cannot be negative.",
           "maxPercent": "The maximum percentage cannot be over 100%.",
           "noLimit": "Set at least one limit (minimum or maximum).",
-          "durationMinMultiple": "Duration must be at least 15 minutes and a multiple of 15.",
-          "durationCannotClear": "The duration of an existing threshold cannot be removed; enter a value in minutes."
+          "durationMinMultiple": "Duration must be at least 15 minutes and a multiple of 15."
         },
         "editImmutableTitle": "Threshold rule",
         "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold.",
         "durationLabel": "Duration (minutes)",
         "durationPlaceholder": "Optional (e.g. 60)",
-        "durationHint": "Must be at least 15 and a multiple of 15."
+        "durationHint": "Optional. At least 15, in multiples of 15. Blank: activate on the first measurement outside the range."
       },
       "notifyModal": {
         "title": "Notify at-risk students",
@@ -20344,6 +20344,42 @@
     },
     "repositoryTree": {
       "aria": "Folders and files of {{ title }}"
+    },
+    "challengeIntro": {
+      "routeTitle": "Before you start",
+      "back": "Back to the course",
+      "loading": "Loading the challenge...",
+      "statement": "Statement",
+      "noStatement": "The professor did not write a statement for this challenge.",
+      "rules": "How the attempt works",
+      "itemsAllowed": "You can use items from your backpack.",
+      "llmAllowed": "You can use the AI assistant.",
+      "start": "Start challenge",
+      "resume": "Resume attempt",
+      "exhausted": "You have used every attempt of this challenge.",
+      "openFromMap": "Open the challenge from the course map to start it.",
+      "errorTitle": "We could not load the challenge",
+      "errorDescription": "Try again in a few seconds.",
+      "retry": "Retry",
+      "missingTitle": "This challenge is not available",
+      "missingDescription": "It may not be published yet, it may have been archived or it may not be available to you.",
+      "facts": {
+        "attempts": "Attempts",
+        "attemptsOf": "{{ used }} of {{ total }} used",
+        "attemptsTotal": "{{ total }} in total",
+        "unlimited": "Unlimited",
+        "time": "Time",
+        "minutes": "{{ minutes }} min",
+        "noTimeLimit": "No time limit",
+        "threshold": "To pass",
+        "thresholdFrom": "{{ score }} or more",
+        "thresholdAbove": "More than {{ score }}",
+        "due": "Deadline",
+        "xp": "XP",
+        "xpValue": "+{{ amount }} XP",
+        "coins": "Coins",
+        "coinsValue": "+{{ amount }} coins"
+      }
     },
     "subjects": {
       "title": "Subjects",
@@ -31702,7 +31738,6 @@
           "step2": "From here you see the existing packs, create new ones and edit your own."
         }
       },
-      "keyLabel": "Identifier",
       "packView": {
         "list": "List",
         "label": "Pack view",
@@ -31750,7 +31785,7 @@
       "nameLabel": "Name",
       "defaultPackSet": "The default pack was updated.",
       "errors": {
-        "required": "Enter an identifier, name, and at least one permission.",
+        "required": "Enter a name and at least one permission.",
         "escalation": "You cannot grant permissions that you do not hold.",
         "lastAdmin": "At least one active platform administrator must remain.",
         "generic": "Review your connection and the details, then try again.",
@@ -31886,7 +31921,7 @@
           "permissions": "Permissions"
         },
         "filterAll": "All",
-        "searchPacks": "Search pack by name or key",
+        "searchPacks": "Search pack by name",
         "emptyTable": "No pack matches the filters.",
         "defaultAny": "Default for: any",
         "createdFromHint": "Pick a pack to copy its permissions and adjust them, or leave it empty to start from scratch.",
@@ -31901,10 +31936,9 @@
         "packDeleted": "Pack deleted.",
         "packReset": "Pack restored to factory.",
         "defaultSet": "Default pack updated.",
-        "required": "Fill in the name, the key and at least one permission.",
-        "duplicateKey": "A pack with that key already exists.",
+        "required": "Fill in the name and at least one permission.",
         "failed": "We could not complete the action.",
-        "tooLong": "The key allows up to 60 characters and the name up to 120.",
+        "tooLong": "The name allows up to 120 characters.",
         "descriptionTooLong": "The description allows up to 500 characters."
       },
       "account": {
@@ -31925,7 +31959,7 @@
       },
       "validation": {
         "required": "Fill in this field.",
-        "keyTooLong": "Use up to 60 characters.",
+        "nameTaken": "A pack with that name already exists.",
         "nameTooLong": "Use up to 120 characters.",
         "descriptionTooLong": "Use up to 500 characters."
       }
