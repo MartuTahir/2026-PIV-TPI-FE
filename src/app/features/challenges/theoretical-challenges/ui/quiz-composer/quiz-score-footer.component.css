@@ -40,14 +40,14 @@
 .footer-control-with-help {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   flex: none;
 }
 
 .random-order-field {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   flex: none;
 }
 
