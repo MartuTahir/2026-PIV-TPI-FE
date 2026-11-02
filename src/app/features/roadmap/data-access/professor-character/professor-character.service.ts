@@ -4,9 +4,10 @@ import { Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import type { ApiResponse } from '../../../../core/models';
 import {
-  readModularConfig,
+  sanitizeModularConfig,
   type AvatarModularConfig,
 } from '../../../harbor/data-access/avatar-config';
+import { applyArchetype } from '../../../harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { AuthService } from '../../../../core/auth/auth.service';
 
 export interface ProfessorCharacter {
@@ -136,12 +137,8 @@ export class ProfessorCharacterService {
     };
   }
 
-  private fallbackAvatarConfig(): AvatarModularConfig | null {
-    try {
-      return readModularConfig();
-    } catch {
-      return null;
-    }
+  private fallbackAvatarConfig(): AvatarModularConfig {
+    return applyArchetype(sanitizeModularConfig(null), 'Mage');
   }
 
   private saveToLocal(char: ProfessorCharacter): void {
