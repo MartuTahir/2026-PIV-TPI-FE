@@ -103,7 +103,11 @@ export function resolveExternalContent(
   return { kind: 'ok', type, url };
 }
 
-/** Synchronizes a form without changing the address being edited. */
+/**
+ * Next state of a form after its address or type changes, never touching the address: a YouTube
+ * video switches a link to an external video, an address that stops being YouTube undoes that
+ * automatic switch, and the not-a-video warning waits until the teacher stops typing.
+ */
 export function syncYouTubeLink({
   type,
   url,
@@ -124,7 +128,7 @@ export function syncYouTubeLink({
     };
   }
   if (parsed.kind === 'youtube-not-a-video') {
-    return { type, autoSwitched, notice: trigger === 'focusout' ? { kind: 'not-a-video' } : null };
+    return { type, autoSwitched, notice: trigger === 'change' ? null : { kind: 'not-a-video' } };
   }
   const switched = type === 'LINK' || autoSwitched;
   return {

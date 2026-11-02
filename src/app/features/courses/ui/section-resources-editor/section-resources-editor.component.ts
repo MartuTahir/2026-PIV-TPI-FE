@@ -424,6 +424,7 @@ export class SectionResourcesEditorComponent {
     }
   }
 
+  /** Reads a pasted address: a YouTube video switches the type. */
   onExternalUrlChange(value: string): void {
     this.externalUrl.set(value);
     this.validationError.set('');

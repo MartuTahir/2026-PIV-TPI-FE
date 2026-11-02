@@ -1682,6 +1682,7 @@ export class EntityEditorDialogComponent implements OnInit {
     } else this.closeExternalModal();
   }
 
+  /** Reads a pasted address: a YouTube video switches the type. */
   onExternalUrlChange(value: string): void {
     this.externalUrl.set(value);
     this.externalError.set('');
@@ -1754,6 +1755,7 @@ export class EntityEditorDialogComponent implements OnInit {
       });
   }
 
+  /** Keeps the notice, the modal title and the visible source card in sync with the address. */
   private syncExternalUrlNotice(trigger: 'change' | 'focusout'): void {
     if (this.editingResource()) {
       this.externalUrlNotice.set(

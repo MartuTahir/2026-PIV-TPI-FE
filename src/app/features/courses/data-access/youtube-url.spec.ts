@@ -4,8 +4,22 @@ import {
   canonicalYouTubeWatchUrl,
   parseYouTubeUrl,
   resolveExternalContent,
+  syncYouTubeLink,
   type YouTubeVideoLink,
 } from './youtube-url';
+
+describe('syncYouTubeLink', () => {
+  const home = 'https://www.youtube.com/';
+  const base = { type: 'LINK', url: home, autoSwitched: false } as const;
+
+  it('keeps the not-a-video warning back only while the address is being typed', () => {
+    expect(syncYouTubeLink({ ...base, trigger: 'change' }).notice).toBeNull();
+    expect(syncYouTubeLink({ ...base, trigger: 'focusout' }).notice).toEqual({
+      kind: 'not-a-video',
+    });
+    expect(syncYouTubeLink({ ...base, trigger: 'pick' }).notice).toEqual({ kind: 'not-a-video' });
+  });
+});
 
 function video(link: unknown): YouTubeVideoLink {
   if (typeof link !== 'object' || link === null || !('kind' in link) || link.kind !== 'video') {
