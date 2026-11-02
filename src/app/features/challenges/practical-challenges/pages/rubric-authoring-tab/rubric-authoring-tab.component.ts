@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   untracked,
   viewChild,
@@ -49,10 +50,12 @@ import {
   RubricValidationState,
 } from '../../data-access/rubric-document.models';
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { mandatoryConditionKind, ReferenceRunState } from '../../data-access/mandatory-conditions';
 import { GradingPlanTabComponent } from '../grading-plan-tab/grading-plan-tab.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
 import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
 import { LanguageCatalogNoticeComponent } from '../../ui/language-catalog-notice/language-catalog-notice.component';
+import { MandatoryConditionsPanelComponent } from '../../ui/mandatory-conditions-panel/mandatory-conditions-panel.component';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricLibraryPanelComponent } from '../rubric-library-panel/rubric-library-panel.component';
 
@@ -97,6 +100,7 @@ interface EvaluatorFailure {
     HelpHintComponent,
     LlmGradingRubricTabComponent,
     LlmPromptApprovalModalComponent,
+    MandatoryConditionsPanelComponent,
     RubricEditorComponent,
     RubricLibraryPanelComponent,
     TPipe,
@@ -157,6 +161,17 @@ interface EvaluatorFailure {
             </generic-callout>
           }
         </section>
+      }
+
+      @if (mandatoryKind(); as kind) {
+        <!-- Same panel in every mode: no evaluator, weight or preset can switch the condition off. -->
+        <app-mandatory-conditions-panel
+          [kind]="kind"
+          [referenceRun]="referenceRun()"
+          [minComplexityImprovementPct]="minComplexityImprovementPct()"
+          [maxStyleRegressionPct]="maxStyleRegressionPct()"
+          (editPolicy)="editPolicy.emit()"
+        />
       }
 
       @if (planMode) {
@@ -355,6 +370,16 @@ export class RubricAuthoringTabComponent {
   readonly language = input('JAVA');
   /** Challenge type, so the hybrid plan uses refactoring rubric metadata when it applies. */
   readonly challengeType = input<string | undefined>(undefined);
+  /** What the page knows of the reference run of the starter code, spelled out by the mandatory panel. */
+  readonly referenceRun = input<ReferenceRunState>('unknown');
+  /** Minimum complexity improvement the backend last reported for a refactoring draft, in percent. */
+  readonly minComplexityImprovementPct = input<number | null>(null);
+  /** Maximum style regression the backend last reported for a refactoring draft, in percent. */
+  readonly maxStyleRegressionPct = input<number | null>(null);
+  /** Asks the page to open the existing refactoring policy editor. */
+  readonly editPolicy = output<void>();
+  /** The mandatory condition of the challenge, decided only by its exact type; null for every other type. */
+  readonly mandatoryKind = computed(() => mandatoryConditionKind(this.challengeType()));
   /** The tab edits the hybrid grading plan instead of the legacy rubric (see the flag). */
   protected readonly planMode = inject(GRADING_PLAN_ENABLED);
 

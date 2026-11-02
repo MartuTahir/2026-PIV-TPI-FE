@@ -161,6 +161,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageAlertThresholds',
     'viewPlatformKpis',
     'viewPlatformOverview',
+    'viewAcademicSummary',
     'useReportBuilder',
     'saveReportTemplates',
     'viewAiProviders',
@@ -840,6 +841,21 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
       TestBed.resetTestingModule();
     }
     expect(permissionsFor('PROFESSOR', 'ready', codes).can('createCourseRubric')).toBe(true);
+  });
+
+  it('requires both overview and reports permissions to view academic summary', () => {
+    const codes = ['backoffice.overview.read', 'backoffice.reports.read'];
+    for (const missing of codes) {
+      expect(
+        permissionsFor(
+          'ADMIN',
+          'ready',
+          codes.filter(code => code !== missing),
+        ).can('viewAcademicSummary'),
+      ).toBe(false);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('ADMIN', 'ready', codes).can('viewAcademicSummary')).toBe(true);
   });
 
   it('follows the challenge-pool code once the snapshot is ready', () => {

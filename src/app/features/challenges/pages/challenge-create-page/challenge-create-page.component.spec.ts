@@ -740,8 +740,8 @@ describe('ChallengeCreatePageComponent', () => {
         id: 'java-spring-boot-h2',
         technologyId: 'java',
         technology: 'Java',
-        framework: 'spring-boot',
-        persistence: 'h2',
+        framework: 'spring_boot',
+        persistence: 'jpa_h2',
         available: true,
         reasonCode: null,
       },
@@ -750,7 +750,7 @@ describe('ChallengeCreatePageComponent', () => {
 
     const selector = root.querySelector('app-web-stack-selector');
     expect(selector).not.toBeNull();
-    expect(selector?.textContent).toContain('Framework: spring-boot');
+    expect(selector?.textContent).toContain('Spring Boot');
   });
 
   it('offers the bug-fixing type, explains it and prepares the challenge with it', () => {

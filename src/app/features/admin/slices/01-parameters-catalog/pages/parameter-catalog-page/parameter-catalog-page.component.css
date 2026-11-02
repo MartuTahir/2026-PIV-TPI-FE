@@ -89,3 +89,9 @@
   justify-content: center;
   padding: 3rem 0;
 }
+
+/* A plain block: the pager measures its own box to choose its layout */
+.pager-row {
+  display: block;
+  margin-top: var(--space-4);
+}
