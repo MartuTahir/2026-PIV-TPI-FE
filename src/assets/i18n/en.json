@@ -27223,6 +27223,7 @@
         "eyebrow": "In-app audio",
         "title": "Sound Alerts",
         "enabled": "Sounds enabled",
+        "loadFailed": "We could not read your sound preferences, so we cannot tell how you saved them.",
         "disabled": "Sounds muted",
         "switchLabel": "Toggle notification sound alerts"
       },

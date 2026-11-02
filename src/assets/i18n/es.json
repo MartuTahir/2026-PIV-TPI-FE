@@ -27223,6 +27223,7 @@
         "eyebrow": "Audio in-app",
         "title": "Alertas Sonoras",
         "enabled": "Sonidos habilitados",
+        "loadFailed": "No pudimos leer tus preferencias de sonido, así que no sabemos cómo las tenés guardadas.",
         "disabled": "Sonidos silenciados",
         "switchLabel": "Alternar alertas sonoras de notificaciones"
       },

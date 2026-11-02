@@ -27327,6 +27327,7 @@
         "eyebrow": "Áudio no aplicativo",
         "title": "Alertas sonoros",
         "enabled": "Sons ativados",
+        "loadFailed": "Não foi possível ler suas preferências de som, então não sabemos como você as salvou.",
         "disabled": "Sons silenciados",
         "switchLabel": "Alternar alertas sonoros de notificação"
       },
