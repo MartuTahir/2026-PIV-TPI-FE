@@ -100,6 +100,7 @@ import { PresentationMode } from '../../data-access/content-catalog.models';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
+import { AttemptSummaryComponent } from '../../ui/attempt-summary/attempt-summary.component';
 import { AttemptRewardComponent } from '../../ui/attempt-reward/attempt-reward.component';
 import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { SentCheckComponent } from '../../ui/sent-check/sent-check.component';
@@ -193,12 +194,24 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
  * answers while the attempt is `OPEN`; once the deadline passed it can still be
  * submitted, with what was saved before the deadline.
  */
+/**
+ * The time the attempt allows from the backend's clock to its deadline.
+ * @param view the student view of the attempt
+ * @returns the milliseconds, or null when the attempt has no deadline
+ */
+const timeAllowedMs = (view: StudentContent): number | null => {
+  const closes = view.closesAt ? Date.parse(view.closesAt) : Number.NaN;
+  const now = view.serverTime ? Date.parse(view.serverTime) : Number.NaN;
+  return Number.isNaN(closes) || Number.isNaN(now) || closes <= now ? null : closes - now;
+};
+
 @Component({
   selector: 'app-attempt-page',
   imports: [
     OverlayFocusDirective,
     ArcadeWalkwayComponent,
     AttemptResultComponent,
+    AttemptSummaryComponent,
     AttemptRewardComponent,
     AttemptQuestionNavComponent,
     AttemptStepperComponent,
@@ -482,34 +495,40 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             @if (result(); as attempt) {
               @if (attempt.status !== 'OPEN') {
                 <div #detail class="attempt-detail" tabindex="-1">
-                  <!-- With a grade the reward sits beside it, inside the result; without one it stands alone. -->
-                  @if (attempt.status !== 'GRADED' && reward(); as step) {
-                    <app-attempt-reward [step]="step" />
-                  }
-                  <app-attempt-result
-                    [result]="attempt"
-                    [reward]="reward()"
-                    [questions]="view()?.questions ?? []"
-                    [detail]="showDetail()"
-                    [onTimeLimit]="view()?.onTimeLimit ?? null"
-                  />
                   @if (attempt.submitted) {
-                    <div class="detail-actions">
-                      <generic-button variant="primary" (click)="openReview()">
-                        {{ 'theoretical.attempt.result.viewAnswers' | t }}
-                      </generic-button>
+                    <!-- The summary replaces the reward and the grade card: how it went, at the top. -->
+                    <app-attempt-summary
+                      [result]="attempt"
+                      [total]="view()?.questions?.length ?? 0"
+                      [answered]="(view()?.questions?.length ?? 0) - unanswered()"
+                      [elapsedMs]="elapsedMs()"
+                      [limitMs]="limitMs()"
+                      [questions]="view()?.questions ?? []"
+                      [reward]="reward()"
+                      [backTo]="roadmapLink ? 'roadmap' : 'course'"
+                      (viewAnswers)="openReview()"
+                      (back)="leaveToCourse()"
+                    >
                       @if (!showDetail()) {
                         <generic-button variant="ghost" (click)="openDetail()">
                           {{ 'theoretical.attempt.result.showDetail' | t }}
                         </generic-button>
                       }
-                    </div>
+                      @if (dev()) {
+                        <generic-button variant="ghost" (click)="restart()">
+                          {{ 'theoretical.attempt.dev.restart' | t }}
+                        </generic-button>
+                      }
+                    </app-attempt-summary>
                   }
-                  @if (dev() && attempt.submitted) {
-                    <generic-button variant="ghost" (click)="restart()">
-                      {{ 'theoretical.attempt.dev.restart' | t }}
-                    </generic-button>
-                  }
+                  <app-attempt-result
+                    [result]="attempt"
+                    [compact]="attempt.submitted"
+                    [reward]="reward()"
+                    [questions]="view()?.questions ?? []"
+                    [detail]="showDetail()"
+                    [onTimeLimit]="view()?.onTimeLimit ?? null"
+                  />
                 </div>
               }
             }
@@ -919,8 +938,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         display: none;
       }
 
+      /* Right under the header, not after the empty row the questions leave. */
       .attempt-detail {
         display: grid;
+        grid-row: 2;
+        align-content: start;
         gap: 1rem;
       }
 
@@ -1032,6 +1054,21 @@ export class AttemptPageComponent {
    * without this it would take the server's time as current and start the count over.
    */
   readonly viewReceivedAt = signal<number | null>(null);
+
+  /** When this page opened an attempt still in progress; null when it was already delivered. */
+  private openedAt: number | null = null;
+
+  /**
+   * How long the student took, from opening the attempt on this page to delivering it. Null when
+   * the page did not see both moments (a delivered attempt that is opened again), so it is not shown.
+   */
+  readonly elapsedMs = signal<number | null>(null);
+
+  /**
+   * The time the attempt allowed when this page opened it (deadline minus the backend's clock), so
+   * "used X of Y" speaks of the same stretch as the elapsed time. Null without a limit.
+   */
+  readonly limitMs = signal<number | null>(null);
 
   /** The title of the challenge, from the engine; null until it arrives or when it does not. */
   readonly challengeTitle = signal<string | null>(null);
@@ -1199,6 +1236,21 @@ export class AttemptPageComponent {
       this.backToRoadmap();
     } else {
       void this.router.navigate(['/dashboard']);
+    }
+  }
+
+  /**
+   * "Volver" of the classic result: to the unit it was opened from, else to its course, else to
+   * the list of courses.
+   */
+  leaveToCourse(): void {
+    const courseId = this.courseCohortId();
+    if (this.roadmapLink) {
+      this.backToRoadmap();
+    } else if (courseId) {
+      void this.router.navigate(['/courses', courseId, 'general']);
+    } else {
+      void this.router.navigate(['/courses']);
     }
   }
 
@@ -1947,6 +1999,9 @@ export class AttemptPageComponent {
           this.submitting.set(false);
           this.result.set(result);
           if (result.submitted) this.integrity.stop();
+          if (result.submitted && this.openedAt !== null) {
+            this.elapsedMs.set(Date.now() - this.openedAt);
+          }
           if (this.forward() && result.submitted) {
             this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
           }
@@ -2089,6 +2144,9 @@ export class AttemptPageComponent {
           this.savedAt.set(view.draft?.savedAt ?? null);
           this.saveState.set(view.draft ? 'saved' : 'idle');
           this.viewReceivedAt.set(Date.now());
+          this.openedAt = result.submitted ? null : Date.now();
+          this.elapsedMs.set(null);
+          this.limitMs.set(timeAllowedMs(view));
           this.view.set(view);
           // A delivered attempt only opens on its detail: the back rejects its events, so none are sent.
           if (result.submitted) {
@@ -2179,6 +2237,9 @@ export class AttemptPageComponent {
     this.committed.set(new Set());
     const content = data.devContent(attemptId);
     this.viewReceivedAt.set(Date.now());
+    this.openedAt = Date.now();
+    this.elapsedMs.set(null);
+    this.limitMs.set(timeAllowedMs(content));
     this.view.set(content);
     // The test attempts of the arcade open with the arcade card selected, to save a click.
     if (content.presentationMode === 'ARCADE') this.pendingMode.set('ARCADE');

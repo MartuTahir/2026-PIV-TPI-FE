@@ -975,7 +975,9 @@ describe('AttemptPageComponent', () => {
     expect(service.saveDraft).toHaveBeenCalledTimes(1);
     expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     expect(page.submitted()).toBe(true);
-    expect(pageText()).toContain('Tu nota: 100,00 / 100');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.stat-score')?.textContent,
+    ).toContain('100,00');
     const row = (fixture.nativeElement as HTMLElement).querySelector('.result-row');
     expect(row?.querySelector('.statement')?.textContent?.trim()).toBe(
       '1. Java compila a bytecode',
@@ -1387,7 +1389,7 @@ describe('AttemptPageComponent', () => {
 
       expect(service.saveDraft).not.toHaveBeenCalled();
       expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
-      expect(pageText()).toContain('Entregado sin respuestas');
+      expect(pageText()).toContain('Sin respuestas');
       expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     });
   });
@@ -1415,7 +1417,8 @@ describe('AttemptPageComponent', () => {
     const page = render();
 
     expect(page.canAnswer()).toBe(false);
-    expect(pageText()).toContain('En corrección por el profesor');
+    expect(pageText()).toContain('En corrección');
+    expect(pageText()).not.toContain('En corrección por el profesor');
     expect(pageText()).not.toContain('Tu nota');
   });
 
@@ -1446,7 +1449,7 @@ describe('AttemptPageComponent', () => {
     fixture.detectChanges();
 
     expect(pageText()).toContain('En corrección');
-    expect(pageText()).toContain('Corrección parcial');
+    expect(pageText()).toContain('Detalle por pregunta');
     expect(pageText()).toContain('25,00 / 25,00');
     expect(pageText()).toContain('— / 75,00');
     expect(pageText()).not.toContain('Tu nota');
@@ -1848,7 +1851,9 @@ describe('AttemptPageComponent', () => {
     fixture.detectChanges();
 
     expect(pageText()).toContain('10,00 pts');
-    expect(pageText()).toContain('Tu nota: 8,76 / 10');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.stat-score')?.textContent,
+    ).toContain('8,76');
     expect(
       (fixture.nativeElement as HTMLElement)
         .querySelector('.result-row .points')
@@ -1964,30 +1969,26 @@ describe('AttemptPageComponent', () => {
       expect(page.answers()[7]).toEqual({ value: true });
     });
 
-    it('keeps "Siguiente" and "Entregar" on every question; "Siguiente" is disabled on the last one', () => {
+    it('shows "Siguiente" until the last question, where "Entregar" takes its place', () => {
       render();
-      expect(button(SUBMIT)).toBeDefined();
+      expect(button(SUBMIT)).toBeUndefined();
       expect(disabledButton(NEXT)).toBe(false);
-      expect(disabledButton(SUBMIT)).toBe(false);
 
       press(NEXT);
       press(NEXT);
 
-      expect(button(NEXT)).toBeDefined();
-      expect(disabledButton(NEXT)).toBe(true);
+      expect(button(NEXT)).toBeUndefined();
       expect(disabledButton(SUBMIT)).toBe(false);
     });
 
-    it('in FORWARD_ONLY keeps "Entregar" disabled until the student reaches the last question', () => {
+    it('in FORWARD_ONLY only offers "Entregar" once the student reaches the last question', () => {
       service.view.mockReturnValue(of({ ...freeView, navigation: 'FORWARD_ONLY' as const }));
       const page = render();
 
-      expect(disabledButton(SUBMIT)).toBe(true);
-      press(SUBMIT);
-      expect(page.delivery()).not.toBe('confirm');
+      expect(button(SUBMIT)).toBeUndefined();
 
       press(NEXT);
-      expect(disabledButton(SUBMIT)).toBe(true);
+      expect(button(SUBMIT)).toBeUndefined();
 
       press(NEXT);
       expect(page.currentIndex()).toBe(2);
@@ -2009,15 +2010,18 @@ describe('AttemptPageComponent', () => {
       expect(disabledButton(SUBMIT)).toBe(false);
     });
 
-    it('asks to deliver from any question, not only from the last one', () => {
+    it('only asks to deliver from the last question', () => {
       const page = render();
+      expect(button(SUBMIT)).toBeUndefined();
 
+      press(NEXT);
+      press(NEXT);
       press(SUBMIT);
 
       expect(page.delivery()).toBe('confirm');
     });
 
-    it('keeps the bar in the same three places on every question and in both navigations', () => {
+    it('keeps the bar in the same two places on every question and in both navigations', () => {
       for (const navigation of ['FREE', 'FORWARD_ONLY'] as const) {
         service.view.mockReturnValue(of({ ...freeView, navigation }));
         const page = render();
@@ -2025,7 +2029,7 @@ describe('AttemptPageComponent', () => {
           const labels = Array.from(host().querySelectorAll('.bar generic-button'), element =>
             Array.from(element.classList).find(name => name.startsWith('slot-')),
           );
-          expect(labels).toEqual(['slot-back', 'slot-next', 'slot-submit']);
+          expect(labels).toEqual(['slot-back', 'slot-next']);
           if (step < 2) press(NEXT);
         }
         expect(page.currentIndex()).toBe(2);
@@ -2260,7 +2264,8 @@ describe('AttemptPageComponent', () => {
 
         const detail = host().querySelector('.attempt-detail')?.textContent ?? '';
         expect(page.delivery()).toBe('idle');
-        expect(detail).toContain('En corrección por el profesor');
+        expect(detail).toContain('En corrección');
+        expect(detail).not.toContain('En corrección por el profesor');
         expect(host().querySelector('.attempt-detail .grade')).toBeNull();
       });
 
@@ -2299,7 +2304,7 @@ describe('AttemptPageComponent', () => {
         fixture.detectChanges();
 
         expect(host().querySelector('.result-row')).not.toBeNull();
-        expect(pageText()).toContain('Tu nota');
+        expect(host().querySelector('.stat-score')?.textContent).toContain('100,00');
         expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
       });
 
@@ -2840,7 +2845,7 @@ describe('AttemptPageComponent', () => {
       expect(page.currentIndex()).toBe(1);
       expect(page.canGoBack()).toBe(false);
       expect(disabledButton(BACK)).toBe(true);
-      expect(disabledButton(NEXT)).toBe(true);
+      expect(button(NEXT)).toBeUndefined();
       expect(disabledButton(SUBMIT)).toBe(false);
       expect(pageText()).toContain('theoretical.attempt.nav.sequentialHint');
     });
@@ -2860,7 +2865,7 @@ describe('AttemptPageComponent', () => {
       expect(page.isFixed(7)).toBe(true);
       expect(countQuestions()).toBe(1);
       expect(page.currentIndex()).toBe(1);
-      expect(disabledButton(NEXT)).toBe(true);
+      expect(button(NEXT)).toBeUndefined();
     });
 
     it('in FORWARD_ONLY submits every answer, fixing them before the last save', () => {

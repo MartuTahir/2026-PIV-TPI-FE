@@ -23997,6 +23997,36 @@
     "unsupportedType": "Unavailable question type"
   },
   "attemptResult": {
+    "summary": {
+      "correct": "Correct",
+      "ofLimit": "of {{ limit }}",
+      "xp": "Experience",
+      "map": "Your questions",
+      "verdict": {
+        "passed": {
+          "title": "You passed!",
+          "message": "You went over the minimum of this challenge."
+        },
+        "failed": {
+          "title": "You did not reach the minimum",
+          "message": "Review your answers to see what you can improve."
+        }
+      },
+      "title": "Challenge result",
+      "score": "Score",
+      "inReview": "Under review",
+      "noAnswers": "No answers",
+      "noGrade": "No grade",
+      "answered": "Questions answered",
+      "answeredValue": "{{ answered }} of {{ total }}",
+      "time": "Time",
+      "coins": "Coins",
+      "lives": "Lives",
+      "calculating": "Calculating…",
+      "pending": "Pending",
+      "backToRoadmap": "Back to roadmap",
+      "backToCourse": "Back to course"
+    },
     "outcome": {
       "pending": "Pending grading",
       "correct": "Correct",

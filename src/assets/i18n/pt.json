@@ -23995,6 +23995,36 @@
     "unsupportedType": "Tipo de pergunta indisponível"
   },
   "attemptResult": {
+    "summary": {
+      "correct": "Corretas",
+      "ofLimit": "de {{ limit }}",
+      "xp": "Experiência",
+      "map": "Suas perguntas",
+      "verdict": {
+        "passed": {
+          "title": "Você passou!",
+          "message": "Você superou o mínimo deste desafio."
+        },
+        "failed": {
+          "title": "Você não atingiu o mínimo",
+          "message": "Revise suas respostas para ver o que pode melhorar."
+        }
+      },
+      "title": "Resultado do desafio",
+      "score": "Pontuação",
+      "inReview": "Em correção",
+      "noAnswers": "Sem respostas",
+      "noGrade": "Sem nota",
+      "answered": "Perguntas respondidas",
+      "answeredValue": "{{ answered }} de {{ total }}",
+      "time": "Tempo",
+      "coins": "Moedas",
+      "lives": "Vidas",
+      "calculating": "Calculando…",
+      "pending": "Pendente",
+      "backToRoadmap": "Voltar ao roadmap",
+      "backToCourse": "Voltar ao curso"
+    },
     "outcome": {
       "pending": "Correção pendente",
       "correct": "Correto",
