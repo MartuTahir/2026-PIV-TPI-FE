@@ -9967,9 +9967,17 @@
   "webStackSelector": {
     "legend": "Stack del backend",
     "hint": "Elija con qué stack se ejecuta el backend del desafío. Las opciones apagadas no están disponibles ahora.",
-    "framework": "Framework: {{ framework }}",
-    "persistence": "Persistencia: {{ persistence }}",
-    "noPersistence": "Sin persistencia",
+    "summary": "{{ language }} · {{ persistence }}",
+    "framework": {
+      "springBoot": "Spring Boot",
+      "aspNetCore": "ASP.NET Core"
+    },
+    "persistence": {
+      "none": "sin base de datos",
+      "jpaH2": "JPA + H2 en memoria",
+      "efcoreSqlite": "EF Core + SQLite en memoria",
+      "unspecified": "base de datos sin especificar"
+    },
     "noStack": "Sin stack específico",
     "noStackDescription": "La plataforma usa su stack por defecto para el backend.",
     "notOffered": "No se ofrece para este tipo de desafío",
@@ -26504,6 +26512,10 @@
       "rootPath": {
         "label": "Carpeta raíz",
         "hint": "Carpeta relativa, sin “..”. No puede coincidir con la de otro componente ni quedar dentro de ella."
+      },
+      "exampleEndpoints": {
+        "label": "Quiero endpoints de ejemplo",
+        "hint": "Copia también los endpoints de ejemplo que trae la plantilla. Solo afecta a este componente y nunca entra en la composición."
       },
       "noTechnology": "Por ahora no se pueden agregar componentes: no hay tecnologías disponibles.",
       "add": "Agregar",
