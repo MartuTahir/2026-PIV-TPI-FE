@@ -13,7 +13,7 @@ export type CardIdError =
   'required' | 'tooLong' | 'format' | 'trailingDot' | 'duplicate' | 'retired';
 
 /**
- * Error code of the points: missing, a decimal, or below 1.
+ * Error code of the points: missing, or below 1. Decimals are valid.
  */
 export type CardPointsError = 'required' | 'min';
 
