@@ -39,10 +39,10 @@ describe('InventoryLinkComponent', () => {
   describe('with a course', () => {
     beforeEach(() => setUp());
 
-    it('points to the student inventory carrying the course as the `course` query param', () => {
+    it('points to the Economy backpack carrying the course as the `course` query param', () => {
       render('cohort-7');
 
-      expect(link()?.getAttribute('href')).toBe('/roadmap/student/inventory?course=cohort-7');
+      expect(link()?.getAttribute('href')).toBe('/accounting/inventory?course=cohort-7');
     });
 
     it('keeps the active organization when entering the inventory', () => {
@@ -51,7 +51,7 @@ describe('InventoryLinkComponent', () => {
       );
       render('cohort-7');
 
-      expect(link()?.getAttribute('href')).toBe('/o/tup/roadmap/student/inventory?course=cohort-7');
+      expect(link()?.getAttribute('href')).toBe('/o/tup/accounting/inventory?course=cohort-7');
     });
 
     it('encodes a course id with reserved characters so the page reads it back intact', () => {
@@ -69,29 +69,7 @@ describe('InventoryLinkComponent', () => {
       fixture.componentRef.setInput('courseId', 'cohort-9');
       fixture.detectChanges();
 
-      expect(link()?.getAttribute('href')).toBe('/roadmap/student/inventory?course=cohort-9');
-    });
-
-    it('carries only the explicit roadmap and group selection', () => {
-      render('cohort-7');
-      fixture.componentRef.setInput('worldContext', {
-        roadmap: 'r-2',
-        group: 'g-1',
-        returnTo: 'https://outside.invalid',
-        course: 'wrong',
-      });
-      fixture.detectChanges();
-      const url = TestBed.inject(Router).parseUrl(link()!.getAttribute('href')!);
-      expect(url.queryParams).toEqual({ course: 'cohort-7', roadmap: 'r-2', group: 'g-1' });
-    });
-
-    it('removes an old selection when the consumer returns to the primary roadmap', () => {
-      render('cohort-7');
-      fixture.componentRef.setInput('worldContext', { roadmap: 'r-2', group: 'g-1' });
-      fixture.detectChanges();
-      fixture.componentRef.setInput('worldContext', undefined);
-      fixture.detectChanges();
-      expect(link()?.getAttribute('href')).toBe('/roadmap/student/inventory?course=cohort-7');
+      expect(link()?.getAttribute('href')).toBe('/accounting/inventory?course=cohort-9');
     });
 
     it('navigates to the inventory of that course when activated', async () => {
@@ -100,7 +78,7 @@ describe('InventoryLinkComponent', () => {
       link()!.click();
       await fixture.whenStable();
 
-      expect(TestBed.inject(Router).url).toBe('/roadmap/student/inventory?course=cohort-7');
+      expect(TestBed.inject(Router).url).toBe('/accounting/inventory?course=cohort-7');
     });
   });
 
@@ -151,7 +129,7 @@ describe('InventoryLinkComponent', () => {
       fixture.componentRef.setInput('courseId', 'cohort-7');
       fixture.detectChanges();
 
-      expect(link()?.getAttribute('href')).toBe('/roadmap/student/inventory?course=cohort-7');
+      expect(link()?.getAttribute('href')).toBe('/accounting/inventory?course=cohort-7');
     });
   });
 });

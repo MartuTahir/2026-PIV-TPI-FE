@@ -10,8 +10,11 @@ import {
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
 
-/** Absolute path of the student's inventory and equip screen (`roadmap.routes.ts`). */
-export const STUDENT_INVENTORY_PATH = '/roadmap/student/inventory';
+/**
+ * Absolute path of the student's backpack in Economy (`accounting.routes.ts`): the one with the
+ * rows (practical, theory, exercises only). The old Roadmap inventory has no rows.
+ */
+export const STUDENT_INVENTORY_PATH = '/accounting/inventory';
 
 /**
  * Entry point to "My inventory" for the course on screen. The inventory page cannot work out the
@@ -43,17 +46,7 @@ export class InventoryLinkComponent {
   /** Cohort id of the course whose inventory opens; the `course` query param of the page. */
   readonly courseId = input.required<string>();
 
-  /** Explicit world selection to restore on return; arbitrary return URLs are not accepted. */
-  readonly worldContext = input<{ roadmap?: string; group?: string }>();
-
-  protected readonly inventoryQuery = computed(() => {
-    const context = this.worldContext();
-    return {
-      course: this.courseId(),
-      ...(context?.roadmap ? { roadmap: context.roadmap } : {}),
-      ...(context?.group ? { group: context.group } : {}),
-    };
-  });
+  protected readonly inventoryQuery = computed(() => ({ course: this.courseId() }));
   private readonly currentUrl = injectCurrentUrl();
   protected readonly inventoryPath = computed(() =>
     scopeOrganizationPath(organizationPathPrefix(this.currentUrl()), STUDENT_INVENTORY_PATH),
