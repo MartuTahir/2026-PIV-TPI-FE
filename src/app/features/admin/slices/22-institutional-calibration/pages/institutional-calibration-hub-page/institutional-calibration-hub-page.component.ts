@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
@@ -13,6 +13,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { CALIBRATION_HELP } from '../../../../../course-calibration/help-topics';
 import { isMissingProfile } from '../../../../data-access/calibration-facade';
@@ -62,6 +63,7 @@ interface HubOption {
     GenericSkeleton,
     GenericViewToggle,
     HelpHintComponent,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './institutional-calibration-hub-page.component.html',
@@ -74,6 +76,15 @@ interface HubOption {
 })
 export class InstitutionalCalibrationHubPageComponent {
   private readonly router = inject(Router);
+  private readonly permissions = inject(PermissionsService);
+
+  /** The template and the test cases live in their own screens, under this tab. */
+  protected readonly canManageTemplates = computed(() =>
+    this.permissions.can('viewAiRubricTemplates'),
+  );
+  protected readonly canReadGoldenSet = computed(() =>
+    this.permissions.can('viewInstitutionalGoldenSet'),
+  );
 
   protected readonly help = CALIBRATION_HELP;
   private readonly profile = inject(CalibrationProfileService).profileResource();
