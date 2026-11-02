@@ -35,9 +35,9 @@ const STONES: Readonly<
   meadow: {
     stone: '#d9cfa8',
     edge: '#5f5a34',
-    ink: '#1f2d1c',
-    shadow: 'rgba(255, 255, 255, 0.55)',
-    danger: '#8f1d1d',
+    ink: '#fbefd5',
+    shadow: 'rgba(0, 0, 0, 0.55)',
+    danger: '#ffb4a8',
   },
   desert: {
     stone: '#ecd8a6',
@@ -104,16 +104,32 @@ const STONES: Readonly<
   },
 };
 
+/** What a finished island changes in its card, whatever its biome. */
+const COMPLETE_LOOK: Readonly<Record<string, string>> = {
+  '--rim': 'linear-gradient(180deg, #ffe48a, #d9a21f 50%, #8a5a0a)',
+  '--glow': 'rgba(255, 196, 60, 0.7)',
+  '--energy': '#f5b82e',
+  '--star-filter': 'hue-rotate(0deg)',
+  // the medal on the ring and its ribbon
+  '--medal-hi': '#fff2a8',
+  '--medal-mid': '#f2b01e',
+  '--medal-lo': '#c98a0a',
+  '--medal-edge': '#8a5a0a',
+  '--medal-ink': '#5a3600',
+  '--medal-ribbon': '#c9303c',
+};
+
 /**
  * The colours of the card of an island, in the biome of its unit, as CSS custom properties (the
  * same palettes as the badge celebration).
  * @param biome the biome of the unit in the 3D world, when it has one
+ * @param complete whether the unit is finished: its card turns gold
  * @returns CSS custom properties for the scene of the emblem, the stone and the text on it
  */
-export function islandLook(biome: WorldBiome | undefined): BiomeStyle {
+export function islandLook(biome: WorldBiome | undefined, complete = false): BiomeStyle {
   const key = biome ?? 'meadow';
   const stone = STONES[key];
-  return {
+  const look: Record<string, string> = {
     ...biomeStyle(ROADMAP_BIOME[key]),
     '--stone': stone.stone,
     '--stone-edge': stone.edge,
@@ -128,6 +144,8 @@ export function islandLook(biome: WorldBiome | undefined): BiomeStyle {
     '--btn-lo': '#e0620a',
     '--btn-ink': '#4a2300',
   };
+  // a finished island: a gold rim and halo, and the progress in gold with a gold star
+  return complete ? { ...look, ...COMPLETE_LOOK } : look;
 }
 
 /**

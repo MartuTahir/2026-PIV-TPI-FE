@@ -19,7 +19,6 @@ import {
   type ZombieNpc,
 } from './archipelago-3d.models';
 import type { Biome } from '../domain/world-gen/world-gen';
-import { fogPuffsOf } from '../domain/world-gen/fog-spots';
 import {
   atmosphereBlendAt,
   type AtmosphereBlend,
@@ -97,19 +96,13 @@ export class Archipelago3dService {
     baseScale: number;
   }[] = [];
 
-  // Route of the units: the number of each island over the path and the fog of the locked ones.
-  // The fog reuses the same puffs the hex world draws over its blocked nodes (`getFogTexture`), so
-  // a locked island reads exactly like a blocked node, and it leaves as soon as the unit unlocks.
+  // Route of the units: the number of each island over the path. The island of a locked unit is
+  // greyed out and a golden padlock floats over it; both go as soon as the unit unlocks (the
+  // islands are rebuilt on every update).
   private orderBadges: THREE.Sprite[] = [];
-  private islandFogPuffs: {
-    sprite: THREE.Sprite;
-    baseX: number;
-    baseY: number;
-    baseZ: number;
-    phase: number;
-    rotSpeed: number;
-    baseScale: number;
-  }[] = [];
+  private islandPadlocks: { group: THREE.Group; baseY: number; phase: number }[] = [];
+  /** Copies of the materials of the greyed islands: the shared ones are never changed. */
+  private dimmedMaterials: THREE.Material[] = [];
 
   // Cached textures and shapes
   private static parchmentTex: THREE.CanvasTexture | null = null;
@@ -283,7 +276,8 @@ export class Archipelago3dService {
     this.volcanoLights = [];
     this.fogPuffs = [];
     this.orderBadges = [];
-    this.islandFogPuffs = [];
+    this.islandPadlocks = [];
+    this.dimmedMaterials = [];
     this.wakeParticles = [];
     this.wildlife?.dispose();
     this.wildlife = null;
@@ -429,7 +423,7 @@ export class Archipelago3dService {
     this.setupTreasureRoutes();
     this.setupRouteEnds();
     this.buildIslandOrderBadges(sections);
-    this.buildIslandFog(sections);
+    this.buildIslandLocks(sections);
     this.setupBoat();
     this.setupWildlife();
     this.setupEvents();
@@ -686,18 +680,25 @@ export class Archipelago3dService {
       }
     }
 
-    // The number badges and the island fog share cached textures (one per number, one puff for the
-    // whole world): dispose only their materials, so the cache stays valid for the next rebuild.
+    // The number badges share cached textures (one per number): dispose only their materials, so
+    // the cache stays valid for the next rebuild.
     for (const badge of this.orderBadges) {
       badge.material.dispose();
       this.scene?.remove(badge);
     }
     this.orderBadges = [];
-    for (const puff of this.islandFogPuffs) {
-      puff.sprite.material.dispose();
-      this.scene?.remove(puff.sprite);
+    for (const lock of this.islandPadlocks) {
+      this.scene?.remove(lock.group);
+      lock.group.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+      });
     }
-    this.islandFogPuffs = [];
+    this.islandPadlocks = [];
+    for (const material of this.dimmedMaterials) material.dispose();
+    this.dimmedMaterials = [];
 
     this.lanternBuoys = [];
     if (this.questBeaconLight) {
@@ -743,11 +744,11 @@ export class Archipelago3dService {
     // 5. Rebuild nautical routes between islands
     this.setupTreasureRoutes();
 
-    // 5.1 Rebuild the route of the units: ends, island numbers and the fog of the locked ones, so
-    // the fog leaves the island the moment its unit unlocks.
+    // 5.1 Rebuild the route of the units: ends, island numbers and the padlock of the locked ones,
+    // so the padlock leaves the island the moment its unit unlocks.
     this.setupRouteEnds();
     this.buildIslandOrderBadges(newSections);
-    this.buildIslandFog(newSections);
+    this.buildIslandLocks(newSections);
 
     this.nearbyId = null;
     this.resolveBoatCollisions();
@@ -2978,51 +2979,95 @@ export class Archipelago3dService {
   }
 
   /**
-   * Fog over the islands whose unit is still locked, with the same puffs the hex world draws over
-   * its blocked nodes (`fogPuffsOf`): a locked island reads exactly like a blocked node.
-   * `updateSections` rebuilds it, so it leaves the moment the unit unlocks.
+   * What a locked unit looks like on the map: its island greyed out and a golden padlock floating
+   * over it. `updateSections` rebuilds it, so both leave the moment the unit unlocks.
    */
-  private buildIslandFog(sections: ArchipelagoSection[]): void {
-    const texture = Archipelago3dService.getFogTexture();
+  private buildIslandLocks(sections: ArchipelagoSection[]): void {
     sections.forEach((section, index) => {
       if (!section.locked) return;
       const island = this.islands[index];
       if (!island) return;
-      for (const cloud of fogPuffsOf({
-        x: island.x,
-        z: island.z,
-        dense: true,
-        count: 7,
-        seed: index,
-        spread: 5.5,
-        baseY: 1.8,
-        heightStep: 0.4,
-        scale: 3.2,
-        scaleStep: 0.4,
-      })) {
-        const sprite = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: texture,
-            transparent: true,
-            depthWrite: false,
-            opacity: cloud.opacity,
-            rotation: (cloud.phase * 1.618 * Math.PI) % (Math.PI * 2),
-          }),
-        );
-        sprite.position.set(cloud.bx, cloud.by, cloud.bz);
-        sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
-        this.scene.add(sprite);
-        this.islandFogPuffs.push({
-          sprite,
-          baseX: cloud.bx,
-          baseY: cloud.by,
-          baseZ: cloud.bz,
-          phase: cloud.phase,
-          rotSpeed: cloud.rotSpeed,
-          baseScale: cloud.scale,
-        });
-      }
+      this.dimIsland(island);
+      const group = Archipelago3dService.buildPadlock();
+      group.position.set(island.x, 5.8, island.z);
+      this.scene.add(group);
+      this.islandPadlocks.push({ group, baseY: 5.8, phase: index * 1.7 });
     });
+  }
+
+  /**
+   * Greys out an island: its meshes get their own copy of the material, which loses most of its
+   * colour and darkness, so the models other islands share are not touched. The ring of the
+   * selection keeps its colour.
+   */
+  private dimIsland(island: Island3dNode): void {
+    const dim = (material: THREE.Material): THREE.Material => {
+      const copy = Archipelago3dService.dimmedMaterial(material);
+      this.dimmedMaterials.push(copy);
+      return copy;
+    };
+    island.group.traverse((object): void => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (let up: THREE.Object3D | null = object; up; up = up.parent) {
+        if (up === island.selectionGroup) return;
+      }
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(dim) : dim(mesh.material);
+    });
+  }
+
+  /** A copy of a material that is mostly grey and darker, whatever its colour or texture. */
+  private static dimmedMaterial(material: THREE.Material): THREE.Material {
+    const copy = material.clone();
+    if ((copy as THREE.MeshStandardMaterial).emissive) {
+      (copy as THREE.MeshStandardMaterial).emissive.setScalar(0);
+    }
+    copy.onBeforeCompile = (shader): void => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float lockedGrey = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = mix(vec3(lockedGrey), diffuseColor.rgb, 0.1) * 0.6;`,
+      );
+    };
+    copy.customProgramCacheKey = (): string => 'island-dimmed';
+    copy.needsUpdate = true;
+    return copy;
+  }
+
+  /** The golden padlock that floats over a locked island: a body, a steel shackle and a keyhole. */
+  private static buildPadlock(): THREE.Group {
+    const group = new THREE.Group();
+    const gold = new THREE.MeshStandardMaterial({
+      color: 0xf2b01e,
+      metalness: 0.6,
+      roughness: 0.3,
+      emissive: 0x6a4200,
+      emissiveIntensity: 0.3,
+    });
+    const steel = new THREE.MeshStandardMaterial({
+      color: 0xdfe5ee,
+      metalness: 0.85,
+      roughness: 0.25,
+    });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2a1a05 });
+    const part = (geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh => {
+      const mesh = new THREE.Mesh(geometry, material);
+      group.add(mesh);
+      return mesh;
+    };
+    part(new THREE.BoxGeometry(1.1, 0.9, 0.5), gold);
+    part(new THREE.BoxGeometry(1.2, 0.18, 0.56), gold).position.y = 0.4;
+    part(new THREE.TorusGeometry(0.36, 0.1, 12, 24, Math.PI), steel).position.y = 0.45;
+    for (const x of [-0.36, 0.36]) {
+      part(new THREE.CylinderGeometry(0.1, 0.1, 0.25, 12), steel).position.set(x, 0.4, 0);
+    }
+    const hole = part(new THREE.CylinderGeometry(0.1, 0.1, 0.52, 12), dark);
+    hole.rotation.x = Math.PI / 2;
+    hole.position.y = 0.05;
+    part(new THREE.BoxGeometry(0.1, 0.3, 0.52), dark).position.y = -0.15;
+    group.scale.setScalar(1.25);
+    return group;
   }
 
   /** Round badge with the unit number, cached per number (one texture per island, not per frame). */
@@ -3372,15 +3417,11 @@ export class Archipelago3dService {
         f.sprite.material.rotation += f.rotSpeed * animDt;
       }
 
-      // 2.1 Fog over the islands of the locked units: the same drift as the node fog, so a locked
-      // island breathes like a blocked node. Reduced motion keeps it still, never hides it.
-      for (const f of this.islandFogPuffs) {
-        f.sprite.position.x = f.baseX + Math.sin(t * 0.3 + f.phase) * 0.55;
-        f.sprite.position.y = f.baseY + Math.cos(t * 0.45 + f.phase) * 0.18;
-        f.sprite.position.z = f.baseZ + Math.sin(t * 0.25 + f.phase) * 0.35;
-        const s = f.baseScale * (1 + Math.sin(t * 0.5 + f.phase) * 0.05);
-        f.sprite.scale.set(s * 1.35, s * 0.85, 1);
-        f.sprite.material.rotation += f.rotSpeed * animDt;
+      // 2.1 The padlocks of the locked islands: a slow bob and a little sway. Reduced motion keeps
+      // them still, never hides them.
+      for (const lock of this.islandPadlocks) {
+        lock.group.position.y = lock.baseY + Math.sin(t * 2 + lock.phase) * 0.18;
+        lock.group.rotation.y = Math.sin(t * 0.9 + lock.phase) * 0.35;
       }
 
       // 3. Windmill blades

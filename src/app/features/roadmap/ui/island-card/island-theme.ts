@@ -23,6 +23,8 @@ export interface IslandTheme {
   fxAnim?: string;
   /** How visible the effect is, from 0 to 1 (all of it when not set). */
   fxOpacity?: string;
+  /** Drawings over the face (cobwebs, bats...): a list of CSS background layers. */
+  trim?: string;
   /** The colour of the letters of the tab with the place on the route. */
   tabInk: string;
   /** The colour of the light around the slab. */
@@ -33,6 +35,19 @@ const svgUrl = (svg: string): string => `url("data:image/svg+xml;utf8,${encodeUR
 
 const GRAIN = svgUrl(
   `<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .2  0 0 0 0 .17  0 0 0 0 .13  .9 0 0 0 -.36'/></filter><rect width='100%' height='100%' filter='url(#n)'/></svg>`,
+);
+
+/** A cobweb in a top corner of the cemetery card, as the SVG of a square of 64. */
+const cobweb = (flip: boolean): string => {
+  const x = (n: number): number => (flip ? 64 - n : n);
+  return svgUrl(
+    `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><g fill='none' stroke='#eef0fb' stroke-opacity='.8' stroke-width='1.1'><path d='M${x(0)} 0L${x(60)} 8M${x(0)} 0L${x(44)} 40M${x(0)} 0L${x(8)} 60M${x(0)} 0L${x(56)} 26M${x(0)} 0L${x(26)} 52'/><path d='M${x(20)} 3Q${x(16)} 14 ${x(4)} 20M${x(34)} 6Q${x(26)} 24 ${x(6)} 34M${x(48)} 8Q${x(36)} 36 ${x(8)} 48'/></g></svg>`,
+  );
+};
+
+/** A little bat that hangs about the cemetery card. */
+const BAT = svgUrl(
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path d='M20 10Q16 2 6 4Q10 8 2 12Q10 10 14 16Q18 12 20 14Q22 12 26 16Q30 10 38 12Q30 8 34 4Q24 2 20 10Z' fill='#1b1d2e'/></svg>",
 );
 
 /** A light ray from the top that gives volume to any material. */
@@ -74,6 +89,23 @@ function rounded(r: number): string {
 /** The soft outline of a dune: a ridge that rises and falls on the top and on the bottom. */
 const DUNE = `polygon(0 16px, 6% 9px, 15% 5px, 26% 9px, 38% 3px, 52% 8px, 66% 2px, 80% 8px, 92% 4px, 100% 12px, calc(100% - 3px) 50%, 100% calc(100% - 14px), 90% calc(100% - 5px), 76% calc(100% - 9px), 62% calc(100% - 3px), 48% calc(100% - 8px), 34% calc(100% - 3px), 20% calc(100% - 9px), 8% calc(100% - 4px), 0 calc(100% - 12px), 3px 50%)`;
 
+/** A clod of earth: the corners cut and the lower edge irregular. */
+const CLOD = `polygon(0 14px, 12px 0, calc(100% - 12px) 0, 100% 14px, 100% calc(100% - 18px), calc(100% - 10px) calc(100% - 8px), 90% 100%, 70% calc(100% - 6px), 52% 100%, 33% calc(100% - 7px), 14% 100%, 8px calc(100% - 8px), 0 calc(100% - 20px))`;
+
+/** The roots that hang under the grass, as the SVG of a tile that repeats. */
+const ROOTS = svgUrl(
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 22'><path d='M6 0Q9 9 4 18M25 0Q22 11 28 20M45 0Q49 8 43 16' stroke='#2b180a' stroke-opacity='0.5' stroke-width='1.6' fill='none' stroke-linecap='round'/></svg>",
+);
+
+/** A few pebbles in the earth. */
+const PEBBLES = [
+  'radial-gradient(ellipse 6px 4px at 14% 72%, #b9b2a4 0 100%, transparent 100%)',
+  'radial-gradient(ellipse 5px 3px at 36% 84%, #a39c8f 0 100%, transparent 100%)',
+  'radial-gradient(ellipse 7px 4px at 61% 68%, #b9b2a4 0 100%, transparent 100%)',
+  'radial-gradient(ellipse 5px 3px at 79% 86%, #a39c8f 0 100%, transparent 100%)',
+  'radial-gradient(ellipse 6px 4px at 92% 70%, #b9b2a4 0 100%, transparent 100%)',
+].join(', ');
+
 /** A board with its corners cut. */
 const BOARD = `polygon(0 12px, 12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px), calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px))`;
 
@@ -100,12 +132,13 @@ const FRINGE_BOX: Readonly<
 };
 
 export const THEMES: Readonly<Record<WorldBiome, IslandTheme>> = {
-  // A signboard of planks of wood, with grass growing on its top edge.
+  // A block of earth with a thin cap of grass, like a cut of its own island: roots under the
+  // grass, a few pebbles, and the lower edge irregular like a clod.
   meadow: {
-    jag: BOARD,
+    jag: CLOD,
     tabInk: '#f6efd9',
-    rim: 'linear-gradient(180deg, #5a3d22, #36230f)',
-    face: `${RAY}, repeating-linear-gradient(90deg, rgba(40, 22, 8, 0.4) 0 2px, transparent 2px 9rem), ${GRAIN} 0 0 / 180px 180px, repeating-linear-gradient(4deg, #c9a06a 0 7px, #b98a55 7px 11px, #d0a972 11px 17px)`,
+    rim: 'linear-gradient(180deg, #4d7a26, #3a2411)',
+    face: `radial-gradient(circle at 8px 7px, #6fb33a 0 7px, transparent 7.6px) 0 0 / 16px 15px repeat-x, linear-gradient(180deg, #86cc4a 0 7px, transparent 7px), ${ROOTS} 0 14px / 60px 22px repeat-x, ${PEBBLES}, linear-gradient(180deg, #8a5a34, #6a4224 60%, #4f3019)`,
     fringe: `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 30' preserveAspectRatio='none'><g stroke='#2a5d1a' stroke-width='1.6' stroke-linejoin='round'><path d='M0 30L3 14L7 30L12 6L17 30L23 12L28 30L34 3L40 30L46 11L51 30L57 5L63 30L69 12L74 30L80 4L86 30L92 10L97 30Z' fill='#5fae3a'/><path d='M5 30L9 18L13 30L26 30L30 19L34 30L48 30L52 17L56 30L72 30L76 18L80 30L90 30L94 20L98 30Z' fill='#8fd45a'/></g></svg>`,
   },
 
@@ -182,7 +215,7 @@ export const THEMES: Readonly<Record<WorldBiome, IslandTheme>> = {
     glow: 'rgba(140, 230, 50, 0.45)',
   },
 
-  // Weathered grey stone with a violet mist passing over it.
+  // Weathered grey stone with a violet mist passing over it, cobwebs in the top corners and bats.
   cemetery: {
     jag: CHIPPED,
     tabInk: '#ffffff',
@@ -191,6 +224,7 @@ export const THEMES: Readonly<Record<WorldBiome, IslandTheme>> = {
     fx: 'linear-gradient(90deg, transparent, rgba(190, 165, 255, 0.34), transparent) 0 100% / 200% 55% no-repeat',
     fxAnim: 'island-fx-mist',
     glow: 'rgba(170, 140, 255, 0.4)',
+    trim: `${cobweb(false)} 0 0 / 64px 64px no-repeat, ${cobweb(true)} 100% 0 / 64px 64px no-repeat, ${BAT} 74% 12px / 30px 16px no-repeat, ${BAT} 83% 26px / 22px 12px no-repeat`,
   },
 
   // A neon panel: a grid, scan lines moving down, and a glowing cyan and magenta edge.
@@ -342,6 +376,7 @@ export function islandThemeStyle(biome: WorldBiome): Record<string, string> {
     '--fringe-top': FRINGE_BOX[biome]?.top ?? '0',
     '--fringe-h': FRINGE_BOX[biome]?.height ?? '0',
     '--fringe-w': FRINGE_BOX[biome]?.tile ?? '6rem',
+    '--trim': theme.trim ?? 'none',
     '--fx': theme.fx ?? 'none',
     '--fx-anim': theme.fxAnim ?? 'none',
     '--fx-opacity': theme.fxOpacity ?? '1',

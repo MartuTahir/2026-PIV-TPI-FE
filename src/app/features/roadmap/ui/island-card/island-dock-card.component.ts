@@ -19,6 +19,8 @@ import { islandImage, islandLook, islandMotion } from './island-look';
   template: `
     <aside
       class="island-card"
+      [class.locked]="!!lockedMessage()"
+      [class.complete]="complete()"
       aria-live="polite"
       [style]="look()"
       [attr.data-biome]="section().biome ?? 'meadow'"
@@ -29,6 +31,12 @@ import { islandImage, islandLook, islandMotion } from './island-look';
       <!-- What the biome makes of the slab: an effect that moves over it, and a fringe on its edge. -->
       <span class="island-fx" aria-hidden="true"></span>
       <span class="island-fringe" aria-hidden="true"></span>
+      <!-- Drawings of the biome over the face: cobwebs and bats in the cemetery. -->
+      <span class="island-trim" aria-hidden="true"></span>
+      @if (complete()) {
+        <!-- A finished island: a shine runs over its gold rim from time to time. -->
+        <span class="island-gold" aria-hidden="true"></span>
+      }
       <!-- The weather of the biome: snow, embers, petals, stars... drifting over the stone. -->
       <span class="island-motes" aria-hidden="true" [class.falling]="falling()">
         @for (mote of motes; track mote) {
@@ -49,14 +57,19 @@ import { islandImage, islandLook, islandMotion } from './island-look';
         <span class="island-stage" aria-hidden="true">
           <span class="island-aura"></span>
           <img class="island-emblem" [src]="image()" alt="" />
+          @if (lockedMessage()) {
+            <!-- A closed unit shows its island greyed out, under a lock. -->
+            <span class="island-stage-lock"><generic-icon name="lock" [size]="26" /></span>
+          }
+          @if (complete()) {
+            <!-- A finished island wears a medal on its ring. -->
+            <span class="island-medal"><generic-icon name="check" [size]="16" /></span>
+          }
         </span>
 
         <div class="island-info">
           <div class="island-head">
             <h2 class="island-title" [attr.title]="section().title">{{ section().title }}</h2>
-            @if (complete()) {
-              <span class="island-seal">{{ 'islandCard.complete' | t }}</span>
-            }
           </div>
           @if (section().description; as description) {
             <p class="island-desc">{{ description }}</p>
@@ -87,62 +100,60 @@ import { islandImage, islandLook, islandMotion } from './island-look';
               </span>
             </div>
           }
-          <div class="island-stats">
-            @if (towerCount() > 0 || total() === 0) {
-              @let towersText =
-                'islandCard.towers'
-                  | t
-                    : {
-                        n: towerCount(),
-                        word:
-                          (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany') | t,
-                      };
-              <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/tower.png" alt="" />
-                {{ towersText }}
-              </span>
-            }
-            @if (total() > 0) {
-              @let contentsText =
-                'islandCard.contents'
-                  | t
-                    : {
-                        n: total(),
-                        word:
-                          (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany') | t,
-                      };
-              <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/book.png" alt="" />
-                {{ contentsText }}
-              </span>
-            }
-            <!-- A zone says whose it is; a unit, how many zones float around it (HU-58) -->
-            @if (section().parentTitle; as unit) {
-              @let zone = 'islandCard.zoneOf' | t: { name: unit };
-              <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
-                <span class="island-zone" [attr.title]="zone">{{ zone }}</span>
-              </span>
-            } @else if (section().zoneCount; as zones) {
-              <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
-                {{ (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones } }}
-              </span>
-            }
-          </div>
-          @if (lockedMessage(); as message) {
-            <!-- The unit waits for others: the student is told why and what to do before trying. -->
-            <div class="island-lock" role="status">
-              <p class="island-lock-reason">
-                <generic-icon name="lock" [size]="16" />
-                {{ message }}
-              </p>
-              @if (nextStep(); as step) {
-                <p class="island-lock-next">
-                  <span class="island-lock-label">{{ 'islandCard.nextStepLabel' | t }}</span>
-                  {{ step }}
-                </p>
+          @if (!lockedMessage()) {
+            <div class="island-stats">
+              @if (towerCount() > 0 || total() === 0) {
+                @let towersText =
+                  'islandCard.towers'
+                    | t
+                      : {
+                          n: towerCount(),
+                          word:
+                            (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany')
+                            | t,
+                        };
+                <span class="island-stat">
+                  <img class="island-icon" src="assets/roadmap/ui/tower.png" alt="" />
+                  {{ towersText }}
+                </span>
               }
+              @if (total() > 0) {
+                @let contentsText =
+                  'islandCard.contents'
+                    | t
+                      : {
+                          n: total(),
+                          word:
+                            (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany')
+                            | t,
+                        };
+                <span class="island-stat">
+                  <img class="island-icon" src="assets/roadmap/ui/book.png" alt="" />
+                  {{ contentsText }}
+                </span>
+              }
+              <!-- A zone says whose it is; a unit, how many zones float around it (HU-58) -->
+              @if (section().parentTitle; as unit) {
+                @let zone = 'islandCard.zoneOf' | t: { name: unit };
+                <span class="island-stat">
+                  <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
+                  <span class="island-zone" [attr.title]="zone">{{ zone }}</span>
+                </span>
+              } @else if (section().zoneCount; as zones) {
+                @let zonesText =
+                  (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones };
+                <span class="island-stat">
+                  <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
+                  {{ zonesText }}
+                </span>
+              }
+            </div>
+          }
+          @if (lockedMessage(); as message) {
+            <!-- The unit waits for others: the student is told which ones before trying. It takes
+                 the place of the counts and is cut at two lines (the whole text is in its title). -->
+            <div class="island-lock" role="status">
+              <p class="island-lock-reason" [attr.title]="message">{{ message }}</p>
             </div>
           }
         </div>
@@ -158,7 +169,7 @@ import { islandImage, islandLook, islandMotion } from './island-look';
           @if (lockedMessage()) {
             <span>{{ 'islandCard.locked' | t }}</span>
           } @else {
-            <span>{{ label() }}</span>
+            <span>{{ complete() ? ('islandCard.review' | t) : label() }}</span>
           }
         </button>
       </div>
@@ -191,7 +202,7 @@ export class IslandDockCardComponent {
     this.starsTotal() > 0 ? Math.round((this.starsDone() / this.starsTotal()) * 100) : 0,
   );
   /** The colours of the biome of the unit. */
-  protected readonly look = computed(() => islandLook(this.section().biome));
+  protected readonly look = computed(() => islandLook(this.section().biome, this.complete()));
   /** Whether the specks of the weather fall (snow, petals) or rise (embers, sparks). */
   protected readonly falling = computed(() => islandMotion(this.section().biome) === 'fall');
   /** The specks of the weather. */
@@ -203,7 +214,5 @@ export class IslandDockCardComponent {
   readonly orderLabel = input<string | null>(null);
   /** Set when the unit cannot be entered yet: says which units to complete and blocks entering. */
   readonly lockedMessage = input<string | null>(null);
-  /** What the student has to do to unlock it, shown under the reason (never colour-only). */
-  readonly nextStep = input<string | null>(null);
   readonly enter = output<void>();
 }

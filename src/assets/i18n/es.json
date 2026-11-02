@@ -23092,7 +23092,7 @@
     "editHtmlAria": "Editar el código HTML de «{{ name }}»"
   },
   "islandCard": {
-    "complete": "✅ Completada",
+    "review": "Repasar isla",
     "completeShort": "✅ Completa",
     "towerOne": "torre",
     "towerMany": "torres",
@@ -23105,7 +23105,6 @@
     "contentMany": "contenidos",
     "locked": "🔒 Bloqueada",
     "lockedTitle": "Completá las unidades requisito para entrar",
-    "nextStepLabel": "Siguiente paso:",
     "zoneOf": "Zona de {{ name }}",
     "zoneOne": "{{ n }} zona",
     "zoneMany": "{{ n }} zonas"

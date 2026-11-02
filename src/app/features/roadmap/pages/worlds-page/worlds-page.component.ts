@@ -324,7 +324,6 @@ function supportsWebgl(): boolean {
             [label]="enterLabel(u.id)"
             [orderLabel]="routeOrderLabel(u.id)"
             [lockedMessage]="lockMessage(u.id)"
-            [nextStep]="nextStep(u.id)"
             (enter)="enter()"
           />
         }
@@ -1113,14 +1112,6 @@ export class WorldsPageComponent implements OnDestroy {
     const progress = this.store.progress();
     return roadmap && progress ? unitOverviewsOf(roadmap.sections, roadmap, progress) : [];
   });
-
-  /** What the student has to do to open the unit, or null when it is open or complete. */
-  protected nextStep(sectionId: string): string | null {
-    this.i18n.lang();
-    const unit = this.unitOrder().find(candidate => candidate.id === sectionId);
-    if (!unit?.nextStep) return null;
-    return this.i18n.t(unit.nextStep.key, unit.nextStep.params);
-  }
 
   /**
    * Stops of the route the map draws, in the order the course list edits, with the first unit as

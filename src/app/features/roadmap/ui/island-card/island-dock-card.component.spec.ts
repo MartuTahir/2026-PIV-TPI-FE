@@ -192,10 +192,49 @@ describe('IslandDockCardComponent', () => {
       expect(root.querySelector('.island-desc')?.textContent).toContain('Todo sobre tablas');
     });
 
-    it('marks a complete island with a seal', () => {
-      expect(card({}, true).querySelector('.island-seal')).not.toBeNull();
-      expect(card({}, false).querySelector('.island-seal')).toBeNull();
+    it('marks a complete island with a medal and a gold rim, not with a text seal', () => {
+      const done = card({}, true);
+      const open = card({}, false);
+
+      expect(done.querySelector('.island-medal')).not.toBeNull();
+      expect(done.querySelector('.island-gold')).not.toBeNull();
+      expect(done.querySelector('.island-seal')).toBeNull();
+      expect(done.querySelector('.island-card')?.classList).toContain('complete');
+      expect(open.querySelector('.island-medal')).toBeNull();
+      expect(open.querySelector('.island-gold')).toBeNull();
+      expect(open.querySelector('.island-card')?.classList).not.toContain('complete');
     });
+
+    it('offers to review a complete island instead of entering it', () => {
+      expect(card({}, true).querySelector('button.island-enter')?.textContent).toContain(
+        'Repasar isla',
+      );
+      expect(card({}, false).querySelector('button.island-enter')?.textContent).not.toContain(
+        'Repasar',
+      );
+    });
+  });
+
+  it('shows a closed unit compactly: the reason in place of the counts, a lock over the island', () => {
+    const reason = 'Para entrar completá la unidad: Introducción a las Bases de Datos';
+    const root = mount(reason);
+
+    const text = root.querySelector('.island-lock-reason');
+    expect(text?.textContent).toContain(reason);
+    // the whole text stays in the title, in case it is cut at two lines
+    expect(text?.getAttribute('title')).toBe(reason);
+    expect(root.querySelector('.island-stats')).toBeNull();
+    expect(root.querySelector('.island-stage .island-stage-lock')).not.toBeNull();
+    expect(root.querySelector('.island-card')?.classList).toContain('locked');
+    expect(root.querySelector<HTMLButtonElement>('button.island-enter')?.disabled).toBe(true);
+  });
+
+  it('keeps the counts and no lock over the island of an open unit', () => {
+    const root = mount(null);
+
+    expect(root.querySelector('.island-stats')).not.toBeNull();
+    expect(root.querySelector('.island-stage-lock')).toBeNull();
+    expect(root.querySelector('.island-card')?.classList).not.toContain('locked');
   });
 
   it('lets the student enter an open unit', () => {

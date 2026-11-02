@@ -23142,7 +23142,7 @@
     "zoneOf": "Zona {{ name }}",
     "zoneOne": "{{ n }} zona",
     "zoneMany": "{{ n }} zonas",
-    "complete": "✅ Concluída",
+    "review": "Revisar ilha",
     "completeShort": "✅ Completa",
     "towerOne": "torre",
     "towerMany": "torres",
@@ -23154,8 +23154,7 @@
     "contentOne": "conteúdo",
     "contentMany": "conteúdo",
     "locked": "🔒 Bloqueada",
-    "lockedTitle": "Complete as unidades requisito para entrar",
-    "nextStepLabel": "Próxima etapa:"
+    "lockedTitle": "Complete as unidades requisito para entrar"
   },
   "worldsPage": {
     "groupLabel": "Comissão",
