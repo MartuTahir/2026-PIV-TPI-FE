@@ -45,6 +45,7 @@ describe('AttemptWorkspacePageComponent', () => {
     stopResultPolling: vi.fn(),
     reloadResult: vi.fn(),
     sendTutorMessage: vi.fn(),
+    getTutorMaterials: vi.fn(() => of({ items: [] as { id: string; name: string }[] })),
     ensureTutorSession: vi.fn(() => of({ attemptId: 'intento-1', sessionId: 'session-1' })),
     initTutorSession: vi.fn(() => of({ attemptId: 'intento-1', sessionId: 'session-1' })),
     getTutorSession: vi.fn(() => of({ attemptId: 'intento-1', sessionId: 'session-1' })),
@@ -118,6 +119,9 @@ describe('AttemptWorkspacePageComponent', () => {
     serviceStub.result = { ...resourceStub };
     serviceStub.originalFiles = vi.fn();
     serviceStub.sendTutorMessage = vi.fn();
+    serviceStub.getTutorMaterials = vi.fn(() =>
+      of({ items: [] as { id: string; name: string }[] }),
+    );
     TestBed.configureTestingModule({
       // The editors sit in @defer blocks that load Monaco. These tests never await that load, so
       // in Playthrough mode it outlives the test and fails after Vitest tears the environment down.
@@ -225,6 +229,7 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(serviceStub.sendTutorMessage).toHaveBeenCalledWith(
         '¿Qué caso límite debería revisar?',
         '--- src/Main.java ---\nclass Main {}',
+        [],
       );
       expect(fixture.componentInstance.tutorError()).toBeUndefined();
     });
@@ -783,6 +788,55 @@ describe('AttemptWorkspacePageComponent', () => {
 
       expect(component.tutorSending()).toBe(false);
       expect(component.tutorError()).toContain('La sesión del tutor todavía no está disponible');
+    });
+
+    it('gives the question back and shows a controlled error on a 422 selection', () => {
+      serviceStub.sendTutorMessage.mockReturnValue(
+        throwError(() => new WorkspaceWriteError(422, 'Unprocessable')),
+      );
+      const component = fixture.componentInstance;
+
+      component.onTutorQuestionSubmitted('Pregunta');
+
+      expect(component.tutorSending()).toBe(false);
+      expect(component.tutorError()).toContain('selección de material no es válida');
+      expect(component.tutorRejectedQuestion()).toEqual({ text: 'Pregunta' });
+      expect(component.tutorMessages().some(message => message.text === 'Pregunta')).toBe(false);
+    });
+
+    it('sends the chosen material in every message', () => {
+      serviceStub.sendTutorMessage.mockReturnValue(of({ message: 'ok', state: 'completed' }));
+      const component = fixture.componentInstance;
+      component.tutorSelectedMaterialIds.set(['doc-1', 'doc-2']);
+
+      component.onTutorQuestionSubmitted('Primera');
+      component.onTutorQuestionSubmitted('Segunda');
+
+      const calls = serviceStub.sendTutorMessage.mock.calls;
+      expect(calls[0]).toEqual(['Primera', undefined, ['doc-1', 'doc-2']]);
+      expect(calls[1]).toEqual(['Segunda', undefined, ['doc-1', 'doc-2']]);
+    });
+
+    it('loads the material list once the workspace is ready', () => {
+      serviceStub.getTutorMaterials.mockReturnValue(
+        of({ items: [{ id: 'doc-1', name: 'Unidad 1 - Apunte' }] }),
+      );
+      makeReady([{ path: 'src/Main.java', content: 'class Main {}' }]);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.tutorMaterials()).toEqual([
+        { id: 'doc-1', name: 'Unidad 1 - Apunte' },
+      ]);
+    });
+
+    it('keeps the tutor without selector when the material list fails', () => {
+      serviceStub.getTutorMaterials.mockReturnValue(
+        throwError(() => new WorkspaceWriteError(503, 'Unavailable')),
+      );
+      makeReady([{ path: 'src/Main.java', content: 'class Main {}' }]);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.tutorMaterials()).toEqual([]);
     });
 
     it('sets generic tutorError and resets tutorSending on connection error', () => {

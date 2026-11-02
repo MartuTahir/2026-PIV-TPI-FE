@@ -39,6 +39,7 @@ import {
   AttemptStatus,
   EvaluationVerdict,
   PROGRAMMING_LANGUAGE_MONACO_IDS,
+  TutorMaterial,
   TutorMessageResponse,
   WorkspaceFileDto,
   isSupportedModality,
@@ -290,6 +291,9 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                     [disabled]="attemptData.status === AttemptStatus.Submitted"
                     [sending]="tutorSending()"
                     [usageLimitReached]="tutorUsageLimitReached()"
+                    [materials]="tutorMaterials()"
+                    [(selectedMaterialIds)]="tutorSelectedMaterialIds"
+                    [rejectedQuestion]="tutorRejectedQuestion()"
                     (closed)="tutorOpen.set(false)"
                     (questionSubmitted)="onTutorQuestionSubmitted($event)"
                   />
@@ -634,6 +638,25 @@ export class AttemptWorkspacePageComponent {
   readonly tutorUsageLimitReached = signal(false);
 
   /**
+   * Course material the student can restrict the tutor to. It stays empty
+   * while loading or when the list cannot be read, so the chat never waits
+   * for it and the tutor keeps using all the allowed material.
+   */
+  readonly tutorMaterials = signal<readonly TutorMaterial[]>([]);
+
+  /**
+   * Material chosen by the student. It is kept for the whole attempt and sent
+   * with every message because the backend does not store it.
+   */
+  readonly tutorSelectedMaterialIds = signal<readonly string[]>([]);
+
+  /**
+   * Question the tutor rejected for an invalid material selection (422), given
+   * back to the composer so the student does not retype it.
+   */
+  readonly tutorRejectedQuestion = signal<{ readonly text: string } | undefined>(undefined);
+
+  /**
    * Whether the challenge modality is one the workspace can currently host.
    *
    * `ready` requires this to be true (see {@link resolveWorkspaceState}), so a
@@ -776,6 +799,11 @@ export class AttemptWorkspacePageComponent {
   private tutorMessageSequence = 0;
 
   /**
+   * Attempt id whose tutor material list has already been requested.
+   */
+  private loadedTutorMaterialsAttemptId: string | undefined;
+
+  /**
    * Attempt id whose tutor session has already been requested, so a re-render
    * does not trigger redundant session creations.
    */
@@ -815,6 +843,23 @@ export class AttemptWorkspacePageComponent {
         error: () => {
           // A transient failure will be retried when the student submits a question.
         },
+      });
+    });
+
+    // Loads the material the student can restrict the tutor to. Any failure
+    // (403, 404, 502, 503) leaves the list empty: the chat works without it.
+    effect(() => {
+      const attemptId = this.intentoId();
+      if (!isWellFormedIdentifier(attemptId) || !this.files.hasValue()) {
+        return;
+      }
+      if (this.loadedTutorMaterialsAttemptId === attemptId) {
+        return;
+      }
+      this.loadedTutorMaterialsAttemptId = attemptId;
+      this.service.getTutorMaterials().subscribe({
+        next: response => this.tutorMaterials.set(response.items ?? []),
+        error: () => this.tutorMaterials.set([]),
       });
     });
 
@@ -964,42 +1009,53 @@ export class AttemptWorkspacePageComponent {
       { id: `local-question-${this.tutorMessageSequence}`, text: question, from: 'me' },
     ]);
     this.tutorError.set(undefined);
+    this.tutorRejectedQuestion.set(undefined);
     this.tutorSending.set(true);
-    this.service.sendTutorMessage(question, this.buildTutorCodeContext()).subscribe({
-      next: (response: TutorMessageResponse) => {
-        this.tutorSending.set(false);
-        this.tutorMessageSequence += 1;
-        if (response.state === 'unavailable') {
-          this.tutorError.set(this.i18n.t('attemptWorkspace.tutorUnavailable'));
-          return;
-        }
-        const answerText = response.message ?? response.content ?? '';
-        this.tutorExchange.update(messages => [
-          ...messages,
-          {
-            id: response.messageId ?? `tutor-answer-${this.tutorMessageSequence}`,
-            text: answerText,
-            from: 'them',
-          },
-        ]);
-        if (response.state === 'blocked') {
-          this.tutorError.set(this.i18n.t('attemptWorkspace.tutorBlocked'));
-        }
-      },
-      error: (error: unknown) => {
-        this.tutorSending.set(false);
-        if (error instanceof WorkspaceWriteError && error.status === 429) {
-          this.tutorUsageLimitReached.set(true);
-          this.tutorError.set(undefined);
-          return;
-        }
-        this.tutorError.set(
-          error instanceof WorkspaceWriteError && error.status === 409
-            ? this.i18n.t('attemptWorkspace.tutorSessionNotReady')
-            : this.i18n.t('attemptWorkspace.tutorConnection'),
-        );
-      },
-    });
+    this.service
+      .sendTutorMessage(question, this.buildTutorCodeContext(), this.tutorSelectedMaterialIds())
+      .subscribe({
+        next: (response: TutorMessageResponse) => {
+          this.tutorSending.set(false);
+          this.tutorMessageSequence += 1;
+          if (response.state === 'unavailable') {
+            this.tutorError.set(this.i18n.t('attemptWorkspace.tutorUnavailable'));
+            return;
+          }
+          const answerText = response.message ?? response.content ?? '';
+          this.tutorExchange.update(messages => [
+            ...messages,
+            {
+              id: response.messageId ?? `tutor-answer-${this.tutorMessageSequence}`,
+              text: answerText,
+              from: 'them',
+            },
+          ]);
+          if (response.state === 'blocked') {
+            this.tutorError.set(this.i18n.t('attemptWorkspace.tutorBlocked'));
+          }
+        },
+        error: (error: unknown) => {
+          this.tutorSending.set(false);
+          if (error instanceof WorkspaceWriteError && error.status === 429) {
+            this.tutorUsageLimitReached.set(true);
+            this.tutorError.set(undefined);
+            return;
+          }
+          if (error instanceof WorkspaceWriteError && error.status === 422) {
+            // Invalid material selection: drop the unanswered bubble and give the
+            // question back to the composer so the student can fix the selection.
+            this.tutorExchange.update(messages => messages.slice(0, -1));
+            this.tutorRejectedQuestion.set({ text: question });
+            this.tutorError.set(this.i18n.t('attemptWorkspace.tutorInvalidMaterial'));
+            return;
+          }
+          this.tutorError.set(
+            error instanceof WorkspaceWriteError && error.status === 409
+              ? this.i18n.t('attemptWorkspace.tutorSessionNotReady')
+              : this.i18n.t('attemptWorkspace.tutorConnection'),
+          );
+        },
+      });
   }
 
   /**

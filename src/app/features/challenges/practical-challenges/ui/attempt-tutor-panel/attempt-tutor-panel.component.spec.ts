@@ -40,6 +40,81 @@ describe('AttemptTutorPanelComponent', () => {
     expect(fixture.componentInstance.draft()).toBe('');
   });
 
+  describe('material selector', () => {
+    const materials = [
+      { id: 'doc-1', name: 'Unidad 1 - Apunte' },
+      { id: 'doc-2', name: 'Unidad 2 - Guía' },
+    ];
+
+    it('is hidden when there is no material', () => {
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('generic-disclosure')).toBeNull();
+    });
+
+    it('lists the material with one checkbox each', () => {
+      fixture.componentRef.setInput('materials', materials);
+      fixture.detectChanges();
+
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelectorAll('generic-checkbox').length).toBe(2);
+      expect(nativeText()).toContain('Unidad 1 - Apunte');
+    });
+
+    it('adds and removes ids from the selection', () => {
+      const panel = fixture.componentInstance;
+
+      panel.toggleMaterial('doc-1', true);
+      panel.toggleMaterial('doc-2', true);
+      panel.toggleMaterial('doc-1', true);
+      expect(panel.selectedMaterialIds()).toEqual(['doc-1', 'doc-2']);
+
+      panel.toggleMaterial('doc-1', false);
+      expect(panel.selectedMaterialIds()).toEqual(['doc-2']);
+    });
+
+    it('locks the unchecked boxes at 100 ids', () => {
+      const panel = fixture.componentInstance;
+      const ids = Array.from({ length: 100 }, (_, index) => `doc-${index}`);
+      panel.selectedMaterialIds.set(ids);
+
+      panel.toggleMaterial('extra', true);
+
+      expect(panel.selectedMaterialIds().length).toBe(100);
+      expect(panel.isMaterialLocked('extra')).toBe(true);
+      expect(panel.isMaterialLocked('doc-0')).toBe(false);
+    });
+
+    it('keeps the selection after a question is submitted', () => {
+      const panel = fixture.componentInstance;
+      panel.toggleMaterial('doc-1', true);
+      panel.draft.set('Hola');
+
+      panel.submitQuestion();
+
+      expect(panel.selectedMaterialIds()).toEqual(['doc-1']);
+    });
+
+    it('restores a rejected question into an empty composer', () => {
+      fixture.detectChanges();
+
+      fixture.componentRef.setInput('rejectedQuestion', { text: 'Pregunta perdida' });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.draft()).toBe('Pregunta perdida');
+    });
+
+    it('does not overwrite what the student typed meanwhile', () => {
+      fixture.detectChanges();
+      fixture.componentInstance.draft.set('Otra cosa');
+
+      fixture.componentRef.setInput('rejectedQuestion', { text: 'Pregunta perdida' });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.draft()).toBe('Otra cosa');
+    });
+  });
+
   it('does not emit an empty question', () => {
     let submitted: string | undefined;
     fixture.componentInstance.questionSubmitted.subscribe(value => (submitted = value));

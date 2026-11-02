@@ -7,7 +7,9 @@ import {
   inject,
   input,
   output,
+  model,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 
@@ -19,8 +21,15 @@ import {
   GenericCallout,
   GenericChat,
   GenericChatMessage,
+  GenericCheckbox,
+  GenericDisclosure,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
+
+import {
+  TUTOR_MAX_DOCUMENT_IDS,
+  TutorMaterial,
+} from '../../data-access/practical-challenges.models';
 
 /**
  * Maximum length of one tutor question. It limits the local composer before the
@@ -36,7 +45,16 @@ const MAX_QUESTION_LENGTH = 1000;
  */
 @Component({
   selector: 'app-attempt-tutor-panel',
-  imports: [GenericButton, GenericCallout, GenericChat, GenericTextarea, MascotComponent, TPipe],
+  imports: [
+    GenericButton,
+    GenericCallout,
+    GenericChat,
+    GenericCheckbox,
+    GenericDisclosure,
+    GenericTextarea,
+    MascotComponent,
+    TPipe,
+  ],
   template: `
     <aside class="tutor-panel" [attr.aria-label]="'practicalUi.tutor.ariaLabel' | t">
       <header class="tutor-panel__header">
@@ -88,6 +106,29 @@ const MAX_QUESTION_LENGTH = 1000;
       }
 
       <div class="tutor-panel__composer">
+        @if (materials().length > 0) {
+          <generic-disclosure
+            class="tutor-panel__materials"
+            [title]="'practicalUi.tutor.materialsTitle' | t"
+            [summary]="materialsSummary()"
+            [count]="selectedMaterialIds().length"
+          >
+            <p class="tutor-panel__hint">{{ 'practicalUi.tutor.materialsHint' | t }}</p>
+            <ul class="tutor-panel__material-list">
+              @for (material of materials(); track material.id) {
+                <li>
+                  <generic-checkbox
+                    [label]="material.name"
+                    [checked]="isMaterialSelected(material.id)"
+                    [disabled]="isMaterialLocked(material.id)"
+                    (checkedChange)="toggleMaterial(material.id, $event)"
+                  />
+                </li>
+              }
+            </ul>
+          </generic-disclosure>
+        }
+
         <generic-textarea
           [label]="'practicalUi.tutor.questionLabel' | t"
           [placeholder]="'practicalUi.tutor.placeholder' | t"
@@ -265,6 +306,20 @@ const MAX_QUESTION_LENGTH = 1000;
       .tutor-panel__hint {
         max-width: 14rem;
       }
+
+      .tutor-panel__materials .tutor-panel__hint {
+        max-width: none;
+      }
+
+      .tutor-panel__material-list {
+        display: grid;
+        gap: 0.5rem;
+        margin: 0.75rem 0 0;
+        padding: 0;
+        max-height: 10rem;
+        overflow-y: auto;
+        list-style: none;
+      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -297,6 +352,24 @@ export class AttemptTutorPanelComponent {
    * Whether a question is currently in flight to the tutor backend.
    */
   readonly sending = input(false);
+
+  /**
+   * Course material the student can restrict the tutor to. Empty hides the
+   * selector and the tutor keeps using all the allowed material.
+   */
+  readonly materials = input<readonly TutorMaterial[]>([]);
+
+  /**
+   * Ids of the material chosen by the student, kept by the parent for the
+   * whole attempt because the backend does not store the selection.
+   */
+  readonly selectedMaterialIds = model<readonly string[]>([]);
+
+  /**
+   * Question the backend rejected, handed back so the student does not lose
+   * it. A new object each time lets the same text be restored again.
+   */
+  readonly rejectedQuestion = input<{ readonly text: string } | undefined>(undefined);
 
   /**
    * Emitted when the student hides the tutor panel.
@@ -360,9 +433,26 @@ export class AttemptTutorPanelComponent {
     return this.i18n.t('practicalUi.tutor.hintDefault');
   });
 
+  /**
+   * One-line description of the selection shown while the selector is folded.
+   */
+  readonly materialsSummary = computed(() => {
+    this.i18n.lang();
+    return this.selectedMaterialIds().length === 0
+      ? this.i18n.t('practicalUi.tutor.materialsAll')
+      : this.i18n.t('practicalUi.tutor.materialsSelected');
+  });
+
   private readonly historyContainer = viewChild<ElementRef<HTMLDivElement>>('history');
 
   constructor() {
+    effect(() => {
+      const rejected = this.rejectedQuestion();
+      if (rejected && untracked(() => this.draft()).trim().length === 0) {
+        this.draft.set(rejected.text);
+      }
+    });
+
     effect(() => {
       this.messages();
       this.sending();
@@ -373,6 +463,43 @@ export class AttemptTutorPanelComponent {
         });
       }
     });
+  }
+
+  /**
+   * Whether a material is part of the current selection.
+   * @param id material identifier
+   * @returns true when the material is selected
+   */
+  isMaterialSelected(id: string): boolean {
+    return this.selectedMaterialIds().includes(id);
+  }
+
+  /**
+   * Whether a material box must be disabled: the tutor accepts at most
+   * {@link TUTOR_MAX_DOCUMENT_IDS} ids, so the unchecked ones lock at the cap.
+   * @param id material identifier
+   * @returns true when the box cannot be checked
+   */
+  isMaterialLocked(id: string): boolean {
+    return (
+      this.selectedMaterialIds().length >= TUTOR_MAX_DOCUMENT_IDS && !this.isMaterialSelected(id)
+    );
+  }
+
+  /**
+   * Adds or removes a material from the selection.
+   * @param id material identifier
+   * @param checked whether the box is now checked
+   */
+  toggleMaterial(id: string, checked: boolean): void {
+    const current = this.selectedMaterialIds();
+    if (checked) {
+      if (!current.includes(id) && current.length < TUTOR_MAX_DOCUMENT_IDS) {
+        this.selectedMaterialIds.set([...current, id]);
+      }
+      return;
+    }
+    this.selectedMaterialIds.set(current.filter(selected => selected !== id));
   }
 
   /**
