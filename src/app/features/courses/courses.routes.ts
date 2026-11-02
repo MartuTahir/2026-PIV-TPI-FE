@@ -677,7 +677,6 @@ export const COURSES_ROUTES: Routes = [
         path: 'ai-consumption/providers',
         title: titleOf('courses.routes.aiSettings.title'),
         canActivate: [cohortProfessorGuard],
-        providers: ROADMAP_DATA_PROVIDERS,
         canDeactivate: [courseAiUnsavedChangesGuard],
         loadComponent: () =>
           import('./pages/cohort-ai-settings-page/cohort-ai-settings-page.component').then(
