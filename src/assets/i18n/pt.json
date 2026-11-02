@@ -6540,7 +6540,10 @@
       "minHintShortOne": "Mínimo: 1 moeda",
       "bidActiveShort": "Total: {{ total }} moedas",
       "bidActiveShortOne": "Total: 1 moeda",
-      "listColumns": { "item": "Item", "status": "Seu status" },
+      "listColumns": {
+        "item": "Item",
+        "status": "Seu status"
+      },
       "minHintOne": "Oferta mínima: 1 moeda",
       "bidActiveOne": "Total do lance: 1 moeda",
       "raiseActiveOne": "Será descontada 1 moeda adicional",
@@ -12054,7 +12057,8 @@
         "settings": "Configuração do sistema",
         "dashboards": "Painéis",
         "organization": "Organização",
-        "permissions": "Perfis e permissões"
+        "permissions": "Perfis e permissões",
+        "academicSummary": "Resumo acadêmico"
       },
       "screens": {
         "parameterHistory": "Histórico de {{ name }}",
@@ -14388,6 +14392,95 @@
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmada",
         "FAILED": "Falha"
+      }
+    },
+    "academicSummary": {
+      "title": "Resumo acadêmico",
+      "subtitle": "Indicadores globais e agregados de todos os cursos",
+      "scopeHelp": "Escopo e privacidade",
+      "privacyNotice": "Os indicadores são agregados por coorte e plataforma. Nenhum dado pessoal de alunos é coletado ou exibido.",
+      "loading": "Carregando resumo acadêmico…",
+      "kpis": {
+        "title": "Indicadores globais da plataforma",
+        "approval": "Aprovação global",
+        "enrollments": "Matrículas avaliadas",
+        "risk": "Distribuição de risco",
+        "riskHigh": "Risco alto",
+        "riskMedium": "Risco médio",
+        "riskLow": "Risco baixo",
+        "noData": "Sem dados",
+        "insufficientSample": "Amostra insuficiente",
+        "help": "Indicadores da plataforma calculados pelo motor de relatórios"
+      },
+      "filters": {
+        "from": "De",
+        "to": "Até",
+        "searchPlaceholder": "Pesquisar por curso ou indicador…",
+        "searchLabel": "Pesquisar no resumo",
+        "clearSearch": "Limpar pesquisa",
+        "viewMode": "Modo de visualização",
+        "viewCards": "Cartões",
+        "viewList": "Tabela",
+        "course": "Curso"
+      },
+      "table": {
+        "caption": "Métricas consolidadas por curso",
+        "course": "Curso",
+        "activeStudents": "Alunos ativos",
+        "approvalRate": "Aprovação",
+        "failureRate": "Reprovação",
+        "promotionRate": "Promoção",
+        "dropoutRate": "Evasão",
+        "lateSubmissions": "Entregas atrasadas",
+        "actions": "Ações",
+        "actionsAria": "Ações de {{ name }}",
+        "viewDetail": "Ver detalhes",
+        "empty": "Nenhum curso encontrado para o período selecionado.",
+        "noMatch": "Nenhum curso corresponde à pesquisa."
+      },
+      "card": {
+        "courseId": "Coorte: {{ id }}",
+        "activeStudents": "Alunos ativos",
+        "approval": "Aprovação",
+        "failure": "Reprovação",
+        "promotion": "Promoção",
+        "dropout": "Evasão",
+        "lateSubmissions": "Entregas atrasadas"
+      },
+      "drawer": {
+        "title": "Detalhes da coorte",
+        "subtitle": "Métricas agregadas do período",
+        "close": "Fechar detalhes",
+        "cohortId": "Identificador da coorte",
+        "activeStudents": "Alunos com atividade",
+        "approvalRate": "Taxa de aprovação",
+        "failureRate": "Taxa de reprovação",
+        "promotionRate": "Taxa de promoção",
+        "dropoutRate": "Taxa de evasão",
+        "lateSubmissions": "Entregas fora do prazo",
+        "emptyText": "Sem dados",
+        "goToCohort": "Ir para o resumo da coorte",
+        "privacyNotice": "Este painel exibe apenas dados consolidados. O acompanhamento individual de estudantes é feito no painel docente."
+      },
+      "pagination": {
+        "noun": "cursos",
+        "showing": "Mostrando"
+      },
+      "freshness": {
+        "asOf": "Data de cálculo: {{ date }}",
+        "stale": "Dados possivelmente desatualizados"
+      },
+      "loadError": {
+        "title": "Erro ao carregar resumo",
+        "body": "Não foi possível obter os dados agregados dos cursos."
+      },
+      "help": {
+        "summary": {
+          "title": "Resumo acadêmico",
+          "step1": "Oferece uma visão consolidada e em tempo real dos principais indicadores de desempenho acadêmico de cada curso no período selecionado.",
+          "step2": "Permite comparar taxas de aprovação, reprovação, promoção, evasão e entregas em atraso sem expor dados individuais dos alunos.",
+          "step3": "Os dados são sincronizados periodicamente por sondagem automática a cada 5 segundos."
+        }
       }
     }
   },

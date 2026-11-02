@@ -6540,7 +6540,10 @@
       "minHintShortOne": "Mínimo: 1 moneda",
       "bidActiveShort": "Total: {{ total }} monedas",
       "bidActiveShortOne": "Total: 1 moneda",
-      "listColumns": { "item": "Ítem", "status": "Tu estado" },
+      "listColumns": {
+        "item": "Ítem",
+        "status": "Tu estado"
+      },
       "minHintOne": "Oferta mínima: 1 moneda",
       "bidActiveOne": "Total a ofertar: 1 moneda",
       "raiseActiveOne": "Se descontará 1 moneda adicional",
@@ -12054,7 +12057,8 @@
         "dashboards": "Dashboards",
         "organization": "Organización",
         "permissions": "Roles y permisos",
-        "aiCredits": "Créditos"
+        "aiCredits": "Créditos",
+        "academicSummary": "Resumen académico"
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
@@ -14388,6 +14392,95 @@
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmada",
         "FAILED": "Fallida"
+      }
+    },
+    "academicSummary": {
+      "title": "Resumen académico",
+      "subtitle": "Indicadores globales y agregados de todos los cursos",
+      "scopeHelp": "Alcance y privacidad",
+      "privacyNotice": "Los indicadores son agregados por cohorte y plataforma. No se recopilan ni exponen datos personales de alumnos.",
+      "loading": "Cargando resumen académico…",
+      "kpis": {
+        "title": "Indicadores globales de plataforma",
+        "approval": "Aprobación global",
+        "enrollments": "Inscripciones evaluadas",
+        "risk": "Distribución de riesgo",
+        "riskHigh": "Riesgo alto",
+        "riskMedium": "Riesgo medio",
+        "riskLow": "Riesgo bajo",
+        "noData": "Sin datos",
+        "insufficientSample": "Muestra insuficiente",
+        "help": "Indicadores de plataforma calculados por el motor de reportes"
+      },
+      "filters": {
+        "from": "Desde",
+        "to": "Hasta",
+        "searchPlaceholder": "Buscar por curso o indicador…",
+        "searchLabel": "Buscar en el resumen",
+        "clearSearch": "Limpiar búsqueda",
+        "viewMode": "Modo de visualización",
+        "viewCards": "Tarjetas",
+        "viewList": "Tabla",
+        "course": "Curso"
+      },
+      "table": {
+        "caption": "Métricas consolidadas por curso",
+        "course": "Curso",
+        "activeStudents": "Alumnos activos",
+        "approvalRate": "Aprobación",
+        "failureRate": "Desaprobación",
+        "promotionRate": "Promoción",
+        "dropoutRate": "Abandono",
+        "lateSubmissions": "Entregas tardías",
+        "actions": "Acciones",
+        "actionsAria": "Acciones de {{ name }}",
+        "viewDetail": "Ver detalle",
+        "empty": "No hay cursos registrados para el período seleccionado.",
+        "noMatch": "No se encontraron cursos que coincidan con la búsqueda."
+      },
+      "card": {
+        "courseId": "Cohorte: {{ id }}",
+        "activeStudents": "Alumnos activos",
+        "approval": "Aprobación",
+        "failure": "Desaprobación",
+        "promotion": "Promoción",
+        "dropout": "Abandono",
+        "lateSubmissions": "Entregas tardías"
+      },
+      "drawer": {
+        "title": "Detalle de cohorte",
+        "subtitle": "Métricas agregadas del período",
+        "close": "Cerrar detalle",
+        "cohortId": "Identificador de cohorte",
+        "activeStudents": "Alumnos con actividad",
+        "approvalRate": "Tasa de aprobación",
+        "failureRate": "Tasa de desaprobación",
+        "promotionRate": "Tasa de promoción",
+        "dropoutRate": "Tasa de abandono",
+        "lateSubmissions": "Entregas fuera de término",
+        "emptyText": "Sin datos",
+        "goToCohort": "Ir al resumen de cohorte",
+        "privacyNotice": "Este panel muestra únicamente datos consolidados. El seguimiento individual de estudiantes se realiza en el panel docente."
+      },
+      "pagination": {
+        "noun": "cursos",
+        "showing": "Mostrando"
+      },
+      "freshness": {
+        "asOf": "Fecha de cálculo: {{ date }}",
+        "stale": "Datos posiblemente desactualizados"
+      },
+      "loadError": {
+        "title": "Error al cargar resumen",
+        "body": "No se pudieron obtener los datos agregados de los cursos."
+      },
+      "help": {
+        "summary": {
+          "title": "Resumen académico",
+          "step1": "Ofrece una vista consolidada y en tiempo real de los indicadores clave de desempeño académico de cada curso en el período seleccionado.",
+          "step2": "Permite comparar tasas de aprobación, desaprobación, promoción, abandono y entregas tardías sin exponer datos individuales de estudiantes.",
+          "step3": "Los datos se sincronizan periódicamente mediante sondeo automático cada 5 segundos."
+        }
       }
     }
   },

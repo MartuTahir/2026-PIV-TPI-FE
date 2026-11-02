@@ -6540,7 +6540,10 @@
       "minHintShortOne": "Minimum: 1 coin",
       "bidActiveShort": "Total: {{ total }} coins",
       "bidActiveShortOne": "Total: 1 coin",
-      "listColumns": { "item": "Item", "status": "Your status" },
+      "listColumns": {
+        "item": "Item",
+        "status": "Your status"
+      },
       "minHintOne": "Minimum bid: 1 coin",
       "bidActiveOne": "Total to bid: 1 coin",
       "raiseActiveOne": "1 additional coin will be deducted",
@@ -12054,7 +12057,8 @@
         "dashboards": "Dashboards",
         "organization": "Organization",
         "permissions": "Roles and permissions",
-        "aiCredits": "Credits"
+        "aiCredits": "Credits",
+        "academicSummary": "Academic summary"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -14388,6 +14392,95 @@
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmed",
         "FAILED": "Failed"
+      }
+    },
+    "academicSummary": {
+      "title": "Academic summary",
+      "subtitle": "Global and aggregate indicators across all courses",
+      "scopeHelp": "Scope and privacy",
+      "privacyNotice": "Indicators are aggregated at cohort and platform level. No personal student data is collected or shown.",
+      "loading": "Loading academic summary…",
+      "kpis": {
+        "title": "Global platform indicators",
+        "approval": "Global approval",
+        "enrollments": "Evaluated enrollments",
+        "risk": "Risk distribution",
+        "riskHigh": "High risk",
+        "riskMedium": "Medium risk",
+        "riskLow": "Low risk",
+        "noData": "No data",
+        "insufficientSample": "Insufficient sample",
+        "help": "Platform indicators computed by the reporting engine"
+      },
+      "filters": {
+        "from": "From",
+        "to": "To",
+        "searchPlaceholder": "Search by course or indicator…",
+        "searchLabel": "Search summary",
+        "clearSearch": "Clear search",
+        "viewMode": "Display mode",
+        "viewCards": "Cards",
+        "viewList": "Table",
+        "course": "Course"
+      },
+      "table": {
+        "caption": "Consolidated metrics by course",
+        "course": "Course",
+        "activeStudents": "Active students",
+        "approvalRate": "Approval",
+        "failureRate": "Failure",
+        "promotionRate": "Promotion",
+        "dropoutRate": "Dropout",
+        "lateSubmissions": "Late submissions",
+        "actions": "Actions",
+        "actionsAria": "Actions for {{ name }}",
+        "viewDetail": "View detail",
+        "empty": "No courses found for the selected period.",
+        "noMatch": "No courses match your search."
+      },
+      "card": {
+        "courseId": "Cohort: {{ id }}",
+        "activeStudents": "Active students",
+        "approval": "Approval",
+        "failure": "Failure",
+        "promotion": "Promotion",
+        "dropout": "Dropout",
+        "lateSubmissions": "Late submissions"
+      },
+      "drawer": {
+        "title": "Cohort detail",
+        "subtitle": "Aggregate metrics for the period",
+        "close": "Close detail",
+        "cohortId": "Cohort identifier",
+        "activeStudents": "Students with activity",
+        "approvalRate": "Approval rate",
+        "failureRate": "Failure rate",
+        "promotionRate": "Promotion rate",
+        "dropoutRate": "Dropout rate",
+        "lateSubmissions": "Late submissions",
+        "emptyText": "No data",
+        "goToCohort": "Go to cohort summary",
+        "privacyNotice": "This panel shows only consolidated data. Individual student monitoring takes place in the teacher panel."
+      },
+      "pagination": {
+        "noun": "courses",
+        "showing": "Showing"
+      },
+      "freshness": {
+        "asOf": "Calculated at: {{ date }}",
+        "stale": "Data might be outdated"
+      },
+      "loadError": {
+        "title": "Error loading summary",
+        "body": "Could not retrieve aggregate course data."
+      },
+      "help": {
+        "summary": {
+          "title": "Academic summary",
+          "step1": "Provides a consolidated, real-time view of key academic performance metrics for each course during the selected period.",
+          "step2": "Allows comparing approval, failure, promotion, dropout, and late submission rates without exposing individual student data.",
+          "step3": "Data synchronizes periodically through automatic polling every 5 seconds."
+        }
       }
     }
   },
