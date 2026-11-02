@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 
 import { PARAMETERS_ENDPOINT } from '../../01-parameters-catalog/data-access/parameters.service';
@@ -83,7 +83,8 @@ export class CourseParametersService {
       .post<WireValidation, { value: unknown }>(
         `${PARAMETERS_ENDPOINT}/${encodeURIComponent(key)}/validate`,
         { value },
-        { context: skipCaseConversion() },
+        // The editor explains a failed validation in its own error (fail()).
+        { context: skipErrorToast(skipCaseConversion()) },
       )
       .pipe(
         map(raw => ({

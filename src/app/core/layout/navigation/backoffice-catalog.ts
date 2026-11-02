@@ -81,12 +81,6 @@ export const GROUPS: readonly BackofficeGroup[] = [
         // the sections each one may not change.
         capability: 'openSystemSettings',
       },
-      {
-        id: 'legal-terms',
-        labelKey: `${NAV}.legalTerms`,
-        route: '/admin/legal/terms',
-        capability: 'manageTerms',
-      },
     ],
   },
   {

@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -16,10 +23,11 @@ import { TermsAcceptanceEventType } from '../../../../core/models/auth.model';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PAGE_SIZE } from '../../../../core/pagination';
+import { TermsNoticeSyncService } from '../../data-access/terms-notice-sync.service';
 import { TermsService } from '../../data-access/terms.service';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
-/** The caller's own ACCEPTED/REVOKED terms acceptance log, oldest first (DEC-T13/T14). */
+/** The caller's own ACCEPTED/REVOKED terms acceptance log, newest first (DEC-T13/T14). */
 @Component({
   selector: 'app-my-terms-history',
   standalone: true,
@@ -43,6 +51,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 })
 export class MyTermsHistoryComponent {
   private readonly termsService = inject(TermsService);
+  private readonly termsSync = inject(TermsNoticeSyncService);
 
   protected readonly pageSize = PAGE_SIZE.list;
   protected readonly page = signal(0);
@@ -66,4 +75,22 @@ export class MyTermsHistoryComponent {
     this.page,
     this.pageSize,
   );
+
+  constructor() {
+    // Accepting early, withdrawing or an admin pulling a launch back all add an entry to this log:
+    // read it again so the entry shows without reloading the page. Newest first, so the entry lands
+    // on the first page: a reader on a later page is taken there (changing the page reads it), one
+    // already there gets it read again. The first run only records.
+    let seen: string | null = null;
+    effect(() => {
+      const ticks = `${this.termsService.ownAcceptanceChanges()}:${this.termsSync.serverChanges()}`;
+      if (seen !== null && ticks !== seen) {
+        untracked(() => {
+          if (this.page() === 0) this.historyResource.reload();
+          else this.page.set(0);
+        });
+      }
+      seen = ticks;
+    });
+  }
 }

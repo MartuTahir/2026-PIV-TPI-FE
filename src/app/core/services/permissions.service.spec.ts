@@ -183,7 +183,6 @@ const EXPECTED: Record<Role, Capability[]> = {
     'startInstitutionalCalibration',
     'manageBadges',
     'readGoalContributors',
-    'manageTerms',
     'readAdministrativeAudit',
     'readUsersAudit',
     'editCourseCatalog',
@@ -794,6 +793,26 @@ describe('PermissionsService · resource-level rules', () => {
     expect(platform.can('managePlatformAccess')).toBe(true);
   });
 
+  it('gives the terms screen to a platform account holding either legal terms code', () => {
+    for (const code of ['users.legal-terms.read', 'users.legal-terms.write']) {
+      expect(permissionsFor('STUDENT', 'ready', [code], null).can('manageTerms')).toBe(true);
+      TestBed.resetTestingModule();
+    }
+    expect(
+      permissionsFor('STUDENT', 'ready', ['platform.account.read'], null).can('manageTerms'),
+    ).toBe(false);
+  });
+
+  it('keeps the terms screen away from an organization admin even holding the codes', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.legal-terms.read', 'users.legal-terms.write']).can(
+        'manageTerms',
+      ),
+    ).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('ADMIN', 'error', []).can('manageTerms')).toBe(false);
+  });
+
   it('does not expose platform capabilities from an organization context', () => {
     expect(
       permissionsFor('ADMIN', 'ready', ['platform.account.read'], 'org-tup').can(
@@ -966,7 +985,6 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['startInstitutionalCalibration', 'llm.calibration-admin.write'],
     ['viewAiRubricTemplates', 'llm.rubric-template.read'],
     ['authorInstitutionalRubric', 'llm.rubric-template.write'],
-    ['manageTerms', 'users.legal-terms.write'],
     // GESTOR holds the code in its pack, develop keeps the organization-wide scope to ADMIN.
     ['editGlobalConfig', 'backoffice.org-reports.read'],
     // The panel of every course of the organization rides on the same organization-wide scope.

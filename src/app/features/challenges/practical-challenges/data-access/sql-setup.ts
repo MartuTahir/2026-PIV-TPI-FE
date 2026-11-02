@@ -1,4 +1,4 @@
-import { SqlAnswerKeyDraft, asksVerifyQuery } from './sql-answer-key';
+import { SqlAnswerKeyDraft, asksVerifyQuery, sqlSourceProblem } from './sql-answer-key';
 
 /** Longest name of a challenge the engine accepts. */
 export const SQL_TITLE_MAX_LENGTH = 100;
@@ -7,7 +7,14 @@ export const SQL_TITLE_MAX_LENGTH = 100;
 export const SQL_SETUP_STEPS = ['statement', 'data', 'grading'] as const;
 
 export type SqlSetupField =
-  'title' | 'statement' | 'schema' | 'reference' | 'verifyQuery' | 'datasets' | 'comparison';
+  | 'title'
+  | 'statement'
+  | 'schema'
+  | 'source'
+  | 'reference'
+  | 'verifyQuery'
+  | 'datasets'
+  | 'comparison';
 
 /** Localizable authoring issue, never a backend message rendered as UI text. */
 export interface SqlSetupIssue {
@@ -30,6 +37,11 @@ export function sqlSetupProblems(
   if (!statement.trim()) add('statement', 'statementRequired');
   if (!key.schema.trim()) add('schema', 'schemaRequired');
   else if (key.schema.length > 20_000) add('schema', 'schemaTooLong');
+  // The answer path moves the exercise to the desktop app: the backend refuses a broken one at
+  // creation, so the wizard catches it before writing the key.
+  const sourceProblem = sqlSourceProblem(key.source);
+  if (sourceProblem === 'invalid') add('source', 'sourceInvalid');
+  if (sourceProblem === 'reserved') add('source', 'sourceReserved');
   if (!key.reference.trim()) add('reference', 'referenceRequired');
   else if (key.reference.length > 10_000) add('reference', 'referenceTooLong');
   if (asksVerifyQuery(key.kind)) {

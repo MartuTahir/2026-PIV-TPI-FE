@@ -17437,6 +17437,18 @@
         "view": "Ver tentativas",
         "viewAttempts": "Ver as tentativas de {{ title }}"
       },
+      "cohortTable": {
+        "challenge": "Desafio",
+        "status": "Status",
+        "score": "Nota",
+        "attempts": "Tentativas",
+        "lastSubmission": "Última entrega",
+        "actions": "Ações",
+        "caption": "Desafios do curso com status, nota e tentativas",
+        "ariaLabel": "Tabela de tentativas por desafio",
+        "noSubmission": "Sem entregas",
+        "viewAttempts": "Ver histórico de tentativas de {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "desafios",
       "emptyBody": "Você ainda não fez tentativas neste curso. Você as encontrará aqui depois de iniciar um desafio.",
@@ -32915,6 +32927,11 @@
       "body": "O aluno começa com este texto. Você pode incluir uma dica ou a estrutura da consulta.",
       "file": "editor-inicial.sql"
     },
+    "source": {
+      "label": "Arquivo da resposta no repositório",
+      "hint": "Opcional. Com um arquivo aqui, o aluno resolve o exercício no app de desktop (quando a plataforma habilita) e entrega esse arquivo do repositório. Vazio, é resolvido no navegador.",
+      "placeholder": "solution.sql"
+    },
     "datasets": {
       "title": "Conjuntos de dados",
       "hint": "Carregue os registros usados para executar a consulta do aluno e a solução do professor.",
@@ -32969,6 +32986,8 @@
       "datasetsInvalid": "A chave precisa de 1 a 5 conjuntos de dados com identificadores únicos válidos.",
       "seedTooLong": "Cada conjunto permite até 100.000 caracteres de dados iniciais.",
       "toleranceInvalid": "A tolerância numérica salva deve ser um número maior ou igual a zero.",
+      "sourceInvalid": "O arquivo da resposta deve ser um caminho relativo ao repositório que termine em .sql, com até 5 pastas e 120 caracteres, sem nomes reservados.",
+      "sourceReserved": "starter.sql é o texto inicial do editor: escolha outro arquivo para a resposta.",
       "schemaRejected": "Revise o esquema inicial: use comandos CREATE, ALTER ou INSERT válidos para o banco do exercício.",
       "referenceRejected": "Revise a solução de referência: ela deve executar com o tipo de tarefa e os dados iniciais.",
       "verifyRejected": "Revise a consulta de verificação: deve ser uma única consulta SELECT que leia o estado final e produza o resultado esperado.",
@@ -33635,7 +33654,8 @@
         "brand": "Plataforma",
         "permissions": "Perfis e permissões",
         "accounts": "Contas da plataforma",
-        "basePacks": "Pacotes base"
+        "basePacks": "Pacotes base",
+        "legalTerms": "Termos e Condições"
       },
       "readDeniedDescription": "Você poderá voltar à lista quando uma pessoa administradora atribuir a você a permissão de leitura.",
       "actionFailed": "Não foi possível aplicar a alteração",

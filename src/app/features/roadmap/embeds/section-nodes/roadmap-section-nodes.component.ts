@@ -1,5 +1,4 @@
 import { DOCUMENT, Location, NgTemplateOutlet } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ApplicationRef,
@@ -46,9 +45,9 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { skipErrorToast } from '../../../../core/http';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -1896,7 +1895,7 @@ export class RoadmapSectionNodesComponent {
     // so that refusal is not worth a toast.
     return this.challenges
       .getChallengeVersions(challengeId, {
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       })
       .pipe(
         map(versions => challengeDefaultsOf(versions[0])),
@@ -1912,7 +1911,7 @@ export class RoadmapSectionNodesComponent {
     return this.challenges
       .getOwnChallenges(
         { status: 'PUBLISHED', size: CATALOG_PAGE_SIZE },
-        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+        { context: skipErrorToast() },
       )
       .pipe(
         map(page => challengeDefaultsOf(page.content.find(item => item.id === challengeId))),
@@ -1970,7 +1969,7 @@ export class RoadmapSectionNodesComponent {
     const missing = (): void =>
       this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
     // Quiet: a failed lookup is told by the «challenge not found» toast above, once.
-    const quiet = { context: new HttpContext().set(SKIP_ERROR_TOAST, true) };
+    const quiet = { context: skipErrorToast() };
     this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }, quiet).subscribe({
       next: page => {
         const challenge = page.content.find(c => c.id === created.challengeId);

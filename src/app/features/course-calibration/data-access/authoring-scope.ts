@@ -4,7 +4,7 @@ import { SafeResource } from '../../../core/http/safe-resource';
 import { CohortContextFacade } from '../../courses/data-access/cohort-context.facade';
 import { VersionState } from './calibration.models';
 import { CourseRubricPacksService } from './catalogs-api';
-import { CourseRubricsService } from './course-calibration-api';
+import { CourseRubricsService, QUIET_WIRE } from './course-calibration-api';
 
 /** Scope id of the admin's authoring: llm-service answers it under `/admin/rubric-authoring`. */
 export const PLATFORM_SCOPE = 'platform';
@@ -58,7 +58,8 @@ export function courseAuthoringScope(): Provider {
         id,
         platform: false,
         rubrics: inject(CourseRubricPacksService).packsResource(id),
-        templates: inject(CourseRubricsService).templatesResource(() => !!id()),
+        // Quiet like the rubrics: the flow's catalog callout says a failed read (catalogError).
+        templates: inject(CourseRubricsService).templatesResource(() => !!id(), QUIET_WIRE),
         hubLink: computed(() => ['/courses', id() ?? '', 'ai-consumption', 'calibration']),
       };
     },

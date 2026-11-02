@@ -167,9 +167,13 @@ export class CalibrationRunPageComponent implements LeaveConfirmable {
     return courseId && versionId && this.hasNumbers() ? { courseId, versionId } : undefined;
   });
 
-  /** The course's Golden Set versions, to tell whether the run's version is still the latest. */
-  readonly goldenSetVersions = this.goldenSetsApi.goldenSetsResource(() =>
-    this.facade.canWrite() && this.hasNumbers() ? this.courseId() : undefined,
+  /**
+   * The course's Golden Set versions, to tell whether the run's version is still the latest. A
+   * failed read only skips that hint, so it raises no toast.
+   */
+  readonly goldenSetVersions = this.goldenSetsApi.goldenSetsResource(
+    () => (this.facade.canWrite() && this.hasNumbers() ? this.courseId() : undefined),
+    QUIET_WIRE,
   );
   /**
    * A later version of the run's Golden Set (a draft or a published one), the newest first. The

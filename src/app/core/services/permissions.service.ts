@@ -234,8 +234,10 @@ const RULES = {
   startInstitutionalCalibration: ['ADMIN'],
   /**
    * Publishing/scheduling terms-of-service versions (Users `/admin/legal/terms-versions`:
-   * `users.legal-terms.read` to list, `users.legal-terms.write` to change); GESTOR has no access
-   * at all (DEC-T07), so the ADMIN role stays on top of the codes.
+   * `users.legal-terms.read` to list, `users.legal-terms.write` to change). The terms are
+   * platform-wide, so this is a platform capability (in `PLATFORM_CAPABILITIES`): a platform
+   * account holding the codes gets it and an organization session never does. The role table
+   * entry only completes the record; a platform account has no usable role.
    */
   manageTerms: ['ADMIN'],
   /**
@@ -432,6 +434,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'manageBasePacks',
   'managePlatformOrganizationDomains',
   'viewPlatformUserStats',
+  'manageTerms',
 ];
 
 /**
@@ -448,7 +451,6 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'viewAiRubricTemplates',
   'authorInstitutionalRubric',
   'editGlobalConfig',
-  'manageTerms',
   'viewAlerts',
   'viewPlatformKpis',
   'viewPlatformTeacherPanel',

@@ -2,7 +2,7 @@ import { HttpParams, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import {
   MARKETPLACE_MAX_PAGE_SIZE,
   MarketplaceFilters,
@@ -32,7 +32,10 @@ export class ChallengeMarketplaceService {
   ): HttpResourceRef<MarketplacePage | undefined> {
     return this.httpService.resource<MarketplacePage>(() => {
       const filters = filtersFn();
-      return filters ? { url: this.endpoint, params: this.buildParams(filters) } : undefined;
+      // The marketplace page shows a failed read in its own error state.
+      return filters
+        ? { url: this.endpoint, params: this.buildParams(filters), context: skipErrorToast() }
+        : undefined;
     });
   }
 
@@ -42,7 +45,9 @@ export class ChallengeMarketplaceService {
   ): HttpResourceRef<MarketplacePreview | undefined> {
     return this.httpService.resource<MarketplacePreview>(() => {
       const id = idFn();
-      return id ? { url: `${this.endpoint}/${encodeURIComponent(id)}/preview` } : undefined;
+      return id
+        ? { url: `${this.endpoint}/${encodeURIComponent(id)}/preview`, context: skipErrorToast() }
+        : undefined;
     });
   }
 

@@ -17437,6 +17437,18 @@
         "view": "View attempts",
         "viewAttempts": "View the attempts of {{ title }}"
       },
+      "cohortTable": {
+        "challenge": "Challenge",
+        "status": "Status",
+        "score": "Score",
+        "attempts": "Attempts",
+        "lastSubmission": "Last submission",
+        "actions": "Actions",
+        "caption": "Course challenges with their status, grade and attempts",
+        "ariaLabel": "Attempts by challenge table",
+        "noSubmission": "No submissions",
+        "viewAttempts": "View attempt history for {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "challenges",
       "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",
@@ -32683,7 +32695,8 @@
         "brand": "Platform",
         "permissions": "Roles and permissions",
         "accounts": "Platform accounts",
-        "basePacks": "Base packs"
+        "basePacks": "Base packs",
+        "legalTerms": "Terms and Conditions"
       },
       "readDeniedDescription": "You can return to the list when a platform administrator grants you read access.",
       "actionFailed": "We could not apply the change",
@@ -33644,6 +33657,11 @@
       "body": "The student starts with this text. You can include a hint or the outline of the query.",
       "file": "starter.sql"
     },
+    "source": {
+      "label": "Answer file in the repository",
+      "hint": "Optional. With a file here, the student solves the exercise in the desktop app (when the platform enables it) and delivers that file of the repository. Empty, it is solved in the browser.",
+      "placeholder": "solution.sql"
+    },
     "datasets": {
       "title": "Datasets",
       "hint": "Load the rows used to run the student's query and the teacher's solution.",
@@ -33698,6 +33716,8 @@
       "datasetsInvalid": "The key needs between 1 and 5 datasets with unique valid identifiers.",
       "seedTooLong": "Each dataset seed allows up to 100,000 characters.",
       "toleranceInvalid": "The stored numeric tolerance must be a number greater than or equal to zero.",
+      "sourceInvalid": "The answer file must be a path relative to the repository ending in .sql, with up to 5 folders and 120 characters, and no reserved names.",
+      "sourceReserved": "starter.sql is the starting text of the editor: choose another file for the answer.",
       "schemaRejected": "Review the initial schema: use valid CREATE, ALTER or INSERT statements for the exercise database.",
       "referenceRejected": "Review the reference solution: it must run successfully with the selected task kind and initial data.",
       "verifyRejected": "Review the verification query: it must be a single SELECT query that reads the final state and produces the expected result.",
