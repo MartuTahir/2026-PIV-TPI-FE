@@ -403,9 +403,13 @@
                   class="icon-select"
                   [ariaLabel]="'entityEditor.icon' | t"
                   [options]="iconOptions()"
+                  [disabled]="iconLocked()"
                   [(value)]="iconValue"
                 />
               </div>
+              @if (iconLocked()) {
+                <p class="icon-hint">{{ 'entityEditor.iconLockedRecovery' | t }}</p>
+              }
             </div>
           }
         </fieldset>
@@ -730,7 +734,12 @@
                       [availability]="availability"
                       (edit)="requestEditChallenge()"
                     />
-                  } @else if (canAuthorChallenge() && !chosenChallengeLocked()) {
+                  } @else if (chosenChallengeLocked()) {
+                    <!-- La acción no se esconde: se dice por qué no está. -->
+                    <p class="challenge-card-hint">
+                      {{ 'entityEditor.challengePicker.editQuestionsNotAuthor' | t }}
+                    </p>
+                  } @else if (canAuthorChallenge()) {
                     <generic-button
                       variant="ghost"
                       size="sm"

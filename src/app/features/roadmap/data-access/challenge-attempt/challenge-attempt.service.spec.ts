@@ -1950,4 +1950,77 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       });
     });
   });
+
+  describe('recovery node: it rotates the challenge it opens', () => {
+    const recovery: OpenAttemptCommand = {
+      ...command,
+      challengeId: 'chal-rotated',
+      livesPolicy: 'RECOVERY',
+    };
+
+    const gateSays = (challengeId: string): Record<string, unknown> => ({
+      data: {
+        eligible: true,
+        reason: null,
+        challenge_id: challengeId,
+        attempt_type: 'LIVES',
+      },
+      success: true,
+      timestamp: '2026-10-11T00:00:00Z',
+    });
+
+    it('opens the rotated challenge, not the one the node links', () => {
+      openConfirmed(recovery);
+
+      httpTesting.expectOne(gateUrl).flush(gateSays('chal-recovery'));
+      const attempt = httpTesting.expectOne(
+        '/api/engine-challenge/challenges/chal-rotated/intentos',
+      );
+      expect(attempt.request.body).toEqual({
+        course_id: 'c-1',
+        node_id: 'n-1',
+        attempt_type: 'LIVES',
+      });
+      attempt.flush({ attempt_id: 'att-r', challenge_id: 'chal-rotated', status: 'IN_PROGRESS' });
+
+      expect(navigate).toHaveBeenLastCalledWith(
+        ['/challenges/practical/attempts', 'att-r'],
+        expect.anything(),
+      );
+    });
+
+    it('falls back to the challenge of the node when the Motor refuses the rotated one', () => {
+      openConfirmed(recovery);
+
+      httpTesting.expectOne(gateUrl).flush(gateSays('chal-recovery'));
+      httpTesting
+        .expectOne('/api/engine-challenge/challenges/chal-rotated/intentos')
+        .flush(
+          { code: 'ENGINE_CHALLENGE_NOT_LINKED', detail: 'The node does not link it' },
+          { status: 409, statusText: 'Conflict' },
+        );
+      const retry = httpTesting.expectOne(
+        '/api/engine-challenge/challenges/chal-recovery/intentos',
+      );
+      retry.flush({ attempt_id: 'att-f', challenge_id: 'chal-recovery', status: 'IN_PROGRESS' });
+
+      expect(navigate).toHaveBeenLastCalledWith(
+        ['/challenges/practical/attempts', 'att-f'],
+        expect.anything(),
+      );
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it('does not retry on a 5xx: the attempt may exist already', () => {
+      openConfirmed(recovery);
+
+      httpTesting.expectOne(gateUrl).flush(gateSays('chal-recovery'));
+      httpTesting
+        .expectOne('/api/engine-challenge/challenges/chal-rotated/intentos')
+        .flush('boom', { status: 500, statusText: 'Server Error' });
+      httpTesting.expectNone('/api/engine-challenge/challenges/chal-recovery/intentos');
+
+      expect(service.opening()).toBe(false);
+    });
+  });
 });

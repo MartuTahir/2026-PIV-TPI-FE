@@ -505,7 +505,8 @@
       "COURSE_INVITATION_NOTHING_TO_RESEND": "Ninguna de esas invitaciones se puede reenviar en su estado actual. Recargá la lista.",
       "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "Ya existe un grupo con ese nombre. Elegí otro nombre.",
       "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "No se puede aumentar el permiso de una credencial ya emitida. Creá una nueva desde el desafío.",
-      "GIT_CREDENTIAL_INACTIVE": "La credencial está vencida o revocada y no se puede modificar su permiso."
+      "GIT_CREDENTIAL_INACTIVE": "La credencial está vencida o revocada y no se puede modificar su permiso.",
+      "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Ese desafío lo creó otro docente: solo podés asignar los tuyos."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -17019,7 +17020,8 @@
       "level": "Nivel {{ level }}",
       "chatAria": "Chat del curso: {{ name }}",
       "chat": "Chat",
-      "xp": "XP"
+      "xp": "XP",
+      "reservedLives": "reservadas: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -22863,6 +22865,7 @@
     "viewDetail": "Ver detalle",
     "challengeUnavailable": "Este desafío todavía no está disponible: tu docente no le asignó uno.",
     "towerPassed": "Torre superada ✅",
+    "recoverLife": "Recuperar vida",
     "repeat": "Repetir",
     "failedScore": "Desaprobado · nota {{ score }}",
     "nextAttemptRisksLife": "Tu próximo intento arriesga una vida",
@@ -22898,6 +22901,10 @@
     "promptTalkTo": "para hablar con {{ name }}",
     "talk": "Hablar",
     "worldLoading": "Cargando…",
+    "worldLoadingSlow": "Sigue cargando… el mundo 3D tarda un poco más en abrir.",
+    "sprintStepLeft": "Paso izquierdo (A o flecha izquierda)",
+    "sprintStepRight": "Paso derecho (D o flecha derecha)",
+    "sprintMax": "¡A todo ritmo!",
     "worldErrorTitle": "No se pudo cargar el mundo",
     "toast": {
       "fogBlockedBy": "Bloqueado: completá primero «{{ title }}» para desbloquear este nodo.",
@@ -22919,7 +22926,11 @@
     "pageHeading": "Unidad del roadmap",
     "castleBackWorlds": "Volver al Archipiélago",
     "castleBackCourses": "Volver a Mis Cursos",
-    "viewChallenge": "Ver desafío"
+    "viewChallenge": "Ver desafío",
+    "reservedLifeOne": "Tenés 1 vida reservada en «{{ title }}». Terminá ese intento para poder usarla.",
+    "reservedLifeMany": "Tenés {{ count }} vidas reservadas en «{{ title }}». Terminá esos intentos para poder usarlas.",
+    "reservedLifeUnknownOne": "Tenés 1 vida reservada por un intento abierto. Terminá ese intento para poder usarla.",
+    "reservedLifeUnknownMany": "Tenés {{ count }} vidas reservadas por intentos abiertos. Terminá esos intentos para poder usarlas."
   },
   "roadmapLabels": {
     "biome": {
@@ -23526,7 +23537,8 @@
       "confirmedShort": "Confirmado",
       "typeLabel": "Práctico",
       "noChallengeYet": "Este nodo todavía no tiene desafío.",
-      "pickChallenge": "Elegir desafío"
+      "pickChallenge": "Elegir desafío",
+      "editQuestionsNotAuthor": "Solo quien creó el desafío puede editar sus preguntas. Si lo creaste recién, publicalo y volvé a abrirlo."
     },
     "nodeOptions": {
       "heading": "Opciones del nodo",
@@ -23631,6 +23643,7 @@
     "material": "Material de la unidad",
     "mandatory": "Lectura obligatoria",
     "icon": "Ícono",
+    "iconLockedRecovery": "El nodo de recuperación usa siempre el corazón: devuelve una vida, así que su icono no se elige.",
     "livesPolicy": "Política de vidas",
     "lives": {
       "consume": "Consume vida",
@@ -24759,7 +24772,9 @@
     "equipSomeGone": "Alguna unidad ya no estaba disponible (por ejemplo, está en uso en un desafío) y no se equipó. El resto se guardó.",
     "equipTooMany": "Mientras tanto se equipó algo desde otro lado y tu equipo ya no entra en la mochila. No se cambió nada: sacá un ítem y probá de nuevo.",
     "noneToEquipTitle": "No tenés ítems para equipar ahora",
-    "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá."
+    "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá.",
+    "reservedIn": "Reservadas por: {{ titles }}",
+    "reservedUnknown": "Reservadas por intentos abiertos"
   },
   "desktopGate": {
     "title": "Esta sección requiere una computadora",
@@ -24770,7 +24785,8 @@
     "streak": "{{ n }} días de racha",
     "streakBest": "Racha máxima: {{ n }} días",
     "streakLost": "Sin racha",
-    "lives": "{{ filled }} de {{ max }} vidas"
+    "lives": "{{ filled }} de {{ max }} vidas",
+    "livesReserved": "reservadas: {{ reserved }}"
   },
   "teacherHome": {
     "bar": "VISTA DEL PROFESOR",
@@ -34162,7 +34178,8 @@
       "previous": "Recomendación anterior",
       "next": "Recomendación siguiente",
       "page": "Recomendación {{page}}"
-    }
+    },
+    "livesReserved": "reservadas: {{ count }}"
   },
   "outOfLives": {
     "title": "Te quedaste sin vidas",

@@ -1,5 +1,6 @@
 import { NodeMenuDetailComponent } from '../../ui/unit-node-list/node-menu-detail.component';
 import { WorldSettingsComponent } from '../../ui/world-settings/world-settings.component';
+import { AvatarRunLoaderComponent } from '../../ui/avatar-run-loader/avatar-run-loader.component';
 import { WorldUiSoundDirective } from '../../ui/world-ui-sound.directive';
 import {
   AfterViewInit,
@@ -29,11 +30,11 @@ import { VisitService } from '../../data-access/roadmap/visit.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import {
   defaultIconKeyOf,
+  freeLivesOf,
   isEditableActivity,
   prerequisiteModeOf,
   type Activity,
   type Connection,
-  type IconKey,
   type MissingRule,
   type NodeDetail,
   type Roadmap,
@@ -110,6 +111,8 @@ import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modu
 import { nextAttemptRisksLife } from '../../data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
 import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm/challenge-entry-confirm.component';
+import { RecoveryChallengePicker } from '../../data-access/recovery/recovery-challenge.picker';
+import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   NodeFeedbackService,
@@ -155,6 +158,7 @@ type TalkStep = number | { read: string } | 'going';
 import { MaterialAccessComponent } from '../../ui/material-access/material-access.component';
 import { NodeDetailComponent } from '../../ui/node-detail/node-detail.component';
 import { Icon3dComponent } from '../../ui/icon-3d/icon-3d.component';
+import type { RoadmapIconKey } from '../../ui/icon-3d/icon-3d-geometries';
 import {
   isDone,
   UnitNodeListComponent,
@@ -263,6 +267,7 @@ function isLookupFailure(err: unknown): boolean {
     UnlockBannerComponent,
     ChallengeEntryConfirmComponent,
     OutOfLivesModalComponent,
+    AvatarRunLoaderComponent,
   ],
   providers: [World3dService, AssetCacheService],
   templateUrl: './hex-world-page.component.html',
@@ -286,6 +291,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
   private port = inject(RoadmapDataPort);
   private readonly visits = inject(VisitService);
+  /** Rotates the challenge of a recovery node: the same one cannot be passed twice. */
+  private readonly recoveryPicker = inject(RecoveryChallengePicker);
+  /** Vidas que un intento abierto retiene: el contador muestra current, el gate usa free. */
+  private readonly reservedLives = inject(ReservedLivesService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private syncChannel = inject(SyncChannelService);
@@ -753,6 +762,34 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected readonly isStudentSession = computed(() => this.auth.roles() === 'student');
 
   /**
+   * Why a challenge cannot be played although the counter shows lives: one of them is held by an
+   * open attempt. It names the challenge the attempt list reports, so the student knows where to go.
+   */
+  protected readonly reservedLifeNotice = computed<string | null>(() => {
+    this.i18n.lang();
+    const count = this.reservedLives.reserved();
+    // Only when the reservation is what blocks the student: with another free life, nothing is.
+    if (count === 0 || this.reservedLives.free() > 0 || !this.isStudentSession()) return null;
+    const title = this.reservedLives.holders()[0]?.title?.trim() ?? '';
+    if (title) {
+      return this.i18n.t(count === 1 ? 'hexWorld.reservedLifeOne' : 'hexWorld.reservedLifeMany', {
+        count,
+        title,
+      });
+    }
+    return this.i18n.t(
+      count === 1 ? 'hexWorld.reservedLifeUnknownOne' : 'hexWorld.reservedLifeUnknownMany',
+      { count },
+    );
+  });
+
+  /** Takes the student to the attempt that holds the life. */
+  protected openMyAttempts(): void {
+    this.audio.playClick();
+    void this.router.navigate(['/attempts']);
+  }
+
+  /**
    * Refs used to move the focus back to the toggle of the unit's node list, without ever pulling
    * it into the world: Enter or Esc closes the list (T-05.4).
    */
@@ -1117,6 +1154,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const notice = untracked(() => this.livesNotice.observe(courseId, lives));
       if (notice) untracked(() => this.outOfLives.set(notice));
     });
+    // A life held by an open attempt is not playable: the screen names the attempt holding it,
+    // reading the reservation from the progress, which may arrive after the world opens.
+    effect(() => {
+      const courseId = this.aid();
+      const progress = this.store.progress();
+      if (!courseId || !progress) return;
+      void this.reservedLives.load(courseId, progress.reservedLives ?? 0, freeLivesOf(progress));
+    });
     effect(() =>
       this.world3d.setControlsBlocked(
         this.settingsOpen() || this.contentsOpen() || this.nodeMenuDetail() !== null,
@@ -1314,6 +1359,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     // Coming back from a challenge attempt in this same tab reuses the store, which keeps its
     // progress unless asked again; refresh it so the completed node's fog and towers update.
     this.store.refreshProgress();
+
     this.activeUnitId.set(u.id);
     // A zone says which unit it belongs to: «Unidad 2 › Bosque de práctica» (HU-58)
     this.title.set(u.parentTitle ? `${u.parentTitle} › ${u.title}` : u.title);
@@ -1665,9 +1711,22 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /** Icon the teacher chose for the tower's node, or its type's default (HU-43, T-43.4, CA4). */
-  towerIcon(moduleId: string): IconKey {
+  towerIcon(moduleId: string): RoadmapIconKey {
     const activity = this.activityOf(moduleId);
+    // The recovery node always wears the heart: the policy decides it, not the stored icon.
+    if (activity?.livesPolicy === 'RECOVERY') return 'recovery-heart';
     return activity?.iconKey ?? defaultIconKeyOf(activity?.type ?? 'theoretical-challenge');
+  }
+
+  /**
+   * Challenge a teacher can open straight from the tower, without the detail panel in between.
+   * @returns the node behind the tower when the roadmap knows its challenge and the session may
+   *          preview it; `undefined` keeps the read-only detail panel as the way in
+   */
+  protected previewableChallengeOf(moduleId: string): Activity | undefined {
+    if (!this.canPreviewChallenges()) return undefined;
+    const activity = this.activityOf(moduleId);
+    return activity?.challengeId ? activity : undefined;
   }
 
   allComplete(): boolean {
@@ -2115,7 +2174,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       this.challengeAttempts.open({
         courseId,
         nodeId: t.moduleId,
-        challengeId: activity.challengeId!,
+        challengeId: this.challengeOf(t.moduleId, activity, nodeType),
         nodeType,
         sectionId: unitId,
         livesPolicy: activity.livesPolicy,
@@ -2141,6 +2200,33 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           this.toastService.error(this.i18n.t('challengePool.modalityUnknown'));
         },
       });
+  }
+
+  /**
+   * Challenge the attempt opens. A recovery node rotates over the challenges the roadmap already
+   * links: the one it stores was already passed (that is why the node is being played again) and
+   * the Motor refuses a second attempt on the same challenge.
+   * @param nodeId recovery node opening the attempt
+   * @param activity its roadmap activity, with the policy that decides whether it rotates
+   * @param nodeType modality the attempt opens with
+   * @returns the challenge to open; the node's own when the roadmap links none of that modality
+   */
+  private challengeOf(
+    nodeId: string,
+    activity: Activity,
+    nodeType: 'theoretical-challenge' | 'practical-challenge',
+  ): string {
+    const own = activity.challengeId!;
+    if (activity.livesPolicy !== 'RECOVERY') return own;
+    const picked = this.recoveryPicker.pick({
+      studentId: this.auth.currentUser()?.id ?? '',
+      courseId: this.aid(),
+      nodeId,
+      nodeType,
+      sections: this.store.sections(),
+      completedNodeIds: new Set(this.store.completedNodeIds()),
+    });
+    return picked ?? own;
   }
 
   openChallenge(t: ModulePlaced): void {

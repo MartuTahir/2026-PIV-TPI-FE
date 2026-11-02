@@ -505,7 +505,8 @@
       "COURSE_INVITATION_NOTHING_TO_RESEND": "Nenhum desses convites pode ser reenviado no estado atual. Recarregue a lista.",
       "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "Já existe um grupo com esse nome. Escolha outro nome.",
       "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "Não é possível aumentar a permissão de uma credencial já emitida. Crie uma nova no desafio.",
-      "GIT_CREDENTIAL_INACTIVE": "A credencial está vencida ou revogada, então sua permissão não pode ser alterada."
+      "GIT_CREDENTIAL_INACTIVE": "A credencial está vencida ou revogada, então sua permissão não pode ser alterada.",
+      "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Esse desafio foi criado por outro docente: você só pode atribuir os seus."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -17016,7 +17017,8 @@
       "level": "Nível {{ level }}",
       "chatAria": "Chat do curso: {{ name }}",
       "chat": "Bate-papo",
-      "xp": "XP"
+      "xp": "XP",
+      "reservedLives": "reservadas: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -22860,6 +22862,7 @@
     "viewDetail": "Ver detalhes",
     "challengeUnavailable": "Este desafio ainda não está disponível: seu professor ainda não atribuiu um.",
     "towerPassed": "Torre superada ✅",
+    "recoverLife": "Recuperar vida",
     "repeat": "Repetir",
     "failedScore": "Reprovado · nota {{ score }}",
     "nextAttemptRisksLife": "Sua próxima tentativa arrisca uma vida",
@@ -22895,6 +22898,10 @@
     "promptTalkTo": "falar com {{ name }}",
     "talk": "Falar",
     "worldLoading": "Carregando…",
+    "worldLoadingSlow": "Ainda carregando… o mundo 3D está demorando um pouco mais para abrir.",
+    "sprintStepLeft": "Passo esquerdo (A ou seta esquerda)",
+    "sprintStepRight": "Passo direito (D ou seta direita)",
+    "sprintMax": "No ritmo máximo!",
     "worldErrorTitle": "Não foi possível carregar o mundo",
     "toast": {
       "fogBlockedBy": "Bloqueado: Complete “{{ title }}” primeiro para desbloquear este nó.",
@@ -22916,7 +22923,11 @@
     "pageHeading": "Unidade de roteiro",
     "castleBackWorlds": "Voltar ao Arquipélago",
     "castleBackCourses": "Voltar para Meus Cursos",
-    "viewChallenge": "Ver desafio"
+    "viewChallenge": "Ver desafio",
+    "reservedLifeOne": "Você tem 1 vida reservada em «{{ title }}». Termine essa tentativa para poder usá-la.",
+    "reservedLifeMany": "Você tem {{ count }} vidas reservadas em «{{ title }}». Termine essas tentativas para poder usá-las.",
+    "reservedLifeUnknownOne": "Você tem 1 vida reservada por uma tentativa aberta. Termine-a para poder usá-la.",
+    "reservedLifeUnknownMany": "Você tem {{ count }} vidas reservadas por tentativas abertas. Termine-as para poder usá-las."
   },
   "roadmapLabels": {
     "biome": {
@@ -23512,7 +23523,8 @@
       "confirmedShort": "Confirmado",
       "typeLabel": "Prático",
       "noChallengeYet": "Este nó ainda não tem desafio.",
-      "pickChallenge": "Escolher desafio"
+      "pickChallenge": "Escolher desafio",
+      "editQuestionsNotAuthor": "Só o autor do desafio pode editar suas perguntas. Se você acabou de criá-lo, publique-o e abra o nó novamente."
     },
     "nodeOptions": {
       "heading": "Opções do nó",
@@ -23617,6 +23629,7 @@
     "material": "Material da unidade",
     "mandatory": "Leitura obrigatória",
     "icon": "Ícone",
+    "iconLockedRecovery": "O nó de recuperação usa sempre o coração: devolve uma vida, então o ícone não é escolhido.",
     "livesPolicy": "Política de vidas",
     "lives": {
       "consume": "Consumir vida",
@@ -24756,7 +24769,9 @@
       "THEORETICAL_ONLY": "Apenas teóricos",
       "PRACTICAL_ONLY": "Somente práticos",
       "NO_EXAMS": "Sem exames"
-    }
+    },
+    "reservedIn": "Reservadas por: {{ titles }}",
+    "reservedUnknown": "Reservadas por tentativas abertas"
   },
   "desktopGate": {
     "title": "Esta seção requer um computador",
@@ -24767,7 +24782,8 @@
     "streak": "{{ n }} dias consecutivos",
     "streakBest": "Sequência máxima: {{ n }} dias",
     "streakLost": "Sem sequência",
-    "lives": "{{ filled }} de {{ max }} vidas"
+    "lives": "{{ filled }} de {{ max }} vidas",
+    "livesReserved": "reservadas: {{ reserved }}"
   },
   "teacherHome": {
     "bar": "VISÃO DO PROFESSOR",
@@ -34159,7 +34175,8 @@
       "previous": "Recomendação anterior",
       "next": "Próxima recomendação",
       "page": "Recomendação {{page}}"
-    }
+    },
+    "livesReserved": "reservadas: {{ count }}"
   },
   "outOfLives": {
     "title": "Você ficou sem vidas",

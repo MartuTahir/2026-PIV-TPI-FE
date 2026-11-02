@@ -2,6 +2,13 @@ import * as THREE from 'three';
 
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 
+/**
+ * What the 3D renderer can draw: the catalog a teacher picks from, plus the icons the world
+ * derives from a state (`recovery-heart`). The second ones are never stored: the backend has no
+ * name for them, so they are only a way to show a policy the node already carries.
+ */
+export type RoadmapIconKey = IconKey | 'recovery-heart';
+
 // Real 3D geometries for the challenge icon catalog (HU-43, P-15) — simple, chunky primitives,
 // not pixel art, to match the roadmap's 3D worlds (see engine/world-3d.service.ts). `three` is
 // already a project dependency; no new assets or packages.
@@ -32,12 +39,13 @@ const FOREST = 0x166534;
 export const ICON_CAMERA_POSITION = new THREE.Vector3(0.85, 0.72, 1.05);
 
 /** Icons built flat or face-first, which need {@link orientIconForCamera} to not look askew. */
-const NEEDS_CAMERA_FACING: ReadonlySet<IconKey> = new Set([
+const NEEDS_CAMERA_FACING: ReadonlySet<RoadmapIconKey> = new Set([
   'generic_star',
   'generic_lightning',
   'generic_medal',
   'generic_key',
   'generic_skull',
+  'recovery-heart',
 ]);
 
 /**
@@ -46,7 +54,7 @@ const NEEDS_CAMERA_FACING: ReadonlySet<IconKey> = new Set([
  * fixed in world space instead. No-op for icons that don't need it (see {@link NEEDS_CAMERA_FACING}).
  */
 export function orientIconForCamera<T extends THREE.Object3D>(
-  iconKey: IconKey,
+  iconKey: RoadmapIconKey,
   object: T,
   cameraPosition: THREE.Vector3,
 ): T {
@@ -82,6 +90,19 @@ function lightningShape(): THREE.Shape {
   shape.lineTo(0.3, -0.02);
   shape.lineTo(0.04, -0.02);
   shape.closePath();
+  return shape;
+}
+
+/** Heart of the recovery node: the challenge that gives a life back, never a teacher's choice. */
+function heartShape(): THREE.Shape {
+  const shape = new THREE.Shape();
+  const top = 0.34;
+  const side = 0.52;
+  shape.moveTo(0, -0.5);
+  shape.bezierCurveTo(-side, -0.06, -side, top, -0.26, top);
+  shape.bezierCurveTo(-0.1, top, 0, 0.2, 0, 0.06);
+  shape.bezierCurveTo(0, 0.2, 0.1, top, 0.26, top);
+  shape.bezierCurveTo(side, top, side, -0.06, 0, -0.5);
   return shape;
 }
 
@@ -316,7 +337,7 @@ function skull(): THREE.Group {
   return group;
 }
 
-const BUILDERS: Record<IconKey, () => THREE.Object3D> = {
+const BUILDERS: Record<RoadmapIconKey, () => THREE.Object3D> = {
   generic_star: () => extrudedFlat(starShape(), AMBER),
   generic_gem: gem,
   generic_sword: sword,
@@ -325,10 +346,11 @@ const BUILDERS: Record<IconKey, () => THREE.Object3D> = {
   generic_medal: medal,
   generic_key: key,
   generic_skull: skull,
+  'recovery-heart': () => extrudedFlat(heartShape(), RUBY),
 };
 
-/** Builds the 3D object for a catalog icon key, in its neutral pose — a fresh instance every call. */
-export function buildIconObject(iconKey: IconKey): THREE.Object3D {
+/** Builds the 3D object for an icon (catalog or derived state) in its neutral pose — fresh each call. */
+export function buildIconObject(iconKey: RoadmapIconKey): THREE.Object3D {
   return BUILDERS[iconKey]();
 }
 

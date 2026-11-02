@@ -347,16 +347,6 @@
   background: color-mix(in srgb, var(--tpi-bg) 8000%, transparent);
 }
 
-.hex-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: min(80%, 28rem);
-  margin-top: var(--space-3);
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
-}
-
 .hud-btn {
   display: flex;
   justify-content: center;
