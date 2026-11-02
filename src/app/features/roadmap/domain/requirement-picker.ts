@@ -44,16 +44,10 @@ export interface RequirementUnit {
   readonly name: string;
   /** 0-based position in course order, zones included right after their unit. */
   readonly order: number;
-  /** A unit rule may require this unit. Always false for a node owner. */
+  /** Whether the owner may require this whole unit. */
   readonly eligible: boolean;
-  /** Why a unit owner cannot require it; empty when eligible or when the owner is a node. */
+  /** Why the policy refuses this unit; empty when eligible. */
   readonly reasons: readonly PrerequisiteRejection[];
-  /**
-   * Verdict of requiring this whole unit from the node owner, for a saved rule that already does.
-   * It does not make the unit selectable here (`eligible` stays false): it only lets the save
-   * boundary judge that leaf by the policy instead of calling it unknown.
-   */
-  readonly asNodeRequirement?: PrerequisiteVerdict;
   /** Names of the unit's nodes, only to draw them inside the shape. */
   readonly nodeNames: readonly string[];
   /** Editable nodes inside this unit, with their verdict for the current owner. */
@@ -78,7 +72,7 @@ const SELF: PrerequisiteVerdict = { allowed: false, reasons: ['self'] };
 
 /**
  * Builds the canvas of a node or a unit. Both owners see every unit of the course (subsections
- * included, once each); both owners see editable nodes as targets, and a unit owner also sees units.
+ * included, once each); both owners see editable nodes and units as targets.
  * The owner is shown but never selectable. `connections` feed the cycle check of the policy.
  * Returns null when the owner is not in the roadmap, or when a node owner is a boundary or untyped
  * node.
@@ -139,16 +133,13 @@ export function requirementCanvasOf(
     ownerUnitId: ownerUnit.id,
     units: all.map((section, order) => {
       const nodes = section.activities.filter(isEditableActivity);
+      const verdict = validate({ kind: 'node', id: ownerId }, { kind: 'section', id: section.id });
       return {
         id: section.id,
         name: section.name,
         order,
-        eligible: false,
-        reasons: [],
-        asNodeRequirement: validate(
-          { kind: 'node', id: ownerId },
-          { kind: 'section', id: section.id },
-        ),
+        eligible: verdict.allowed,
+        reasons: verdict.reasons,
         nodeNames: nodes.map(node => node.name),
         items: nodes.map(node => {
           const self = node.id === ownerId;
@@ -192,10 +183,7 @@ export function canvasVerdictOf(
     // A node may also require a whole unit: its leaf is judged by the unit's own verdict.
     canvas.units.forEach(unit => {
       if (!verdicts.has(unit.id))
-        verdicts.set(
-          unit.id,
-          unit.asNodeRequirement ?? { allowed: unit.eligible, reasons: unit.reasons },
-        );
+        verdicts.set(unit.id, { allowed: unit.eligible, reasons: unit.reasons });
     });
   }
   return id => verdicts.get(id) ?? { allowed: false, reasons: ['missing'] };

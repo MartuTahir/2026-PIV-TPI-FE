@@ -300,14 +300,6 @@
                   >
                     {{ 'graphEditor.canvas.add' | t }}
                   </button>
-                  <button
-                    genericButton
-                    variant="secondary"
-                    size="sm"
-                    (click)="activatePort({ id: unit.id, kind: 'section' }); closePopover()"
-                  >
-                    {{ 'graphEditor.canvas.connect' | t }}
-                  </button>
                   @if (sectionMenus().get(unit.id); as menu) {
                     <generic-dropdown
                       iconOnly
@@ -353,14 +345,6 @@
                       (click)="popoverNodeAction(node.id, 'change')"
                     >
                       {{ 'graphEditor.canvas.change' | t }}
-                    </button>
-                    <button
-                      genericButton
-                      variant="secondary"
-                      size="sm"
-                      (click)="activatePort({ id: node.id, kind: 'node' }); closePopover()"
-                    >
-                      {{ 'graphEditor.canvas.connect' | t }}
                     </button>
                     @if (popoverNodeMenus().get(node.id); as menu) {
                       <generic-dropdown

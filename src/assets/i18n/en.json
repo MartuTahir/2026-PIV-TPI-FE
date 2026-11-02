@@ -23607,16 +23607,11 @@
     },
     "backToMap": "Back to the map",
     "candidatesUnits": "Available units and nodes",
-    "candidatesNodes": "Available nodes",
     "searchUnit": "Search units or nodes",
     "searchUnitPlaceholder": "Search units or nodes…",
-    "searchNode": "Search node",
-    "searchNodePlaceholder": "Search node…",
     "filter": {
       "label": "Show",
-      "all": "All",
       "available": "Available",
-      "picked": "Selected",
       "allNodes": "All",
       "pickedNodes": "Selected"
     },
@@ -23650,11 +23645,9 @@
       "auto": "Automatically",
       "rules": "With prerequisites",
       "match": "Completion",
-      "all": "All",
       "allNodes": "All",
       "any": "Any",
-      "matchHelpUnit": "All: every chosen unit must be completed. Any: one is enough.",
-      "matchHelpNode": "All: every chosen node must be completed. Any: one is enough."
+      "matchHelpUnit": "All: every chosen element must be completed. Any: one is enough."
     },
     "pickedUnits": "Selected units",
     "pickedNodes": "Selected nodes",
@@ -23689,6 +23682,7 @@
       "title": "Access settings",
       "noneUnits": "No unit selected",
       "noneNodes": "No node selected",
+      "noneElements": "No element selected",
       "oneElement": "1 element selected",
       "manyElements": "{{ n }} elements selected",
       "oneUnit": "1 unit selected",
@@ -32509,6 +32503,7 @@
     "nodeActions": {
       "menu": "Actions for {{ name }}",
       "edit": "Edit node",
+      "rule": "Node rule",
       "change": "Change type",
       "changeHeading": "Change node type",
       "move": "Move to section",
@@ -32857,7 +32852,6 @@
       "subsection": "Subsection",
       "optional": "Optional",
       "add": "Add",
-      "connect": "Connect",
       "edit": "Edit",
       "change": "Change",
       "resetRoute": "Reset route",

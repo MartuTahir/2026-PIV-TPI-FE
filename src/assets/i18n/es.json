@@ -23607,16 +23607,11 @@
     },
     "backToMap": "Volver al mapa",
     "candidatesUnits": "Unidades y nodos disponibles",
-    "candidatesNodes": "Nodos disponibles",
     "searchUnit": "Buscar unidad o nodo",
     "searchUnitPlaceholder": "Buscar unidad o nodo…",
-    "searchNode": "Buscar nodo",
-    "searchNodePlaceholder": "Buscar nodo…",
     "filter": {
       "label": "Mostrar",
-      "all": "Todas",
       "available": "Disponibles",
-      "picked": "Seleccionadas",
       "allNodes": "Todos",
       "pickedNodes": "Seleccionados"
     },
@@ -23650,11 +23645,9 @@
       "auto": "Automáticamente",
       "rules": "Con prerrequisitos",
       "match": "Cumplimiento",
-      "all": "Todas",
       "allNodes": "Todos",
       "any": "Cualquiera",
-      "matchHelpUnit": "Todas: debe completar cada unidad elegida. Cualquiera: alcanza con completar una.",
-      "matchHelpNode": "Todos: debe completar cada nodo elegido. Cualquiera: alcanza con completar uno."
+      "matchHelpUnit": "Todos: debe completar cada elemento elegido. Cualquiera: alcanza con completar uno."
     },
     "pickedUnits": "Unidades seleccionadas",
     "pickedNodes": "Nodos seleccionados",
@@ -23689,6 +23682,7 @@
       "title": "Configuración de acceso",
       "noneUnits": "Ninguna unidad seleccionada",
       "noneNodes": "Ningún nodo seleccionado",
+      "noneElements": "Ningún elemento seleccionado",
       "oneElement": "1 elemento seleccionado",
       "manyElements": "{{ n }} elementos seleccionados",
       "oneUnit": "1 unidad seleccionada",
@@ -32509,6 +32503,7 @@
     "nodeActions": {
       "menu": "Acciones de {{ name }}",
       "edit": "Editar nodo",
+      "rule": "Regla de nodo",
       "change": "Cambiar tipo",
       "changeHeading": "Cambiar tipo de nodo",
       "move": "Mover a sección",
@@ -32857,7 +32852,6 @@
       "subsection": "Subsección",
       "optional": "Opcional",
       "add": "Añadir",
-      "connect": "Conectar",
       "edit": "Editar",
       "change": "Cambiar",
       "resetRoute": "Restablecer recorrido",

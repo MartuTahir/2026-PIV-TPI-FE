@@ -23578,16 +23578,11 @@
     },
     "backToMap": "Voltar ao mapa",
     "candidatesUnits": "Unidades e nós disponíveis",
-    "candidatesNodes": "Nós disponíveis",
     "searchUnit": "Pesquisar unidade ou nó",
     "searchUnitPlaceholder": "Pesquisar unidade ou nó…",
-    "searchNode": "Pesquisar nó",
-    "searchNodePlaceholder": "Pesquisar nó…",
     "filter": {
       "label": "Mostrar",
-      "all": "Todas",
       "available": "Disponíveis",
-      "picked": "Selecionadas",
       "allNodes": "Todos",
       "pickedNodes": "Selecionados"
     },
@@ -23621,11 +23616,9 @@
       "auto": "Automaticamente",
       "rules": "Com pré-requisitos",
       "match": "Cumprimento",
-      "all": "Todas",
       "allNodes": "Todos",
       "any": "Qualquer",
-      "matchHelpUnit": "Todas: deve concluir cada unidade escolhida. Qualquer: basta concluir uma.",
-      "matchHelpNode": "Todos: deve concluir cada nó escolhido. Qualquer: basta concluir um."
+      "matchHelpUnit": "Todos: deve concluir cada elemento escolhido. Qualquer: basta concluir um."
     },
     "pickedUnits": "Unidades selecionadas",
     "pickedNodes": "Nós selecionados",
@@ -23660,6 +23653,7 @@
       "title": "Configurações de acesso",
       "noneUnits": "Nenhuma unidade selecionada",
       "noneNodes": "Nenhum nó selecionado",
+      "noneElements": "Nenhum elemento selecionado",
       "oneElement": "1 elemento selecionado",
       "manyElements": "{{ n }} elementos selecionados",
       "oneUnit": "1 unidade selecionada",
@@ -31762,6 +31756,7 @@
     "nodeActions": {
       "menu": "Ações de {{ name }}",
       "edit": "Editar nó",
+      "rule": "Regra do nó",
       "change": "Alterar tipo",
       "changeHeading": "Alterar tipo de nó",
       "move": "Mover para seção",
@@ -32104,7 +32099,6 @@
       "subsection": "Subseção",
       "optional": "Opcional",
       "add": "Adicionar",
-      "connect": "Conectar",
       "edit": "Editar",
       "change": "Alterar",
       "resetRoute": "Redefinir trajeto",

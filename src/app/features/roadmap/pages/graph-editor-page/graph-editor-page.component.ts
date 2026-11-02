@@ -1159,6 +1159,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         const ids = [
           'edit',
           'change',
+          'rule',
           'move',
           ...(index > 0 ? ['up'] : []),
           ...(index < nodes.length - 1 ? ['down'] : []),
@@ -1211,7 +1212,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.creationContext.set(null);
     this.editingNodeId.set(null);
     if (request.action !== 'edit' && request.action !== 'change') this.openContextualPanel();
-    if (request.action === 'edit' || request.action === 'change') {
+    if (request.action === 'rule') {
+      this.openRules('node', node.id);
+    } else if (request.action === 'edit' || request.action === 'change') {
       this.changingNodeId.set(request.action === 'change' ? node.id : null);
       this.editingNodeError.set('');
       this.editingNodeId.set(node.id);
@@ -1535,9 +1538,13 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   openSectionRules(id: string): void {
+    this.openRules('section', id);
+  }
+
+  private openRules(owner: 'section' | 'node', id: string): void {
     void this.router.navigate([this.unitRulesLink()], {
       queryParams: {
-        owner: 'section',
+        owner,
         id,
         returnUrl: this.router.url,
         ...(this.store.roadmapId() ? { roadmap: this.store.roadmapId() } : {}),
@@ -2376,7 +2383,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       };
       return find(this.store.sections()) ?? id;
     }
-    return this.nodesById().get(id)?.name ?? this.activities().get(id)?.name ?? id;
+    return (
+      this.nodesById().get(id)?.name ??
+      this.activities().get(id)?.name ??
+      this.nameOf(id, 'section')
+    );
   }
 
   // ---------------------------------------------------------------------------------------------
