@@ -3601,8 +3601,8 @@ export class World3dService {
     for (let i = 0; i < professors.length; i++) {
       const prof = professors[i];
       try {
-        const tileIdx = Math.floor(((i + 1) * walkableTiles.length) / (professors.length + 1));
-        const startTile = walkableTiles[tileIdx] ?? walkableTiles[0];
+        const startIdx = Math.min(2 + i * 4, walkableTiles.length - 1);
+        const startTile = walkableTiles[startIdx] ?? walkableTiles[0];
         const [startX, startZ] = this.ax(startTile.q, startTile.r);
 
         const config = prof.avatar

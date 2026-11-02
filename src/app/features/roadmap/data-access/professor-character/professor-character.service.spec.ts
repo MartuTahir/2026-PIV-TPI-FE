@@ -1,3 +1,4 @@
+import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -83,5 +84,28 @@ describe('ProfessorCharacterService', () => {
     const profs = await promise;
     expect(profs.length).toBe(1);
     expect(profs[0].professorName).toBe('Marta');
+  });
+
+  it('falls back to local storage character when backend returns 404', async () => {
+    localStorage.setItem(
+      'tpi.professor_character.me',
+      JSON.stringify({
+        professorId: 'prof-fallback',
+        professorName: 'Fallback Teacher',
+        avatar: null,
+        dialogues: ['Diálogo local'],
+      }),
+    );
+
+    const promise = firstValueFrom(service.getCourseProfessors('course-404'));
+    const req = httpTesting.expectOne('/api/roadmap/courses/course-404/professors/characters');
+    req.flush('Not Found', { status: 404, statusText: 'Not Found' });
+
+    const profs = await promise;
+    expect(profs.length).toBe(1);
+    expect(profs[0].professorId).toBe('prof-fallback');
+    expect(profs[0].dialogues).toEqual(['Diálogo local']);
+
+    localStorage.removeItem('tpi.professor_character.me');
   });
 });

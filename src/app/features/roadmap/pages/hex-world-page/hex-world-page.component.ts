@@ -2504,10 +2504,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       const list = await firstValueFrom(
         this.professorCharacterService.getCourseProfessors(courseCohortId),
       );
-      const currentUserId = this.auth.currentUser()?.id;
-      const filtered = (list || []).filter(p => p.professorId !== currentUserId);
-      this.courseProfessors.set(filtered);
-      await this.world3d.spawnProfessors?.(filtered);
+      this.courseProfessors.set(list || []);
+      await this.world3d.spawnProfessors?.(list || []);
     } catch (err) {
       this.logger.warn('Could not load course professors for 3D world', err);
     }
