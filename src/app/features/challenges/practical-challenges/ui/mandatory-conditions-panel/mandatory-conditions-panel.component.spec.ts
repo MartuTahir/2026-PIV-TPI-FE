@@ -52,6 +52,32 @@ describe('MandatoryConditionsPanelComponent', () => {
     expect(text()).toContain('Todos los tests de regresión deben ejecutarse y pasar.');
   });
 
+  it('states that both the condition and the rubric must be met', () => {
+    render('BUG_FIXING');
+
+    expect(text()).toContain('el intento debe cumplir las dos cosas, sin importar el puntaje');
+  });
+
+  it('never shows an untranslated key, whatever the type or the state of the starter run', () => {
+    const states: ReferenceRunState[] = [
+      'unknown',
+      'ready',
+      'pending',
+      'notRun',
+      'stale',
+      'invalid',
+      'failed',
+    ];
+    for (const kind of ['BUG_FIXING', 'REFACTORING'] as const) {
+      for (const referenceRun of states) {
+        render(kind, { referenceRun, min: 10, max: 0 });
+        expect(text()).not.toContain('rubricAuthoring.mandatory.');
+        render(kind, { referenceRun });
+        expect(text()).not.toContain('rubricAuthoring.mandatory.');
+      }
+    }
+  });
+
   it('says the condition cannot be disabled and that scoring is additional', () => {
     render('BUG_FIXING');
 

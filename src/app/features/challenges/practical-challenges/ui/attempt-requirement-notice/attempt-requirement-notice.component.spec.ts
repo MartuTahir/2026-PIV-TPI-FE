@@ -61,6 +61,15 @@ describe('AttemptRequirementNoticeComponent', () => {
     expect(text()).not.toMatch(/\d\s?%/);
   });
 
+  it('never shows an untranslated key', () => {
+    for (const kind of ['BUG_FIXING', 'REFACTORING'] as const) {
+      for (const keepsPassingTests of [true, false]) {
+        render(kind, keepsPassingTests);
+        expect(text()).not.toContain('practicalUi.requirement.');
+      }
+    }
+  });
+
   it('is not announced as a live region every time the page opens', () => {
     render('BUG_FIXING');
 

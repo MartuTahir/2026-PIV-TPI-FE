@@ -28,7 +28,7 @@ import { MandatoryConditionKind, ReferenceRunState } from '../../data-access/man
       [live]="false"
       [title]="'rubricAuthoring.mandatory.' + kind() + '.title' | t"
     >
-      <p class="lead">{{ 'rubricAuthoring.mandatory.' + kind() + '.lead' | t }}</p>
+      <p class="lead">{{ 'rubricAuthoring.mandatory.lead' | t }}</p>
       <ul class="conditions">
         <li>{{ 'rubricAuthoring.mandatory.' + kind() + '.condition1' | t }}</li>
         <li>{{ 'rubricAuthoring.mandatory.' + kind() + '.condition2' | t }}</li>
