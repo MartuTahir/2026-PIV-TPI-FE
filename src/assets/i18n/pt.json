@@ -33654,7 +33654,8 @@
         "brand": "Plataforma",
         "permissions": "Perfis e permissões",
         "accounts": "Contas da plataforma",
-        "basePacks": "Pacotes base"
+        "basePacks": "Pacotes base",
+        "legalTerms": "Termos e Condições"
       },
       "readDeniedDescription": "Você poderá voltar à lista quando uma pessoa administradora atribuir a você a permissão de leitura.",
       "actionFailed": "Não foi possível aplicar a alteração",

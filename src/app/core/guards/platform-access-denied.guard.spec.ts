@@ -65,6 +65,36 @@ describe('platformAccessDeniedGuard', () => {
     expect(router.serializeUrl((await decision) as UrlTree)).toBe('/platform');
   });
 
+  it('sends an account that only manages the terms from the platform home to the terms screen', async () => {
+    const router = configure();
+    granted.add('manageTerms');
+
+    const landed = await check('/platform/access-denied?returnUrl=%2Fplatform');
+    expect(router.serializeUrl(landed as UrlTree)).toBe('/platform/legal/terms');
+  });
+
+  it('keeps explaining when the page is opened directly, with no home to come from', async () => {
+    configure();
+    granted.add('manageTerms');
+
+    expect(await check('/platform/access-denied')).toBe(true);
+  });
+
+  it('returns to the terms screen once the fresh snapshot grants it', async () => {
+    const router = configure();
+    granted.add('manageTerms');
+    const result = await check('/platform/access-denied?returnUrl=%2Fplatform%2Flegal%2Fterms');
+
+    expect(router.serializeUrl(result as UrlTree)).toBe('/platform/legal/terms');
+  });
+
+  it('keeps explaining a page asked for by name, even when another destination is open', async () => {
+    configure();
+    granted.add('manageTerms');
+
+    expect(await check('/platform/access-denied?returnUrl=%2Fplatform%2Faccounts')).toBe(true);
+  });
+
   it('returns to an allowed platform destination without requiring home access', async () => {
     const router = configure();
     granted.add('readPlatformAccounts');
