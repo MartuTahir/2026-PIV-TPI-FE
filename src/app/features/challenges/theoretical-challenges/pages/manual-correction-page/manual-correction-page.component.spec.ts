@@ -33,7 +33,10 @@ import { reasonError } from '../../data-access/correction-grading';
 import { MiniProfileService } from '../../../../../core/services/mini-profile.service';
 import { gradeError } from '../../data-access/grade-input';
 
-import { ManualCorrectionPageComponent } from './manual-correction-page.component';
+import {
+  CORRECTIONS_VIEW_KEY,
+  ManualCorrectionPageComponent,
+} from './manual-correction-page.component';
 
 const answer = (overrides: Partial<PendingCorrection> = {}): PendingCorrection => ({
   correctionId: 'corr-1',
@@ -144,6 +147,7 @@ describe('ManualCorrectionPageComponent', () => {
   };
 
   beforeEach(() => {
+    localStorage.setItem(CORRECTIONS_VIEW_KEY, 'cards');
     pendingValue.set(undefined);
     pendingLoading.set(false);
     pendingError.set(undefined);
@@ -218,7 +222,7 @@ describe('ManualCorrectionPageComponent', () => {
         expect(cards[0]?.textContent).toContain('La corrección cierra en 5 h');
         expect(cards[1]?.textContent).toContain('Trabajo práctico 2');
         expect(cards[1]?.textContent).not.toContain('Se tomó');
-        expect(text(fixture)).toContain('2 respuestas en 2 cuestionarios');
+        expect(text(fixture)).not.toContain('2 respuestas en 2 cuestionarios');
         expect(host(fixture).querySelector('[data-correction]')).toBeNull();
       } finally {
         vi.useRealTimers();
@@ -235,14 +239,14 @@ describe('ManualCorrectionPageComponent', () => {
       );
     });
 
-    it('keeps the course header until a challenge is open', () => {
+    it('keeps the course header visible in the queue and the active correction', () => {
       pendingValue.set([answer()]);
 
       const cards = render();
       expect(host(cards).hasAttribute('data-hide-course-header')).toBe(false);
 
       const grading = render('content-1');
-      expect(host(grading).hasAttribute('data-hide-course-header')).toBe(true);
+      expect(host(grading).hasAttribute('data-hide-course-header')).toBe(false);
       // The list fits the window; the correction of one challenge uses the page scroll.
       expect(host(cards).hasAttribute('data-fit-viewport')).toBe(true);
       expect(host(grading).hasAttribute('data-fit-viewport')).toBe(false);
@@ -253,6 +257,42 @@ describe('ManualCorrectionPageComponent', () => {
     pendingValue.set([]);
 
     expect(text(render())).toContain('No tenés respuestas para corregir');
+  });
+
+  describe('correction workspace regions', () => {
+    it('keeps the question, rubric, student answer and AI evidence together beside the grading form', () => {
+      pendingValue.set([answer({ suggestion: suggestion({ suspectAnswer: true }) })]);
+      const root = host(render('content-1'));
+      const content = root.querySelector('[data-correction-content]');
+      const grading = root.querySelector('[data-grading-panel]');
+      expect(content).not.toBeNull();
+      expect(grading).not.toBeNull();
+      expect(content?.textContent).toContain('Explique la herencia');
+      expect(content?.textContent).toContain('Maximo 10 lineas');
+      expect(content?.textContent).toContain('Menciona polimorfismo');
+      expect(content?.textContent).toContain('La herencia permite');
+      expect(content?.querySelector('app-correction-suggestion')).not.toBeNull();
+      expect(content?.querySelector('app-correction-grade-form')).toBeNull();
+      expect(grading?.querySelector('app-correction-grade-form')).not.toBeNull();
+      expect(content?.parentElement).toBe(grading?.parentElement);
+      expect(
+        (content?.compareDocumentPosition(grading!) ?? 0) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('retains the same reading order without optional rubric or AI evidence', () => {
+      pendingValue.set([answer({ rubric: '', instructions: '' })]);
+      const root = host(render('content-1'));
+      const content = root.querySelector('[data-correction-content]');
+      const grading = root.querySelector('[data-grading-panel]');
+      expect(content).not.toBeNull();
+      expect(grading).not.toBeNull();
+      expect(content?.textContent).toContain('Explique la herencia');
+      expect(content?.textContent).toContain('La herencia permite');
+      expect(content?.querySelector('.rubric-card, app-correction-suggestion')).toBeNull();
+      expect(grading?.querySelectorAll('app-correction-grade-form').length).toBe(1);
+      expect(content?.parentElement).toBe(grading?.parentElement);
+    });
   });
 
   it('keeps the theoretical menu by default and hides it when mounted from a course', () => {
@@ -313,9 +353,9 @@ describe('ManualCorrectionPageComponent', () => {
 
     const fixture = render('content-1');
 
-    expect(host(fixture).querySelectorAll('[data-correction]').length).toBe(2);
+    expect(host(fixture).querySelectorAll('[data-correction]').length).toBe(1);
     expect(text(fixture)).toContain('Respuesta 1 de 2');
-    expect(text(fixture)).toContain('Respuesta 2 de 2');
+    expect(text(fixture)).not.toContain('Respuesta 2 de 2');
     expect(text(fixture)).toContain('Explique la herencia');
     expect(text(fixture)).toContain('Maximo 10 lineas');
     expect(text(fixture)).toContain('Menciona polimorfismo');
@@ -332,10 +372,16 @@ describe('ManualCorrectionPageComponent', () => {
       }),
     ]);
 
-    const questions = [...host(render('content-1')).querySelectorAll('.question')];
+    const fixture = render('content-1');
+    const questions = [...host(fixture).querySelectorAll('.question')];
 
     expect(questions[0].querySelector('.instructions')).toBeNull();
-    expect(questions[1].querySelector('.instructions')?.textContent).toContain('Maximo 10 lineas');
+    service.settle.mockReturnValue(
+      of({ correctionId: 'corr-1', pointsObtained: 10, challengeGraded: false }),
+    );
+    typeGrade(fixture, '10');
+    click(fixture, 'Guardar');
+    expect(host(fixture).querySelector('.instructions')?.textContent).toContain('Maximo 10 lineas');
   });
 
   it('puts the grade under the answer, across the whole card, so no space is left empty', () => {
@@ -367,7 +413,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     const fixture = render('content-1');
     typeGrade(fixture, '17,5');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
 
     expect(service.settle).toHaveBeenCalledWith('corr-1', 17.5, null, undefined);
     expect(service.reload).toHaveBeenCalled();
@@ -384,7 +430,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     const fixture = render('content-1');
     typeGrade(fixture, '10');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
     await fixture.whenStable();
 
     const done = host(fixture).querySelector('generic-empty-state');
@@ -403,7 +449,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     const fixture = render('content-1');
     typeGrade(fixture, '10');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
     await fixture.whenStable();
 
     expect(text(fixture)).toContain('Corregiste todas las respuestas');
@@ -419,7 +465,7 @@ describe('ManualCorrectionPageComponent', () => {
     const fixture = render('content-1');
     typeFeedback(fixture, 'Faltó un ejemplo.');
     typeGrade(fixture, '10');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
 
     expect(service.settle).toHaveBeenCalledWith('corr-1', 10, null, 'Faltó un ejemplo.');
     expect(text(fixture)).toContain('la nota del desafío se calcula con la última');
@@ -434,7 +480,7 @@ describe('ManualCorrectionPageComponent', () => {
     const fixture = render('content-1');
     expect(text(fixture)).toContain('Máximo 2,50 puntos');
     typeGrade(fixture, '2,25');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
 
     expect(service.settle).toHaveBeenCalledWith('corr-1', 22.5, null, undefined);
   });
@@ -448,7 +494,7 @@ describe('ManualCorrectionPageComponent', () => {
     const fixture = render('content-1');
     expect(text(fixture)).toContain('Máximo 3,33 puntos');
     typeGrade(fixture, '3,33');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
 
     expect(service.settle).toHaveBeenCalledWith('corr-1', 33.3, null, undefined);
   });
@@ -458,7 +504,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     const fixture = render('content-1');
     typeGrade(fixture, '30');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
 
     expect(service.settle).not.toHaveBeenCalled();
     expect(text(fixture)).toContain('La nota tiene que estar entre 0 y 25,00.');
@@ -478,7 +524,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     const fixture = render('content-1');
     typeGrade(fixture, '10');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
 
     expect(text(fixture)).toContain('No tenés permiso para corregir esta respuesta.');
     expect(text(fixture)).not.toContain('la correccion es de un contenido ajeno');
@@ -499,7 +545,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     const fixture = render('content-1');
     typeGrade(fixture, '10');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
 
     expect(text(fixture)).toContain('estado actual de la respuesta');
     expect(text(fixture)).not.toContain(
@@ -523,7 +569,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     const fixture = render('content-1');
     typeGrade(fixture, '10');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
 
     expect(text(fixture)).toContain('No se pudo completar la solicitud de corrección.');
     expect(text(fixture)).not.toContain('NullPointerException');
@@ -696,7 +742,7 @@ describe('ManualCorrectionPageComponent', () => {
 
       const fixture = render('content-1');
       typeGrade(fixture, '10');
-      click(fixture, 'Asentar nota');
+      click(fixture, 'Guardar');
 
       expect(text(fixture)).toContain('Venció el plazo de corrección');
       expect(text(fixture)).toContain('Terminó el plazo para guardar notas');
@@ -779,7 +825,7 @@ describe('ManualCorrectionPageComponent', () => {
           of({ correctionId: 'corr-1', pointsObtained: 10, challengeGraded: true }),
         );
         typeGrade(fixture, '10');
-        click(fixture, 'Asentar nota');
+        click(fixture, 'Guardar');
         service.reload.mockClear();
 
         vi.advanceTimersByTime(900_000);
@@ -823,7 +869,7 @@ describe('ManualCorrectionPageComponent', () => {
 
       const fixture = render('content-1');
       typeGrade(fixture, '10');
-      click(fixture, 'Asentar nota');
+      click(fixture, 'Guardar');
 
       expect(text(fixture)).toContain('Terminó el plazo para guardar notas');
       expect(text(fixture)).not.toContain('El intento ya se cerró');
@@ -847,7 +893,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     const fixture = render('content-1');
     typeGrade(fixture, '10');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
 
     expect(text(fixture)).toContain('Venció el plazo de corrección');
     expect(host(fixture).querySelector('[role="alert"]')).not.toBeNull();
@@ -868,7 +914,7 @@ describe('ManualCorrectionPageComponent', () => {
 
     const fixture = render('content-1');
     typeGrade(fixture, '10');
-    click(fixture, 'Asentar nota');
+    click(fixture, 'Guardar');
 
     expect(text(fixture)).toContain('No se pudo completar la solicitud de corrección.');
     expect(text(fixture)).not.toContain('la nota tiene que estar entre 0 y 25.00');
@@ -882,30 +928,130 @@ describe('ManualCorrectionPageComponent', () => {
       service.settle.mockReturnValue(throwError(() => new HttpErrorResponse({ status })));
       const fixture = render('content-1');
       typeGrade(fixture, '10');
-      click(fixture, 'Asentar nota');
+      click(fixture, 'Guardar');
       expect(service.reload).toHaveBeenCalledTimes(1);
       expect(text(fixture)).not.toContain('Venció el plazo de corrección');
     },
   );
 
   describe('moving between answers (HU123)', () => {
+    it('allows leaving a clean page and asks before discarding an unsaved correction', async () => {
+      pendingValue.set([answer()]);
+      const fixture = render('content-1');
+      const page = fixture.componentInstance as ManualCorrectionPageComponent & {
+        canLeave(): boolean | Promise<boolean>;
+        confirmLeave(): void;
+        cancelLeave(): void;
+      };
+      expect(page.canLeave()).toBe(true);
+      typeGrade(fixture, '0');
+      const cancelled = page.canLeave();
+      fixture.detectChanges();
+      expect(text(fixture)).toContain('¿Salir sin guardar la corrección?');
+      page.cancelLeave();
+      expect(await cancelled).toBe(false);
+      const confirmed = page.canLeave();
+      page.confirmLeave();
+      expect(await confirmed).toBe(true);
+    });
+
+    it('protects a feedback-only draft but allows leaving after the correction is saved', () => {
+      pendingValue.set([answer()]);
+      const fixture = render('content-1');
+      const page = fixture.componentInstance as ManualCorrectionPageComponent & {
+        canLeave(): boolean | Promise<boolean>;
+        cancelLeave(): void;
+      };
+      typeFeedback(fixture, 'Do not lose this feedback');
+      expect(page.canLeave()).toBeInstanceOf(Promise);
+      page.cancelLeave();
+      service.settle.mockReturnValue(
+        of({ correctionId: 'corr-1', pointsObtained: 10, challengeGraded: true }),
+      );
+      typeGrade(fixture, '10');
+      click(fixture, 'Guardar');
+      expect(page.canLeave()).toBe(true);
+    });
+
+    it('starts in list view without a saved preference and respects a saved cards preference', () => {
+      localStorage.removeItem(CORRECTIONS_VIEW_KEY);
+      pendingValue.set([answer()]);
+      expect(host(render()).querySelector('app-correction-group-table')).not.toBeNull();
+      localStorage.setItem(CORRECTIONS_VIEW_KEY, 'cards');
+      expect(host(render()).querySelector('app-correction-group-card')).not.toBeNull();
+    });
+
+    it('keeps the current draft when returning to the queue and reopening the challenge', () => {
+      pendingValue.set([answer(), answer({ correctionId: 'corr-2' })]);
+      const fixture = render('content-1');
+      typeGrade(fixture, '12');
+      typeFeedback(fixture, 'An explanation to retain');
+      fixture.componentRef.setInput('content', undefined);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('content', 'content-1');
+      fixture.detectChanges();
+      const grade = fixture.debugElement.query(By.directive(GenericInput))
+        .componentInstance as GenericInput;
+      const feedback = fixture.debugElement.query(By.directive(GenericTextarea))
+        .componentInstance as GenericTextarea;
+      expect(grade.value()).toBe('12');
+      expect(feedback.value()).toBe('An explanation to retain');
+      expect(host(fixture).querySelectorAll('app-correction-grade-form').length).toBe(1);
+    });
+
+    it('reconciles an answer removed by a refresh without displaying stale controls', () => {
+      pendingValue.set([
+        answer(),
+        answer({ correctionId: 'corr-2', statement: 'Next remaining question' }),
+      ]);
+      const fixture = render('content-1');
+      typeGrade(fixture, '12');
+      pendingValue.set([answer({ correctionId: 'corr-2', statement: 'Next remaining question' })]);
+      fixture.detectChanges();
+      expect(
+        host(fixture).querySelector('[data-correction]')?.getAttribute('data-correction'),
+      ).toBe('corr-2');
+      expect(text(fixture)).toContain('Next remaining question');
+      const input = fixture.debugElement.query(By.directive(GenericInput))
+        .componentInstance as GenericInput;
+      expect(input.value()).toBe('');
+    });
+
+    it('stays on the current answer and retains its draft when saving fails', () => {
+      pendingValue.set([answer(), answer({ correctionId: 'corr-2' })]);
+      service.settle.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+      const fixture = render('content-1');
+      typeGrade(fixture, '12');
+      typeFeedback(fixture, 'Keep this feedback');
+      click(fixture, 'Guardar');
+      expect(
+        host(fixture).querySelector('[data-correction]')?.getAttribute('data-correction'),
+      ).toBe('corr-1');
+      const input = fixture.debugElement.query(By.directive(GenericInput))
+        .componentInstance as GenericInput;
+      const feedback = fixture.debugElement.query(By.directive(GenericTextarea))
+        .componentInstance as GenericTextarea;
+      expect(input.value()).toBe('12');
+      expect(feedback.value()).toBe('Keep this feedback');
+    });
+
     const three = (): PendingCorrection[] => [
       answer({ correctionId: 'a', statement: 'Primera' }),
       answer({ correctionId: 'b', statement: 'Segunda' }),
       answer({ correctionId: 'c', statement: 'Tercera' }),
     ];
 
-    it('shows every answer of the challenge at once, each in its own row and in order', () => {
+    it('shows only the active answer and one grading form', () => {
       pendingValue.set(three());
 
       const fixture = render('content-1');
       const rows = [...host(fixture).querySelectorAll('[data-correction]')];
 
-      expect(rows.map(row => row.getAttribute('data-correction'))).toEqual(['a', 'b', 'c']);
-      expect(rows[2].textContent).toContain('Respuesta 3 de 3');
-      // There is no pager anymore: nothing to move between.
-      expect(host(fixture).querySelector('.focus-bar')).toBeNull();
-      expect(host(fixture).querySelectorAll('app-correction-grade-form').length).toBe(3);
+      expect(rows.map(row => row.getAttribute('data-correction'))).toEqual(['a']);
+      expect(rows[0].textContent).toContain('Respuesta 1 de 3');
+      expect(text(fixture)).not.toContain('Segunda');
+      expect(host(fixture).querySelectorAll('app-correction-grade-form').length).toBe(1);
+      expect(text(fixture)).toContain('Guardar y continuar');
     });
 
     it('puts the answers to the same question under one statement', () => {
@@ -917,9 +1063,9 @@ describe('ManualCorrectionPageComponent', () => {
 
       const questions = [...host(render('content-1')).querySelectorAll('.question')];
 
-      expect(questions.length).toBe(2);
-      expect(questions[0].querySelectorAll('[data-correction]').length).toBe(2);
-      expect(questions[1].querySelectorAll('[data-correction]').length).toBe(1);
+      expect(questions.length).toBe(1);
+      expect(questions[0].querySelectorAll('[data-correction]').length).toBe(1);
+      expect(questions[0].textContent).toContain('Misma pregunta');
     });
 
     it('keeps apart two questions that repeat the statement with another rubric', () => {
@@ -928,11 +1074,15 @@ describe('ManualCorrectionPageComponent', () => {
         answer({ correctionId: 'b', statement: 'Igual', rubric: 'Rúbrica dos' }),
       ]);
 
-      const questions = [...host(render('content-1')).querySelectorAll('.question')];
-
-      expect(questions.length).toBe(2);
-      expect(questions[0].textContent).toContain('Rúbrica uno');
-      expect(questions[1].textContent).toContain('Rúbrica dos');
+      const fixture = render('content-1');
+      expect(text(fixture)).toContain('Rúbrica uno');
+      expect(text(fixture)).not.toContain('Rúbrica dos');
+      service.settle.mockReturnValue(
+        of({ correctionId: 'a', pointsObtained: 10, challengeGraded: false }),
+      );
+      typeGrade(fixture, '10');
+      click(fixture, 'Guardar');
+      expect(host(fixture).querySelector('.question')?.textContent).toContain('Rúbrica dos');
     });
 
     it('keeps the form only on the answers still to grade, and reads the graded ones', () => {
@@ -963,10 +1113,10 @@ describe('ManualCorrectionPageComponent', () => {
 
       const fixture = render('content-1');
       typeGrade(fixture, '10');
-      click(fixture, 'Asentar nota');
+      click(fixture, 'Guardar');
       await fixture.whenStable();
 
-      expect(host(fixture).querySelectorAll('[data-correction]').length).toBe(3);
+      expect(host(fixture).querySelectorAll('[data-correction]').length).toBe(1);
       expect(text(fixture)).toContain('Corregida · 10,00 / 100');
       expect(document.activeElement?.getAttribute('data-answer-title')).toBe('b');
     });
@@ -992,6 +1142,9 @@ describe('ManualCorrectionPageComponent', () => {
       expect(next?.getAttribute('href')).toContain('content=content-2');
       // Both ways out share one spaced row, so they do not render glued together.
       expect(next?.closest('.done-actions')?.querySelectorAll('a').length).toBe(2);
+      const actions = next?.parentElement?.querySelectorAll('a');
+      expect(actions?.[0]?.textContent).toContain('Volver a pendientes');
+      expect(actions?.[1]).toBe(next);
     });
   });
 

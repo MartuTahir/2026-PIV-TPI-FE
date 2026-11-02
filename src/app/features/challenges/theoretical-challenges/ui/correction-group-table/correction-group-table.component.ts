@@ -50,9 +50,7 @@ export class CorrectionGroupTableComponent {
     return [
       { key: 'title', header: header('challenge') },
       { key: 'pending', header: header('pending'), width: '150px' },
-      { key: 'progress', header: header('progress'), width: '120px', align: 'center' },
       { key: 'teacherDueShort', header: header('teacherDue'), priority: 'secondary' },
-      { key: 'closesShort', header: header('closes'), priority: 'secondary' },
       { key: 'action', header: header('action'), width: '150px', align: 'right' },
     ];
   });

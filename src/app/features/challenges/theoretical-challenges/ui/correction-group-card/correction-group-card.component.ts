@@ -1,12 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {
-  GenericBadge,
-  GenericButtonStyle,
-  GenericCard,
-  GenericIcon,
-  GenericProgress,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericCard, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
 
@@ -39,15 +33,7 @@ export interface CorrectionGroupCard {
  */
 @Component({
   selector: 'app-correction-group-card',
-  imports: [
-    RouterLink,
-    GenericBadge,
-    GenericButtonStyle,
-    GenericCard,
-    GenericIcon,
-    GenericProgress,
-    TPipe,
-  ],
+  imports: [RouterLink, GenericBadge, GenericButtonStyle, GenericCard, GenericIcon, TPipe],
   templateUrl: './correction-group-card.component.html',
   styleUrl: './correction-group-card.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

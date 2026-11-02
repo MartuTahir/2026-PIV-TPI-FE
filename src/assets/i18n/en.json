@@ -21352,7 +21352,7 @@
     "answer": "Answer",
     "help": {
       "title": "Open answer grading",
-      "step1": "Here are the open answers of your quizzes, grouped by challenge. Who wrote them is not shown, so the grading stays fair.",
+      "step1": "Open answers are grouped by quiz. Open a quiz to grade one answer at a time, with its question and the available grading criteria.",
       "step2": "Only you see the AI suggestions: the student only sees the grade and the feedback you write."
     },
     "title": "Open answer grading",
@@ -21377,6 +21377,14 @@
     "gradeLabel": "Grade (0 to {{ max }})",
     "saving": "Saving...",
     "settle": "Settle grade",
+    "saveAndContinue": "Save and continue",
+    "saveAndFinish": "Save and finish",
+    "leave": {
+      "title": "Leave without saving the correction?",
+      "message": "Some grades or feedback have not been saved. Leaving this section will discard those changes.",
+      "confirm": "Leave without saving",
+      "cancel": "Continue grading"
+    },
     "historyTitle": "Audited grading history",
     "historyLoading": "Loading history...",
     "errorTitle": "We could not complete grading",
@@ -21420,7 +21428,10 @@
       "actionOn": "{{ action }}: {{ subject }}"
     },
     "focus": {
-      "back": "Back",
+      "back": "Back to pending",
+      "questionPosition": "Question {{ position }} of {{ total }}",
+      "studentAnswer": "Student answer",
+      "completedAnswers": "Graded answers",
       "criteriaColumn": "How to grade it",
       "rubric": "Your rubric",
       "position": "Answer {{ position }} of {{ total }}",
@@ -21466,7 +21477,7 @@
       "sent": "What you wrote to the student",
       "none": "No feedback: the student only sees the grade.",
       "label": "Feedback for the student (optional)",
-      "hint": "It is the only part of the correction the student sees.",
+      "hint": "The student will see the grade and this feedback.",
       "useAsBase": "Use the AI justification as a starting point",
       "replaceTitle": "Replace the feedback?",
       "replaceMessage": "What you wrote is deleted and the AI justification is put in its place for you to edit.",

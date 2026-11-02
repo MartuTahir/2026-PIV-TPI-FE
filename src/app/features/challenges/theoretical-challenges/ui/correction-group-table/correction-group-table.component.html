@@ -10,11 +10,6 @@
   >
     <ng-template genericTableCell="title" let-row>
       <span class="title">{{ row['title'] }}</span>
-      @if (row['urgentIn'] && row['pending']) {
-        <generic-badge tone="gold" appearance="soft" size="sm">
-          {{ 'manualCorrection.card.urgent' | t: { timeLeft: row['urgentIn'] } }}
-        </generic-badge>
-      }
     </ng-template>
     <ng-template genericTableCell="pending" let-row>
       @if (row['pending']) {

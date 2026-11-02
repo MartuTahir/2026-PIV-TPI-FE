@@ -21352,7 +21352,7 @@
     "answer": "Respuesta",
     "help": {
       "title": "Corrección de preguntas abiertas",
-      "step1": "Acá están las respuestas abiertas de tus cuestionarios, agrupadas por desafío. No se muestra quién las escribió, para que la corrección sea justa.",
+      "step1": "Las respuestas abiertas están agrupadas por cuestionario. Al entrar se muestra una respuesta por vez, con su pregunta y los criterios de evaluación disponibles.",
       "step2": "Las sugerencias de la IA solo las ves vos: el alumno ve únicamente la nota y la devolución que le escribas."
     },
     "title": "Corrección de preguntas abiertas",
@@ -21377,6 +21377,14 @@
     "gradeLabel": "Nota (0 a {{ max }})",
     "saving": "Guardando...",
     "settle": "Asentar nota",
+    "saveAndContinue": "Guardar y continuar",
+    "saveAndFinish": "Guardar y finalizar",
+    "leave": {
+      "title": "¿Salir sin guardar la corrección?",
+      "message": "Hay notas o devoluciones sin guardar. Si sales de esta sección se perderán esos cambios.",
+      "confirm": "Salir sin guardar",
+      "cancel": "Seguir corrigiendo"
+    },
     "historyTitle": "Historial auditado de corrección",
     "historyLoading": "Cargando historial...",
     "errorTitle": "No pudimos completar la corrección",
@@ -21420,7 +21428,10 @@
       "actionOn": "{{ action }}: {{ subject }}"
     },
     "focus": {
-      "back": "Volver",
+      "back": "Volver a pendientes",
+      "questionPosition": "Pregunta {{ position }} de {{ total }}",
+      "studentAnswer": "Respuesta del estudiante",
+      "completedAnswers": "Respuestas corregidas",
       "criteriaColumn": "Cómo corregirla",
       "rubric": "Tu rúbrica",
       "position": "Respuesta {{ position }} de {{ total }}",
@@ -21466,7 +21477,7 @@
       "sent": "Lo que le escribiste al alumno",
       "none": "Sin devolución: el alumno solo ve la nota.",
       "label": "Devolución para el alumno (opcional)",
-      "hint": "Es lo único de la corrección que ve el alumno.",
+      "hint": "El estudiante verá la nota y esta devolución.",
       "useAsBase": "Usar la justificación de la IA como base",
       "replaceTitle": "¿Reemplazar la devolución?",
       "replaceMessage": "Se borra lo que escribiste y se pone la justificación de la IA para que la edites.",

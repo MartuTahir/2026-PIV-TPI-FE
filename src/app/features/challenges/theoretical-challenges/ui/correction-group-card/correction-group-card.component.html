@@ -37,25 +37,7 @@
       </ul>
     }
 
-    <generic-progress
-      tone="success"
-      size="sm"
-      [value]="group.graded"
-      [max]="group.total"
-      [ariaLabel]="'manualCorrection.group.progressLabel' | t"
-      [valueText]="
-        'manualCorrection.group.progress' | t: { done: group.graded, total: group.total }
-      "
-      [showValue]="true"
-    />
-
     <footer class="group-foot">
-      @if (group.urgentIn && group.pending > 0) {
-        <generic-badge tone="gold" appearance="soft" size="sm">
-          <generic-icon name="alert" [size]="12" label="" />
-          {{ 'manualCorrection.card.urgent' | t: { timeLeft: group.urgentIn } }}
-        </generic-badge>
-      }
       <a
         class="group-action"
         genericButton

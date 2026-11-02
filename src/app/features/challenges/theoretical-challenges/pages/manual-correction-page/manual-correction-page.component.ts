@@ -27,6 +27,7 @@ import {
   GenericEmptyState,
   GenericIcon,
   GenericDrawer,
+  GenericDisclosure,
   GenericProgress,
   GenericSectionCard,
   GenericFitPage,
@@ -114,12 +115,12 @@ const HANDOFF_SWEEP_LAG_MS = 120_000;
 /** UI preference: the view of the list of challenges the professor chose last (`list-views` skill). */
 export const CORRECTIONS_VIEW_KEY = 'tpi.view.challenges.corrections';
 
-/** The view saved last; cards by default. */
+/** The view saved last; the compact list is the default for daily correction. */
 const savedCorrectionsView = (): ViewMode => {
   try {
-    return localStorage.getItem(CORRECTIONS_VIEW_KEY) === 'list' ? 'list' : 'cards';
+    return localStorage.getItem(CORRECTIONS_VIEW_KEY) === 'cards' ? 'cards' : 'list';
   } catch {
-    return 'cards';
+    return 'list';
   }
 };
 
@@ -179,8 +180,7 @@ interface GroupDeadline {
 
 /**
  * The professor's manual correction queue (HU36): the open answers of their
- * contents, oldest first, each graded on its own. The queue is anonymous
- * (HU56): the page shows the answer and never who wrote it.
+ * contents, oldest first, one answer at a time. Student names appear only when provided by the service.
  */
 @Component({
   selector: 'app-manual-correction-page',
@@ -200,6 +200,7 @@ interface GroupDeadline {
     GenericEmptyState,
     GenericIcon,
     GenericDrawer,
+    GenericDisclosure,
     GenericProgress,
     GenericSectionCard,
     GenericFitPage,
@@ -248,9 +249,6 @@ interface GroupDeadline {
                 {{ 'theoryNav.integrity' | t }}
               </a>
             }
-            @if (total() > 0) {
-              <generic-badge tone="primary" appearance="outline">{{ totalLabel() }}</generic-badge>
-            }
             <ng-container [ngTemplateOutlet]="refreshButton" />
             <generic-view-toggle
               size="control"
@@ -269,7 +267,7 @@ interface GroupDeadline {
       <!-- One refresh button, drawn in the header of whichever view is on screen. -->
       <ng-template #refreshButton>
         <generic-button
-          variant="secondary"
+          variant="ghost"
           size="sm"
           [disabled]="pending.isLoading()"
           (click)="service.reload()"
@@ -354,8 +352,14 @@ interface GroupDeadline {
                     'manualCorrection.group.progress'
                       | t: { done: group.gradedCount, total: group.answers.length }
                   "
-                  [showValue]="true"
+                  [showValue]="false"
                 />
+                <span class="progress-label">
+                  {{
+                    'manualCorrection.group.progress'
+                      | t: { done: group.gradedCount, total: group.answers.length }
+                  }}
+                </span>
                 <ng-container [ngTemplateOutlet]="refreshButton" />
               </div>
             </header>
@@ -366,245 +370,284 @@ interface GroupDeadline {
               let questionIndex = $index
             ) {
               <section class="question" [attr.aria-labelledby]="'question-' + questionIndex">
-                <header class="question-head">
-                  <h3 [id]="'question-' + questionIndex">
-                    {{ question.first.statement | statementText }}
-                  </h3>
-                  <generic-badge tone="neutral" appearance="outline" size="sm">
-                    {{
-                      'manualCorrection.worth'
-                        | t: { max: maxOf(question.first), scale: question.first.gradeScale }
-                    }}
-                  </generic-badge>
-                </header>
-                <app-statement-view [statement]="question.first.statement" [showText]="false" />
-                @if (hasOwnInstructions(question.first)) {
-                  <p class="instructions">
-                    {{ 'manualCorrection.instructions' | t }} {{ question.first.instructions }}
-                  </p>
-                }
-                <!-- The rubric once per question: every answer below is graded with it. -->
-                @if (hasCriteria(question.first)) {
-                  <generic-section-card
-                    class="rubric-card"
-                    [title]="'manualCorrection.focus.criteriaColumn' | t"
-                    [description]="'manualCorrection.focus.rubric' | t"
-                    [headingLevel]="4"
+                @for (answer of question.answers; track answer.item.correctionId) {
+                  <article
+                    class="correction-workspace"
+                    [attr.data-correction]="answer.item.correctionId"
                   >
-                    <div class="column">
-                      <div class="column-box">
-                        <p class="rubric-text">{{ question.first.rubric }}</p>
-                      </div>
-                    </div>
-                  </generic-section-card>
-                }
-
-                <ol class="answers">
-                  @for (answer of question.answers; track answer.item.correctionId) {
-                    <li>
-                      <generic-card padding="sm">
-                        <article
-                          class="answer-card"
-                          [attr.data-correction]="answer.item.correctionId"
+                    <div class="correction-content" data-correction-content>
+                      <p class="question-position">
+                        {{
+                          'manualCorrection.focus.questionPosition'
+                            | t
+                              : { position: activeQuestionPosition(), total: allQuestions().length }
+                        }}
+                      </p>
+                      <header class="question-head">
+                        <h3 [id]="'question-' + questionIndex">
+                          {{ question.first.statement | statementText }}
+                        </h3>
+                        <generic-badge tone="neutral" appearance="outline" size="sm">
+                          {{
+                            'manualCorrection.worth'
+                              | t: { max: maxOf(question.first), scale: question.first.gradeScale }
+                          }}
+                        </generic-badge>
+                      </header>
+                      <app-statement-view
+                        [statement]="question.first.statement"
+                        [showText]="false"
+                      />
+                      @if (hasOwnInstructions(question.first)) {
+                        <p class="instructions">
+                          {{ 'manualCorrection.instructions' | t }}
+                          {{ question.first.instructions }}
+                        </p>
+                      }
+                      <!-- The rubric once per question: every answer below is graded with it. -->
+                      @if (hasCriteria(question.first)) {
+                        <generic-section-card
+                          class="rubric-card"
+                          [title]="'manualCorrection.focus.criteriaColumn' | t"
+                          [description]="'manualCorrection.focus.rubric' | t"
+                          [headingLevel]="4"
                         >
-                          <header class="answer-header">
-                            <div class="answer-header-main">
-                              <h4
-                                class="answer-title"
-                                tabindex="-1"
-                                [attr.data-answer-title]="answer.item.correctionId"
-                              >
-                                {{
-                                  'manualCorrection.focus.position'
-                                    | t
-                                      : {
-                                          position: indexOf(group, answer) + 1,
-                                          total: group.answers.length,
-                                        }
-                                }}
-                              </h4>
-                              @if (studentOf(answer.item); as student) {
-                                <span class="student">
-                                  {{ 'manualCorrection.focus.student' | t: { name: student } }}
-                                </span>
-                              }
+                          <div class="column">
+                            <div class="column-box">
+                              <p class="rubric-text">{{ question.first.rubric }}</p>
                             </div>
-                            <div class="answer-header-actions">
-                              @if (answer.graded) {
-                                <generic-badge tone="success" appearance="soft" size="sm">
-                                  {{ 'manualCorrection.focus.gradedBadge' | t }}
-                                </generic-badge>
-                              } @else {
-                                @if (isSuspect(answer.item)) {
-                                  <generic-badge tone="gold" appearance="soft" size="sm">
-                                    {{ 'manualCorrection.row.suspect' | t }}
-                                  </generic-badge>
-                                }
-                                <!-- HU96: once handed to the AI, that says more than "due soon". -->
-                                @if (answer.item.handedToAi) {
-                                  <generic-badge tone="gold" appearance="soft" size="sm">
-                                    {{ 'manualCorrection.handoff.badge' | t }}
-                                  </generic-badge>
-                                } @else if (answer.item.dueSoon) {
-                                  <generic-badge tone="gold" appearance="soft" size="sm">
-                                    {{ 'manualCorrection.dueSoon' | t }}
-                                  </generic-badge>
-                                }
-                                @if ((answer.item.integrityFlags ?? 0) > 0) {
-                                  <app-integrity-flags-badge
-                                    [count]="answer.item.integrityFlags ?? 0"
-                                  />
-                                }
-                                @if (isSettled(answer.item)) {
-                                  <generic-badge tone="neutral" appearance="outline" size="sm">
-                                    {{
-                                      'manualCorrection.previousScore'
-                                        | t: { score: previousScoreOf(answer.item) }
-                                    }}
-                                  </generic-badge>
-                                }
-                              }
-                            </div>
-                          </header>
+                          </div>
+                        </generic-section-card>
+                      }
 
-                          <!-- What the student wrote, highlighted so it stands out from the statement. -->
-                          <div class="answer-box">
-                            @if (answer.item.answer | openAnswerText; as answerText) {
-                              <p class="answer-text">{{ answerText }}</p>
-                            } @else {
-                              <p class="answer-empty">{{ 'manualCorrection.noAnswer' | t }}</p>
+                      <header class="answer-header">
+                        <div class="answer-header-main">
+                          <h4
+                            class="answer-title"
+                            tabindex="-1"
+                            [attr.data-answer-title]="answer.item.correctionId"
+                          >
+                            {{
+                              'manualCorrection.focus.position'
+                                | t
+                                  : {
+                                      position: indexOf(group, answer) + 1,
+                                      total: group.answers.length,
+                                    }
+                            }}
+                          </h4>
+                          @if (studentOf(answer.item); as student) {
+                            <span class="student">
+                              {{ 'manualCorrection.focus.student' | t: { name: student } }}
+                            </span>
+                          }
+                        </div>
+                        <div class="answer-header-actions">
+                          @if (answer.graded) {
+                            <generic-badge tone="success" appearance="soft" size="sm">
+                              {{ 'manualCorrection.focus.gradedBadge' | t }}
+                            </generic-badge>
+                          } @else {
+                            @if (isSuspect(answer.item)) {
+                              <generic-badge tone="gold" appearance="soft" size="sm">
+                                {{ 'manualCorrection.row.suspect' | t }}
+                              </generic-badge>
+                            }
+                            <!-- HU96: once handed to the AI, that says more than "due soon". -->
+                            @if (answer.item.handedToAi) {
+                              <generic-badge tone="gold" appearance="soft" size="sm">
+                                {{ 'manualCorrection.handoff.badge' | t }}
+                              </generic-badge>
+                            } @else if (answer.item.dueSoon) {
+                              <generic-badge tone="gold" appearance="soft" size="sm">
+                                {{ 'manualCorrection.dueSoon' | t }}
+                              </generic-badge>
+                            }
+                            @if ((answer.item.integrityFlags ?? 0) > 0) {
+                              <app-integrity-flags-badge
+                                [count]="answer.item.integrityFlags ?? 0"
+                              />
+                            }
+                            @if (isSettled(answer.item)) {
+                              <generic-badge tone="neutral" appearance="outline" size="sm">
+                                {{
+                                  'manualCorrection.previousScore'
+                                    | t: { score: previousScoreOf(answer.item) }
+                                }}
+                              </generic-badge>
+                            }
+                          }
+                        </div>
+                      </header>
+
+                      <!-- What the student wrote, highlighted so it stands out from the statement. -->
+                      <generic-card class="answer-box" padding="md">
+                        <p class="block-label">
+                          {{ 'manualCorrection.focus.studentAnswer' | t }}
+                        </p>
+                        @if (answer.item.answer | openAnswerText; as answerText) {
+                          <p class="answer-text">{{ answerText }}</p>
+                        } @else {
+                          <p class="answer-empty">{{ 'manualCorrection.noAnswer' | t }}</p>
+                        }
+                      </generic-card>
+
+                      <!-- HU96: the AI suggestion under the answer, with what can be done with it. -->
+                      @if (aiNoteOf(answer); as note) {
+                        <p class="ai-note">
+                          <generic-icon name="bot" [size]="16" label="" />
+                          <span>
+                            {{ note | t }}
+                          </span>
+                        </p>
+                      } @else if (hasAiBlock(answer)) {
+                        <generic-section-card
+                          [title]="'manualCorrection.suggestion.title' | t"
+                          [headingLevel]="5"
+                        >
+                          <div class="ai-block">
+                            <app-correction-suggestion
+                              [view]="viewOf(answer.item)"
+                              [scale]="answer.item.gradeScale"
+                              [suspect]="isSuspect(answer.item)"
+                            />
+                            <!-- HU96: no date per answer (HU56); the group header has it. -->
+                            @if (answer.item.handedToAi && !answer.graded) {
+                              @if (answer.item.suggestionSettleable) {
+                                <generic-callout
+                                  tone="info"
+                                  density="compact"
+                                  [live]="false"
+                                  [title]="'manualCorrection.handoff.settleableTitle' | t"
+                                >
+                                  <p>{{ 'manualCorrection.handoff.settleableBody' | t }}</p>
+                                </generic-callout>
+                              } @else {
+                                <generic-callout
+                                  tone="warning"
+                                  density="compact"
+                                  [live]="false"
+                                  [title]="'manualCorrection.handoff.manualTitle' | t"
+                                >
+                                  <p>{{ handoffBodyOf(answer.item) | t }}</p>
+                                </generic-callout>
+                              }
+                            }
+                            @if (!answer.graded) {
+                              @let points = acceptablePoints(answer.item);
+                              @if (points || justificationOf(answer.item)) {
+                                <div class="ai-actions">
+                                  @if (points && canCorrect()) {
+                                    <generic-button
+                                      variant="secondary"
+                                      [disabled]="submitting() !== null"
+                                      [ariaLabel]="
+                                        'manualCorrection.feedback.acceptLabel' | t: { points }
+                                      "
+                                      (click)="accept(answer.item)"
+                                    >
+                                      {{
+                                        submitting() === answer.item.correctionId
+                                          ? ('manualCorrection.saving' | t)
+                                          : ('manualCorrection.feedback.accept' | t)
+                                      }}
+                                    </generic-button>
+                                  }
+                                  @if (justificationOf(answer.item)) {
+                                    <generic-button
+                                      variant="ghost"
+                                      size="sm"
+                                      (click)="useAsBase(answer.item)"
+                                    >
+                                      {{ 'manualCorrection.feedback.useAsBase' | t }}
+                                    </generic-button>
+                                  }
+                                </div>
+                              }
                             }
                           </div>
-
-                          <!-- HU96: the AI suggestion under the answer, with what can be done with it. -->
-                          @if (aiNoteOf(answer); as note) {
-                            <p class="ai-note">
-                              <generic-icon name="bot" [size]="16" label="" />
-                              <span>
-                                <strong>{{ 'manualCorrection.suggestion.title' | t }}:</strong>
-                                {{ note | t }}
-                              </span>
+                        </generic-section-card>
+                      }
+                    </div>
+                    <div class="correction-editor" data-grading-panel>
+                      @if (answer.graded; as graded) {
+                        <div class="graded-summary">
+                          <p class="graded-grade">
+                            <generic-icon name="check" class="graded-icon" />
+                            {{
+                              'manualCorrection.row.graded'
+                                | t: { points: graded.points, scale: answer.item.gradeScale }
+                            }}
+                          </p>
+                          <div class="graded-feedback">
+                            <span class="block-label">
+                              {{ 'manualCorrection.feedback.sent' | t }}
+                            </span>
+                            <p>
+                              {{ graded.feedback || ('manualCorrection.feedback.none' | t) }}
                             </p>
-                          } @else if (hasAiBlock(answer)) {
-                            <generic-section-card
-                              [title]="'manualCorrection.suggestion.title' | t"
-                              [headingLevel]="5"
-                            >
-                              <div class="ai-block">
-                                <app-correction-suggestion
-                                  [view]="viewOf(answer.item)"
-                                  [scale]="answer.item.gradeScale"
-                                  [suspect]="isSuspect(answer.item)"
-                                />
-                                <!-- HU96: no date per answer (HU56); the group header has it. -->
-                                @if (answer.item.handedToAi && !answer.graded) {
-                                  @if (answer.item.suggestionSettleable) {
-                                    <generic-callout
-                                      tone="info"
-                                      density="compact"
-                                      [live]="false"
-                                      [title]="'manualCorrection.handoff.settleableTitle' | t"
-                                    >
-                                      <p>{{ 'manualCorrection.handoff.settleableBody' | t }}</p>
-                                    </generic-callout>
-                                  } @else {
-                                    <generic-callout
-                                      tone="warning"
-                                      density="compact"
-                                      [live]="false"
-                                      [title]="'manualCorrection.handoff.manualTitle' | t"
-                                    >
-                                      <p>{{ handoffBodyOf(answer.item) | t }}</p>
-                                    </generic-callout>
-                                  }
-                                }
-                                @if (!answer.graded) {
-                                  @let points = acceptablePoints(answer.item);
-                                  @if (points || justificationOf(answer.item)) {
-                                    <div class="ai-actions">
-                                      @if (points && canCorrect()) {
-                                        <generic-button
-                                          variant="secondary"
-                                          [disabled]="submitting() !== null"
-                                          [ariaLabel]="
-                                            'manualCorrection.feedback.acceptLabel' | t: { points }
-                                          "
-                                          (click)="accept(answer.item)"
-                                        >
-                                          {{
-                                            submitting() === answer.item.correctionId
-                                              ? ('manualCorrection.saving' | t)
-                                              : ('manualCorrection.feedback.accept' | t)
-                                          }}
-                                        </generic-button>
-                                      }
-                                      @if (justificationOf(answer.item)) {
-                                        <generic-button
-                                          variant="ghost"
-                                          size="sm"
-                                          (click)="useAsBase(answer.item)"
-                                        >
-                                          {{ 'manualCorrection.feedback.useAsBase' | t }}
-                                        </generic-button>
-                                      }
-                                    </div>
-                                  }
-                                }
-                              </div>
-                            </generic-section-card>
+                          </div>
+                          @if (graded.challengeGraded) {
+                            <p class="graded-note">
+                              {{ 'manualCorrection.row.challengeGraded' | t }}
+                            </p>
                           }
-
-                          @if (answer.graded; as graded) {
-                            <div class="graded-summary">
-                              <p class="graded-grade">
-                                <generic-icon name="check" class="graded-icon" />
-                                {{
-                                  'manualCorrection.row.graded'
-                                    | t: { points: graded.points, scale: answer.item.gradeScale }
-                                }}
-                              </p>
-                              <div class="graded-feedback">
-                                <span class="block-label">
-                                  {{ 'manualCorrection.feedback.sent' | t }}
-                                </span>
-                                <p>
-                                  {{ graded.feedback || ('manualCorrection.feedback.none' | t) }}
-                                </p>
-                              </div>
-                              @if (graded.challengeGraded) {
-                                <p class="graded-note">
-                                  {{ 'manualCorrection.row.challengeGraded' | t }}
-                                </p>
-                              }
-                            </div>
-                          } @else {
-                            <app-correction-grade-form
-                              [max]="maxOf(answer.item)"
-                              [settled]="isSettled(answer.item)"
-                              [grade]="typed()[answer.item.correctionId] ?? ''"
-                              [gradeError]="errors()[answer.item.correctionId] ?? ''"
-                              [feedback]="feedbacks()[answer.item.correctionId] ?? ''"
-                              [maxFeedbackLength]="maxFeedbackLength"
-                              [reason]="reasons()[answer.item.correctionId] ?? ''"
-                              [reasonError]="reasonErrors()[answer.item.correctionId] ?? ''"
-                              [presets]="presetsOf(answer.item)"
-                              [saving]="submitting() === answer.item.correctionId"
-                              [busy]="submitting() !== null"
-                              [historyAvailable]="historyAvailable"
-                              [canSettle]="canCorrect()"
-                              (gradeChange)="type(answer.item.correctionId, $event)"
-                              (feedbackChange)="typeFeedback(answer.item.correctionId, $event)"
-                              (reasonChange)="typeReason(answer.item.correctionId, $event)"
-                              (settle)="settle(answer.item)"
-                              (historyRequested)="openHistory(answer.item)"
-                            />
-                          }
-                        </article>
-                      </generic-card>
-                    </li>
-                  }
-                </ol>
+                        </div>
+                      } @else {
+                        <app-correction-grade-form
+                          [submitLabel]="
+                            group.pending.length === 1
+                              ? 'manualCorrection.saveAndFinish'
+                              : 'manualCorrection.saveAndContinue'
+                          "
+                          [max]="maxOf(answer.item)"
+                          [settled]="isSettled(answer.item)"
+                          [grade]="typed()[answer.item.correctionId] ?? ''"
+                          [gradeError]="errors()[answer.item.correctionId] ?? ''"
+                          [feedback]="feedbacks()[answer.item.correctionId] ?? ''"
+                          [maxFeedbackLength]="maxFeedbackLength"
+                          [reason]="reasons()[answer.item.correctionId] ?? ''"
+                          [reasonError]="reasonErrors()[answer.item.correctionId] ?? ''"
+                          [presets]="presetsOf(answer.item)"
+                          [saving]="submitting() === answer.item.correctionId"
+                          [busy]="submitting() !== null"
+                          [historyAvailable]="historyAvailable"
+                          [canSettle]="canCorrect()"
+                          (gradeChange)="type(answer.item.correctionId, $event)"
+                          (feedbackChange)="typeFeedback(answer.item.correctionId, $event)"
+                          (reasonChange)="typeReason(answer.item.correctionId, $event)"
+                          (settle)="settle(answer.item)"
+                          (historyRequested)="openHistory(answer.item)"
+                        />
+                      }
+                    </div>
+                  </article>
+                }
               </section>
+            }
+
+            @if (group.gradedCount > 0) {
+              <generic-disclosure
+                [title]="'manualCorrection.focus.completedAnswers' | t"
+                [flush]="true"
+              >
+                <div class="graded-list">
+                  @for (answer of group.answers; track answer.item.correctionId) {
+                    @if (answer.graded; as graded) {
+                      <div class="graded-summary">
+                        <p>{{ answer.item.statement | statementText }}</p>
+                        <p>
+                          {{
+                            'manualCorrection.row.graded'
+                              | t: { points: graded.points, scale: answer.item.gradeScale }
+                          }}
+                        </p>
+                        <p>{{ graded.feedback || ('manualCorrection.feedback.none' | t) }}</p>
+                      </div>
+                    }
+                  }
+                </div>
+              </generic-disclosure>
             }
 
             @if (group.pending.length === 0) {
@@ -615,6 +658,13 @@ interface GroupDeadline {
               >
                 <!-- The next challenge with answers waiting, so the professor does not go back to the list. -->
                 <div action class="done-actions">
+                  <a
+                    genericButton
+                    [variant]="nextGroup() ? 'secondary' : 'primary'"
+                    [routerLink]="backLink()"
+                  >
+                    {{ 'manualCorrection.focus.back' | t }}
+                  </a>
                   @if (nextGroup(); as next) {
                     <a
                       genericButton
@@ -625,13 +675,6 @@ interface GroupDeadline {
                       {{ 'manualCorrection.focus.nextChallenge' | t: { title: titleOf(next) } }}
                     </a>
                   }
-                  <a
-                    genericButton
-                    [variant]="nextGroup() ? 'secondary' : 'primary'"
-                    [routerLink]="backLink()"
-                  >
-                    {{ 'manualCorrection.focus.back' | t }}
-                  </a>
                 </div>
               </generic-empty-state>
             }
@@ -699,6 +742,19 @@ interface GroupDeadline {
           [cancelLabel]="'manualCorrection.feedback.replaceCancel' | t"
           (confirmed)="replaceWithBase(target)"
           (cancelled)="baseTarget.set(null)"
+        />
+      }
+
+      @if (leaveOpen()) {
+        <generic-confirm-modal
+          destructive
+          [open]="leaveOpen()"
+          [title]="'manualCorrection.leave.title' | t"
+          [message]="'manualCorrection.leave.message' | t"
+          [confirmLabel]="'manualCorrection.leave.confirm' | t"
+          [cancelLabel]="'manualCorrection.leave.cancel' | t"
+          (confirmed)="confirmLeave()"
+          (cancelled)="cancelLeave()"
         />
       }
 
@@ -820,6 +876,7 @@ interface GroupDeadline {
       .page-actions {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: var(--space-3);
       }
 
@@ -827,7 +884,8 @@ interface GroupDeadline {
       .done-actions {
         display: flex;
         flex-wrap: wrap;
-        justify-content: center;
+        justify-content: flex-end;
+        width: 100%;
         gap: var(--space-3);
       }
 
@@ -966,7 +1024,7 @@ interface GroupDeadline {
       .focus-body {
         display: grid;
         align-content: start;
-        gap: var(--space-3);
+        gap: var(--space-5);
         min-width: 0;
         padding-bottom: var(--space-2);
       }
@@ -1025,11 +1083,38 @@ interface GroupDeadline {
       /* The question once: its statement and worth, then the answers to grade below it. */
       .question {
         display: grid;
-        gap: var(--space-2);
+        gap: var(--space-4);
+        min-width: 0;
+        width: 100%;
+      }
+
+      /* One active answer, with its evidence and grading decision in separate content columns. */
+      .correction-workspace {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+        align-items: start;
+        gap: var(--space-6);
         min-width: 0;
       }
 
-      .question > app-statement-view:empty {
+      .correction-content {
+        display: grid;
+        align-content: start;
+        gap: var(--space-4);
+        min-width: 0;
+      }
+
+      .correction-editor {
+        min-width: 0;
+      }
+
+      @media (max-width: 70rem) {
+        .correction-workspace {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      .correction-content > app-statement-view:empty {
         display: none;
       }
 
@@ -1046,7 +1131,8 @@ interface GroupDeadline {
       }
 
       .answer-title:focus {
-        outline: none;
+        outline: var(--focus-ring-width) solid var(--focus-ring-color);
+        outline-offset: var(--space-1);
       }
 
       .student {
@@ -1055,9 +1141,8 @@ interface GroupDeadline {
 
       /* The student's answer, set apart from the statement and the form (the look of the rubric box). */
       .answer-box {
-        padding: 0.75rem;
-        border-left: 3px solid var(--tpi-primary);
-        background: var(--tpi-surface-alt);
+        display: block;
+        min-width: 0;
       }
 
       /* The progress and the refresh on one line, on the right of the header. */
@@ -1067,6 +1152,7 @@ interface GroupDeadline {
         align-items: center;
         justify-content: flex-end;
         gap: var(--space-3);
+        max-width: 100%;
       }
 
       /* The rubric band stays compact: title, subtitle and the text, nothing stretched. */
@@ -1141,6 +1227,34 @@ interface GroupDeadline {
         min-width: 12rem;
       }
 
+      .progress-label,
+      .question-position {
+        margin: 0;
+        color: var(--tpi-text-secondary);
+        font-size: var(--fs-small);
+      }
+
+      .answer-card {
+        gap: var(--space-4);
+      }
+
+      .answer-text {
+        padding-top: var(--space-2);
+        line-height: 1.75;
+        overflow-wrap: anywhere;
+        max-width: 72ch;
+      }
+
+      .focus-header {
+        padding-bottom: var(--space-4);
+        border-bottom: 1px solid var(--tpi-border);
+      }
+
+      .focus-body > generic-disclosure {
+        width: min(100%, 62rem);
+        margin-inline: auto;
+      }
+
       .answers {
         display: grid;
         gap: var(--space-2);
@@ -1183,7 +1297,8 @@ interface GroupDeadline {
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        flex-shrink: 0;
+        flex-wrap: wrap;
+        min-width: 0;
       }
 
       .history-list {
@@ -1255,10 +1370,9 @@ interface GroupDeadline {
     `,
   ],
   host: {
-    // HU123: while grading one challenge the page fits the window and the course layout hides its header.
-    // The list fits the window; the correction of one challenge grows and uses the page scroll.
+    '(window:beforeunload)': 'onBeforeUnload($event)',
+    // The list fits the window; the active correction grows naturally beneath the persistent course header.
     '[attr.data-fit-viewport]': "selectedGroup() ? null : ''",
-    '[attr.data-hide-course-header]': "selectedGroup() ? '' : null",
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -1297,6 +1411,7 @@ export class ManualCorrectionPageComponent {
 
   constructor() {
     pollEvery(() => this.tick(), { intervalMs: CLOCK_TICK_MS });
+    this.destroyRef.onDestroy(() => this.cancelLeave());
   }
 
   /** Whether the "Historial" action is shown: hidden until the back ships it (HU34). */
@@ -1392,7 +1507,7 @@ export class ManualCorrectionPageComponent {
    * the rubric come once per question, and each answer below is graded with them. The queue already
    * keeps the answers of one question together, so the order of the group is kept.
    */
-  protected readonly questions = computed((): QuestionBlock[] => {
+  protected readonly allQuestions = computed((): QuestionBlock[] => {
     const blocks: QuestionBlock[] = [];
     for (const answer of this.selectedGroup()?.answers ?? []) {
       const block = blocks.find(candidate => sameQuestion(candidate.first, answer.item));
@@ -1405,6 +1520,32 @@ export class ManualCorrectionPageComponent {
         });
     }
     return blocks;
+  });
+
+  /** Keep one answer visible; a refreshed or saved answer must not leave stale controls behind. */
+  protected readonly activeAnswer = computed(() => {
+    const group = this.selectedGroup();
+    const nextId = group?.pending[0]?.correctionId;
+    return group?.answers.find(answer => answer.item.correctionId === nextId) ?? null;
+  });
+
+  /** The active question retains its original rubric even when statements repeat. */
+  protected readonly questions = computed((): QuestionBlock[] => {
+    const active = this.activeAnswer();
+    if (!active) return [];
+    const question = this.allQuestions().find(block =>
+      block.answers.some(answer => answer.item.correctionId === active.item.correctionId),
+    );
+    return question ? [{ ...question, answers: [active] }] : [];
+  });
+
+  protected readonly activeQuestionPosition = computed(() => {
+    const active = this.activeAnswer();
+    return (
+      this.allQuestions().findIndex(block =>
+        block.answers.some(answer => answer.item.correctionId === active?.item.correctionId),
+      ) + 1
+    );
   });
 
   /**
@@ -1815,6 +1956,48 @@ export class ManualCorrectionPageComponent {
 
   /** HU123: what the professor wrote for the student of each answer. */
   protected readonly feedbacks = signal<Record<string, string>>({});
+
+  /** Drafts stay in memory when returning to the queue; leaving this route needs a decision. */
+  protected readonly dirty = computed(() =>
+    [this.typed(), this.feedbacks(), this.reasons()].some(values =>
+      Object.values(values).some(value => value.trim().length > 0),
+    ),
+  );
+  protected readonly leaveOpen = signal(false);
+  private pendingLeave: Promise<boolean> | null = null;
+  private resolveLeave: ((allow: boolean) => void) | null = null;
+
+  /** The shared guard waits for the decision instead of replaying browser history. */
+  canLeave(): boolean | Promise<boolean> {
+    if (this.submitting()) return false;
+    if (!this.dirty()) return true;
+    if (this.pendingLeave) return this.pendingLeave;
+    this.leaveOpen.set(true);
+    this.pendingLeave = new Promise<boolean>(resolve => {
+      this.resolveLeave = resolve;
+    });
+    return this.pendingLeave;
+  }
+
+  confirmLeave(): void {
+    this.finishLeave(true);
+  }
+
+  cancelLeave(): void {
+    this.finishLeave(false);
+  }
+
+  protected onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.dirty() || this.submitting()) event.preventDefault();
+  }
+
+  private finishLeave(allow: boolean): void {
+    const resolve = this.resolveLeave;
+    this.resolveLeave = null;
+    this.pendingLeave = null;
+    this.leaveOpen.set(false);
+    resolve?.(allow);
+  }
 
   /** HU123: the answer whose written feedback "Usar como base" would replace, while it asks. */
   protected readonly baseTarget = signal<PendingCorrection | null>(null);
