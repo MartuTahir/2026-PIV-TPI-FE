@@ -186,7 +186,7 @@ export class ChallengeMarketplacePageComponent {
    * second draft, even if other challenges were copied in between. An answer from the engine for
    * the challenge ends its entry.
    */
-  private readonly abandoned = new Map<string, { sharingId: string; key: string }>();
+  private readonly abandoned = new Map<string, string>();
 
   /** Copy flow of the challenge being copied; only one attempt runs at a time. */
   readonly copyState = signal<CopyFlowState | undefined>(undefined);
@@ -415,7 +415,7 @@ export class ChallengeMarketplacePageComponent {
       return;
     }
     clearTimeout(this.copyTimer);
-    const replay = this.abandoned.get(item.id)?.key;
+    const replay = this.abandoned.get(item.id);
     this.transientFailures = 0;
     const key = replay ?? crypto.randomUUID();
     this.attempt = { challengeId: item.id, sharingId: item.sharingId, key };
@@ -536,7 +536,7 @@ export class ChallengeMarketplacePageComponent {
     clearTimeout(this.copyTimer);
     const current = this.attempt;
     if (current) {
-      this.abandoned.set(current.challengeId, current);
+      this.abandoned.set(current.challengeId, current.key);
       this.copyState.set({
         challengeId: current.challengeId,
         phase: 'failed',
