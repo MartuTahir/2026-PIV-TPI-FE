@@ -6,7 +6,11 @@ import { filter } from 'rxjs';
 import { GenericIcon, GenericIconName } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import { stripOrganizationRoutePrefix } from '../../../../core/organization/organization-route.util';
+import {
+  organizationPathPrefix,
+  scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
+} from '../../../../core/organization/organization-route.util';
 
 interface NavTab {
   id: string;
@@ -36,18 +40,17 @@ interface NavTab {
         }
         <ul class="nav-list" role="menubar">
           @for (tab of navTabs(); track tab.id) {
-            <li role="none" class="nav-item">
+            <li
+              role="none"
+              class="nav-item"
+              routerLinkActive
+              #activeLink="routerLinkActive"
+              [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
+            >
               <a
                 class="nav-link"
                 role="menuitem"
-                routerLinkActive="active"
-                #activeLink="routerLinkActive"
-                [routerLinkActiveOptions]="{ exact: tab.exact ?? false }"
-                [routerLink]="
-                  tab.id === 'ai-consumption'
-                    ? ['/courses', cohortId(), 'ai-consumption', 'providers']
-                    : ['/courses', cohortId(), tab.path]
-                "
+                [routerLink]="tabLink(tab)"
                 [class.active]="tab.id === 'ai-consumption' ? aiAreaActive() : activeLink.isActive"
                 [attr.aria-current]="
                   (tab.id === 'ai-consumption' ? aiAreaActive() : activeLink.isActive)
@@ -207,6 +210,7 @@ interface NavTab {
       border-bottom-color: var(--tpi-primary);
       font-weight: 700;
       background: color-mix(in srgb, var(--tpi-primary) 8%, transparent);
+      border-radius: var(--radius-sm, 4px) var(--radius-sm, 4px) 0 0;
     }
 
     .ai-status {
@@ -242,6 +246,19 @@ export class CohortProfessorNavComponent {
   private readonly navigation = toSignal(
     this.router.events.pipe(filter(event => event instanceof NavigationEnd)),
   );
+  protected readonly scopedRoot = computed(() => {
+    this.navigation();
+    const prefix = organizationPathPrefix(this.router.url);
+    return scopeOrganizationPath(prefix, '/courses');
+  });
+
+  protected tabLink(tab: NavTab): string[] {
+    const root = this.scopedRoot();
+    return tab.id === 'ai-consumption'
+      ? [root, this.cohortId(), 'ai-consumption', 'providers']
+      : [root, this.cohortId(), tab.path];
+  }
+
   readonly aiAreaActive = computed(() => {
     this.navigation();
     const url = stripOrganizationRoutePrefix(this.router.url);
@@ -267,7 +284,7 @@ export class CohortProfessorNavComponent {
     label: 'courses.nav.general',
     path: 'general',
     icon: 'folder',
-    exact: false,
+    exact: true,
   };
 
   private readonly allNavTabs: NavTab[] = [
