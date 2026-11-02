@@ -325,9 +325,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
             errorMsg = this.i18n.t('autoGrading.cards.errors.idRequired');
           }
         } else if (firstKey === 'points') {
-          if (rule === 'notInteger') {
-            errorMsg = this.i18n.t('autoGrading.cards.errors.pointsNotInteger');
-          } else if (rule === 'min') {
+          if (rule === 'min') {
             errorMsg = this.i18n.t('autoGrading.cards.errors.pointsMin');
           } else {
             errorMsg = this.i18n.t('autoGrading.cards.errors.pointsRequired');

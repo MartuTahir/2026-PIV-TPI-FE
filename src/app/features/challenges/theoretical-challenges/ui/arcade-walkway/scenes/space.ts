@@ -43,6 +43,9 @@ export const SPACE_SCENE: SceneArt = {
       boardSlice: 12,
       ribbon: `${ART}/space/props/sign-ribbon.png`,
       ribbonSlice: 20,
+      // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
+      ribbonInk: '#ffffff',
+      ribbonOutline: '#10141c',
     },
   },
   props: {

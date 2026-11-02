@@ -181,7 +181,7 @@ describe('TestCardsSectionComponent', () => {
 
     host.querySelector<HTMLButtonElement>('[data-testid="split-evenly"] button')?.click();
 
-    expect(store.cards().map(card => card.points)).toEqual([34, 33, 33]);
+    expect(store.cards().map(card => card.points)).toEqual([33.34, 33.33, 33.33]);
   });
 
   it('offers the private test classes of the template files in the cards', async () => {

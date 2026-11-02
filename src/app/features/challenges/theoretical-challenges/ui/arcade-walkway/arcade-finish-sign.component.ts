@@ -11,6 +11,9 @@ import {
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
+import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
+import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 
 /** How long the amount of coins takes to count up from 0 to the prize. */
@@ -21,12 +24,25 @@ const COUNT_TICK_MS = 50;
 
 @Component({
   selector: 'section[arcadeFinishSign]',
-  imports: [GenericButtonStyle, GenericIcon, TPipe],
+  imports: [
+    GenericButtonStyle,
+    GenericIcon,
+    TPipe,
+    ArcadePirateFrameComponent,
+    ArcadeMeadowFrameComponent,
+    ArcadeSpaceFrameComponent,
+  ],
   templateUrl: './arcade-finish-sign.component.html',
   styleUrl: './arcade-finish-sign.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ArcadeFinishSignComponent {
+  /** Art-backed panels share institutional button sizes and their scene's palette. */
+  readonly themedActions = input(false);
+  readonly pirate = input(false);
+  readonly meadow = input(false);
+  readonly space = input(false);
+  readonly emptySubmission = input(false);
   readonly score = input.required<number>();
   readonly total = input.required<number>();
   readonly grade = input<string | null>(null);
@@ -53,10 +69,10 @@ export class ArcadeFinishSignComponent {
     return kind === 'correcting' || kind === 'settling';
   });
 
-  /** The coins won; 0 when there is nothing settled to show. */
+  /** The coins won; 0 unless the attempt passed, so a failed or unknown verdict shows none. */
   protected readonly coinsWon = computed(() => {
     const step = this.reward();
-    return step?.kind === 'settled' ? step.coins : 0;
+    return step?.kind === 'settled' && step.passed ? step.coins : 0;
   });
 
   /** The lives lost or won, shown beside the coins. */

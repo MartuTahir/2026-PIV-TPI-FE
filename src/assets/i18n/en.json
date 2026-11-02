@@ -949,6 +949,19 @@
       "GENERAL": "General",
       "CUSTOM_CRITERIA": "Teacher criteria"
     },
+    "criterion": {
+      "clear_naming": "Clear names and conventions",
+      "error_handling": "Error handling",
+      "inheritance_polymorphism": "Inheritance and polymorphism",
+      "no_dead_code": "No dead code",
+      "no_debug_code": "No debugging code",
+      "no_duplicated_code": "No duplicated code",
+      "project_structure": "Project structure",
+      "short_functions": "Short and simple functions",
+      "single_responsibility": "Single responsibility",
+      "student_tests": "Tests written by the student",
+      "text_count": "Text count in the project"
+    },
     "dimensionState": {
       "PENDING_SANDBOX": "Waiting for execution",
       "NOT_APPLICABLE": "Does not apply",
@@ -9037,6 +9050,7 @@
         "retry": "Try again",
         "searchFailed": "The library could not be searched.",
         "notProfessor": "You are not a professor of this course, so you cannot use its library.",
+        "unavailable": "The course library is not available on this server yet. Try again later.",
         "noWrite": "You have read-only access in this course: you cannot save in the library.",
         "emptyRubrics": "No saved rubrics",
         "emptyCriteria": "No saved criteria",
@@ -9058,7 +9072,7 @@
         "descriptionLabel": "Description (optional)",
         "save": "Save in the library",
         "saveNew": "Save as new",
-        "update": "Update the original rubric",
+        "update": "Update “{{ name }}”",
         "saving": "Saving…",
         "savedRubric": "Rubric “{{ name }}” saved in the library",
         "updatedRubric": "Rubric “{{ name }}” updated (version {{ version }})",
@@ -9296,12 +9310,19 @@
         "touchUp": "Climb up the ladder",
         "touchDown": "Climb down the ladder",
         "scene": "Walkway with {{count}} characters, in the {{scene}} scene. Walk with the arrow keys or A and D, and talk with E. Climb ladders with the up and down arrows.",
+        "sceneAuto": "Walkway with {{count}} characters, in the {{scene}} scene. Your character walks by itself from one character to the next: answer each question in its box.",
         "character": "Character {{number}}",
         "question": "Question {{number}}",
         "speed": "Character speed: {{speed}}. Change",
         "deliver": "Submit",
+        "skip": "Skip",
+        "skipFreeHint": "Move on: you can come back to this one whenever you want.",
+        "skipWarning": "If you skip this question it stays incomplete and is worth 0. You won't be able to come back to it.",
+        "skipConfirm": "Skip anyway",
+        "skipBack": "Back to the question",
         "sent": "Answer sent",
-        "questionNamed": "Question {{number}}: {{statement}}"
+        "questionNamed": "Question {{number}}: {{statement}}",
+        "questionRibbon": "Question {{number}} of {{total}}"
       },
       "calculator": {
         "label": "Calculator",
@@ -22156,22 +22177,37 @@
     "gapN": "Gap {{ n }}",
     "soundOn": "Sound: on",
     "soundOff": "Sound: off",
+    "exitTitle": "Submit?",
     "exitQuestion": "Are you sure you want to submit?",
     "exitMissingOne": "You have 1 question left to answer.",
     "exitMissingMany": "You have {{ count }} questions left to answer.",
     "exitNote": "You will not be able to change your answers afterwards.",
+    "chipsLabel": "Questions",
+    "chipAnswered": "Question {{ number }}, answered",
+    "chipPending": "Question {{ number }}, unanswered",
+    "chipOutcome": {
+      "correct": "Question {{ number }}, correct",
+      "partial": "Question {{ number }}, partial",
+      "incorrect": "Question {{ number }}, incorrect",
+      "penalized": "Question {{ number }}, penalized",
+      "pending": "Question {{ number }}, to be graded"
+    },
     "exitConfirm": "Submit",
+    "exitConfirmAnyway": "Submit anyway",
     "exitCancel": "Keep playing",
     "speedTitle": "Change the character's speed",
     "answered": "Answered {{ answered }}/{{ total }}",
     "talk": "Talk",
+    "finishEmptyTitle": "You did not answer any questions",
+    "finishEmptyMessage": "The attempt was submitted without answers. You can view your result or go back.",
+    "finishEmptyResult": "View result",
     "finishTitle": "Quiz completed!",
     "finishScore": "{{ correct }} of {{ total }} correct",
     "finishGrade": "Grade {{ grade }}",
     "finishReviewTitle": "Quiz handed in!",
     "finishReviewOne": "1 open answer is left to grade: your professor grades it.",
     "finishReviewMany": "{{ count }} open answers are left to grade: your professor grades them.",
-    "seeDetail": "See details",
+    "seeDetail": "Show correction",
     "finishHome": "Go to home",
     "tourDone": "Quiz completed! {{ correct }} of {{ total }} correct.",
     "tourLook": "See how you did with each character",
@@ -22185,6 +22221,8 @@
       "typewriter": "E: use the typewriter",
       "calculator": "E: use the calculator",
       "doorChosen": "You chose {{ letter }}: {{ label }}",
+      "checkpointOpen": "Open the chest and choose (E)",
+      "checkpointChange": "Open the chest and change your answer (E)",
       "doorEnter": "Enter through {{ letter }}: {{ label }} (E)",
       "plankDrop": "Drop «{{ label }}» (E)",
       "plankGrab": "Grab «{{ label }}» (E)",
@@ -25424,7 +25462,7 @@
       "typeLabel": "Question type",
       "cancel": "Cancel",
       "saving": "Saving...",
-      "saveAs": "Save as v{{ number }}",
+      "saveChanges": "Save changes",
       "create": "Create question",
       "createAndNew": "Save and create another",
       "saveShortcut": "Shortcut: {{ keys }}",
@@ -25682,6 +25720,7 @@
     }
   },
   "theoryQuestion": {
+    "clearAnswer": "Clear answer",
     "true": "True",
     "false": "False",
     "points": "{{ points }} pts",
@@ -25704,6 +25743,37 @@
     "unsupportedType": "Unavailable question type"
   },
   "attemptResult": {
+    "summary": {
+      "correct": "Correct",
+      "ofLimit": "of {{ limit }}",
+      "xp": "Experience",
+      "map": "Your questions",
+      "verdict": {
+        "passed": {
+          "title": "You passed!",
+          "message": "You went over the minimum of this challenge."
+        },
+        "failed": {
+          "title": "You did not reach the minimum",
+          "message": "Review your answers to see what you can improve."
+        }
+      },
+      "title": "Challenge result",
+      "score": "Score",
+      "inReview": "Under review",
+      "noAnswers": "No answers",
+      "noGrade": "No grade",
+      "answered": "Questions answered",
+      "answeredValue": "{{ answered }} of {{ total }}",
+      "time": "Time",
+      "coins": "Coins",
+      "lives": "Lives",
+      "calculating": "Calculating…",
+      "noData": "No data",
+      "pending": "Pending",
+      "backToRoadmap": "Back to roadmap",
+      "backToCourse": "Back to course"
+    },
     "outcome": {
       "pending": "Pending grading",
       "correct": "Correct",
@@ -25812,8 +25882,7 @@
     "classicDescription": "The questions one at a time, on a simple screen.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
-    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?",
-    "arcadeBlocked": "This quiz has long questions or code: it can only be answered in Classic mode."
+    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
   },
   "typewriter": {
     "saved": "Answer saved: {{ text }}",
@@ -28658,7 +28727,6 @@
         "idTrailingDot": "The ID cannot end with a dot.",
         "idDuplicate": "Another test already has this ID.",
         "pointsRequired": "Enter the score.",
-        "pointsNotInteger": "The score must be a whole number.",
         "pointsMin": "The minimum score is 1.",
         "scoringRequired": "Choose a scoring mode.",
         "scoringInvalid": "Choose a valid scoring mode.",

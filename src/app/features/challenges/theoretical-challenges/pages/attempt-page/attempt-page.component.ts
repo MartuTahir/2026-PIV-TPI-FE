@@ -82,7 +82,6 @@ import {
   engineClosesAtTimeUp,
   isDeadlinePassed,
 } from '../../data-access/student-attempt.models';
-import { isArcadeCompatible } from '../../data-access/arcade-compatibility';
 import { readPreferredMode, storePreferredMode } from '../../data-access/preferred-mode';
 import { StudentAttemptService } from '../../data-access/student-attempt.service';
 import {
@@ -105,6 +104,7 @@ import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
 import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
+import { AttemptSummaryComponent } from '../../ui/attempt-summary/attempt-summary.component';
 import { AttemptRewardComponent } from '../../ui/attempt-reward/attempt-reward.component';
 import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { SentCheckComponent } from '../../ui/sent-check/sent-check.component';
@@ -208,12 +208,24 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
  * answers while the attempt is `OPEN`; once the deadline passed it can still be
  * submitted, with what was saved before the deadline.
  */
+/**
+ * The time the attempt allows from the backend's clock to its deadline.
+ * @param view the student view of the attempt
+ * @returns the milliseconds, or null when the attempt has no deadline
+ */
+const timeAllowedMs = (view: StudentContent): number | null => {
+  const closes = view.closesAt ? Date.parse(view.closesAt) : Number.NaN;
+  const now = view.serverTime ? Date.parse(view.serverTime) : Number.NaN;
+  return Number.isNaN(closes) || Number.isNaN(now) || closes <= now ? null : closes - now;
+};
+
 @Component({
   selector: 'app-attempt-page',
   imports: [
     OverlayFocusDirective,
     ArcadeWalkwayComponent,
     AttemptResultComponent,
+    AttemptSummaryComponent,
     AttemptRewardComponent,
     AttemptItemRecapComponent,
     AttemptQuestionNavComponent,
@@ -270,16 +282,21 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 [class.is-off]="!timerShown()"
                 [attr.aria-pressed]="timerShown()"
                 [title]="'theoretical.attempt.timer.toggle' | t"
+                [attr.aria-label]="'theoretical.attempt.timer.toggle' | t"
                 (click)="timerShown.set(!timerShown())"
               >
                 <span class="eye-icon"><generic-icon name="eye" [size]="18" /></span>
-                {{ 'theoretical.attempt.timer.show' | t }}
+                <!-- Over the scene the eye needs no words: it sits next to the clock. -->
+                @if (!shownArcade()) {
+                  {{ 'theoretical.attempt.timer.show' | t }}
+                }
               </button>
               <!-- Counts against the backend's deadline: a reload does not start it over. In the
-                   classic header it only fades, so it keeps its place; over the scene it folds away. -->
+                   classic header and over the scene it only fades, so it keeps its place; over the scene it
+                   wears the colors of the world. -->
               <app-attempt-timer
-                [class.visually-hidden]="!timerShown() && shownArcade()"
-                [class.timer-off]="!timerShown() && !shownArcade()"
+                [class.timer-off]="!timerShown()"
+                [themed]="shownArcade()"
                 [closesAt]="view()?.closesAt ?? null"
                 [serverTime]="view()?.serverTime ?? null"
                 [receivedAt]="viewReceivedAt()"
@@ -287,13 +304,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 (expired)="timeUp()"
               />
             </span>
-            <span class="slot-save">
-              @if (showSaveBadge()) {
-                <generic-badge [tone]="saveTone()" appearance="outline">
-                  {{ saveLabel() }}
-                </generic-badge>
-              }
-            </span>
+            <!-- The arcade shows no save status: the answers are kept as they are given. -->
+            @if (!shownArcade()) {
+              <span class="slot-save">
+                @if (showSaveBadge()) {
+                  <generic-badge [tone]="saveTone()" appearance="outline">
+                    {{ saveLabel() }}
+                  </generic-badge>
+                }
+              </span>
+            }
           </div>
         }
       </ng-template>
@@ -305,7 +325,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             <!-- The same small "?" as "Repartir equitativamente" in the composer, left of the control: what
                  each view is. -->
             <generic-tooltip
-              [text]="arcadeBlockedReason() ?? ('theoretical.attempt.modeSwitch.helpText' | t)"
+              [text]="'theoretical.attempt.modeSwitch.helpText' | t"
               position="bottom"
             >
               <button
@@ -455,9 +475,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               [answers]="answers()"
               [pet]="pets.pet()"
               [interactive]="!needsModeChoice()"
+              [autopilot]="true"
               [disabled]="!canAnswer() || needsModeChoice()"
               [submitted]="submitted()"
               [outcomes]="walkwayOutcomes()"
+              [keys]="answerKeys()"
               [awaitingReview]="result()?.status === 'UNDER_REVIEW'"
               [hasCourse]="courseLink !== null"
               [gradeLabel]="gradeLabel()"
@@ -468,18 +490,21 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
               (current)="arcadeIndex.set($event)"
               (answer)="answer($event.itemVersionId, $event.response)"
               (committed)="fixAt($event)"
+              [delivery]="delivery()"
               (exit)="submit()"
-              (detail)="openDetail()"
+              (seeResult)="showResultNow()"
               (leave)="leaveDelivered()"
             >
               <!-- HU97: the controls of the page are over the scene itself, not in a bar above it. -->
+              <!-- Over the bare scene, with no plate: the way back and the clock (with its eye) on
+                   the left, the view on the right. -->
               <div sceneCorner class="scene-controls">
                 @if (roadmapLink) {
                   <generic-button variant="ghost" size="sm" (click)="backToRoadmap()">
                     {{ 'theoretical.attempt.header.backToRoadmap' | t }}
                   </generic-button>
                 }
-                <ng-container [ngTemplateOutlet]="modeControl" />
+                <ng-container [ngTemplateOutlet]="status" />
                 <!-- Over the scene too the entry items are a button: the detail floats under it. -->
                 <app-attempt-items
                   [courseId]="entryCourseId"
@@ -489,13 +514,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 />
               </div>
               <div sceneCornerEnd class="scene-controls">
-                <ng-container [ngTemplateOutlet]="status" />
+                <ng-container [ngTemplateOutlet]="modeControl" />
               </div>
-              @if (delivering()) {
-                <div sceneCornerEnd class="scene-delivery">
-                  <ng-container [ngTemplateOutlet]="deliveryStatus" />
-                </div>
-              }
             </app-arcade-walkway>
           }
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
@@ -570,34 +590,40 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                       </generic-button>
                     </div>
                   } @else {
-                    <!-- With a grade the reward sits beside it, inside the result; without one it stands alone. -->
-                    @if (attempt.status !== 'GRADED' && reward(); as step) {
-                      <app-attempt-reward [step]="step" />
-                    }
-                    <app-attempt-result
-                      [result]="attempt"
-                      [reward]="reward()"
-                      [questions]="view()?.questions ?? []"
-                      [detail]="showDetail()"
-                      [onTimeLimit]="view()?.onTimeLimit ?? null"
-                    />
                     @if (attempt.submitted) {
-                      <div class="detail-actions">
-                        <generic-button variant="primary" (click)="openReview()">
-                          {{ 'theoretical.attempt.result.viewAnswers' | t }}
-                        </generic-button>
+                      <!-- The summary replaces the reward and the grade card: how it went, at the top. -->
+                      <app-attempt-summary
+                        [result]="attempt"
+                        [total]="view()?.questions?.length ?? 0"
+                        [answered]="(view()?.questions?.length ?? 0) - unanswered()"
+                        [elapsedMs]="elapsedMs()"
+                        [limitMs]="limitMs()"
+                        [questions]="view()?.questions ?? []"
+                        [reward]="reward()"
+                        [backTo]="roadmapLink ? 'roadmap' : 'course'"
+                        (viewAnswers)="openReview()"
+                        (back)="leaveToCourse()"
+                      >
                         @if (!showDetail()) {
                           <generic-button variant="ghost" (click)="openDetail()">
                             {{ 'theoretical.attempt.result.showDetail' | t }}
                           </generic-button>
                         }
-                      </div>
+                        @if (dev()) {
+                          <generic-button variant="ghost" (click)="restart()">
+                            {{ 'theoretical.attempt.dev.restart' | t }}
+                          </generic-button>
+                        }
+                      </app-attempt-summary>
                     }
-                  }
-                  @if (dev() && attempt.submitted) {
-                    <generic-button variant="ghost" (click)="restart()">
-                      {{ 'theoretical.attempt.dev.restart' | t }}
-                    </generic-button>
+                    <app-attempt-result
+                      [result]="attempt"
+                      [compact]="attempt.submitted"
+                      [reward]="reward()"
+                      [questions]="view()?.questions ?? []"
+                      [detail]="showDetail()"
+                      [onTimeLimit]="view()?.onTimeLimit ?? null"
+                    />
                   }
                 </div>
               }
@@ -692,7 +718,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         <app-presentation-mode-picker
           [(value)]="pendingMode"
           [world]="worlds.world()"
-          [blockedReason]="arcadeBlockedReason()"
+          [pet]="pets.pet()"
         />
         @if (roadmapLink) {
           <generic-button footer variant="ghost" (click)="backToRoadmap()">
@@ -738,15 +764,31 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         --walk-ratio: auto;
       }
 
-      /* The switch over the scene: a plate that reads on any backdrop. */
+      /* The controls over the scene: no plate, each one reads on its own. */
       .scene-controls {
         display: flex;
         align-items: center;
         gap: 0.75rem;
-        padding: 0.35rem 0.6rem;
-        border-radius: 0.5rem;
-        background: color-mix(in srgb, var(--tpi-bg) 82%, transparent);
         color: var(--tpi-text);
+      }
+
+      /* The clock first and its eye after it: the eye sits at the right of the clock. */
+      .scene-controls .slot-time {
+        flex-direction: row-reverse;
+        gap: 0.15rem;
+      }
+
+      /* The eye has no surface of its own: a pixel-dark outline lets it read over any sky. */
+      .scene-controls .eye-toggle {
+        color: var(--sign-paper-ink, var(--tpi-text));
+        filter: drop-shadow(0 1px 0 var(--sign-edge, var(--tpi-bg)))
+          drop-shadow(0 0 2px var(--tpi-overlay));
+      }
+
+      /* The small buttons have their own surface, since the scene behind them is a picture. */
+      .scene-controls .help-dot,
+      .scene-controls .mode-switch {
+        background: var(--tpi-bg);
       }
 
       @media (width <= 820px) {
@@ -832,17 +874,12 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         align-items: center;
       }
 
-      /* Over the arcade scene the slots are transparent: the time and the badge flow as before. */
-      .slot-time,
-      .slot-save {
-        display: contents;
-      }
-
       /*
-       * In the classic header each slot keeps its place: the save status goes from "Guardando..." to
-       * "Guardado ..." or to nothing, and the time can be hidden, without moving anything else.
+       * In the classic header and over the arcade scene each slot keeps its place: the save status
+       * goes from "Guardando..." to "Guardado ..." or to nothing, and the time can be hidden,
+       * without moving anything else, so nothing jumps when the view changes.
        */
-      .attempt-header .slot-time {
+      .slot-time {
         display: flex;
         gap: 0.6rem;
         align-items: center;
@@ -850,7 +887,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         font-variant-numeric: tabular-nums;
       }
 
-      .attempt-header .slot-save {
+      .slot-save {
         display: flex;
         align-items: center;
         justify-content: flex-end;
@@ -1008,6 +1045,8 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
        */
       .attempt-detail {
         display: grid;
+        grid-row: 2;
+        align-content: start;
         gap: 1rem;
         padding-block-end: 0.25rem;
       }
@@ -1090,16 +1129,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         color: var(--tpi-text);
         font-weight: 600;
       }
-
-      /* Over the arcade scene, under its time and save status: no room to fill there. */
-      .scene-delivery {
-        margin-top: 0.5rem;
-        max-width: 22rem;
-      }
-
-      .scene-delivery .delivery-status {
-        min-height: 0;
-      }
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -1131,6 +1160,21 @@ export class AttemptPageComponent {
    * without this it would take the server's time as current and start the count over.
    */
   readonly viewReceivedAt = signal<number | null>(null);
+
+  /** When this page opened an attempt still in progress; null when it was already delivered. */
+  private openedAt: number | null = null;
+
+  /**
+   * How long the student took, from opening the attempt on this page to delivering it. Null when
+   * the page did not see both moments (a delivered attempt that is opened again), so it is not shown.
+   */
+  readonly elapsedMs = signal<number | null>(null);
+
+  /**
+   * The time the attempt allowed when this page opened it (deadline minus the backend's clock), so
+   * "used X of Y" speaks of the same stretch as the elapsed time. Null without a limit.
+   */
+  readonly limitMs = signal<number | null>(null);
 
   /** The title of the challenge, from the engine; null until it arrives or when it does not. */
   readonly challengeTitle = signal<string | null>(null);
@@ -1381,6 +1425,21 @@ export class AttemptPageComponent {
   }
 
   /**
+   * "Volver" of the classic result: to the unit it was opened from, else to its course, else to
+   * the list of courses.
+   */
+  leaveToCourse(): void {
+    const courseId = this.courseCohortId();
+    if (this.roadmapLink) {
+      this.backToRoadmap();
+    } else if (courseId) {
+      void this.router.navigate(['/courses', courseId, 'general']);
+    } else {
+      void this.router.navigate(['/courses']);
+    }
+  }
+
+  /**
    * How each question went, once graded: the marks of the walkway's characters. An attempt under
    * review has them too: what was corrected shows its mark and the open answers wait with `…`.
    */
@@ -1401,6 +1460,33 @@ export class AttemptPageComponent {
    * back, and the tour must wait until the status goes away by itself or with "Ver resultado".
    */
   readonly walkwayOutcomes = computed(() => (this.delivery() === 'idle' ? this.outcomes() : null));
+
+  /**
+   * The key of each question by its version, once the attempt is graded in full: the arcade review
+   * marks the right options with it. Null until the review answers with the keys revealed.
+   */
+  readonly answerKeys = signal<Record<number, unknown> | null>(null);
+
+  /** Reads the keys the back reveals when the correction ends; the arcade review marks the options. */
+  private loadAnswerKeys(): void {
+    if (this.answerKeys() !== null) return;
+    this.attempts
+      .review(this.attemptId())
+      .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: review => {
+          if (!review.answersRevealed) return;
+          const keys: Record<number, unknown> = {};
+          for (const question of review.questions) {
+            if (question.correctAnswer != null)
+              keys[question.itemVersionId] = question.correctAnswer;
+          }
+          this.answerKeys.set(keys);
+        },
+        // Without the keys the review still opens, just without the marks.
+        error: () => undefined,
+      });
+  }
 
   /** Whether the arcade view is offered at all (HU97). */
   private readonly arcadeEnabled = inject(ARCADE_ENABLED);
@@ -1423,38 +1509,20 @@ export class AttemptPageComponent {
     () => this.arcadeEnabled && this.chosenMode() !== null && !this.submitted(),
   );
 
-  /**
-   * Why the arcade is not offered for this quiz: one of its questions is long or has code, so only
-   * the classic view can answer it (D-D). Null when the arcade is offered or not enabled at all.
-   */
-  readonly arcadeBlockedReason = computed<string | null>(() => {
-    this.i18n.lang();
-    const questions = this.view()?.questions ?? [];
-    if (!this.arcadeEnabled || questions.every(question => isArcadeCompatible(question))) {
-      return null;
-    }
-    return this.i18n.t('presentationMode.arcadeBlocked');
-  });
-
-  /** The two views of the mode control, in the language of the page (HU97, D-D). */
+  /** The two views of the mode control, in the language of the page (HU97). */
   readonly modeOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    const blocked = this.arcadeBlockedReason() !== null;
     return [
       { value: 'CLASSIC', label: this.i18n.t('theoretical.attempt.modeSwitch.classic') },
       {
         value: 'ARCADE',
         label: this.i18n.t('theoretical.attempt.modeSwitch.arcade'),
-        disabled: blocked,
       },
     ];
   });
 
-  /** Whether the walkway is shown: the student picked the arcade view and the quiz allows it (HU97). */
-  readonly arcade = computed(
-    () =>
-      this.arcadeEnabled && this.arcadeBlockedReason() === null && this.chosenMode() === 'ARCADE',
-  );
+  /** Whether the walkway is shown: the student picked the arcade view (HU97). */
+  readonly arcade = computed(() => this.arcadeEnabled && this.chosenMode() === 'ARCADE');
 
   /**
    * Whether the page is drawn as the arcade: when the student plays it and, while they still choose,
@@ -1545,6 +1613,7 @@ export class AttemptPageComponent {
    * asks for the detail, or at once when there is no grade to wait for. Null otherwise.
    */
   readonly arcadeDetail = computed(() => {
+    if (this.arcade()) return null;
     const result = this.result();
     if (!result?.submitted || this.delivery() !== 'idle') {
       return null;
@@ -1680,6 +1749,11 @@ export class AttemptPageComponent {
       if (!this.deliveryArrived() || this.delivery() !== 'sending') return;
       if (this.itemSummaryLoading() || this.itemSummaryPending()) return;
       untracked(() => this.tickWhenReady());
+    });
+    effect(() => {
+      if (this.arcade() && this.result()?.status === 'GRADED') {
+        untracked(() => this.loadAnswerKeys());
+      }
     });
     // The picker opens with the focus on its marked option; the kit's modal puts it on the dialog
     // first, so this waits one tick for the kit to finish.
@@ -2165,6 +2239,9 @@ export class AttemptPageComponent {
           this.submitting.set(false);
           this.result.set(result);
           if (result.submitted) this.integrity.stop();
+          if (result.submitted && this.openedAt !== null) {
+            this.elapsedMs.set(Date.now() - this.openedAt);
+          }
           if (this.forward() && result.submitted) {
             this.committed.set(new Set((this.view()?.questions ?? []).map(q => q.itemVersionId)));
           }
@@ -2278,6 +2355,7 @@ export class AttemptPageComponent {
     this.finishedHere.set(false);
     this.deliveryArrived.set(false);
     this.recapSeen.set(false);
+    this.answerKeys.set(null);
     this.answers.set({});
     this.committed.set(new Set());
     this.showDetail.set(false);
@@ -2323,6 +2401,9 @@ export class AttemptPageComponent {
           this.savedAt.set(view.draft?.savedAt ?? null);
           this.saveState.set(view.draft ? 'saved' : 'idle');
           this.viewReceivedAt.set(Date.now());
+          this.openedAt = result.submitted ? null : Date.now();
+          this.elapsedMs.set(null);
+          this.limitMs.set(timeAllowedMs(view));
           this.view.set(view);
           // A delivered attempt only opens on its detail: the back rejects its events, so none are sent.
           if (result.submitted) {
@@ -2413,6 +2494,9 @@ export class AttemptPageComponent {
     this.committed.set(new Set());
     const content = data.devContent(attemptId);
     this.viewReceivedAt.set(Date.now());
+    this.openedAt = Date.now();
+    this.elapsedMs.set(null);
+    this.limitMs.set(timeAllowedMs(content));
     this.view.set(content);
     // The test attempts of the arcade open with the arcade card selected, to save a click.
     if (content.presentationMode === 'ARCADE') this.pendingMode.set('ARCADE');
