@@ -3262,6 +3262,9 @@ describe('TeacherPanelPageComponent', () => {
 
       // THEN
       expect(fixture.componentInstance.canNoticeList()).toBe(false);
+      expect(fixture.componentInstance.noticeListTooLong()).toBe(true);
+      fixture.detectChanges();
+      expect(element().textContent).toContain('llega hasta 500 estudiantes');
     });
 
     it('confirmRemindNotice_sameStudentsInAnotherOrder_keepsTheKeyOfTheRetry', async () => {
@@ -3631,7 +3634,7 @@ describe('TeacherPanelPageComponent', () => {
       // THEN
       expect(toastSpy).toHaveBeenCalledWith('admin.teacherPanel.notice.sent');
       expect(comp.inlineNoticeSending()).toBe(false);
-      // Luciano review: confirm modal remains closed and single POST occurs
+      // The inline send leaves the modal untouched: still closed, and only one request went out.
       expect(comp.remindModalOpen()).toBe(false);
     });
 
@@ -3821,7 +3824,7 @@ describe('TeacherPanelPageComponent', () => {
       });
     });
 
-    it('sends the reminder of a row to the course of that row', async () => {
+    it('confirmRemindNotice_onThePlatform_sendsToTheCourseOfTheRow', async () => {
       // GIVEN
       await openPlatformAsAdmin();
       const page = fixture.componentInstance;
@@ -3855,7 +3858,7 @@ describe('TeacherPanelPageComponent', () => {
       expect(page.remindModalOpen()).toBe(false);
     });
 
-    it('offers no notice to the whole list, which mixes courses, and says why', async () => {
+    it('canNoticeList_whenThePanelMixesCourses_isNotOfferedAndExplainsWhy', async () => {
       // WHEN
       await openPlatformAsAdmin();
 

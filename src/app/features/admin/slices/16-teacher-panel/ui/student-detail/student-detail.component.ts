@@ -67,8 +67,11 @@ export class TeacherPanelStudentDetailComponent {
   /** Emits when the user closes the dialog. */
   readonly closed = output<void>();
 
-  /** Whether the account may send notices; without it the section is not offered. */
-  readonly canNotify = input<boolean>(true);
+  /**
+   * Whether the account may send notices; without it the section is not offered. It stays closed
+   * by default, so a caller that forgets to pass it never offers an action the backend would deny.
+   */
+  readonly canNotify = input<boolean>(false);
 
   /** Longest notice the backend accepts, shown as the limit of the field. */
   readonly noticeMaxLength = NOTICE_REASON_MAX_LENGTH;

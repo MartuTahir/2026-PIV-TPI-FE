@@ -263,6 +263,27 @@ describe('TeacherPanelPageComponent · what each permission opens', () => {
       http.expectNone(MANUAL_ALERTS);
     });
 
+    it('clears the hidden modal and lets the detail close when the permission is taken away', async () => {
+      // GIVEN: the detail and the modal are open at the same time
+      await openCourseWithAStudent([COURSE, ALERTS_WRITE]);
+      const page = fixture.componentInstance;
+      page.openDetail(page.rows()[0].studentId);
+      page.openRemindModal([page.rows()[0]]);
+      fixture.detectChanges();
+      expect(page.remindModalOpen()).toBe(true);
+
+      // WHEN: the snapshot no longer grants the notices, and the teacher closes the detail
+      granted.set(new Set([COURSE]));
+      fixture.detectChanges();
+      page.closeDetail();
+      fixture.detectChanges();
+
+      // THEN: the modal the template hid also released the flag, so the drawer is not stuck
+      expect(page.remindModalOpen()).toBe(false);
+      expect(page.selectedStudentId()).toBeNull();
+      http.expectNone(MANUAL_ALERTS);
+    });
+
     it('opens no modal and sends no inline notice without the permission', async () => {
       // GIVEN
       await openCourseWithAStudent([COURSE]);

@@ -13538,6 +13538,7 @@
         "compare": "Compare students",
         "noticeList": "Notify the list ({{ count }})",
         "noticeListPlatform": "On the whole platform each notice goes to the course of its row: the notice to the list is offered once a course is picked.",
+        "noticeListTooLong": "A list notice reaches up to {{ max }} students. Narrow the filters to send it to the filtered list.",
         "platformTitle": "Whole platform",
         "platformDetail": "The students of every course. A student enrolled in two courses shows up once per course."
       },

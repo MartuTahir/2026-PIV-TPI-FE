@@ -162,6 +162,12 @@
         <p class="search-note">{{ 'admin.teacherPanel.page.noticeListPlatform' | t }}</p>
       }
 
+      @if (noticeListTooLong()) {
+        <p class="search-note">
+          {{ 'admin.teacherPanel.page.noticeListTooLong' | t: { max: noticeListMax } }}
+        </p>
+      }
+
       @if (searchNote(); as note) {
         <p class="search-note">{{ note }}</p>
       } @else if (searchTooShort()) {

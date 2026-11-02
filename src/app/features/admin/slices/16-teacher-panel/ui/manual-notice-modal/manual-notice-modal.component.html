@@ -6,24 +6,18 @@
   [closeLabel]="'admin.teacherPanel.notice.close' | t"
   (closed)="onCancel()"
 >
-  <form
-    class="notice-form"
-    [attr.aria-label]="'admin.teacherPanel.notice.title' | t"
-    (submit)="submit(); $event.preventDefault()"
-  >
-    <generic-textarea
-      [label]="'admin.teacherPanel.notice.reason' | t"
-      [placeholder]="'admin.teacherPanel.notice.reasonPlaceholder' | t"
-      [value]="reason()"
-      [maxLength]="maxLength"
-      [showCount]="true"
-      [required]="true"
-      [disabled]="sending()"
-      [attr.aria-busy]="sending()"
-      [error]="reasonError()"
-      (valueChange)="onReasonChange($event)"
-    />
-  </form>
+  <generic-textarea
+    [label]="'admin.teacherPanel.notice.reason' | t"
+    [placeholder]="'admin.teacherPanel.notice.reasonPlaceholder' | t"
+    [value]="reason()"
+    [maxLength]="maxLength"
+    [showCount]="true"
+    [required]="true"
+    [disabled]="sending()"
+    [attr.aria-busy]="sending()"
+    [error]="reasonError()"
+    (valueChange)="onReasonChange($event)"
+  />
 
   <div class="actions" footer>
     <generic-button

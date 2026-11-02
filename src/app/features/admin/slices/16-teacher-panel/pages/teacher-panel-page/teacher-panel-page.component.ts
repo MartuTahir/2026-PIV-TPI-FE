@@ -482,6 +482,21 @@ export class TeacherPanelPageComponent {
       this.rows().length <= MANUAL_ALERT_MAX_SELECTED_STUDENTS,
   );
 
+  /**
+   * Whether the list on screen has more students than one notice can name. The action is not
+   * offered then, so the page says why instead of dropping the button without a word.
+   */
+  readonly noticeListTooLong = computed(
+    () =>
+      this.canSendNotices() &&
+      !this.isPlatform() &&
+      !!this.course() &&
+      this.rows().length > MANUAL_ALERT_MAX_SELECTED_STUDENTS,
+  );
+
+  /** Most students one notice can name, exposed for the note that explains the limit. */
+  readonly noticeListMax = MANUAL_ALERT_MAX_SELECTED_STUDENTS;
+
   /** Whether the reminder modal is open; asking for another course (or the platform) closes it. */
   readonly remindModalOpen = linkedSignal<string | undefined, boolean>({
     source: () => this.scope(),
@@ -508,6 +523,23 @@ export class TeacherPanelPageComponent {
 
   /** Timestamp emitted when an inline notice is successfully confirmed, resetting the inline form. */
   readonly inlineNoticeSent = signal(0);
+
+  /**
+   * Losing `backoffice.alerts.write` with the modal open hides it through the template, and a hidden
+   * modal cannot emit `closed`, so the flag stayed set and the student detail could never close.
+   * Clearing it here leaves the page as if the teacher had closed the modal, retry key included.
+   */
+  private readonly dropRemindModalWithoutThePermission = effect(() => {
+    if (this.canSendNotices() || !this.remindModalOpen()) {
+      return;
+    }
+    untracked(() => {
+      this.remindModalOpen.set(false);
+      this.remindStudents.set([]);
+      this.remindIdempotencyKey.set('');
+      this.remindPayload = null;
+    });
+  });
 
   /** Rows of the kit table; on the platform each one also says its course. */
   readonly tableRows = computed(() => {

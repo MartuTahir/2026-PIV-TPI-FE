@@ -13538,6 +13538,7 @@
         "compare": "Comparar alumnos",
         "noticeList": "Avisar a la lista ({{ count }})",
         "noticeListPlatform": "En toda la plataforma cada aviso va al curso de su fila: el aviso a la lista se ofrece al elegir un curso.",
+        "noticeListTooLong": "El aviso a la lista llega hasta {{ max }} estudiantes. Ajustá los filtros para enviarlo a la lista filtrada.",
         "platformTitle": "Toda la plataforma",
         "platformDetail": "Los alumnos de todos los cursos. Un alumno inscripto en dos cursos aparece una vez por curso."
       },

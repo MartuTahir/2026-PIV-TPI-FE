@@ -371,6 +371,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
   });
 
   it('should name each block after its own heading', () => {
+    fixture.componentRef.setInput('canNotify', true);
     show(student());
 
     const sections = Array.from(dialog()?.querySelectorAll('section[aria-labelledby]') ?? []);
@@ -539,6 +540,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
   it('inlineNotice_whenOpenClicked_showsTextareaAndControls', () => {
     // GIVEN
+    fixture.componentRef.setInput('canNotify', true);
     show(student());
     expect(fixture.debugElement.query(By.css('.notice-inline-form'))).toBeNull();
 
@@ -562,8 +564,17 @@ describe('TeacherPanelStudentDetailComponent', () => {
     expect(fixture.debugElement.query(By.css('.notice-section'))).toBeNull();
   });
 
+  it('inlineNotice_withoutThePageSayingSo_isNotOffered', () => {
+    // GIVEN: the section stays closed unless the page grants it, the safe side of the default
+    show(student());
+
+    // THEN
+    expect(fixture.debugElement.query(By.css('.notice-section'))).toBeNull();
+  });
+
   it('inlineNotice_whenTheReasonPassesWhatTheBackendAccepts_cannotBeSent', () => {
     // GIVEN: 451 characters, one over the 450 of a manual alert message
+    fixture.componentRef.setInput('canNotify', true);
     show(student());
     fixture.componentInstance.toggleNoticeForm();
 
@@ -580,6 +591,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
     // GIVEN
     let emittedNotice: { student: StudentRowView; reason: string } | null = null;
     fixture.componentInstance.sendNotice.subscribe(val => (emittedNotice = val));
+    fixture.componentRef.setInput('canNotify', true);
     const currentStudent = student();
     show(currentStudent);
     fixture.componentInstance.toggleNoticeForm();
@@ -703,6 +715,7 @@ describe('TeacherPanelStudentDetailComponent', () => {
 
   it('inlineNotice_whenCancelClicked_resetsFormAndHides', () => {
     // GIVEN
+    fixture.componentRef.setInput('canNotify', true);
     show(student());
     fixture.componentInstance.toggleNoticeForm();
     fixture.componentInstance.onReasonInput('Mensaje descartado');

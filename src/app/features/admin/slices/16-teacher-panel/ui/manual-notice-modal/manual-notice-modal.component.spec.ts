@@ -20,7 +20,7 @@ describe('ManualNoticeModalComponent', () => {
         provideFakeI18n({
           'admin.teacherPanel.notice.reasonRequired': 'El motivo es obligatorio.',
           'admin.teacherPanel.notice.reasonTooLong':
-            'El motivo no puede superar los 500 caracteres.',
+            'El motivo no puede superar los {{ max }} caracteres.',
           'admin.teacherPanel.notice.title': 'Recordatorio pedagógico',
           'admin.teacherPanel.notice.open': 'Enviar recordatorio',
           'admin.teacherPanel.notice.send': 'Enviar',
@@ -106,7 +106,9 @@ describe('ManualNoticeModalComponent', () => {
 
     // THEN
     expect(component.attempted()).toBe(true);
-    expect(component.reasonError()).toBe('El motivo no puede superar los 500 caracteres.');
+    expect(component.reasonError()).toBe(
+      `El motivo no puede superar los ${NOTICE_REASON_MAX_LENGTH} caracteres.`,
+    );
     expect(confirmedReason).toBeNull();
   });
 
@@ -181,5 +183,23 @@ describe('ManualNoticeModalComponent', () => {
 
     // THEN
     expect(closedCalled).toBe(true);
+  });
+
+  it('sendButton_whenClicked_emitsTheTrimmedReason', () => {
+    // GIVEN
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    component.reason.set('  Revisá la entrega del TP 2  ');
+
+    // WHEN: the teacher presses the send button itself, not the component method
+    const view = fixture.nativeElement as HTMLElement;
+    const send = Array.from(view.querySelectorAll('generic-button')).find(button =>
+      (button.textContent ?? '').includes('Enviar'),
+    );
+    send?.querySelector('button')?.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(confirmedReason).toBe('Revisá la entrega del TP 2');
   });
 });

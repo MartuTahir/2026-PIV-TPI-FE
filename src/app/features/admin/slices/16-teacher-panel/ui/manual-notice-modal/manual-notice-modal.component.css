@@ -2,12 +2,6 @@
   display: contents;
 }
 
-.notice-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;
