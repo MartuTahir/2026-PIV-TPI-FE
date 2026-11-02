@@ -5,7 +5,6 @@ import {
   CdkDropList,
   moveItemInArray,
 } from '@angular/cdk/drag-drop';
-import { HttpContext } from '@angular/common/http';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -70,9 +69,13 @@ import {
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
-import { errorCodeMessage, HttpGenericService, withSkipErrorToast } from '../../../../../core/http';
+import {
+  errorCodeMessage,
+  HttpGenericService,
+  withSkipErrorToast,
+  skipErrorToast,
+} from '../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 
 import { CourseCohortDetail } from '../../../../courses/data-access/cohort-detail.models';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -622,7 +625,7 @@ export class ComposeQuizPageComponent {
     return id
       ? {
           url: `/course/course-cohorts/${encodeURIComponent(id)}`,
-          context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          context: skipErrorToast(),
         }
       : undefined;
   });
@@ -638,7 +641,7 @@ export class ComposeQuizPageComponent {
     if (!id) return undefined;
     return {
       url: `/course/course-cohorts/${encodeURIComponent(id)}`,
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     };
   });
   private readonly editorCourseAi = computed(() =>

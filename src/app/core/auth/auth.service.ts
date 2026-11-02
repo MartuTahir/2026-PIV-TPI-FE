@@ -291,7 +291,7 @@ export class AuthService {
 
   logout(): Observable<void> {
     // The warning below replaces the generic error toast, so the interceptor stays quiet.
-    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    const context = skipErrorToast();
     return this.http.post<void>(API.logout, {}, { context }).pipe(
       catchError((error: unknown) => {
         // A 401 means the session was already gone: there is nothing left to revoke.
@@ -513,7 +513,7 @@ export class AuthService {
   /** The onboarding page explains a failed step itself. */
   patchOnboarding(body: OnboardingRequest): Observable<void> {
     return this.http.patch<void>(API.onboarding, body, {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 
@@ -528,7 +528,7 @@ export class AuthService {
   me(options: { silent?: boolean } = {}): Observable<MeResponse> {
     if (!options.silent) return this.http.get<MeResponse>(API.me);
     return this.http.get<MeResponse>(API.me, {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 
@@ -538,7 +538,7 @@ export class AuthService {
       enabled()
         ? {
             url: API.me,
-            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            context: skipErrorToast(),
           }
         : undefined,
     );

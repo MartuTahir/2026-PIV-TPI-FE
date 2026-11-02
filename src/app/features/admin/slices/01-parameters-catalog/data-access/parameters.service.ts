@@ -2,8 +2,7 @@ import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService, skipErrorToast } from '../../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast, SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
 import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 

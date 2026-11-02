@@ -3,10 +3,9 @@ import { firstValueFrom, of } from 'rxjs';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { HttpGenericService, type RequestOptions } from '../../../../core/http';
+import { HttpGenericService, type RequestOptions, SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { StudentAttemptService } from './student-attempt.service';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 describe('StudentAttemptService', () => {
   const get = vi.fn();

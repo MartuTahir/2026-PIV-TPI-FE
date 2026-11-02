@@ -1,10 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService, withSkipErrorToast } from '../../../../core/http';
+import { HttpGenericService, withSkipErrorToast, skipErrorToast } from '../../../../core/http';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import { PendingAppeal, ResolveAppealRequest, ResolvedAppeal } from './appeal.models';
 import { CORRECTIONS_PATH } from './manual-correction.service';
@@ -68,7 +67,7 @@ export class AppealQueueService {
     return this.httpService.post<ResolvedAppeal, ResolveAppealRequest>(
       resolveAppealEndpoint(appealId),
       request,
-      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      { context: skipErrorToast() },
     );
   }
 }

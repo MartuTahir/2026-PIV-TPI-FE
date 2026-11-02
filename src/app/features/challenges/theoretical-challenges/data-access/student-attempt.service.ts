@@ -1,9 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpContext } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
-import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { AttemptReviewFeedback } from './attempt-review.models';
 import { MyAttemptsWirePage } from '../../data-access/my-attempts.models';
 
@@ -84,7 +82,7 @@ export class StudentAttemptService {
     return this.httpService.post<{ accepted: number }, { events: readonly unknown[] }>(
       attemptEndpoint(attemptId, 'telemetry'),
       { events },
-      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      { context: skipErrorToast() },
     );
   }
 

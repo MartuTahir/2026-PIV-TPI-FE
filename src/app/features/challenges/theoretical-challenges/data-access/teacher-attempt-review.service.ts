@@ -2,8 +2,7 @@ import type { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { HttpGenericService, withSkipErrorToast } from '../../../../core/http';
-import { skipErrorToast } from '../../../../core/interceptors/auth.interceptor';
+import { HttpGenericService, withSkipErrorToast, skipErrorToast } from '../../../../core/http';
 import {
   CourseAttemptItem,
   courseAttemptsEndpoint,

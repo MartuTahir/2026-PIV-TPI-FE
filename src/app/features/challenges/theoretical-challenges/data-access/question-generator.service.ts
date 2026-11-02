@@ -1,9 +1,8 @@
-import { HttpContext, HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService, RequestOptions, skipErrorToast } from '../../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 
 import {
   DraftApproval,
@@ -193,7 +192,7 @@ export class QuestionGeneratorService {
       payload,
       {
         headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+        context: skipErrorToast(),
       },
     );
   }
@@ -207,7 +206,7 @@ export class QuestionGeneratorService {
    */
   fetchRequest(cohortId: string, requestId: string): Observable<GenerationRequest> {
     return this.httpService.get<GenerationRequest>(generationRequestPath(cohortId, requestId), {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 
@@ -219,7 +218,7 @@ export class QuestionGeneratorService {
    */
   fetchDraft(cohortId: string, requestId: string): Observable<DraftView> {
     return this.httpService.get<DraftView>(draftPath(cohortId, requestId), {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 

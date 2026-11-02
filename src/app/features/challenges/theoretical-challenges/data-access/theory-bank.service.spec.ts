@@ -4,10 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { EditImpactPreview, isTheoryItemType, TheoryItemRequest } from './theory-bank.models';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import {
   ITEMS_PATH,
   THEORETICAL_CHALLENGE_API_PATH,
