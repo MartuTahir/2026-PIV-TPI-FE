@@ -32932,10 +32932,9 @@
       "outgoing": "Outgoing"
     },
     "inspector": {
+      "editHint": "To edit, use the ⋮ menu on the map.",
       "open": "Inspector",
       "close": "Hide the inspector",
-      "pick": "Pick prerequisites on the map",
-      "pickInstructions": "Select prerequisites on the map. Enter confirms and Esc cancels.",
       "prerequisites": "Prerequisites",
       "dependents": "Dependents",
       "empty": "No connections.",

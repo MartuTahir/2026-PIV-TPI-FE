@@ -355,7 +355,7 @@ interface PendingConnection {
   styleUrl: './graph-editor-page.component.css',
   host: {
     '(window:resize)': 'measureWorkspace()',
-    '(keydown.escape)': 'cancelPickMode()',
+    '(keydown.escape)': 'cancelBatch()',
     '(window:keydown)': 'onPanelKeydown($event)',
   },
 })
@@ -579,7 +579,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.creationContext.set(null);
     this.creationKind.set('');
     this.wizardDraft.set(null);
-    this.pickOwner.set(null);
     this.batchActive.set(false);
     this.batchSources.set([]);
     this.batchTarget.set(null);
@@ -1105,10 +1104,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.batchCanvasPick({ id: unitId, kind: 'section' });
       return;
     }
-    if (this.pickOwner()) {
-      this.pickCandidate({ id: unitId, kind: 'section' });
-      return;
-    }
     this.closeEdgeEditor(false);
     this.selectedUnitId.set(this.selectedUnitId() === unitId ? null : unitId);
     if (this.selectedUnitId()) this.openContextualPanel();
@@ -1444,6 +1439,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         };
         add('biome');
         add('rule');
+        if (!this.isOwnRoadmap()) {
+          items.push({ id: 'openGeneral', label: this.i18n.t('graphEditor.wizard.openGeneral') });
+        }
         if (isSectionManagedInCourses(section) || this.isOwnRoadmap()) {
           if (depth < 5) add('add');
           add('rename');
@@ -1473,6 +1471,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedId.set(null);
     this.selectedUnitId.set(request.id);
     this.openContextualPanel();
+    if (request.action === 'openGeneral') {
+      void this.router.navigate(['/courses', this.courseCohortId(), 'general']);
+      return;
+    }
     if (request.action === 'biome') {
       this.captureDialogOrigin();
       this.biomeDraft.set(section.biome ?? 'Forest');
@@ -2557,10 +2559,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.batchCanvasPick(item);
       return;
     }
-    if (this.pickOwner()) {
-      this.pickCandidate(item);
-      return;
-    }
     this.mode.set('select');
     this.creationContext.set(null);
     this.openContextualPanel();
@@ -3047,12 +3045,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     ...this.batchOptions().map(item => ({ value: `${item.kind}:${item.id}`, label: item.name })),
   ]);
 
-  startBatch(owner: LearningMapEndpoint | null = null): void {
+  startBatch(): void {
     if (this.savingOwner()) return;
     this.mode.set('select');
-    this.pickOwner.set(null);
     this.batchSources.set([]);
-    this.batchTarget.set(owner);
+    this.batchTarget.set(null);
     this.batchPhase.set('sources');
     this.batchOperator.set('AND');
     this.batchError.set('');
@@ -3064,7 +3061,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   }
 
   cancelBatch(): void {
-    if (this.savingOwner()) return;
+    if (!this.batchActive() || this.savingOwner()) return;
     this.batchActive.set(false);
     this.batchSources.set([]);
     this.batchTarget.set(null);
@@ -3185,8 +3182,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  readonly pickOwner = signal<LearningMapEndpoint | null>(null);
-  readonly pendingSectionRemoval = signal<InspectorConnection | null>(null);
   readonly removalError = signal('');
   readonly activeEndpoint = computed<LearningMapEndpoint | null>(() => {
     const section = this.selectedUnitId();
@@ -3234,44 +3229,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       item => item.leafId === active?.id && item.leafKind === active.kind,
     );
   });
-
-  startPickMode(): void {
-    const owner = this.activeEndpoint();
-    if (owner) this.startBatch(owner);
-  }
-
-  cancelPickMode(): void {
-    if (this.batchActive()) {
-      this.cancelBatch();
-      return;
-    }
-    if (!this.pickOwner()) return;
-    this.pickOwner.set(null);
-    this.announce('graphEditor.announce.connectOff');
-  }
-
-  pickCandidate(source: LearningMapEndpoint): void {
-    const target = this.pickOwner();
-    if (!target) return;
-    const verdict = this.validateCanvasConnection(source, target);
-    if (!verdict.allowed) {
-      this.liveAlert.set(verdict.reason);
-      return;
-    }
-    this.pickOwner.set(null);
-    this.onConnectionRequested({
-      sourceId: source.id,
-      sourceKind: source.kind,
-      targetId: target.id,
-      targetKind: target.kind,
-    });
-  }
-
-  confirmSectionRemoval(): void {
-    const connection = this.pendingSectionRemoval();
-    this.pendingSectionRemoval.set(null);
-    if (connection) this.removeSavedConnection(connection);
-  }
 
   removeEdgeFromCanvas(connection: Omit<InspectorConnection, 'name'>): void {
     const edge = this.relations().find(
@@ -3800,10 +3757,6 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
   onSelectNode(node: { readonly id: string }): void {
     if (this.batchActive()) {
       this.batchCanvasPick({ id: node.id, kind: 'node' });
-      return;
-    }
-    if (this.pickOwner()) {
-      this.pickCandidate({ id: node.id, kind: 'node' });
       return;
     }
     if (this.mode() === 'connect') return;

@@ -974,15 +974,6 @@ describe('graph connection requests', () => {
     expect(page.batchTarget()).toBeNull();
   });
 
-  it('uses the same connection command when picking a section prerequisite', () => {
-    const { page, saveUnitRules } = mount();
-    page.selectedUnitId.set('u2');
-    page.startPickMode();
-    page.batchCanvasPick({ id: 'A', kind: 'node' });
-    page.saveBatch();
-    expect(saveUnitRules).toHaveBeenCalled();
-  });
-
   it('adds an external node as a typed leaf to a section rule', () => {
     const { page, saveUnitRules } = mount();
     page.onConnectionRequested({

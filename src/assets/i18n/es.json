@@ -32932,10 +32932,9 @@
       "outgoing": "Salientes"
     },
     "inspector": {
+      "editHint": "Para editar, usá el menú ⋮ del mapa.",
       "open": "Inspector",
       "close": "Ocultar el inspector",
-      "pick": "Elegir requisitos en el mapa",
-      "pickInstructions": "Seleccioná requisitos en el mapa. Enter confirma y Esc cancela.",
       "prerequisites": "Requisitos",
       "dependents": "Dependientes",
       "empty": "Sin conexiones.",

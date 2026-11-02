@@ -214,8 +214,6 @@ export class NodeInspectorComponent {
   /** Saved prerequisite and dependent connections, without informational relations. */
   readonly prerequisites = input<readonly InspectorConnection[]>([]);
   readonly dependents = input<readonly InspectorConnection[]>([]);
-  readonly pickMode = input(false);
-  readonly pickModeRequested = output<void>();
   readonly removeConnectionLeaf = output<Omit<InspectorConnection, 'name'>>();
   protected readonly confirming = signal<InspectorConnection | null>(null);
   private returnFocus: HTMLElement | null = null;

@@ -131,17 +131,6 @@
         id="graph-panel-panel-rule"
         aria-labelledby="graph-panel-tab-rule"
       >
-        <generic-button
-          variant="secondary"
-          size="sm"
-          [disabled]="pickMode()"
-          (click)="pickModeRequested.emit()"
-        >
-          {{ 'graphEditor.inspector.pick' | t }}
-        </generic-button>
-        @if (pickMode()) {
-          <p class="hint" role="status">{{ 'graphEditor.inspector.pickInstructions' | t }}</p>
-        }
         @for (list of [prerequisites(), dependents()]; track $index; let listIndex = $index) {
           <section
             [attr.aria-label]="
