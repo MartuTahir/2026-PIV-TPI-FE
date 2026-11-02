@@ -85,6 +85,13 @@ describe('COURSES_ROUTES', () => {
     }
   });
 
+  it('sends the old integrity address to the submissions to review', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const old = children.find(child => child.path === 'integrity');
+    expect(old?.redirectTo).toBe('review-queue');
+    expect(old?.pathMatch).toBe('full');
+  });
+
   it('guards the content tabs with the content permission instead of the membership alone', () => {
     const children = routeAt(':cohortId').children ?? [];
     for (const subroute of ['general', 'sections/:sectionId']) {
@@ -394,7 +401,7 @@ describe('COURSES_ROUTES', () => {
     }
 
     expect((await parameters.loadComponent()) as Type<unknown>).toBe(CohortParametersPageComponent);
-    expect(parameters.canDeactivate).toEqual([leaveConfirmationGuard]);
+    expect(parameters.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(parameters.children).toBeUndefined();
   });
 

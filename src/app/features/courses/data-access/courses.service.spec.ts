@@ -5,7 +5,7 @@ import {
   HttpResourceRequest,
 } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { firstValueFrom, Observable, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http/http-generic.service';
@@ -112,6 +112,44 @@ describe('CoursesService', () => {
       providers: [provideSpanishI18n(), { provide: HttpGenericService, useValue: httpService }],
     });
     service = TestBed.inject(CoursesService);
+  });
+
+  it('sends trimmed server search with pagination and omits undefined status', () => {
+    service.getMyCohortsResource(
+      () => undefined,
+      () => 2,
+      () => 10,
+      () => '  PIV & SQL  ',
+      { quiet: true },
+    );
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/me?page=2&size=10&search=PIV+%26+SQL',
+    );
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('omits searches shorter than three trimmed characters', () => {
+    for (const query of ['', 'a', 'al', ' al ', '   ']) {
+      service.getMyCohortsResource(
+        () => 'ALL',
+        () => 0,
+        () => 10,
+        () => query,
+      );
+      expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    }
+  });
+
+  it('sends a search with exactly three trimmed characters', () => {
+    service.getMyCohortsResource(
+      () => 'ALL',
+      () => 0,
+      () => 10,
+      () => ' alg ',
+    );
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/me?page=0&size=10&search=alg',
+    );
   });
 
   it('queries an institution by name', () => {
@@ -333,6 +371,61 @@ describe('CoursesService', () => {
     );
 
     expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+  });
+
+  it('loads every page of my cohorts without a status filter', async () => {
+    const pageZero: CourseCohortPageResponse = {
+      content: [
+        {
+          id: 'cohort-active',
+          courseBaseName: 'Programación',
+          status: 'ACTIVE',
+          startDate: '2026-03-01',
+          endDate: '2026-07-31',
+          professorRole: 'PROFESSOR',
+        },
+      ],
+      page: 0,
+      size: 1,
+      totalElements: 2,
+      totalPages: 2,
+    };
+    const pageOne: CourseCohortPageResponse = {
+      ...pageZero,
+      content: [
+        {
+          id: 'cohort-archived',
+          courseBaseName: 'Programación anterior',
+          status: 'ARCHIVED',
+          startDate: '2025-03-01',
+          endDate: '2025-07-31',
+          professorRole: 'PROFESSOR',
+        },
+      ],
+      page: 1,
+    };
+    httpService.getResponses.set('/course/course-cohorts/me?page=0&size=1', of(pageZero));
+    httpService.getResponses.set('/course/course-cohorts/me?page=1&size=1', of(pageOne));
+
+    const cohorts = await firstValueFrom(service.getAllMyCohorts({ quiet: true }, 1));
+
+    expect(cohorts.map(cohort => cohort.id)).toEqual(['cohort-active', 'cohort-archived']);
+    expect(httpService.getEndpoint).toBe('/course/course-cohorts/me?page=1&size=1');
+    expect(httpService.getOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('skips the global error toast in getMyCohortsResource only when asked to be quiet', () => {
+    service.getMyCohortsResource(() => 'ALL');
+    expect(httpService.resourceContext).toBeUndefined();
+
+    service.getMyCohortsResource(
+      () => 'ALL',
+      () => 0,
+      () => 10,
+      { quiet: true },
+    );
+    expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('builds the roster resource with pagination and search parameters', () => {

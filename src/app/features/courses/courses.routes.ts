@@ -20,6 +20,7 @@ import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-g
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
 import { provideRoadmapEditor } from '../roadmap/embeds';
+import { ROADMAP_DATA_PROVIDERS } from '../roadmap/roadmap.providers';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
@@ -63,7 +64,7 @@ const redirectLegacyCalibration: RedirectFunction = route =>
  * Routes for the courses feature.
  */
 export const COURSES_ROUTES: Routes = [
-  { path: '', component: CourseListPageComponent },
+  { path: '', component: CourseListPageComponent, providers: ROADMAP_DATA_PROVIDERS },
   {
     // Before the `:cohortId` routes, which would otherwise take "subjects" as a course id.
     path: 'subjects',
@@ -485,18 +486,20 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.grades.description',
         },
       },
+      // The integrity tab became the submissions to review: a saved link keeps working.
+      { path: 'integrity', redirectTo: 'review-queue', pathMatch: 'full' },
       {
-        path: 'integrity',
-        title: titleOf('courses.routes.integrity.title'),
+        path: 'review-queue',
+        title: titleOf('courses.routes.reviewQueue.title'),
         canMatch: [permissionGuard('viewAttemptEvidence')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
-          import('./pages/cohort-integrity-page/cohort-integrity-page.component').then(
-            m => m.CohortIntegrityPageComponent,
+          import('./pages/cohort-review-queue-page/cohort-review-queue-page.component').then(
+            m => m.CohortReviewQueuePageComponent,
           ),
         data: {
-          title: 'courses.routes.integrity.title',
-          description: 'courses.routes.integrity.description',
+          title: 'courses.routes.reviewQueue.title',
+          description: 'courses.routes.reviewQueue.description',
         },
       },
       {
@@ -1004,7 +1007,7 @@ export const COURSES_ROUTES: Routes = [
       // Course parameters remain a dedicated screen; each parameter saves on its own.
       {
         path: 'parameters',
-        canDeactivate: [leaveConfirmationGuard],
+        canDeactivate: [unsavedChangesGuard],
         title: () => inject(I18nPort).t('courses.nav.parameters'),
         canActivate: [
           cohortProfessorGuard,

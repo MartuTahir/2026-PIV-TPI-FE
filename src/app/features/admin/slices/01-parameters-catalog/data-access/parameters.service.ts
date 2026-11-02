@@ -11,6 +11,7 @@ import {
   GlobalParameter,
   ParameterOrigin,
   ParameterReadiness,
+  ParameterClassification,
   isDynamicParameterKey,
 } from './global-parameter.model';
 import {
@@ -27,10 +28,15 @@ export const PARAMETERS_ENDPOINT = '/backoffice/parameters';
  * Every field is camelCase except `value_type` and `updated_at`: a new snake_case field of the
  * DTO must be added here and mapped in `toGlobalParameter`, or it is dropped.
  */
-type WireParameter = Omit<GlobalParameter, 'valueType' | 'updatedAt' | 'ownerMicroservice'> & {
+type WireParameter = Omit<
+  GlobalParameter,
+  'valueType' | 'updatedAt' | 'ownerMicroservice' | 'parameterType'
+> & {
   value_type?: string;
   updated_at?: string;
   owner_microservice?: string;
+  parameter_type?: ParameterClassification;
+  parameterType?: ParameterClassification;
   dynamic?: boolean;
   origin?: ParameterOrigin;
   readiness?: ParameterReadiness;
@@ -41,12 +47,16 @@ function toGlobalParameter({
   value_type,
   updated_at,
   owner_microservice,
+  parameter_type,
+  parameterType,
   dynamic,
   ...param
 }: WireParameter): GlobalParameter {
   const computedDynamic = dynamic ?? (isDynamicParameterKey(param.key) ? true : undefined);
+  const resolvedType = parameter_type ?? parameterType;
   return {
     ...param,
+    ...(resolvedType !== undefined ? { parameterType: resolvedType } : {}),
     ...(computedDynamic !== undefined ? { dynamic: computedDynamic } : {}),
     ...(value_type === undefined ? {} : { valueType: value_type }),
     ...(updated_at === undefined ? {} : { updatedAt: updated_at }),

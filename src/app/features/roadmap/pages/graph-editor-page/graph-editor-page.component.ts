@@ -2799,8 +2799,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       () => {
         this.announce('graphEditor.announce.dataSaved', { name });
       },
-      () => {
-        const message = this.i18n.t('graphEditor.data.saveFailed');
+      (err: unknown) => {
+        const message = this.store.failureMessage(err, this.i18n.t('graphEditor.data.saveFailed'));
         this.dataError.set(message);
         this.liveAlert.set(message);
       },
@@ -3883,7 +3883,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       id,
       rule,
       () => this.announce('graphEditor.announce.saved', { name: this.nameOf(id) }),
-      () => this.failSave(this.i18n.t('graphEditor.status.saveFailed'), id),
+      (err: unknown) =>
+        this.failSave(
+          this.store.failureMessage(err, this.i18n.t('graphEditor.status.saveFailed')),
+          id,
+        ),
     );
   }
 
@@ -4386,8 +4390,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         this.pending.set(null);
         this.announce('courseMap.connected');
       },
-      () => {
-        this.rejectPending(this.i18n.t('courseMap.cannotConnect'));
+      (err: unknown) => {
+        this.rejectPending(this.store.failureMessage(err, this.i18n.t('courseMap.cannotConnect')));
       },
     );
   }
@@ -4564,8 +4568,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       () => {
         this.announce('graphEditor.edge.saved');
       },
-      () => {
-        this.failEdge('graphEditor.edge.saveFailed');
+      (err: unknown) => {
+        this.failEdge('graphEditor.edge.saveFailed', err);
       },
     );
   }
@@ -4598,8 +4602,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         // moves focus nowhere.
         this.focusAfterRender('#graph-relations-heading');
       },
-      () => {
-        this.failEdge('graphEditor.edge.removeFailed');
+      (err: unknown) => {
+        this.failEdge('graphEditor.edge.removeFailed', err);
       },
     );
   }
@@ -4688,9 +4692,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.focusAfterRender('#graph-panel-title');
   }
 
-  /** Shows a failed save or removal of a relation under its fields and in the alert region. */
-  private failEdge(key: string): void {
-    const message = this.i18n.t(key);
+  /**
+   * Shows a failed save or removal of a relation under its fields and in the alert region, with
+   * the reason the store resolves from the error (the store adds no toast for these saves).
+   */
+  private failEdge(key: string, err: unknown): void {
+    const message = this.store.failureMessage(err, this.i18n.t(key));
     this.edgeError.set(message);
     this.liveAlert.set(message);
   }

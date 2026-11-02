@@ -124,6 +124,7 @@ describe('NotificationsPageComponent', () => {
 
   let roles: string[];
   let pendingInvitations: ExternalInvitation[];
+  let invitationsFailure: unknown;
   let invitationsApi: {
     pending: () => unknown;
     managedCourses: () => unknown;
@@ -187,17 +188,23 @@ describe('NotificationsPageComponent', () => {
     };
     roles = [];
     pendingInvitations = [];
+    invitationsFailure = undefined;
     invitationsApi = {
       pending: (): Record<string, () => unknown> => ({
-        value: (): ExternalInvitation[] => pendingInvitations,
+        value: (): ExternalInvitation[] => {
+          if (invitationsFailure) throw new Error('The resource is in error');
+          return pendingInvitations;
+        },
+        hasValue: (): boolean => !invitationsFailure,
         isLoading: (): boolean => false,
-        error: (): undefined => undefined,
+        error: (): unknown => invitationsFailure,
         reload: (): void => {
           invitationsApi.reloads++;
         },
       }),
       managedCourses: (): Record<string, () => unknown> => ({
         value: signal([]),
+        hasValue: (): boolean => true,
         isLoading: (): boolean => false,
         error: (): undefined => undefined,
         reload: (): void => undefined,

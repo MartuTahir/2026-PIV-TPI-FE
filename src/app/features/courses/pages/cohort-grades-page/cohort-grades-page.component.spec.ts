@@ -311,6 +311,26 @@ describe('CohortGradesPageComponent', () => {
     expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
   });
 
+  it('shows the failure as an announced error state with its retry inside', async () => {
+    load = () => throwError(() => new Error('down'));
+    const host = await render();
+
+    const state = host.querySelector('app-error-state');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    const retry = Array.from(state?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Reintentar'),
+    );
+    expect(retry).toBeDefined();
+
+    load = () => of(snapshot());
+    retry!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(loads).toBe(2);
+    expect(host.querySelector('app-error-state')).toBeNull();
+  });
+
   it('explains an empty course: no challenges to grade', async () => {
     load = () => of(snapshot({ columns: [], matrix: null }));
     const host = await render();
@@ -447,18 +467,32 @@ describe('CohortGradesPageComponent', () => {
     expect(page.selectedStudentId()).toBe('u9');
   });
 
-  it('lets a professor reach the correction queue and the submissions of each challenge', async () => {
+  it('lets a professor reach the correction queue and the submissions to review', async () => {
     await render();
     const page = fixture.componentInstance;
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     expect(page.correctionsLink()).toBe('/courses/cohort-1/grades/corrections');
-    expect(page.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
-    page.openSubmissions('c1');
+    expect(page.reviewQueueLink()).toBe('/courses/cohort-1/review-queue');
+  });
 
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c1', 'tracking'], {
-      queryParams: { cohortId: 'cohort-1' },
-    });
+  it('offers the recalculation of the filtered practical challenge, never of a theoretical one', async () => {
+    const base = snapshot();
+    load = () =>
+      of({
+        ...base,
+        columns: [
+          { ...base.columns[0], contentType: 'PRACTICAL' },
+          { ...base.columns[0], challengeId: 'c2', title: 'Quiz', contentType: 'THEORETICAL' },
+        ],
+      });
+    await render();
+    const page = fixture.componentInstance;
+
+    expect(page.recalculationLink()).toBeNull();
+    page.setChallengeFilter('c1');
+    expect(page.recalculationLink()).toBe('/challenges/practical/recalculation/c1');
+    page.setChallengeFilter('c2');
+    expect(page.recalculationLink()).toBeNull();
   });
 
   it('keeps the challenge filter and the challengeId query param in step', async () => {
@@ -491,7 +525,6 @@ describe('CohortGradesPageComponent', () => {
 
     expect(fixture.componentInstance.correctionsLink()).toBeNull();
     expect(fixture.componentInstance.canCorrectTheory()).toBe(false);
-    expect(fixture.componentInstance.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
   });
 
   it('hides the correction shortcuts from a course manager', async () => {
@@ -499,7 +532,6 @@ describe('CohortGradesPageComponent', () => {
     await render();
 
     expect(fixture.componentInstance.correctionsLink()).toBeNull();
-    expect(fixture.componentInstance.submissionItems()).toEqual([]);
   });
 
   it('exports the filtered students, every page, as a CSV file', async () => {
