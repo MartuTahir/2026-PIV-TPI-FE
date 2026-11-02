@@ -603,8 +603,17 @@
                 [required]="true"
                 [value]="externalUrl()"
                 [error]="externalError()"
-                (valueChange)="externalUrl.set($event)"
+                (valueChange)="onExternalUrlChange($event)"
+                (focusout)="onExternalUrlFocusout()"
               />
+              @if (externalUrlNotice(); as notice) {
+                <generic-callout
+                  [tone]="notice.kind === 'switched' ? 'info' : 'warning'"
+                  [title]="youtubeNoticeTitle(notice) | t"
+                >
+                  <p>{{ youtubeNoticeBody(notice) | t }}</p>
+                </generic-callout>
+              }
               @if (uploadingResource()) {
                 <div class="uploading-inline" aria-live="polite" aria-busy="true">
                   <generic-spinner size="sm" [label]="'courses.resourcesEditor.publishing' | t" />

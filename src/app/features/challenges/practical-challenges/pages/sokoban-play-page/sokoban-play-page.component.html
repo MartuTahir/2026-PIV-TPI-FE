@@ -12,6 +12,12 @@
 
             @if (store.actionErrorKey(); as errorKey) {
               <generic-callout class="action-error" tone="danger" [title]="errorKey | t" />
+            } @else if (store.syncNoticeKey(); as noticeKey) {
+              <generic-callout
+                class="action-error sync-notice"
+                tone="warning"
+                [title]="noticeKey | t"
+              />
             }
           </div>
 

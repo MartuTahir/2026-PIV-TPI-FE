@@ -1729,6 +1729,57 @@ describe('PlayComponent', () => {
       return html;
     }
 
+    it.each(['zone-a', 'zone-a1'])(
+      'shows the material of a content inside %s and waits for it before finishing',
+      async zoneId => {
+        const content = (id: string): Section['activities'][number] => ({
+          id,
+          name: `Lectura de ${id}`,
+          type: 'theory',
+          isMandatory: true,
+          allowedRetries: 1,
+          positionX: 0,
+          positionY: 0,
+        });
+        const seed = roadmapSeed();
+        seed.sections[0].subsections = [
+          {
+            id: 'zone-a',
+            name: 'Bosque',
+            xpThreshold: 0,
+            order: 1,
+            parentSectionId: 'u1',
+            activities: [content('zone-a-content')],
+            subsections: [
+              {
+                id: 'zone-a1',
+                name: 'Claro',
+                xpThreshold: 0,
+                order: 1,
+                parentSectionId: 'zone-a',
+                activities: [content('zone-a1-content')],
+              },
+            ],
+          },
+        ];
+        localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+        const fixture = await openSection(
+          zoneId,
+          adapterServing([fresh('https://files.example/zone-guide')]),
+        );
+        const component = fixture.componentInstance as unknown as {
+          activityOf: (id: string) => Section['activities'][number] | undefined;
+          canFinishReading: () => boolean;
+        };
+
+        const page = await walkUpAndRead(fixture, chestOf(`${zoneId}-content`, zoneId));
+
+        expect(component.activityOf(`${zoneId}-content`)?.type).toBe('theory');
+        expect(materialLinks(page)).toEqual(['https://files.example/zone-guide']);
+        expect(component.canFinishReading()).toBe(false);
+      },
+    );
+
     it('opens the material with the Courses URL and never the local resourceUrl (T-42.3)', async () => {
       const fixture = await openSection(
         'u1',

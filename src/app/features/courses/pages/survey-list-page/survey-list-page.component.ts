@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  untracked,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -92,36 +99,42 @@ import { SurveysService } from '../../data-access/surveys.service';
   styleUrl: './survey-list-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SurveyListPageComponent implements OnInit {
+export class SurveyListPageComponent {
   private readonly surveysService = inject(SurveysService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
 
-  readonly loading = signal(true);
-  readonly error = signal<string | null>(null);
-  readonly pendingSurveys = signal<PendingSurvey[]>([]);
+  /** Pending surveys of the student, read when the page opens. */
+  private readonly pending = this.surveysService.pendingSurveysResource();
 
-  ngOnInit(): void {
-    this.loadPendingSurveys();
-  }
+  readonly loading = computed(() => this.pending.isLoading());
+  readonly error = computed(() => {
+    this.i18n.lang();
+    const failure: unknown = this.pending.error();
+    return failure
+      ? userErrorMessage(failure, this.i18n, this.i18n.t('surveys.list.loadError'))
+      : null;
+  });
+  readonly pendingSurveys = computed<PendingSurvey[]>(() =>
+    this.pending.hasValue() ? (this.pending.value() ?? []) : [],
+  );
 
-  loadPendingSurveys(): void {
-    this.loading.set(true);
-    this.error.set(null);
-
-    this.surveysService.refreshPendingSurveys().subscribe({
-      next: surveys => {
-        this.pendingSurveys.set(surveys);
-        this.loading.set(false);
-        // If single pending survey, automatically forward the student to it
+  constructor() {
+    // Each answer is kept for the guard and, with a single survey, opens it.
+    effect(() => {
+      if (!this.pending.hasValue()) return;
+      const surveys = this.pending.value() ?? [];
+      untracked(() => {
+        this.surveysService.keepPendingSurveys(surveys);
         if (surveys.length === 1) {
           void this.router.navigate(['/courses', surveys[0].cohortId, 'survey']);
         }
-      },
-      error: (error: unknown) => {
-        this.error.set(userErrorMessage(error, this.i18n, this.i18n.t('surveys.list.loadError')));
-        this.loading.set(false);
-      },
+      });
     });
+  }
+
+  /** Reads the pending surveys again, from the retry button. */
+  loadPendingSurveys(): void {
+    this.pending.reload();
   }
 }

@@ -66,6 +66,15 @@ import {
   sanitizeHtmlPage,
 } from '../../../courses/data-access/html-page';
 import type { ContentPreview } from '../../../courses/data-access/content-preview';
+import {
+  canonicalYouTubeWatchUrl,
+  parseYouTubeUrl,
+  syncYouTubeLink,
+  youTubeNoticeBodyKey,
+  youTubeNoticeTitleKey,
+  resolveExternalContent,
+  type YouTubeLinkNotice,
+} from '../../../courses/data-access/youtube-url';
 import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
@@ -620,6 +629,10 @@ export class EntityEditorDialogComponent implements OnInit {
   private readonly replacingResource = signal<PublishedResource | null>(null);
   readonly externalResourceType = signal<ExternalResourceType>('LINK');
   readonly externalUrl = signal('');
+  readonly externalUrlNotice = signal<YouTubeLinkNotice | null>(null);
+  readonly youtubeNoticeTitle = youTubeNoticeTitleKey;
+  readonly youtubeNoticeBody = youTubeNoticeBodyKey;
+  private autoSwitched = false;
   readonly externalError = signal('');
   readonly htmlEditorOpen = signal(false);
   readonly richContentFormat = signal<RichContentFormat>('html');
@@ -1393,6 +1406,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.resourceLimitError.set('');
     // Keep the card selection in sync with the kit while its flow is open.
     // The close/cancel handlers clear it, which lets the same card emit again.
+    this.autoSwitched = false;
     this.materialSource.set(value);
     if (value === 'new') {
       this.openUploadModal();
@@ -1405,6 +1419,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (value === 'link' || value === 'video') {
       this.externalResourceType.set(value === 'link' ? 'LINK' : 'VIDEO_EXTERNAL');
       this.externalUrl.set('');
+      this.externalUrlNotice.set(null);
       this.externalError.set('');
       this.externalModalOpen.set(true);
     }
@@ -1444,11 +1459,13 @@ export class EntityEditorDialogComponent implements OnInit {
   editResource(resource: PublishedResource): void {
     if (!this.canEditResource(resource)) return;
     if (this.url().trim()) {
+      this.autoSwitched = false;
       this.editingResource.set(resource);
       this.externalResourceType.set('LINK');
-      this.externalUrl.set(this.url().trim());
       this.externalError.set('');
+      this.externalUrlNotice.set(null);
       this.externalModalOpen.set(true);
+      this.onExternalUrlChange(this.url().trim());
       return;
     }
     this.openHtmlEditor(this.richContentFormat());
@@ -1684,13 +1701,28 @@ export class EntityEditorDialogComponent implements OnInit {
   closeExternalModal(): void {
     if (this.uploadingResource()) return;
     this.externalModalOpen.set(false);
+    this.autoSwitched = false;
     this.editingResource.set(null);
+    this.externalUrlNotice.set(null);
     this.clearMaterialSourceSelection();
   }
 
   onExternalModalOpenChange(open: boolean): void {
-    if (open) this.externalModalOpen.set(true);
-    else this.closeExternalModal();
+    if (open) {
+      this.autoSwitched = false;
+      this.externalModalOpen.set(true);
+    } else this.closeExternalModal();
+  }
+
+  /** Reads a pasted address: a YouTube video switches the type. */
+  onExternalUrlChange(value: string): void {
+    this.externalUrl.set(value);
+    this.externalError.set('');
+    this.syncExternalUrlNotice('change');
+  }
+
+  onExternalUrlFocusout(): void {
+    this.syncExternalUrlNotice('focusout');
   }
 
   submitExternalResource(): void {
@@ -1701,7 +1733,17 @@ export class EntityEditorDialogComponent implements OnInit {
         this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
         return;
       }
-      this.url.set(edited);
+      const parsed = parseYouTubeUrl(edited);
+      if (parsed.kind === 'youtube-not-a-video') {
+        this.externalUrlNotice.set({ kind: 'not-a-video' });
+        this.externalError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
+        return;
+      }
+      this.url.set(
+        parsed.kind === 'video' && parsed.needsCanonicalUrl
+          ? canonicalYouTubeWatchUrl(parsed)
+          : edited,
+      );
       this.externalError.set('');
       this.closeExternalModal();
       return;
@@ -1716,11 +1758,19 @@ export class EntityEditorDialogComponent implements OnInit {
       this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
       return;
     }
+    const resolution = resolveExternalContent(this.externalResourceType(), url);
+    if (resolution.kind === 'blocked') {
+      this.externalUrlNotice.set({ kind: 'not-a-video' });
+      this.externalError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
+      return;
+    }
+    this.externalResourceType.set(resolution.type);
+    this.externalUrl.set(resolution.url);
 
     this.uploadingResource.set(true);
     this.externalError.set('');
     service
-      .publish(cohortId, { type: this.externalResourceType(), title, url }, sectionId)
+      .publish(cohortId, { type: resolution.type, title, url: resolution.url }, sectionId)
       .pipe(finalize(() => this.uploadingResource.set(false)))
       .subscribe({
         next: content => {
@@ -1730,10 +1780,36 @@ export class EntityEditorDialogComponent implements OnInit {
           this.url.set('');
           this.recordPublishedResource(content.id, content.title);
           this.externalModalOpen.set(false);
+          this.autoSwitched = false;
           this.clearMaterialSourceSelection();
         },
         error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
       });
+  }
+
+  /** Keeps the notice, the modal title and the visible source card in sync with the address. */
+  private syncExternalUrlNotice(trigger: 'change' | 'focusout'): void {
+    if (this.editingResource()) {
+      this.externalUrlNotice.set(
+        trigger === 'focusout' && parseYouTubeUrl(this.externalUrl()).kind === 'youtube-not-a-video'
+          ? { kind: 'not-a-video' }
+          : null,
+      );
+      return;
+    }
+    const type = this.externalResourceType();
+    const result = syncYouTubeLink({
+      type,
+      url: this.externalUrl(),
+      autoSwitched: this.autoSwitched,
+      trigger,
+    });
+    this.externalResourceType.set(result.type);
+    if (type !== result.type && this.materialSource() !== undefined) {
+      this.materialSource.set(result.type === 'LINK' ? 'link' : 'video');
+    }
+    this.autoSwitched = result.autoSwitched;
+    this.externalUrlNotice.set(result.notice);
   }
 
   private isValidExternalUrl(value: string): boolean {

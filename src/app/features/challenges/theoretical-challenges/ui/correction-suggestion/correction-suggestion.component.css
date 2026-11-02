@@ -54,3 +54,47 @@
   padding: 0;
   list-style: none;
 }
+
+/* D24: one row per criterion, the name first and its numbers beside it. */
+.criteria {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.criteria-title {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.criteria-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.criterion {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--tpi-border);
+}
+
+.criterion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.criterion-name {
+  overflow-wrap: anywhere;
+}
+
+.criterion-numbers {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}

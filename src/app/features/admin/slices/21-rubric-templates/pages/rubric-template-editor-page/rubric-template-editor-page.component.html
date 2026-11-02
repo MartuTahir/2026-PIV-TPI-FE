@@ -49,26 +49,37 @@
       />
     </div>
 
-    <p class="balance" [class.balance-ok]="balance().valid" role="status" aria-live="polite">
-      {{ balanceText() }}
-    </p>
+    <app-criteria-editor
+      fixed
+      [criteria]="criteria()"
+      [selected]="selected()"
+      [total]="balance().total"
+      [disabled]="!editable()"
+      [weightStep]="1"
+      [descriptionMin]="0"
+      [flagged]="flagged()"
+      [weightError]="weightErrorText()"
+      (selectCriterion)="select($event)"
+      (edit)="editCriterion($event)"
+      (adjust)="adjustWeights()"
+    />
 
-    <div class="dimensions">
-      @for (dimension of dimensions(); track dimension.key) {
-        <app-rubric-dimension-fields
-          [dimension]="dimension"
-          [heading]="labelOf(dimension)"
-          [summary]="summaryOf(dimension)"
-          [editable]="editable()"
-          [errors]="errors()"
-          [open]="isOpen(dimension.key)"
-          (openChange)="setOpen(dimension.key, $event)"
-          (criterionChange)="setCriterion(dimension.key, $event)"
-          (weightChange)="setWeight(dimension.key, $event)"
-          (anchorChange)="setAnchor(dimension.key, $event.level, $event.field, $event.value)"
-        />
-      }
-    </div>
+    <section class="levels" aria-labelledby="template-levels-title">
+      <div class="levels-head">
+        <h3 id="template-levels-title">{{ 'admin.rubricTemplates.editor.levelsTitle' | t }}</h3>
+        <p class="intro">{{ 'admin.rubricTemplates.editor.levelsIntro' | t }}</p>
+      </div>
+      <app-levels-editor
+        exampleOptional
+        [criteria]="criteria()"
+        [dimension]="levels()"
+        [index]="selected()"
+        [disabled]="!editable()"
+        [errors]="levelErrors()"
+        (levelChange)="changeLevel($event)"
+        (move)="move($event)"
+      />
+    </section>
 
     <div class="feedback" aria-live="polite">
       @if (stale()) {
@@ -137,8 +148,8 @@
     </div>
   }
 
-  <!-- A published version cannot be edited nor deleted: `destructive`, so the focus starts on
-       «Cancelar». -->
+  <!-- Publishing is permanent: the version can no longer be edited nor deleted, so it asks first. -->
+
   <generic-confirm-modal
     destructive
     [open]="confirmingPublish()"

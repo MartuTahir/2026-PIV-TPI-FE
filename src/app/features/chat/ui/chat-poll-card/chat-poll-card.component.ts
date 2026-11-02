@@ -6,9 +6,10 @@ import {
   input,
   linkedSignal,
   output,
+  signal,
 } from '@angular/core';
 
-import { GenericBadge, GenericButtonStyle } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButtonStyle, GenericConfirmModal } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ChatPoll } from '../../data-access/chat.models';
@@ -24,7 +25,7 @@ let nextPollCardId = 0;
 @Component({
   selector: 'app-chat-poll-card',
   standalone: true,
-  imports: [GenericBadge, GenericButtonStyle, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, GenericConfirmModal, TPipe],
   template: `
     <section class="poll" [attr.aria-labelledby]="questionId">
       <header class="poll__head">
@@ -108,13 +109,25 @@ let nextPollCardId = 0;
               class="poll__close"
               type="button"
               [disabled]="busy()"
-              (click)="closePoll.emit()"
+              (click)="confirmingClose.set(true)"
             >
               {{ 'chat.poll.close' | t }}
             </button>
           }
         </div>
       }
+
+      <!-- Closing ends the voting for everyone and cannot be undone. -->
+      <generic-confirm-modal
+        [open]="confirmingClose()"
+        [destructive]="true"
+        [title]="'chat.poll.closeConfirm.title' | t"
+        [message]="'chat.poll.closeConfirm.message' | t"
+        [confirmLabel]="'chat.poll.closeConfirm.confirm' | t"
+        [cancelLabel]="'common.actions.cancel' | t"
+        (confirmed)="confirmClose()"
+        (cancelled)="confirmingClose.set(false)"
+      />
     </section>
   `,
   styles: `
@@ -295,6 +308,13 @@ export class ChatPollCardComponent {
   readonly vote = output<readonly string[]>();
   /** The creator or the staff closed the poll. */
   readonly closePoll = output<void>();
+  /** The confirmation that precedes closing is open. */
+  protected readonly confirmingClose = signal(false);
+
+  protected confirmClose(): void {
+    this.confirmingClose.set(false);
+    this.closePoll.emit();
+  }
 
   readonly questionId = `chat-poll-${nextPollCardId++}`;
 

@@ -6,7 +6,10 @@ import { of, throwError } from 'rxjs';
 import { describe, expect, it, Mock, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
-import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import {
+  FakeResource,
+  fakeResource,
+} from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { llmProblem } from '../../data-access/calibration-error.testing';
 import { GoldenSetVersion, RubricVersion } from '../../data-access/calibration.models';
@@ -68,10 +71,28 @@ describe('CalibrationWizardPageComponent', () => {
   let page: CalibrationWizardPageComponent;
   let drafts: { create: Mock; updateResources: Mock; attachSkill: Mock; startRun: Mock };
   let navigate: Mock;
+  let rubricsRes: FakeResource<{ items: RubricVersion[] } | undefined>;
+  let goldenSetsRes: FakeResource<{ items: GoldenSetVersion[] } | undefined>;
 
   function render(
-    options: { canWrite?: boolean; rubricVersionId?: string; goldenSetVersionId?: string } = {},
+    options: {
+      canWrite?: boolean;
+      rubricVersionId?: string;
+      goldenSetVersionId?: string;
+      rubricsError?: unknown;
+      goldenSetsError?: unknown;
+    } = {},
   ): HTMLElement {
+    rubricsRes = fakeResource<{ items: RubricVersion[] } | undefined>(
+      options.rubricsError ? undefined : { items: [rubric('r1', 1), rubric('r2', 2)] },
+    );
+    rubricsRes.error.set(options.rubricsError);
+    goldenSetsRes = fakeResource<{ items: GoldenSetVersion[] } | undefined>(
+      options.goldenSetsError
+        ? undefined
+        : { items: [goldenSet('g1', 3), goldenSet('g2', 4), goldenSet('g0', 2)] },
+    );
+    goldenSetsRes.error.set(options.goldenSetsError);
     drafts = {
       create: vi.fn(() => of(draft(0))),
       updateResources: vi.fn(() => of(draft(1))),
@@ -86,14 +107,13 @@ describe('CalibrationWizardPageComponent', () => {
         {
           provide: CourseRubricsService,
           useValue: {
-            rubricsResource: () => fakeResource({ items: [rubric('r1', 1), rubric('r2', 2)] }),
+            rubricsResource: () => rubricsRes,
           },
         },
         {
           provide: CourseGoldenSetsService,
           useValue: {
-            goldenSetsResource: () =>
-              fakeResource({ items: [goldenSet('g1', 3), goldenSet('g2', 4), goldenSet('g0', 2)] }),
+            goldenSetsResource: () => goldenSetsRes,
           },
         },
         { provide: CourseCalibrationDraftsService, useValue: drafts },
@@ -284,6 +304,72 @@ describe('CalibrationWizardPageComponent', () => {
     drafts.attachSkill.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 413 })));
     page.addSkills([new File(['# a'], 'a.md')]);
     expect(page.error()).toBe('courses.calibration.wizard.errors.payloadTooLarge');
+  });
+
+  describe('when the published versions cannot be loaded', () => {
+    const FAILED_KEY = 'courses.calibration.wizard.errors.loadFailed';
+    const MISSING_KEY = 'courses.calibration.wizard.missing';
+
+    function retryButton(host: HTMLElement): HTMLButtonElement | undefined {
+      return Array.from(host.querySelectorAll('button')).find(button =>
+        button.textContent?.includes('common.actions.retry'),
+      );
+    }
+
+    it.each([
+      ['rubrics', { rubricsError: new HttpErrorResponse({ status: 500 }) }],
+      ['golden sets', { goldenSetsError: new HttpErrorResponse({ status: 403 }) }],
+    ] as const)(
+      'shows a failure with retry, not "no published versions" (%s)',
+      (_name, options) => {
+        const host = render(options);
+
+        expect(host.textContent).toContain(FAILED_KEY);
+        expect(host.textContent).not.toContain(MISSING_KEY);
+        expect(host.querySelector('generic-stepper')).toBeNull();
+        expect(retryButton(host)).toBeDefined();
+      },
+    );
+
+    it('reads again only the list that failed', () => {
+      const host = render({ goldenSetsError: new HttpErrorResponse({ status: 500 }) });
+
+      retryButton(host)?.click();
+
+      expect(goldenSetsRes.reload).toHaveBeenCalledOnce();
+      expect(rubricsRes.reload).not.toHaveBeenCalled();
+    });
+
+    it('reads both lists again when both failed', () => {
+      const host = render({
+        rubricsError: new HttpErrorResponse({ status: 500 }),
+        goldenSetsError: new HttpErrorResponse({ status: 500 }),
+      });
+
+      retryButton(host)?.click();
+
+      expect(rubricsRes.reload).toHaveBeenCalledOnce();
+      expect(goldenSetsRes.reload).toHaveBeenCalledOnce();
+    });
+
+    it('keeps saying "no published versions" when the lists loaded and are really empty', () => {
+      const host = render();
+      rubricsRes.value.set({ items: [] });
+      fixture.detectChanges();
+
+      expect(host.textContent).toContain(MISSING_KEY);
+      expect(host.textContent).not.toContain(FAILED_KEY);
+    });
+
+    it('tells a read-only teacher why the wizard is not available, not that loading failed', () => {
+      const host = render({
+        canWrite: false,
+        rubricsError: new HttpErrorResponse({ status: 500 }),
+      });
+
+      expect(host.textContent).toContain('courses.calibration.wizard.readOnlyTitle');
+      expect(host.textContent).not.toContain(FAILED_KEY);
+    });
   });
 
   it('a read-only teacher only sees why the wizard is not available', () => {
