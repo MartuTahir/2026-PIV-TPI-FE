@@ -703,8 +703,9 @@ const timeAllowedMs = (view: StudentContent): number | null => {
 
       /* The eye has no surface of its own: a pixel-dark outline lets it read over any sky. */
       .scene-controls .eye-toggle {
-        color: #fff;
-        filter: drop-shadow(0 1px 0 #000) drop-shadow(0 0 2px rgb(0 0 0 / 70%));
+        color: var(--sign-paper-ink, var(--tpi-text));
+        filter: drop-shadow(0 1px 0 var(--sign-edge, var(--tpi-bg)))
+          drop-shadow(0 0 2px var(--tpi-overlay));
       }
 
       /* The small buttons have their own surface, since the scene behind them is a picture. */

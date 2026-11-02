@@ -175,9 +175,9 @@ export const formatRemaining = (ms: number): string => {
         display: inline-flex;
         padding: 0.2rem 0.6rem;
         border: 2px solid var(--sign-edge, currentcolor);
-        background: var(--sign-paper, rgb(0 0 0 / 65%));
+        background: var(--sign-paper, var(--tpi-overlay));
         box-shadow: 0 2px 0 var(--sign-edge, currentcolor);
-        color: var(--sign-paper-ink, #fff);
+        color: var(--sign-paper-ink, var(--tpi-text));
         font-family: var(--font-retro, monospace);
         image-rendering: pixelated;
       }
