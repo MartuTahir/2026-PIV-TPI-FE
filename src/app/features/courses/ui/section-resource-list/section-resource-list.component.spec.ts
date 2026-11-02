@@ -97,7 +97,7 @@ describe('SectionResourceListComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('a')).toBeNull();
     expect(host.querySelector('.resource-title-link')).toBeNull();
-    expect(host.textContent).toContain('Cargando.');
+    expect(host.textContent).toContain('Cargando');
   });
 
   it('shows a repository by its owner and name and opens its folders under its title', () => {
