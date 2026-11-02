@@ -26,6 +26,12 @@ They are used by the professor's chest cards, rows and detail (including its war
 
 The coins arrive a few seconds after the order is `CONFIRMED`: Market asks Accounting for the credit after the charge and does not wait for it (DEC-034).
 
+## Student opening (`pages/course-chests-student-page`)
+
+- The "you won" banner names the coins by their amount and adds "Las monedas se acreditan en tu saldo en unos segundos." (`marketplace.chests.student.coinsCreditedSoon`); the screen reader announcement carries the same notice. An item prize has no notice.
+- The account is read again when the roulette stops, as for any prize. For coins it is also read at 2, 5 and 10 seconds after the stop (`CHEST_COINS_CREDIT_RELOADS_MS`), and the remaining reads are dropped once the balance shows the coins (balance before the opening, minus the chest price, plus `coinAmount`). A new opening or leaving the page drops them too.
+- The professor's detail, warnings, cards and rows needed nothing beyond the shared display: no text there says "ítem" for a prize, and the counts do not depend on the prize kind.
+
 ## Classic form (`ui/chest-form`)
 
 - `CHEST_COIN_PRIZES_ENABLED` (`data-access/chest-coin-prizes.flag.ts`) reads `environment.chestCoinPrizesEnabled` (on in `environment.ts`, off in production). It only shows "Agregar premio de monedas"; a saved coins prize is loaded and shown as one either way.
@@ -49,11 +55,13 @@ The coins arrive a few seconds after the order is `CONFIRMED`: Market asks Accou
 
 ## Progress
 
-| Step                                                                                             | Status                                                                                      |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
-| 1. Models: `coinAmount`, `rewardKind` on the drawn prize, `MAX_CHEST_COIN_PRIZE`, `isCoinsPrize` | Done                                                                                        |
-| 2. Shared prize icon (`coin` from the UI kit) and label                                          | Done                                                                                        |
-| 3. Classic form behind the flag                                                                  | Done                                                                                        |
-| 4. Step editor                                                                                   | Done (the editor still cannot save, Taiga #14156)                                           |
-| 5–7. Professor detail, student view and opening, student orders                                  | Icon and name done in step 2; credit notice, delayed balance reload and order views pending |
-| 8. Accounting movement label                                                                     | Waiting for Accounting's final movement name                                                |
+| Step                                                                                             | Status                                            |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| 1. Models: `coinAmount`, `rewardKind` on the drawn prize, `MAX_CHEST_COIN_PRIZE`, `isCoinsPrize` | Done                                              |
+| 2. Shared prize icon (`coin` from the UI kit) and label                                          | Done                                              |
+| 3. Classic form behind the flag                                                                  | Done                                              |
+| 4. Step editor                                                                                   | Done (the editor still cannot save, Taiga #14156) |
+| 5. Professor detail, warnings, cards and rows                                                    | Done (covered by step 2)                          |
+| 6. Student view and opening: credit notice and delayed balance reload                            | Done                                              |
+| 7. Student orders                                                                                | Pending                                           |
+| 8. Accounting movement label                                                                     | Waiting for Accounting's final movement name      |
