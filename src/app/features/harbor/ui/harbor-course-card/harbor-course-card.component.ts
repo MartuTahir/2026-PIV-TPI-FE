@@ -89,6 +89,10 @@ import { StudentCourse } from '../../../courses/data-access/student-courses.mode
           </div>
         }
 
+        @if (course().balanceUnavailable) {
+          <p class="hud-unavailable">{{ 'courses.studentCard.balanceUnavailable' | t }}</p>
+        }
+
         @if (course().stats; as stats) {
           <div class="gamification-mini-hud">
             <div class="hud-stat" [title]="'courses.studentCard.livesTitle' | t">

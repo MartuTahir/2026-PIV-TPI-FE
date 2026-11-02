@@ -196,9 +196,11 @@ export interface CourseBalance {
 
 /**
  * Balances of the signed-in student across their courses. A course whose account could
- * not be read is left out, so a reader never sees an invented balance.
+ * not be read is left out of `courses`, so a reader never sees an invented balance, and its id
+ * is listed in `failedCourseIds` so a screen can say the balance is not available.
  */
 export interface UserAccounting {
   userId: string;
   courses: CourseBalance[];
+  failedCourseIds: string[];
 }

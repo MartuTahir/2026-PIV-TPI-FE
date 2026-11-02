@@ -53,6 +53,25 @@ describe('HarborCourseCardComponent', () => {
     expect(root.textContent).toContain('450');
   });
 
+  it('says the balance is not available when the account of the course could not be read', () => {
+    fixture.componentRef.setInput(
+      'course',
+      makeStudentCourse({ stats: undefined, balanceUnavailable: true }),
+    );
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.hud-unavailable')?.textContent).toContain('Saldo no disponible');
+    expect(root.textContent).not.toContain('3/5');
+  });
+
+  it('says nothing about the balance when there are no stats but nothing failed', () => {
+    fixture.componentRef.setInput('course', makeStudentCourse({ stats: undefined }));
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.hud-unavailable')).toBeNull();
+  });
+
   it('highlights the card when it is the active cohort', () => {
     fixture.componentRef.setInput('active', true);
     fixture.detectChanges();

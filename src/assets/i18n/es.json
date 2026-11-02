@@ -16926,6 +16926,7 @@
       }
     },
     "studentCard": {
+      "balanceUnavailable": "Saldo no disponible",
       "fullDescription": "Descripción completa: {{ name }}",
       "currentCohort": "Estás acá",
       "inProgress": "En curso",
