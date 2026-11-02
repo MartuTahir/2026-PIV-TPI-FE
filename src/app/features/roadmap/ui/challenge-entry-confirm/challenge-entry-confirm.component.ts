@@ -55,6 +55,8 @@ interface EntryItemGroup {
         </ul>
         <p class="note">{{ 'attemptEntry.note' | t }}</p>
         <p class="note">{{ 'attemptEntry.unequipHint' | t }}</p>
+      } @else if (!unknown()) {
+        <p class="note">{{ 'attemptEntry.noItems.inventoryHint' | t }}</p>
       }
       <!-- Always there, to unequip items or to equip some before entering. Leaving for the
            inventory declines the entry, so nothing stays waiting for an answer. -->

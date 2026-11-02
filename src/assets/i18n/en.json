@@ -24016,7 +24016,8 @@
     "noItems": {
       "title": "Enter the challenge?",
       "message": "You have no equipped items that work in this challenge, so you enter without items.",
-      "confirm": "Enter the challenge"
+      "confirm": "Enter the challenge",
+      "inventoryHint": "If you want to use items, equip them in your inventory: opening it does not enter the challenge yet."
     }
   },
   "attemptItems": {

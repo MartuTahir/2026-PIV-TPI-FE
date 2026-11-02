@@ -24016,7 +24016,8 @@
     "noItems": {
       "title": "¿Entrás al desafío?",
       "message": "No tenés ítems equipados que sirvan en este desafío, así que entrás sin ítems.",
-      "confirm": "Entrar al desafío"
+      "confirm": "Entrar al desafío",
+      "inventoryHint": "Si querés usar ítems, equipalos en tu inventario: al abrirlo no entrás todavía al desafío."
     }
   },
   "attemptItems": {
