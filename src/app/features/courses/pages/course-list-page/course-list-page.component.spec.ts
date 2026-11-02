@@ -4,7 +4,7 @@ import { ResourceRef, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -22,6 +22,7 @@ import {
 } from '../../data-access/course-base.models';
 import {
   CohortStatus,
+  CloneCourseCohortResult,
   CourseCohortItem,
   CourseCohortPageResponse,
   CourseCohortResponse,
@@ -36,6 +37,9 @@ import {
   PendingSurvey,
 } from '../../data-access/survey.models';
 import { SurveysService } from '../../data-access/surveys.service';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
+import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import { CourseListPageComponent } from './course-list-page.component';
 
 const es = spanishI18n();
@@ -116,6 +120,53 @@ class CoursesServiceStub {
     endDate: '2026-07-31',
     invitationCode: 'INV-1234',
   });
+
+  cloneCohortResponse: Observable<CloneCourseCohortResult> = of({
+    id: 'cohort-cloned-1',
+    courseBaseId: 'course-1',
+    status: 'DRAFT',
+    startDate: '2026-08-01',
+    endDate: '2026-12-01',
+    cohort: {
+      id: 'cohort-cloned-1',
+      courseBaseId: 'course-1',
+      status: 'DRAFT',
+      startDate: '2026-08-01',
+      endDate: '2026-12-01',
+    },
+    sectionIdMap: {},
+    materialIdMap: {},
+  });
+  cloneCourseCohort = vi.fn<
+    (originCohortId: string, payload: unknown) => Observable<CloneCourseCohortResult>
+  >(() => this.cloneCohortResponse);
+  cloneOriginsResponse: Observable<CourseCohortItem[]> = of([
+    {
+      id: 'cohort-active-origin',
+      courseBaseName: 'Curso activo',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-31',
+      professorRole: 'PROFESSOR',
+    },
+    {
+      id: 'cohort-archived-origin',
+      courseBaseName: 'Curso archivado',
+      status: 'ARCHIVED',
+      startDate: '2025-03-01',
+      endDate: '2025-07-31',
+      professorRole: 'PROFESSOR',
+    },
+    {
+      id: 'cohort-draft-origin',
+      courseBaseName: 'Curso borrador',
+      status: 'DRAFT',
+      startDate: '2026-08-01',
+      endDate: '2026-12-01',
+      professorRole: 'PROFESSOR',
+    },
+  ]);
+  getAllMyCohorts = vi.fn((_options?: { quiet?: boolean }) => this.cloneOriginsResponse);
 
   readonly mockCohortsSignal = signal<CourseCohortPageResponse | undefined>({
     content: [
@@ -225,6 +276,12 @@ describe('CourseListPageComponent', () => {
   let accountingService: AccountingServiceStub;
   let router: Router;
   let permissions: { can: ReturnType<typeof vi.fn> };
+  let roadmap: {
+    getRoadmap: ReturnType<typeof vi.fn>;
+    syncSections: ReturnType<typeof vi.fn>;
+    addActivity: ReturnType<typeof vi.fn>;
+    addConnection: ReturnType<typeof vi.fn>;
+  };
   /** Whether the signed-in person holds the subjects permission, read like the real snapshot. */
   let subjectsPermission: WritableSignal<boolean>;
 
@@ -237,6 +294,19 @@ describe('CourseListPageComponent', () => {
     coursesService = new CoursesServiceStub();
     authService = new AuthServiceStub();
     accountingService = new AccountingServiceStub();
+    permissions = { can: vi.fn(() => false) };
+    const emptyRoadmap = {
+      courseCohortId: 'cohort-origin-1',
+      name: 'Origin',
+      sections: [],
+      connections: [],
+    };
+    roadmap = {
+      getRoadmap: vi.fn(() => of(emptyRoadmap)),
+      syncSections: vi.fn(() => of(emptyRoadmap)),
+      addActivity: vi.fn(),
+      addConnection: vi.fn(),
+    };
     subjectsPermission = signal(true);
     permissions = {
       can: vi.fn((capability: string) => capability === 'createSubject' && subjectsPermission()),
@@ -247,6 +317,8 @@ describe('CourseListPageComponent', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: CoursesService, useValue: coursesService },
+        { provide: RoadmapDataPort, useValue: roadmap },
+        { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
         { provide: AuthService, useValue: authService },
         { provide: PermissionsService, useValue: permissions },
         { provide: AccountingService, useValue: accountingService },
@@ -497,7 +569,7 @@ describe('CourseListPageComponent', () => {
           },
         ] as CourseCohortItem[],
         page: 0,
-        size: 100,
+        size: 12,
         totalElements: 2,
         totalPages: 1,
       });
@@ -517,11 +589,62 @@ describe('CourseListPageComponent', () => {
       expect(coursesService.staffIds()).toEqual(['cohort-201', 'cohort-202']);
     });
 
-    it('loads every cohort in one page with the ALL filter', () => {
+    it('loads the first active student page with a bounded page size', () => {
       const facade = studentFixture.componentInstance.facade;
 
-      expect(facade.selectedTab()).toBe('ALL');
-      expect(facade.pageSize()).toBe(100);
+      expect(facade.selectedTab()).toBe('ACTIVE');
+      expect(facade.pageSize()).toBe(12);
+    });
+
+    it('can navigate beyond the first hundred courses even when a search hides the page', () => {
+      const component = studentFixture.componentInstance;
+      const current = coursesService.mockCohortsSignal();
+      coursesService.mockCohortsSignal.set({
+        ...current,
+        content: current?.content ?? [],
+        page: 0,
+        size: 12,
+        totalElements: 125,
+        totalPages: 11,
+      });
+      component.search.set('no matching course');
+      studentFixture.detectChanges();
+
+      expect(studentEl.querySelector('generic-pagination')).not.toBeNull();
+      const section = studentEl.querySelector('section')!;
+      const focus = vi.spyOn(section, 'focus');
+      studentFixture.debugElement
+        .query(By.css('generic-pagination'))
+        .triggerEventHandler('pageChange', 10);
+      expect(component.facade.page()).toBe(10);
+      expect(focus).toHaveBeenCalled();
+      coursesService.mockCohortsSignal.set({
+        content: [
+          { id: 'cohort-125', courseBaseName: 'Last course', status: 'ACTIVE' } as CourseCohortItem,
+        ],
+        page: 10,
+        size: 12,
+        totalElements: 125,
+        totalPages: 11,
+      });
+      component.search.set('');
+      studentFixture.detectChanges();
+      expect(studentEl.textContent).toContain('Last course');
+    });
+
+    it('requests archived courses from page zero and retains the selected tab after loading', () => {
+      const component = studentFixture.componentInstance;
+      component.facade.page.set(3);
+      component.onStudentTabChange('history');
+
+      expect(component.facade.selectedTab()).toBe('ARCHIVED');
+      expect(component.facade.page()).toBe(0);
+      coursesService.isLoadingSignal.set(true);
+      studentFixture.detectChanges();
+      coursesService.isLoadingSignal.set(false);
+      studentFixture.detectChanges();
+      expect(component.studentTab()).toBe('history');
+      expect(studentEl.textContent).toContain('Curso Viejo');
     });
 
     it('opens the course cohort detail with the cohort id', () => {
@@ -582,7 +705,19 @@ describe('CourseListPageComponent', () => {
     });
 
     it('updates selectedTab and resets page to 0 when onTabChange is called', () => {
-      component.page.set(2);
+      const current = coursesService.mockCohortsSignal();
+      coursesService.mockCohortsSignal.set({
+        content: Array.from(
+          { length: 25 },
+          (_, index) => ({ ...current?.content[0], id: String(index) }) as CourseCohortItem,
+        ),
+        page: 0,
+        size: 10,
+        totalElements: 25,
+        totalPages: 3,
+      });
+      component.goToPage(2);
+      expect(component.page()).toBe(2);
       component.onTabChange('DRAFT');
 
       expect(component.selectedTab()).toBe('DRAFT');
@@ -596,10 +731,18 @@ describe('CourseListPageComponent', () => {
       expect(compiled.querySelector('generic-view-toggle')).toBeTruthy();
     });
 
-    it('filters visible cohorts when searching', () => {
+    it('shows the server search results', () => {
       expect(component.visibleCohorts().length).toBe(2);
 
       component.search.set('Bases');
+      coursesService.mockCohortsSignal.update(
+        data =>
+          data && {
+            ...data,
+            content: data.content.filter(c => c.courseBaseName === 'Bases de Datos'),
+            totalElements: 1,
+          },
+      );
       fixture.detectChanges();
 
       expect(component.visibleCohorts().length).toBe(1);
@@ -707,9 +850,47 @@ describe('CourseListPageComponent', () => {
       expect(navigatedUrl).toEqual(['/roadmap/play', 'cohort-101']);
     });
 
+    it('uses server totals and resets the page when searching', () => {
+      coursesService.mockCohortsSignal.set({
+        content: Array.from(
+          { length: 25 },
+          (_, index) =>
+            ({
+              id: String(index),
+              courseBaseName: index === 24 ? 'AAA target' : `Course ${index}`,
+              status: 'ACTIVE',
+            }) as CourseCohortItem,
+        ),
+        page: 0,
+        size: 10,
+        totalElements: 25,
+        totalPages: 3,
+      });
+      fixture.detectChanges();
+      component.goToPage(2);
+      expect(component.page()).toBe(2);
+      component.search.set('target');
+      fixture.detectChanges();
+      expect(component.page()).toBe(0);
+      expect(component.totalElements()).toBe(25);
+      component.search.set('');
+      component.onSortChange('name');
+      fixture.detectChanges();
+      expect(component.visibleCohorts()[0].id).toBe('24');
+      expect(compiled.querySelector('generic-pagination')).not.toBeNull();
+    });
+
     it('moves to the requested page and keeps the index within bounds', () => {
       coursesService.mockCohortsSignal.set({
-        content: [],
+        content: Array.from(
+          { length: 25 },
+          (_, index) =>
+            ({
+              id: String(index),
+              courseBaseName: `Course ${index}`,
+              status: 'ACTIVE',
+            }) as CourseCohortItem,
+        ),
         page: 0,
         size: 10,
         totalElements: 25,
@@ -738,6 +919,49 @@ describe('CourseListPageComponent', () => {
   });
 
   describe('Cohort Creation Modal & Actions', () => {
+    it('loads active, archived and draft cohorts from all pages as clone origins', () => {
+      component.openCreateCohortModal();
+
+      expect(coursesService.getAllMyCohorts).toHaveBeenCalledWith({ quiet: true });
+      expect(component.cloneableCohorts().map(cohort => cohort.id)).toEqual([
+        'cohort-active-origin',
+        'cohort-archived-origin',
+        'cohort-draft-origin',
+      ]);
+    });
+
+    it('explains when clone origins fail to load and retries the list', () => {
+      coursesService.cloneOriginsResponse = throwError(
+        () => new HttpErrorResponse({ status: 500 }),
+      );
+
+      component.openCreateCohortModal();
+      fixture.detectChanges();
+
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+      expect(component.cloneableCohorts()).toEqual([]);
+      expect(component.cohortFormOptionsLoadError()).toContain(
+        'No se pudo cargar la lista de cursos para clonar',
+      );
+
+      coursesService.cloneOriginsResponse = of([
+        {
+          id: 'cohort-archived-origin',
+          courseBaseName: 'Curso archivado',
+          status: 'ARCHIVED',
+          startDate: '2025-03-01',
+          endDate: '2025-07-31',
+          professorRole: 'PROFESSOR',
+        },
+      ]);
+      component.reloadProfessors();
+
+      expect(component.cloneableCohorts().map(cohort => cohort.id)).toEqual([
+        'cohort-archived-origin',
+      ]);
+      expect(component.cloneOriginsLoadError()).toBe('');
+    });
+
     it('fetches institution and active course bases when opening cohort modal', () => {
       component.openCreateCohortModal();
 
@@ -838,6 +1062,125 @@ describe('CourseListPageComponent', () => {
       expect(component.isCreateCohortModalOpen()).toBe(false);
       expect(component.isSubmittingCohort()).toBe(false);
       expect(reloadCalled).toBe(true);
+    });
+
+    it('clones a cohort without inheriting roadmap sections', () => {
+      const payload = {
+        name: 'Cohorte clonada',
+        startDate: '2026-08-01',
+        endDate: '2026-12-01',
+        inheritSections: false,
+      };
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      component.cloneCourseCohort({ originCohortId: 'cohort-origin-1', payload });
+
+      expect(coursesService.cloneCourseCohort).toHaveBeenCalledWith('cohort-origin-1', payload);
+      expect(roadmap.getRoadmap).not.toHaveBeenCalled();
+      expect(component.isCreateCohortModalOpen()).toBe(false);
+      expect(component.isSubmittingCohort()).toBe(false);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-cloned-1']);
+      expect(toastMessages().join(' ')).toContain('Curso creado exitosamente');
+    });
+
+    it('clones inherited roadmap sections using the exact maps returned by Courses', () => {
+      coursesService.cloneCohortResponse = of({
+        id: 'cohort-cloned-1',
+        courseBaseId: 'course-1',
+        status: 'DRAFT',
+        startDate: '2026-08-01',
+        endDate: '2026-12-01',
+        cohort: {
+          id: 'cohort-cloned-1',
+          courseBaseId: 'course-1',
+          status: 'DRAFT',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+        },
+        sectionIdMap: { 'section-origin': 'section-destination' },
+        materialIdMap: { 'material-origin': 'material-destination' },
+      });
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      component.cloneCourseCohort({
+        originCohortId: 'cohort-origin-1',
+        payload: {
+          name: 'Cohorte clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+          inheritSections: true,
+        },
+      });
+
+      expect(roadmap.getRoadmap).toHaveBeenCalledWith('cohort-origin-1');
+      expect(roadmap.syncSections).toHaveBeenCalledWith('cohort-cloned-1');
+      expect(component.isSubmittingCohort()).toBe(false);
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-cloned-1']);
+    });
+
+    it('opens the cloned course only after roadmap synchronization finishes', () => {
+      const pendingSync = new Subject<Roadmap>();
+      roadmap.syncSections.mockReturnValueOnce(pendingSync.asObservable());
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      component.cloneCourseCohort({
+        originCohortId: 'cohort-origin-1',
+        payload: {
+          name: 'Cohorte clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+          inheritSections: true,
+        },
+      });
+
+      expect(navigate).not.toHaveBeenCalled();
+      pendingSync.next({
+        courseCohortId: 'cohort-cloned-1',
+        name: 'Cloned',
+        sections: [],
+        connections: [],
+      });
+      pendingSync.complete();
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-cloned-1']);
+    });
+
+    it('keeps the created cohort open when roadmap synchronization fails', () => {
+      roadmap.syncSections.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 503 })),
+      );
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      component.cloneCourseCohort({
+        originCohortId: 'cohort-origin-1',
+        payload: {
+          name: 'Cohorte clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+          inheritSections: true,
+        },
+      });
+
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-cloned-1']);
+      expect(component.isSubmittingCohort()).toBe(false);
+      expect(toastMessages().join(' ')).toContain('No pudimos clonar el curso.');
+    });
+
+    it('shows a clone request error and resets submission state when Courses fails', () => {
+      coursesService.cloneCohortResponse = throwError(() => new HttpErrorResponse({ status: 500 }));
+
+      component.cloneCourseCohort({
+        originCohortId: 'cohort-origin-1',
+        payload: {
+          name: 'Cohorte clonada',
+          startDate: '2026-08-01',
+          endDate: '2026-12-01',
+          inheritSections: false,
+        },
+      });
+
+      expect(component.cohortRequestError()).not.toBe('');
+      expect(component.isCreateCohortModalOpen()).toBe(false);
+      expect(component.isSubmittingCohort()).toBe(false);
     });
 
     it('handles error when creating cohort fails', () => {
@@ -946,16 +1289,14 @@ describe('CourseListPageComponent', () => {
 
     it('paginates through the shared pagination previous and next buttons', () => {
       coursesService.mockCohortsSignal.set({
-        content: [
-          {
-            id: 'cohort-101',
-            courseBaseName: 'Programación IV',
-            status: 'ACTIVE',
-            startDate: '2026-03-01',
-            endDate: '2026-07-15',
-            professorRole: 'PROFESSOR',
-          },
-        ],
+        content: Array.from({ length: 25 }, (_, index) => ({
+          id: `cohort-${index}`,
+          courseBaseName: `Course ${index}`,
+          status: 'ACTIVE',
+          startDate: '2026-03-01',
+          endDate: '2026-07-15',
+          professorRole: 'PROFESSOR',
+        })),
         page: 0,
         size: 10,
         totalElements: 25,
@@ -1144,6 +1485,8 @@ describe('CourseListPageComponent pending survey', () => {
         provideSpanishI18n(),
         provideRouter([]),
         { provide: CoursesService, useValue: new CoursesServiceStub() },
+        { provide: RoadmapDataPort, useValue: {} },
+        { provide: CourseRoadmapsService, useValue: { create: vi.fn(() => of({})) } },
         { provide: AuthService, useValue: auth },
         { provide: AccountingService, useValue: new AccountingServiceStub() },
         { provide: ExternalGroupsService, useValue: quietGroups() },

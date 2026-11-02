@@ -467,7 +467,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
     .hud-dialogue-title {
       font-size: 0.95rem;
       font-weight: 600;
-      color: #f8fafc;
+      color: var(--hud-text-bright);
       margin: 0;
     }
     .hud-dialogue-subtitle {
@@ -501,7 +501,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
     }
     .hud-dialogue-input {
       width: 100%;
-      background: rgba(15, 23, 42, 0.6);
+      background: var(--hud-glass-card);
       border: 1px solid var(--hud-border, rgba(255, 255, 255, 0.12));
       border-radius: 6px;
       padding: 0.5rem 0.65rem;

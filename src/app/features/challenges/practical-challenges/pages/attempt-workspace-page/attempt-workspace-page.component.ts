@@ -206,6 +206,7 @@ const RESULT_POLL_MAX_ATTEMPTS = 40;
                   [language]="challengeData.language"
                   [difficulty]="challengeData.difficulty"
                   [resources]="resourcePaths()"
+                  [mandatoryCondition]="attemptData.mandatoryCondition ?? null"
                 />
 
                 @if (isSubmitted() && !evaluationError()) {

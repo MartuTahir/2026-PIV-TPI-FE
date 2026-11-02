@@ -1,5 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GenericItemIcon } from '@2026-p4-fe/ui';
+
+import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 
 import { ChestStudentPrize, OrderChestReward } from '../../data-access/chest.models';
 import {
@@ -44,6 +48,9 @@ describe('ChestRouletteComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [ChestRouletteComponent],
+      providers: [
+        provideFakeI18n({ 'marketplace.chests.coinsPrize.nameMany': '{{ amount }} monedas' }),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ChestRouletteComponent);
@@ -67,6 +74,30 @@ describe('ChestRouletteComponent', () => {
     const winnerTile = tiles[ROULETTE_WINNER_INDEX];
     expect(winnerTile.textContent).toContain('Espada Legendaria');
     expect(winnerTile.classList.contains('rarity-legendary')).toBe(true);
+  });
+
+  it('draws a coins winner as a coin named by its amount (DEC-035 H6)', () => {
+    const coinsWinner: OrderChestReward = {
+      rewardId: 98,
+      chestId: 10,
+      chestName: 'Cofre',
+      rewardName: '150 monedas (backend)',
+      rarity: 'EPIC',
+      rewardKind: 'COINS',
+      coinAmount: 150,
+      itemValue: 150,
+    };
+    fixture.componentRef.setInput('round', { winner: coinsWinner, nonce: 1 });
+    fixture.detectChanges();
+
+    const winnerTile = (fixture.nativeElement as HTMLElement).querySelectorAll('li.tile')[
+      ROULETTE_WINNER_INDEX
+    ];
+    expect(winnerTile.textContent).toContain('150 monedas');
+    expect(winnerTile.textContent).not.toContain('(backend)');
+    const icons = fixture.debugElement.queryAll(By.directive(GenericItemIcon));
+    const winnerIcon = icons[ROULETTE_WINNER_INDEX].componentInstance as GenericItemIcon;
+    expect(winnerIcon.kind()).toBe('coin');
   });
 
   it('loops the strip while the draw is pending and stops looping when the round arrives', () => {

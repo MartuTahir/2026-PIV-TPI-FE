@@ -32,7 +32,10 @@ import {
   SavedLibraryPage,
   SavedRubric,
 } from '../../data-access/saved-library.models';
-import { SavedLibraryService } from '../../data-access/saved-library.service';
+import {
+  SavedLibraryService,
+  isLibraryRouteMissing,
+} from '../../data-access/saved-library.service';
 
 /** Results per page: enough to pick from without scrolling the dialog much. */
 const PAGE_SIZE = 10;
@@ -120,10 +123,13 @@ export class SavedLibraryPickerComponent {
     if (!error) {
       return '';
     }
+    if (httpStatusOf(error) !== 404) {
+      return this.i18n.t('theoretical.rubric.library.searchFailed');
+    }
     return this.i18n.t(
-      httpStatusOf(error) === 404
-        ? 'theoretical.rubric.library.notProfessor'
-        : 'theoretical.rubric.library.searchFailed',
+      isLibraryRouteMissing(error)
+        ? 'theoretical.rubric.library.unavailable'
+        : 'theoretical.rubric.library.notProfessor',
     );
   });
 

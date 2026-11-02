@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import en from '../../../../../assets/i18n/en.json';
 import es from '../../../../../assets/i18n/es.json';
+import pt from '../../../../../assets/i18n/pt.json';
 import { AI_CONSUMPTION_HELP_SOURCES } from './help-sources';
 import { AI_CONSUMPTION_HELP_TOPICS } from './help-topics';
 
@@ -37,6 +38,7 @@ describe('AI_CONSUMPTION_HELP_TOPICS', () => {
       'ceilingUsage',
       'courseUsage',
       'creditsBalance',
+      'creditsCommitments',
       'creditsCourse',
       'creditsUsage',
       'domainUsage',
@@ -55,10 +57,12 @@ describe('AI_CONSUMPTION_HELP_TOPICS', () => {
       // WHEN
       const missingSpanish = keys.filter(key => textOf(es, key) === '');
       const missingEnglish = keys.filter(key => textOf(en, key) === '');
+      const missingPortuguese = keys.filter(key => textOf(pt, key) === '');
 
       // THEN
       expect(missingSpanish).toEqual([]);
       expect(missingEnglish).toEqual([]);
+      expect(missingPortuguese).toEqual([]);
     });
 
     it(`keeps "${topic.id}" brief (one to three steps) and backs it with a source`, () => {

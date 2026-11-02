@@ -2,20 +2,13 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
+import { environment } from '../../../../../environments/environment';
 import type { ApiResponse } from '../../../../core/models';
-import {
-  sanitizeModularConfig,
-  type AvatarModularConfig,
-} from '../../../harbor/data-access/avatar-config';
-import { applyArchetype } from '../../../harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component';
+import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { AuthService } from '../../../../core/auth/auth.service';
 
-export interface ProfessorCharacter {
-  professorId: string;
-  professorName: string;
-  avatar: AvatarModularConfig | null;
-  dialogues: string[];
-}
+import type { ProfessorCharacter } from '../../domain/npc/professor-character.model';
+export type { ProfessorCharacter };
 
 interface BackendProfessorCharacter {
   professor_id: string;
@@ -24,20 +17,21 @@ interface BackendProfessorCharacter {
   dialogues: string[];
 }
 
-const PROF_LOCAL_STORAGE_KEY = 'tpi.professor_character.me';
+const PROF_LOCAL_STORAGE_PREFIX = 'tpi.professor_character';
 
 @Injectable({ providedIn: 'root' })
 export class ProfessorCharacterService {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService, { optional: true });
+  private readonly basePath = `${environment.apiUrl}/roadmap`;
 
   getMyCharacter(): Observable<ProfessorCharacter> {
     return this.http
       .get<ApiResponse<BackendProfessorCharacter> | BackendProfessorCharacter>(
-        '/api/roadmap/professors/me/character',
+        `${this.basePath}/professors/me/character`,
       )
       .pipe(
-        map(res => this.adapt(res)),
+        map(res => this.adapt(res, true)),
         tap(char => this.saveToLocal(char)),
         catchError(() => of(this.loadFromLocal())),
       );
@@ -52,7 +46,7 @@ export class ProfessorCharacterService {
 
     return this.http
       .put<ApiResponse<BackendProfessorCharacter> | BackendProfessorCharacter>(
-        '/api/roadmap/professors/me/character',
+        `${this.basePath}/professors/me/character`,
         {
           avatar,
           dialogues,
@@ -61,14 +55,13 @@ export class ProfessorCharacterService {
       .pipe(
         map(res => this.adapt(res)),
         tap(char => this.saveToLocal(char)),
-        catchError(() => of(local)),
       );
   }
 
-  getCourseProfessors(courseId: string): Observable<ProfessorCharacter[]> {
+  getCourseProfessors(courseCohortId: string): Observable<ProfessorCharacter[]> {
     return this.http
       .get<ApiResponse<BackendProfessorCharacter[]> | BackendProfessorCharacter[]>(
-        `/api/roadmap/courses/${courseId}/professors/characters`,
+        `${this.basePath}/cohorts/${courseCohortId}/professors/characters`,
       )
       .pipe(
         map(res => {
@@ -80,107 +73,86 @@ export class ProfessorCharacterService {
                 Array.isArray((res as { data: unknown }).data)
               ? (res as { data: unknown[] }).data
               : [];
-          const list = rawList.map(item => this.adapt(item));
-          if (list.length > 0) return list;
-          return [this.loadFromLocal()];
+          const list = rawList.map(item => this.adapt(item, false));
+          const myId = this.auth?.currentUser()?.id;
+          return myId ? list.filter(p => p.professorId !== myId) : list;
         }),
-        catchError(() => of([this.loadFromLocal()])),
+        catchError(() => of([])),
       );
   }
 
+  private storageKey(): string {
+    const user = this.auth?.currentUser();
+    return user?.id
+      ? `${PROF_LOCAL_STORAGE_PREFIX}.${user.id}`
+      : `${PROF_LOCAL_STORAGE_PREFIX}.anonymous`;
+  }
+
   private resolveProfessorName(candidateName?: string | null): string {
-    if (candidateName && !/alumno/i.test(candidateName)) {
-      return candidateName;
+    if (candidateName?.trim()) {
+      return candidateName.trim();
     }
     const user = this.auth?.currentUser();
-    const parts = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
-    const isStudent =
-      user?.role === 'STUDENT' ||
-      /alumno/i.test(parts) ||
-      (user?.email ? /alumno/i.test(user.email) : false);
-
-    if (parts.length > 0 && !isStudent) {
-      return parts;
-    }
-    // i18n-exempt: default course mentor name
-    return 'Hernán';
+    const parts = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
+    return parts;
   }
 
   private buildLocal(avatar: AvatarModularConfig | null, dialogues: string[]): ProfessorCharacter {
     const user = this.auth?.currentUser();
     const name = this.resolveProfessorName();
-    // i18n-exempt: default greeting template
-    const defaultDialogues = dialogues.length > 0 ? dialogues : [`Hola, soy ${name}`];
-
     return {
       professorId: user?.id ?? 'prof-local',
       professorName: name,
       avatar,
-      dialogues: defaultDialogues,
+      dialogues: dialogues.filter(Boolean),
     };
   }
 
   private loadFromLocal(): ProfessorCharacter {
     try {
-      const raw = localStorage.getItem(PROF_LOCAL_STORAGE_KEY);
+      const raw = localStorage.getItem(this.storageKey());
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<ProfessorCharacter>;
         const user = this.auth?.currentUser();
         const name = this.resolveProfessorName(parsed.professorName);
-        // i18n-exempt: default greeting template
-        const defaultDialogues = [`Hola, soy ${name}`];
-        const dialogues =
-          Array.isArray(parsed.dialogues) && parsed.dialogues.length > 0
-            ? parsed.dialogues.map(d =>
-                /alumno/i.test(d) ? d.replace(/alumno\d*\s*tpi/gi, name) : d,
-              )
-            : defaultDialogues;
-
         return {
           professorId: parsed.professorId ?? user?.id ?? 'prof-local',
           professorName: name,
-          avatar: parsed.avatar ?? this.fallbackAvatarConfig(),
-          dialogues,
+          avatar: parsed.avatar ?? null,
+          dialogues: Array.isArray(parsed.dialogues) ? parsed.dialogues : [],
         };
       }
     } catch {
       // ignore
     }
 
-    return {
-      ...this.buildLocal(this.fallbackAvatarConfig(), []),
-    };
-  }
-
-  private fallbackAvatarConfig(): AvatarModularConfig {
-    return applyArchetype(sanitizeModularConfig(null), 'Mage');
+    return this.buildLocal(null, []);
   }
 
   private saveToLocal(char: ProfessorCharacter): void {
     try {
-      localStorage.setItem(PROF_LOCAL_STORAGE_KEY, JSON.stringify(char));
+      localStorage.setItem(this.storageKey(), JSON.stringify(char));
     } catch {
       // ignore
     }
   }
 
-  private adapt(raw: unknown): ProfessorCharacter {
+  private adapt(raw: unknown, isMyCharacter = false): ProfessorCharacter {
     const rawObj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
     const item =
       rawObj && 'data' in rawObj && rawObj['data']
         ? (rawObj['data'] as BackendProfessorCharacter)
         : (raw as BackendProfessorCharacter);
     const user = this.auth?.currentUser();
-    const name = this.resolveProfessorName(item?.professor_name);
+    const name = isMyCharacter
+      ? this.resolveProfessorName(item?.professor_name)
+      : item?.professor_name?.trim() || '';
 
     return {
-      professorId: item?.professor_id ?? user?.id ?? 'prof-local',
+      professorId: item?.professor_id ?? (isMyCharacter ? (user?.id ?? 'prof-local') : ''),
       professorName: name,
       avatar: item?.avatar ?? null,
-      dialogues:
-        Array.isArray(item?.dialogues) && item.dialogues.length > 0
-          ? item.dialogues
-          : [`Hola, soy ${name}`],
+      dialogues: Array.isArray(item?.dialogues) ? item.dialogues.filter(Boolean) : [],
     };
   }
 }

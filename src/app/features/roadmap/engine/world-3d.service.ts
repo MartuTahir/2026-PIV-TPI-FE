@@ -74,13 +74,7 @@ import { buildPortal, portalLabel, type PortalState } from './zone-portal';
 import { fogNodeOf } from '../domain/world-gen/fog-spots';
 import { worldBackgroundAsset } from './world-background-assets';
 import type { NpcKind } from '../domain/npc/npc-dialogue';
-import {
-  biomeAccessory,
-  DEFAULT_MENTOR_LOOK,
-  type MentorLook,
-  type MentorProp,
-  mentorAvatarConfig,
-} from '../domain/npc/mentor-look';
+import { biomeAccessory, type MentorProp, mentorAvatarConfig } from '../domain/npc/mentor-look';
 import {
   ZOMBIE_CAMPFIRE,
   ZOMBIE_WRECK_FIRE,
@@ -492,7 +486,7 @@ const NPC_SCALE: Record<Exclude<NpcKind, 'adventurer'>, number> = {
   mech: 0.41,
 };
 /**
- * Models of the guide's biome props (T-69.2) and how they sit: in the right hand, or on the guide
+ * Models of the guide's biome props and how they sit: in the right hand, or on the guide
  * at `at` (share of its height: side, up, forward). `share` is the prop's size as a share of the
  * guide's height and `turn` its rotation in radians.
  */
@@ -2734,14 +2728,12 @@ export class World3dService {
     // patrolling next to its stretch and fogged with it
     for (const spot of layout.npcs) {
       const { kind, tint, size } = spot.character;
-      // The librarian is the course's guide in every biome (T-69.2): the same teacher, with the
-      // look its teacher chose (Hernán's by default) and the biome's accessory. The keepers of
-      // the moon are kit characters
+      // The librarian is Archibaldo, the guide of every course and every biome: the same mage, with
+      // the accessory of the biome. The keepers of the moon are kit characters
       const isGuide = spot.role === 'librarian';
-      const [model, clips] = isGuide
-        ? await this.buildLibrarian(layout.mentorLook ?? DEFAULT_MENTOR_LOOK)
-        : spot.model === ADVENTURER_NPC_MODEL
-          ? await this.buildLibrarian(DEFAULT_MENTOR_LOOK)
+      const [model, clips] =
+        isGuide || spot.model === ADVENTURER_NPC_MODEL
+          ? await this.buildLibrarian()
           : await Promise.all([this.assets.load(spot.model), this.assets.loadClips(spot.model)]);
       // The guide is already sized like the student: the kit models' own scale and colors do
       // not apply to it
@@ -3748,14 +3740,13 @@ export class World3dService {
   }
 
   /**
-   * The course's guide (T-69.2), assembled like the student's avatar (same modular service and rig
-   * clips): the teacher's look in the mage's robe, an open book in the left hand and the biome's
-   * accessory. Sized like the student, a bit taller.
-   * @param look the teacher's look (Hernán's by default)
+   * Archibaldo, the guide, assembled like the student's avatar (same modular service and rig
+   * clips): the mage's robe, an open book in the left hand and the biome's accessory. Sized like
+   * the student, a bit taller.
    */
-  private async buildLibrarian(look: MentorLook): Promise<[THREE.Group, THREE.AnimationClip[]]> {
+  private async buildLibrarian(): Promise<[THREE.Group, THREE.AnimationClip[]]> {
     const [build, book, ...clipSets] = await Promise.all([
-      this.avatarModular.buildAvatar(mentorAvatarConfig(look, this.biome)),
+      this.avatarModular.buildAvatar(mentorAvatarConfig(this.biome)),
       this.assets.load(LIBRARIAN_BOOK).catch(error => {
         if (isAssetLoadCancelled(error)) throw error;
         return null;

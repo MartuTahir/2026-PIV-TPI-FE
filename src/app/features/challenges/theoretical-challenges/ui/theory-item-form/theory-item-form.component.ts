@@ -34,6 +34,8 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -702,6 +704,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     GenericIcon,
     GenericIconButton,
     GenericInput,
+    GenericRadioGroup,
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
@@ -840,6 +843,15 @@ export class TheoryItemFormComponent {
   // 2. TRUE_FALSE
   readonly tfCorrectValue = linkedSignal(() => this.seed().tfCorrectValue);
 
+  /** The two answers as equal, neutral radios: the kit group gives the arrow keys and the dot. */
+  readonly tfOptions = computed((): GenericRadioOption[] => {
+    this.i18n.lang();
+    return [
+      { value: 'true', label: this.i18n.t('theoryForm.true') },
+      { value: 'false', label: this.i18n.t('theoryForm.false') },
+    ];
+  });
+
   // 3. MATCHING
   readonly matchingLeft = linkedSignal(() => this.seed().matchingLeft);
   readonly matchingRight = linkedSignal(() => this.seed().matchingRight);
@@ -880,6 +892,8 @@ export class TheoryItemFormComponent {
   });
   /** Whether the AI suggests a score and feedback for each answer; a new question starts on. */
   readonly aiCorrection = linkedSignal(() => this.seed().aiCorrection);
+  /** The AI corrects this question: the course has AI and the switch is on. Only then is its criterion shown. */
+  protected readonly aiCorrects = computed(() => this.courseHasAi() && this.aiCorrection());
 
   /**
    * Whether the request carries the switch: always on a new question, and on a saved one only when

@@ -126,6 +126,8 @@ export interface TermsAuditFilters {
   action: TermsAuditAction | '';
   version: string;
   user: string;
+  /** Rows that concern someone who has this role today. */
+  role: Role | '';
   /** `YYYY-MM-DD`, from the start of that day (UTC). */
   from: string;
   /** `YYYY-MM-DD`, up to the end of that day (UTC). */
@@ -136,6 +138,7 @@ export const NO_AUDIT_FILTERS: TermsAuditFilters = {
   action: '',
   version: '',
   user: '',
+  role: '',
   from: '',
   to: '',
 };

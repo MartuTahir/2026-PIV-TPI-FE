@@ -25,17 +25,11 @@
       <generic-callout tone="warning" [title]="'aiCredits.debt.title' | t">
         <p>{{ 'aiCredits.debt.description' | t }}</p>
         <div class="metrics">
-          <div>
-            <app-credit-amount [label]="'aiCredits.balance.debt' | t" [amount]="balance().debt" />
-            <p>{{ usd(balance().debt.usd) }}</p>
-          </div>
-          <div>
-            <app-credit-amount
-              [label]="'aiCredits.balance.commitmentShortfall' | t"
-              [amount]="balance().commitmentShortfall"
-            />
-            <p>{{ usd(balance().commitmentShortfall.usd) }}</p>
-          </div>
+          <app-credit-amount [label]="'aiCredits.balance.debt' | t" [amount]="balance().debt" />
+          <app-credit-amount
+            [label]="'aiCredits.balance.commitmentShortfall' | t"
+            [amount]="balance().commitmentShortfall"
+          />
         </div>
       </generic-callout>
     }
@@ -75,13 +69,10 @@
           }
           <div class="metrics">
             @for (key of balanceKeys; track key) {
-              <div>
-                <app-credit-amount
-                  [label]="'aiCredits.balance.' + key | t"
-                  [amount]="balance()[key]"
-                />
-                <p>{{ usd(balance()[key].usd) }}</p>
-              </div>
+              <app-credit-amount
+                [label]="'aiCredits.balance.' + key | t"
+                [amount]="balance()[key]"
+              />
             }
           </div>
         </div>
@@ -101,13 +92,10 @@
         <div class="disclosure-content">
           <div class="metrics">
             @for (key of totalKeys; track key) {
-              <div>
-                <app-credit-amount
-                  [label]="'aiCredits.breakdown.' + key | t"
-                  [amount]="totals()[key]"
-                />
-                <p>{{ usd(totals()[key]?.usd) }}</p>
-              </div>
+              <app-credit-amount
+                [label]="'aiCredits.breakdown.' + key | t"
+                [amount]="totals()[key]"
+              />
             }
           </div>
           @if (!quality().adjustmentBreakdownAvailable) {

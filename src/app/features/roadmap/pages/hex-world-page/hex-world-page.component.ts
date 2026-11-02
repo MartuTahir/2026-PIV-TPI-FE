@@ -100,9 +100,7 @@ import {
   type NpcSpot,
   type PortalPlaced,
   type WorldLayout,
-  withCourseMentor,
 } from '../../domain/world-gen/world-gen';
-import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
 import { AssetCacheService } from '../../engine/asset-cache.service';
 import { World3dService } from '../../engine/world-3d.service';
 import { completeWorldInitialization } from '../../engine/world-initialization';
@@ -150,7 +148,6 @@ import {
   departureLine,
   LIBRARIAN,
   librarianTalk,
-  npcName,
   type LibrarianContext,
   type NpcAnnex,
   type NpcChallengeContext,
@@ -302,8 +299,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private world3d = inject(World3dService);
   private audio = inject(AudioService);
   private avatarModular = inject(AvatarModularService);
-  /** The course's guide: name and look its teacher chose (T-69.2). */
-  private mentors = inject(CourseMentorService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
   private challenges = inject(ChallengesService);
@@ -482,8 +477,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         challengesPassed: towers.filter(id => this.towerPassed(id)).length,
         challengesTotal: towers.length,
       },
-      // The keepers name the course's librarian (T-69.2: the name its teacher gave it)
-      librarian: this.layout?.npcs.find(n => n.role === 'librarian')?.character,
     };
   }
 
@@ -1342,9 +1335,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const forcedBiome = inputBiome || null;
     const u = isWorldBiome(forcedBiome) ? { ...found.section, biome: forcedBiome } : found.section;
     this.aid.set(id);
-    // The course's guide (T-69.2: name and look the teacher chose), asked alongside the avatar;
-    // it never fails: without an answer the world keeps Hernán.
-    const mentor = this.mentors.mentorOf(id);
     this.store.open(id, inputRoadmap);
     // Coming back from a challenge attempt in this same tab reuses the store, which keeps its
     // progress unless asked again; refresh it so the completed node's fog and towers update.
@@ -1375,11 +1365,6 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         avatarSpec = 'Knight';
       }
     }
-    const mentorLook = await mentor;
-    if (!isCurrent()) return;
-    this.layout = withCourseMentor(this.layout, mentorLook);
-    this.currentLayout.set(this.layout);
-
     void completeWorldInitialization(
       this.world3d.init(
         this.cv().nativeElement,
@@ -2077,10 +2062,9 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.world3d.startReading();
   }
 
-  /** Name of this course's librarian (the guide the teacher renamed, T-69.2), Hernán by default. */
+  /** Name of the librarian, Archibaldo, the guide of every course. */
   private librarianName(): string {
-    const librarian = this.layout?.npcs.find(n => n.role === 'librarian')?.character;
-    return npcName(this.i18n, librarian ?? LIBRARIAN);
+    return this.i18n.t(LIBRARIAN.name);
   }
 
   /** Leaves the reading without marking it as read: it stays pending to finish later. */

@@ -1,13 +1,16 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
+import { NO_ERRORS_SCHEMA, signal, type DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { DefaultUrlSerializer, Router, type UrlTree } from '@angular/router';
 
 import { Observable, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { TPipe } from '../../../../core/i18n';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AuthoringParametersService } from '../../../challenges/data-access/authoring-parameters.service';
@@ -23,10 +26,14 @@ import {
   publishingOption,
 } from '../../../challenges/practical-challenges/data-access/language-catalog-testing';
 import { JAVA_LANGUAGE } from '../../../challenges/practical-challenges/data-access/language-registry';
+import { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
+import { type WebStackOption } from '../../../challenges/practical-challenges/data-access/technology-selection.models';
 import {
   type FakeTechnologySelectionStore,
   provideFakeTechnologySelection,
 } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
+import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
+import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
 import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
 import {
   CREATED_CHALLENGE_STATE_KEY,
@@ -127,128 +134,161 @@ const EMPTY_POOL: ChallengePoolCatalog = {
   },
 };
 
-describe('ChallengeNodeCreatePageComponent', () => {
-  let fixture: ComponentFixture<ChallengeNodeCreatePageComponent>;
-  let page: ChallengeNodeCreatePageComponent;
-  let store: RoadmapStoreStub;
-  let createChallenge: ReturnType<
-    typeof vi.fn<(payload: CreateChallengeRequest) => Observable<Challenge>>
-  >;
-  const navigate = vi.fn<Router['navigate']>();
-  const navigateByUrl = vi.fn<Router['navigateByUrl']>();
-  const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
-  const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
-  const urls = new DefaultUrlSerializer();
-  const success = vi.fn();
-  const poolEnable = vi.fn();
+let fixture: ComponentFixture<ChallengeNodeCreatePageComponent>;
+let page: ChallengeNodeCreatePageComponent;
+let store: RoadmapStoreStub;
+let createChallenge: ReturnType<
+  typeof vi.fn<(payload: CreateChallengeRequest) => Observable<Challenge>>
+>;
+const navigate = vi.fn<Router['navigate']>();
+const navigateByUrl = vi.fn<Router['navigateByUrl']>();
+const ensureFromMotor = vi.fn(() => of({ courseCohortId: COHORT_ID }));
+const provisioningStatus = vi.fn(() => of({ status: 'READY' }));
+const urls = new DefaultUrlSerializer();
+const success = vi.fn();
+const poolEnable = vi.fn();
 
-  beforeEach(async () => {
-    store = new RoadmapStoreStub();
-    createChallenge = vi.fn(() => of(CREATED));
-    navigate.mockReset().mockResolvedValue(true);
-    poolEnable.mockReset();
-    navigateByUrl.mockReset().mockResolvedValue(true);
-    ensureFromMotor.mockClear();
-    provisioningStatus.mockClear();
-    success.mockReset();
-    sessionStorage.clear();
+/**
+ * Builds the page with every service it reads stubbed. `realTemplate` keeps the shipped markup,
+ * so a suite can assert what «Contenido» actually renders; by default the template is stripped
+ * because the suites below drive the page's logic through its signals.
+ */
+async function createPage(options: { realTemplate?: boolean } = {}): Promise<void> {
+  const realTemplate = options.realTemplate ?? false;
+  store = new RoadmapStoreStub();
+  createChallenge = vi.fn(() => of(CREATED));
+  navigate.mockReset().mockResolvedValue(true);
+  poolEnable.mockReset();
+  navigateByUrl.mockReset().mockResolvedValue(true);
+  ensureFromMotor.mockClear();
+  provisioningStatus.mockClear();
+  success.mockReset();
+  sessionStorage.clear();
 
-    TestBed.overrideComponent(ChallengeNodeCreatePageComponent, {
-      set: {
-        template: '',
-        imports: [],
-        styleUrls: [],
-        styles: [],
-        providers: [provideFakeTechnologySelection()],
-      },
-    });
-    await TestBed.configureTestingModule({
-      imports: [ChallengeNodeCreatePageComponent],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        // Java, publishing the modality a practical challenge of the page is generated in.
-        provideFakeLanguageCatalog([JAVA_LANGUAGE], {
-          options: [
-            publishingOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name, [
-              'ALGORITHMS_WITH_AUTOMATIC_TESTS',
-            ]),
+  // The shipped markup, with everything it mounts treated as unknown: only the stack selector
+  // under test is real, so its place in «Contenido» is asserted where it is written.
+  TestBed.overrideComponent(ChallengeNodeCreatePageComponent, {
+    set: realTemplate
+      ? {
+          imports: [
+            WebStackSelectorComponent,
+            WebStackCatalogNoticeComponent,
+            NgTemplateOutlet,
+            TPipe,
           ],
-        }),
-        provideFakeAuthoringParameters(),
-        provideSpanishI18n(),
-        { provide: RoadmapStore, useValue: store },
-        {
-          provide: ChallengePoolStore,
-          useValue: { catalog: signal(EMPTY_POOL), reload: vi.fn(), enable: poolEnable },
+          schemas: [NO_ERRORS_SCHEMA],
+          styleUrls: [],
+          styles: [],
+          providers: [provideFakeTechnologySelection()],
+        }
+      : {
+          template: '',
+          imports: [],
+          styleUrls: [],
+          styles: [],
+          providers: [provideFakeTechnologySelection()],
         },
-        { provide: ChallengesService, useValue: { createChallenge } },
-        { provide: ChallengeAuthoringService, useValue: { ensureFromMotor, provisioningStatus } },
-        {
-          provide: TeachingOptionsService,
-          useValue: {
-            enabled: signal(true),
-            loading: signal(false),
-            error: signal(undefined),
-            options: signal({
-              courses: [],
-              cohorts: [{ value: COHORT_ID, label: 'Programación', courseId: 'course-1' }],
-            }),
-            load: vi.fn(),
-          },
-        },
-        {
-          provide: CohortContextFacade,
-          useValue: { cohort: signal(null), canWrite: signal(true) },
-        },
-        {
-          provide: SectionsService,
-          useValue: {
-            getSectionById: (): unknown => ({
-              hasValue: (): boolean => false,
-              value: signal(undefined),
-            }),
-          },
-        },
-        {
-          provide: CatalogManageService,
-          useValue: {
-            catalogResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
-            templatesResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
-          },
-        },
-        { provide: ToastService, useValue: { success } },
-        {
-          provide: RegionalFormatService,
-          useValue: { dateTime: (value: string): string => value },
-        },
-        {
-          provide: Router,
-          useValue: {
-            navigate,
-            navigateByUrl,
-            url: `/courses/${COHORT_ID}/general/challenge/new?nodeUnitId=${UNIT_ID}`,
-            parseUrl: (url: string): UrlTree => urls.parse(url),
-            serializeUrl: (tree: UrlTree): string => urls.serialize(tree),
-          },
-        },
-      ],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
-    fixture.componentRef.setInput('cohortId', COHORT_ID);
-    fixture.componentRef.setInput('sectionId', SECTION_ID);
-    fixture.componentRef.setInput('nodeUnitId', UNIT_ID);
-    fixture.componentRef.setInput('returnUrl', RETURN_URL);
-    fixture.detectChanges();
-    page = fixture.componentInstance;
   });
+  await TestBed.configureTestingModule({
+    imports: [ChallengeNodeCreatePageComponent],
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      // Java, publishing the modality a practical challenge of the page is generated in.
+      provideFakeLanguageCatalog([JAVA_LANGUAGE], {
+        options: [
+          publishingOption(JAVA_LANGUAGE.code, JAVA_LANGUAGE.name, [
+            'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+          ]),
+        ],
+      }),
+      provideFakeAuthoringParameters(),
+      provideSpanishI18n(),
+      { provide: RoadmapStore, useValue: store },
+      {
+        provide: ChallengePoolStore,
+        useValue: { catalog: signal(EMPTY_POOL), reload: vi.fn(), enable: poolEnable },
+      },
+      { provide: ChallengesService, useValue: { createChallenge } },
+      { provide: ChallengeAuthoringService, useValue: { ensureFromMotor, provisioningStatus } },
+      {
+        provide: TeachingOptionsService,
+        useValue: {
+          enabled: signal(true),
+          loading: signal(false),
+          error: signal(undefined),
+          options: signal({
+            courses: [],
+            cohorts: [{ value: COHORT_ID, label: 'Programación', courseId: 'course-1' }],
+          }),
+          load: vi.fn(),
+        },
+      },
+      {
+        provide: CohortContextFacade,
+        useValue: { cohort: signal(null), canWrite: signal(true) },
+      },
+      {
+        provide: SectionsService,
+        useValue: {
+          getSectionById: (): unknown => ({
+            hasValue: (): boolean => false,
+            value: signal(undefined),
+          }),
+        },
+      },
+      {
+        provide: CatalogManageService,
+        useValue: {
+          catalogResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
+          templatesResource: (): unknown => ({ error: signal(undefined), value: signal([]) }),
+        },
+      },
+      { provide: ToastService, useValue: { success } },
+      {
+        provide: RegionalFormatService,
+        useValue: { dateTime: (value: string): string => value },
+      },
+      {
+        provide: Router,
+        useValue: {
+          navigate,
+          navigateByUrl,
+          url: `/courses/${COHORT_ID}/general/challenge/new?nodeUnitId=${UNIT_ID}`,
+          parseUrl: (url: string): UrlTree => urls.parse(url),
+          serializeUrl: (tree: UrlTree): string => urls.serialize(tree),
+        },
+      },
+    ],
+  }).compileComponents();
 
-  /** Lets the mocked navigation promises settle; the page's flow is otherwise synchronous. */
-  async function settle(): Promise<void> {
-    await Promise.resolve();
-    await Promise.resolve();
-  }
+  fixture = TestBed.createComponent(ChallengeNodeCreatePageComponent);
+  fixture.componentRef.setInput('cohortId', COHORT_ID);
+  fixture.componentRef.setInput('sectionId', SECTION_ID);
+  fixture.componentRef.setInput('nodeUnitId', UNIT_ID);
+  fixture.componentRef.setInput('returnUrl', RETURN_URL);
+  fixture.detectChanges();
+  page = fixture.componentInstance;
+}
+
+/** Lets the mocked navigation promises settle; the page's flow is otherwise synchronous. */
+async function settle(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+/** Fills the challenge step with a practical challenge and walks to «Contenido». */
+function reachPracticalContent(): void {
+  page.form.title.set('Parcial');
+  page.form.type.set('PRACTICAL');
+  for (let step = 0; step < 3; step++) page.next();
+  expect(page.step()).toBe('content');
+}
+
+describe('ChallengeNodeCreatePageComponent', () => {
+  beforeEach(async () => {
+    await createPage();
+  });
 
   afterEach(() => {
     TestBed.inject(HttpTestingController)
@@ -1024,5 +1064,150 @@ describe('ChallengeNodeCreatePageComponent', () => {
       expect(page.fromError()).not.toBe('');
       expect(page.courseStepValid()).toBe(false);
     });
+  });
+});
+
+/**
+ * The web stacks, where the professor actually creates a challenge: the five-step wizard renders
+ * «Contenido» itself, so the selector has to live in this page and not only in the editors.
+ */
+describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»', () => {
+  const SPRING: WebStackOption = {
+    id: 'java-spring-boot-h2',
+    technologyId: 'java',
+    technology: 'Java',
+    framework: 'spring_boot',
+    persistence: 'jpa_h2',
+    available: true,
+    reasonCode: null,
+  };
+
+  const selection = (): FakeTechnologySelectionStore =>
+    page.form.selection as unknown as FakeTechnologySelectionStore;
+
+  const stackSelectors = (): DebugElement[] =>
+    fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent));
+
+  /** Clicks the card of a stack; the first card of the group clears the choice instead. */
+  function pickStack(id: string): void {
+    const selector = stackSelectors()[0]?.nativeElement as HTMLElement | undefined;
+    const ids = [
+      null,
+      ...selection()
+        .stackOptions()
+        .map(stack => stack.id),
+    ];
+    const index = ids.indexOf(id);
+    selector?.querySelectorAll<HTMLInputElement>('input[type="radio"]')[index]?.click();
+    fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .forEach(request => request.flush({}));
+  });
+
+  it('offers the stacks the platform publishes in «Contenido», reading them only there', () => {
+    page.form.title.set('Parcial');
+    page.form.type.set('PRACTICAL');
+    selection().stackOptions.set([SPRING]);
+    fixture.detectChanges();
+
+    // The catalog is not read for a step that does not offer a stack.
+    expect(stackSelectors()).toHaveLength(0);
+    expect(selection().stackReads).toBe(0);
+
+    for (let step = 0; step < 3; step++) page.next();
+    fixture.detectChanges();
+
+    expect(page.step()).toBe('content');
+    expect(stackSelectors()).toHaveLength(1);
+    expect(selection().stackReads).toBeGreaterThan(0);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Spring Boot');
+  });
+
+  it('offers no stacks, and says so, when the platform publishes none', () => {
+    reachPracticalContent();
+    selection().stacksState.set('ready');
+    fixture.detectChanges();
+
+    expect(stackSelectors()).toHaveLength(0);
+    // The notice is what tells an empty catalog from a read that failed.
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'La plataforma no ofrece stacks del backend',
+    );
+  });
+
+  it('hides the stacks when the challenge is solved in a single file', () => {
+    reachPracticalContent();
+    selection().stackOptions.set([SPRING]);
+    fixture.detectChanges();
+    expect(stackSelectors()).toHaveLength(1);
+
+    page.form.practicalType.set(PracticalChallengeType.BugHunting);
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(stackSelectors()).toHaveLength(0);
+  });
+
+  it('keeps the stacks out of «Contenido» when the practical challenge is left for later', () => {
+    reachPracticalContent();
+    selection().stackOptions.set([SPRING]);
+    page.setContentTiming('later');
+    fixture.detectChanges();
+
+    expect(stackSelectors()).toHaveLength(0);
+  });
+
+  it('creates the challenge with the stack the professor picked in «Contenido»', async () => {
+    reachPracticalContent();
+    selection().stackOptions.set([SPRING]);
+    fixture.detectChanges();
+    createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+
+    pickStack(SPRING.id);
+    expect(selection().chosenStackId()).toBe(SPRING.id);
+
+    page.generatePractical();
+    await settle();
+
+    expect(ensureFromMotor).toHaveBeenCalledWith(
+      CREATED.id,
+      'course-1',
+      PracticalChallengeType.AlgorithmsWithAutomaticTests,
+      COHORT_ID,
+      undefined,
+      undefined,
+      {
+        technologies: ['java'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: null,
+        stackId: SPRING.id,
+      },
+    );
+  });
+
+  it('brings the stack back when the editor hands «Contenido» back', async () => {
+    reachPracticalContent();
+    selection().stackOptions.set([SPRING]);
+    fixture.detectChanges();
+    createChallenge.mockReturnValue(of({ ...CREATED, type: 'PRACTICAL' }));
+    pickStack(SPRING.id);
+    page.generatePractical();
+    await settle();
+
+    // The page is rebuilt from its draft on the way back from the editor.
+    selection().chooseStack(null);
+    fixture.componentRef.setInput('resume', 'content');
+    page.ngOnInit();
+
+    expect(selection().chosenStackId()).toBe(SPRING.id);
   });
 });

@@ -339,7 +339,6 @@
         [class.hud-dialogue-beside-contents]="contentsOpen()"
         [speaker]="talk.character.displayName ?? (talk.character.name | t)"
         [character]="talk.character"
-        [look]="currentLayout()?.mentorLook ?? null"
         [avatarConfig]="talk.avatarConfig ?? null"
         [biome]="currentBiome()"
         [avatar]="talk.character.emoji"
@@ -628,10 +627,7 @@
             class="hud-btn"
             (click)="backToTalk()"
           >
-            {{
-              'hexWorld.backTo'
-                | t: { name: handed.from.character.displayName ?? (handed.from.character.name | t) }
-            }}
+            {{ 'hexWorld.backTo' | t: { name: handed.from.character.name | t } }}
           </generic-button>
         }
       </aside>
@@ -796,7 +792,7 @@
     } @else if (nearNpc(); as npc) {
       <app-hex-npc-prompt
         [emoji]="npc.character.emoji"
-        [characterName]="npc.character.displayName ?? (npc.character.name | t)"
+        [characterName]="npc.character.name | t"
         (talk)="openTalk()"
       />
     } @else if (nearMarket()) {

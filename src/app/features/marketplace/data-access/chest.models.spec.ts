@@ -6,10 +6,12 @@ import {
   DEFAULT_CHEST_RARITY_WEIGHTS,
   compareRarity,
   formatProbability,
+  isCoinsPrize,
   rarityRank,
   suggestRarity,
   toChestOrderStatusEvent,
 } from './chest.models';
+import { MAX_CHEST_COIN_PRIZE } from './market-input-limits';
 
 describe('Chest models constants & pure helpers', () => {
   describe('rarity order and rank', () => {
@@ -184,6 +186,23 @@ describe('Chest models constants & pure helpers', () => {
       expect(failedEvent.status).toBe('REJECTED_INSUFFICIENT_FUNDS');
       expect(failedEvent.reason).toBe('INSUFFICIENT_FUNDS');
       expect(failedEvent.message).toBe('No tenés monedas');
+    });
+  });
+
+  describe('coins prizes (DEC-031, DEC-035 H6)', () => {
+    it('isCoinsPrize is true only for COINS', () => {
+      expect(isCoinsPrize({ rewardKind: 'COINS' })).toBe(true);
+      expect(isCoinsPrize({ rewardKind: 'ITEM' })).toBe(false);
+      expect(isCoinsPrize({ rewardKind: 'XP' })).toBe(false);
+    });
+
+    it('isCoinsPrize treats a prize without rewardKind as an item, like draws stored before coins', () => {
+      expect(isCoinsPrize({})).toBe(false);
+      expect(isCoinsPrize({ rewardKind: null })).toBe(false);
+    });
+
+    it('MAX_CHEST_COIN_PRIZE matches tpi-market ChestLimits.MAX_COIN_PRIZE', () => {
+      expect(MAX_CHEST_COIN_PRIZE).toBe(999_999);
     });
   });
 });

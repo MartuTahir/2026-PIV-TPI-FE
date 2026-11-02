@@ -31,14 +31,17 @@ describe('local date pipes', () => {
     expect(day.transform('2026-10-24T00:00:00Z', 'UTC')).toBe('24/10/2026');
   });
 
-  it('writes day and time with the clock of the language', async () => {
+  it('writes day and time on a 24-hour clock in every language, never AM or PM', async () => {
     const { dateTime, i18n } = setup();
-    const at = new Date(2026, 9, 24, 15, 45);
-    expect(dateTime.transform(at)).toBe('24/10/2026, 15:45');
+    const afternoon = new Date(2026, 9, 24, 15, 45);
+    const midnight = new Date(2026, 9, 24, 0, 5);
+    expect(dateTime.transform(afternoon)).toBe('24/10/2026, 15:45');
+    expect(dateTime.transform(midnight)).toBe('24/10/2026, 00:05');
 
     await i18n.setLang('en');
 
-    expect(dateTime.transform(at)).toMatch(/^10\/24\/2026, 03:45\s?PM$/);
+    expect(dateTime.transform(afternoon)).toBe('10/24/2026, 15:45');
+    expect(dateTime.transform(midnight)).toBe('10/24/2026, 00:05');
   });
 
   it('returns an empty text for a missing or invalid value', () => {

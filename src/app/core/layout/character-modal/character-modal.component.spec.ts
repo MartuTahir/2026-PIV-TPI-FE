@@ -1,7 +1,51 @@
+// @vitest-environment jsdom
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { of } from 'rxjs';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // already initialized
+}
+
+vi.mock('../../../features/harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component', async () => {
+  const { Component: C, input: inp, model: mdl, output: out } = await import('@angular/core');
+  @C({
+    standalone: true,
+    selector: 'app-harbor-avatar-hud',
+    template: '<div data-testid="harbor-avatar-hud"></div>',
+  })
+  class MockHarborAvatarHudComponent {
+    embedded = inp(false);
+    config = inp<unknown>(null);
+    showDialogues = inp(false);
+    dialogues = mdl<string[]>([]);
+    configChange = out<unknown>();
+    ready = out<void>();
+    categoryFocus = out<string>();
+  }
+  return { HarborAvatarHudComponent: MockHarborAvatarHudComponent };
+});
+
+vi.mock('../../../features/roadmap/ui/mentor-preview/mentor-preview.component', async () => {
+  const { Component: C, input: inp } = await import('@angular/core');
+  @C({
+    standalone: true,
+    selector: 'app-mentor-preview',
+    template: '<div data-testid="harbor-avatar-preview"></div>',
+  })
+  class MockMentorPreviewComponent {
+    name = inp<string>('');
+    avatarConfig = inp<unknown>(null);
+    companion = inp<string | null>(null);
+    framing = inp<number | null>(null);
+  }
+  return { MentorPreviewComponent: MockMentorPreviewComponent };
+});
 
 import { AuthService } from '../../auth/auth.service';
 import { provideSpanishI18n } from '../../i18n/i18n-testing';
@@ -16,6 +60,10 @@ import { CharacterModalComponent } from './character-modal.component';
 describe('CharacterModalComponent', () => {
   let fixture: ComponentFixture<CharacterModalComponent>;
   let component: CharacterModalComponent;
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
 
   const mockAvatarService = {
     read: vi.fn(() => sanitizeModularConfig(null)),
@@ -82,6 +130,7 @@ describe('CharacterModalComponent', () => {
         { provide: ProfessorCharacterService, useValue: mockProfessorService },
         { provide: AuthService, useValue: mockAuthService },
       ],
+      schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CharacterModalComponent);
@@ -115,9 +164,7 @@ describe('CharacterModalComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const saveBtn = root().querySelectorAll<HTMLButtonElement>(
-      '.character-modal-actions button',
-    )[1];
+    const saveBtn = root().querySelectorAll<HTMLButtonElement>('.character-modal-footer button')[1];
     expect(saveBtn).toBeDefined();
     expect(saveBtn?.disabled).toBe(true);
 
@@ -153,7 +200,7 @@ describe('CharacterModalComponent', () => {
     ]);
     expect(avatarChangedSpy).toHaveBeenCalled();
     expect(component.dirty()).toBe(false);
-    expect(root().querySelector('.character-modal-feedback')?.textContent).toContain(
+    expect(root().querySelector('.character-modal-applied')?.textContent).toContain(
       'Avatar actualizado',
     );
   });
@@ -164,9 +211,7 @@ describe('CharacterModalComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const saveBtn = root().querySelectorAll<HTMLButtonElement>(
-      '.character-modal-actions button',
-    )[1];
+    const saveBtn = root().querySelectorAll<HTMLButtonElement>('.character-modal-footer button')[1];
     expect(saveBtn?.disabled).toBe(true);
 
     (component as unknown as { updateDialogues: (d: string[]) => void }).updateDialogues([
