@@ -257,10 +257,10 @@ describe('PermissionsAdminPageComponent', () => {
     expect([...editor(fixture).selectedCodes()]).toEqual([]);
   });
 
-  it('reads the packs quietly, since the page shows their failure', () => {
+  it('reads the packs through the service, which is quiet since every reader shows the failure', () => {
     setup('organization');
     const service = TestBed.inject(AccessAdminService);
-    expect(service.packs).toHaveBeenCalledWith(expect.any(Function), { quiet: true });
+    expect(service.packs).toHaveBeenCalledWith(expect.any(Function));
   });
 
   it('retries only the default of a pack that was created but could not be made the default', () => {

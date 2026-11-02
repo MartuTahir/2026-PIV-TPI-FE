@@ -65,6 +65,14 @@
         {{ 'organization.permissions.account.lockedDescription' | t }}
       </generic-callout>
     }
+    @if (editable() && packs.error()) {
+      <generic-callout tone="danger">
+        {{ 'organization.permissions.account.packsError' | t }}
+        <generic-button variant="link" size="sm" (click)="packs.reload()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    }
 
     <div class="summary-row">
       <p class="meta" aria-live="polite">{{ summary() }}</p>

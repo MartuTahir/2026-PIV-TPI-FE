@@ -11,7 +11,6 @@ import {
   CreatePlatformOrganizationRequest,
   PlatformOrganization,
   PlatformOrganizationPage,
-  PlatformOrganizationsQuery,
   UpdatePlatformOrganizationBrandingRequest,
 } from './platform-organizations.models';
 import { UpdateOrganizationEmailDomainsRequest } from './organization-domains.models';
@@ -36,20 +35,6 @@ function quiet(): { context: HttpContext } {
 @Injectable({ providedIn: 'root' })
 export class PlatformOrganizationsService {
   private readonly http = inject(HttpGenericService);
-
-  /** Loads one server-paginated page. The API interceptor maps snake_case fields to camelCase. */
-  page(
-    query: () => PlatformOrganizationsQuery | undefined,
-  ): HttpResourceRef<PlatformOrganizationPage | undefined> {
-    return this.http.resource<PlatformOrganizationPage>(() => {
-      const value = query();
-      if (!value) return undefined;
-      return {
-        url: `${API.platformOrganizations}?page=${value.page}&size=${value.size}`,
-        ...quiet(),
-      };
-    });
-  }
 
   /** Every organization, read page by page: the API filters nothing, so the screen searches the set. */
   all(enabled: () => boolean): ResourceRef<PlatformOrganizationPage | undefined> {

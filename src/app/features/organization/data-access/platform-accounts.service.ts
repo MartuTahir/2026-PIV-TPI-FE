@@ -11,7 +11,6 @@ import {
   InvitePlatformAccountRequest,
   PlatformAccountInvitation,
   PlatformAccountPage,
-  PlatformAccountsQuery,
 } from './access-admin.models';
 import { readAllItems } from './read-all-items';
 
@@ -27,28 +26,21 @@ function quiet(): { context: HttpContext } {
 }
 
 /**
- * Users API for platform account invitations, pagination and lifecycle changes. The platform
- * accounts page shows every failure itself (list state, invite and lifecycle messages), so its
- * requests skip the global toast.
+ * Users API for platform account invitations, the account directory and lifecycle changes. The
+ * platform accounts page shows the failure of the directory and of every change itself (list
+ * state, invite and lifecycle messages), so those skip the global toast. `invitations` keeps it:
+ * the page does not show a failed read of the pending invitations, so the toast is its only notice.
+ * `all` skips it only when the caller asks (see there).
  */
 @Injectable({ providedIn: 'root' })
 export class PlatformAccountsService {
   private readonly http = inject(HttpGenericService);
 
-  page(
-    query: () => PlatformAccountsQuery | undefined,
-  ): HttpResourceRef<PlatformAccountPage | undefined> {
-    return this.http.resource(() => {
-      const value = query();
-      return value
-        ? { url: `${API.platformAccounts}?page=${value.page}&size=${value.size}`, ...quiet() }
-        : undefined;
-    });
-  }
-
   /**
    * Every account, read page by page: the API filters nothing, so the screen searches the set.
-   * `quiet` skips the global toast, for a screen that shows the failure itself.
+   * `quiet` skips the global toast, for a screen that shows the failure itself. The account access
+   * page does not ask for it: it reads the directory only to protect the last active account, and
+   * the toast is its only notice that the check could not be made.
    */
   all(
     enabled: () => boolean,

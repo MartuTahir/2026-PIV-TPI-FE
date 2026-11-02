@@ -210,13 +210,30 @@ describe('AccountAccessPageComponent', () => {
     expect(root().textContent).not.toContain('Leer usuarios de organización');
   });
 
-  it('reads the packs and the base pack quietly, since the page shows their failure', () => {
-    const service = TestBed.inject(AccessAdminService);
-    expect(service.packs).toHaveBeenCalledWith(expect.any(Function), { quiet: true });
-    // A failed base pack stops the editor with an error and a retry (see the test below).
-    expect(service.rolePack).toHaveBeenCalledWith(expect.any(Function), expect.any(Function), {
-      quiet: true,
-    });
+  it('keeps the toast only for the directory read it does not show', () => {
+    // It reads the directory only to protect the last active account: the toast is its notice.
+    expect(TestBed.inject(PlatformAccountsService).all).toHaveBeenCalledWith(expect.any(Function));
+  });
+
+  it('says the packs to add could not be read, with a retry, and keeps the editor', () => {
+    packsResource.error.set(new Error('network'));
+    fixture.detectChanges();
+
+    const callout = root().querySelector('generic-callout[tone="danger"]');
+    expect(callout?.textContent).toContain('No pudimos cargar los packs que se pueden agregar');
+    expect(root().textContent).toContain('Leer cuentas');
+
+    callout?.querySelector('generic-button')?.dispatchEvent(new Event('click', { bubbles: true }));
+    expect(packsResource.reload).toHaveBeenCalled();
+  });
+
+  it('does not offer the packs retry to who cannot add a pack', () => {
+    TestBed.resetTestingModule();
+    granted.set(new Set(['readPlatformAccess', 'readPlatformAccounts']));
+    packsResource.error.set(new Error('network'));
+    create();
+
+    expect(root().querySelector('generic-callout[tone="danger"]')).toBeNull();
   });
 
   it('waits for the effective permissions before showing the editor', () => {

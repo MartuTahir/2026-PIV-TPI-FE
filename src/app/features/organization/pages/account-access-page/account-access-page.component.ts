@@ -140,18 +140,17 @@ export class AccountAccessPageComponent {
     () => this.accountId(),
   );
   protected readonly catalogue = this.service.catalogue(() => this.scope);
-  /** A failed read shows the partial access notice: no global toast. */
-  protected readonly packs = this.service.packs(() => this.scope, { quiet: true });
+  /** Only feeds «Agregar pack»: a failed read shows a callout with a retry over the editor. */
+  protected readonly packs = this.service.packs(() => this.scope);
   /** Role whose base pack the account gets, when that role belongs to this scope. */
   private readonly baseRole = computed(() => {
     const role = this.access.value()?.account?.role;
     return role && this.roleBelongsToScope(role) ? role : undefined;
   });
-  /** A failed base pack stops the editor with an error and a retry (loadFailed): no global toast. */
+  /** A failed base pack stops the editor with an error and a retry (loadFailed). */
   protected readonly rolePack = this.service.rolePack(
     () => this.scope,
     () => this.baseRole(),
-    { quiet: true },
   );
   /**
    * The editor needs the effective permissions and the base pack as much as the account itself: a

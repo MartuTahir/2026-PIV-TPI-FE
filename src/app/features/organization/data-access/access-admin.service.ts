@@ -9,7 +9,6 @@ import { HttpGenericService } from '../../../core/http/http-generic.service';
 import {
   AccessScope,
   AccountAccess,
-  CopyOrganizationPackRequest,
   CreateOrganizationPackRequest,
   EffectivePermissions,
   PermissionCatalogueItem,
@@ -29,16 +28,18 @@ function quiet(): { context: HttpContext } {
 
 /**
  * Read and mutation operations for organization and platform permission administration. Every
- * screen shows the failure of the account reads and of every change next to it (access denied,
- * conflicts, validation), so those skip the global toast; `packs` does it only when the caller
- * asks, because the platform accounts page does not show its failure. `rolePack` takes the same
- * option; its only reader, the account access page, asks for it.
+ * request skips the global toast: each screen shows the failure of its reads and of every change
+ * next to it (access denied, conflicts, validation), or absorbs a read it can do without (see
+ * `catalogue`).
  */
 @Injectable({ providedIn: 'root' })
 export class AccessAdminService {
   private readonly http = inject(HttpGenericService);
 
-  /** The account access page and the permissions page both show a failed catalogue. */
+  /**
+   * The account access page and the permissions page show a failed catalogue; the platform
+   * accounts page absorbs it (a pack then lists its permission codes instead of their names).
+   */
   catalogue(
     scope: () => AccessScope | undefined,
   ): HttpResourceRef<readonly PermissionCatalogueItem[] | undefined> {
@@ -55,24 +56,25 @@ export class AccessAdminService {
     });
   }
 
-  /** `quiet` skips the global toast, for a screen that shows the failure itself. */
+  /**
+   * Its three readers show a failure: the permissions page (its error state), the account access
+   * page (a callout over «Agregar pack») and the platform accounts page (a callout that holds the
+   * invitation).
+   */
   packs(
     scope: () => AccessScope | undefined,
-    options: { quiet?: boolean } = {},
   ): HttpResourceRef<readonly PermissionPack[] | undefined> {
     return this.http.resource(() => {
       const value = scope();
       if (!value) return undefined;
-      const url = value === 'platform' ? API.platformPacks : API.organizationPacks;
-      return options.quiet ? { url, ...quiet() } : url;
+      return { url: value === 'platform' ? API.platformPacks : API.organizationPacks, ...quiet() };
     });
   }
 
-  /** `quiet` skips the global toast, for a screen that shows the failure itself. */
+  /** Its only reader, the account access page, stops the editor with an error and a retry. */
   rolePack(
     scope: () => AccessScope,
     role: () => PermissionRole | undefined,
-    options: { quiet?: boolean } = {},
   ): HttpResourceRef<RolePermissionPack | undefined> {
     return this.http.resource(() => {
       let url: string;
@@ -83,7 +85,7 @@ export class AccessAdminService {
         if (!roleValue) return undefined;
         url = API.organizationPermissionRole(roleValue);
       }
-      return options.quiet ? { url, ...quiet() } : url;
+      return { url, ...quiet() };
     });
   }
 
@@ -117,10 +119,6 @@ export class AccessAdminService {
     });
   }
 
-  createOrganizationPack(body: CreateOrganizationPackRequest): Observable<PermissionPack> {
-    return this.createPack('organization', body);
-  }
-
   createPack(scope: AccessScope, body: CreateOrganizationPackRequest): Observable<PermissionPack> {
     const endpoint = scope === 'platform' ? API.platformPacks : API.organizationPacks;
     return this.http.post<PermissionPack, CreateOrganizationPackRequest>(endpoint, body, quiet());
@@ -135,23 +133,6 @@ export class AccessAdminService {
       body,
       quiet(),
     );
-  }
-
-  copyOrganizationPack(
-    packId: string,
-    body: CopyOrganizationPackRequest,
-  ): Observable<PermissionPack> {
-    return this.http.post<PermissionPack, CopyOrganizationPackRequest>(
-      API.copyOrganizationPack(packId),
-      body,
-    );
-  }
-
-  updateOrganizationPackPermissions(
-    packId: string,
-    permissions: readonly string[],
-  ): Observable<void> {
-    return this.updatePackPermissions('organization', packId, permissions);
   }
 
   updatePackPermissions(
@@ -173,10 +154,6 @@ export class AccessAdminService {
   /** Drops the organization's customization of a factory pack. */
   resetPackPermissions(packId: string): Observable<void> {
     return this.http.delete<void>(API.organizationPackPermissions(packId), quiet());
-  }
-
-  deleteOrganizationPack(packId: string): Observable<void> {
-    return this.deletePack('organization', packId);
   }
 
   deletePack(scope: AccessScope, packId: string): Observable<void> {

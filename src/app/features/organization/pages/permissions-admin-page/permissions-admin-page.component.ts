@@ -194,7 +194,7 @@ export class PermissionsAdminPageComponent {
   );
   protected readonly catalogue = this.service.catalogue(() => this.scope);
   // The page shows a failed read of the packs with a retry.
-  protected readonly packs = this.service.packs(() => this.scope, { quiet: true });
+  protected readonly packs = this.service.packs(() => this.scope);
 
   protected readonly scopedCatalogue = computed(() =>
     (this.catalogue.value() ?? []).filter(item => item.scope.toLowerCase() === this.scope),

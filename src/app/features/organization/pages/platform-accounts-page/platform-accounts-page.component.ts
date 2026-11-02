@@ -160,7 +160,8 @@ export class PlatformAccountsPageComponent {
   });
   /**
    * Platform packs the invitation can carry. Only who can change access picks one; anyone else
-   * invites without a pack and the backend gives the new account the read-only one.
+   * invites without a pack and the backend gives the new account the read-only one. A failed read
+   * shows a callout with a retry and holds the invitation (packsFailed).
    */
   protected readonly packs = this.accessAdmin.packs(() =>
     this.canReadAccess() && this.canManageAccess() ? 'platform' : undefined,

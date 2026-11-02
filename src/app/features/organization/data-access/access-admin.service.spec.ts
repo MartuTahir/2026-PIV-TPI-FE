@@ -33,8 +33,8 @@ describe('AccessAdminService', () => {
     TestBed.tick();
 
     const packsRequest = http.expectOne(API.organizationPacks);
-    // The platform accounts page does not show a failed pack read: it keeps the toast.
-    expect(packsRequest.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    // Its three readers show a failed read themselves: no global toast.
+    expect(packsRequest.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     packsRequest.flush([
       {
         id: 'pack-1',
@@ -155,14 +155,14 @@ describe('AccessAdminService', () => {
     expect(resource.value()?.role).toBe('PLATFORM_SUPER_ADMIN');
   });
 
-  it('reads quietly what the screens show themselves, and packs and role packs only on request', () => {
+  it('reads quietly, since every reader shows or absorbs the failure itself', () => {
     TestBed.runInInjectionContext(() => {
       service.catalogue(() => 'organization');
       service.effectivePermissions(
         () => 'organization',
         () => 'user-1',
       );
-      service.packs(() => 'platform', { quiet: true });
+      service.packs(() => 'platform');
       service.rolePack(
         () => 'organization',
         () => 'GESTOR',
@@ -170,7 +170,6 @@ describe('AccessAdminService', () => {
       service.rolePack(
         () => 'platform',
         () => undefined,
-        { quiet: true },
       );
     });
     TestBed.tick();
@@ -184,13 +183,13 @@ describe('AccessAdminService', () => {
     expect(quiet(API.organizationPermissionCatalogue)).toBe(true);
     expect(quiet(API.organizationAccountEffectivePermissions('user-1'))).toBe(true);
     expect(quiet(API.platformPacks)).toBe(true);
-    expect(quiet(API.organizationPermissionRole('GESTOR'))).toBe(false);
+    expect(quiet(API.organizationPermissionRole('GESTOR'))).toBe(true);
     expect(quiet(API.platformPermissionRole('PLATFORM_SUPER_ADMIN'))).toBe(true);
   });
 
   it('creates organization packs with the API contract field names', () => {
     service
-      .createOrganizationPack({
+      .createPack('organization', {
         key: 'limited-observer',
         name: 'Observador',
         description: 'Solo lectura',
