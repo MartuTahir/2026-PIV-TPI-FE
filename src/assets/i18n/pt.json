@@ -9200,7 +9200,8 @@
       "header": {
         "title": "Desafio teórico",
         "subtitle": "Responda às perguntas.",
-        "backToRoadmap": "Voltar ao roteiro"
+        "backToRoadmap": "Voltar ao roteiro",
+        "backToCourse": "Voltar ao curso"
       },
       "modeChoice": {
         "title": "Como você quer ver o desafio?",
@@ -9232,16 +9233,16 @@
         "noteLate": "O prazo venceu: valem as respostas que você salvou antes. Não pode ser revertido."
       },
       "sent": {
-        "sendingTitle": "Entregando",
         "sending": "Entregando sua tentativa…",
-        "title": "Entrega realizada com sucesso!",
-        "text": "Sua tentativa foi enviada com sucesso.",
-        "seeResult": "Ver resultado"
+        "waitingItems": "Verificando o que aconteceu com seus itens…",
+        "seeResult": "Ver o resultado sem esperar",
+        "title": "Entrega realizada com sucesso!"
       },
       "review": {
         "title": "Minhas respostas",
         "subtitle": "O que você respondeu e como cada pergunta saiu.",
-        "back": "Voltar à tentativa",
+        "backToAttempts": "Voltar às minhas tentativas",
+        "backToSummary": "Voltar ao resumo",
         "loading": "Carregando suas respostas...",
         "loadErrorTitle": "Não foi possível abrir suas respostas",
         "notFound": "Não foi encontrada uma tentativa disponível para revisão. Abra-a novamente pelo desafio.",
@@ -9285,6 +9286,7 @@
         "expiredTitle": "O prazo de correção venceu",
         "expiredText": "O prazo de correção terminou e a tentativa foi encerrada sem nota.",
         "viewAnswers": "Ver minhas respostas",
+        "viewSummary": "Ver resumo",
         "showDetail": "Ver detalhes nesta tela",
         "closedTitle": "A tentativa foi encerrada",
         "closedText": "O tempo acabou e esse desafio fecha sem entrega no vencimento, portanto não há nota.",
@@ -15612,6 +15614,7 @@
   },
   "invitation": {
     "page": {
+      "errorTitle": "Não conseguimos abrir seu convite",
       "title": "Você foi convidado para um curso",
       "errorTitle": "Não conseguimos abrir seu convite",
       "invitationFor": "Convite para {{ email }}",
@@ -22898,6 +22901,35 @@
       "libraryAgainOne": "Você tem {{ count }} salvo: qual quer ver de novo?",
       "libraryAgainMany": "Você tem {{ count }} salvos: qual quer ver de novo?"
     }
+  },
+  "challengeItemRecap": {
+    "title": "Seus itens depois do desafio",
+    "intro": "Assim ficaram os itens que você levou ao desafio.",
+    "itemNames": {
+      "ABSORB_FAILURE": "Escudo",
+      "BOOST_XP": "Potencializador de XP",
+      "BOOST_COINS": "Potencializador de moedas"
+    },
+    "itemUsed": "Foi usado durante o desafio.",
+    "itemKept": "Não foi usado e mantém suas cargas.",
+    "itemPending": "Ainda está sendo registrado se foi usado.",
+    "itemPendingHint": "Confira seu inventário em alguns minutos.",
+    "itemStatus": {
+      "ABSORB_FAILURE": {
+        "used": "O escudo absorveu uma falha.",
+        "kept": "O escudo não precisou ser ativado."
+      },
+      "BOOST_XP": {
+        "used": "O boost de experiência foi aplicado.",
+        "kept": "Não foi usado e mantém suas cargas."
+      },
+      "BOOST_COINS": {
+        "used": "O boost de moedas foi aplicado.",
+        "kept": "Não foi usado e mantém suas cargas."
+      }
+    },
+    "xpBonus": "+{{ xp }} XP pelo boost",
+    "coinsBoostApplied": "O boost foi aplicado às moedas que você ganhou."
   },
   "hexWorld": {
     "readingFailed": "Não foi possível verificar seu progresso de leitura. Tente novamente para ver o status atualizado.",

@@ -151,6 +151,15 @@
   margin-inline: auto;
 }
 
+.hud-panel-center .feedback-item-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hud-panel-center .feedback-item-actions generic-button {
+  margin-inline: 0;
+}
+
 /* The title on the left and the close button on the right, on one row. */
 .hud-contents-head {
   display: grid;

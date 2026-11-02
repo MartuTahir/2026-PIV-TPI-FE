@@ -31,8 +31,8 @@ import {
 import { AttemptSettlementService } from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
+import { NodeFeedbackService } from '../../../data-access/node-feedback.service';
 import {
-  ARCADE_SENT_MS,
   AUTOSAVE_DELAY_MS,
   AttemptPageComponent,
   MIN_SENDING_MS,
@@ -41,9 +41,6 @@ import {
 
 /** Lets the delivery animation run its course: the plane, the tick, and the result in the page. */
 const ANIMATION_MS = MIN_SENDING_MS + SENT_MS + 50;
-
-/** The same, in the arcade with a grade: the tick stays longer, before the tour back. */
-const ARCADE_ANIMATION_MS = MIN_SENDING_MS + ARCADE_SENT_MS + 50;
 
 /** Waits for the test attempts to load on demand (they come with an `import()`). */
 const settleDevAttempts = async (): Promise<void> => {
@@ -138,6 +135,19 @@ describe('AttemptPageComponent', () => {
         { provide: StudentAttemptService, useValue: service },
         // The settlement reads Motor and Accounting; these specs have no course to read it from.
         { provide: AttemptSettlementService, useValue: { settle: vi.fn() } },
+        // The attempts entered with no items: the item summary answers at once, with none.
+        {
+          provide: NodeFeedbackService,
+          useValue: {
+            settledSummary: vi.fn(() =>
+              of({
+                feedbackState: 'NOT_PRACTICAL',
+                summaryItems: [],
+                result: { reservedItems: [] },
+              }),
+            ),
+          },
+        },
         {
           provide: IntegrityTelemetryService,
           useValue: {
@@ -453,7 +463,7 @@ describe('AttemptPageComponent', () => {
         expect(page.needsModeChoice()).toBe(true);
       });
 
-      it('leaves a delivered attempt to its unit, or to the home when the unit is unknown', () => {
+      it('leaves a delivered attempt to its course, or to the home when the course is unknown', () => {
         const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
         const page = render(false);
 
@@ -461,7 +471,7 @@ describe('AttemptPageComponent', () => {
         expect(navigate).toHaveBeenCalledWith(['/dashboard']);
       });
 
-      it('goes back to the world an attempts list kept, with the selected roadmap', () => {
+      it('goes back to the world and keeps the selected roadmap from the attempts list', () => {
         const world = '/roadmap/play/c1/s1?roadmap=map-2';
         TestBed.overrideProvider(ActivatedRoute, {
           useValue: { snapshot: { queryParamMap: convertToParamMap({ returnUrl: world }) } },
@@ -476,7 +486,7 @@ describe('AttemptPageComponent', () => {
         expect(router.serializeUrl(tree)).toBe(world);
       });
 
-      it('goes back to the worlds of the course when it does not know the unit', () => {
+      it('goes back to the course worlds when the unit is unknown', () => {
         TestBed.overrideProvider(ActivatedRoute, {
           useValue: { snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1' }) } },
         });
@@ -488,18 +498,20 @@ describe('AttemptPageComponent', () => {
         expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1']);
       });
 
-      it('leaves a delivered attempt to the unit it came from', () => {
+      it('leaves a delivered attempt to its course, not to the unit it came from', () => {
         TestBed.overrideProvider(ActivatedRoute, {
           useValue: {
             snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1', sectionId: 's1' }) },
           },
         });
-        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const navigateByUrl = vi
+          .spyOn(TestBed.inject(Router), 'navigateByUrl')
+          .mockResolvedValue(true);
         const page = render(false);
 
         page.leaveDelivered();
 
-        expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1', 's1']);
+        expect(navigateByUrl).toHaveBeenCalledWith('/courses/c1/general');
       });
 
       it('has none when the attempt does not know its unit', () => {
@@ -1663,13 +1675,8 @@ describe('AttemptPageComponent', () => {
     expect(page.outcomes()).not.toBeNull();
     expect(walkway.outcomes()).toBeNull();
 
-    // The tick stays long enough to press "Ver resultado": the classic time is not enough.
+    // The tick goes by itself, with nothing to press, and the tour back comes next.
     vi.advanceTimersByTime(ANIMATION_MS);
-    fixture.detectChanges();
-    expect(page.delivery()).toBe('sent');
-    expect(walkway.outcomes()).toBeNull();
-
-    vi.advanceTimersByTime(ARCADE_ANIMATION_MS - ANIMATION_MS);
     fixture.detectChanges();
 
     expect(page.delivery()).toBe('idle');
@@ -1959,7 +1966,7 @@ describe('AttemptPageComponent', () => {
       );
     const dialogs = (): { confirm: HTMLElement | null; sent: HTMLElement | null } => ({
       confirm: host().querySelector('[role="alertdialog"]'),
-      sent: host().querySelector('generic-callout.delivery-status'),
+      sent: host().querySelector('.delivery-status'),
     });
 
     const freeView = { ...view, navigation: 'FREE' as const, questions: three };
@@ -2240,14 +2247,14 @@ describe('AttemptPageComponent', () => {
         items: [{ itemVersionId: 7, pointsObtained: grade, pointsPossible: 100 }],
       });
 
-      it('flies the plane, then shows the green tick, then the result with the grade', () => {
+      it('turns a spinner, then shows the green tick, then the result with the grade', () => {
         service.submit.mockReturnValue(of(graded(80)));
         const page = render();
 
         page.submit();
         fixture.detectChanges();
         expect(page.delivery()).toBe('sending');
-        expect(dialogs().sent?.querySelector('.plane')).not.toBeNull();
+        expect(dialogs().sent?.querySelector('generic-spinner')).not.toBeNull();
         // The status takes the place of the questions, in the page.
         expect(host().querySelector('.stage')).toBeNull();
 
@@ -2262,6 +2269,68 @@ describe('AttemptPageComponent', () => {
         expect(dialogs().sent).toBeNull();
         expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
         expect(host().querySelector('generic-modal, [role="dialog"]')).toBeNull();
+      });
+
+      it('after the tick shows the items recap, whose button leads to the summary, not to the answers', () => {
+        const feedback = TestBed.inject(NodeFeedbackService) as unknown as {
+          settledSummary: ReturnType<typeof vi.fn>;
+        };
+        feedback.settledSummary.mockReturnValue(
+          of({
+            feedbackState: 'NOT_PRACTICAL',
+            summaryItems: [],
+            result: {
+              verdict: 'PASSED',
+              reservedItems: [{ itemInstanceId: 'shield-1', itemEffect: 'ABSORB_FAILURE' }],
+              consumedItemIds: [],
+            },
+          }),
+        );
+        service.submit.mockReturnValue(of(graded(80)));
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        const page = render();
+
+        page.submit();
+        vi.advanceTimersByTime(ANIMATION_MS);
+        fixture.detectChanges();
+        expect(host().querySelector('app-attempt-item-recap')).not.toBeNull();
+
+        button('theoretical.attempt.result.viewSummary')?.querySelector('button')?.click();
+        fixture.detectChanges();
+
+        expect(host().querySelector('app-attempt-item-recap')).toBeNull();
+        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('lets the student skip the wait for the items once the delivery is in, and shows the result', () => {
+        const feedback = TestBed.inject(NodeFeedbackService) as unknown as {
+          settledSummary: ReturnType<typeof vi.fn>;
+        };
+        // Accounting never answers: without the way out the spinner would stay.
+        const pendingItems = new Subject<never>();
+        feedback.settledSummary.mockReturnValue(pendingItems);
+        service.submit.mockReturnValue(of(graded(80)));
+        const page = render();
+
+        page.submit();
+        fixture.detectChanges();
+        expect(button('theoretical.attempt.sent.seeResult')).toBeUndefined();
+
+        vi.advanceTimersByTime(MIN_SENDING_MS);
+        fixture.detectChanges();
+        expect(page.delivery()).toBe('sending');
+        expect(dialogs().sent?.textContent).toContain('theoretical.attempt.sent.waitingItems');
+
+        button('theoretical.attempt.sent.seeResult')?.querySelector('button')?.click();
+        fixture.detectChanges();
+        expect(pendingItems.observed).toBe(false);
+        expect(page.delivery()).toBe('sent');
+
+        vi.advanceTimersByTime(SENT_MS);
+        fixture.detectChanges();
+        expect(host().querySelector('app-attempt-item-recap')).toBeNull();
+        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
       });
 
       it('announces the delivery status in a live region, not in a modal', () => {
@@ -2279,8 +2348,9 @@ describe('AttemptPageComponent', () => {
         vi.advanceTimersByTime(MIN_SENDING_MS);
         fixture.detectChanges();
         expect(page.delivery()).toBe('sent');
-        expect(status.textContent).toContain('theoretical.attempt.sent.text');
-        expect(button('theoretical.attempt.sent.seeResult')).toBeDefined();
+        expect(status.textContent).toContain('theoretical.attempt.sent.title');
+        // Nothing to press: the tick goes by itself.
+        expect(status.querySelector('button')).toBeNull();
       });
 
       it('shows the tick at once, with no wait for the plane, under reduced motion', () => {
@@ -2402,13 +2472,6 @@ describe('AttemptPageComponent', () => {
         vi.advanceTimersByTime(ANIMATION_MS);
         fixture.detectChanges();
 
-        // Like a grade, the tick stays longer: the tour back and the sign come next, and the
-        // page does not scroll to the detail by itself before them.
-        expect(page.delivery()).toBe('sent');
-
-        vi.advanceTimersByTime(ARCADE_ANIMATION_MS - ANIMATION_MS);
-        fixture.detectChanges();
-
         expect(page.delivery()).toBe('idle');
         expect(page.arcadeDetail()).toBeNull();
         expect(host().querySelector('.attempt-detail')).toBeNull();
@@ -2438,7 +2501,7 @@ describe('AttemptPageComponent', () => {
         const page = render();
 
         fixture.debugElement.query(By.css('app-arcade-walkway')).triggerEventHandler('exit');
-        vi.advanceTimersByTime(ARCADE_ANIMATION_MS);
+        vi.advanceTimersByTime(ANIMATION_MS);
         expect(page.delivery()).toBe('idle');
 
         const walkway = fixture.debugElement.query(By.css('app-arcade-walkway'))

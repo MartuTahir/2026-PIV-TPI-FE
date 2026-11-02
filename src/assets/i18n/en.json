@@ -9200,7 +9200,8 @@
       "header": {
         "title": "Theoretical challenge",
         "subtitle": "Answer the questions.",
-        "backToRoadmap": "Back to roadmap"
+        "backToRoadmap": "Back to roadmap",
+        "backToCourse": "Back to course"
       },
       "modeChoice": {
         "title": "How would you like to view the challenge?",
@@ -9232,16 +9233,16 @@
         "noteLate": "The deadline passed: the answers you saved before it are taken. This cannot be undone."
       },
       "sent": {
-        "sendingTitle": "Submitting",
         "sending": "Submitting your attempt…",
-        "title": "Submitted!",
-        "text": "Your attempt was delivered successfully.",
-        "seeResult": "See result"
+        "waitingItems": "Checking what happened to your items…",
+        "seeResult": "See the result without waiting",
+        "title": "Submitted!"
       },
       "review": {
         "title": "My answers",
         "subtitle": "What you answered and how each question went.",
-        "back": "Back to the attempt",
+        "backToAttempts": "Back to my attempts",
+        "backToSummary": "Back to summary",
         "loading": "Loading your answers...",
         "loadErrorTitle": "We could not open your answers",
         "notFound": "We could not find an attempt available for review. Open it from the challenge again.",
@@ -9285,6 +9286,7 @@
         "expiredTitle": "The correction period ended",
         "expiredText": "The grading deadline passed and the attempt closed without a grade.",
         "viewAnswers": "See my answers",
+        "viewSummary": "See summary",
         "showDetail": "Show details on this screen",
         "closedTitle": "The attempt was closed",
         "closedText": "The time ran out and this challenge closes without a submission, so there is no grade.",
@@ -22898,6 +22900,35 @@
       "libraryAgainOne": "You have {{ count }} saved: which one do you want to see again?",
       "libraryAgainMany": "You have {{ count }} saved: which one do you want to see again?"
     }
+  },
+  "challengeItemRecap": {
+    "title": "Your items after the challenge",
+    "intro": "This is what happened to the items you brought into the challenge.",
+    "itemNames": {
+      "ABSORB_FAILURE": "Shield",
+      "BOOST_XP": "XP boost",
+      "BOOST_COINS": "Coin boost"
+    },
+    "itemUsed": "Used during the challenge.",
+    "itemKept": "Unused and its charges remain.",
+    "itemPending": "Whether it was used is still being recorded.",
+    "itemPendingHint": "Check your inventory in a few minutes.",
+    "itemStatus": {
+      "ABSORB_FAILURE": {
+        "used": "The shield absorbed a failure.",
+        "kept": "The shield did not need to activate."
+      },
+      "BOOST_XP": {
+        "used": "The XP boost was applied.",
+        "kept": "Unused and its charges remain."
+      },
+      "BOOST_COINS": {
+        "used": "The coin boost was applied.",
+        "kept": "Unused and its charges remain."
+      }
+    },
+    "xpBonus": "+{{ xp }} XP from the boost",
+    "coinsBoostApplied": "The boost was applied to the coins you earned."
   },
   "hexWorld": {
     "readingFailed": "We could not read your reading progress. Try again to see its current state.",

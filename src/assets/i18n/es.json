@@ -9200,7 +9200,8 @@
       "header": {
         "title": "Desafío teórico",
         "subtitle": "Respondé las preguntas.",
-        "backToRoadmap": "Volver al roadmap"
+        "backToRoadmap": "Volver al roadmap",
+        "backToCourse": "Volver al curso"
       },
       "modeChoice": {
         "title": "¿Cómo querés ver el desafío?",
@@ -9232,16 +9233,16 @@
         "noteLate": "Venció el plazo: se toman las respuestas que guardaste antes. No se puede revertir."
       },
       "sent": {
-        "sendingTitle": "Entregando",
         "sending": "Entregando tu intento…",
-        "title": "¡Entrega exitosa!",
-        "text": "Tu intento se entregó correctamente.",
-        "seeResult": "Ver resultado"
+        "waitingItems": "Revisando qué pasó con tus ítems…",
+        "seeResult": "Ver resultado sin esperar",
+        "title": "¡Entrega exitosa!"
       },
       "review": {
         "title": "Mis respuestas",
         "subtitle": "Qué respondiste y cómo salió cada pregunta.",
-        "back": "Volver al intento",
+        "backToAttempts": "Volver a mis intentos",
+        "backToSummary": "Volver al resumen",
         "loading": "Cargando tus respuestas...",
         "loadErrorTitle": "No pudimos abrir tus respuestas",
         "notFound": "No encontramos un intento disponible para revisar. Volvé a abrirlo desde el desafío.",
@@ -9285,6 +9286,7 @@
         "expiredTitle": "Venció el plazo de corrección",
         "expiredText": "El plazo de corrección terminó y el intento se cerró sin nota.",
         "viewAnswers": "Ver mis respuestas",
+        "viewSummary": "Ver resumen",
         "showDetail": "Ver detalle en esta pantalla",
         "closedTitle": "El intento se cerró",
         "closedText": "Se terminó el tiempo y este desafío se cierra sin entrega al vencer, así que no hay nota.",
@@ -22898,6 +22900,35 @@
       "libraryAgainOne": "Tenés guardado {{ count }}: ¿cuál querés volver a ver?",
       "libraryAgainMany": "Tenés guardados {{ count }}: ¿cuál querés volver a ver?"
     }
+  },
+  "challengeItemRecap": {
+    "title": "Tus ítems después del desafío",
+    "intro": "Así quedaron los ítems que llevaste al desafío.",
+    "itemNames": {
+      "ABSORB_FAILURE": "Escudo",
+      "BOOST_XP": "Potenciador de XP",
+      "BOOST_COINS": "Potenciador de monedas"
+    },
+    "itemUsed": "Se usó durante el desafío.",
+    "itemKept": "No se usó y conserva sus cargas.",
+    "itemPending": "Todavía se está registrando si se usó.",
+    "itemPendingHint": "Revisá tu inventario en unos minutos.",
+    "itemStatus": {
+      "ABSORB_FAILURE": {
+        "used": "El escudo absorbió un fallo.",
+        "kept": "El escudo no tuvo que activarse."
+      },
+      "BOOST_XP": {
+        "used": "Se aplicó el boost de experiencia.",
+        "kept": "No se usó y conserva sus cargas."
+      },
+      "BOOST_COINS": {
+        "used": "Se aplicó el boost de monedas.",
+        "kept": "No se usó y conserva sus cargas."
+      }
+    },
+    "xpBonus": "+{{ xp }} XP por el boost",
+    "coinsBoostApplied": "El boost se aplicó a las monedas que ganaste."
   },
   "hexWorld": {
     "readingFailed": "No pudimos consultar tu progreso de lectura. Volvé a intentarlo para ver el estado actualizado.",
