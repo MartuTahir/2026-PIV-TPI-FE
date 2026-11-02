@@ -22,6 +22,11 @@
       }
     }
   },
+  "legalText": {
+    "newTab": "(abre em outra aba)",
+    "table": "Tabela",
+    "footnotes": "Notas"
+  },
   "termsAcceptance": {
     "loading": "Carregando os termos atuais…",
     "loadError": "Não foi possível carregar os termos atuais. Tente novamente em alguns segundos.",
@@ -89,6 +94,7 @@
       "action": "Voltar ao início"
     },
     "byCode": {
+      "PAYLOAD_TOO_LARGE": "O conteúdo enviado ultrapassa o tamanho máximo permitido. Reduza-o e tente novamente.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "Para criar ou guardar um prático, você precisa vincular sua conta do GitHub e completar seu nome de usuário e e-mail de autor. Vincule-os pelo seu perfil e tente novamente.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "Não foi possível verificar se sua conta está habilitada para criar práticos. Tente novamente em instantes; seu formulário foi mantido.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Este formato não preserva todas as perguntas ou seus critérios. Escolha JSON para baixar o banco completo.",
@@ -11118,6 +11124,7 @@
       "cancelScheduleConfirmText": "A versão retornará ao status de rascunho e não entrará em vigor automaticamente. Os usuários que já haviam visto o aviso desta versão também serão avisados de que o lançamento foi cancelado.",
       "errors": {
         "validation": "Revise o conteúdo: falta algo no idioma de reserva (fallback).",
+        "tooLarge": "O conteúdo é longo demais: somando todos os perfis e idiomas, ele ultrapassa o limite de {{ maxKb }} KB. Encurte o texto e salve novamente.",
         "saveFailed": "Não foi possível salvar o rascunho. Tente novamente em alguns segundos.",
         "scheduleFailed": "Não conseguimos programar a versão. Tente de novo em alguns segundos.",
         "cancelScheduleFailed": "Não foi possível cancelar a programação. Tente novamente em alguns segundos.",
