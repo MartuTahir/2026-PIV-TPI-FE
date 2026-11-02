@@ -22,6 +22,7 @@ import {
 } from '../../data-access/attempt-feedback.models';
 import {
   adjustmentModifiersOf,
+  streakBonusesOf,
   streakBoostsOf,
 } from '../../data-access/experience-modifiers.rules';
 import { breakdownRowName, criterionIdName, rowNamers } from '../../data-access/breakdown-row-name';
@@ -128,7 +129,7 @@ export class ResultSummaryComponent {
   private animationStartedAt = 0;
   private animationDurationMs = TEXT_COUNT_DURATION_MS;
   private animationExperienceSegments: ExperienceSegmentView[] = [];
-  private animationAdjustmentDelta = 0;
+  private animationModifierDelta = 0;
   private animationAdjustmentStartMs = 0;
   private animationAdjustmentDurationMs = 0;
   private animationResultTarget: number | null = null;
@@ -176,9 +177,10 @@ export class ResultSummaryComponent {
     this.animatedExperience.set(experience === null ? null : 0);
     this.animatedCoins.set(this.animationCoinsTarget === null ? null : 0);
     this.animationExperienceSegments = segments;
-    this.animationAdjustmentDelta = this.compact()
+    const modifiers = this.experienceBreakdown()?.modifiers ?? [];
+    this.animationModifierDelta = this.compact()
       ? 0
-      : adjustmentModifiersOf(this.experienceBreakdown()?.modifiers ?? []).reduce(
+      : [...adjustmentModifiersOf(modifiers), ...streakBonusesOf(modifiers)].reduce(
           (total, modifier) => total + modifier.bonusXp,
           0,
         );
@@ -189,7 +191,7 @@ export class ResultSummaryComponent {
     );
     const boostSegment = this.animationExperienceSegments.find(segment => segment.kind !== 'row');
     this.animationAdjustmentDurationMs =
-      this.animationAdjustmentDelta === 0
+      this.animationModifierDelta === 0
         ? 0
         : boostSegment
           ? Math.max(1, boostSegment.delay - this.animationAdjustmentStartMs)
@@ -787,7 +789,10 @@ export class ResultSummaryComponent {
         this.animationExperienceSegments.length > 0
           ? progress >= 1
             ? this.animationExperienceTarget
-            : rowXp + this.animationAdjustmentDelta * adjustmentProgress + boostXp
+            : Math.min(
+                this.animationExperienceTarget,
+                rowXp + this.animationModifierDelta * adjustmentProgress + boostXp,
+              )
           : this.animationExperienceTarget * eased;
       this.animatedExperience.set(experienceValue);
     }

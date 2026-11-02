@@ -528,6 +528,40 @@ describe('ResultSummaryComponent', () => {
     }
   });
 
+  it('counts fixed streak bonuses before the animation ends when the breakdown arrives late', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      fixture.componentRef.setInput('experience', 95);
+      fixture.componentRef.setInput('experienceBreakdown', null);
+      fixture.componentRef.setInput('textAnimationKey', 'late-fixed-bonus');
+      fixture.componentRef.setInput('textAnimationActive', true);
+      fixture.detectChanges();
+      vi.advanceTimersByTime(900);
+      fixture.detectChanges();
+      fixture.componentRef.setInput('experienceBreakdown', {
+        totalAwarded: 95,
+        rows: [{ rowId: 'criterion-tests', xpAwarded: 70 }],
+        modifiers: [
+          { type: 'DAILY_STREAK_BOOST', bonusXp: 10, streakLength: 5, boostPercent: 10 },
+          { type: 'DAILY_GOAL', bonusXp: 5, streakLength: 1, bonusCoins: 1 },
+          { type: 'DAILY_STREAK', bonusXp: 10, streakLength: 5, bonusCoins: 2 },
+        ],
+      });
+      fixture.detectChanges();
+      for (let elapsed = 0; elapsed < 2100; elapsed += 100) {
+        vi.advanceTimersByTime(100);
+        fixture.detectChanges();
+        expect(Number(component.displayedExperienceText())).toBeLessThanOrEqual(95);
+      }
+      expect(Number(component.displayedExperienceText())).toBeGreaterThan(90);
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(component.displayedExperienceText()).toBe('95');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('draws one segment per evaluation as wide as its points, with the pass mark', () => {
     expect(component.segments().map(segment => segment.width)).toEqual([40, 51.5]);
     expect(host.querySelectorAll('.seg').length).toBe(2);
