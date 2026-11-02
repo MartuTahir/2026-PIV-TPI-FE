@@ -27,6 +27,8 @@ describe('Lava curtain delivery integration', () => {
     ]);
     fixture.componentRef.setInput('world', 'LAVA');
     fixture.componentRef.setInput('pet', { kind: 'DRONE' });
+    // Answered: an empty submission skips the tour back and goes straight to the sign.
+    fixture.componentRef.setInput('answers', { 1: true });
     fixture.detectChanges();
     walkway = fixture.componentInstance;
   });
@@ -41,6 +43,8 @@ describe('Lava curtain delivery integration', () => {
     walkway.confirmExit();
     fixture.componentRef.setInput('submitted', true);
     fixture.componentRef.setInput('outcomes', { 1: 'correct' });
+    // The page leaves the delivery before the tour back starts (showResultNow).
+    fixture.componentRef.setInput('delivery', 'idle');
     fixture.detectChanges();
     fixture.detectChanges();
   };
@@ -59,6 +63,8 @@ describe('Lava curtain delivery integration', () => {
     fixture.detectChanges();
     expect(walkway.rescueActive()).toBe(true);
     fixture.componentRef.setInput('outcomes', { 1: 'correct' });
+    // The page leaves the delivery before the tour back starts (showResultNow).
+    fixture.componentRef.setInput('delivery', 'idle');
     fixture.detectChanges();
     fixture.detectChanges();
     expect(walkway.rescueActive()).toBe(true);
@@ -131,6 +137,8 @@ describe('Lava curtain delivery integration', () => {
     expect(walkway.tourDone()).toBe(false);
     fixture.componentRef.setInput('submitted', true);
     fixture.componentRef.setInput('outcomes', { 1: 'correct' });
+    // The page leaves the delivery before the tour back starts (showResultNow).
+    fixture.componentRef.setInput('delivery', 'idle');
     fixture.detectChanges();
     expect(walkway.rescueActive()).toBe(false);
     expect(walkway.tourDone()).toBe(false);

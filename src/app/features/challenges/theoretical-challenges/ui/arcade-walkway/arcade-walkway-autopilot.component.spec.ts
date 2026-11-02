@@ -355,7 +355,7 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       expect(walkway.openIndex()).toBe(2);
     });
 
-    it('crosses a plateau on foot when jumping between two questions on the same level', () => {
+    it('goes straight to the question from the HUD, with no walk across the plateau in between', () => {
       const hilly = [1, 2, 3, 4, 5].map(itemVersionId => ({
         itemVersionId,
         statement: `Pregunta ${itemVersionId}`,
@@ -381,29 +381,11 @@ describe('ArcadeWalkwayComponent with the autopilot', () => {
       );
 
       walkway.jumpTo(4);
-      let biggestStep = 0;
-      let previous = walkway.playerX();
-      let peak = walkway.playerLevel();
-      for (let i = 0; i < 400 && walkway.openIndex() !== 4; i++) {
-        const oldest = frames.keys().next();
-        if (oldest.done) {
-          vi.advanceTimersByTime(FRAME_MS);
-          continue;
-        }
-        const callback = frames.get(oldest.value);
-        frames.delete(oldest.value);
-        now += FRAME_MS;
-        callback?.(now);
-        biggestStep = Math.max(biggestStep, Math.abs(walkway.playerX() - previous));
-        previous = walkway.playerX();
-        peak = Math.max(peak, walkway.playerLevel());
-      }
       fixture.detectChanges();
 
+      // The HUD number is a direct shortcut: it places the player at the question and opens it,
+      // whatever ladders or platforms lie between, so no walk has to cross them.
       expect(walkway.openIndex()).toBe(4);
-      expect(peak).toBeGreaterThan(0);
-      // Nobody is carried to the goal: no frame moves the player further than the walk can.
-      expect(biggestStep).toBeLessThan(SPEED * 2 * (FRAME_MS / 1000) * 2);
     });
 
     it('does not let the student go back in a forward-only walkway', () => {

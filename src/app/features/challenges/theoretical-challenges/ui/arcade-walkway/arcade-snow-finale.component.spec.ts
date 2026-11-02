@@ -63,6 +63,8 @@ describe('Snow cablecar and background avalanche', () => {
   const acknowledge = (): void => {
     fixture.componentRef.setInput('submitted', true);
     fixture.componentRef.setInput('outcomes', {});
+    // The page leaves the delivery before the tour back starts (showResultNow).
+    fixture.componentRef.setInput('delivery', 'idle');
     fixture.detectChanges();
     fixture.detectChanges();
   };

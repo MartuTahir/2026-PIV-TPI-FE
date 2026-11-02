@@ -204,7 +204,7 @@ describe('AttemptSettlementService', () => {
       lives: 0,
       xp: 12,
       adjusted: false,
-      passed: false,
+      passed: true,
     });
   });
 

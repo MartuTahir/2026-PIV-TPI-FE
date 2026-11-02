@@ -452,6 +452,10 @@ describe('Arcade answer animation', () => {
       { pairs: [{ left: 'a', right: 'x' }] },
     );
     fixture.componentRef.setInput('autopilot', true);
+    // Turning the autopilot on starts its first walk once; here that start is not what is tested.
+    fixture.detectChanges();
+    arrivals = [];
+    destinations = [];
     walkway.closeDialog();
     expect(walkway.canJump()).toBe(false);
     walkway.jumpTo(0);
