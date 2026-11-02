@@ -14527,6 +14527,23 @@
           "challenges": "Resolvé desafíos para poner en práctica lo que aprendés.",
           "roadmap": "Seguí tu recorrido y tu avance en el roadmap.",
           "explore": "Consultá el ranking, el marketplace y tus notificaciones."
+        },
+        "staffHighlights": {
+          "professor": {
+            "authoring": "Creá desafíos y cuestionarios para tus cursos.",
+            "roadmap": "Armá el roadmap de cada curso y seguí el avance de tus alumnos.",
+            "correction": "Corregí las entregas y respondé las apelaciones."
+          },
+          "gestor": {
+            "users": "Administrá usuarios, invitaciones y solicitudes de acceso.",
+            "courses": "Creá materias y configurá los cursos que gestionás.",
+            "followUp": "Seguí las estadísticas, las alertas y el ranking de los cursos."
+          },
+          "admin": {
+            "organization": "Gestioná los usuarios, roles y permisos de tu organización.",
+            "reports": "Consultá los reportes, las alertas y la auditoría de tu organización.",
+            "config": "Configurá los parámetros y ajustes del sistema, y supervisá el uso de IA."
+          }
         }
       },
       "security": {

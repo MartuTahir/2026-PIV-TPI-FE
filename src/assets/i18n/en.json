@@ -14527,6 +14527,23 @@
           "challenges": "Solve challenges to put what you learn into practice.",
           "roadmap": "Follow your path and progress on the roadmap.",
           "explore": "Check the ranking, marketplace, and your notifications."
+        },
+        "staffHighlights": {
+          "professor": {
+            "authoring": "Create challenges and quizzes for your courses.",
+            "roadmap": "Build each course's roadmap and follow your students' progress.",
+            "correction": "Grade submissions and answer appeals."
+          },
+          "gestor": {
+            "users": "Manage users, invitations, and access requests.",
+            "courses": "Create subjects and configure the courses you manage.",
+            "followUp": "Follow course statistics, alerts, and rankings."
+          },
+          "admin": {
+            "organization": "Manage your organization's users, roles, and permissions.",
+            "reports": "Check your organization's reports, alerts, and audit history.",
+            "config": "Configure system parameters and settings, and oversee AI usage."
+          }
         }
       },
       "security": {
