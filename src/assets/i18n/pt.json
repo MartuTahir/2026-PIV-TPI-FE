@@ -31839,6 +31839,27 @@
             "description": "Apenas administradores e professores atribuídos podem visualizá-las."
           }
         },
+        "surveyComments": {
+          "title": "Comentários da pesquisa",
+          "anonymity": "São anônimos: não é mostrado quem os escreveu.",
+          "loading": "Carregando comentários da pesquisa...",
+          "listLabel": "Comentários dos alunos",
+          "loadMore": "Ver mais comentários",
+          "loadingMore": "Carregando mais comentários...",
+          "moreError": "Não foi possível carregar mais comentários. Os que você já vê continuam disponíveis.",
+          "empty": {
+            "title": "Ainda não há comentários para mostrar",
+            "description": "Os comentários são mostrados quando a pesquisa está encerrada e atinge a quantidade mínima de respostas."
+          },
+          "error": {
+            "title": "Não foi possível carregar os comentários",
+            "description": "O serviço de cursos não respondeu. Tente novamente em alguns minutos."
+          },
+          "forbidden": {
+            "title": "Você não tem acesso a estes comentários",
+            "description": "Administradores, gestores e os professores atribuídos à coorte podem visualizá-los."
+          }
+        },
         "grades": {
           "title": "Notas e aprovação",
           "summary": "Aprovados: {{ approved }} de {{ total }} · A corrigir: {{ pending }}",

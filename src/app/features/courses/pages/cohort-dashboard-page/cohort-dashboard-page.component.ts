@@ -33,9 +33,11 @@ import { CohortDashboardFiltersComponent } from '../../ui/cohort-dashboard-filte
 import { CohortProgressSummaryComponent } from '../../ui/cohort-progress-summary/cohort-progress-summary.component';
 import { CohortStudentAttendanceComponent } from '../../ui/cohort-student-attendance/cohort-student-attendance.component';
 import { CohortRiskSummaryComponent } from '../../ui/cohort-risk-summary/cohort-risk-summary.component';
+import { CohortSurveyCommentsComponent } from '../../ui/cohort-survey-comments/cohort-survey-comments.component';
 import { CohortSurveySummaryComponent } from '../../ui/cohort-survey-summary/cohort-survey-summary.component';
 import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
 import { createCohortDashboardFilters } from './cohort-dashboard-filters.state';
+import { createCohortSurveyComments } from './cohort-survey-comments.state';
 
 /** Status Courses and Roadmap answer to someone who may not read the summary of the cohort. */
 const FORBIDDEN = 403;
@@ -74,6 +76,7 @@ export interface DashboardBlock<T> {
     CohortProgressSummaryComponent,
     CohortStudentAttendanceComponent,
     CohortRiskSummaryComponent,
+    CohortSurveyCommentsComponent,
     CohortSurveySummaryComponent,
     CohortXpTimelineComponent,
     CourseTabHeaderComponent,
@@ -214,6 +217,17 @@ export class CohortDashboardPageComponent {
     this.dashboard.surveyKpiResource(this.surveyCohort),
     survey => survey.courseId,
     this.surveyCohort,
+  );
+
+  /**
+   * Free-text comments of the survey, anonymous: Courses, `course.surveys.read`. Courses names no
+   * cohort in the answer, so the pages are kept per cohort and start again when it changes.
+   */
+  protected readonly canReadSurveyComments = computed(() =>
+    this.permissions.can('readCohortSurveyComments'),
+  );
+  protected readonly surveyComments = createCohortSurveyComments(
+    this.cohortFor('readCohortSurveyComments'),
   );
 
   /**
