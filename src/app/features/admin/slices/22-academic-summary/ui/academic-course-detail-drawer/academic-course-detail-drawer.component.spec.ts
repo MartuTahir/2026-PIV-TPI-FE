@@ -1,9 +1,11 @@
 import { ComponentRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
+import { CoursesService } from '../../../../../courses/data-access/courses.service';
 import { AcademicCourseRow } from '../../data-access/academic-summary.models';
 import { AcademicCourseDetailDrawerComponent } from './academic-course-detail-drawer.component';
 
@@ -12,9 +14,10 @@ describe('AcademicCourseDetailDrawerComponent', () => {
   let component: AcademicCourseDetailDrawerComponent;
   let componentRef: ComponentRef<AcademicCourseDetailDrawerComponent>;
   let routerMock: { url: string; navigateByUrl: ReturnType<typeof vi.fn> };
+  let coursesServiceMock: { getCohortTeachingStaff: ReturnType<typeof vi.fn> };
 
   const mockCourse: AcademicCourseRow = {
-    courseId: 'cohort-100',
+    courseId: '2bee96b9-b7c1-46b8-a397-1a9ac427d506',
     courseName: 'Metodología Ágil',
     activeStudents: 50,
     approvalRate: 95,
@@ -30,11 +33,21 @@ describe('AcademicCourseDetailDrawerComponent', () => {
       navigateByUrl: vi.fn(),
     };
 
+    coursesServiceMock = {
+      getCohortTeachingStaff: vi.fn().mockReturnValue(
+        of({
+          active: [{ name: 'Prof. Ada Lovelace', role: 'PROFESSOR' }],
+          withdrawn: [],
+        }),
+      ),
+    };
+
     await TestBed.configureTestingModule({
       imports: [AcademicCourseDetailDrawerComponent],
       providers: [
         provideFakeI18n(spanishSubset('admin')),
         { provide: Router, useValue: routerMock },
+        { provide: CoursesService, useValue: coursesServiceMock },
       ],
     }).compileComponents();
 
@@ -61,10 +74,26 @@ describe('AcademicCourseDetailDrawerComponent', () => {
     );
   });
 
+  it('fetches and displays teaching staff in detailItems', () => {
+    expect(coursesServiceMock.getCohortTeachingStaff).toHaveBeenCalledWith(
+      '2bee96b9-b7c1-46b8-a397-1a9ac427d506',
+    );
+
+    const internal = component as unknown as {
+      detailItems: () => { label: string; value: unknown }[];
+    };
+    const items = internal.detailItems();
+    const staffItem = items.find(i => i.label.toLowerCase().includes('docente'));
+    expect(staffItem).toBeTruthy();
+    expect(staffItem?.value).toBe('Prof. Ada Lovelace');
+  });
+
   it('navigates to cohort route and closes drawer when clicking goToCohort', () => {
     const internal = component as unknown as { goToCohort: () => void };
     internal.goToCohort();
     expect(component.open()).toBe(false);
-    expect(routerMock.navigateByUrl).toHaveBeenCalledWith('/o/tup/courses/cohort-100');
+    expect(routerMock.navigateByUrl).toHaveBeenCalledWith(
+      '/o/tup/courses/2bee96b9-b7c1-46b8-a397-1a9ac427d506',
+    );
   });
 });
