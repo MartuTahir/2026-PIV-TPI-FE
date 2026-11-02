@@ -3474,6 +3474,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       comp.feedback.set({
         tower,
         status: 'ready',
+        step: 'summary',
         counted: {
           state: 'COUNTED',
           countedAttemptId: 'attempt-1',
@@ -3501,6 +3502,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       comp.feedback.set({
         tower,
         status: 'ready',
+        step: 'summary',
         counted: {
           state: 'NO_HISTORICAL_REFERENCE',
           countedAttemptId: null,
@@ -3533,6 +3535,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       comp.feedback.set({
         tower,
         status: 'ready',
+        step: 'summary',
         counted: {
           state: 'COUNTED',
           countedAttemptId: 'attempt-1',

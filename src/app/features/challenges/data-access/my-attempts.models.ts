@@ -71,7 +71,8 @@ export function myAttemptAction(
     return { url: `/challenges/${slice}/attempts/${id}`, key: 'myAttempts.continue' };
   }
   if (attempt.type === 'THEORETICAL' && attempt.detail.status === 'COMPLETED') {
-    return { url: `/challenges/theoretical/attempts/${id}/review`, key: 'myAttempts.review' };
+    // The summary of the attempt; "Ver mis respuestas" goes on from it to the answers.
+    return { url: `/challenges/theoretical/attempts/${id}`, key: 'myAttempts.review' };
   }
   if (attempt.type === 'PRACTICAL' && attempt.detail.status === 'COMPLETED') {
     return {

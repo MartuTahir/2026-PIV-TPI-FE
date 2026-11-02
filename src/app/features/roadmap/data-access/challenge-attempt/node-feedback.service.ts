@@ -1,10 +1,14 @@
 import { HttpContext, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { catchError, defer, map, of, switchMap, type Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { pollUntil } from '../../../challenges/theoretical-challenges/data-access/attempt-settlement.service';
+
+/** Newest own attempts read to find whether Accounting settled the one just finished. */
+const SETTLEMENT_ATTEMPTS_PAGE = 10;
 
 /** Result of the latest counted attempt returned by the challenge engine. */
 export interface NodeCountedAttempt {
@@ -28,6 +32,62 @@ export interface AttemptFeedbackItem {
 export interface AttemptFeedbackSummary {
   feedbackState: string;
   summaryItems: AttemptFeedbackItem[];
+  /** Grading and item-consumption result included by Motor in summary responses. */
+  result?: AttemptFeedbackResult | null;
+}
+
+export interface AttemptFeedbackResult {
+  /** `PASSED` or `FAILED` once graded. */
+  verdict?: string | null;
+  reservedItems?: readonly { itemInstanceId: string; itemEffect: string }[] | null;
+  consumedItemIds?: readonly string[] | null;
+  experience?: number | null;
+  coins?: number | string | null;
+  totalCoinsAwarded?: number | string | null;
+  experienceBreakdown?: {
+    modifiers?:
+      | readonly {
+          type: string;
+          effect?: string;
+          multiplier?: number;
+          bonusXp?: number;
+        }[]
+      | null;
+  } | null;
+}
+
+/** The fields of `GET /engine-challenge/attempts/me` read to tell a settled attempt. */
+interface OwnAttemptsPage {
+  content: readonly {
+    detail: {
+      attemptId: string;
+      accountingSettlement?: unknown;
+      accountingRejection?: unknown;
+    };
+  }[];
+}
+
+/**
+ * Whether the summary already tells the fate of every reserved item: there is none, or each one
+ * is in the consumed list. A reserved item outside it may still be waiting for Accounting.
+ */
+export function itemOutcomeKnown(summary: AttemptFeedbackSummary): boolean {
+  const result = summary.result;
+  const consumed = new Set(result?.consumedItemIds ?? []);
+  return (result?.reservedItems ?? []).every(item => consumed.has(item.itemInstanceId));
+}
+
+/**
+ * Whether a reserved item was spent in the attempt. A shield only absorbs a failure: Motor lists
+ * it among the consumed items of a passed attempt too, while Accounting keeps its charge, so a
+ * passed attempt never spent it.
+ */
+export function itemWasUsed(
+  result: AttemptFeedbackResult,
+  item: { itemInstanceId: string; itemEffect: string },
+): boolean {
+  if (!(result.consumedItemIds ?? []).includes(item.itemInstanceId)) return false;
+  return item.itemEffect !== 'ABSORB_FAILURE' || result.verdict !== 'PASSED';
 }
 
 @Injectable({ providedIn: 'root' })
@@ -48,10 +108,49 @@ export class NodeFeedbackService {
     );
   }
 
-  summary(attemptId: string): Observable<AttemptFeedbackSummary> {
+  summary(attemptId: string, options?: { quiet?: boolean }): Observable<AttemptFeedbackSummary> {
+    const context = options?.quiet ? new HttpContext().set(SKIP_ERROR_TOAST, true) : undefined;
     return this.http.get<AttemptFeedbackSummary>(
       `/engine-challenge/attempts/${encodeURIComponent(attemptId)}/summary`,
-      { headers: new HttpHeaders({ 'Accept-Language': this.i18n.lang() }) },
+      {
+        headers: new HttpHeaders({ 'Accept-Language': this.i18n.lang() }),
+        ...(context ? { context } : {}),
+      },
+    );
+  }
+
+  /**
+   * The summary of an attempt just finished, once its items are settled. Motor closes the attempt
+   * first and records which reserved items were spent only when Accounting settles it, a few
+   * seconds later: read before that, a spent shield looks unused. So while a reserved item is not
+   * in the consumed list, this waits for the attempt's settlement (or the end of the window) and
+   * reads the summary again. Quiet: the screen handles a failure itself.
+   */
+  settledSummary(attemptId: string): Observable<AttemptFeedbackSummary> {
+    return this.summary(attemptId, { quiet: true }).pipe(
+      switchMap(summary =>
+        itemOutcomeKnown(summary)
+          ? of(summary)
+          : pollUntil(this.accountingSettled(attemptId), settled => settled).pipe(
+              switchMap(() => this.summary(attemptId, { quiet: true })),
+            ),
+      ),
+    );
+  }
+
+  /** One read of whether Accounting settled (or rejected) the attempt; `undefined` on failure. */
+  private accountingSettled(attemptId: string): Observable<boolean | undefined> {
+    return defer(() =>
+      this.http.get<OwnAttemptsPage>(
+        `/engine-challenge/attempts/me?page=0&size=${SETTLEMENT_ATTEMPTS_PAGE}`,
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      ),
+    ).pipe(
+      map(page => {
+        const detail = page.content.find(entry => entry.detail.attemptId === attemptId)?.detail;
+        return !!detail && (!!detail.accountingSettlement || !!detail.accountingRejection);
+      }),
+      catchError(() => of(undefined)),
     );
   }
 }

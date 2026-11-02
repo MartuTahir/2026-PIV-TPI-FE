@@ -122,7 +122,9 @@ describe('MyAttemptsPageComponent', () => {
     expect(back?.getAttribute('href')).toBe(world);
     expect(back?.textContent?.trim()).toBe('Roadmap');
     expect(back?.getAttribute('aria-label')).toBe('Volver a Roadmap');
-    const review = root().querySelector<HTMLAnchorElement>('a[href*="/review"]');
+    const review = root().querySelector<HTMLAnchorElement>(
+      'a[href*="/challenges/theoretical/attempts/a1"]',
+    );
     expect(review).not.toBeNull();
     const action = TestBed.inject(Router).parseUrl(review!.getAttribute('href')!);
     expect(action.queryParams['returnUrl']).toBe(world);

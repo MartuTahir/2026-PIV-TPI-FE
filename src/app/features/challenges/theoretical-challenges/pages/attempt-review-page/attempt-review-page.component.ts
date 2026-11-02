@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Subscription, catchError, of } from 'rxjs';
+import { Params } from '@angular/router';
 
 import {
   GenericBadge,
@@ -193,12 +194,8 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
     <main class="review-page">
       <app-back-link
         [to]="backHref()"
-        [label]="
-          (roadmapReturn.target()
-            ? 'challengePreview.backToRoadmap'
-            : 'theoretical.attempt.review.back'
-          ) | t
-        "
+        [queryParams]="backQuery()"
+        [label]="'theoretical.attempt.review.backToSummary' | t"
       />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
@@ -570,6 +567,7 @@ export class AttemptReviewPageComponent {
   readonly attemptId = input.required<string>();
   readonly courseId = input<string>();
   readonly challengeId = input<string>();
+  readonly sectionId = input<string>();
 
   /** True while the data is on its way. */
   readonly loading = signal(true);
@@ -611,18 +609,14 @@ export class AttemptReviewPageComponent {
     return buildAttemptReview(source.view, source.result, this.i18n, source.feedback);
   });
 
-  /** Where "Volver al intento" goes: the attempt page of the same attempt. */
-  readonly backHref = computed(() => {
-    const target = this.roadmapReturn.target();
-    if (target) return target.tree;
-    const courseId = this.courseId();
-    const challengeId = this.challengeId();
-    return courseId
-      ? `/courses/${encodeURIComponent(courseId)}/my-attempts${
-          challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ''
-        }`
-      : `/challenges/theoretical/attempts/${this.attemptId()}`;
-  });
+  /** Where "Volver al resumen" goes: the attempt's page, which shows its summary. */
+  readonly backHref = computed(() => `/challenges/theoretical/attempts/${this.attemptId()}`);
+
+  /** The summary keeps the attempt's origin (its course and unit) for its own way out. */
+  readonly backQuery = computed<Params>(() => ({
+    courseId: this.courseId(),
+    sectionId: this.sectionId(),
+  }));
 
   /** The notice of a state without a final grade, or null. */
   readonly notice = computed(() => STATUS_NOTICES[this.review()?.status ?? ''] ?? null);

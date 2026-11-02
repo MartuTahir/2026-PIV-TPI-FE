@@ -1,11 +1,61 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { NodeFeedbackService } from './node-feedback.service';
+import {
+  NodeFeedbackService,
+  itemWasUsed,
+  type AttemptFeedbackSummary,
+} from './node-feedback.service';
+
+describe('itemWasUsed', () => {
+  const shield = { itemInstanceId: 'shield-1', itemEffect: 'ABSORB_FAILURE' };
+  const boost = { itemInstanceId: 'boost-1', itemEffect: 'BOOST_XP' };
+  const consumedIds = ['shield-1', 'boost-1'];
+
+  it('keeps the shield of a passed attempt, though Motor lists it as consumed', () => {
+    const result = { verdict: 'PASSED', consumedItemIds: consumedIds };
+    expect(itemWasUsed(result, shield)).toBe(false);
+    expect(itemWasUsed(result, boost)).toBe(true);
+  });
+
+  it('spends the shield of a failed attempt', () => {
+    expect(itemWasUsed({ verdict: 'FAILED', consumedItemIds: consumedIds }, shield)).toBe(true);
+  });
+
+  it('never counts an item out of the consumed list', () => {
+    expect(itemWasUsed({ verdict: 'FAILED', consumedItemIds: [] }, shield)).toBe(false);
+  });
+});
+
+/** A summary whose attempt reserved one shield, consumed or not. */
+const shieldSummary = (consumed: boolean): Record<string, unknown> => ({
+  feedback_state: 'NOT_PRACTICAL',
+  summary_items: [],
+  result: {
+    reserved_items: [{ item_instance_id: 'shield-1', item_effect: 'ABSORB_FAILURE' }],
+    consumed_item_ids: consumed ? ['shield-1'] : [],
+  },
+});
+
+/** The newest own attempts, with the finished one settled by Accounting or not yet. */
+const ownAttempts = (settled: boolean): Record<string, unknown> => ({
+  content: [
+    {
+      detail: {
+        attempt_id: 'attempt-1',
+        accounting_settlement: settled ? { event_id: 'event-1' } : null,
+        accounting_rejection: null,
+      },
+    },
+  ],
+});
+
+const ATTEMPTS_URL = '/api/engine-challenge/attempts/me?page=0&size=10';
+const SUMMARY_URL = '/api/engine-challenge/attempts/attempt-1/summary';
 
 describe('NodeFeedbackService', () => {
   let service: NodeFeedbackService;
@@ -65,6 +115,35 @@ describe('NodeFeedbackService', () => {
       summaryItems: [
         { severity: 'warning', message: 'Revisar', code: 'R1', file: 'main.java', line: 4 },
       ],
+    });
+  });
+
+  describe('settledSummary', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('answers the first summary when every reserved item is already in the consumed list', async () => {
+      const summary = new Promise<unknown>(resolve =>
+        service.settledSummary('attempt-1').subscribe(resolve),
+      );
+      http.expectOne(SUMMARY_URL).flush(shieldSummary(true));
+      const result = (await summary) as AttemptFeedbackSummary;
+      expect(result.result?.consumedItemIds).toEqual(['shield-1']);
+    });
+
+    it('waits for the settlement of Accounting and reads the summary again: a spent shield is not shown as unused', async () => {
+      vi.useFakeTimers();
+      let result: AttemptFeedbackSummary | undefined;
+      service.settledSummary('attempt-1').subscribe(value => (result = value));
+      http.expectOne(SUMMARY_URL).flush(shieldSummary(false));
+
+      await vi.advanceTimersByTimeAsync(0);
+      http.expectOne(ATTEMPTS_URL).flush(ownAttempts(false));
+      expect(result).toBeUndefined();
+
+      await vi.advanceTimersByTimeAsync(1000);
+      http.expectOne(ATTEMPTS_URL).flush(ownAttempts(true));
+      http.expectOne(SUMMARY_URL).flush(shieldSummary(true));
+      expect(result?.result?.consumedItemIds).toEqual(['shield-1']);
     });
   });
 });

@@ -47,16 +47,16 @@ describe('ArcadeFinishSignComponent', () => {
     expect(host.querySelector('.finish-score')).toBeNull();
   });
 
-  it('always offers the way out: the roadmap when it can go back, else the home', () => {
+  it('always offers the way out: the course when it is known, else the home', () => {
     const back = vi.fn();
     fixture.componentInstance.back.subscribe(back);
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');
 
-    fixture.componentRef.setInput('hasRoadmap', true);
+    fixture.componentRef.setInput('hasCourse', true);
     fixture.detectChanges();
-    expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al roadmap');
+    expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al curso');
     host.querySelector<HTMLButtonElement>('.finish-back')!.click();
 
     expect(back).toHaveBeenCalledTimes(1);

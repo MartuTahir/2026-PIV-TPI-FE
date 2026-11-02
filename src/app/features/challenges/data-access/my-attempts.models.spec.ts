@@ -23,9 +23,7 @@ export const ownAttempt: MyAttempt = {
 
 describe('own attempt actions and status', () => {
   it('offers review for a completed theoretical attempt and continuation for an open one', () => {
-    expect(myAttemptAction(ownAttempt)?.url).toBe(
-      '/challenges/theoretical/attempts/attempt-1/review',
-    );
+    expect(myAttemptAction(ownAttempt)?.url).toBe('/challenges/theoretical/attempts/attempt-1');
     expect(
       myAttemptAction({
         ...ownAttempt,

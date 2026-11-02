@@ -61,8 +61,6 @@
     (keydown)="$event.stopPropagation()"
     (click)="back.emit()"
   >
-    {{
-      (hasRoadmap() ? 'theoretical.attempt.header.backToRoadmap' : 'arcadeWalkway.finishHome') | t
-    }}
+    {{ (hasCourse() ? 'theoretical.attempt.header.backToCourse' : 'arcadeWalkway.finishHome') | t }}
   </button>
 </div>

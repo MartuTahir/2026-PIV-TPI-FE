@@ -115,12 +115,18 @@ import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   NodeFeedbackService,
+  itemWasUsed,
   type AttemptFeedbackSummary,
   type NodeCountedAttempt,
 } from '../../data-access/challenge-attempt/node-feedback.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import {
+  AttemptItemRecapComponent,
+  type AttemptItemRecapItem,
+} from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
+import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -205,6 +211,14 @@ function firstMissingNodeId(missing?: MissingRule): string | undefined {
 /** How long the controls line stays on screen after entering the unit. */
 const HINT_MS = 8000;
 
+type FeedbackItemIconKind = AttemptItemRecapItem['kind'];
+
+const FEEDBACK_ITEM_ICONS: Readonly<Record<string, FeedbackItemIconKind>> = {
+  ABSORB_FAILURE: 'shield',
+  BOOST_XP: 'xp-boost',
+  BOOST_COINS: 'coins-boost',
+};
+
 const CAMERA_KEYS: Record<string, View> = {
   Digit1: 'first',
   Numpad1: 'first',
@@ -258,6 +272,7 @@ function isLookupFailure(err: unknown): boolean {
     GenericEmptyState,
     ErrorStateComponent,
     GenericIcon,
+    AttemptItemRecapComponent,
     NodeDetailComponent,
     MaterialAccessComponent,
     UnitNodeListComponent,
@@ -303,6 +318,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private challengeAttempts = inject(ChallengeAttemptService);
   private challenges = inject(ChallengesService);
   private readonly nodeFeedback = inject(NodeFeedbackService);
+  private readonly accounting = inject(AccountingApiService);
   /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
   readonly opening = this.challengeAttempts.opening;
   /** The challenge being opened would reserve equipped items: the student is asked first. */
@@ -323,6 +339,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     return this.challengeAttempts.isLocked(nodeId);
   }
   private auth = inject(AuthService);
+  /** The charges left of the items an attempt entered with: read only once a recap shows them. */
+  private readonly myItems = this.accounting.myItemsResource(() =>
+    this.auth.roles() === 'student' && this.feedback()?.summary?.result?.reservedItems?.length
+      ? this.aid()
+      : undefined,
+  );
   private toastService = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
   private readonly document = inject(DOCUMENT);
@@ -979,9 +1001,32 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   readonly feedback = signal<{
     tower: ModulePlaced;
     status: 'loading' | 'ready' | 'error';
+    step: 'items' | 'summary';
     counted?: NodeCountedAttempt;
     summary?: AttemptFeedbackSummary;
   } | null>(null);
+  protected readonly feedbackItems = computed(() => {
+    const fb = this.feedback();
+    const result = fb?.summary?.result;
+    if (fb?.status !== 'ready' || !result) return [];
+    const inventory = this.myItems.value()?.items ?? [];
+    const xpBonus =
+      result.experienceBreakdown?.modifiers?.find(modifier => modifier.type === 'ITEM_XP_BOOST')
+        ?.bonusXp ?? null;
+    return (result.reservedItems ?? []).map(item => {
+      const used = itemWasUsed(result, item);
+      const inventoryItem = inventory.find(entry => entry.itemInstanceId === item.itemInstanceId);
+      return {
+        id: item.itemInstanceId,
+        effect: item.itemEffect,
+        kind: FEEDBACK_ITEM_ICONS[item.itemEffect] ?? 'chest',
+        used,
+        remainingUses: inventoryItem?.remainingUses ?? (used && this.myItems.hasValue() ? 0 : null),
+        maxCharges: inventoryItem?.maxCharges ?? null,
+        bonusXp: item.itemEffect === 'BOOST_XP' ? xpBonus : null,
+      };
+    });
+  });
   protected readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
   private readonly countedAttemptReads = new Set<string>();
   private countedAttemptPollBusy = false;
@@ -1394,6 +1439,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         this.loading.set(false);
         this.worldReady.set(true);
         if (isCurrent()) this.stageMusic.select(this.currentBiome());
+        if (savedPos?.challengeNodeId) {
+          const tower = this.layout?.modules.find(
+            module => module.moduleId === savedPos.challengeNodeId,
+          );
+          if (tower) void this.viewFeedback(tower, true);
+        }
       },
       (e: unknown) => {
         if (!isCurrent()) return;
@@ -2115,7 +2166,13 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     const lives = this.store.progress()?.currentLives ?? null;
     // Recorded only once the student really enters, not when they decline the entry question.
     const entering = (): void => {
-      if (pose) saveReturnPosition(courseId, unitId, pose);
+      if (pose) {
+        saveReturnPosition(
+          courseId,
+          unitId,
+          activity.type === 'practical-challenge' ? { ...pose, challengeNodeId: t.moduleId } : pose,
+        );
+      }
       this.countedAttempts.update(current => {
         const next = new Map(current);
         next.delete(t.moduleId);
@@ -2184,25 +2241,37 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /** Reads a completed practical result without ever creating or opening an attempt. */
-  async viewFeedback(tower: ModulePlaced): Promise<void> {
+  async viewFeedback(tower: ModulePlaced, showItemRecap = false): Promise<void> {
     const activity = this.activityOf(tower.moduleId);
     if (activity?.type !== 'practical-challenge' || !activity.challengeId) return;
     this.audio.playClick();
-    this.feedback.set({ tower, status: 'loading' });
+    this.feedback.set({ tower, status: 'loading', step: 'summary' });
     try {
       const counted = await firstValueFrom(
         this.nodeFeedback.countedAttempt(this.aid(), tower.moduleId, activity.challengeId),
       );
       if (counted.state !== 'COUNTED' || !counted.countedAttemptId) {
-        this.feedback.set({ tower, status: 'ready', counted });
+        this.feedback.set({ tower, status: 'ready', step: 'summary', counted });
         return;
       }
       this.countedAttempts.update(current => new Map(current).set(tower.moduleId, counted));
-      const summary = await firstValueFrom(this.nodeFeedback.summary(counted.countedAttemptId));
-      this.feedback.set({ tower, status: 'ready', counted, summary });
+      // Right after the attempt, its items may still be settling: the recap waits for them.
+      const summary = await firstValueFrom(
+        showItemRecap
+          ? this.nodeFeedback.settledSummary(counted.countedAttemptId)
+          : this.nodeFeedback.summary(counted.countedAttemptId),
+      );
+      this.feedback.set({ tower, status: 'ready', step: 'summary', counted, summary });
+      if (showItemRecap && this.feedbackItems().length > 0) {
+        this.feedback.update(current => (current ? { ...current, step: 'items' } : current));
+      }
     } catch {
-      this.feedback.set({ tower, status: 'error' });
+      this.feedback.set({ tower, status: 'error', step: 'summary' });
     }
+  }
+
+  continueFeedback(): void {
+    this.feedback.update(current => (current ? { ...current, step: 'summary' } : current));
   }
 
   closeFeedback(): void {

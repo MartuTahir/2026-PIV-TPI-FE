@@ -34,8 +34,8 @@ export class ArcadeFinishSignComponent {
   readonly awaitingReview = input(false);
   /** How many answers the professor still has to grade; only said while the attempt is under review. */
   readonly pendingCount = input(0);
-  /** Whether the attempt came from a roadmap unit, which the way out then leads back to; else it leads home. */
-  readonly hasRoadmap = input(false);
+  /** Whether the attempt's course is known, which the way out then leads back to; else it leads home. */
+  readonly hasCourse = input(false);
   /**
    * What the delivery changed in the account: while it is calculated the sign says so, and once it
    * came in the coins count up to the prize, with the rain of coins over the scene.
