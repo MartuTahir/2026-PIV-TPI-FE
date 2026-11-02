@@ -302,6 +302,12 @@ export const SUB_SCREENS: readonly {
     labelKey: 'admin.rubricTemplates.editor.title',
   },
   {
+    segments: ['admin', 'ai-consumption', 'users', 'course', ':courseId'],
+    sectionId: 'ai-users',
+    labelKey: 'admin.backoffice.screens.course',
+    paramIsCourse: true,
+  },
+  {
     segments: ['admin', 'ai-consumption', 'domains', ':domain'],
     sectionId: 'ai-domains',
     labelKey: 'admin.backoffice.screens.aiDomain',

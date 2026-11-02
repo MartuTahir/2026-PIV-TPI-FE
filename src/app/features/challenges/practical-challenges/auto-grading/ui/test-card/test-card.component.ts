@@ -60,7 +60,7 @@ const ERROR_KEYS: {
     duplicate: 'idDuplicate',
     retired: 'idRetired',
   },
-  points: { required: 'pointsRequired', notInteger: 'pointsNotInteger', min: 'pointsMin' },
+  points: { required: 'pointsRequired', min: 'pointsMin' },
   scoring: { required: 'scoringRequired', invalid: 'scoringInvalid' },
   typeId: { unavailable: 'typeUnavailable' },
 };
@@ -219,10 +219,11 @@ export class TestCardComponent {
 
   readonly pointsText = computed(() => {
     this.i18n.lang();
-    const points = this.card().points;
-    if (points === null) {
+    const rawPoints = this.card().points;
+    if (rawPoints === null) {
       return this.i18n.t('autoGrading.cards.pointsUnset');
     }
+    const points = Number(rawPoints.toFixed(2));
     return points === 1
       ? this.i18n.t('autoGrading.cardUi.pt')
       : this.i18n.t('autoGrading.cardUi.pts', { n: points });

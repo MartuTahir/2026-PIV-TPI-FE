@@ -73,7 +73,6 @@ describe('validateCards', () => {
 
   const invalidPoints: [number | null, CardPointsError][] = [
     [null, 'required'],
-    [2.5, 'notInteger'],
     [0, 'min'],
     [-3, 'min'],
   ];
@@ -85,6 +84,10 @@ describe('validateCards', () => {
 
   it('accepts 1 point', () => {
     expect(validateCards([card({ points: 1 })], AVAILABLE_TYPES)['u1']).toEqual({});
+  });
+
+  it('accepts decimal points', () => {
+    expect(validateCards([card({ points: 2.5 })], AVAILABLE_TYPES)['u1']).toEqual({});
   });
 
   it('requires a known scoring mode', () => {
