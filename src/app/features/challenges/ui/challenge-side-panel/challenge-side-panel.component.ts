@@ -135,6 +135,10 @@ export class ChallengeSidePanelComponent {
   /** Quick edit of the basic definition; the page saves it and closes the mode on success. */
   readonly editing = model(false);
   readonly saving = input(false);
+  /** The base XP could not be loaded: the settings form says so and offers a retry. */
+  readonly xpUnavailable = input(false);
+  /** Asks the page to read the XP values again. */
+  readonly xpRetry = output<void>();
   readonly saveError = input<string | null>(null);
   readonly save = output<UpdateChallengeRequest>();
 

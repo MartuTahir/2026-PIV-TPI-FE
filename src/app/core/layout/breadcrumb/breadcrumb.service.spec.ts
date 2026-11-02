@@ -441,6 +441,71 @@ describe('BreadcrumbService', () => {
     });
   });
 
+  it('leaves out the routes above one that starts the trail, which belong to its URL only', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'area',
+            title: 'Area',
+            children: [
+              {
+                path: 'sub',
+                title: 'Sub',
+                children: [
+                  {
+                    path: '',
+                    title: 'Grupo',
+                    data: { breadcrumbRoot: true },
+                    children: [{ path: 'detalle', component: PageStub, title: 'Detalle' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/area/sub/detalle');
+
+    expect(service.items().map(item => item.label)).toEqual(['Grupo', 'Detalle']);
+  });
+
+  it('starts the trail at its route also when a group above it stays out of the trail', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'area',
+            title: 'Area',
+            data: { breadcrumbHidden: true },
+            children: [
+              {
+                path: 'sub',
+                title: 'Sub',
+                children: [
+                  {
+                    path: '',
+                    title: 'Grupo',
+                    data: { breadcrumbRoot: true },
+                    children: [{ path: 'detalle', component: PageStub, title: 'Detalle' }],
+                  },
+                ],
+              },
+            ],
+          },
+        ]),
+        provideFakeI18n({}),
+      ],
+    });
+    const service = TestBed.inject(BreadcrumbService);
+    await TestBed.inject(Router).navigateByUrl('/area/sub/detalle');
+
+    expect(service.items().map(item => item.label)).toEqual(['Grupo', 'Detalle']);
+  });
+
   it('sends the crumb of a grouping route to its breadcrumbPath, not to its own URL', async () => {
     TestBed.configureTestingModule({
       providers: [

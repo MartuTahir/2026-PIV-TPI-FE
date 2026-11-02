@@ -740,8 +740,8 @@ describe('ChallengeCreatePageComponent', () => {
         id: 'java-spring-boot-h2',
         technologyId: 'java',
         technology: 'Java',
-        framework: 'spring-boot',
-        persistence: 'h2',
+        framework: 'spring_boot',
+        persistence: 'jpa_h2',
         available: true,
         reasonCode: null,
       },
@@ -750,7 +750,7 @@ describe('ChallengeCreatePageComponent', () => {
 
     const selector = root.querySelector('app-web-stack-selector');
     expect(selector).not.toBeNull();
-    expect(selector?.textContent).toContain('Framework: spring-boot');
+    expect(selector?.textContent).toContain('Spring Boot');
   });
 
   it('offers the bug-fixing type, explains it and prepares the challenge with it', () => {
@@ -1444,6 +1444,19 @@ describe('ChallengeCreatePageComponent', () => {
   function parameters(): FakeAuthoringParametersService {
     return TestBed.inject(AuthoringParametersService) as unknown as FakeAuthoringParametersService;
   }
+
+  it('says the experience values failed to load and asks the service to read them again', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-challenge-rules-card .xp-unavailable')).toBeNull();
+
+    parameters().failed.set(true);
+    fixture.detectChanges();
+    const notice = root.querySelector('app-challenge-rules-card .xp-unavailable');
+
+    expect(notice).not.toBeNull();
+    notice?.querySelector('button')?.click();
+    expect(parameters().reloads).toBe(1);
+  });
 
   it('accepts retries above three, which PAR-13 now allows', () => {
     parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 5 });

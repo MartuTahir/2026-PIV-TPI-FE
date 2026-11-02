@@ -43,7 +43,6 @@ import {
   type UnlockSnapshot,
   type UnlockTarget,
 } from '../../domain/unlock-celebration';
-import { VisitService } from '../../data-access/roadmap/visit.service';
 import { zonesComplete, zonesOf } from '../../data-access/roadmap/roadmap.models';
 import { archipelagoSectionsOf, isContentStretch } from '../../domain/world-gen/from-nodes';
 import {
@@ -498,7 +497,6 @@ export class WorldsPageComponent implements OnDestroy {
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
   private readonly breadcrumbs = inject(BreadcrumbService);
-  private readonly visits = inject(VisitService);
   private readonly logger = inject(LoggerService);
   protected readonly archipelago3d = inject(Archipelago3dService);
   private readonly syncChannel = inject(SyncChannelService);
@@ -660,7 +658,7 @@ export class WorldsPageComponent implements OnDestroy {
       cachedName !== null
         ? of(cachedName)
         : inject(CoursesService)
-            .getCohortById(id)
+            .getCohortById(id, { quiet: true })
             .pipe(
               map(cohort => cohortDisplayName(cohort)),
               catchError(() => of(null)),
@@ -1261,13 +1259,12 @@ export class WorldsPageComponent implements OnDestroy {
   }
 
   /**
-   * Chests read in the section: the backend's completed nodes (HU-06, on any device) plus what
-   * this browser marked before the reading reached the backend.
+   * Chests read in the section: only the backend's completed nodes (HU-06, on any device). A mark
+   * this browser kept is not a reading the backend has, so it does not count.
    */
   protected visitedOf(sectionId: string): number {
-    const a = this.course();
-    if (!a) return 0;
-    const done = new Set([...this.visits.list(a.id), ...this.store.completedNodeIds()]);
+    if (!this.course()) return 0;
+    const done = this.store.completedNodeIds();
     return this.attachmentIds(sectionId).filter(id => done.has(id)).length;
   }
 
@@ -1294,11 +1291,10 @@ export class WorldsPageComponent implements OnDestroy {
     if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0 && !hasZones)) {
       return false;
     }
-    const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
-    const done = new Set([...passed, ...this.visits.list(a.id)]);
+    const done = this.store.completedNodeIds();
     return (
       this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&
-      towers.every(id => passed.has(id)) &&
+      towers.every(id => done.has(id)) &&
       (!nodes || zonesComplete(nodes, done))
     );
   }

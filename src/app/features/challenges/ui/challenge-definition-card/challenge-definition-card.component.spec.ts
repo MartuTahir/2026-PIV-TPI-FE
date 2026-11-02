@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { it } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -368,8 +369,8 @@ describe('ChallengeDefinitionCardComponent', () => {
     const SPRING = {
       stack_id: 'java-spring-boot-h2',
       technology_id: 'java',
-      framework: 'spring-boot',
-      persistence: 'h2',
+      framework: 'spring_boot',
+      persistence: 'jpa_h2',
       mode: 'server',
       available: true,
     };
@@ -377,7 +378,7 @@ describe('ChallengeDefinitionCardComponent', () => {
       stack_id: 'java-javalin-h2',
       technology_id: 'java',
       framework: 'javalin',
-      persistence: 'h2',
+      persistence: 'jpa_h2',
       mode: 'server',
       available: false,
       unavailable_reason: 'TEMPLATE_PIN_MISSING',
@@ -390,8 +391,8 @@ describe('ChallengeDefinitionCardComponent', () => {
       const root = elementOf(fixture);
       const selector = root.querySelector('app-web-stack-selector');
       expect(selector).not.toBeNull();
-      expect(selector?.textContent).toContain('Java');
-      expect(selector?.textContent).toContain('Framework: spring-boot');
+      expect(selector?.textContent).toContain('Spring Boot');
+      expect(selector?.textContent).toContain('Java · JPA + H2 en memoria');
       expect(selector?.textContent).toContain('Al stack le falta la plantilla verificada.');
       expect(
         root.querySelector('app-technology-selector')!.compareDocumentPosition(selector!) &
@@ -464,9 +465,10 @@ describe('ChallengeDefinitionCardComponent', () => {
       store.replace(['java']);
       fixture.detectChanges();
 
-      const cards = fixture.debugElement.query(debug => debug.name === 'generic-option-cards')
-        .componentInstance as { value: { set: (value: string) => void } };
-      cards.value.set('java-spring-boot-h2');
+      const radio = fixture.debugElement
+        .queryAll(By.css('app-web-stack-selector input[type="radio"]'))
+        .find(input => (input.nativeElement as HTMLInputElement).value === 'java-spring-boot-h2');
+      (radio!.nativeElement as HTMLInputElement).click();
       fixture.detectChanges();
 
       expect(store.chosenStackId()).toBe('java-spring-boot-h2');

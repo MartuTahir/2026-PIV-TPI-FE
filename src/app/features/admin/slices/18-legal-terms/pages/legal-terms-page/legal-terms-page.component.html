@@ -67,7 +67,12 @@
       <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
     </div>
   } @else if (versionsResource.error()) {
-    <generic-callout tone="danger">{{ 'admin.legalTerms.loadError' | t }}</generic-callout>
+    <generic-callout tone="danger">
+      {{ 'admin.legalTerms.loadError' | t }}
+      <generic-button action variant="ghost" size="sm" (click)="versionsResource.reload()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
   } @else {
     @if (!editing()) {
       <div class="with-hint">

@@ -358,6 +358,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
   retryAiPermission(): void {
     this.aiCohortResource.reload();
   }
+
+  /** The base XP could not be loaded, which leaves its field blocked. */
+  protected readonly xpUnavailable = computed(() => this.authoringParameters.failed());
+
+  protected retryXpParameters(): void {
+    this.authoringParameters.reload();
+  }
   /** Modality the entry URL fixes, only when it carries a platform value. */
   private readonly requestedType = computed<ChallengeType | null>(() => {
     const raw = this.queryParamMap()?.get('type')?.trim();

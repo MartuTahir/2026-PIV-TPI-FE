@@ -45,7 +45,7 @@ export class CourseMentorService {
   async mentorOf(courseCohortId: string): Promise<CourseMentor> {
     if (!this.http || !courseCohortId) return DEFAULT_COURSE_MENTOR;
     try {
-      return await firstValueFrom(this.fetch(courseCohortId, true));
+      return await firstValueFrom(this.fetch(courseCohortId, { quiet: true }));
     } catch (error: unknown) {
       const status =
         error instanceof ApiError
@@ -61,21 +61,23 @@ export class CourseMentorService {
   /**
    * The course's guide, as an observable for the teacher's editor (errors reach the caller).
    * @param courseCohortId course-cohort
-   * @param quiet the world handles a failed optional read with its default guide
+   * @param options `quiet` skips the global toast, for a reader that handles the failure itself
+   *   (the world falls back to its default guide, the editor's Guide tab shows a callout)
    * @returns name and look
    */
-  fetch(courseCohortId: string, quiet = false): Observable<CourseMentor> {
+  fetch(courseCohortId: string, options: { quiet?: boolean } = {}): Observable<CourseMentor> {
     return this.requireHttp()
       .get<ApiResponse<BackendCourseMentor>>(
         mentorUrl(courseCohortId),
-        quiet ? { context: new HttpContext().set(SKIP_ERROR_TOAST, true) } : undefined,
+        options.quiet ? { context: new HttpContext().set(SKIP_ERROR_TOAST, true) } : undefined,
       )
       .pipe(map(response => fromBackend(response.data)));
   }
 
   /**
    * Saves the guide (full replace). Blank name and null look go back to the defaults.
-   * Only the course's owner professor, ADMIN or GESTOR can; anyone else gets a 403.
+   * Only the course's owner professor, ADMIN or GESTOR can; anyone else gets a 403. Quiet: the
+   * guide editor shows why a save failed under its form, so the global toast would repeat it.
    * @param courseCohortId course-cohort
    * @param mentor name and look
    * @returns what the backend saved
@@ -86,7 +88,9 @@ export class CourseMentorService {
       look: mentor.look ? { ...mentor.look } : null,
     };
     return this.requireHttp()
-      .put<ApiResponse<BackendCourseMentor>, BackendCourseMentor>(mentorUrl(courseCohortId), body)
+      .put<ApiResponse<BackendCourseMentor>, BackendCourseMentor>(mentorUrl(courseCohortId), body, {
+        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      })
       .pipe(map(response => fromBackend(response.data)));
   }
 

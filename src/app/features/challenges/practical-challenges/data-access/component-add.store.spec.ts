@@ -92,4 +92,111 @@ describe('ComponentAddStore', () => {
       proposedFiles: [{ path: '.tpi/composition.json', content: '{}' }],
     });
   });
+
+  it('reads the web stacks of the capability model for the stack choice', async () => {
+    store.open(ID, 1);
+    await settle();
+    http.expectOne(CAPABILITIES).flush({
+      max_components: 4,
+      capabilities: [],
+      web_stacks: [
+        {
+          stack_id: 'java-spring-boot-h2',
+          technology_id: 'java',
+          framework: 'spring-boot',
+          persistence: 'jpa_h2',
+          available: true,
+        },
+        {
+          stack_id: 'java-javalin-h2',
+          technology_id: 'java',
+          framework: 'javalin',
+          persistence: 'jpa_h2',
+          available: false,
+          unavailable_reason: 'TEMPLATE_PIN_MISSING',
+        },
+      ],
+    });
+    http.expectOne(`${CHALLENGE}/composition`).flush({ status: 'PRESENT' });
+    await settle();
+
+    expect(store.stackOptions()).toEqual([
+      {
+        id: 'java-spring-boot-h2',
+        technologyId: 'java',
+        technology: 'Java',
+        framework: 'spring-boot',
+        persistence: 'jpa_h2',
+        available: true,
+        reasonCode: null,
+      },
+      {
+        id: 'java-javalin-h2',
+        technologyId: 'java',
+        technology: 'Java',
+        framework: 'javalin',
+        persistence: 'jpa_h2',
+        available: false,
+        reasonCode: 'TEMPLATE_PIN_MISSING',
+      },
+    ]);
+  });
+
+  it('reads the stack catalog for a dialog that opens, even before a challenge is known', async () => {
+    store.openStacks();
+    await settle();
+    http.expectOne(CAPABILITIES).flush({
+      max_components: 4,
+      capabilities: [],
+      web_stacks: [{ stack_id: 'java-spring-boot-h2', technology_id: 'java', available: true }],
+    });
+    await settle();
+
+    expect(store.stackOptions().map(stack => stack.id)).toEqual(['java-spring-boot-h2']);
+  });
+
+  it('posts the chosen stack and the example endpoints in snake_case', async () => {
+    await open('PRESENT', 1);
+    store
+      .preview(
+        {
+          technologyId: 'java',
+          function: 'BACKEND',
+          name: 'api',
+          rootPath: 'api',
+          stackId: 'java-spring-boot-h2',
+          includeExamples: true,
+        },
+        [{ ref: 'refs/heads/main', sha: 'a'.repeat(40) }],
+        [{ path: 'Main.java', content: 'class Main {}' }],
+      )
+      .subscribe();
+    const request = http.expectOne(`${CHALLENGE}/composition/scaffold-preview`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      expected_refs: [{ ref: 'refs/heads/main', sha: 'a'.repeat(40) }],
+      intent: { technology_id: 'java', function: 'BACKEND', name: 'api', root_path: 'api' },
+      draft: { paths: ['Main.java'] },
+      stack_id: 'java-spring-boot-h2',
+      include_examples: true,
+    });
+    request.flush({ status: 'REJECTED', diagnostics: [] });
+  });
+
+  it('leaves the preview body it sent before when no stack and no examples are asked', async () => {
+    await open('PRESENT', 1);
+    store
+      .preview({ technologyId: 'java', function: 'BACKEND', name: 'api', rootPath: 'api' }, [], [])
+      .subscribe();
+    const request = http.expectOne(`${CHALLENGE}/composition/scaffold-preview`);
+    const body = request.request.body as Record<string, unknown>;
+    expect(body).toEqual({
+      expected_refs: [],
+      intent: { technology_id: 'java', function: 'BACKEND', name: 'api', root_path: 'api' },
+      draft: { paths: [] },
+    });
+    expect('stack_id' in body).toBe(false);
+    expect('include_examples' in body).toBe(false);
+    request.flush({ status: 'REJECTED', diagnostics: [] });
+  });
 });

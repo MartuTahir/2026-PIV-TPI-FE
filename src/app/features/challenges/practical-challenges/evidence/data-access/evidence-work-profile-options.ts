@@ -45,8 +45,12 @@ export function workProfileOptions(
         name: labels.lines,
         type: 'line',
         step: 'end',
-        showSymbol: false,
-        data: points.map(point => [point.atMs, point.lines]),
+        showSymbol: true,
+        symbolSize: 7,
+        data: lastPerInstant(points).map(point => ({
+          value: [point.atMs, point.lines],
+          eventId: point.eventId,
+        })),
         itemStyle: { color: 'var(--evidence-sky)' },
         markLine: {
           silent: true,
@@ -69,4 +73,9 @@ export function workProfileOptions(
       },
     ],
   };
+}
+
+/** One point per instant, the last of each: edits in the same millisecond would stack in the tooltip. */
+function lastPerInstant(points: readonly CodePoint[]): readonly CodePoint[] {
+  return points.filter((point, index) => points[index + 1]?.atMs !== point.atMs);
 }

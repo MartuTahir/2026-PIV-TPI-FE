@@ -133,3 +133,9 @@ generic-table {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.integrity-note {
+  margin: var(--space-2) 0 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
