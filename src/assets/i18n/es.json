@@ -17414,6 +17414,18 @@
         "view": "Ver intentos",
         "viewAttempts": "Ver los intentos de {{ title }}"
       },
+      "cohortTable": {
+        "challenge": "Desafío",
+        "status": "Estado",
+        "score": "Nota",
+        "attempts": "Intentos",
+        "lastSubmission": "Última entrega",
+        "actions": "Acciones",
+        "caption": "Desafíos del curso con su estado, calificación e intentos",
+        "ariaLabel": "Tabla de intentos por desafío",
+        "noSubmission": "Sin entregas",
+        "viewAttempts": "Ver historial de intentos de {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "desafíos",
       "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío.",

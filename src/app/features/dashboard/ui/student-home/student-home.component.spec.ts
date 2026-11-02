@@ -192,6 +192,7 @@ describe('StudentHomeComponent', () => {
       attemptNeedsNavigation(item: MyAttempt): boolean;
     };
     const started = attempt({
+      courseId: undefined,
       detail: { attemptId: 'a2', status: 'STARTED', score: null } as MyAttempt['detail'],
     });
     expect(component.attemptRoute(started)).toBe('/challenges/theoretical/attempts/a2');

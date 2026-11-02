@@ -101,15 +101,15 @@ describe('StudentCoursesComponent', () => {
     expect(element().querySelector('generic-empty-state')).not.toBeNull();
   });
 
-  it('searches by course name', () => {
+  it('leaves the free-text search to the server and does not filter the list itself', () => {
     fixture.componentInstance.onTabChange('all');
+    fixture.detectChanges();
+    const all = visibleCount();
+
     fixture.componentInstance.search.set('zzz');
     fixture.detectChanges();
-    expect(visibleCount()).toBe(0);
 
-    fixture.componentInstance.search.set('programación');
-    fixture.detectChanges();
-    expect(visibleCount()).toBe(1);
+    expect(visibleCount()).toBe(all);
   });
 
   it('switches between grid and list layouts', () => {
