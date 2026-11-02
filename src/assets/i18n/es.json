@@ -10989,6 +10989,18 @@
         "passives": "Pasivos",
         "detractors": "Detractores"
       },
+      "comments": {
+        "title": "Opiniones",
+        "notice": "Las opiniones son anónimas, pero los textos pueden identificar a quien los escribió. Se muestran en orden aleatorio y sin fecha.",
+        "loading": "Cargando opiniones…",
+        "empty": {
+          "title": "Todavía no hay opiniones",
+          "description": "Las opiniones aparecen cuando la encuesta cierra y hay suficientes respuestas."
+        },
+        "error": "No se pudieron cargar las opiniones. Revisá tu conexión.",
+        "moreError": "No se pudieron cargar más opiniones.",
+        "loadMore": "Cargar más opiniones"
+      },
       "empty": {
         "title": "Sin KPIs",
         "description": "Todavía no hay métricas de satisfacción para mostrar."

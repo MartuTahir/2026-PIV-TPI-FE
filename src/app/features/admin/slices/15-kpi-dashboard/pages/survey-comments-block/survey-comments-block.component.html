@@ -1,0 +1,9 @@
+<app-survey-comments
+  [comments]="comments.comments()"
+  [loading]="comments.isLoading()"
+  [hasError]="comments.hasError()"
+  [hasMore]="comments.hasMore()"
+  [loaded]="comments.hasLoaded()"
+  (loadMore)="comments.loadMore()"
+  (retry)="comments.retry()"
+/>

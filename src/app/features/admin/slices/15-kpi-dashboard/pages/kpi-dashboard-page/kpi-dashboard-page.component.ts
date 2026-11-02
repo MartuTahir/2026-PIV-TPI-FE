@@ -25,7 +25,7 @@ import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
-import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { CourseLookupService, isCohortId } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
   MAX_PERIOD_DAYS,
@@ -48,6 +48,7 @@ import { KPI_DASHBOARD_HELP_TOPICS } from '../../help-topics';
 import { CourseKpiCardComponent } from '../../ui/course-kpi-card/course-kpi-card.component';
 import { KpiExportMenuComponent } from '../../ui/kpi-export-menu/kpi-export-menu.component';
 import { KpiStatCardComponent } from '../../ui/kpi-stat-card/kpi-stat-card.component';
+import { SurveyCommentsBlockComponent } from '../survey-comments-block/survey-comments-block.component';
 
 /** Star keys shown in the distribution, "1" to "5". */
 const STAR_KEYS = ['1', '2', '3', '4', '5'];
@@ -94,6 +95,7 @@ const KPI_TAB_IDS: readonly KpiTab[] = ['general', 'courses'];
     HelpHintComponent,
     KpiExportMenuComponent,
     KpiStatCardComponent,
+    SurveyCommentsBlockComponent,
     TPipe,
   ],
   providers: [CourseLookupService],
@@ -279,6 +281,16 @@ export class KpiDashboardPageComponent {
   readonly availableAfterCourseClose = computed(
     () => this.status() === 'AVAILABLE_AFTER_COURSE_CLOSE',
   );
+
+  /**
+   * Cohort whose open comments are shown: the course picked, when it is a cohort id (T02 reads a
+   * cohort by UUID only) and its values are visible. T02 would answer an empty page otherwise, so
+   * the block is not offered at all while the sample is short or the survey is still open.
+   */
+  protected readonly commentsCohortId = computed<string | null>(() => {
+    const id = this.course();
+    return id !== '' && isCohortId(id) && this.status() === 'AVAILABLE' ? id : null;
+  });
 
   constructor() {
     // The picker names each course: ask for the names of the ones that have KPIs.
