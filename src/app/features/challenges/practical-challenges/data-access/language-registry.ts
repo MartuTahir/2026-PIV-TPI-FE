@@ -85,8 +85,8 @@ const javascript_vitest_config =
 
 const typescript_source =
   'export function add_numbers(left: number, right: number): number {\n  return left - right;\n}\n';
-const typescript_test = (hidden: boolean): string =>
-  `import { expect, test } from 'vitest';\nimport { add_numbers } from '${hidden ? '../../' : '../'}src/index.js';\n\ntest('adds numbers', () => {\n  expect(add_numbers(2, 3)).toBe(5);\n});\n`;
+const typescript_test = (): string =>
+  `import { expect, test } from 'vitest';\nimport { add_numbers } from '../src/index.js';\n\ntest('adds numbers', () => {\n  expect(add_numbers(2, 3)).toBe(5);\n});\n`;
 const typescript_package =
   JSON.stringify(
     {
@@ -257,9 +257,10 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
         return '# Challenge\n\nDescribe the task, inputs and expected outputs.\n';
       if (!/\.[cm]?ts$/i.test(path)) return null;
       if (template === 'java') return typescript_source;
-      return typescript_test(template === 'private-test').replace(
-        template === 'private-test' ? '../../src/index.js' : '../src/index.js',
-        '../'.repeat(path.split('/').length - 1) + 'src/index.js',
+      const runner_path = template === 'private-test' ? path.replace(/^tests\//, '') : path;
+      return typescript_test().replace(
+        '../src/index.js',
+        '../'.repeat(runner_path.split('/').length - 1) + 'src/index.js',
       );
     },
     code: 'TYPESCRIPT',
@@ -300,7 +301,7 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
     setupContent: kind => {
       const definition = LANGUAGE_REGISTRY['TYPESCRIPT'];
       return kind === 'test-private' || kind === 'test-public'
-        ? typescript_test(kind === 'test-private')
+        ? typescript_test()
         : (definition.scaffolding.find(file => file.path === definition.setupPaths[kind])
             ?.content ?? '');
     },
@@ -318,8 +319,8 @@ export const LANGUAGE_REGISTRY: Readonly<Record<string, LanguageDefinition>> = {
           '{\n  "compilerOptions": {\n    "target": "ES2022",\n    "module": "ESNext",\n    "moduleResolution": "Bundler",\n    "strict": true,\n    "noEmit": true\n  },\n  "include": ["src/**/*.ts"]\n}\n',
       },
       { path: 'src/index.ts', content: typescript_source },
-      { path: 'visible/index.test.ts', content: typescript_test(false) },
-      { path: 'tests/hidden/index.test.ts', content: typescript_test(true) },
+      { path: 'visible/index.test.ts', content: typescript_test() },
+      { path: 'tests/hidden/index.test.ts', content: typescript_test() },
     ],
   },
   CSHARP: {

@@ -90,7 +90,10 @@ describe('language registry', () => {
     expect(typescript.monacoId).toBe('typescript');
     expect(typescript.setupPath('test-public', 'sum')).toBe('visible/sum.test.ts');
     expect(typescript.setupPath('test-private', 'sum.spec.ts')).toBe('tests/hidden/sum.spec.ts');
-    expect(typescript.setupContent('test-private')).toContain("'../../src/index.js'");
+    expect(typescript.setupContent('test-private')).toContain("'../src/index.js'");
+    expect(
+      buildAuthoringTemplate('private-test', 'tests/hidden/index.test.ts', typescript),
+    ).toContain("'../src/index.js'");
     expect(typescript.setupContent('pom')).toContain('"typescript": "5.9.3"');
     expect(validLanguageTestPath('visible/sum.test.ts', typescript)).toBe(true);
     expect(validLanguageTestPath('tests/hidden/sum.spec.ts', typescript)).toBe(true);
