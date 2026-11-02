@@ -1,8 +1,9 @@
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { of } from 'rxjs';
+import { EMPTY, of } from 'rxjs';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
+import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -17,7 +18,7 @@ import type {
   ChallengePoolCatalog,
   MotorChallengeDefaults,
 } from '../../data-access/challenge-pool/challenge-pool.models';
-import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
+import type { MaterialChoices, NodeEditLogEntry } from '../../data-access/roadmap/roadmap.models';
 import { dateTimeFieldValue } from './editor-mappers';
 import {
   EntityEditorDialogComponent,
@@ -3208,15 +3209,16 @@ describe('EntityEditorDialogComponent — challenge created notice', () => {
 });
 
 describe('EntityEditorDialogComponent (history tab)', () => {
-  const entry = {
+  const entry: NodeEditLogEntry = {
     nodeId: 'n-1',
     editedBy: 'u-1',
     editedAt: '2026-10-30T10:00:00Z',
     changedFields: ['name'],
     affectedStudents: 3,
   };
-  const getNodeEditLog = vi.fn(() => of([entry]));
+  const getNodeEditLog = vi.fn(() => of(log));
   const request = vi.fn();
+  let log: NodeEditLogEntry[] = [entry];
 
   async function open(
     isNew: boolean,
@@ -3235,6 +3237,7 @@ describe('EntityEditorDialogComponent (history tab)', () => {
             nameOf: (id: string): string | null => (id === 'u-1' ? 'Ana Gómez' : null),
           },
         },
+        { provide: MiniProfileService, useValue: { get: (): typeof EMPTY => EMPTY } },
       ],
     });
     const fixture = TestBed.createComponent(EntityEditorDialogComponent);
@@ -3264,10 +3267,42 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     expect(text).toContain('name');
   });
 
-  it('has no history tab for a user who is neither manager nor admin', async () => {
+  it('has no history tab and never loads the log for a user who is neither manager nor admin', async () => {
+    getNodeEditLog.mockClear();
     const fixture = await open(false, false);
 
     expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
+    fixture.componentInstance.activeTab.set('history');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(getNodeEditLog).not.toHaveBeenCalled();
+  });
+
+  async function openHistory(entries: NodeEditLogEntry[]): Promise<string | null> {
+    log = entries;
+    request.mockClear();
+    const fixture = await open(false);
+    fixture.componentInstance.activeTab.set('history');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent;
+  }
+
+  it('shows a neutral label, never the id, for an author the directories cannot name', async () => {
+    const text = await openHistory([{ ...entry, editedBy: 'u-unknown' }]);
+
+    expect(text).not.toContain('u-unknown');
+    expect(text).toContain('Persona');
+    log = [entry];
+  });
+
+  it('shows a dash and asks for no name when the edit has no author', async () => {
+    const text = await openHistory([{ ...entry, editedBy: null }]);
+
+    expect(request).not.toHaveBeenCalled();
+    expect(text).toContain('—');
+    log = [entry];
   });
 
   it('has no history tab on a new node', async () => {

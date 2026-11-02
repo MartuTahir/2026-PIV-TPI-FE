@@ -14,7 +14,7 @@ import {
 import { finalize, map } from 'rxjs';
 
 import { TokenStoreService } from '../../../../core/services/token-store.service';
-import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
+import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
 
 import {
   GenericBadge,
@@ -347,6 +347,7 @@ interface PublishedResource {
   imports: [
     NgTemplateOutlet,
     DatePipe,
+    ResolvedPersonNameComponent,
     AllowedItemsPickerComponent,
     QuizEditActionComponent,
     OverlayFocusDirective,
@@ -538,7 +539,6 @@ export class EntityEditorDialogComponent implements OnInit {
 
   private readonly i18n = inject(I18nPort);
   private readonly tokenStore = inject(TokenStoreService);
-  protected readonly people = inject(ChatPeopleNamesService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
@@ -1316,10 +1316,7 @@ export class EntityEditorDialogComponent implements OnInit {
         if (this.editLog() !== null) return;
         this.editLogFailed.set(false);
         this.port?.getNodeEditLog(nodeId).subscribe({
-          next: entries => {
-            this.people.request(entries.flatMap(e => (e.editedBy ? [e.editedBy] : [])));
-            this.editLog.set(entries);
-          },
+          next: entries => this.editLog.set(entries),
           error: () => this.editLogFailed.set(true),
         });
       });

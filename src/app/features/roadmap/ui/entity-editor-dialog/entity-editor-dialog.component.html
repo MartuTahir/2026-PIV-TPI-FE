@@ -1226,7 +1226,11 @@
                 <li>
                   <strong>{{ entry.editedAt | date: 'short' }}</strong>
                   · {{ 'entityEditor.history.author' | t }}:
-                  {{ people.nameOf(entry.editedBy) ?? '—' }}
+                  @if (entry.editedBy; as authorId) {
+                    <app-resolved-person-name [userId]="authorId" />
+                  } @else {
+                    —
+                  }
                   <br />
                   {{ 'entityEditor.history.fields' | t }}: {{ entry.changedFields.join(', ') }}
                   <br />
