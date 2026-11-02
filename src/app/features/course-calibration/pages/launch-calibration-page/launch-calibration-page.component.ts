@@ -93,15 +93,12 @@ function leadRun(group: StabilityGroup): HistoryRun | null {
   return group.runs.find(run => run.state === 'PASSED') ?? group.runs[0] ?? null;
 }
 
-/** @returns the average difference of the runs of a start, or null while it runs or has none */
+/** @returns the average difference of a start, or null until every one of its runs has one */
 function averageDifference(group: StabilityGroup): number | null {
-  if (group.state === 'RUNNING') return null;
-  const values = group.runs
-    .map(run => run.mae_final)
-    .filter((value): value is number => typeof value === 'number');
-  return values.length
-    ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10
-    : null;
+  const values = group.runs.map(run => run.mae_final);
+  if (!values.length || !values.every(value => typeof value === 'number')) return null;
+  const sum = (values as number[]).reduce((total, value) => total + value, 0);
+  return Math.round((sum / values.length) * 10) / 10;
 }
 
 /** @returns how far the 3 runs of a start went, on average */
