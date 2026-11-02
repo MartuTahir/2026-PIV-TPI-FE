@@ -17,7 +17,7 @@ import {
   GenericCard,
   GenericEmptyState,
   GenericConfirmModal,
-  GenericSpinner,
+  GenericSkeleton,
   GenericTable,
   GenericTableCell,
   GenericTableColumn,
@@ -48,7 +48,7 @@ export const PROFILE_RETURN_URL = '/profile?tab=security&section=sessions';
     GenericCard,
     GenericEmptyState,
     GenericConfirmModal,
-    GenericSpinner,
+    GenericSkeleton,
     GenericTable,
     GenericTableCell,
     GenericTitle,
@@ -69,6 +69,8 @@ export class ActiveSessionsPageComponent {
   });
 
   protected readonly sessionsResource = this.sessionsService.activeSessionsResource();
+  /** Rows of the placeholder shown on the first load, in place of the table of other sessions. */
+  protected readonly skeletonRows = [1, 2, 3, 4, 5];
   protected readonly closeConfirmOpen = signal(false);
   protected readonly selectedSession = signal<ActiveSession | null>(null);
   protected readonly closeAllRequested = signal(false);

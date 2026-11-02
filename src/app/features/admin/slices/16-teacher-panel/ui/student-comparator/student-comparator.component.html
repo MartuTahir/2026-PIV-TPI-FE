@@ -57,9 +57,11 @@
               @if (studentA()!.email) {
                 <p class="muted">{{ studentA()!.email }}</p>
               }
-              <p class="muted">
-                {{ 'admin.teacherPanel.comparator.legajoPrefix' | t }}{{ studentA()!.legajo }}
-              </p>
+              @if (hasLegajo(studentA()!)) {
+                <p class="muted">
+                  {{ 'admin.teacherPanel.comparator.legajoPrefix' | t }}{{ studentA()!.legajo }}
+                </p>
+              }
             </div>
           </div>
 
@@ -175,9 +177,11 @@
               @if (studentB()!.email) {
                 <p class="muted">{{ studentB()!.email }}</p>
               }
-              <p class="muted">
-                {{ 'admin.teacherPanel.comparator.legajoPrefix' | t }}{{ studentB()!.legajo }}
-              </p>
+              @if (hasLegajo(studentB()!)) {
+                <p class="muted">
+                  {{ 'admin.teacherPanel.comparator.legajoPrefix' | t }}{{ studentB()!.legajo }}
+                </p>
+              }
             </div>
           </div>
 

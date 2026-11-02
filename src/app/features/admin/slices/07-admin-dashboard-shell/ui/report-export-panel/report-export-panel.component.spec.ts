@@ -780,6 +780,22 @@ describe('ReportExportPanelComponent', () => {
       expect(downloaded).toHaveBeenCalledWith(job());
     });
 
+    it('puts the ghost close before the primary download in the ready notice', () => {
+      fixture.componentRef.setInput('readyJob', job());
+      fixture.detectChanges();
+
+      const buttons = Array.from(
+        readyNotice()?.querySelectorAll<HTMLElement>('.ready-actions generic-button') ?? [],
+      );
+
+      expect(buttons.map(item => item.textContent?.trim())).toEqual([
+        'Cerrar aviso',
+        'Descargar ahora',
+      ]);
+      expect(buttons[0].querySelector('button')?.classList.contains('tpi-btn-ghost')).toBe(true);
+      expect(buttons[1].querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(true);
+    });
+
     it('lets the admin close the notice', () => {
       let dismissed = 0;
       component.readyDismissed.subscribe(() => dismissed++);

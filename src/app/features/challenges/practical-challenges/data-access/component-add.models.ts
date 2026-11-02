@@ -25,6 +25,16 @@ export interface ComponentAddIntent {
   readonly function: ComponentFunction;
   readonly name: string;
   readonly rootPath: string;
+  /**
+   * Web stack the author chose for this component, or absent when none: the stack already names its
+   * language and persistence, so it is never sent as a second value.
+   */
+  readonly stackId?: string;
+  /**
+   * Whether the scaffold should also copy the example endpoints the template stages. Authoring
+   * only: it never enters the composition document, so an unasked request leaves it out.
+   */
+  readonly includeExamples?: boolean;
 }
 
 export type ComponentAddField = 'technology' | 'function' | 'name' | 'rootPath';

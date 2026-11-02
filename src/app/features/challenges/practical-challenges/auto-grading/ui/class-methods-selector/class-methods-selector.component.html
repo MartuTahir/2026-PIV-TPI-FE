@@ -43,11 +43,7 @@
           />
           <app-help-hint class="field-help-slot" [topic]="help.classMethods" />
         </div>
-        <div class="field-message-line" aria-live="polite">
-          @if (shownClassError(); as err) {
-            <span class="class-methods-selector-error">{{ err }}</span>
-          }
-        </div>
+        <!-- The input shows its error itself, through its [error]. -->
       }
     }
   }

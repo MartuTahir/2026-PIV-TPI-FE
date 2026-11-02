@@ -17,9 +17,9 @@ import {
   CapabilityLoadState,
   UserCapabilitiesService,
 } from '../../core/services/user-capabilities.service';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
-import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
@@ -30,8 +30,6 @@ import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
 import { SubjectsPageComponent } from './pages/subjects-page/subjects-page.component';
-import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
-import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-history-page/attendance-history-page.component';
 import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
@@ -87,6 +85,13 @@ describe('COURSES_ROUTES', () => {
     }
   });
 
+  it('sends the old integrity address to the submissions to review', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const old = children.find(child => child.path === 'integrity');
+    expect(old?.redirectTo).toBe('review-queue');
+    expect(old?.pathMatch).toBe('full');
+  });
+
   it('guards the content tabs with the content permission instead of the membership alone', () => {
     const children = routeAt(':cohortId').children ?? [];
     for (const subroute of ['general', 'sections/:sectionId']) {
@@ -114,16 +119,16 @@ describe('COURSES_ROUTES', () => {
     }
   });
 
-  it('mounts the community as its own full page, outside the cohort layout', async () => {
-    const childPaths = (routeAt(':cohortId').children ?? []).map(child => child.path);
-    const community = routeAt(':cohortId/community');
+  it('mounts the community as a tab under the guarded cohort layout', async () => {
+    const layout = routeAt(':cohortId');
+    const community = (layout.children ?? []).find(child => child.path === 'community');
     const paths = COURSES_ROUTES.map(route => route.path);
 
-    expect(childPaths).not.toContain('community');
-    expect(community.component).toBeUndefined();
-    expect(community.canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
-    expect(paths.indexOf(':cohortId/community')).toBeLessThan(paths.indexOf(':cohortId'));
-    expect(await community.loadChildren?.()).toBe(COMMUNITY_ROUTES);
+    expect(paths).not.toContain(':cohortId/community');
+    expect(community?.component).toBeUndefined();
+    // Guards come from the layout route: repeating them here would run them twice.
+    expect(community?.canActivate).toBeUndefined();
+    expect(await community?.loadChildren?.()).toBe(COMMUNITY_ROUTES);
   });
 
   it('lazy loads AI consumption inside the professor-only cohort context', async () => {
@@ -422,20 +427,23 @@ describe('COURSES_ROUTES', () => {
     expect(editor('')?.canDeactivate).toBeUndefined();
   });
 
-  it('embeds the course market under a professor guard, handing it the cohort id as courseId', () => {
-    // The cohort also has a student market (matched first); the professor one has no canMatch.
+  it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
+    // Two routes share the path: the managing one (professor) and the embedded student one, which
+    // the `canMatch` on the catalog capability keeps apart.
     const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
-    const market = markets.find(child => child.canActivate?.[0] === cohortProfessorGuard);
-    const resolveCourseId = market?.resolve?.['courseId'] as (
-      route: ActivatedRouteSnapshot,
-    ) => string;
     const route = {
       pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
     } as unknown as ActivatedRouteSnapshot;
+    const resolveOf = (market: Route | undefined): ((snapshot: ActivatedRouteSnapshot) => string) =>
+      market?.resolve?.['courseId'] as (snapshot: ActivatedRouteSnapshot) => string;
 
-    expect(market?.canActivate).toEqual([cohortProfessorGuard]);
-    expect(market?.canMatch).toBeUndefined();
-    expect(resolveCourseId(route)).toBe('c-7');
+    const managing = markets.find(market => market.canActivate?.includes(cohortProfessorGuard));
+    const embedded = markets.find(market => market.data?.['embedded'] === true);
+
+    expect(managing?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(embedded?.canActivate).toEqual([cohortStudentGuard]);
+    expect(resolveOf(managing)(route)).toBe('c-7');
+    expect(resolveOf(embedded)(route)).toBe('c-7');
   });
 
   it('embeds the course market for students under the student guard, except for catalog managers', () => {
@@ -457,6 +465,8 @@ describe('COURSES_ROUTES', () => {
 
     expect(calibration?.canActivate).toEqual([cohortProfessorGuard]);
     expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
+      'create',
+      'launch',
       'history',
       'assignments',
       'skills',
@@ -477,7 +487,9 @@ describe('COURSES_ROUTES', () => {
     )!;
     const routes = calibration.children![0].children!;
     const cases: [string[], string][] = [
-      [[''], 'CourseCalibrationPageComponent'],
+      [[''], 'CalibrationHubPageComponent'],
+      [['create'], 'AuthoringFlowPageComponent'],
+      [['launch'], 'LaunchCalibrationPageComponent'],
       [['history'], 'CalibrationHistoryPageComponent'],
       [['assignments'], 'CalibrationAssignmentsPageComponent'],
       [['skills'], 'SkillCatalogPageComponent'],
@@ -520,18 +532,22 @@ describe('COURSES_ROUTES', () => {
 
     const packs = at('rubric-packs')?.children ?? [];
     expect(packs.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
-      leaveConfirmationGuard,
+      unsavedChangesGuard,
     ]);
     expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
-    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([leaveConfirmationGuard]);
-    expect(at('runs/:runId')?.canDeactivate).toEqual([pendingCorrectionsGuard]);
+    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    // Creating a rubric asks before leaving it unfinished; launching has nothing to lose.
+    expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(at('create')?.canActivate?.length).toBe(1);
+    expect(at('launch')?.canDeactivate).toBeUndefined();
+    expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     const overlays = at('challenges/:challengeId/rubric-overlay')?.children ?? [];
     expect(overlays.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
       unsavedChangesGuard,
     ]);
     const goldenSet = at('golden-sets/:versionId')?.children ?? [];
     expect(goldenSet.find(child => child.path === 'cases/:caseId')?.canDeactivate).toEqual([
-      leaveConfirmationGuard,
+      unsavedChangesGuard,
     ]);
   });
 

@@ -8,6 +8,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mockOverlayLayout } from '../../../../core/a11y/testing/overlay-focus-test-helpers';
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -212,21 +213,19 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(page().textContent).toContain('Roadmap principal');
   });
 
-  it('is read-only when the course is archived: a callout, the map and no changes', async () => {
+  it('still manages the roadmaps of an archived course, and says what stays blocked', async () => {
     await open([
       { ...PRIMARY, archived: true },
       { ...PRACTICE, archived: true },
     ]);
 
-    expect(page().querySelector('generic-callout')?.textContent).toContain(
-      'Curso archivado: solo lectura',
-    );
+    // An archived course no longer locks the roadmaps themselves: only their content is blocked.
+    expect(page().querySelector('generic-callout')?.textContent).toContain('Curso archivado');
     expect(control('Abrir mapa de Práctico')).toBeDefined();
-    expect(control('Editar Práctico')).toBeUndefined();
-    expect(control('Hacer principal Práctico')).toBeUndefined();
-    expect(control('Archivar Práctico')).toBeUndefined();
-    expect(control('Nuevo roadmap')).toBeUndefined();
-    expect(page().querySelector<HTMLInputElement>('input[role="switch"]')?.disabled).toBe(true);
+    expect(control('Editar Práctico')).toBeDefined();
+    expect(control('Hacer principal Práctico')).toBeDefined();
+    expect(page().querySelector<HTMLInputElement>('input[role="switch"]')?.disabled).toBe(false);
+    expect(control('Nuevo roadmap')).toBeDefined();
   });
 
   it('turns the setting with PUT /settings and keeps the answer', async () => {
@@ -243,6 +242,32 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(component().allowMultiple()).toBe(true);
     expect(toast.success).toHaveBeenCalled();
     expect(control('Nuevo roadmap')).toBeDefined();
+  });
+
+  it('reads the setting quietly and shows its failure next to the switch, once', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/teacher/course/c-1/roadmaps');
+    harness.detectChanges();
+    http.expectOne(LIST_URL).flush(envelope([PRIMARY]));
+    const settings = http.expectOne(SETTINGS_URL);
+    expect(settings.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    settings.flush(problem('internal'), { status: 500, statusText: 'Server Error' });
+    http.expectOne(GROUPS_URL).flush(GROUPS);
+    await settle();
+
+    expect(page().textContent).toContain('No se pudo leer el ajuste del curso');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('sends the change of the setting without the global toast: the page explains it', async () => {
+    await open([PRIMARY], false);
+
+    page().querySelector<HTMLInputElement>('input[role="switch"]')?.click();
+    harness.detectChanges();
+    const request = http.expectOne(SETTINGS_URL);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(envelope({ courseId: 'c-1', multipleRoadmapsAllowed: true }));
+    await settle();
   });
 
   it('puts the switch back when the change fails', async () => {
@@ -381,13 +406,14 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(page().textContent).not.toContain('Oculto a alumnos');
   });
 
-  it('offers no visibility action in read-only mode', async () => {
+  it('still offers the visibility action on an archived course', async () => {
     await open([
       { ...PRIMARY, archived: true },
       { ...PRACTICE, archived: true },
     ]);
 
-    expect(control('Ocultar Práctico a alumnos')).toBeUndefined();
+    // An archived course no longer locks the roadmaps themselves: only their content is blocked.
+    expect(control('Ocultar Práctico a alumnos')).toBeDefined();
   });
 
   it('archives a non-primary roadmap after confirming, with POST archive and a reload', async () => {
@@ -428,6 +454,36 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     request.flush(envelope({ ...PRACTICE, name: 'Práctico 2', progressScope: 'COURSE' }));
     await expectReload([PRIMARY, { ...PRACTICE, name: 'Práctico 2', progressScope: 'COURSE' }]);
 
+    expect(component().editOpen()).toBe(false);
+  });
+
+  it('closes the edit drawer at once when nothing was changed', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    click('Editar Práctico');
+    component().closeEdit();
+
+    expect(component().confirmEditDiscard()).toBe(false);
+    expect(component().editOpen()).toBe(false);
+  });
+
+  it('asks before the edit drawer drops unsaved changes, and keeps them to go on', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    click('Editar Práctico');
+    component().editName.set('Práctico 2');
+    harness.detectChanges();
+    component().closeEdit();
+
+    expect(component().confirmEditDiscard()).toBe(true);
+    expect(component().editOpen()).toBe(true);
+
+    component().resolveEditDiscard(false);
+    expect(component().editOpen()).toBe(true);
+    expect(component().editName()).toBe('Práctico 2');
+
+    component().closeEdit();
+    component().resolveEditDiscard(true);
     expect(component().editOpen()).toBe(false);
   });
 
@@ -746,7 +802,7 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(component().readOnly()).toBe(true);
   });
 
-  it('becomes read-only when a change answers course.archived', async () => {
+  it('keeps working when a change answers course.archived', async () => {
     await open([PRIMARY, PRACTICE]);
 
     click('Hacer principal Práctico');
@@ -755,8 +811,9 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
       .flush(problem('course.archived'), { status: 409, statusText: 'Conflict' });
     await expectReload([PRIMARY, PRACTICE]);
 
-    expect(page().textContent).toContain('Curso archivado: solo lectura');
-    expect(control('Hacer principal Práctico')).toBeUndefined();
+    // The answer is reported, but the page does not lock the roadmaps of an archived course.
+    expect(page().textContent).toContain('Curso archivado');
+    expect(control('Hacer principal Práctico')).toBeDefined();
   });
 
   it('switches to cards with the same actions and remembers the choice', async () => {

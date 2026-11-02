@@ -34,6 +34,7 @@ import {
   UnlockedNodeDetail,
   CourseMaterials,
   ITEM_EFFECTS,
+  type AiRole,
   type ItemEffect,
   prerequisiteModeOf,
 } from '../roadmap/roadmap.models';
@@ -189,12 +190,27 @@ export function backendNodeToActivity(node: BackendNodeResponse): Activity {
     ...challengeParametersOf(node),
     ...itemEffectsOf(node),
     ...aiUsageOf(node),
+    ...aiRolesOf(node),
   };
 }
 
-/** `uses_ai` of a node; absent (or null) means off, so no `usesAi` key is added. */
+/**
+ * `uses_ai` of a node. An absent or `null` value means the node sets no override, so no `usesAi`
+ * key is added and the challenge and the cohort decide.
+ */
 function aiUsageOf(dto: { usesAi?: boolean | null }): { usesAi?: boolean } {
   return typeof dto.usesAi === 'boolean' ? { usesAi: dto.usesAi } : {};
+}
+
+/** `ai_roles` of a node; absent or `null` means the node inherits the challenge's own. */
+function aiRolesOf(dto: { aiRoles?: readonly string[] | null }): { aiRoles?: AiRole[] } {
+  if (!Array.isArray(dto.aiRoles)) return {};
+  return { aiRoles: dto.aiRoles.filter(isAiRole) };
+}
+
+/** Narrows a wire code to a known assistant; anything else is dropped. */
+function isAiRole(value: string): value is AiRole {
+  return value === 'TUTOR' || value === 'CORRECTOR';
 }
 
 /**
@@ -291,13 +307,21 @@ export function fromBackendBiome(biome: BackendBiome | null | undefined): Biome 
 /** Backend section -> front section (xpThreshold is front-only, D4). */
 export function backendSectionToSection(section: BackendSectionResponse): Section {
   const rule = fromBackendRule(section.rule);
-  const tree = rule && needsRuleTree(rule) ? rule : undefined;
+  const hasNodeLeaf = (node: RuleNode): boolean =>
+    isRuleGroup(node) ? node.operands.some(hasNodeLeaf) : node.elementType === 'NODE';
+  const sectionLeaves = (node: RuleNode): string[] =>
+    isRuleGroup(node)
+      ? node.operands.flatMap(sectionLeaves)
+      : node.elementType === 'NODE'
+        ? []
+        : [node.elementId];
+  const tree = rule && (needsRuleTree(rule) || hasNodeLeaf(rule)) ? rule : undefined;
   // The flat fields when the backend sends them, the leaves of the rule otherwise.
   const mode = section.prerequisiteMode ?? rule?.op;
   const unitIds = section.prerequisiteSectionIds?.length
     ? section.prerequisiteSectionIds
     : rule
-      ? ruleLeaves(rule)
+      ? sectionLeaves(rule)
       : [];
   return {
     id: section.id,
@@ -424,6 +448,8 @@ export function toBackendNodeBody(dto: NewActivity, sortOrder: number): BackendN
   if (dto.availableUntil !== undefined) body.availableUntil = dto.availableUntil;
   if (dto.allowedRetries !== undefined) body.allowedRetries = dto.allowedRetries;
   if (dto.timeLimitMinutes !== undefined) body.timeLimitMinutes = dto.timeLimitMinutes;
+  // `null` is a real value here: it gives the challenge's own assistants back.
+  if (dto.aiRoles !== undefined) body.aiRoles = dto.aiRoles;
   return body;
 }
 
@@ -444,6 +470,8 @@ export function toBackendNodePatchBody(changes: {
   positionY?: number;
   biome?: Biome;
   allowedRetries?: number | null;
+  /** `null` is a real value here: it gives the challenge's own assistants back. */
+  aiRoles?: AiRole[] | null;
 }): BackendNodePatch {
   const body: BackendNodePatch = {};
   if (changes.type !== undefined) body.type = frontNodeTypeToBackend(changes.type);
@@ -461,6 +489,8 @@ export function toBackendNodePatchBody(changes: {
   if (changes.positionY !== undefined) body.positionY = changes.positionY;
   if (changes.biome !== undefined) body.biome = changes.biome;
   if (changes.allowedRetries !== undefined) body.allowedRetries = changes.allowedRetries;
+  // `null` is a real value here: it gives the challenge's own assistants back.
+  if (changes.aiRoles !== undefined) body.aiRoles = changes.aiRoles;
   return body;
 }
 
@@ -529,7 +559,28 @@ export function nodePatchFor(dto: NewActivity, current: Activity): NodePatchChan
     patch.resourceType = dto.resourceType;
   }
   if (dto.biome !== undefined && dto.biome !== current.biome) patch.biome = dto.biome;
+  // Assistants: `null` is "inherit the challenge's own" and a list is the node's choice, so an
+  // empty list is a change and not the same as having no override.
+  if (dto.aiRoles !== undefined && !sameAiRoles(dto.aiRoles, current.aiRoles)) {
+    patch.aiRoles = dto.aiRoles;
+  }
   return patch;
+}
+
+/**
+ * Whether two assistant choices mean the same thing: both inherit the challenge's own, or the
+ * same set of assistants.
+ * @param next assistants the edit asks for
+ * @param current assistants the saved node has; undefined means it inherits
+ * @returns true when saving would change nothing
+ */
+function sameAiRoles(
+  next: readonly AiRole[] | null,
+  current: readonly AiRole[] | undefined,
+): boolean {
+  if (next === null) return current === undefined;
+  if (current === undefined) return false;
+  return next.length === current.length && next.every(role => current.includes(role));
 }
 
 /** Rules editor state -> backend `PATCH /rules` body. */
@@ -705,6 +756,7 @@ const KNOWN_BLOCK_REASONS: ReadonlySet<string> = new Set<NodeBlockReason>([
   'prerequisite_pending',
   'unit_prerequisite_pending',
   'no_lives',
+  'lives_available',
   'node_unavailable',
   'origin_unavailable',
   'challenge_unavailable',

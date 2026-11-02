@@ -5,7 +5,7 @@ import {
   type PrerequisiteRef,
   type PrerequisiteRejection,
 } from './prerequisite-policy';
-import { ruleLeaves } from './rule-tree';
+import { ruleLeavesTyped } from './rule-tree';
 
 /** One saved dependency a proposed membership change would make invalid. */
 export interface MoveViolation {
@@ -26,8 +26,8 @@ function dependenciesOf(
   const found: { owner: PrerequisiteRef; prerequisite: PrerequisiteRef }[] = [];
   for (const node of nodes.values()) {
     if (!node.rule) continue;
-    for (const id of ruleLeaves(node.rule)) {
-      found.push({ owner: { kind: 'node', id: node.id }, prerequisite: { kind: 'node', id } });
+    for (const ref of ruleLeavesTyped(node.rule, 'node')) {
+      found.push({ owner: { kind: 'node', id: node.id }, prerequisite: ref });
     }
   }
   for (const connection of connections) {
@@ -42,11 +42,13 @@ function dependenciesOf(
     });
   }
   for (const section of all) {
-    const ids = section.rule ? ruleLeaves(section.rule) : (section.prerequisiteSectionIds ?? []);
-    for (const id of ids) {
+    const refs = section.rule
+      ? ruleLeavesTyped(section.rule, 'section')
+      : (section.prerequisiteSectionIds ?? []).map(id => ({ kind: 'section' as const, id }));
+    for (const ref of refs) {
       found.push({
         owner: { kind: 'section', id: section.id },
-        prerequisite: { kind: 'section', id },
+        prerequisite: ref,
       });
     }
   }

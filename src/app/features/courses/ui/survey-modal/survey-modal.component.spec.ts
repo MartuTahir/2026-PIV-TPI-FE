@@ -176,6 +176,31 @@ describe('SurveyModalComponent', () => {
     expect(closedEmitted).toBe(false);
   });
 
+  it('lets the student leave a mandatory survey whose form could not load', () => {
+    setSignalInput(component.survey, samplePending);
+    setSignalInput(component.loadError, 'No pudimos cargar la encuesta.');
+    component.open.set(true);
+    let closedEmitted = false;
+    component.closed.subscribe(() => {
+      closedEmitted = true;
+    });
+
+    component.onModalClosed();
+
+    expect(component.canLeave()).toBe(true);
+    expect(closedEmitted).toBe(true);
+  });
+
+  it('keeps the survey mandatory again once the form loads', () => {
+    setSignalInput(component.survey, samplePending);
+    setSignalInput(component.loadError, 'No pudimos cargar la encuesta.');
+    expect(component.canLeave()).toBe(true);
+
+    setSignalInput(component.loadError, null);
+
+    expect(component.canLeave()).toBe(false);
+  });
+
   it('allows dismissal when mandatory is explicitly false and no pending survey', () => {
     setSignalInput(component.mandatory, false);
     setSignalInput(component.survey, null);

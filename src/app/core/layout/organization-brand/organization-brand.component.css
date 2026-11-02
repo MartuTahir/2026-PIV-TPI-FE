@@ -21,6 +21,7 @@
 
 .brand-logo {
   display: block;
+  flex: 0 0 auto;
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
@@ -33,6 +34,11 @@
   color: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The icon rail is ~72px wide: with a logo the name no longer fits, the link keeps it as aria-label. */
+:host-context(.sidebar) .brand-text.has-logo {
+  display: none;
 }
 
 @media (width <= 820px) {

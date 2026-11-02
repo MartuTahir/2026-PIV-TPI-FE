@@ -269,6 +269,9 @@ export class TechnologySelectorComponent {
   protected readonly feedback = computed(() => {
     const option = this.options().find(entry => entry.id === this.focusedId());
     if (!option) return '';
+    if (this.sqlNeedsJava(option)) return this.i18n.t('technologySelector.sqlNeedsJava');
+    if (option.kind === 'neutral' && this.hasJava() && !this.h2Option())
+      return this.i18n.t('technologySelector.notOffered');
     if (this.isBlocked(option)) return this.reasonText(this.targetOf(option));
     if (this.isExcluded(option)) return this.i18n.t('technologySelector.sqlExclusive');
     if (option.kind === 'persistence' && !this.hasJava())
@@ -309,6 +312,8 @@ export class TechnologySelectorComponent {
     return this.i18n.t(`technologySelector.kind.${option.kind}`);
   }
   protected isBlocked(option: TechnologyOption): boolean {
+    if (this.sqlNeedsJava(option)) return true;
+    if (option.kind === 'neutral' && this.hasJava() && !this.h2Option()) return true;
     const id = this.targetOf(option).id;
     return (
       (this.reasons()[id] != null || this.unavailable().includes(id)) && !this.isSelected(option)
@@ -335,6 +340,15 @@ export class TechnologySelectorComponent {
   private hasJava(): boolean {
     return this.options().some(
       option => option.language === 'JAVA' && this.selection().includes(option.id),
+    );
+  }
+  private sqlNeedsJava(option: TechnologyOption): boolean {
+    return (
+      option.kind === 'neutral' &&
+      !this.single() &&
+      !this.selection().includes(option.id) &&
+      this.selection().length > 0 &&
+      !this.hasJava()
     );
   }
   private reasonText(option: TechnologyOption): string {

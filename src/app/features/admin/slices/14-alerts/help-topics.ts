@@ -2,9 +2,8 @@ import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 
 /**
  * Help of the alerts screen, beside the page heading: what a threshold is, how often the enabled
- * ones are measured, and when an alert is Activa or Inactiva. It replaces the line under the
- * heading. The configured duration has no help: the screen does not let anyone set it and the
- * backend does not use it to trigger an alert. The texts live in the `admin.alerts.help.*`
+ * ones are measured, how the optional duration delays an alert, and when an alert is Activa or
+ * Inactiva. It replaces the line under the heading. The texts live in the `admin.alerts.help.*`
  * dictionaries. The evidence behind the text is in `help-sources.ts`, which only the spec reads,
  * so it does not travel in the bundle.
  */

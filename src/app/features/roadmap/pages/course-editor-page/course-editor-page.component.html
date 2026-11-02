@@ -1,4 +1,4 @@
-<div class="rm-page" [class.is-compact]="activeTab() === 'graph'">
+<div class="rm-page" [class.is-compact]="activeTab() === 'nodes'">
   <app-back-link [to]="courseLink()" [label]="'courseEditor.backToCourse' | t" />
   <header class="editor-head">
     <generic-title [level]="1" class="editor-title">
@@ -43,7 +43,12 @@
     }
   </header>
 
-  <app-roadmap-course-status [courseCohortId]="courseCohortId()" [roadmapId]="roadmapId()" />
+  <!-- Each tab that draws the roadmap shows a failed read itself. -->
+  <app-roadmap-course-status
+    [courseCohortId]="courseCohortId()"
+    [roadmapId]="roadmapId()"
+    [reportLoadError]="false"
+  />
 
   @if (showOtherRoadmap()) {
     <generic-callout
@@ -70,43 +75,12 @@
     />
   </div>
 
-  <!-- The map (or the roadmaps list, T-57.3) stays mounted while the guide tab is open, so it keeps its zoom and position -->
   <section
     class="editor-view"
     role="tabpanel"
-    [id]="'course-editor-panel-' + outletTab()"
-    [attr.aria-labelledby]="'course-editor-tab-' + outletTab()"
-    [hidden]="activeTab() === 'guide'"
+    [id]="'course-editor-panel-' + activeTab()"
+    [attr.aria-labelledby]="'course-editor-tab-' + activeTab()"
   >
     <router-outlet />
   </section>
-
-  @if (activeTab() === 'guide') {
-    <section
-      class="editor-view"
-      role="tabpanel"
-      id="course-editor-panel-guide"
-      aria-labelledby="course-editor-tab-guide"
-    >
-      @if (mentor(); as saved) {
-        <app-mentor-editor
-          [mentor]="saved"
-          [saving]="mentorSaving()"
-          [error]="mentorError()"
-          (save)="saveMentor($event)"
-        />
-      } @else if (mentorResource.error()) {
-        <generic-callout tone="danger" [title]="'mentorEditor.loadErrorTitle' | t">
-          <p>{{ 'mentorEditor.loadErrorBody' | t }}</p>
-          <generic-button action variant="ghost" size="sm" (click)="mentorResource.reload()">
-            {{ 'mentorEditor.retry' | t }}
-          </generic-button>
-        </generic-callout>
-      } @else {
-        <div class="guide-loading" aria-busy="true">
-          <generic-spinner size="lg" [label]="'common.states.loading' | t" />
-        </div>
-      }
-    </section>
-  }
 </div>

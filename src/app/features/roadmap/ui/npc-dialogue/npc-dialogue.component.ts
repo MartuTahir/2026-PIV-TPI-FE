@@ -19,7 +19,6 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { GenericButton, GenericCard, GenericIcon, GenericIconButton } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
-import type { MentorLook } from '../../domain/npc/mentor-look';
 import type { NpcCharacter } from '../../domain/npc/npc-dialogue';
 import type { Biome } from '../../domain/world-gen/world-types';
 import { NpcPortraitComponent } from './npc-portrait.component';
@@ -80,7 +79,6 @@ let nextDialogueId = 0;
       <app-npc-portrait
         class="npc-dialogue-portrait"
         [character]="character()"
-        [look]="look()"
         [biome]="biome()"
         [fallbackEmoji]="avatar()"
       />
@@ -134,8 +132,6 @@ export class NpcDialogueComponent {
   readonly speaker = input.required<string>();
   /** Character object being spoken to, for rendering its portrait. */
   readonly character = input<NpcCharacter | null>(null);
-  /** Course mentor look when talking to the librarian. */
-  readonly look = input<MentorLook | null>(null);
   /** Biome of the active world (snow, meadow, pirate, etc.) */
   readonly biome = input<Biome | null>(null);
   /** Emoji next to the speaker's name (alien, astronaut, robot...). */

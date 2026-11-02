@@ -8,6 +8,8 @@
   [title]="'challengeCreate.io.title' | t"
   [closeLabel]="'common.actions.close' | t"
 >
+  <p class="tpi-sr-only" role="status" aria-live="polite">{{ announcement() }}</p>
+
   <generic-tabs
     #ioTabs
     idPrefix="challenge-io"
