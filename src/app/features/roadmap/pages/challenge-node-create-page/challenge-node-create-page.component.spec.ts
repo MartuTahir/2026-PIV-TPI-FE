@@ -428,7 +428,6 @@ describe('ChallengeNodeCreatePageComponent', () => {
 
     expect(page.step()).toBe('content');
     expect(page.form.title()).toBe('Parcial');
-    expect(page.form.retries()).toBe('1');
     expect(page.challengeLocked()).toBe(true);
     expect(provisioningStatus).toHaveBeenCalledWith(CREATED.id);
     expect(page.practicalGeneration()).toBe('ready');
@@ -464,8 +463,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(createChallenge.mock.calls[0][0]).toMatchObject({
       title: 'Recursión',
       type: 'THEORETICAL',
-      // The challenge starts with one retry and the difficulty XP, written flat.
-      retries: 1,
+      // One attempt unless the teacher picks retries; the XP of the difficulty, written flat.
+      retries: 0,
       settings: { xp: 250, xpSemantics: 'FLAT' },
     });
     const [unitId, dto] = store.addActivityAfterPrevious.mock.calls[0];
@@ -620,9 +619,8 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
   });
 
-  it('offers one to three retries and the XP of each difficulty up to 1000', () => {
-    expect(page.form.retries()).toBe('1');
-    expect(page.retryChoices()).toEqual([1, 2, 3]);
+  it('offers none to three retries and the XP of each difficulty up to 1000', () => {
+    expect(page.retryChoices()).toEqual([0, 1, 2, 3]);
     expect(page.timeLimitMax).toBe(599);
 
     page.form.difficulty.set('BASIC');

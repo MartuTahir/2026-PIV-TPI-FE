@@ -58,11 +58,7 @@ import {
 import { ChallengesService } from '../../data-access/challenges.service';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
-import {
-  CREATE_SETTINGS,
-  DEFAULT_RETRIES,
-  createChallengeDraftForm,
-} from '../../data-access/challenge-draft-form';
+import { CREATE_SETTINGS, createChallengeDraftForm } from '../../data-access/challenge-draft-form';
 import {
   ChallengeSettings,
   CHALLENGE_ITEM_EFFECTS,
@@ -648,7 +644,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
       this.description() !== entry.description ||
       this.type() !== this.initialType() ||
       this.difficulty() !== entry.difficulty ||
-      this.retries().trim() !== DEFAULT_RETRIES ||
+      this.retries().trim() !== '2' ||
       this.approvalThreshold().trim() !== '60' ||
       (this.needsPracticalPreparation() &&
         (this.programmingLanguage() !== String(ProgrammingLanguage.Java) ||
@@ -1307,7 +1303,7 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     this.description.set('');
     this.type.set(this.initialType());
     this.difficulty.set('MEDIUM');
-    this.retries.set(DEFAULT_RETRIES);
+    this.retries.set('2');
     this.approvalThreshold.set('60');
     this.settings.set({ ...CREATE_SETTINGS });
     this.aiEvaluator.set(false);
