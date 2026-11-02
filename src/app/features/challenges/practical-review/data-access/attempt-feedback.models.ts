@@ -321,16 +321,47 @@ export interface MotorAttemptResult {
 export interface MotorExperienceBreakdown {
   /** Final XP awarded; must match `MotorAttemptResult.experience`. */
   totalAwarded: number;
+  totalCoinsAwarded?: number | null;
   /** Base XP credited to each rubric criterion before reward modifiers are applied. */
   rows: readonly { rowId: string; xpAwarded: number }[];
   /** Adjustments applied after rubric XP is split into rows. */
   modifiers: readonly ExperienceModifier[];
 }
 
+export const STREAK_BOOST_TYPES = ['DAILY_STREAK_BOOST', 'CHALLENGE_STREAK_BOOST'] as const;
+export const STREAK_BONUS_TYPES = ['DAILY_GOAL', 'DAILY_STREAK', 'CHALLENGE_STREAK'] as const;
+export const ADJUSTMENT_TYPES = ['AI_ADJUSTMENT', 'CAP'] as const;
+export interface StreakBoostModifier {
+  type: (typeof STREAK_BOOST_TYPES)[number];
+  bonusXp: number;
+  streakLength: number;
+  boostPercent: number;
+}
+export interface StreakBonusModifier {
+  type: (typeof STREAK_BONUS_TYPES)[number];
+  bonusXp: number;
+  streakLength: number;
+  bonusCoins: number;
+}
+
 export type ExperienceModifier =
   | { type: 'AI_ADJUSTMENT'; aiUsageScore: number; bonusXp: number }
   | { type: 'CAP'; bonusXp: number }
-  | { type: 'ITEM_XP_BOOST'; effect: string; multiplier: number; bonusXp: number };
+  | { type: 'ITEM_XP_BOOST'; effect: string; multiplier: number; bonusXp: number }
+  | StreakBoostModifier
+  | StreakBonusModifier;
+
+export function isStreakBoost(value: ExperienceModifier): value is StreakBoostModifier {
+  return (STREAK_BOOST_TYPES as readonly string[]).includes(value.type);
+}
+export function isStreakBonus(value: ExperienceModifier): value is StreakBonusModifier {
+  return (STREAK_BONUS_TYPES as readonly string[]).includes(value.type);
+}
+export function isAdjustmentModifier(
+  value: ExperienceModifier,
+): value is Extract<ExperienceModifier, { type: 'AI_ADJUSTMENT' | 'CAP' }> {
+  return (ADJUSTMENT_TYPES as readonly string[]).includes(value.type);
+}
 
 /** One criterion of the correction that set a practical result, as Motor keeps it. */
 export interface MotorAttemptCriterion {

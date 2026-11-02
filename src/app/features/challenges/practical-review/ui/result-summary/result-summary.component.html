@@ -131,6 +131,25 @@
           </div>
         </div>
       }
+      @if (!compact()) {
+        @for (streak of streakBoosts(); track streak.type) {
+          <div class="xp-boost-item xp-streak-boost">
+            <generic-streak-flame
+              [days]="streak.streakLength"
+              [dayUnit]="streak.unit"
+              aria-hidden="true"
+            />
+            <div class="xp-boost-copy">
+              <div class="xp-boost-title">
+                <span class="xp-boost-name">{{ streak.label }}</span>
+                <span class="xp-boost-amount">
+                  {{ streak.delta }} {{ 'practicalReview.resultSummary.xpUnit' | t }}
+                </span>
+              </div>
+            </div>
+          </div>
+        }
+      }
     </div>
   </div>
 
