@@ -614,7 +614,7 @@ describe('CohortGeneralPageComponent', () => {
     expect(compiled.querySelector('h2 app-help-hint')).toBeNull();
   });
 
-  it('explains the course content to a student instead of the visibility', () => {
+  it('titles the content "Secciones" for a student', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.setMembership({
       courseCohortId: mockCohort.id,
@@ -623,16 +623,13 @@ describe('CohortGeneralPageComponent', () => {
       canWrite: false,
     });
     fixture.detectChanges();
-    const labels = [
-      ...(fixture.nativeElement as HTMLElement).querySelectorAll(
-        '.tab-header-title-row app-help-hint button',
-      ),
-    ].map(button => button.getAttribute('aria-label'));
 
-    expect(labels).toEqual(['Ayuda: Contenido del curso']);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.tab-header-title-row')?.textContent).toContain('Secciones');
+    expect(host.querySelector('.tab-header-title-row app-help-hint')).toBeNull();
   });
 
-  it('explains locked sections on a locked section card to a student', () => {
+  it('tells a student what a locked section is waiting for, in its row', () => {
     facade.setCohort({ ...mockCohort, professorRole: undefined });
     facade.setMembership({
       courseCohortId: mockCohort.id,
@@ -644,9 +641,7 @@ describe('CohortGeneralPageComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const lockedHint = compiled.querySelector('.locked-node .section-heading app-help-hint button');
-    expect(lockedHint?.getAttribute('aria-label')).toBe('Ayuda: Secciones bloqueadas');
-    expect(compiled.querySelector('h3 app-help-hint')).toBeNull();
+    expect(compiled.querySelector('app-general-section-card generic-status-label')).not.toBeNull();
   });
 
   it('shows the section visibility badge to the teaching staff', () => {

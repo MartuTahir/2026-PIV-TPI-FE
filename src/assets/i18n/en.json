@@ -17373,9 +17373,17 @@
       "codeSaveErrorTitle": "Couldn't save the code",
       "save": "Save"
     },
+    "studentOverview": {
+      "sections": "Sections",
+      "sectionDone": "Completed",
+      "sectionCurrent": "In progress",
+      "challenges": "Challenges"
+    },
     "nav": {
       "aria": "Course navigation",
+      "ranking": "Ranking",
       "myProgress": "My progress",
+      "summary": "Summary",
       "myAttempts": "My attempts",
       "general": "General",
       "dashboard": "Summary",
@@ -17389,6 +17397,7 @@
       "settings": "Settings",
       "aiConsumption": "AI",
       "market": "Market",
+      "inventory": "Inventory",
       "parameters": "Parameters",
       "community": "Community"
     },

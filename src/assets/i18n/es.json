@@ -17373,9 +17373,17 @@
       "codeSaveErrorTitle": "No se pudo guardar el código",
       "save": "Guardar"
     },
+    "studentOverview": {
+      "sections": "Secciones",
+      "sectionDone": "Completa",
+      "sectionCurrent": "En curso",
+      "challenges": "Desafíos"
+    },
     "nav": {
       "aria": "Navegación del curso",
+      "ranking": "Ranking",
       "myProgress": "Mi progreso",
+      "summary": "Resumen",
       "myAttempts": "Mis intentos",
       "general": "General",
       "dashboard": "Resumen",
@@ -17389,6 +17397,7 @@
       "settings": "Configuración",
       "aiConsumption": "IA",
       "market": "Mercado",
+      "inventory": "Inventario",
       "parameters": "Parámetros",
       "community": "Comunidad"
     },

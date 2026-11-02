@@ -17370,9 +17370,17 @@
       "codeSaveErrorTitle": "Não foi possível salvar o código",
       "save": "Salvar"
     },
+    "studentOverview": {
+      "sections": "Seções",
+      "sectionDone": "Concluída",
+      "sectionCurrent": "Em andamento",
+      "challenges": "Desafios"
+    },
     "nav": {
       "aria": "Navegação do curso",
+      "ranking": "Ranking",
       "myProgress": "Meu progresso",
+      "summary": "Resumo",
       "myAttempts": "Minhas tentativas",
       "general": "Geral",
       "dashboard": "Resumo",
@@ -17386,6 +17394,7 @@
       "settings": "Configurações",
       "aiConsumption": "IA",
       "market": "Mercado",
+      "inventory": "Inventário",
       "parameters": "Parâmetros",
       "community": "Comunidade"
     },
