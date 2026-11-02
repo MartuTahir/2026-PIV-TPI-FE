@@ -7781,6 +7781,7 @@
         },
         "detail": {
           "titleFallback": "Detalhe do leilão",
+          "cohortFailed": "Sem isso não sabemos se você pode editar, encerrar ou cancelar o leilão aqui.",
           "lot": "Lote",
           "winning": "Lance vencedor",
           "best": "Melhor oferta",

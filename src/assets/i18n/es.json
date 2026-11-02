@@ -7781,6 +7781,7 @@
         },
         "detail": {
           "titleFallback": "Detalle de subasta",
+          "cohortFailed": "Sin eso no sabemos si podés editar, cerrar o cancelar la subasta acá.",
           "lot": "Lote",
           "winning": "Oferta ganadora",
           "best": "Mejor oferta",

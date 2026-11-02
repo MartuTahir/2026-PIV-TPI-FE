@@ -133,6 +133,19 @@ function isPendingBidsConflict(error: unknown): boolean {
             (retry)="detail.reload()"
           />
         } @else if (view(); as auction) {
+          @if (contextFailed()) {
+            <!-- Without the course the page cannot tell what the user may do, so it offers no action. -->
+            <generic-callout
+              class="course-failed"
+              tone="danger"
+              [title]="'marketplace.manage.cohortFailedTitle' | t"
+            >
+              <p>{{ 'marketplace.professor.auctions.detail.cohortFailed' | t }}</p>
+              <generic-button variant="ghost" size="sm" (click)="retryContext()">
+                {{ 'marketplace.manage.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          }
           <div class="head-block">
             <header class="page-head">
               <div class="head-text">
@@ -348,6 +361,13 @@ export class AuctionDetailManagePageComponent {
   protected readonly courseName = this.context.courseName(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
   readonly readOnly = computed(() => !this.canMutate());
+
+  /** The course lookup failed: the page cannot say what the user may do, so it says so. */
+  protected readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  protected retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
   private readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 
   readonly detail = this.service.detail(

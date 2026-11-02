@@ -7781,6 +7781,7 @@
         },
         "detail": {
           "titleFallback": "Auction details",
+          "cohortFailed": "Without it we do not know whether you can edit, close or cancel the auction here.",
           "lot": "Lot",
           "winning": "Winning bid",
           "best": "Best bid",
