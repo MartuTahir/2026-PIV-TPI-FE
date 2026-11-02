@@ -121,10 +121,12 @@ describe('CoursesService', () => {
       () => 2,
       () => 10,
       () => '  PIV & SQL  ',
+      { quiet: true },
     );
     expect(httpService.resourceEndpoint).toBe(
       '/course/course-cohorts/me?page=2&size=10&search=PIV+%26+SQL',
     );
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
   });
 
   it('omits searches shorter than three trimmed characters', () => {

@@ -335,9 +335,13 @@ export class CoursesService {
     statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     pageSignal?: () => number,
     sizeSignal?: () => number,
-    searchSignal?: () => string,
+    searchOrOptions?: (() => string) | { quiet?: boolean },
     options: { quiet?: boolean } = {},
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    const searchSignal = typeof searchOrOptions === 'function' ? searchOrOptions : undefined;
+    const effectiveOptions =
+      typeof searchOrOptions === 'object' && searchOrOptions !== null ? searchOrOptions : options;
+
     return this.httpService.resource<CourseCohortPageResponse>(() => {
       const status = statusSignal?.();
       const page = pageSignal?.() ?? 0;
@@ -352,7 +356,7 @@ export class CoursesService {
       if (search && search.length >= 3) params.set('search', search);
       return {
         url: `/course/course-cohorts/me?${params.toString()}`,
-        ...quietOptions(options.quiet),
+        ...quietOptions(effectiveOptions.quiet),
       };
     });
   }

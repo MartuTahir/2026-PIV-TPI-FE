@@ -270,7 +270,6 @@ export class StudentCoursesComponent {
       this.courses(),
       this.tab(),
       this.sort(),
-      this.search(),
       getCourseAccessTimestamps(),
       this.i18n.locale(),
     ),
