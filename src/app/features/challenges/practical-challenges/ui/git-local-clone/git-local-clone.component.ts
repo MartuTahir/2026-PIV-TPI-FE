@@ -9,6 +9,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -16,6 +17,9 @@ import {
   GenericButton,
   GenericCallout,
   GenericCodeBlock,
+  GenericCombobox,
+  GenericComboboxOption,
+  GenericPagination,
   GenericDateField,
   GenericDisclosure,
   GenericDrawer,
@@ -38,10 +42,7 @@ import {
   type TeacherGitExpirationSelection,
 } from '../../data-access/teacher-git-authorization.models';
 import type { GitCredentialGroup } from '../../../../profile/data-access/git-credentials.models';
-import {
-  GitGroupPickerComponent,
-  GROUP_PICKER_NONE,
-} from '../../../../profile/ui/git-credentials/git-group-picker.component';
+import { GROUP_PICKER_NONE } from '../../../../profile/ui/git-credentials/git-group-picker.component';
 
 type AuthorizationStatus = 'active' | 'expired';
 
@@ -81,13 +82,14 @@ const browserTimeZone = (): string => {
     GenericButton,
     GenericCallout,
     GenericCodeBlock,
+    GenericCombobox,
+    GenericPagination,
     GenericDateField,
     GenericDisclosure,
     GenericDrawer,
     GenericInput,
     GenericSegmented,
     GenericSelect,
-    GitGroupPickerComponent,
     LocalDateTimePipe,
     OverlayFocusDirective,
     TPipe,
@@ -116,6 +118,7 @@ export class GitLocalCloneComponent {
   readonly groupsPage = input(0);
   readonly groupsPageSize = input(6);
   readonly groupsLoading = input(false);
+  readonly groupsLoadedQuery = input('');
   readonly groupsError = input<string | null>(null);
   /** Id returned by a successful group creation; the drawer selects it. */
   readonly createdGroupId = input<string | null>(null);
@@ -146,10 +149,42 @@ export class GitLocalCloneComponent {
   readonly expirationMode = signal<ExpirationPreset>('180');
   readonly customDate = signal('');
   readonly newGroupName = signal('');
-  readonly groupFormOpen = signal(false);
   readonly timeZone = browserTimeZone();
   readonly todayIso = localTodayIso();
   readonly groupPickerNone = GROUP_PICKER_NONE;
+  readonly groupPicker = viewChild<GenericCombobox>('groupPicker');
+  readonly createGroupOption = '__create_group';
+  readonly groupOptions = computed<GenericComboboxOption[]>(() => {
+    const query = this.groupQuery().trim();
+    const groups = this.groups();
+    const options: GenericComboboxOption[] = [
+      { value: GROUP_PICKER_NONE, label: this.i18n.t('profile.gitCredentials.group.none') },
+    ];
+    const selected = this.groupValue();
+    if (
+      selected !== GROUP_PICKER_NONE &&
+      !groups.some(group => group.groupId === selected) &&
+      this.groupSelectedName()
+    ) {
+      options.push({ value: selected, label: this.groupSelectedName() ?? '' });
+    }
+    options.push(...groups.map(group => ({ value: group.groupId, label: group.name })));
+    if (
+      query &&
+      query.length <= 80 &&
+      !this.groupsLoading() &&
+      !this.groupsError() &&
+      this.groupsLoadedQuery().trim() === query &&
+      this.groupsTotal() <= this.groupsPageSize() &&
+      !groups.some(group => group.name.toLocaleLowerCase() === query.toLocaleLowerCase())
+    ) {
+      options.push({
+        value: this.createGroupOption,
+        label: `${this.i18n.t('profile.gitCredentials.groups.create')} «${query}»`,
+      });
+    }
+    return options;
+  });
   readonly deviceLabelMaxLength = TEACHER_GIT_DEVICE_LABEL_MAX_LENGTH;
   readonly commandTopics = [
     'shell',
@@ -188,6 +223,14 @@ export class GitLocalCloneComponent {
     });
   }
 
+  private readonly watchGroupSearch = effect(() => {
+    const picker = this.groupPicker();
+    const query = picker?.query();
+    if (picker?.open() && query !== undefined && query !== this.groupQuery()) {
+      untracked(() => this.setGroupQuery(query));
+    }
+  });
+
   private readonly resetOnContextChange = effect(() => {
     this.contextKey();
     this.deviceLabel.set('');
@@ -198,7 +241,6 @@ export class GitLocalCloneComponent {
     this.expirationMode.set('180');
     this.customDate.set('');
     this.newGroupName.set('');
-    this.groupFormOpen.set(false);
   });
 
   /** A group created from this drawer's inline form becomes the visible selection at once. */
@@ -211,7 +253,6 @@ export class GitLocalCloneComponent {
       this.groupValue.set(id);
       const fromList = this.groups().find(group => group.groupId === id)?.name ?? null;
       this.groupSelectedName.set(fromList ?? (this.newGroupName().trim() || null));
-      this.groupFormOpen.set(false);
       this.newGroupName.set('');
     });
   });
@@ -441,6 +482,12 @@ export class GitLocalCloneComponent {
   }
 
   setGroupValue(value: string): void {
+    if (value === this.createGroupOption) {
+      this.newGroupName.set(this.groupQuery().trim());
+      this.submitGroup();
+      this.groupPicker()?.value.set(this.groupValue());
+      return;
+    }
     this.groupValue.set(value);
     this.groupSelectedName.set(
       value === GROUP_PICKER_NONE
@@ -467,20 +514,6 @@ export class GitLocalCloneComponent {
     if (page >= 0) {
       this.groupPageChange.emit(page);
     }
-  }
-
-  setNewGroupName(value: string): void {
-    this.newGroupName.set(value);
-  }
-
-  openGroupForm(): void {
-    this.groupFormOpen.set(true);
-  }
-
-  cancelGroupForm(): void {
-    this.groupFormOpen.set(false);
-    this.newGroupName.set('');
-    this.groupChoiceMade.emit();
   }
 
   /** Creates the typed group explicitly; it never issues a credential by itself. */

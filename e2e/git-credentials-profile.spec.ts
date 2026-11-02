@@ -29,7 +29,7 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     await expect(
       page.getByRole('heading', { name: 'Mis credenciales de Git', level: 1 }),
     ).toBeVisible();
-    await expect(page.locator('app-git-credential-item')).toHaveCount(6);
+    await expect(page.locator('generic-table tbody tr')).toHaveCount(8);
     await expect(page.getByText('Notebook personal').first()).toBeVisible();
     await expect(page.getByText('abcdef…')).toBeVisible();
     await expect(page.getByText('Identificador no disponible')).toBeVisible();
@@ -37,15 +37,14 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
 
     await page.screenshot({ path: join(VISUAL_DIR, 'profile-1919x906-light.png'), fullPage: true });
 
-    await page.getByRole('button', { name: 'Lista' }).click();
-    await expect(page.locator('app-git-credential-item')).toHaveCount(8);
+    await expect(page.locator('generic-table tbody tr')).toHaveCount(8);
 
     const search = page.getByLabel('Buscar credenciales');
     await search.fill('PC');
-    await expect(page.locator('app-git-credential-item')).toHaveCount(1);
+    await expect(page.locator('generic-table tbody tr')).toHaveCount(1);
     await expect(page.getByText('PC escritorio').first()).toBeVisible();
     await page.getByRole('button', { name: 'Limpiar filtros' }).first().click();
-    await expect(page.locator('app-git-credential-item')).toHaveCount(8);
+    await expect(page.locator('generic-table tbody tr')).toHaveCount(8);
 
     await page.getByRole('button', { name: 'Ver detalles' }).first().click();
     const drawer = page.getByRole('dialog');
@@ -57,8 +56,10 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     await page.keyboard.press('Escape');
     await expect(drawer).not.toBeVisible();
 
-    await page.getByRole('checkbox', { name: 'Notebook personal' }).check({ force: true });
-    await page.getByRole('checkbox', { name: 'Equipo 4' }).check({ force: true });
+    await page
+      .getByRole('checkbox', { name: 'Seleccionar Notebook personal' })
+      .check({ force: true });
+    await page.getByRole('checkbox', { name: 'Seleccionar Equipo 4' }).check({ force: true });
     await expect(page.getByText('2 seleccionadas')).toBeVisible();
     await page.getByRole('button', { name: 'Revocar seleccionadas' }).click();
     const confirm = page.getByRole('alertdialog');
@@ -413,9 +414,10 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     await drawer.getByRole('textbox', { name: 'Nombre del dispositivo' }).fill('Notebook E2E');
     await drawer.getByRole('button', { name: 'Solo lectura' }).click();
 
-    await drawer.getByRole('button', { name: 'Crear grupo' }).click();
-    await drawer.getByRole('textbox', { name: 'Nombre del grupo' }).fill('Grupo E2E');
-    await drawer.getByRole('button', { name: 'Crear grupo' }).last().click();
+    const groupPicker = drawer.getByRole('combobox', { name: 'Grupo' });
+    await groupPicker.fill('Grupo E2E');
+    await expect(drawer.getByRole('option', { name: 'Crear grupo «Grupo E2E»' })).toBeVisible();
+    await groupPicker.press('Enter');
 
     await expect
       .poll(
@@ -591,9 +593,10 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
     await drawer.getByRole('textbox', { name: 'Nombre del dispositivo' }).fill('Notebook E2E');
-    await drawer.getByRole('button', { name: 'Crear grupo' }).click();
-    await drawer.getByRole('textbox', { name: 'Nombre del grupo' }).fill('Grupo E2E');
-    await drawer.getByRole('button', { name: 'Crear grupo' }).last().click();
+    const groupPicker = drawer.getByRole('combobox', { name: 'Grupo' });
+    await groupPicker.fill('Grupo E2E');
+    await expect(drawer.getByRole('option', { name: 'Crear grupo «Grupo E2E»' })).toBeVisible();
+    await groupPicker.press('Enter');
 
     await page.screenshot({
       path: join(VISUAL_DIR, 'clone-group-create-failure.png'),
@@ -604,13 +607,12 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     ).toBeVisible();
     const generate = drawer.getByRole('button', { name: 'Generar comando' });
     await expect(generate).toBeDisabled();
-    await generate.click({ force: true });
-    await page.waitForTimeout(400);
     expect(editor.writes.filter(write => write.path.endsWith('/git-local/authorizations'))).toEqual(
       [],
     );
 
-    await drawer.getByRole('button', { name: 'Cancelar' }).click();
+    await groupPicker.click();
+    await drawer.getByRole('option', { name: 'Sin grupo' }).click();
     await expect(generate).toBeEnabled();
     await generate.click();
     await expect
@@ -653,13 +655,13 @@ test.describe('profile · My Git credentials (v1 contract fixtures)', () => {
     await drawer.getByRole('textbox', { name: 'Nombre del dispositivo' }).fill('Notebook E2E');
     await drawer.getByRole('button', { name: 'Página siguiente' }).click();
     const groupSelect = drawer.getByRole('combobox', { name: 'Grupo' });
-    await expect(groupSelect.getByRole('option', { name: 'Grupo 9' })).toBeAttached();
-    await groupSelect.selectOption({ label: 'Grupo 9' });
+    await groupSelect.click();
+    await drawer.getByRole('option', { name: 'Grupo 9' }).click();
 
     editor.groupListFailure = true;
-    await drawer.getByRole('searchbox', { name: 'Buscar grupos' }).fill('grupo');
+    await groupSelect.fill('grupo');
     await expect(drawer.getByText('No se pudieron cargar tus credenciales de Git')).toBeVisible();
-    await expect(groupSelect).toHaveValue('77777777-7777-4777-8777-000000000009');
+    await expect(groupSelect).toHaveValue('grupo');
 
     await drawer.getByRole('button', { name: 'Generar comando' }).click();
     await expect

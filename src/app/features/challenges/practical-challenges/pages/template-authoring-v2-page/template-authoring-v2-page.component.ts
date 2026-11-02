@@ -1386,6 +1386,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           [groupsPage]="cloneGroupPage()"
           [groupsPageSize]="cloneGroupPageSize"
           [groupsLoading]="cloneGroups.isLoading()"
+          [groupsLoadedQuery]="cloneGroupQuery()"
           [groupsError]="cloneGroupsError()"
           [createdGroupId]="cloneGroupCreatedId()"
           [groupCreating]="cloneGroupCreating()"

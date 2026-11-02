@@ -1164,9 +1164,8 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.openCloneDrawer();
       const drawer = fixture.debugElement.query(By.directive(GitLocalCloneComponent))
         .componentInstance as GitLocalCloneComponent;
-      drawer.openGroupForm();
-      drawer.setNewGroupName('Notebook');
-      drawer.submitGroup();
+      drawer.setGroupQuery('Notebook');
+      drawer.setGroupValue('__create_group');
       http.expectOne({ url: GROUPS_ENDPOINT, method: 'POST' }).flush(
         {
           type: 'https://tpi.utn.frc/errors/conflict',
@@ -1180,7 +1179,6 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       expect(fixture.componentInstance.cloneGroupCreateError()).toBeTruthy();
       expect(drawer.newGroupName()).toBe('Notebook');
-      expect(drawer.groupFormOpen()).toBe(true);
       expect(http.match(request => request.url === ENDPOINT && request.method === 'POST')).toEqual(
         [],
       );

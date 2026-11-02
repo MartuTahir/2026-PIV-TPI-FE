@@ -9,6 +9,8 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
 
 ### Added
 
+- Search and explicitly create credential groups inside the challenge clone drawer selector.
+
 - Profile screen **Mis credenciales de Git** (`/o/:slug/profile/git-credentials`) with a menu entry
   after **Mis keys de IA**, gated by the `viewPersonalGitCredentials` read capability.
 - Data access for the personal Git credential API v1: credentials, groups, summary, audit history,

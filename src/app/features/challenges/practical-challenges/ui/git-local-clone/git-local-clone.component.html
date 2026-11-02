@@ -31,74 +31,58 @@
         />
         <p class="hint">{{ 'profile.gitCredentials.expiration.permissionsHint' | t }}</p>
 
-        <app-git-group-picker
-          [groups]="groups()"
-          [total]="groupsTotal()"
-          [page]="groupsPage()"
-          [pageSize]="groupsPageSize()"
-          [value]="groupValue()"
-          [selectedGroupName]="groupSelectedName()"
-          [query]="groupQuery()"
-          [loading]="groupsLoading()"
-          [error]="groupsError()"
-          [disabled]="loading() || groupCreating()"
+        <generic-combobox
+          #groupPicker
           [label]="'profile.gitCredentials.filters.group.label' | t"
-          [hint]="'profile.gitCredentials.expiration.groupHint' | t"
-          [noneLabel]="'profile.gitCredentials.group.none' | t"
-          (queryChange)="setGroupQuery($event)"
-          (pageChange)="setGroupPage($event)"
+          [ariaLabel]="'profile.gitCredentials.filters.group.label' | t"
+          [searchPlaceholder]="'gitLocalClone.group.placeholder' | t"
+          [emptyLabel]="'gitLocalClone.group.empty' | t"
+          [options]="groupOptions()"
+          [value]="groupCreateError() ? '__creation_failed' : groupValue()"
+          [searchable]="true"
+          [disabled]="loading() || groupCreating()"
           (valueChange)="setGroupValue($event)"
-          (retry)="retryGroups.emit()"
         />
-
-        @if (!groupFormOpen()) {
-          <generic-button type="button" variant="ghost" size="sm" (click)="openGroupForm()">
-            {{ 'profile.gitCredentials.groups.create' | t }}
-          </generic-button>
-        } @else {
-          <div class="inline-group" data-testid="clone-group-form">
-            <generic-input
-              [label]="'profile.gitCredentials.groups.form.name' | t"
-              [hint]="'profile.gitCredentials.groups.form.nameHint' | t"
-              [value]="newGroupName()"
-              (valueChange)="setNewGroupName($event)"
-              [disabled]="groupCreating()"
-              [maxlength]="80"
-              [required]="true"
-              autocomplete="off"
-              (keydown.enter)="submitGroup($event)"
-            />
-            @if (groupCreateError(); as groupError) {
-              <generic-callout tone="danger" density="compact">
-                <p class="hint">{{ groupError }}</p>
-              </generic-callout>
-            }
-            <div class="inline-actions">
-              <generic-button
-                type="button"
-                variant="ghost"
-                size="sm"
-                [disabled]="groupCreating()"
-                (click)="cancelGroupForm()"
-              >
-                {{ 'common.actions.cancel' | t }}
-              </generic-button>
-              <generic-button
-                type="button"
-                variant="secondary"
-                size="sm"
-                [disabled]="!canCreateGroup()"
-                (click)="submitGroup()"
-              >
-                {{
-                  (groupCreating()
-                    ? 'profile.gitCredentials.groups.form.saving'
-                    : 'profile.gitCredentials.groups.create'
-                  ) | t
-                }}
-              </generic-button>
-            </div>
-          </div>
+        <p class="hint">{{ 'profile.gitCredentials.expiration.groupHint' | t }}</p>
+        @if (groupsLoading()) {
+          <p class="hint" role="status">{{ 'gitLocalClone.group.loading' | t }}</p>
+        }
+        @if (groupsError(); as groupError) {
+          <generic-callout tone="danger" density="compact">
+            <p>{{ groupError }}</p>
+            <generic-button action variant="ghost" size="sm" (click)="retryGroups.emit()">
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+        @if (groupCreateError(); as groupError) {
+          <generic-callout tone="danger" density="compact">
+            <p>{{ groupError }}</p>
+            <p>{{ newGroupName() }}</p>
+            <generic-button
+              action
+              variant="ghost"
+              size="sm"
+              [disabled]="!canCreateGroup()"
+              (click)="submitGroup()"
+            >
+              {{ 'common.actions.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
+        @if (groupsTotal() > groupsPageSize()) {
+          <generic-pagination
+            [page]="groupsPage()"
+            (pageChange)="setGroupPage($event)"
+            [pageSize]="groupsPageSize()"
+            [pageSizeOptions]="[]"
+            [total]="groupsTotal()"
+            [showSummary]="false"
+            [navLabel]="'common.pagination.nav' | t"
+            [previousLabel]="'common.pagination.previous' | t"
+            [nextLabel]="'common.pagination.next' | t"
+            [pageLabel]="'common.pagination.page' | t"
+          />
         }
 
         <generic-select

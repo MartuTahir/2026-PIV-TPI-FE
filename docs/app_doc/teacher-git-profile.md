@@ -13,8 +13,13 @@ bootstrap expiry stays required and finite.
   `/o/:slug/challenges/practical/edit/:challenge_id`: name (`device_label`), permissions,
   optional group, and the one-time expiration selection. The profile never creates a credential
   and never reveals, copies or regenerates a secret.
-- Profile tabs: **Credenciales**, **Grupos** and **Historial**. Credentials and groups are paged
-  (8 per page in list view, 6 in cards); history is paged too.
+- In the clone drawer, the searchable group selector queries the server as the teacher types.
+  When there is no exact match, choose **Crear grupo «name»** with Enter or a click; creation
+  selects the returned group ID without issuing a credential. A failed creation keeps the name,
+  offers retry and blocks command generation until retry or an explicit group choice. When results
+  span multiple pages, narrow the search to check all matches before creating a group.
+- Profile tabs: **Credenciales**, **Grupos** and **Historial**. Credentials use a table with eight
+  rows per page; groups and history are paged too.
 
 ## Permissions
 
@@ -88,6 +93,10 @@ Focused specs:
 - `profile.routes.spec.ts`: read capability gates the deep link and keeps the organization.
 - `permissions.service.spec.ts`: read/write codes, STUDENT denied, platform session denied.
 - `topbar.component.spec.ts`: menu item only with the read capability, placed after the AI keys.
+- `git-local-clone.component.spec.ts` and `template-authoring-v2-page.component.spec.ts`: searchable
+  group selection, explicit creation, pending/error handling and authorization request binding.
+- `e2e/git-credentials-profile.spec.ts`: fixture-driven editor-to-clone navigation and group creation;
+  these fixtures do not prove the backend exchange or gateway behavior.
 
 ## Evidence limits
 

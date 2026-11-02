@@ -646,9 +646,8 @@ describe('GitLocalCloneComponent', () => {
     fixture.componentInstance.generate.subscribe(request => generated.push(request));
     fixture.componentInstance.setDeviceLabel('Notebook');
 
-    fixture.componentInstance.openGroupForm();
-    fixture.componentInstance.setNewGroupName('  Notebook  ');
-    fixture.componentInstance.submitGroup();
+    fixture.componentInstance.setGroupQuery('  Notebook  ');
+    fixture.componentInstance.setGroupValue('__create_group');
     expect(created).toEqual(['Notebook']);
     expect(generated).toEqual([]);
 
@@ -660,7 +659,6 @@ describe('GitLocalCloneComponent', () => {
     fixture.componentRef.setInput('createdGroupId', 'group-1');
     fixture.detectChanges();
     expect(fixture.componentInstance.groupValue()).toBe('group-1');
-    expect(fixture.componentInstance.groupFormOpen()).toBe(false);
 
     fixture.componentInstance.setDeviceLabel('Notebook');
     submitForm();
@@ -676,7 +674,6 @@ describe('GitLocalCloneComponent', () => {
     const generated: TeacherGitAuthorizationRequest[] = [];
     fixture.componentInstance.generate.subscribe(request => generated.push(request));
     fixture.componentInstance.setDeviceLabel('Notebook');
-    fixture.componentInstance.openGroupForm();
     fixture.componentRef.setInput('groupCreateError', 'No se pudo crear el grupo');
     fixture.detectChanges();
 
@@ -731,15 +728,60 @@ describe('GitLocalCloneComponent', () => {
     expect(generated.at(-1)?.groupId).toBe('group-1');
   });
 
+  it('offers explicit group creation in the searchable selector and emits only on Enter', () => {
+    const created: string[] = [];
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.createGroup.subscribe(name => created.push(name));
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
+    fixture.componentRef.setInput('groups', []);
+    fixture.componentRef.setInput('groupsTotal', 0);
+    fixture.componentRef.setInput('groupsLoadedQuery', 'Nuevo');
+    fixture.detectChanges();
+    const input = host.querySelector<HTMLInputElement>('generic-combobox input[role="combobox"]');
+    expect(input).not.toBeNull();
+    input!.value = 'Nuevo';
+    input!.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Crear grupo «Nuevo»');
+    expect(created).toEqual([]);
+    input!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+    expect(created).toEqual(['Nuevo']);
+    expect(generated).toEqual([]);
+  });
+
+  it('does not offer creation for an exact match or a pending server search', () => {
+    fixture.componentRef.setInput('groups', [group('group-1', 'Notebook')]);
+    fixture.componentRef.setInput('groupsTotal', 1);
+    fixture.componentRef.setInput('groupsLoadedQuery', 'notebook');
+    fixture.componentInstance.setGroupQuery('notebook');
+    fixture.detectChanges();
+    expect(
+      fixture.componentInstance.groupOptions().some(option => option.value === '__create_group'),
+    ).toBe(false);
+    fixture.componentInstance.setGroupQuery('nuevo');
+    fixture.detectChanges();
+    expect(
+      fixture.componentInstance.groupOptions().some(option => option.value === '__create_group'),
+    ).toBe(false);
+    fixture.componentRef.setInput('groupsLoadedQuery', 'nuevo');
+    fixture.componentRef.setInput('groupsLoading', true);
+    fixture.detectChanges();
+    expect(
+      fixture.componentInstance.groupOptions().some(option => option.value === '__create_group'),
+    ).toBe(false);
+  });
+
   it('keeps the name of a group just created before its page arrives', () => {
-    fixture.componentInstance.openGroupForm();
-    fixture.componentInstance.setNewGroupName('Nuevo grupo');
+    fixture.componentInstance.setGroupQuery('Nuevo grupo');
+    fixture.componentInstance.setGroupValue('__create_group');
     fixture.componentRef.setInput('createdGroupId', 'group-new');
     fixture.detectChanges();
 
     expect(fixture.componentInstance.groupValue()).toBe('group-new');
     expect(fixture.componentInstance.groupSelectedName()).toBe('Nuevo grupo');
-    expect(fixture.componentInstance.groupFormOpen()).toBe(false);
   });
 
   it('shows the group retry without dropping the selected group', () => {
@@ -750,7 +792,7 @@ describe('GitLocalCloneComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.groupValue()).toBe('group-1');
-    host.querySelector<HTMLButtonElement>('app-git-group-picker generic-button button')?.click();
+    host.querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
     expect(retries).toHaveLength(1);
   });
 });
