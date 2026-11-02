@@ -1,6 +1,15 @@
+// @vitest-environment jsdom
+import '@angular/compiler';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Component, Signal, computed, inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // Already initialized
+}
 
 import { I18nParams, LangCode } from './i18n.models';
 import { I18nPort } from './i18n.port';
@@ -15,17 +24,27 @@ const TEXTS: Record<LangCode, Record<string, string>> = {
 /** Per-language port so the spec can observe the text changing. */
 class LangAwarePort extends I18nPort {
   private readonly current = signal<LangCode>('es');
+  private readonly currentDefault = signal<LangCode>('es');
   readonly lang = this.current.asReadonly();
-  readonly availableLangs: readonly LangCode[] = ['es', 'en'];
+  readonly defaultLang = this.currentDefault.asReadonly();
+  readonly availableLangs: readonly LangCode[] = ['es', 'en', 'pt'];
 
   setLang(lang: LangCode): Promise<void> {
     this.current.set(lang);
     return Promise.resolve();
   }
 
+  setDefaultLang(lang: LangCode): Promise<void> {
+    this.currentDefault.set(lang);
+    return Promise.resolve();
+  }
+
   t(key: string, params?: I18nParams): string {
     const name = String(params?.['name'] ?? '');
-    return (TEXTS[this.current()][key] ?? key).replace('{{ name }}', name);
+    return (TEXTS[this.current()][key] ?? TEXTS[this.currentDefault()][key] ?? key).replace(
+      '{{ name }}',
+      name,
+    );
   }
 
   translate(key: string, params?: I18nParams): Signal<string> {
@@ -33,7 +52,7 @@ class LangAwarePort extends I18nPort {
   }
 
   has(key: string): boolean {
-    return key in TEXTS[this.current()];
+    return key in TEXTS[this.current()] || key in TEXTS[this.currentDefault()];
   }
 }
 

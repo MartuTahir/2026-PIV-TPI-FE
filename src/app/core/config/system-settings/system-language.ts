@@ -3,6 +3,7 @@ import {
   I18nPort,
   LangCode,
   detectBrowserSupportedLang,
+  isSupportedLang,
   readStoredLang,
 } from '../../i18n';
 import {
@@ -37,10 +38,12 @@ export function provideSystemLanguage(): EnvironmentProviders {
       inject(BROWSER_LANG, { optional: true }) ??
       ((): LangCode | null => detectBrowserSupportedLang());
 
-    /** SYS-01 once it came from the backend; null while the settings are the defaults. */
-    const systemLanguage = computed(() =>
-      settingsService.isLoaded() ? settingsService.settings().language : null,
-    );
+    /** SYS-01 once it came from the backend; null while the settings are the defaults or invalid. */
+    const systemLanguage = computed(() => {
+      if (!settingsService.isLoaded()) return null;
+      const lang = settingsService.settings().language;
+      return isSupportedLang(lang) ? lang : null;
+    });
 
     effect(() => {
       const language = systemLanguage();

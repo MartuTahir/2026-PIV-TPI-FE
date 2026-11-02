@@ -21,6 +21,7 @@ try {
 const DICTIONARIES: Record<string, Translation> = {
   es: { navbar: { home: 'Inicio' }, greeting: 'Hola {{ name }}', only_es: 'Solo en español' },
   en: { navbar: { home: 'Home' }, greeting: 'Hello {{ name }}' },
+  pt: { navbar: { home: 'Início' }, greeting: 'Olá {{ name }}', only_pt: 'Apenas em português' },
 };
 
 describe('TranslocoI18nAdapter (through I18nPort)', () => {
@@ -93,6 +94,32 @@ describe('TranslocoI18nAdapter (through I18nPort)', () => {
     expect(i18n.defaultLang()).toBe('es');
     await i18n.setDefaultLang('en');
     expect(i18n.defaultLang()).toBe('en');
+  });
+
+  it('falls back to Spanish when a key is missing in active language and in SYS-01 default language', async () => {
+    await i18n.setLang('en');
+    await i18n.setDefaultLang('pt');
+
+    expect(i18n.t('only_es')).toBe('Solo en español');
+    expect(i18n.has('only_es')).toBe(true);
+  });
+
+  it('falls back to SYS-01 default language before falling back to Spanish', async () => {
+    await i18n.setLang('en');
+    await i18n.setDefaultLang('pt');
+
+    expect(i18n.t('only_pt')).toBe('Apenas em português');
+    expect(i18n.has('only_pt')).toBe(true);
+  });
+
+  it('updates computed translations when setDefaultLang changes without changing active language', async () => {
+    await i18n.setLang('en');
+    const ptKey = i18n.translate('only_pt');
+    expect(ptKey()).toBe('only_pt');
+
+    await i18n.setDefaultLang('pt');
+
+    expect(ptKey()).toBe('Apenas em português');
   });
 
   it('answers has() without warning about a missing key', () => {

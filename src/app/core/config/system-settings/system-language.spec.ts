@@ -101,6 +101,22 @@ describe('provideSystemLanguage', () => {
     expect(i18n.lang()).toBe('en');
   });
 
+  it('ignores an unsupported language value from backend settings and keeps default', async () => {
+    // GIVEN: backend returns an invalid language code
+    const { i18n, settings } = await setup('es');
+    const setDefaultLangSpy = vi.spyOn(i18n, 'setDefaultLang');
+    const setLangSpy = vi.spyOn(i18n, 'setLang');
+
+    // WHEN
+    settings.settings.update(s => ({ ...s, language: 'fr' as unknown as SystemLanguage }));
+    TestBed.tick();
+
+    // THEN
+    expect(setDefaultLangSpy).not.toHaveBeenCalledWith('fr');
+    expect(setLangSpy).not.toHaveBeenCalledWith('fr');
+    expect(i18n.defaultLang()).toBe('es');
+  });
+
   it('does not save SYS-01 as the person preference', async () => {
     // GIVEN / WHEN
     await setup('en');
