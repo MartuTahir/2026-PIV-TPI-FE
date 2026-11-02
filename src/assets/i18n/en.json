@@ -101,7 +101,7 @@
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "The question bank exceeds the export limit of {{ max }} questions, so it could not be downloaded. Contact the course administrator to continue.",
       "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
       "FRONTEND_KIND_REQUIRES_JAVA": "The selected frontend can only be used with Java challenges. Choose Java or “No frontend”.",
-      "PRACTICAL_TEST_SOURCE_MISPLACED": "Private tests can only live inside the repository tests folder, not in src/test or test. Move the file to tests/src/test/java/ar/edu/utn/hidden/ and save again.",
+      "PRACTICAL_TEST_SOURCE_MISPLACED": "Some tests are outside the supported folders for the challenge language. Review the test folders for the challenge language and save again.",
       "NOTIFICATIONS_MAIL_NOT_FOUND": "We couldn't find a mail delivery recorded for that event. Check that the event is correct.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "That notification is no longer available. You may have removed it from another device; refresh the list.",
       "NOTIFICATIONS_TRIGGER_NOT_FOUND": "We couldn't find that notification trigger. It may have been removed; refresh the list.",
@@ -1610,7 +1610,8 @@
       "forbidden": "You do not have permission to perform this action on the challenge.",
       "conflict": "The challenge changed while you were editing it. Refresh the page and review the changes before trying again.",
       "gitNotConfigured": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
-      "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept."
+      "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
+      "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again."
     },
     "saveSuccess": "Changes saved successfully.",
     "saveBlocked": "To save, fix the highlighted fields.",
@@ -4049,21 +4050,29 @@
       "showRecommended": "See only the recommended"
     },
     "suggested": {
-      "title": "Your course has no XP, level or streak badges",
-      "description": "Start by creating the suggested badges. You can change or remove them afterwards.",
-      "create": "Create suggested badges",
       "creating": "Creating…",
       "panelTitle": "Suggested badges",
-      "cardPick": "Pick",
-      "cardPicked": "Picked",
-      "panelHelp": "Pick which ones to create in this course. You can edit or remove them later.",
+      "panelHelp": "Choose which badges to create and change their values if you want. You can edit or remove them later.",
+      "allCreated": "All suggested badges are already in this course.",
       "selectAll": "Select all",
       "selectNone": "None",
+      "valueLabel": {
+        "MIN_XP": "XP required",
+        "LEVEL_REACHED": "Level required",
+        "MAX_STREAK": "Streak days"
+      },
+      "valueInvalid": "Enter a whole number between 1 and {{ max }}.",
+      "duplicateValue": "Another badge already has this name or the same criterion and value.",
+      "streakName": "Consistency · {{ value }} days",
       "selected": "{{ count }} of {{ total }} selected",
       "createSelected": "Create {{ count }} badges",
       "exists": "Already exists",
-      "doneTitle": "Suggested badges",
-      "done": "Badges created: {{ created }}. Already there: {{ existing }}.",
+      "doneNone": "The selected badges already existed",
+      "doneOne": "1 badge created",
+      "doneMany": "{{ created }} badges created",
+      "existingOne": "One already existed.",
+      "existingMany": "{{ existing }} already existed.",
+      "dismiss": "Dismiss",
       "failedTitle": "Not all the suggested badges could be created",
       "items": {
         "xpBronze": "XP milestone · Bronze",
@@ -8009,6 +8018,11 @@
         "EPIC": "Epic",
         "LEGENDARY": "Legendary"
       },
+      "coinsPrize": {
+        "nameOne": "{{ amount }} coin",
+        "nameMany": "{{ amount }} coins",
+        "type": "Coins"
+      },
       "manage": {
         "title": "Chests",
         "create": "New chest",
@@ -8126,7 +8140,13 @@
           "noPrizesError": "The chest needs at least one prize.",
           "weightRangeError": "Enter a number from 0 to 1000.",
           "priceHint": "From 1 to 999,999 coins.",
-          "limitMaxHint": "From 1 to 999."
+          "limitMaxHint": "From 1 to 999.",
+          "addCoinsPrize": "Add coins prize",
+          "prizeColumn": "Prize",
+          "coinAmountLabel": "Coin amount",
+          "coinAmountHint": "From 1 to 999,999 coins.",
+          "coinAmountError": "Enter a whole number from 1 to 999,999.",
+          "coinsUnavailable": "Coins prizes are not enabled yet. Remove this prize or pick an offer."
         },
         "list": {
           "countOne": "1 chest",
@@ -8256,7 +8276,9 @@
         "announcementWon": "Congratulations! You obtained {{ name }}, rarity {{ rarity }}.",
         "confirmedTitle": "Purchase confirmed!",
         "confirmedPrizePending": "Purchase successful! Your prize will appear in your inventory or purchase orders.",
-        "retryLoadPrize": "Retry loading prize"
+        "retryLoadPrize": "Retry loading prize",
+        "coinsCreditedSoon": "The coins reach your balance in a few seconds.",
+        "coinsCreditLate": "The coins have not reached your balance yet. Check it again in a few minutes."
       },
       "editor": {
         "titleCreate": "Build chest",
@@ -8323,7 +8345,12 @@
           "blocked": "Cannot be picked: {{ reason }}.",
           "repeated": "It is {{ count }} times in the chest.",
           "keptCopy": "It is in the chest with its saved copy. If you remove it, you will not be able to pick it again.",
-          "emptyTitle": "The course has no offers to give as a prize"
+          "emptyTitle": "The course has no offers to give as a prize",
+          "coins": {
+            "title": "Coins",
+            "description": "A prize that adds coins to the student's balance, with no catalog offer.",
+            "add": "Add coins"
+          }
         },
         "help": {
           "showProbabilities": {
@@ -10323,6 +10350,8 @@
         "idLabel": "Identifier (Trigger ID)",
         "idPlaceholder": "E.G.: CHALLENGE_PUBLISHED",
         "idHint": "The identifier cannot be changed once created.",
+        "nameHint": "The name cannot be changed once created.",
+        "createDefaultsHint": "The trigger is created active on the In-App channel. You can change its status after creating it.",
         "nameLabel": "Descriptive name",
         "namePlaceholder": "E.g. New challenge available notice",
         "nameRequired": "The trigger name is required.",
@@ -15533,7 +15562,8 @@
       "otherSession": {
         "prefix": "You are signed in as",
         "middle": "; this invitation is for",
-        "suffix": "."
+        "suffix": ".",
+        "unknown": "Another session is open in this browser."
       },
       "loggingOut": "Signing out…",
       "logoutAndContinue": "Sign out and continue",
@@ -19748,7 +19778,7 @@
         "category": {
           "NORMAL": "Regular",
           "RECOVERY": "Recovery",
-          "LLM": "AI assisted"
+          "LLM": "No life consumed"
         },
         "attemptStatus": {
           "PROVISIONING": "Preparing",
@@ -21767,7 +21797,7 @@
     "answers": "Answers",
     "correctOptionN": "Option {{ n }} is right",
     "statementAndAnswer": "Statement and answer",
-    "tfStatementPlaceholder": "Write the statement...",
+    "tfStatementPlaceholder": "Write a claim. E.g.: A class can inherit from two classes in Java",
     "correctAnswer": "Correct answer",
     "true": "True",
     "false": "False",
@@ -22956,7 +22986,7 @@
     "livesPolicy": {
       "STANDARD": "Standard (requires lives)",
       "RECOVERY": "Life recovery",
-      "LLM": "LLM (no lives)"
+      "LLM": "No life consumed (profile)"
     },
     "iconKey": {
       "generic_star": "Star",
@@ -23409,8 +23439,11 @@
     "minutesPerAttempt": "Minutes per attempt.",
     "header": {
       "breadcrumbRoot": "Course map editor",
-      "breadcrumbNode": "Challenge node",
-      "nodeBadge": "Challenge node",
+      "kind": {
+        "section": "Unit",
+        "module": "Subsection",
+        "attachment": "Attachment"
+      },
       "unsavedBadge": "Unsaved changes"
     },
     "overrides": {
@@ -23437,6 +23470,7 @@
       "aiInherited": "Inherited from the challenge",
       "aiOwn": "This node only · {{ roles }}",
       "aiOwnEmpty": "This node only · no assistant chosen",
+      "aiCorrectorNoRubric": "Corrector without a rubric in the challenge",
       "itemsInherited": "No restriction · every item",
       "itemsOwn": "{{ count }} of {{ total }} allowed",
       "groups": {
@@ -23468,7 +23502,16 @@
           "description": "Grades the submission and drafts feedback when the student finishes."
         }
       },
-      "rolesPending": "The assistants are saved with the node: the challenge uses them when the student opens it."
+      "rolesPending": "The assistants are saved with the node: the challenge uses them when the student opens it.",
+      "correctorRubric": {
+        "trigger": "Corrector without a rubric: see options",
+        "missingShort": "Corrector without a rubric",
+        "title": "This challenge has no rubric yet",
+        "body": "The AI corrector needs an approved rubric. You can set it up on the challenge and come back, or keep editing the node: the attempt still opens and is graded without AI.",
+        "openRubric": "Go to the challenge rubric",
+        "keepEditing": "Keep editing",
+        "recheck": "Check again"
+      }
     },
     "prerequisites": {
       "heading": "Prerequisites to unlock",
@@ -24784,6 +24827,8 @@
     "commandBody": "When your attempt is ready, the command that opens the assessment app on your computer appears here.",
     "commandLoading": "Waiting for the command",
     "failedTitle": "We couldn't open the attempt",
+    "aiUnavailableTitle": "This attempt opens without the assistant",
+    "aiUnavailableBody": "The course or the node does not allow AI for this challenge, so the tutor will not be available during the attempt.",
     "retry": "Try again",
     "opening": "Opening the challenge…",
     "toCourses": "Go to my courses",
@@ -24804,6 +24849,7 @@
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
       "generic": "There was a problem preparing your attempt. Try again in a few moments.",
       "gitNotConfigured": "You must set up your {{ provider }} account first.",
+      "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again.",
       "preparing": "This challenge is still being prepared. Try again in a minute or two."
     }
   },
@@ -25298,6 +25344,13 @@
     "countOne": "{{ n }} question",
     "countMany": "{{ n }} questions",
     "pageStatus": "Page {{ page }} of {{ pages }}",
+    "countFilteredOne": "{{ n }} question with these filters",
+    "countFilteredMany": "{{ n }} questions with these filters",
+    "createdNotice": {
+      "message": "The question was created in {{ where }}, but the current filters hide it.",
+      "show": "Show",
+      "dismiss": "Dismiss notice"
+    },
     "generate": "Generate with AI",
     "newQuestion": "New question",
     "newQuestionByHand": "Write it by hand",
@@ -25353,6 +25406,8 @@
       "saving": "Saving...",
       "saveAs": "Save as v{{ number }}",
       "create": "Create question",
+      "createAndNew": "Save and create another",
+      "saveShortcut": "Shortcut: {{ keys }}",
       "discardConfirm": {
         "title": "Retire this question?",
         "message": "It is no longer available for new quizzes. Its previous versions and the students' submissions are kept.",
@@ -25482,7 +25537,12 @@
       "discard": "Retire"
     },
     "preview": {
-      "title": "Question",
+      "version": "Version {{ number }}",
+      "navLabel": "Move between questions",
+      "position": "Question {{ current }} of {{ total }}",
+      "moreActions": "More actions",
+      "previous": "Previous question",
+      "next": "Next question",
       "studentView": "How the student sees it",
       "loading": "Loading the question...",
       "failed": "We could not load the question"
@@ -26779,7 +26839,7 @@
         "invalid": "The challenge was not saved: no private test detects the bug in the original code. Correct the private tests and save again. Public tests may pass or fail.",
         "failed": "The challenge was not saved because its validation could not complete. Review compilation or execution errors and save again; retry saving if the service was unavailable.",
         "stale": "The challenge was not saved because the content changed during validation. Review the files and save again to validate them afresh.",
-        "misplaced": "The challenge was not saved because some tests are outside the supported folders. Put public tests in src/test/java and private tests in tests/src/test/java, then save again.",
+        "misplaced": "The challenge was not saved because some tests are outside the supported folders. Review the test folders for the challenge language and save again.",
         "compilationFailed": "The challenge was not saved because the code or tests do not compile. Fix them and save again.",
         "incomplete": "The challenge was not saved because required content is missing. Review the project, private tests and tests/grading.yml before saving again."
       },
@@ -26835,7 +26895,7 @@
       "previewGradingUnavailable": "The grading service is unavailable, so tests/grading.yml could not be validated. Try again when the service is available. Nothing was saved.",
       "previewLocalUnsupported": "Local execution does not support complete drafts with tests/grading.yml. Use an environment connected to Sandbox to preview them. Nothing was saved.",
       "previewCompilationFailed": "The challenge code or tests do not compile. Fix them and test the draft again.",
-      "previewMisplaced": "The draft could not be tested because some tests are outside the supported folders. Put public tests in src/test/java and private tests in tests/src/test/java, then test the draft again.",
+      "previewMisplaced": "The draft could not be tested because some tests are outside the supported folders. Review the test folders for the challenge language and test the draft again.",
       "previewNoPrivateTests": "No private test ran. Check their selection in tests/grading.yml and validate again.",
       "previewFailed": "The test preview could not be run.",
       "markFailing": "✗ Detects the bug",
@@ -31242,6 +31302,97 @@
             "title": "You do not have access to these surveys",
             "description": "Only administrators and assigned teachers can view them."
           }
+        },
+        "grades": {
+          "title": "Grades and approval",
+          "summary": "Approved: {{ approved }} of {{ total }} · To grade: {{ pending }}",
+          "summaryNoData": "No grades yet",
+          "loading": "Loading the grades of the course…",
+          "approved": "Approved",
+          "approvedHint": "{{ percent }} of {{ total }} students",
+          "failed": "Failed",
+          "inProgress": "In progress",
+          "notStarted": "Not started",
+          "pending": "Attempts to grade",
+          "pendingHint": "Submissions waiting for a teacher to grade them.",
+          "scoreTitle": "Final score",
+          "average": "Average",
+          "median": "Median",
+          "noScore": "No scores",
+          "distributionCaption": "Distribution of the final score of the students that already have one",
+          "largeCohort": "This course has more than {{ limit }} students: the figures are computed in the browser and may take a while to load.",
+          "sourceLocal": "Computed in the browser from the grades of Engine.",
+          "updatedAt": "Data as of {{ date }}.",
+          "noData": {
+            "title": "No grades yet",
+            "description": "Once there are students and challenges with attempts, approval and the distribution will show here."
+          },
+          "error": {
+            "title": "We could not load the grades",
+            "description": "The grades service did not answer. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to the grades",
+            "description": "They are seen by those who manage the course and by its teacher."
+          },
+          "challenges": {
+            "title": "Difficulty by challenge",
+            "caption": "Approval, average attempts and pending corrections of each challenge",
+            "challenge": "Challenge",
+            "approval": "Approval",
+            "attempts": "Average attempts",
+            "pending": "To grade",
+            "noData": "No data"
+          },
+          "heatmap": {
+            "caption": "Grades by student and challenge",
+            "showing": "Showing {{ shown }} of {{ total }} students",
+            "viewAll": "See all grades"
+          }
+        },
+        "practical": {
+          "title": "Practicals",
+          "summary": "Submitted: {{ submitted }} of {{ total }} · Late: {{ late }}",
+          "summaryNoData": "No submissions yet",
+          "loading": "Loading the practicals of the course…",
+          "notAvailable": "Not available",
+          "noSubmissions": "No submissions",
+          "submitted": "Submitted",
+          "inProgress": "In progress",
+          "late": "Late",
+          "lateHint": "Submitted after the deadline, according to Practicals.",
+          "pendingReview": "To review",
+          "timeTitle": "Time to submit",
+          "timeAverage": "Time to submit, average",
+          "timeMedian": "Time to submit, median",
+          "tutorTitle": "Tutor usage",
+          "tutorStudents": "Students who used the tutor",
+          "tutorInteractions": "Tutor queries",
+          "tutorAverage": "Queries per attempt",
+          "tutorHint": "Only the queries are counted, never what was written.",
+          "updatedAt": "Practicals data as of {{ date }}",
+          "challenges": {
+            "title": "By challenge",
+            "caption": "Submissions, late ones and average score of each practical challenge",
+            "challenge": "Challenge",
+            "submitted": "Submitted",
+            "late": "Late",
+            "score": "Average score",
+            "noData": "No data",
+            "untitled": "Practical {{ number }}"
+          },
+          "noData": {
+            "title": "No submissions yet",
+            "description": "Once students open practical attempts, submissions and tutor usage will show here."
+          },
+          "error": {
+            "title": "We could not load the practicals",
+            "description": "The practicals service did not answer. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to the practicals",
+            "description": "They are seen by those who manage the course and by its teacher."
+          }
         }
       },
       "kpis": {
@@ -31524,6 +31675,9 @@
       "domains": "On what",
       "moreDomains": "+{{ count }}",
       "alert": "Status",
+      "actions": "Actions",
+      "charge": "Add credits",
+      "chargeFor": "Add credits to {{ name }}",
       "noLimit": "In this course credits do not limit AI use.",
       "noMatches": "No student in the list matches the search.",
       "creditsTitle": "Credits per student",
@@ -31611,6 +31765,7 @@
       "fieldInvalid": "Check this field and try again.",
       "recipients": "Recipients",
       "noneSelected": "No student selected.",
+      "replacedSelection": "Only {{ name }} is chosen now; the previous selection was cleared.",
       "selectedCount": "{{ count }} student(s) selected",
       "clearSelection": "Remove all",
       "allStudents": "Select all active students in this cohort ({{ count }})",
@@ -33200,9 +33355,8 @@
       "modify": "Modified",
       "delete": "Deleted"
     },
-    "preview": "Preview",
     "previewOf": "View the change to {{ path }}",
-    "includeFile": "Include {{ name }}",
+    "preview": "Preview",
     "previewTitle": "Proposed version",
     "previewHint": "Comparison between your draft and the proposed content. On accept, the change merges with your local edits and stops if they overlap.",
     "backToEditor": "Back to editor",

@@ -197,15 +197,12 @@
           <ng-template genericTableCell="name" let-row>
             @if (prizeOf(row); as prize) {
               <span class="prize-info">
-                <generic-item-icon
-                  [kind]="prize.itemType === 'LIFE' ? 'heart' : 'shield'"
-                  [size]="28"
-                />
+                <generic-item-icon [kind]="prizeKind(prize)" [size]="28" />
                 <span class="prize-texts">
                   <span class="prize-name">
                     <!-- ui-kit#297: drop once the group separator is a th scope="rowgroup". -->
                     <span class="tpi-sr-only">{{ rarityLabel(prize.rarity) }}:</span>
-                    {{ prize.name }}
+                    {{ prizeLabel(prize) }}
                     @if (prize.itemValue > c.coinPrice) {
                       <span class="worth-more">
                         <generic-icon name="alert" [size]="14" />

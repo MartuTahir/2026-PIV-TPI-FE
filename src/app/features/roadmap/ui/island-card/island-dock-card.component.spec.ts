@@ -208,6 +208,15 @@ describe('IslandDockCardComponent', () => {
       expect(head?.getAttribute('aria-describedby')).toBe(tip?.id);
     });
 
+    it('keeps a long description whole in the bubble, in a block that the style cuts', () => {
+      const long = 'Aprendé '.repeat(120) + 'x'.repeat(80);
+      const root = card({ description: long });
+      const text = root.querySelector('.island-tip .island-tip-text');
+
+      // the text is cut only by the style: whoever listens to the bubble still gets all of it
+      expect(text?.textContent?.trim()).toBe(long);
+    });
+
     it('marks a complete island with a medal and a gold rim, not with a text seal', () => {
       const done = card({}, true);
       const open = card({}, false);

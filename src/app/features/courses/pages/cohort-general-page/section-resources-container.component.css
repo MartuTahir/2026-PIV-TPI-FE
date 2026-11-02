@@ -1,7 +1,13 @@
+/* The challenges and the readings of the student are one list, however it is cut in runs. */
+.student-nodes {
+  display: grid;
+  gap: var(--space-2);
+}
+
 .challenge-list {
   display: grid;
   gap: var(--space-2);
-  margin: 0 0 var(--space-3);
+  margin: 0;
   padding: 0;
   list-style: none;
 }

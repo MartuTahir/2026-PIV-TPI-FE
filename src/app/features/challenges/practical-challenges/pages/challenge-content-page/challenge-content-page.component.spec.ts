@@ -203,6 +203,7 @@ describe('ChallengeContentPageComponent', () => {
   };
 
   beforeEach(async () => {
+    TestBed.resetTestingModule();
     vi.clearAllMocks();
     params.next(convertToParamMap({}));
     teachingStub.enabled.set(false);
