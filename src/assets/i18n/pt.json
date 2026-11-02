@@ -20809,6 +20809,7 @@
     "tutorBlocked": "A consulta foi bloqueada por políticas de moderação.",
     "tutorSessionNotReady": "A sessão do tutor ainda não está disponível para esta tentativa.",
     "tutorConnection": "Verifique sua conexão e tente enviar a consulta novamente.",
+    "tutorInvalidMaterial": "A seleção de material não é válida. Revise-a e envie sua consulta novamente.",
     "resetFailed": "Os arquivos de desafio originais não puderam ser recuperados.",
     "saveBusy": "Outro salvamento está em andamento. Aguarde alguns segundos e tente novamente.",
     "saveFailedAction": "Não foi possível salvar",
@@ -20901,7 +20902,12 @@
       "hintSubmitted": "A tentativa entregue fica disponível em modo de leitura.",
       "hintLimit": "O limite do tutor foi atingido para esta tentativa.",
       "hintSending": "O tutor está processando sua consulta…",
-      "hintDefault": "Você também pode enviar com Ctrl + Enter."
+      "hintDefault": "Você também pode enviar com Ctrl + Enter.",
+      "materialsTitle": "Material do tutor",
+      "materialsHint": "Escolha qual material o tutor pode usar. Sua escolha vale para cada consulta desta tentativa.",
+      "materialsLimitHint": "Você atingiu o limite de {{ max }} materiais. Desmarque um para liberar um lugar.",
+      "materialsAll": "Todo o material permitido",
+      "materialsSelected": "Apenas o material escolhido"
     },
     "resolution": {
       "title": "Espaço de resolução",
