@@ -26,7 +26,7 @@
       <generic-callout tone="info" [title]="'marketplace.chests.manage.readOnlyTitle' | t">
         {{ 'marketplace.chests.manage.readOnlyEdit' | t }}
       </generic-callout>
-    } @else if (chestResource.isLoading() || offersResource.isLoading()) {
+    } @else if ((chestResource.isLoading() && !session.chest()) || offersResource.isLoading()) {
       <div class="loading-state">
         <generic-skeleton variant="card" />
       </div>
@@ -41,10 +41,15 @@
       @if (useWizard()) {
         <app-chest-editor
           [courseId]="courseId()"
-          [initialChest]="chest"
+          [initialChest]="session.chest() ?? chest"
           [catalog]="catalogOffers()"
           [createOfferLink]="createOfferLink()"
-          [serverErrors]="serverErrors()"
+          [serverErrors]="session.serverErrors()"
+          [busy]="session.busy()"
+          [saveError]="session.error()"
+          [reloaded]="session.reloaded()"
+          (submitted)="session.submit($event)"
+          (reloadRequested)="session.reload()"
           (cancelled)="goBack()"
         />
       } @else {

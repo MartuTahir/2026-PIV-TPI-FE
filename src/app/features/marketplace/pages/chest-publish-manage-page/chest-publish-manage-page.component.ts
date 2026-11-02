@@ -21,6 +21,7 @@ import { ApiFieldErrors, CatalogManageService } from '../../data-access/catalog-
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { ChestCatalogOffer } from '../../data-access/chest-editor-prizes';
+import { ChestEditorSession } from '../../data-access/chest-editor-session';
 import { ChestOfferOption, toChestOfferOptions } from '../../data-access/chest-prize-offers';
 import {
   CHEST_STEP_EDITOR_ENABLED,
@@ -108,6 +109,16 @@ export class ChestPublishManagePageComponent implements LeaveConfirmable {
 
   /** Where the prize picker sends the professor when no offer can be a prize. */
   readonly createOfferLink = computed(() => this.link(this.courseId(), 'publish'));
+
+  /**
+   * Saving, publishing and the status commands of the step editor (Taiga #14156). A draft saved
+   * on the way to a failed publication stays in it, so the next try does not create another.
+   */
+  readonly session = new ChestEditorSession({
+    courseId: (): string => this.courseId(),
+    chest: (): null => null,
+    done: (): void => this.leave.leaveAfterSave(this.link(this.courseId(), 'chests')),
+  });
 
   readonly isSubmitting = signal(false);
   readonly serverErrors = signal<ApiFieldErrors>({});

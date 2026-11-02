@@ -26,12 +26,13 @@ import { ApiFieldErrors, CatalogManageService } from '../../data-access/catalog-
 import { CourseMarketContextService } from '../../data-access/course-market-context.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { ChestCatalogOffer } from '../../data-access/chest-editor-prizes';
+import { ChestEditorSession } from '../../data-access/chest-editor-session';
 import { ChestOfferOption, toChestOfferOptions } from '../../data-access/chest-prize-offers';
 import {
   CHEST_STEP_EDITOR_ENABLED,
   wizardRequested,
 } from '../../data-access/chest-step-editor.flag';
-import { ChestRequest, ChestWarning } from '../../data-access/chest.models';
+import { ChestRequest, ChestResponse, ChestWarning } from '../../data-access/chest.models';
 import { FormLeave } from '../../data-access/form-leave';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 import {
@@ -125,6 +126,15 @@ export class ChestEditManagePageComponent implements LeaveConfirmable {
 
   /** Where the prize picker sends the professor when no offer can be a prize. */
   readonly createOfferLink = computed(() => this.link(this.courseId(), 'publish'));
+
+  /** Saving, publishing and the status commands of the step editor (Taiga #14156). */
+  readonly session = new ChestEditorSession({
+    courseId: (): string => this.courseId(),
+    // A resource in error state throws on `value()`.
+    chest: (): ChestResponse | undefined =>
+      this.chestResource.error() ? undefined : this.chestResource.value(),
+    done: (): void => this.leave.leaveAfterSave(this.link(this.courseId(), 'chests')),
+  });
 
   readonly isSubmitting = signal(false);
   readonly serverErrors = signal<ApiFieldErrors>({});

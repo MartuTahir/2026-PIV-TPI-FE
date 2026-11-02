@@ -1,7 +1,9 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -11,7 +13,9 @@ import { courseMarketContextDouble } from '../../../../testing/course-market-con
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import { CHEST_STEP_EDITOR_ENABLED } from '../../data-access/chest-step-editor.flag';
+import { ChestEditorSubmit } from '../../data-access/chest-editor-session';
 import { ChestResponse } from '../../data-access/chest.models';
+import { ChestEditorComponent } from '../../ui/chest-editor/chest-editor.component';
 import { ChestPublishManagePageComponent } from './chest-publish-manage-page.component';
 
 const MOCK_CREATED: ChestResponse = {
@@ -31,7 +35,8 @@ const MOCK_CREATED: ChestResponse = {
 
 describe('ChestPublishManagePageComponent', () => {
   let fixture: ComponentFixture<ChestPublishManagePageComponent>;
-  let chestService: { create: ReturnType<typeof vi.fn> };
+  let chestService: { create: ReturnType<typeof vi.fn>; publish: ReturnType<typeof vi.fn> };
+  let toast: { show: ReturnType<typeof vi.fn> };
   let router: Router;
   let offersError: ReturnType<typeof signal<unknown>>;
   let reloadOffers: ReturnType<typeof vi.fn>;
@@ -41,6 +46,7 @@ describe('ChestPublishManagePageComponent', () => {
   async function setup(stepEditorEnabled = true): Promise<void> {
     chestService = {
       create: vi.fn(() => of(MOCK_CREATED)),
+      publish: vi.fn(() => of({ ...MOCK_CREATED, status: 'PUBLISHED' })),
     };
 
     offersError = signal<unknown>(null);
@@ -62,7 +68,7 @@ describe('ChestPublishManagePageComponent', () => {
       can: vi.fn(() => true),
     };
 
-    const toast = {
+    toast = {
       show: vi.fn(),
     };
 
@@ -166,5 +172,60 @@ describe('ChestPublishManagePageComponent', () => {
 
     expect(host().querySelector('app-chest-form')).not.toBeNull();
     expect(host().querySelector('app-chest-editor')).toBeNull();
+  });
+
+  describe('with the step editor (#14156)', () => {
+    const editor = (): ChestEditorComponent =>
+      fixture.debugElement.query(By.directive(ChestEditorComponent))
+        .componentInstance as ChestEditorComponent;
+    const event = (action: ChestEditorSubmit['action'], dirty = true): ChestEditorSubmit => ({
+      action,
+      request: { name: 'Nuevo Cofre', coinPrice: 150, prizes: [] },
+      dirty,
+      prizeNames: [],
+    });
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('wizard', 'true');
+      fixture.detectChanges();
+    });
+
+    it('saves a draft, toasts and goes back to the list', () => {
+      editor().submitted.emit(event('saveDraft'));
+
+      expect(chestService.create).toHaveBeenCalledTimes(1);
+      expect(chestService.publish).not.toHaveBeenCalled();
+      expect(toast.show).toHaveBeenCalledWith('success', 'Guardaste «Nuevo Cofre» como borrador.');
+      const target = vi.mocked(router.navigate).mock.calls.at(-1)?.[0] as unknown[];
+      expect(target.at(-1)).toBe('chests');
+    });
+
+    it('publishes a new chest in two calls', () => {
+      editor().submitted.emit(event('publish'));
+
+      expect(chestService.create).toHaveBeenCalledTimes(1);
+      expect(chestService.publish).toHaveBeenCalledWith('C1', 99);
+      expect(toast.show).toHaveBeenCalledWith('success', 'Publicaste «Nuevo Cofre».');
+    });
+
+    it('keeps the saved draft when publishing fails, and the retry does not create another', () => {
+      chestService.publish.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 0 })),
+      );
+      editor().submitted.emit(event('publish'));
+      fixture.detectChanges();
+
+      expect(host().textContent).toContain('No pudimos publicar el cofre');
+      expect(host().textContent).toContain('Los cambios sí quedaron guardados.');
+      expect(editor().initialChest()?.chestId).toBe(99);
+      expect(editor().isDirty()).toBe(false);
+      expect(router.navigate).not.toHaveBeenCalled();
+
+      editor().submitted.emit(event('publish', editor().isDirty()));
+
+      expect(chestService.create).toHaveBeenCalledTimes(1);
+      expect(chestService.publish).toHaveBeenCalledTimes(2);
+      expect(router.navigate).toHaveBeenCalled();
+    });
   });
 });
