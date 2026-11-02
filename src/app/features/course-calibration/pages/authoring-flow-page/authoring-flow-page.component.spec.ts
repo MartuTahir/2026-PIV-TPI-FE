@@ -1,0 +1,502 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ToastService } from '../../../../core/services/toast.service';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { CourseRubricPacksService } from '../../data-access/catalogs-api';
+import { CourseRubricsService } from '../../data-access/course-calibration-api';
+import { RubricAuthoringService } from '../../data-access/rubric-authoring-api';
+import {
+  RubricBundle,
+  RubricBundleConfirmationInput,
+} from '../../data-access/rubric-authoring.models';
+import { AuthoringFlowPageComponent } from './authoring-flow-page.component';
+
+const resource = <T>(value: T) => ({
+  value: signal(value),
+  error: signal(undefined),
+  isLoading: signal(false),
+  reload: vi.fn(),
+});
+
+const level = (score: number) => ({
+  behavior: 'Hace algo',
+  example: 'Un ejemplo',
+  reference_score: score,
+});
+const bundle: RubricBundle = {
+  schema_version: 1,
+  dimensions: [
+    {
+      key: 'claridad',
+      name: 'Claridad',
+      weight: 100,
+      description: 'Explica con sus palabras qué hace.',
+      levels: { low: level(20), medium: level(55), high: level(90) },
+    },
+  ],
+  golden_cases: [0, 1, 2].map(() => ({
+    level_hint: 'LOW' as const,
+    transcript: [
+      { role: 'STUDENT' as const, content: 'No me anda.' },
+      { role: 'TUTOR' as const, content: '¿Qué probaste?' },
+    ],
+    reference_scores: { claridad: 30 },
+    score_justifications: { claridad: '' },
+  })),
+};
+
+/** The published platform template the admin proposes. */
+const platformTemplate = {
+  id: 't1',
+  family_id: 'f1',
+  name: 'Institucional',
+  version: 2,
+  state: 'PUBLISHED',
+  revision: 1,
+  dimensions: [
+    {
+      key: 'claridad',
+      label: 'Claridad',
+      criterion: 'Explica con sus palabras qué hace.',
+      weight: 100,
+      anchors: null,
+    },
+  ],
+};
+
+/** Mounts the flow with another AI or the platform AI; `templates` are the published templates. */
+function mountFlow(
+  api: Record<string, ReturnType<typeof vi.fn>>,
+  toast: { success: ReturnType<typeof vi.fn> },
+  templates: unknown[] = [],
+  mode: 'ai' | 'external' = 'external',
+  catalogs?: { packs: ReturnType<typeof resource>; templates: ReturnType<typeof resource> },
+): ComponentFixture<AuthoringFlowPageComponent> {
+  TestBed.configureTestingModule({
+    imports: [AuthoringFlowPageComponent],
+    providers: [
+      provideSpanishI18n(),
+      provideRouter([]),
+      {
+        provide: ActivatedRoute,
+        useValue: { queryParamMap: new BehaviorSubject(convertToParamMap({ mode })) },
+      },
+      { provide: ToastService, useValue: toast },
+      {
+        provide: CohortContextFacade,
+        useValue: { cohort: signal({ id: 'c1' }), canWrite: signal(true) },
+      },
+      {
+        provide: CourseRubricPacksService,
+        useValue: {
+          packsResource: () =>
+            catalogs?.packs ??
+            resource({
+              items: [
+                {
+                  id: 'p1',
+                  name: 'Entrega TP1',
+                  version: 1,
+                  state: 'PUBLISHED',
+                  revision: 1,
+                  dimensions: [
+                    {
+                      key: 'a',
+                      label: 'Autonomía',
+                      criterion: 'Avanza solo con pistas.',
+                      weight: 100,
+                      anchors: null,
+                    },
+                  ],
+                },
+              ],
+            }),
+        },
+      },
+      {
+        provide: CourseRubricsService,
+        useValue: {
+          templatesResource: () => catalogs?.templates ?? resource({ items: templates }),
+        },
+      },
+      { provide: RubricAuthoringService, useValue: api },
+    ],
+  });
+  const fixture = TestBed.createComponent(AuthoringFlowPageComponent);
+  fixture.detectChanges();
+  return fixture;
+}
+
+describe('catalog loading', () => {
+  it.each(['packs', 'templates'] as const)(
+    'retries a failed %s catalog before starting',
+    failed => {
+      const catalogs = {
+        packs: resource<unknown>({ items: [] }),
+        templates: resource<unknown>({ items: [] }),
+      };
+      catalogs[failed].value.set(undefined);
+      catalogs[failed].error.set(new Error('failed') as never);
+      const fixture = mountFlow({}, { success: vi.fn() }, [], 'external', catalogs);
+      const page = fixture.componentInstance;
+      expect(page.ready()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).toBeTruthy();
+      page.retryCatalogs();
+      expect(catalogs[failed].reload).toHaveBeenCalledOnce();
+      catalogs[failed].error.set(undefined);
+      catalogs[failed].value.set({ items: [] });
+      fixture.detectChanges();
+      expect(page.ready()).toBe(true);
+    },
+  );
+});
+
+describe('AuthoringFlowPageComponent (with another AI)', () => {
+  let fixture: ComponentFixture<AuthoringFlowPageComponent>;
+  let page: AuthoringFlowPageComponent;
+  let api: Record<string, ReturnType<typeof vi.fn>>;
+  let toast: { success: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    api = {
+      previewPrompt: vi.fn(() =>
+        of({ user_prompt: 'Armá una rúbrica', template_version: 'v1', case_count: 3 }),
+      ),
+      externalTemplate: vi.fn(() =>
+        of({ schema_version: 1, instructions_text: 'Instrucciones', json_template: bundle }),
+      ),
+      validateExternal: vi.fn(() => of({ valid: true, errors: [], bundle })),
+      confirm: vi.fn(() =>
+        of({
+          rubric_version_id: 'p9',
+          golden_set_version_id: 'g9',
+          calibration_run_id: 'r9',
+          state: 'QUEUED',
+        }),
+      ),
+    };
+    toast = { success: vi.fn() };
+    fixture = mountFlow(api, toast);
+    page = fixture.componentInstance;
+  });
+
+  const fillCriteria = (): void => {
+    page.store.setName('Entrega TP2');
+    page.store.lockName();
+    page.store.editCriterion(0, 'name', 'Claridad');
+    page.store.editCriterion(0, 'description', 'Explica con sus palabras qué hace.');
+    fixture.detectChanges();
+  };
+
+  it('starts in focused mode on the criteria, with the four steps', () => {
+    expect((fixture.nativeElement as HTMLElement).hasAttribute('data-focus-task')).toBe(true);
+    expect(page.steps().map(step => step.label)).toEqual([
+      'Criterios',
+      'Copiar y pegar',
+      'Niveles',
+      'Casos de prueba',
+    ]);
+    expect(page.steps().map(step => !!step.locked)).toEqual([false, true, true, true]);
+    expect(page.store.block()).toBe('name');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Escribí y confirmá el nombre de la rúbrica.',
+    );
+  });
+
+  it('goes from criteria to copy and paste, validates and starts the calibration', () => {
+    fillCriteria();
+    expect(page.store.block()).toBeNull();
+    page.next();
+    expect(page.store.step()).toBe('request');
+    expect(page.copyText()).toContain('Instrucciones');
+    expect(page.copyText()).toContain('Plantilla JSON:');
+
+    page.setPasted('{"lo que devolvió": true}');
+    page.validatePasted();
+    expect(api['validateExternal']).toHaveBeenCalledWith(
+      'c1',
+      [
+        {
+          key: 'claridad',
+          name: 'Claridad',
+          weight: 100,
+          description: 'Explica con sus palabras qué hace.',
+        },
+      ],
+      '{"lo que devolvió": true}',
+    );
+    expect(page.pasteCheck()).toEqual({ valid: true });
+    expect(page.store.draftReady()).toBe(true);
+    expect(page.problemTexts()).toEqual([]);
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.start();
+    const [courseId, body, key] = api['confirm'].mock.calls[0] as [
+      string,
+      RubricBundleConfirmationInput,
+      string,
+    ];
+    expect(courseId).toBe('c1');
+    expect(body.origin).toBe('EXTERNAL_AI');
+    expect(body.rubric_name).toBe('Entrega TP2');
+    expect(body.user_prompt).toBe('Armá una rúbrica');
+    expect(key).toBe(page.store.confirmKey());
+    expect(toast.success).toHaveBeenCalledWith('Calibración iniciada. Tarda unos minutos.');
+    expect(navigate).toHaveBeenCalledWith(
+      ['/courses', 'c1', 'ai-consumption', 'calibration', 'launch'],
+      { queryParams: { run: 'r9' } },
+    );
+    expect(page.canLeave()).toBe(true);
+  });
+
+  it('lists the problems of what was pasted in words', () => {
+    fillCriteria();
+    page.next();
+    api['validateExternal'].mockReturnValueOnce(
+      of({
+        valid: false,
+        errors: [
+          { path: 'golden_cases[1].reference_scores.claridad', code: 'REQUIRED', message: 'x' },
+        ],
+      }),
+    );
+    page.setPasted('{}');
+    page.validatePasted();
+    expect(page.pasteCheck()).toEqual({
+      valid: false,
+      problems: ['Caso 2 · Claridad: falta el puntaje'],
+    });
+  });
+
+  it('keeps the teacher on the cases when the server finds problems, nothing saved', () => {
+    fillCriteria();
+    page.next();
+    page.setPasted('{}');
+    page.validatePasted();
+    api['confirm'].mockReturnValueOnce(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: {
+              code: 'RUBRIC_BUNDLE_INVALID',
+              errors: [
+                { path: 'dimensions[0].levels.high.example', code: 'TOO_LONG', message: 'x' },
+              ],
+            },
+          }),
+      ),
+    );
+    page.start();
+    expect(page.confirmError()).toContain('El servidor encontró cosas para corregir');
+    expect(page.problemTexts().map(item => item.text)).toEqual([
+      'Claridad · nivel alto: es demasiado largo',
+    ]);
+    page.goToProblem(page.problemTexts()[0].problem);
+    expect(page.store.step()).toBe('levels');
+  });
+
+  it('asks before leaving with work in progress', async () => {
+    expect(page.canLeave()).toBe(true);
+    fillCriteria();
+    const leaving = page.canLeave() as Promise<boolean>;
+    expect(page.leaveOpen()).toBe(true);
+    page.finishLeave(false);
+    expect(await leaving).toBe(false);
+  });
+
+  it('warns before leaving after changing pasted text or the case count', () => {
+    page.setPasted('unsaved');
+    expect(page.canLeave()).toBeInstanceOf(Promise);
+    page.finishLeave(false);
+    page.setPasted('');
+    page.store.setCaseCount(page.store.caseCount() + 1);
+    expect(page.canLeave()).toBeInstanceOf(Promise);
+    page.finishLeave(false);
+  });
+
+  it('discards validation results after the text or criteria change', () => {
+    fillCriteria();
+    for (const change of [
+      () => page.setPasted('changed'),
+      () => page.store.editCriterion(0, 'name', 'Changed'),
+    ]) {
+      const result = new Subject<{ valid: boolean; errors: []; bundle: RubricBundle }>();
+      api['validateExternal'].mockReturnValueOnce(result);
+      page.setPasted('submitted');
+      page.validatePasted();
+      change();
+      result.next({ valid: true, errors: [], bundle });
+      result.complete();
+      expect(page.pasteCheck()).toBeNull();
+      expect(page.store.draft()).toBeNull();
+    }
+  });
+
+  it.each([0, 408, 500])(
+    'retries an uncertain confirmation with its original body and key (status %s)',
+    status => {
+      fillCriteria();
+      page.setPasted('submitted');
+      page.validatePasted();
+      page.store.step.set('cases');
+      api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+      page.start();
+      expect(page.confirmUncertain()).toBe(true);
+      expect(page.confirmError()).toContain('No se pudo confirmar');
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('app-cases-editor')
+          ?.parentElement?.hasAttribute('inert'),
+      ).toBe(true);
+      const first = api['confirm'].mock.calls[0];
+      api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+      page.start();
+      expect(api['confirm'].mock.calls[1]).toEqual(first);
+    },
+  );
+
+  it('allows editing after a definite confirmation rejection', () => {
+    fillCriteria();
+    page.setPasted('submitted');
+    page.validatePasted();
+    api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400 })));
+    page.start();
+    expect(page.confirmUncertain()).toBe(false);
+    expect(page.confirmError()).toContain('No se guard\u00f3 nada');
+    const rejectedKey = page.store.confirmKey();
+    const current = page.store.draft()!.cases[0];
+    page.store.updateCase(0, current);
+    expect(page.store.confirmKey()).not.toBe(rejectedKey);
+  });
+
+  it('keeps confirming while the retry with a fresh key travels', () => {
+    fillCriteria();
+    page.next();
+    page.setPasted('{}');
+    page.validatePasted();
+    const second = new Subject<never>();
+    api['confirm']
+      .mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({ status: 409, error: { code: 'LLM_IDEMPOTENCY_KEY_REUSED' } }),
+        ),
+      )
+      .mockReturnValueOnce(second.asObservable());
+
+    page.start();
+    expect(api['confirm']).toHaveBeenCalledTimes(2);
+    expect(api['confirm'].mock.calls[1][2]).not.toBe(api['confirm'].mock.calls[0][2]);
+    expect(page.confirming()).toBe(true);
+
+    second.complete();
+    expect(page.confirming()).toBe(false);
+  });
+
+  it('does not send a draft made for other criteria', () => {
+    fillCriteria();
+    page.next();
+    page.setPasted('{}');
+    page.validatePasted();
+    expect(page.store.draftReady()).toBe(true);
+    page.store.editCriterion(0, 'description', 'Otra cosa distinta.');
+
+    page.start();
+    expect(api['confirm']).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthoringFlowPageComponent (with the platform AI)', () => {
+  let fixture: ComponentFixture<AuthoringFlowPageComponent>;
+  let page: AuthoringFlowPageComponent;
+  let api: Record<string, ReturnType<typeof vi.fn>>;
+
+  beforeEach(() => {
+    api = {
+      previewPrompt: vi.fn(() =>
+        of({ user_prompt: 'Armá una rúbrica', template_version: 'v1', case_count: 3 }),
+      ),
+      lock: vi.fn(() => of({ blocked: false, attempts_used: 0 })),
+      externalTemplate: vi.fn(() =>
+        of({ schema_version: 1, instructions_text: 'Instrucciones', json_template: bundle }),
+      ),
+      validateExternal: vi.fn(() => of({ valid: true, errors: [], bundle })),
+    };
+    fixture = mountFlow(api, { success: vi.fn() }, [], 'ai');
+    page = fixture.componentInstance;
+  });
+
+  it('opens the prompt dialog from the "Prompt" step instead of the external template', () => {
+    page.store.setName('Entrega TP2');
+    page.store.lockName();
+    page.store.editCriterion(0, 'name', 'Claridad');
+    page.store.editCriterion(0, 'description', 'Explica con sus palabras qué hace.');
+
+    page.goToStep({ step: { id: 'request', label: 'Prompt' }, index: 1 });
+
+    expect(api['externalTemplate']).not.toHaveBeenCalled();
+    expect(page.request.phase()).toBe('edit');
+    expect(page.store.step()).toBe('criteria');
+  });
+});
+
+describe('AuthoringFlowPageComponent (platform template proposal)', () => {
+  let fixture: ComponentFixture<AuthoringFlowPageComponent>;
+  let page: AuthoringFlowPageComponent;
+
+  beforeEach(() => {
+    fixture = mountFlow({}, { success: vi.fn() }, [
+      { ...platformTemplate, id: 't0', name: 'Vieja', version: 1 },
+      platformTemplate,
+    ]);
+    page = fixture.componentInstance;
+  });
+
+  it('proposes the latest published template and starts blank until the teacher answers', () => {
+    expect(page.proposal()?.id).toBe('t1');
+    expect(page.proposalOpen()).toBe(true);
+    expect(page.store.templateId()).toBe('');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      '¿Usás la calibración que propone la administración?',
+    );
+  });
+
+  it('uses the accepted template as it is, without asking before leaving', () => {
+    page.acceptProposal();
+    fixture.detectChanges();
+    expect(page.proposalOpen()).toBe(false);
+    expect(page.store.templateId()).toBe('platform:t1');
+    expect(page.store.criteria()).toEqual([
+      { name: 'Claridad', weight: 100, description: 'Explica con sus palabras qué hace.' },
+    ]);
+    expect(page.canLeave()).toBe(true);
+    page.store.setName('Entrega TP2');
+    page.store.lockName();
+    expect(page.store.block()).toBeNull();
+    expect(page.sameWarning()).toBeNull();
+  });
+
+  it('starts blank when the teacher declines, and the template stays in the list', () => {
+    page.proposalOpen.set(false);
+    fixture.detectChanges();
+    expect(page.store.templateId()).toBe('');
+    expect(page.store.criteria()).toEqual([{ name: '', weight: 100, description: '' }]);
+    expect(page.templateOptions().map(item => item.value)).toContain('platform:t1');
+  });
+
+  it('still blocks a course rubric loaded without changes', () => {
+    page.proposalOpen.set(false);
+    page.store.setName('Entrega TP2');
+    page.store.lockName();
+    page.pickTemplate('course:p1');
+    expect(page.store.block()).toBe('templateUnchanged');
+  });
+});

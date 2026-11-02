@@ -112,6 +112,32 @@ describe('SecondaryEmailPanelComponent', () => {
     );
   });
 
+  it('tells the card the code was confirmed, so it can close the drawer', () => {
+    const view = fixture.componentInstance as unknown as { outcome: () => string | null };
+    fixture.componentInstance.request('ada@gmail.com');
+    expect(view.outcome()).toBe('code_required');
+
+    fixture.componentInstance.confirm('123456');
+
+    expect(view.outcome()).toBe('confirmed');
+  });
+
+  it('closes the drawer once the code is confirmed, instead of asking for the address again', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    Array.from(host.querySelectorAll('button'))
+      .find(item => item.textContent?.includes('Agregar correo'))
+      ?.click();
+    fixture.componentInstance.request('ada@gmail.com');
+    fixture.detectChanges();
+    expect(text()).toContain('Código');
+
+    fixture.componentInstance.confirm('123456');
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-input')).toBeNull();
+    expect(text()).not.toContain('Código');
+  });
+
   it('does not draw an action error on the card', () => {
     api.request.mockReturnValue(throwError(() => problem('secondary-email-taken')));
     fixture.componentInstance.request('ada@gmail.com');

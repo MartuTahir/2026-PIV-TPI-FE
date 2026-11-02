@@ -90,14 +90,12 @@ export interface EffectivePermissions {
 }
 
 export interface CreateOrganizationPackRequest {
-  readonly key: string;
   readonly name: string;
   readonly description: string;
   readonly permissions: readonly string[];
 }
 
 export interface CopyOrganizationPackRequest {
-  readonly key: string;
   readonly name: string;
 }
 

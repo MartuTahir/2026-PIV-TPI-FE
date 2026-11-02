@@ -530,6 +530,7 @@
       "last-org-admin": "At least one organization administrator must remain.",
       "permission-conflict": "This permission pack cannot be deleted while it is assigned to accounts.",
       "permission-escalation": "You cannot grant permissions you do not have.",
+      "permission-pack-name-taken": "A pack with that name already exists.",
       "permission-wrong-scope": "This permission does not apply to this account type.",
       "unknown-permission": "This permission is no longer available. Refresh the page and try again.",
       "invalid-transition": "That change is not allowed in the current state.",
@@ -4563,9 +4564,9 @@
       "subtitle": "Update your sign-in password",
       "subtitleForced": "You must change your password before continuing",
       "forcedTitle": "Change required",
-      "forcedBody": "Your account requires a password change before you can continue.",
+      "forcedNoticeText": "Changing your password closes your current session.",
       "sessionNoticeTitle": "Your session will be closed",
-      "sessionNoticeText": "Changing your password will close your current session. You will need to log in again.",
+      "sessionNoticeText": "Changing your password closes your current session.",
       "currentPassword": "Current password",
       "currentPasswordRequired": "Enter your current password.",
       "newPassword": "New password",
@@ -4679,6 +4680,8 @@
         "notFound": "There is no backup email",
         "mismatch": "The email does not match the one you requested",
         "invalidCode": "The code is not valid",
+        "codeLength": "The code has 6 digits.",
+        "emailRequired": "Enter an email.",
         "tooManyAttempts": "Wait a few seconds and try again",
         "unknown": "We couldn't process the request for your backup email. Check your connection or try again later."
       },
@@ -9336,12 +9339,14 @@
     },
     "sqlName": "SQL queries",
     "sqlRole": "SQL-only exercise",
-    "sqlRoleWithJava": "Project database",
-    "sqlExclusive": "SQL is chosen on its own. Untick it to use other technologies.",
+    "sqlRoleWithJava": "Persistence",
+    "sqlExclusive": "A SQL-only exercise does not use other technologies. Untick SQL to choose others.",
+    "sqlNeedsJava": "The H2 database is for Java apps: select Java first. For a SQL-only exercise, untick the other technologies.",
     "sqlDescription": "On its own, it is a query exercise: the student writes SQL against tables you define, graded by comparing results. With Java, it is the project database.",
     "h2Name": "H2 database in the app",
     "h2Role": "With Java",
-    "h2Description": "The student's Java app uses an in-memory H2 database loaded from your schema.sql and data.sql.",
+    "h2Description": "An in-memory H2 database inside the Java app, loaded from your schema.sql and data.sql.",
+    "h2RemovedWithJava": "The H2 database was unticked because it requires Java.",
     "h2NeedsJava": "H2 runs inside a Java app: select Java first.",
     "legend": "Technologies",
     "hint": "Choose what the student works with. Dimmed options are unavailable in this environment.",
@@ -9821,7 +9826,7 @@
         "alertsAndThresholds": {
           "title": "Alerts and monitoring thresholds",
           "step1": "A threshold sets the acceptable range of an indicator. If it covers the whole platform, it is measured in each course separately.",
-          "step2": "By default, enabled thresholds are measured every 15 minutes. If a value falls outside the range, an alert is triggered for that course.",
+          "step2": "By default, enabled thresholds are measured every 15 minutes. With no duration, the alert is triggered on the first measurement outside the range. With a duration, it is triggered only when a later measurement is still outside the range and that time has passed since the first one. If the value comes back into the range, or you save, disable or delete the threshold, the count starts over.",
           "step3": "The alert stays Active while the value is outside the range and turns Inactive by itself when it comes back. “Notify students” shows once per alert, on the active alerts of a course."
         }
       },
@@ -9874,14 +9879,13 @@
           "maxNegative": "The maximum value cannot be negative.",
           "maxPercent": "The maximum percentage cannot be over 100%.",
           "noLimit": "Set at least one limit (minimum or maximum).",
-          "durationMinMultiple": "Duration must be at least 15 minutes and a multiple of 15.",
-          "durationCannotClear": "The duration of an existing threshold cannot be removed; enter a value in minutes."
+          "durationMinMultiple": "Duration must be at least 15 minutes and a multiple of 15."
         },
         "editImmutableTitle": "Threshold rule",
         "editImmutableBody": "The indicator and course define what this metric applies to and cannot be modified on an existing threshold. If you need to change them, you can create a new threshold.",
         "durationLabel": "Duration (minutes)",
         "durationPlaceholder": "Optional (e.g. 60)",
-        "durationHint": "Must be at least 15 and a multiple of 15."
+        "durationHint": "Optional. At least 15, in multiples of 15. Blank: activate on the first measurement outside the range."
       },
       "notifyModal": {
         "title": "Notify at-risk students",
@@ -10033,8 +10037,7 @@
           "notification": "Notice",
           "actions": "Actions"
         },
-        "delete": "Delete alert",
-        "deleteLabel": "Delete {{ indicator }} alert — {{ course }}"
+        "delete": "Delete alert"
       },
       "units": {
         "days": "days"
@@ -13758,7 +13761,9 @@
       "editor": {
         "back": "Back to the templates",
         "title": "Rubric template",
-        "intro": "Write the criterion, weight and anchors of each dimension. Weights are whole numbers and must add up to exactly 100. Publishing does not change the rubrics courses already created.",
+        "intro": "There are five fixed criteria: choose each one to write what it looks at and its weight, and fill in its three levels. Weights are whole numbers and add up to exactly 100. Publishing does not change the rubrics courses already created.",
+        "levelsTitle": "Levels of the criterion",
+        "levelsIntro": "What the student does at each level and with what score. The score goes up from low to high; the example is optional.",
         "loadError": "We could not load the template",
         "readOnlyTitle": "This version is not editable",
         "readOnly": "It is published or was superseded. To change it, create a new version.",
@@ -14935,7 +14940,9 @@
         "timeoutMessage": "But the enrollment is not showing yet. You do not need to enter the code again.",
         "retry": "Retry",
         "goHome": "Go to home",
-        "timeoutHint": "If the problem persists, tell your professor."
+        "timeoutHint": "If the problem persists, tell your professor.",
+        "unreachableTitle": "We could not check your enrollment",
+        "unreachableMessage": "Your code is valid, but the courses service did not answer. Try again in a few minutes: you do not need to enter the code again."
       }
     }
   },
@@ -16513,7 +16520,36 @@
       },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "challenges",
-      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge."
+      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",
+      "table": {
+        "caption": "Your challenges with attempts in this course",
+        "challenge": "Challenge",
+        "type": "Type",
+        "score": "Counted score",
+        "state": "Status",
+        "xp": "XP",
+        "coins": "Coins",
+        "attempts": "Attempts",
+        "attemptsOf": "{{ used }} of {{ total }}",
+        "attemptsFact": "Attempts: {{ attempts }}",
+        "view": "View attempts",
+        "viewAttempts": "View the attempts of {{ title }}"
+      },
+      "summary": {
+        "xp": "XP earned",
+        "coins": "Coins earned"
+      },
+      "filters": {
+        "state": "Status",
+        "type": "Type"
+      },
+      "drawer": {
+        "subtitle": "Attempts of this challenge",
+        "close": "Close attempts",
+        "counter": "Challenge {{ index }} of {{ total }}",
+        "previous": "Previous challenge",
+        "next": "Next challenge"
+      }
     },
     "accessDenied": {
       "title": "Access denied",
@@ -16684,7 +16720,7 @@
       "aiBlockedActive": "To enable AI in an active course, the AI calibration must be approved.",
       "aiEnabled": "AI enabled",
       "aiDisabled": "AI disabled",
-      "authoringSwitch": "Allow AI practical authoring",
+      "authoringSwitch": "Create practicals with AI",
       "authoringHint": "Authoring uses the course AI to generate change proposals. To enable it, turn on the course AI first.",
       "authoringNeedsAiHint": "Authoring is saved; to use it, turn on the course AI.",
       "activateModalTitle": "Activate course",
@@ -16796,7 +16832,16 @@
         "cancel": "Keep editing"
       },
       "aiRequested": "AI request recorded. AI turns on by itself once the calibration is active.",
-      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active."
+      "aiRequestOnSave": "Without an approved calibration, saving records the AI request and AI turns on once the calibration is active.",
+      "aiBar": {
+        "aiLabel": "Enable AI in the course",
+        "yes": "Yes",
+        "no": "No",
+        "and": " and ",
+        "dirty": "You changed {{ names }}. It does not apply until you save.",
+        "unsaved": "Unsaved",
+        "pending": "Requested: AI turns on by itself once there is an active calibration."
+      }
     },
     "settingsForm": {
       "subject": "Subject",
@@ -18923,6 +18968,7 @@
         },
         "errors": {
           "VERIFICATION_ALREADY_OPEN": "A verification is already running for this course.",
+          "statusUnavailable": "We could not update the status of the verification. What you see may be out of date.",
           "CALIBRATION_ACTIVATION_NOT_ACTIVE": "The calibration is no longer active. Reload the page.",
           "CALIBRATED_PROVIDER_UNAVAILABLE": "The calibrated model is not available now. Try later.",
           "CALIBRATION_VERIFICATION_PENDING": "The calibration has a pending verification.",
@@ -18985,6 +19031,7 @@
           "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The Golden Set does not score every dimension of the rubric.",
           "stale": "The draft changed elsewhere. Go back to calibration and start again.",
           "payloadTooLarge": "The skill goes over the calibration limits.",
+          "loadFailed": "We could not load the published versions. Try again.",
           "forbidden": "You are not allowed to calibrate this course.",
           "rejected": "The AI service rejected the request. Check your choice and try again.",
           "generic": "It could not be completed. Try again in a moment.",
@@ -20148,8 +20195,6 @@
       "providers": "LLM providers",
       "models": "LLM models",
       "calibration": "Calibration",
-      "rubric": "Rubric",
-      "goldenSet": "Golden Set",
       "label": "Course AI sections",
       "consumption": "Consumption",
       "credits": "Credits"
@@ -20271,6 +20316,42 @@
     },
     "repositoryTree": {
       "aria": "Folders and files of {{ title }}"
+    },
+    "challengeIntro": {
+      "routeTitle": "Before you start",
+      "back": "Back to the course",
+      "loading": "Loading the challenge...",
+      "statement": "Statement",
+      "noStatement": "The professor did not write a statement for this challenge.",
+      "rules": "How the attempt works",
+      "itemsAllowed": "You can use items from your backpack.",
+      "llmAllowed": "You can use the AI assistant.",
+      "start": "Start challenge",
+      "resume": "Resume attempt",
+      "exhausted": "You have used every attempt of this challenge.",
+      "openFromMap": "Open the challenge from the course map to start it.",
+      "errorTitle": "We could not load the challenge",
+      "errorDescription": "Try again in a few seconds.",
+      "retry": "Retry",
+      "missingTitle": "This challenge is not available",
+      "missingDescription": "It may not be published yet, it may have been archived or it may not be available to you.",
+      "facts": {
+        "attempts": "Attempts",
+        "attemptsOf": "{{ used }} of {{ total }} used",
+        "attemptsTotal": "{{ total }} in total",
+        "unlimited": "Unlimited",
+        "time": "Time",
+        "minutes": "{{ minutes }} min",
+        "noTimeLimit": "No time limit",
+        "threshold": "To pass",
+        "thresholdFrom": "{{ score }} or more",
+        "thresholdAbove": "More than {{ score }}",
+        "due": "Deadline",
+        "xp": "XP",
+        "xpValue": "+{{ amount }} XP",
+        "coins": "Coins",
+        "coinsValue": "+{{ amount }} coins"
+      }
     },
     "subjects": {
       "title": "Subjects",
@@ -31528,12 +31609,6 @@
           "action": "Complete branding",
           "actionFor": "Complete branding of {{ name }}"
         },
-        "noDomains": {
-          "title": "No email domains",
-          "hint": "They accept accounts and invitations from any email domain.",
-          "action": "Review domains",
-          "actionFor": "Review domains of {{ name }}"
-        },
         "suspended": {
           "title": "Suspended",
           "hint": "Their members cannot sign in until you reactivate them.",
@@ -31635,7 +31710,6 @@
           "step2": "From here you see the existing packs, create new ones and edit your own."
         }
       },
-      "keyLabel": "Identifier",
       "packView": {
         "list": "List",
         "label": "Pack view",
@@ -31683,7 +31757,7 @@
       "nameLabel": "Name",
       "defaultPackSet": "The default pack was updated.",
       "errors": {
-        "required": "Enter an identifier, name, and at least one permission.",
+        "required": "Enter a name and at least one permission.",
         "escalation": "You cannot grant permissions that you do not hold.",
         "lastAdmin": "At least one active platform administrator must remain.",
         "generic": "Review your connection and the details, then try again.",
@@ -31819,7 +31893,7 @@
           "permissions": "Permissions"
         },
         "filterAll": "All",
-        "searchPacks": "Search pack by name or key",
+        "searchPacks": "Search pack by name",
         "emptyTable": "No pack matches the filters.",
         "defaultAny": "Default for: any",
         "createdFromHint": "Pick a pack to copy its permissions and adjust them, or leave it empty to start from scratch.",
@@ -31834,10 +31908,9 @@
         "packDeleted": "Pack deleted.",
         "packReset": "Pack restored to factory.",
         "defaultSet": "Default pack updated.",
-        "required": "Fill in the name, the key and at least one permission.",
-        "duplicateKey": "A pack with that key already exists.",
+        "required": "Fill in the name and at least one permission.",
         "failed": "We could not complete the action.",
-        "tooLong": "The key allows up to 60 characters and the name up to 120.",
+        "tooLong": "The name allows up to 120 characters.",
         "descriptionTooLong": "The description allows up to 500 characters."
       },
       "account": {
@@ -31858,7 +31931,7 @@
       },
       "validation": {
         "required": "Fill in this field.",
-        "keyTooLong": "Use up to 60 characters.",
+        "nameTaken": "A pack with that name already exists.",
         "nameTooLong": "Use up to 120 characters.",
         "descriptionTooLong": "Use up to 500 characters."
       }
@@ -33412,6 +33485,588 @@
       "title": "Some attempts were graded with earlier versions",
       "body": "{{ count }} submitted attempts were graded with tests or a rubric the challenge no longer has. You can grade them again; nothing changes until you confirm.",
       "action": "Retest attempts"
+    }
+  },
+  "calibrationFlow": {
+    "routes": {
+      "create": "Create rubric",
+      "createDescription": "Criteria, levels and test cases of a new rubric, before calibrating.",
+      "launch": "Launch calibration",
+      "launchDescription": "Calibrate a rubric that is ready and see the course history."
+    },
+    "common": {
+      "loading": "Loading…",
+      "close": "Close",
+      "cancel": "Cancel",
+      "back": "Back",
+      "previous": "Back",
+      "retry": "Retry",
+      "backToHub": "Back to Calibration",
+      "notYet": "Not available yet.",
+      "andMore": "and {{ n }} more",
+      "forbidden": "You are not allowed to do this in this course.",
+      "notEnabled": "This option is not enabled on the server yet.",
+      "failed": "It could not be completed. Try again in a while."
+    },
+    "state": {
+      "active": "Active",
+      "inactive": "Inactive"
+    },
+    "hub": {
+      "title": "Calibration",
+      "intro": "Calibrating means testing the AI evaluator with sample conversations to see whether it gives the scores you would give.",
+      "current": "Current calibration:",
+      "currentUnnamed": "a rubric no longer listed in the course",
+      "currentUnknown": "could not be checked.",
+      "none": "No calibration yet",
+      "noneHint": "build one with the options below.",
+      "readOnlyTitle": "Read only",
+      "readOnlyBody": "You can see the calibrations and their history, but not create rubrics or launch calibrations in this course.",
+      "pendingTitle": "You have a proposal in progress",
+      "pendingBody": "The platform AI is building «{{ name }}». You can go back to it.",
+      "resume": "Resume",
+      "howTitle": "How do you want to build the rubric?",
+      "viewLabel": "How to show the options",
+      "viewCards": "Cards",
+      "viewList": "List",
+      "needsWrite": "You need write access in the course.",
+      "options": {
+        "manual": {
+          "title": "By hand",
+          "description": "You write the levels and the test cases.",
+          "cta": "Start",
+          "action": "Start: by hand"
+        },
+        "ai": {
+          "title": "With the platform AI",
+          "description": "The AI proposes the levels and the cases; you review them.",
+          "cta": "Start",
+          "action": "Start: with the platform AI"
+        },
+        "external": {
+          "title": "With an external AI",
+          "description": "You copy a text into your AI and paste its answer here.",
+          "cta": "Start",
+          "action": "Start: with an external AI"
+        },
+        "launch": {
+          "title": "Launch calibration",
+          "description": "You calibrate a rubric that is ready.",
+          "cta": "Open",
+          "action": "Open: launch calibration"
+        }
+      }
+    },
+    "modes": {
+      "ai": {
+        "title": "With the platform AI",
+        "intro": "You enter the criteria and the AI proposes levels and test cases. You review them."
+      },
+      "external": {
+        "title": "With an external AI",
+        "intro": "You enter the criteria, copy a text into the AI you use and paste its answer here."
+      }
+    },
+    "start": {
+      "question": "Where do you start from?",
+      "blank": "From scratch",
+      "blankHint": "A new rubric. On the next step you can start from a template.",
+      "existing": "From an existing rubric",
+      "existingHint": "You change it and it is saved as a new version.",
+      "existingUnavailable": "Not available yet: the server does not save the next version of a rubric yet.",
+      "existingNone": "The course has no published rubrics yet.",
+      "whichRubric": "Which rubric do you want to change?",
+      "rubricOption": "{{ name }} · v{{ version }} · {{ state }}",
+      "versionNote": "A published rubric is never modified: the changes go into version {{ next }} and earlier calibrations keep pointing to version {{ version }}.",
+      "begin": "Start"
+    },
+    "steps": {
+      "criteria": "Criteria",
+      "request": {
+        "ai": "Request to the AI",
+        "external": "Copy and paste"
+      },
+      "levels": "Levels",
+      "cases": "Test cases"
+    },
+    "crumb": {
+      "review": "Review"
+    },
+    "name": {
+      "label": "Rubric name",
+      "placeholder": "For example: Assignment 3 · Stacks and queues",
+      "hint": "Type it and confirm it with the check or Enter.",
+      "confirm": "Confirm the name",
+      "edit": "Edit the name",
+      "nextVersion": "becomes v{{ version }}",
+      "fixedHint": "You are changing this rubric: the name stays the same across versions.",
+      "problem": {
+        "empty": "Type a name for the rubric.",
+        "taken": "The course already has a rubric with that name. Choose another one.",
+        "tooLong": "The name can have up to {{ max }} characters."
+      }
+    },
+    "criteria": {
+      "title": "What you will evaluate",
+      "intro": "Write what you want to evaluate. The weights must add up to 100.",
+      "introNext": "You are making version {{ version }} of this rubric. Change what you need; the weights must add up to 100.",
+      "template": "Template",
+      "templateHint": "Optional: load the criteria of a template or of another course rubric.",
+      "templateLoaded": "Its criteria were loaded. Change at least one so it is a new rubric.",
+      "templateLoadedReusable": "Its criteria were loaded. You can use them as they are or change them.",
+      "templateChanged": "You already changed it: it will be saved as a new rubric.",
+      "blankTemplate": "Blank",
+      "platformTemplate": "Platform template · {{ name }} · {{ n }} criteria",
+      "courseTemplate": "{{ name }} · v{{ version }} (from the course)",
+      "caseCount": "Test cases",
+      "templateUnchanged": "You loaded «{{ name }}» and have not changed it yet. Change, add or remove a criterion so it is a new rubric.",
+      "duplicate": "These criteria are the same as those of «{{ name }}» (same name, description and weight). Use that rubric or change something.",
+      "listLabel": "Criteria of the rubric",
+      "listTitle": "Criteria",
+      "count": "{{ n }} of {{ max }}",
+      "unnamed": "Unnamed",
+      "needsFix": "has something to fix",
+      "add": "Add criterion",
+      "undo": "Undo",
+      "undoTitle": "Undo: {{ change }} (Ctrl+Z)",
+      "nothingToUndo": "Undo: no changes since the starting point",
+      "newCriterion": "New criterion",
+      "remove": "Remove criterion",
+      "name": "Name",
+      "namePlaceholder": "For example: Clarity of the explanation",
+      "nameRequired": "Type the name of the criterion.",
+      "weight": "Weight",
+      "weightBar": "Weight of «{{ name }}»",
+      "weightExact": "Exact weight",
+      "description": "Description",
+      "descriptionField": "What the AI has to look at",
+      "descriptionPlaceholder": "Tell which behavior of the student the AI has to look at in the conversation.",
+      "descriptionHint": "At least {{ min }} characters.",
+      "descriptionShort": "Write at least {{ min }} characters so it is clear what to look at.",
+      "block": {
+        "name": "Type and confirm the rubric name.",
+        "weights": "The weights add up to {{ total }}: they must add up to 100.",
+        "criterionName": "A criterion has no name.",
+        "repeatedName": "Two criteria have the same name.",
+        "shortDescription": "A description is too short.",
+        "templateUnchanged": "Change something of the template.",
+        "duplicate": "It is the same as an existing rubric."
+      },
+      "next": {
+        "ai": "Create prompt",
+        "external": "Generate text to copy"
+      }
+    },
+    "proposal": {
+      "title": "Use the calibration the administration proposes?",
+      "message": "The platform proposes «{{ name }}», with {{ n }} criteria. If you accept it, you start with those criteria and can use them as they are or change them. If not, you start blank. You can change it later from «Template».",
+      "accept": "Use the proposal",
+      "decline": "Start blank"
+    },
+    "undo": {
+      "name": "change the name of «{{ name }}»",
+      "weight": "change the weight of «{{ name }}»",
+      "description": "change the description of «{{ name }}»",
+      "add": "add a criterion",
+      "remove": "remove «{{ name }}»",
+      "adjust": "adjust the weights to 100"
+    },
+    "changes": {
+      "title": "Save the changes to «{{ name }}»?",
+      "body": "They will be saved as version {{ next }}; version {{ version }} is not modified and its calibrations stay valid.",
+      "removed": "«{{ name }}» was removed.",
+      "added": "«{{ name }}» was added.",
+      "weight": "«{{ name }}»: the weight goes from {{ from }} % to {{ to }} %.",
+      "description": "«{{ name }}»: the description changed.",
+      "confirm": "Continue"
+    },
+    "prompt": {
+      "title": {
+        "closed": "Request to the AI",
+        "loading": "Request to the AI",
+        "edit": "Request to the AI",
+        "checking": "Prompt sent",
+        "proposing": "Prompt sent",
+        "missing": "The AI needs more information",
+        "blocked": "Try again in a while",
+        "ready": "The proposal is ready",
+        "failed": "The proposal could not be built"
+      },
+      "loading": "Preparing the request…",
+      "editIntro": "This is the request sent to the AI. You can adjust it. Before building anything, the AI checks there is enough information for each criterion.",
+      "label": "Request to the AI",
+      "empty": "The request cannot be empty.",
+      "attempts": "Attempts without enough information: {{ used }} of {{ max }}.",
+      "send": "Send",
+      "phase": {
+        "checking": "The AI is checking your request.",
+        "proposing": "The AI is building the proposal."
+      },
+      "mayTake": "It may take a few minutes.",
+      "elapsed": "Running for {{ time }}",
+      "cannotClose": "This window stays open until it finishes. If you leave the page, resume it from Calibration.",
+      "missingIntro": "It checked your request criterion by criterion and found this:",
+      "attemptsUsed": "Attempts used",
+      "lastAttemptHint": "If the third attempt is not enough either, you will have to wait a few minutes.",
+      "editAgain": "Edit the request",
+      "fixCriteria": "Fix the criteria",
+      "blocked": "You tried 3 times in a row without enough information. You can try again in",
+      "blockOver": "You can try again now.",
+      "blockedHint": "Meanwhile you can improve the descriptions or use «With an external AI».",
+      "backToCriteria": "Back to the criteria",
+      "tryAgain": "Try again",
+      "keepWaiting": "Keep waiting",
+      "received": "Proposal received",
+      "readyBody": "The AI built 3 levels per criterion and {{ n }} test cases. Review them before starting the calibration.",
+      "review": "Review the proposal",
+      "failedTitle": "The proposal could not be built",
+      "failure": {
+        "CONNECTION": "We lost the connection with the server, but your request is still running. You can keep waiting or resume it later from Calibration.",
+        "AI_DISABLED": "AI is turned off for this course. Turn it on in Calibration and try again.",
+        "BUDGET_EXHAUSTED": "The course has no AI budget left. Tell the administrator.",
+        "INVALID_MODEL_OUTPUT": "The AI did not answer properly. Try again.",
+        "AUTHORING_FAILED": "The AI did not answer properly. Try again.",
+        "JOB_ACTIVE": "You already have another request in progress in this course. Wait for it or resume it from Calibration.",
+        "PREFLIGHT_REQUIRED": "The request changed since the check. Send it again.",
+        "FORBIDDEN": "You are not allowed to do this in this course.",
+        "NOT_ENABLED": "This option is not enabled on the server yet.",
+        "UNKNOWN": "Something failed on the server. It is not your rubric: try again in a while."
+      }
+    },
+    "external": {
+      "title": "Use an external AI",
+      "intro": "Copy the text on the left, paste it into your AI and paste its answer on the right. No platform AI is spent.",
+      "copyTitle": "1. Copy this into your AI",
+      "copyHint": "Paste it as is into ChatGPT, Gemini or the AI you use. It includes the rules and the template it has to fill in.",
+      "copyFile": "Text to copy",
+      "copyFailed": "It could not be copied. Click the text, select all (Ctrl+A) and copy it (Ctrl+C).",
+      "loadErrorTitle": "The text could not be prepared",
+      "templateHeading": "JSON template:",
+      "pasteTitle": "2. Paste the answer here",
+      "pasteHint": "Paste everything it returned, even with text around it.",
+      "pasteLabel": "Answer of the AI",
+      "length": "{{ n }} of {{ max }} characters",
+      "validate": "Validate",
+      "checking": "Validating…",
+      "valid": "The answer is valid.",
+      "invalid": "We found {{ n }} problems in the answer",
+      "invalidHint": "Ask your AI to fix it and paste the answer again.",
+      "review": "Review the proposal"
+    },
+    "levels": {
+      "title": "Levels of each criterion",
+      "intro": "Review what was proposed. Drag the bar or type the number; the score must go up from low to high.",
+      "pickLabel": "Choose criterion",
+      "previous": "Previous criterion",
+      "next": "Next criterion",
+      "position": "Criterion {{ n }} of {{ total }}",
+      "levelName": {
+        "low": "Low level",
+        "medium": "Medium level",
+        "high": "High level"
+      },
+      "levelLower": {
+        "low": "low level",
+        "medium": "medium level",
+        "high": "high level"
+      },
+      "behavior": "What the student does",
+      "example": "Example",
+      "required": "Required",
+      "optional": "Optional",
+      "behaviorMissing": "Describe what the student does.",
+      "exampleMissing": "This level needs an example.",
+      "score": "Score",
+      "scoreBar": "Score of the {{ level }}",
+      "scoreExact": "Exact score of the {{ level }}",
+      "notOrdered": "It must be higher than the previous level.",
+      "toCases": "Next: test cases"
+    },
+    "score": {
+      "of100": "of 100",
+      "none": "No score",
+      "zone": {
+        "low": "Low zone",
+        "medium": "Medium zone",
+        "high": "High zone"
+      }
+    },
+    "cases": {
+      "title": "Test cases",
+      "intro": "Write or fix the conversation and give the score you would give. Tap a case or a cell to open it.",
+      "summary": "Score summary",
+      "summaryHint": "Tap a cell",
+      "caseColumn": "Case",
+      "caseNumber": "Case {{ n }}",
+      "missing": "missing",
+      "cellLabel": "Case {{ n }}, {{ criterion }}: {{ score }}",
+      "cellMissingLabel": "Case {{ n }}, {{ criterion }}: the score is missing",
+      "listLabel": "Test cases",
+      "missingCount": "{{ n }} missing",
+      "allSet": "All set",
+      "conversationTitle": "Case {{ n }} · conversation",
+      "messageCount": "{{ n }} of {{ max }} messages · at least {{ min }}",
+      "role": {
+        "STUDENT": "Student",
+        "TUTOR": "Tutor"
+      },
+      "flipRole": "Change the role of this message ({{ role }})",
+      "removeMessage": "Remove message {{ n }}",
+      "messageLabel": "Message {{ n }} · {{ role }}",
+      "messagePlaceholder": "Write the message",
+      "messageEmpty": "The message is empty.",
+      "addStudent": "+ Student message",
+      "addTutor": "+ Tutor message",
+      "scoresTitle": "Case {{ n }} · score per criterion",
+      "scoreBar": "Score of «{{ criterion }}»",
+      "scoreExact": "Exact score of «{{ criterion }}»",
+      "scoreMissing": "The score is missing: drag the bar or type the number.",
+      "justification": "Why this score in «{{ criterion }}»",
+      "justificationPlaceholder": "Why this score (optional)"
+    },
+    "problems": {
+      "whereLevel": "{{ criterion }} · {{ level }}",
+      "whereCriterion": "{{ criterion }}",
+      "whereCase": "Case {{ n }}",
+      "whereCaseCriterion": "Case {{ n }} · {{ criterion }}",
+      "whereAllCases": "Test cases",
+      "whereRubric": "Rubric",
+      "missingBehavior": "what the student does is missing",
+      "missingExample": "the example is missing",
+      "levelsNotOrdered": "the score must go up from low to high",
+      "fewMessages": "the conversation needs at least {{ min }} messages",
+      "rolesMissing": "it needs a message from the student and one from the tutor",
+      "emptyMessage": "a message is empty",
+      "missingScore": "the score is missing",
+      "required": {
+        "behavior": "what the student does is missing",
+        "example": "the example is missing",
+        "score": "the score is missing",
+        "message": "a message has no text"
+      },
+      "code": {
+        "REQUIRED": "is missing",
+        "INVALID_TYPE": "has a value of another type",
+        "TOO_LONG": "is too long",
+        "OUT_OF_RANGE": "must be a number from 0 to 100",
+        "UNKNOWN_FIELD": "has a field that is not used",
+        "INVALID_VALUE": "is not valid",
+        "KEYS_MISMATCH": "does not have exactly the same criteria",
+        "ROLES_MISSING": "it needs messages from the student and from the tutor",
+        "LEVELS_NOT_ORDERED": "the score must go up from low to high",
+        "NOT_JSON": "we found no valid JSON in what you pasted",
+        "DIMENSIONS_INVALID": "the criteria do not match the ones you entered",
+        "WEIGHTS_INVALID": "the weights must add up to 100"
+      }
+    },
+    "confirm": {
+      "start": "Start calibration",
+      "starting": "Starting…",
+      "started": "Calibration started. It takes a few minutes.",
+      "errorTitle": "The calibration could not start",
+      "invalid": "The server found things to fix; they are marked below.",
+      "unavailable": "There is no model ready to calibrate; tell the administrator.",
+      "blocked": "You tried 3 times in a row without enough information; wait a few minutes.",
+      "failed": "Something failed on the server.",
+      "uncertain": "We could not confirm whether it was saved. Retry to check.",
+      "nothingSaved": "Nothing was saved: you can retry."
+    },
+    "leave": {
+      "title": "Leave without finishing?",
+      "message": "What you entered in this rubric is not saved until you start the calibration. If you leave now, it is lost.",
+      "messageNext": "What you changed in «{{ name }}» is not saved until you start the calibration. If you leave now, it is lost.",
+      "confirm": "Leave",
+      "cancel": "Stay here"
+    },
+    "launch": {
+      "title": "Launch calibration",
+      "intro": "Pick a rubric and its ready test cases. The calibration takes a few minutes.",
+      "readOnly": "You can see the history, but not launch calibrations in this course.",
+      "rubric": "Rubric",
+      "cases": "Test cases",
+      "caseOption": "{{ name }} · v{{ version }} · {{ n }} cases",
+      "noRubrics": "The course has no published rubrics yet",
+      "noCases": "No test cases",
+      "noCasesError": "This rubric has no test cases yet. Create new cases for it to calibrate it.",
+      "casesHint": "Only the test cases prepared for the chosen rubric are listed.",
+      "newCases": "New test cases",
+      "launch": "Launch",
+      "launching": "Launching…",
+      "errors": {
+        "generic": "The calibration could not be launched. Try again in a while.",
+        "CALIBRATION_VERSIONS_NOT_PUBLISHED": "The rubric or its test cases are no longer published. Choose others.",
+        "CALIBRATION_MODEL_NOT_SELECTED": "There is no model ready to calibrate; tell the administrator.",
+        "CALIBRATION_PREVIEW_INVALID": "The calibration could not be launched. Try again in a while.",
+        "CALIBRATION_RUN_NOT_PASSED": "The calibration could not be launched. Try again in a while.",
+        "CALIBRATION_RECALIBRATION_REQUIRED": "The course needs to be calibrated again first.",
+        "CALIBRATION_ACTIVATION_CONFLICT": "Someone else changed the course calibration. Reload the page.",
+        "CALIBRATION_PRECONDITION_REQUIRED": "The calibration could not be launched. Reload the page.",
+        "CALIBRATION_CHALLENGE_DRAFT_REQUIRED": "The calibration could not be launched. Reload the page.",
+        "CALIBRATION_REBASE_REQUIRED": "The calibration could not be launched. Reload the page.",
+        "CALIBRATION_CHALLENGE_LOCKED": "The calibration could not be launched. Reload the page.",
+        "CALIBRATION_OVERLAY_CHANGE_UNSUPPORTED": "The calibration could not be launched. Reload the page.",
+        "CALIBRATION_GOLDEN_SET_INCOMPLETE": "The test cases do not have a score for every criterion of the rubric."
+      }
+    },
+    "newCases": {
+      "title": "New test cases",
+      "intro": "For «{{ name }}». Its criteria and levels are used as published; the rubric does not change.",
+      "count": "How many cases?",
+      "whoLabel": "Who writes the conversations?",
+      "who": {
+        "manual": "Me, by hand",
+        "manualHint": "You write each conversation and its score.",
+        "ai": "Platform AI",
+        "aiHint": "It proposes conversations from the levels. You review them."
+      },
+      "notYet": "Not available yet: the server does not save new test cases for an existing rubric yet."
+    },
+    "history": {
+      "title": "History",
+      "caption": "Calibrations of the course, newest first",
+      "noun": "calibrations",
+      "pages": "History pages",
+      "date": "Date",
+      "rubric": "Rubric",
+      "state": "State",
+      "difference": "Difference from your scores",
+      "detail": "Detail",
+      "open": "See detail",
+      "openLabel": "See the detail of the calibration of {{ date }}",
+      "points": {
+        "one": "{{ count }} point",
+        "many": "{{ count }} points"
+      },
+      "unknownRubric": "Rubric no longer listed in the course",
+      "loadError": "The history could not be loaded",
+      "emptyTitle": "No calibrations yet",
+      "emptyBody": "When you launch one, you will see it here.",
+      "closeDetail": "Close the detail",
+      "maxToPass": "Maximum to pass",
+      "cases": "Test cases",
+      "criteria": "Criteria",
+      "noResult": "No result",
+      "noResultYet": "No result yet",
+      "running": "Running the calibration",
+      "progress": "Running… {{ n }} % done.",
+      "byCriterion": "Difference per criterion",
+      "worst": {
+        "one": "The furthest from your scores: «{{ name }}» ({{ count }} point).",
+        "many": "The furthest from your scores: «{{ name }}» ({{ count }} points)."
+      },
+      "byCase": "Your score and the evaluator’s, case by case",
+      "case": "Case",
+      "yourScore": "Your score",
+      "evaluator": "Evaluator",
+      "gap": "Difference",
+      "legendTitle": "What does each state mean?",
+      "openRun": "See the whole run",
+      "change": "Change this rubric",
+      "changeNotYet": "Changing this rubric is not available yet: the server does not save the next version yet.",
+      "relaunch": "Launch again",
+      "status": {
+        "active": "Active",
+        "running": "Running",
+        "passed": "Passed",
+        "notPassed": "Did not pass",
+        "serverFailed": "Server failed",
+        "cancelled": "Cancelled",
+        "expired": "Expired"
+      },
+      "explain": {
+        "active": "It is the current calibration: the evaluator grades with this rubric.",
+        "running": "It is running. When it finishes you will see here how close it is to your scores.",
+        "passed": "The evaluator agreed enough with your scores. Open the whole run to activate it in the course.",
+        "notPassed": "The evaluator was too far from your scores (more than 5 points on average), so it cannot be activated. See below which criterion was furthest: adjusting its levels or cases usually helps.",
+        "serverFailed": "It was not your rubric: the server failed while it ran. You can launch it again as it is.",
+        "cancelled": "It was cancelled before finishing. It is not about your rubric; you can launch it again.",
+        "expired": "It expired before being used. You can launch it again."
+      },
+      "legend": {
+        "active": "the current calibration; the evaluator grades with that rubric.",
+        "running": "it is running; it takes a few minutes.",
+        "passed": "it agreed with your scores and can be activated.",
+        "notPassed": "the evaluator did not agree enough with your scores; it cannot be activated.",
+        "serverFailed": "not about your rubric; you can launch it again.",
+        "cancelled": "it stopped before finishing; you can launch it again."
+      },
+      "notFound": "We could not find that calibration in the course. It may belong to another course or no longer exist."
+    },
+    "help": {
+      "calibration": {
+        "title": "Calibration",
+        "step1": "Calibrating means running the AI evaluator on conversations you already scored and measuring how close it is to your scores.",
+        "step2": "If it is close enough, you can activate it for the course."
+      },
+      "criteria": {
+        "title": "Criteria",
+        "step1": "Each criterion is something the evaluator looks at separately in the conversation.",
+        "step2": "The weight says how much it counts in the final score."
+      },
+      "caseCount": {
+        "title": "Test cases",
+        "step1": "How many sample conversations are built to measure the evaluator.",
+        "step2": "With more cases the measurement is finer, but you have more to review."
+      },
+      "weight": {
+        "title": "Weight",
+        "step1": "How much this criterion weighs in the score.",
+        "step2": "All the criteria together must add up to 100."
+      },
+      "description": {
+        "title": "Description",
+        "step1": "What the AI has to look at in the conversation.",
+        "step2": "The more concrete the behavior you expect, the better the levels it builds."
+      },
+      "template": {
+        "title": "Template",
+        "step1": "A template is a starting point: its criteria are copied into your new rubric and the template does not change.",
+        "step2": "You have to change something so it is not the same rubric."
+      },
+      "start": {
+        "title": "Starting point",
+        "step1": "You can start a new rubric or change one that already exists.",
+        "step2": "An existing rubric is never overwritten: the changes go into its next version."
+      },
+      "prompt": {
+        "title": "Request to the AI",
+        "step1": "It is the text the platform AI receives.",
+        "step2": "Before building anything, it checks that each criterion has enough information; if not, it tells you what is missing."
+      },
+      "external": {
+        "title": "External AI",
+        "step1": "Useful if you prefer an external AI.",
+        "step2": "Nothing is saved until you start the calibration and no platform AI is spent."
+      },
+      "levels": {
+        "title": "Levels",
+        "step1": "Each level describes what a low, medium or high student does in that criterion.",
+        "step2": "It carries an example and the score the evaluator should give."
+      },
+      "score": {
+        "title": "Score",
+        "step1": "Score from 0 to 100 the evaluator should give a conversation of this level.",
+        "step2": "Red is low, amber medium and green high."
+      },
+      "cases": {
+        "title": "Test cases",
+        "step1": "Made-up conversations between a student and the tutor, with the score you would give them.",
+        "step2": "They measure whether the evaluator grades like you."
+      },
+      "launch": {
+        "title": "Launch calibration",
+        "step1": "Use it when you already have a published rubric and test cases and only want to measure the evaluator again."
+      },
+      "history": {
+        "title": "History",
+        "step1": "Each row is a calibration.",
+        "step2": "«Difference from your scores» is how many points, on average, the evaluator was off."
+      },
+      "newCases": {
+        "title": "New test cases",
+        "step1": "Useful to measure a rubric you already have again with other sample conversations.",
+        "step2": "The rubric does not change: only new test cases are created for it."
+      }
     }
   },
   "challengeNodeCreate": {

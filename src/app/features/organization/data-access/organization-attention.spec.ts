@@ -13,7 +13,6 @@ function organization(overrides: Partial<PlatformOrganization>): PlatformOrganiz
     updatedAt: '2026-10-01T00:00:00Z',
     initialAdminInvitationId: null,
     initialAdminInvitation: null,
-    allowedEmailDomains: ['org.edu'],
     displayName: 'Org',
     logoUrl: 'https://org.edu/logo.png',
     ...overrides,
@@ -40,9 +39,10 @@ describe('attentionGroups', () => {
     expect(attentionGroups([blankLogo]).groups[0]?.kind).toBe('incompleteBranding');
   });
 
-  it('flags an empty allowed-domain list', () => {
-    const open = organization({ id: 'a', allowedEmailDomains: [] });
-    expect(attentionGroups([open]).groups).toEqual([{ kind: 'noDomains', organizations: [open] }]);
+  it('does not read allowedEmailDomains, which the list endpoint no longer sends', () => {
+    const active = organization({ id: 'a' });
+    expect('allowedEmailDomains' in active).toBe(false);
+    expect(attentionGroups([active])).toEqual({ groups: [], pending: 0 });
   });
 
   it('lists suspended organizations only under suspended, whatever else they lack', () => {
@@ -50,22 +50,17 @@ describe('attentionGroups', () => {
       id: 'a',
       status: 'SUSPENDED',
       logoUrl: null,
-      allowedEmailDomains: [],
     });
     expect(attentionGroups([suspended]).groups).toEqual([
       { kind: 'suspended', organizations: [suspended] },
     ]);
   });
 
-  it('orders groups branding, domains, suspended and lets one organization sit in two groups', () => {
-    const bare = organization({ id: 'a', logoUrl: undefined, allowedEmailDomains: [] });
+  it('orders groups branding then suspended', () => {
+    const bare = organization({ id: 'a', logoUrl: undefined });
     const suspended = organization({ id: 'b', status: 'SUSPENDED' });
     const attention = attentionGroups([suspended, bare]);
-    expect(attention.groups.map(group => group.kind)).toEqual([
-      'incompleteBranding',
-      'noDomains',
-      'suspended',
-    ]);
+    expect(attention.groups.map(group => group.kind)).toEqual(['incompleteBranding', 'suspended']);
     expect(attention.pending).toBe(2);
   });
 });
