@@ -54,11 +54,12 @@ export class ReservedLivesService {
    */
   async load(courseId: string, reservedLives: number, freeLives = 0): Promise<void> {
     if (!courseId) return;
+    this._free.set(Math.max(0, freeLives));
     if (reservedLives <= 0) {
-      this.reset();
+      this._reserved.set(0);
+      this._holders.set([]);
       return;
     }
-    this._free.set(Math.max(0, freeLives));
     // The same reservation already named: nothing to read again.
     if (this._reserved() === reservedLives && this._holders().length > 0) return;
     this._reserved.set(reservedLives);

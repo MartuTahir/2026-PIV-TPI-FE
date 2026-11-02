@@ -69,6 +69,7 @@ describe('ReservedLivesService', () => {
     await service.load('course-1', 0, 3);
 
     expect(service.reserved()).toBe(0);
+    expect(service.free()).toBe(3);
     expect(service.holders()).toEqual([]);
     expect(attempts.listAll).not.toHaveBeenCalled();
   });
