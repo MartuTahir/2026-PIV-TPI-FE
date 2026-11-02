@@ -131,11 +131,11 @@ describe('IslandDockCardComponent', () => {
 
     it('count the contents read and the challenges passed, out of both', () => {
       // 3 contents (1 read) and 2 towers (1 passed): 2 of 5
-      expect(stars({ total: 3, visited: 1, passed: 1 })).toContain('2/5 estrellas');
+      expect(stars({ total: 3, visited: 1, passed: 1 })).toContain('2/5 completados');
     });
 
     it('are all earned only when everything is read and passed', () => {
-      expect(stars({ total: 3, visited: 3, passed: 2 })).toContain('5/5 estrellas');
+      expect(stars({ total: 3, visited: 3, passed: 2 })).toContain('5/5 completados');
     });
 
     it('are not shown to a teacher', () => {

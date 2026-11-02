@@ -1,42 +1,41 @@
-/* ui-kit#340: biome palettes and ornaments, until the kit offers a configurable tone for its cards */
+/* ui-kit#340: biome palettes, until the kit offers a configurable tone for its cards */
 
-/* The small card of the island under the cursor: a chipped slab of the stone of its biome, like
-   the card of the bottom but smaller. */
+/* The label of the island under the cursor: a pill in the material of its biome. */
 .hover-card {
   position: fixed;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   z-index: 30;
-  width: 17rem;
-  padding: var(--space-3) var(--space-3) var(--space-2);
+  max-width: 16rem;
+  padding: var(--space-1) var(--space-4);
+  border: 3px solid var(--rim);
+  border-radius: var(--radius-pill, 9999px);
+  background: var(--face);
+  box-shadow:
+    0 4px 0 color-mix(in srgb, var(--rim) 55%, black),
+    0 0 14px var(--glow),
+    0 10px 14px color-mix(in srgb, black 40%, transparent);
   color: var(--ink);
   transform: translateX(-50%);
   transition: opacity 0.15s;
   pointer-events: none;
 }
 
-.hover-slab {
-  position: absolute;
-  inset: 0;
-  filter: drop-shadow(0 12px 12px color-mix(in srgb, black 55%, transparent))
-    drop-shadow(0 0 12px var(--glow));
+.hover-card.locked {
+  filter: saturate(0.55) brightness(0.88);
 }
 
-.hover-slab::before,
-.hover-slab::after {
-  content: '';
-  position: absolute;
-  clip-path: var(--jag);
-  pointer-events: none;
+/* The state of the unit sits next to its name, on the same line. */
+.hover-state {
+  flex-shrink: 0;
+  width: 1.2rem;
+  height: 1.2rem;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, black 45%, transparent));
 }
 
-.hover-slab::before {
-  inset: 0;
-  background: var(--rim);
-}
-
-/* The face: the material the biome cuts the slab from. */
-.hover-slab::after {
-  inset: 4px;
-  background: var(--face);
+.hover-lock {
+  color: var(--ink);
 }
 
 .hover-card.above {
@@ -48,102 +47,23 @@
   margin-top: var(--space-4);
 }
 
-/* Fog veil of a locked unit: the same layers as the unit card and the 3D world, above the card
-   surface and below its content, so the veil leaves when the unit unlocks. */
-.hover-fog {
+/* The place on the route: a tab that hangs from the top edge, like the one of the card of the bottom. */
+.hover-order {
   position: absolute;
-  z-index: 1;
-  inset: 4px;
-  clip-path: var(--jag);
-  background:
-    repeating-linear-gradient(
-      115deg,
-      color-mix(in srgb, white 14%, transparent) 0 12px,
-      transparent 12px 26px
-    ),
-    color-mix(in srgb, var(--ink) 38%, transparent);
-  backdrop-filter: blur(2px);
-  pointer-events: none;
-}
-
-.hover-head,
-.hover-progress,
-.hover-stats {
-  position: relative;
-  z-index: 2;
-}
-
-.hover-lock {
-  position: relative;
-  z-index: 2;
-  margin: 0 0 var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--danger-ink) 50%, transparent);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--danger-ink) 14%, transparent);
-  color: var(--danger-ink);
-  font-family: var(--font-ui);
-  font-size: var(--fs-micro);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.hover-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-2);
-  padding-left: var(--space-2);
-}
-
-/* The emblem: the island in a ring of wood, with its model inside. */
-.hover-ring {
-  position: relative;
-  flex-shrink: 0;
-  width: 4.4rem;
-  height: 4.4rem;
-  border: 4px solid transparent;
-  border-radius: 50%;
-  background:
-    radial-gradient(
-        circle at 50% 62%,
-        color-mix(in srgb, var(--frame) 55%, transparent),
-        transparent 62%
-      )
-      padding-box,
-    radial-gradient(circle at 50% 35%, var(--scene-fx), var(--scene)) padding-box,
-    var(--rim) border-box;
-  box-shadow:
-    inset 0 0 12px color-mix(in srgb, black 50%, transparent),
-    0 0 0 2px color-mix(in srgb, var(--stone-edge) 60%, black),
-    0 0 16px color-mix(in srgb, var(--frame) 55%, transparent);
-}
-
-.hover-aura {
-  position: absolute;
-  inset: -34%;
-  border-radius: 50%;
-  background: radial-gradient(
-    closest-side,
-    color-mix(in srgb, var(--frame) 65%, transparent),
-    transparent 72%
-  );
-}
-
-.hover-emblem {
-  position: absolute;
-  top: 52%;
+  top: -0.95rem;
   left: 50%;
-  width: 140%;
-  height: 140%;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 3px color-mix(in srgb, black 50%, transparent));
-  transform: translate(-50%, -50%);
-}
-
-.hover-body {
-  flex: 1;
-  min-width: 0;
+  padding: 0.05rem 1.1rem;
+  background: var(--rim);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.6rem) 100%, 0.6rem 100%);
+  color: var(--tab-ink);
+  text-shadow: 0 1px 1px color-mix(in srgb, black 55%, transparent);
+  font-family: var(--font-display);
+  font-size: var(--fs-micro);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: translateX(-50%);
 }
 
 .hover-title {
@@ -151,157 +71,39 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  margin: 0;
   color: var(--ink);
+  text-align: center;
   text-shadow: 0 1px 0 var(--ink-shadow);
   font-family: var(--font-display);
-  font-size: var(--fs-lead);
+  font-size: var(--fs-ui);
   font-weight: 800;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
-.hover-tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: calc(var(--space-1) * 1.5);
-  margin-top: var(--space-1);
+/* The tip of the pill: a notch of the rim that points at the island. */
+.hover-tip {
+  position: absolute;
+  left: 50%;
+  width: 0.9rem;
+  height: 0.6rem;
+  background: var(--rim);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform: translateX(-50%);
 }
 
-/* The place on the route, as a little gold plaque. */
-.hover-chip {
-  padding: 0 var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
-  border-radius: var(--radius-pill, 9999px);
-  background: color-mix(in srgb, var(--ink) 14%, transparent);
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: var(--fs-micro);
-  font-weight: 800;
-  white-space: nowrap;
+.hover-card.above .hover-tip {
+  bottom: -0.6rem;
 }
 
-.hover-chip-locked {
-  border-color: color-mix(in srgb, var(--danger-ink) 55%, transparent);
-  background: color-mix(in srgb, var(--danger-ink) 18%, transparent);
-  color: var(--danger-ink);
-}
-
-.hover-seal {
-  padding: 0 var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--accent-success-fill) 60%, black);
-  border-radius: var(--radius-pill, 9999px);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent-success-fill) 60%, white),
-    var(--accent-success-fill)
-  );
-  color: color-mix(in srgb, var(--accent-success-fill) 15%, black);
-  font-family: var(--font-ui);
-  font-size: var(--fs-micro);
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-/* The stars of the student: a groove with green energy, and the star next to it. */
-.hover-progress {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-1);
-}
-
-.hover-bar {
-  position: relative;
-  flex: 1;
-  height: 0.9rem;
-  overflow: hidden;
-  border: 2px solid color-mix(in srgb, var(--ink) 60%, transparent);
-  border-radius: var(--radius-pill, 9999px);
-  background: color-mix(in srgb, black 45%, transparent);
-  box-shadow:
-    inset 0 2px 3px color-mix(in srgb, black 50%, transparent),
-    0 1px 0 color-mix(in srgb, white 22%, transparent);
-}
-
-/* Glowing green energy: the colour of progress in every biome. */
-.hover-bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent-success-fill) 55%, white),
-    var(--accent-success-fill) 55%,
-    color-mix(in srgb, var(--accent-success-fill) 78%, black)
-  );
-  box-shadow:
-    inset 0 2px 0 color-mix(in srgb, white 50%, transparent),
-    0 0 8px color-mix(in srgb, var(--accent-success-fill) 75%, transparent);
-}
-
-.hover-stars {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: calc(var(--space-1) / 2);
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: var(--fs-small);
-  font-weight: 800;
-}
-
-/* Tower, book and zone: little images with their numbers. */
-.hover-stats {
-  container-type: inline-size;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  font-family: var(--font-ui);
-  font-size: var(--fs-small);
-}
-
-.hover-stat {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--space-1) / 2);
-  font-family: var(--font-ui);
-  font-size: var(--fs-small);
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-/* The name of the unit a zone belongs to can be long: it is cut with an ellipsis (the full text
-   is in its title) instead of spilling out of the card. */
-.hover-zone {
-  display: block;
-  max-width: calc(100cqw - var(--space-6, 3rem));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hover-icon {
-  width: 1.7rem;
-  height: 1.7rem;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 2px color-mix(in srgb, black 40%, transparent));
-}
-
-.hover-star-icon {
-  width: 1.6rem;
-  height: 1.6rem;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 2px color-mix(in srgb, black 40%, transparent));
+.hover-card.below .hover-tip {
+  top: -0.6rem;
+  transform: translateX(-50%) scaleY(-1);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .hover-card {
-    animation: hover-in 0.22s ease-out both;
-  }
-
-  .hover-aura {
-    animation: hover-breathe 3.2s ease-in-out infinite;
+    animation: hover-in 0.18s ease-out both;
   }
 }
 
@@ -309,41 +111,5 @@
   from {
     opacity: 0;
     scale: 0.92;
-  }
-}
-
-@keyframes hover-breathe {
-  50% {
-    opacity: 0.6;
-    transform: scale(1.08);
-  }
-}
-
-/* The effect of the biome moves over the face: lava that beats, ice that glints, stars... */
-.hover-fx {
-  position: absolute;
-  inset: 4px;
-  z-index: 1;
-  clip-path: var(--jag);
-  background: var(--fx);
-  opacity: var(--fx-opacity, 1);
-  pointer-events: none;
-}
-
-/* The fringe of the biome on the top edge: grass, snow and icicles, drips of lava... */
-.hover-fringe {
-  position: absolute;
-  top: var(--fringe-top);
-  right: 4px;
-  left: 4px;
-  z-index: 2;
-  height: var(--fringe-h);
-  background: var(--fringe) repeat-x 0 0 / var(--fringe-w) 100%;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .hover-fx {
-    animation: var(--fx-anim) 3.6s ease-in-out infinite;
   }
 }

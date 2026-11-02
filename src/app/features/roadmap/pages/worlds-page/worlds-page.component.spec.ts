@@ -590,8 +590,6 @@ describe('WorldsComponent (island map)', () => {
     const tooltip = (fixture.nativeElement as HTMLElement).querySelector('.hover-card');
     expect(tooltip).toBeTruthy();
     expect(tooltip?.textContent).toContain(sectionSeed.name);
-    // the counts are little icons with a number: the full phrase is the name of each
-    expect(tooltip?.querySelector('.hover-stat[title*="torres"]')).toBeTruthy();
   });
 
   it('updates the sections live when receiving the course_updated event', async () => {

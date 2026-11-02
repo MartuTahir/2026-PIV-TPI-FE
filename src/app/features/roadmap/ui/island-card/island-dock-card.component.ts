@@ -46,7 +46,7 @@ import { islandImage, islandLook, islandMotion } from './island-look';
         <span class="island-ribbon">{{ label }}</span>
       }
       <div class="island-row">
-        <span class="island-ring" aria-hidden="true">
+        <span class="island-stage" aria-hidden="true">
           <span class="island-aura"></span>
           <img class="island-emblem" [src]="image()" alt="" />
         </span>
@@ -73,11 +73,14 @@ import { islandImage, islandLook, islandMotion } from './island-look';
                 'islandCard.stars' | t: { visited: starsDone(), total: starsTotal() }
               "
             >
-              <span class="island-bar" aria-hidden="true" [style.--n]="segments()">
-                <span class="island-bar-fill" [style.width.%]="percent()"></span>
-              </span>
-              <span class="island-star-badge" aria-hidden="true">
-                <img class="island-star-icon" src="assets/roadmap/ui/star.svg" alt="" />
+              <!-- The star rides the end of the filled part of the bar, where the student has got to. -->
+              <span class="island-track" [style.--p]="percent()">
+                <span class="island-bar" aria-hidden="true" [style.--n]="segments()">
+                  <span class="island-bar-fill" [style.width.%]="percent()"></span>
+                </span>
+                <span class="island-star-badge" aria-hidden="true">
+                  <img class="island-star-icon" src="assets/roadmap/ui/star.svg" alt="" />
+                </span>
               </span>
               <span class="island-stars">
                 {{ 'islandCard.stars' | t: { visited: starsDone(), total: starsTotal() } }}
@@ -95,7 +98,7 @@ import { islandImage, islandLook, islandMotion } from './island-look';
                           (towerCount() === 1 ? 'islandCard.towerOne' : 'islandCard.towerMany') | t,
                       };
               <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/tower.svg" alt="" />
+                <img class="island-icon" src="assets/roadmap/ui/tower.png" alt="" />
                 {{ towersText }}
               </span>
             }
@@ -109,7 +112,7 @@ import { islandImage, islandLook, islandMotion } from './island-look';
                           (total() === 1 ? 'islandCard.contentOne' : 'islandCard.contentMany') | t,
                       };
               <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/book.svg" alt="" />
+                <img class="island-icon" src="assets/roadmap/ui/book.png" alt="" />
                 {{ contentsText }}
               </span>
             }
@@ -117,12 +120,12 @@ import { islandImage, islandLook, islandMotion } from './island-look';
             @if (section().parentTitle; as unit) {
               @let zone = 'islandCard.zoneOf' | t: { name: unit };
               <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/zone.svg" alt="" />
+                <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
                 <span class="island-zone" [attr.title]="zone">{{ zone }}</span>
               </span>
             } @else if (section().zoneCount; as zones) {
               <span class="island-stat">
-                <img class="island-icon" src="assets/roadmap/ui/zone.svg" alt="" />
+                <img class="island-icon" src="assets/roadmap/ui/zone.png" alt="" />
                 {{ (zones === 1 ? 'islandCard.zoneOne' : 'islandCard.zoneMany') | t: { n: zones } }}
               </span>
             }

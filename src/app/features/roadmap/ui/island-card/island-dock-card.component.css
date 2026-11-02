@@ -8,8 +8,8 @@
   left: 50%;
   z-index: 30;
   width: calc(100% - 1.5rem);
-  max-width: 43rem;
-  padding: var(--space-2) var(--space-3);
+  max-width: 38rem;
+  padding: 0.5rem 0.9rem;
   color: var(--ink);
   transform: translateX(-50%);
 }
@@ -112,36 +112,19 @@
 
 /* The place on the route, on a swallow-tailed ribbon over the top edge. */
 .island-ribbon {
-  --wood: color-mix(in srgb, var(--accent-gold-fill) 34%, black);
-  --nail: color-mix(in srgb, var(--accent-gold-fill) 40%, white);
-
   position: absolute;
-  top: -1.15rem;
+  top: -0.55rem;
   left: 50%;
   z-index: 4;
-  padding: 0.28rem 1.7rem;
-  border: 2px solid color-mix(in srgb, var(--wood) 55%, black);
-  border-radius: 0.5rem;
-  background:
-    radial-gradient(circle at 0.7rem 50%, var(--nail) 0 1.8px, transparent 2.6px),
-    radial-gradient(circle at calc(100% - 0.7rem) 50%, var(--nail) 0 1.8px, transparent 2.6px),
-    repeating-linear-gradient(
-      92deg,
-      color-mix(in srgb, var(--wood) 88%, white) 0 5px,
-      var(--wood) 5px 8px,
-      color-mix(in srgb, var(--wood) 80%, black) 8px 12px
-    );
-  box-shadow:
-    inset 0 2px 0 color-mix(in srgb, white 35%, transparent),
-    inset 0 -3px 0 color-mix(in srgb, black 30%, transparent),
-    0 3px 0 color-mix(in srgb, var(--wood) 45%, black),
-    0 7px 8px color-mix(in srgb, black 40%, transparent);
-  color: color-mix(in srgb, var(--accent-gold-fill) 22%, white);
-  text-shadow: 0 2px 0 color-mix(in srgb, black 65%, transparent);
+  padding: 0.12rem 1.5rem;
+  background: var(--rim);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.7rem) 100%, 0.7rem 100%);
+  color: var(--tab-ink);
+  text-shadow: 0 1px 1px color-mix(in srgb, black 55%, transparent);
   font-family: var(--font-display);
-  font-size: var(--fs-small);
+  font-size: var(--fs-micro);
   font-weight: 900;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   white-space: nowrap;
   transform: translateX(-50%);
@@ -153,32 +136,42 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-1) 0 0 var(--space-1);
+  gap: var(--space-2);
+  padding: 0.15rem 0 0;
 }
 
 /* The emblem: the island seen in a ring of wood, with its model inside the ring and a halo around it. */
-.island-ring {
+.island-stage {
   position: relative;
   flex-shrink: 0;
-  width: 6.4rem;
-  height: 6.4rem;
+  width: 6rem;
+  height: 6rem;
   border: 6px solid transparent;
   border-radius: 50%;
   background:
     radial-gradient(
-        circle at 50% 62%,
-        color-mix(in srgb, var(--frame) 55%, transparent),
-        transparent 62%
+        circle at 50% 72%,
+        color-mix(in srgb, var(--frame) 50%, transparent),
+        transparent 64%
       )
       padding-box,
-    radial-gradient(circle at 50% 35%, var(--scene-fx), var(--scene)) padding-box,
-    var(--rim) border-box;
+    radial-gradient(circle at 50% 30%, var(--scene-fx), var(--scene)) padding-box,
+    var(--ring) border-box;
   box-shadow:
-    inset 0 0 18px color-mix(in srgb, black 50%, transparent),
-    0 0 0 3px color-mix(in srgb, var(--stone-edge) 60%, black),
-    0 0 24px color-mix(in srgb, var(--frame) 60%, transparent),
-    0 6px 0 3px color-mix(in srgb, var(--stone-edge) 60%, black);
+    inset 0 0 14px color-mix(in srgb, black 55%, transparent),
+    0 0 0 2px color-mix(in srgb, var(--stone-edge) 55%, black),
+    0 0 20px var(--ring-glow),
+    0 5px 0 2px color-mix(in srgb, var(--stone-edge) 55%, black);
+}
+
+/* What grows on the ring: leaves, icicles, cracks that glow. */
+.island-stage::after {
+  content: '';
+  position: absolute;
+  inset: -14%;
+  z-index: 2;
+  background: var(--ring-deco) center / contain no-repeat;
+  pointer-events: none;
 }
 
 .island-aura {
@@ -194,32 +187,20 @@
   pointer-events: none;
 }
 
-.island-aura::before {
-  content: '';
-  position: absolute;
-  inset: 16%;
-  border: 2px dashed color-mix(in srgb, var(--frame) 80%, white);
-  border-radius: 50%;
-  opacity: 0.85;
-}
-
-.island-aura::after {
-  content: '';
-  position: absolute;
-  inset: 22%;
-  border: 1px solid color-mix(in srgb, var(--frame) 70%, transparent);
-  border-radius: 50%;
-}
-
 .island-emblem {
   position: absolute;
-  top: 52%;
+  top: 50%;
   left: 50%;
-  width: 140%;
-  height: 140%;
+  z-index: 1;
+  width: 124%;
+  height: 124%;
   object-fit: contain;
-  filter: drop-shadow(0 5px 4px color-mix(in srgb, black 50%, transparent));
+  filter: drop-shadow(0 4px 3px color-mix(in srgb, black 45%, transparent));
+
+  /* the island is not in the middle of its picture: it is moved back by what was measured */
+  translate: calc(var(--emblem-dx, 0%) * -1) calc(var(--emblem-dy, 0%) * -1);
   transform: translate(-50%, -50%);
+  transition: scale 0.2s ease-out;
 }
 
 .island-info {
@@ -244,7 +225,7 @@
     0 1px 0 var(--ink-shadow),
     0 2px 1px color-mix(in srgb, var(--ink) 25%, transparent);
   font-family: var(--font-display);
-  font-size: var(--fs-h2);
+  font-size: var(--fs-lead);
   font-weight: 900;
   line-height: 1.15;
 }
@@ -284,10 +265,18 @@
   margin-top: var(--space-1);
 }
 
+/* The bar and its star: the star is placed over the end of what is filled. */
+.island-track {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+
 .island-bar {
   position: relative;
   flex: 1;
-  height: 1rem;
+  height: 0.85rem;
   overflow: hidden;
   border: 3px solid color-mix(in srgb, var(--ink) 60%, transparent);
   border-radius: var(--radius-pill, 9999px);
@@ -306,13 +295,13 @@
   border-radius: inherit;
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--accent-success-fill) 55%, white),
-    var(--accent-success-fill) 55%,
-    color-mix(in srgb, var(--accent-success-fill) 78%, black)
+    color-mix(in srgb, var(--energy) 55%, white),
+    var(--energy) 55%,
+    color-mix(in srgb, var(--energy) 78%, black)
   );
   box-shadow:
     inset 0 2px 0 color-mix(in srgb, white 50%, transparent),
-    0 0 12px color-mix(in srgb, var(--accent-success-fill) 75%, transparent);
+    0 0 12px color-mix(in srgb, var(--energy) 75%, transparent);
   transition: width 0.4s ease;
 }
 
@@ -348,26 +337,32 @@
 }
 
 .island-star-badge {
+  position: absolute;
+  top: 50%;
+
+  /* kept inside the bar, so at 0 and at 100 it does not hang out of the ends */
+  left: clamp(0.8rem, calc(var(--p, 0) * 1%), calc(100% - 0.8rem));
+  z-index: 2;
   display: grid;
-  flex-shrink: 0;
   place-items: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  margin-left: -0.9rem;
+  width: 2rem;
+  height: 2rem;
+  transform: translate(-50%, -50%);
+  transition: left 0.4s ease;
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    color-mix(in srgb, var(--accent-gold-fill) 80%, transparent),
-    color-mix(in srgb, var(--accent-gold-fill) 25%, transparent) 60%,
+    color-mix(in srgb, var(--energy) 70%, transparent),
+    color-mix(in srgb, var(--energy) 22%, transparent) 60%,
     transparent 72%
   );
 }
 
 .island-star-icon {
-  width: 1.9rem;
-  height: 1.9rem;
+  width: 1.6rem;
+  height: 1.6rem;
   object-fit: contain;
-  filter: drop-shadow(0 2px 2px color-mix(in srgb, black 45%, transparent));
+  filter: var(--star-filter) drop-shadow(0 2px 2px color-mix(in srgb, black 45%, transparent));
 }
 
 .island-stars {
@@ -399,8 +394,8 @@
 }
 
 .island-icon {
-  width: 1.8rem;
-  height: 1.8rem;
+  width: 2rem;
+  height: 2rem;
   object-fit: contain;
   filter: drop-shadow(0 2px 2px color-mix(in srgb, black 40%, transparent));
 }
@@ -456,8 +451,8 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  min-width: 10.5rem;
-  min-height: 3.3rem;
+  min-width: 9rem;
+  min-height: 2.9rem;
   padding-inline: var(--space-3);
   overflow: hidden;
   border: 5px solid transparent;
@@ -482,9 +477,11 @@
     0 0 22px color-mix(in srgb, var(--tone) 75%, transparent),
     0 14px 18px color-mix(in srgb, black 42%, transparent);
   color: var(--btn-ink);
-  text-shadow: 0 1px 0 color-mix(in srgb, white 60%, transparent);
+  text-shadow:
+    0 1px 0 var(--ink-shadow),
+    0 0 10px var(--glow);
   font-family: var(--font-display);
-  font-size: var(--fs-body);
+  font-size: var(--fs-ui);
   font-weight: 900;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -603,20 +600,14 @@
   }
 }
 
-@keyframes island-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (width >= 640px) {
   .island-row {
     flex-wrap: nowrap;
   }
 
-  .island-ring {
-    width: 7.4rem;
-    height: 7.4rem;
+  .island-stage {
+    width: 6.8rem;
+    height: 6.8rem;
   }
 
   .island-enter {
@@ -630,9 +621,9 @@
     height: 3.8rem;
   }
 
-  .island-ring {
-    width: 5.2rem;
-    height: 5.2rem;
+  .island-stage {
+    width: 5rem;
+    height: 5rem;
   }
 }
 
@@ -649,10 +640,6 @@
 
   .island-motes.falling i {
     animation-name: island-drift-down;
-  }
-
-  .island-aura::before {
-    animation: island-spin 18s linear infinite;
   }
 
   .island-enter:not(:disabled)::after {
@@ -806,4 +793,9 @@
   to {
     background-position: 200% 100%;
   }
+}
+
+/* The island leans toward the student when the card is under the cursor. */
+.island-card:hover .island-emblem {
+  scale: 1.07;
 }

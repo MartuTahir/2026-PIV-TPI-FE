@@ -245,16 +245,12 @@ function supportsWebgl(): boolean {
               @if (hoveredSection(); as hu) {
                 <app-island-hover-card
                   [section]="hu"
-                  [complete]="complete(hu.id)"
-                  [visited]="visitedOf(hu.id)"
-                  [passed]="passedOf(hu.id)"
-                  [total]="attachmentsOf(hu.id)"
-                  [showStars]="showStars()"
                   [x]="hoverPosClamped().x"
                   [y]="hoverPosClamped().y"
                   [above]="!hoverPosClamped().flipY"
                   [orderLabel]="routeOrderLabel(hu.id)"
-                  [lockMessage]="lockMessage(hu.id)"
+                  [complete]="complete(hu.id)"
+                  [locked]="lockMessage(hu.id) !== null"
                 />
               }
             </div>
@@ -911,7 +907,9 @@ export class WorldsPageComponent implements OnDestroy {
         onHover: (id, x, y) => {
           this.hoveredId.set(id);
           if (id && x !== undefined && y !== undefined) {
-            this.hoverPos.set({ x, y });
+            // A shift of a pixel or two is not worth moving the label for.
+            const last = this.hoverPos();
+            if (Math.abs(last.x - x) > 2 || Math.abs(last.y - y) > 2) this.hoverPos.set({ x, y });
           }
         },
       },
@@ -1186,7 +1184,8 @@ export class WorldsPageComponent implements OnDestroy {
         visited: this.visitedOf(u.id),
         complete: this.complete(u.id),
         locked: this.isLocked(u.id),
-        order: u.order ?? index + 1,
+        // the place on the route, so a gap in the stored order never shows as a number
+        order: index + 1,
       }));
     const zones = sections
       .filter(section => section.parentId)

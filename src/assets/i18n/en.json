@@ -23097,7 +23097,7 @@
     "completeShort": "✅ Complete",
     "towerOne": "tower",
     "towerMany": "towers",
-    "stars": "{{ visited }}/{{ total }} stars",
+    "stars": "{{ visited }}/{{ total }} completed",
     "enterTitle": "Enter the challenges of this island [Enter]",
     "docking": "⛵ DOCKING AT THE PORT...",
     "towers": "{{ n }} {{ word }}",

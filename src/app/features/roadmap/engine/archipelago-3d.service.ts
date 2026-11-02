@@ -67,6 +67,8 @@ export class Archipelago3dService {
   private canvas!: HTMLCanvasElement;
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
+  /** Where the label of each island hangs, in the world: measured the first time it is needed. */
+  private readonly islandAnchors = new Map<string, THREE.Vector3>();
   private renderer!: THREE.WebGLRenderer;
   private animId = 0;
   private initFrameId = 0;
@@ -121,6 +123,8 @@ export class Archipelago3dService {
   private islandGroups: THREE.Group[] = [];
   private routesGroup!: THREE.Group;
   private currentHoveredId: string | null = null;
+  /** Where the label of the hovered island was last put, in client coordinates. */
+  private hoverLabel = { x: 0, y: 0 };
 
   // Physical island colliders (prevent the boat from crossing land)
   private islandColliders: IslandCollider[] = [];
@@ -273,6 +277,7 @@ export class Archipelago3dService {
     this.callbacks = callbacks;
     this.islands = [];
     this.islandGroups = [];
+    this.islandAnchors.clear();
     this.islandColliders = [];
     this.windmills = [];
     this.volcanoLights = [];
@@ -623,6 +628,7 @@ export class Archipelago3dService {
       this.scene?.remove(group);
     }
     this.islandGroups = [];
+    this.islandAnchors.clear();
     this.islands = [];
     this.islandColliders = [];
     this.zonePortalCores = [];
@@ -2944,8 +2950,8 @@ export class Archipelago3dService {
   }
 
   /**
-   * Number of each island over the route. `Section.order` is the position the course list edits,
-   * so the number matches the unit the student sees in the course, not the array index.
+   * Number of each island over the route: its place among the units, which the page numbers from 1
+   * in the order the course list edits, so a deleted or added unit never leaves a gap.
    */
   private buildIslandOrderBadges(sections: ArchipelagoSection[]): void {
     sections.forEach((section, index) => {
@@ -3596,6 +3602,7 @@ export class Archipelago3dService {
 
     // Keep the scene aligned with the local clock without allocating new Three.js colors per frame.
     this.updateAtmosphereForLocalTime();
+    this.syncHoverLabel();
     this.renderer.render(this.scene, this.camera);
     this.animId = requestAnimationFrame(this.loop);
   };
@@ -4112,6 +4119,64 @@ export class Archipelago3dService {
     this.raycaster.setFromCamera(this.mouse, this.camera);
   }
 
+  /**
+   * Where the top of an island, in the middle of it, falls on the screen.
+   * @param island the group of the island
+   * @returns the point in client coordinates, or null when the island is behind the camera
+   */
+  private islandTopOnScreen(island: THREE.Object3D): { x: number; y: number } | null {
+    // The anchor is measured once: the box of an island moves a little with everything that bobs
+    // or sways on it, and the label would shake with it.
+    let anchor = this.islandAnchors.get(island.uuid);
+    if (!anchor) {
+      const box = new THREE.Box3().setFromObject(island);
+      if (box.isEmpty()) return null;
+      anchor = new THREE.Vector3(
+        (box.min.x + box.max.x) / 2,
+        box.max.y,
+        (box.min.z + box.max.z) / 2,
+      );
+      this.islandAnchors.set(island.uuid, anchor);
+    }
+    const point = anchor.clone().project(this.camera);
+    if (point.z > 1) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: rect.left + ((point.x + 1) / 2) * rect.width,
+      y: rect.top + ((1 - point.y) / 2) * rect.height,
+    };
+  }
+
+  /** Whether the boat is sailing (or being steered), so the camera is on the move. */
+  private boatIsMoving(): boolean {
+    return Math.abs(this.boatSpeed) > 0.3 || this.mouseTarget !== null;
+  }
+
+  /**
+   * Keeps the label of the island under the cursor on its island while the camera moves: the
+   * pointer events alone only tell it where the island was when the cursor last moved.
+   */
+  private syncHoverLabel(): void {
+    const id = this.currentHoveredId;
+    if (!id) return;
+    // While the boat sails the label goes away: the camera is moving, and it would only shake.
+    if (this.boatIsMoving()) {
+      this.currentHoveredId = null;
+      this.ngZone.run(() => {
+        this.callbacks?.onHover?.(null, 0, 0);
+      });
+      return;
+    }
+    const group = this.islandGroups.find(candidate => candidate.userData['sectionId'] === id);
+    const at = group ? this.islandTopOnScreen(group) : null;
+    if (!at) return;
+    if (Math.abs(at.x - this.hoverLabel.x) < 1 && Math.abs(at.y - this.hoverLabel.y) < 1) return;
+    this.hoverLabel = at;
+    this.ngZone.run(() => {
+      this.callbacks?.onHover?.(id, at.x, at.y);
+    });
+  }
+
   private onPointerDown = (e: PointerEvent): void => {
     this.isPointerDown = true;
     this.updateMouseCoords(e);
@@ -4172,6 +4237,9 @@ export class Archipelago3dService {
     } else {
       const hits = this.raycaster.intersectObjects(this.islandGroups, true);
       let hoveredId: string | null = null;
+      // The label sits over the middle of the island, not over the cursor.
+      let labelX = e.clientX;
+      let labelY = e.clientY;
       if (hits.length > 0) {
         let obj: THREE.Object3D | null = hits[0].object;
         while (obj && !obj.userData['sectionId'] && obj.parent) {
@@ -4179,19 +4247,27 @@ export class Archipelago3dService {
         }
         if (obj?.userData['sectionId']) {
           hoveredId = obj.userData['sectionId'] as string;
+          const top = this.islandTopOnScreen(obj);
+          if (top) {
+            labelX = top.x;
+            labelY = top.y;
+          }
         }
       }
+
+      // No label while the boat sails: it comes back when the boat has stopped and the cursor moves.
+      if (this.boatIsMoving()) hoveredId = null;
 
       this.canvas.style.cursor = hoveredId ? 'pointer' : 'crosshair';
 
       if (hoveredId !== this.currentHoveredId) {
         this.currentHoveredId = hoveredId;
         this.ngZone.run(() => {
-          this.callbacks?.onHover?.(hoveredId, e.clientX, e.clientY);
+          this.callbacks?.onHover?.(hoveredId, labelX, labelY);
         });
       } else if (hoveredId) {
         this.ngZone.run(() => {
-          this.callbacks?.onHover?.(hoveredId, e.clientX, e.clientY);
+          this.callbacks?.onHover?.(hoveredId, labelX, labelY);
         });
       }
     }
