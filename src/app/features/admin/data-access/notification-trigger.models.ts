@@ -32,23 +32,23 @@ export interface NotificationTrigger {
 
 /**
  * Request payload for creating a new notification trigger (POST /api/notifications/admin/notification-triggers).
+ * Notifications always creates it ACTIVO on IN_APP: it does not read a status or a channel.
  */
 export interface CreateNotificationTriggerRequest {
   triggerId: string;
   triggerName: string;
   templateId: string;
-  status: TriggerStatus;
-  channel: NotificationChannel;
-  modificationReason: string;
+  /** Audit reason; the backend field is `reason`. */
+  reason: string;
 }
 
 /**
  * Request payload for updating an existing notification trigger (PATCH /api/notifications/admin/notification-triggers/{trigger_id}).
+ * Only the template and the status can change: the name and the channel are fixed after creation.
  */
 export interface UpdateNotificationTriggerRequest {
-  triggerName?: string;
   templateId?: string;
   status?: TriggerStatus;
-  channel?: NotificationChannel;
-  modificationReason: string;
+  /** Audit reason; the backend field is `reason`. */
+  reason: string;
 }

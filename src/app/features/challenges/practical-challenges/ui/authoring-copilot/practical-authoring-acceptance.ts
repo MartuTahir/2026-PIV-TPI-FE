@@ -332,12 +332,13 @@ async function planAuthoringAcceptance(
       failures.push({ code: 'missing-file', path });
       continue;
     }
-    if (draft.content === change.afterContent) continue;
+    const proposedContent = change.afterContent ?? '';
+    if (draft.content === proposedContent) continue;
     if (draft.content === base.content) {
-      replacements.set(path, change.afterContent ?? '');
+      replacements.set(path, proposedContent);
       continue;
     }
-    const merged = mergeAuthoringText(base.content, draft.content, change.afterContent ?? '');
+    const merged = mergeAuthoringText(base.content, draft.content, proposedContent);
     if (merged === null) failures.push({ code: 'merge-conflict', path });
     else replacements.set(path, merged);
   }

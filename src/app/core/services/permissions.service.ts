@@ -215,6 +215,12 @@ const RULES = {
   manageAiModels: ['ADMIN'],
   manageAiFunds: ['ADMIN'],
   /**
+   * Setting the student credit budget of a course (LLM `PUT /admin/courses/{cohort}/ai-budget`,
+   * `llm.budget-admin.write`, legacy role ADMIN). The front requires both the role and the code, like the other admin
+   * writes; the service itself checks the code alone for a person.
+   */
+  manageCourseAiBudget: ['ADMIN'],
+  /**
    * Starting an institutional calibration run: `llm.calibration-admin.write` plus the human ADMIN role
    * (`requireHumanAdmin`). PROFESSOR holds the code and still gets 403, so both are required.
    */
@@ -300,6 +306,19 @@ const RULES = {
    * `llm.budget.read`, legacy roles ADMIN, GESTOR and PROFESSOR).
    */
   readCohortAiConsumption: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
+   * Approval, score distribution and challenge difficulty of the cohort summary tab. Computed from
+   * Motor's `GET /courses/{id}/grades/matrix` (`engine-challenge.grade-roster.read`, legacy roles
+   * PROFESSOR, ADMIN and GESTOR), plus the Roadmap graph and the Courses roster the gradebook
+   * already reads. Re-check it when the block moves to `grades/summary` (E1).
+   */
+  readCohortGradesSummary: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
+   * Practical deliveries, late ones and tutor usage of the cohort summary tab (Prácticos
+   * `GET /courses/{id}/attempts/summary`, `practical-challenge.course-attempt-summary.read`, legacy
+   * roles PROFESSOR, ADMIN and GESTOR).
+   */
+  readCohortPracticalSummary: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` authorizes STUDENT by role). */
   viewOwnInventory: ['STUDENT'],
   /**
@@ -508,6 +527,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readCohortRiskSummary: ['backoffice.reports.read'],
   readCohortSurveyKpis: ['backoffice.csat.read'],
   readCohortAiConsumption: ['llm.budget.read'],
+  readCohortGradesSummary: ['engine-challenge.grade-roster.read'],
+  readCohortPracticalSummary: ['practical-challenge.course-attempt-summary.read'],
   viewCourseCalibration: ['llm.calibrations.read'],
   readCourseRubrics: ['llm.rubric.read'],
   readCourseGoldenSets: ['llm.golden-set.read'],
@@ -574,6 +595,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAiProviders: ['llm.provider.write'],
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],
+  manageCourseAiBudget: ['llm.budget-admin.write'],
   startInstitutionalCalibration: ['llm.calibration-admin.write'],
   manageBadges: ['roadmap.badges.read'],
   readGoalContributors: ['market.goal-contributors.read'],
