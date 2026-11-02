@@ -455,13 +455,23 @@ export class ChallengeAttemptService {
     courseId: string,
     confirmed: readonly EntryItem[],
   ): void {
+    const existing = readAttemptItems(attempt.attemptId);
     const reserved = attempt.reservedItems;
-    if (reserved === undefined && readAttemptItems(attempt.attemptId)) return;
-    const items = (reserved ?? confirmed).map(item => {
+    if (reserved === undefined && existing && existing.items.length > 0) return;
+    // Preparation reserves nothing: a pending answer says `reserved_items: []` even though the
+    // student entered with the confirmed items. Keep them for the attempt screen, where the live
+    // inventory still tells whether each one is reserved, equipped or not taken yet.
+    const chosen =
+      attempt.status === 'PROVISIONING' && (reserved === undefined || reserved.length === 0)
+        ? confirmed
+        : (reserved ?? confirmed);
+    const items = chosen.map(item => {
       const known = confirmed.find(entry => entry.itemInstanceId === item.itemInstanceId);
       return { id: item.itemInstanceId, name: known?.itemName ?? '', art: known?.art };
     });
-    if (items.length === 0) return;
+    // The Engine challenge id travels with the entry even when it has no items: the launch page
+    // needs it after a reload to read the technical compensation from Motor without assuming the
+    // Practical challenge id is the Engine one.
     saveAttemptItems(attempt.attemptId, { items, courseId, challengeId: attempt.challengeId });
   }
 

@@ -42,8 +42,10 @@ describe('own attempt actions and status', () => {
       expect(myAttemptAction(open)?.queryParams).toEqual({ courseId: open.courseId });
     });
 
-    it('leaves the course out of a practical attempt', () => {
-      expect(myAttemptAction({ ...open, type: 'PRACTICAL' })?.queryParams).toBeUndefined();
+    it('carries the Engine challenge id on a practical attempt, for compensation after reload', () => {
+      expect(myAttemptAction({ ...open, type: 'PRACTICAL' })?.queryParams).toEqual({
+        desafioId: open.challengeId,
+      });
     });
 
     it('adds no query when the caller does not know the course', () => {

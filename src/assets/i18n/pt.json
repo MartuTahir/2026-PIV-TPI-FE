@@ -21550,6 +21550,44 @@
       "courses": "Meus cursos",
       "roadmap": "Unidade de roteiro",
       "current": "Desafio prático"
+    },
+    "activation": {
+      "preparing": "Estamos preparando o repositório. A tentativa ainda não começou: o cronômetro acadêmico não está correndo.",
+      "waitingDesktop": "O repositório está pronto. A tentativa começa quando o app de avaliação se conectar; o cronômetro acadêmico ainda não está correndo.",
+      "activating": "O app está conectado. Estamos confirmando o início; o cronômetro acadêmico começa quando o servidor confirmar.",
+      "active": "A tentativa já começou: o cronômetro acadêmico está correndo."
+    },
+    "aborted": {
+      "title": "Não foi possível iniciar a tentativa",
+      "status": "Tentativa cancelada por um problema técnico",
+      "notStarted": "A tentativa não chegou a começar: nenhum tempo acadêmico foi consumido.",
+      "startAgain": "Voltar ao desafio",
+      "recheck": "Verificar novamente",
+      "reasons": {
+        "PREPARATION_TIMEOUT": "A preparação do repositório ultrapassou o limite de 2 minutos.",
+        "PROVIDER_TERMINAL_FAILURE": "O provedor Git recusou a criação do repositório.",
+        "ABSOLUTE_DEADLINE_BEFORE_ACTIVATION": "O prazo do desafio chegou antes de a tentativa poder começar.",
+        "ACTIVATION_REFUSED": "A tentativa não pôde começar. Volte ao desafio para tentar de novo; se você tinha escolhido itens, verifique se ainda estão disponíveis.",
+        "ACTIVATION_IDENTITY_MISMATCH": "A tentativa não corresponde à sua sessão, por isso não começou.",
+        "DESKTOP_WAIT_LIFETIME_EXPIRED": "O tempo máximo de espera para conectar o app expirou.",
+        "generic": "Não foi possível concluir a preparação da tentativa por um problema técnico."
+      },
+      "cleanup": {
+        "PENDING": "A limpeza do repositório da tentativa está pendente de confirmação. O resultado será atualizado quando terminar.",
+        "PENDING_RETRY": "A limpeza do repositório da tentativa continua pendente de confirmação. Continuamos tentando.",
+        "PRESERVED_STUDENT_WORK": "Conservamos o repositório porque ele contém trabalho.",
+        "PRESERVED_OWNERSHIP": "Conservamos o repositório porque não foi possível comprovar sua propriedade.",
+        "CONFIRMED": "A limpeza do repositório da tentativa foi confirmada.",
+        "PRESERVED": "Conservamos o repositório por segurança."
+      },
+      "compensation": {
+        "NOT_REQUIRED": "Não havia recursos reservados para devolver.",
+        "PENDING": "A devolução dos recursos reservados está pendente de confirmação. O resultado será atualizado quando o servidor confirmar.",
+        "CONFIRMED": "A devolução dos recursos reservados foi confirmada.",
+        "REJECTED": "Não foi possível confirmar a devolução dos recursos reservados. Fica pendente de revisão técnica.",
+        "UNKNOWN": "Não foi possível consultar o status da devolução de recursos neste link. Abra a tentativa novamente em Minhas tentativas.",
+        "CHECKING": "Estamos consultando o status da devolução de recursos."
+      }
     }
   },
   "attemptWorkspace": {
@@ -24829,7 +24867,7 @@
       "FAILED": "Repositório: com erro"
     },
     "failedTitle": "Não foi possível preparar seu repositório",
-    "failedBody": "Sua tentativa não foi consumida. Você pode recomeçar a partir do desafio e não perde nada.",
+    "failedBody": "Esta tentativa não tem repositório. Você pode começar uma nova a partir do desafio.",
     "failedAction": "Começar uma nova tentativa",
     "failedRecheck": "Verificar novamente",
     "failedChecking": "Verificando…"
@@ -24853,15 +24891,15 @@
   },
   "attemptEntry": {
     "title": "Entrar com estes itens?",
-    "message": "Você tem itens equipados que servem neste desafio. Se entrar, eles ficam reservados para a tentativa e, ao terminar, são gastos conforme o resultado.",
+    "message": "Você tem itens equipados que servem neste desafio. Eles são reservados só quando a tentativa começa e gastos conforme o resultado. Ao começar, verificamos se ainda estão disponíveis; se faltar algum, a tentativa não começa e você pode escolher outros.",
     "listLabel": "Itens com que você entra",
     "count": "×{{ count }}",
-    "note": "O desafio pode aceitar menos itens: na tela da tentativa você vê com quais entrou.",
+    "note": "Ao começar, o desafio pode aceitar menos itens: na tela da tentativa você vê com quais entrou.",
     "unequipHint": "Se não quiser usá-los, desequipe-os no seu inventário antes de entrar.",
     "confirm": "Entrar com os itens",
     "cancel": "Agora não",
     "unknown": {
-      "message": "Não conseguimos ver seus itens equipados. Se algum servir neste desafio, ele é reservado mesmo assim ao entrar e gasto conforme o resultado."
+      "message": "Não conseguimos ver seus itens equipados. Se algum servir, ele é reservado só quando a tentativa começa; ao começar, verificamos se ainda está disponível."
     },
     "noItems": {
       "title": "Entrar no desafio?",

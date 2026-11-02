@@ -17,6 +17,7 @@ import {
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
+import { saveAttemptItems } from '../../../../accounting/data-access/attempt-items';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
 import { AssessmentSessionStatus, PairingCode } from '../../data-access/assessment-pairing.models';
 import {
@@ -33,6 +34,7 @@ import {
   ResolutionMode,
 } from '../../data-access/practical-challenges.models';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { AttemptLifecycleResponse } from '../../../types/challenge-response';
 import { ViewportService } from '../../data-access/viewport.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { provideChallengeRetestStub } from '../../retest/data-access/challenge-retest.testing';
@@ -162,6 +164,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   let statusResource: FakeResource<AssessmentSessionStatus>;
   let attemptResource: FakeResource<AttemptDetail>;
   let challengeResource: FakeResource<PracticalChallengeDetail>;
+  let lifecycleResource: FakeResource<AttemptLifecycleResponse>;
+  let lifecycleChallengeId: string | undefined;
   const isDesktop = signal(true);
 
   beforeEach(() => {
@@ -175,12 +179,20 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     attemptResource.answer.set(attemptDetail());
     challengeResource = new FakeResource<PracticalChallengeDetail>();
     challengeResource.answer.set(challengeDetail);
+    lifecycleResource = new FakeResource<AttemptLifecycleResponse>();
+    lifecycleChallengeId = undefined;
     TestBed.configureTestingModule({
       imports: [AttemptLaunchPageComponent],
       providers: [
         provideFakeLanguageCatalog(),
         provideSpanishI18n(),
         provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ desafioId: 'engine-challenge' }) },
+          },
+        },
         provideChallengeRetestStub(),
         {
           provide: AssessmentPairingService,
@@ -208,6 +220,16 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
             ): HttpResourceRef<PracticalChallengeDetail | undefined> => {
               challengeResource.id = challengeId;
               return challengeResource.asRef();
+            },
+            attemptLifecycleResource: (
+              challengeId: () => string | undefined,
+              attemptId: () => string | undefined,
+            ): HttpResourceRef<AttemptLifecycleResponse | undefined> => {
+              lifecycleResource.id = (): string | undefined => {
+                lifecycleChallengeId = challengeId();
+                return challengeId() && attemptId() ? attemptId() : undefined;
+              };
+              return lifecycleResource.asRef();
             },
           },
         },
@@ -618,6 +640,28 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       click('request-command');
       expect(requestCode).toHaveBeenLastCalledWith(OTHER);
       expect(textOf(fixture)).toContain('docker run');
+    });
+
+    it('does not carry the activation phase or the abort of the previous attempt', () => {
+      statusResource.answer.set({
+        session: 'NONE',
+        activationSupported: true,
+        activationRequired: true,
+        activationState: 'ABORTED',
+        technicalAbortReason: 'PREPARATION_TIMEOUT',
+        cleanupState: 'PRESERVED',
+        workspaceStatus: 'FAILED',
+      });
+      render();
+      expect(textOf(fixture)).toContain('No pudimos iniciar el intento');
+
+      statusResource.answer.set(undefined);
+      fixture.componentRef.setInput('attemptId', OTHER);
+      fixture.detectChanges();
+
+      expect(textOf(fixture)).not.toContain('No pudimos iniciar el intento');
+      expect(textOf(fixture)).not.toContain('Conservamos el repositorio');
+      expect(query('[data-testid="academic-timer-note"]')).toBeNull();
     });
 
     it('ignores the answer of a request made for the previous attempt', () => {
@@ -1147,7 +1191,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       fixture.detectChanges();
 
       expect(textOf(fixture)).toContain('No pudimos preparar tu repositorio');
-      expect(textOf(fixture)).toContain('Tu intento no se consumió');
+      expect(textOf(fixture)).toContain('Este intento no tiene repositorio');
       expect(query('[data-testid="workspace-start-again"]')).not.toBeNull();
     });
 
@@ -1191,7 +1235,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       failed();
 
       expect(textOf(fixture)).toContain('No pudimos preparar tu repositorio');
-      expect(textOf(fixture)).toContain('Tu intento no se consumió');
+      expect(textOf(fixture)).toContain('Este intento no tiene repositorio');
       expect(query('[data-testid="workspace-start-again"]')?.textContent?.trim()).toBe(
         'Empezar un intento nuevo',
       );
@@ -1334,6 +1378,412 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(statusResource.reload).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(statusResource.reload).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('async activation lifecycle (contract revision 1)', () => {
+    const pending = (extra: Partial<AssessmentSessionStatus> = {}): AssessmentSessionStatus => ({
+      session: 'NONE',
+      activationSupported: true,
+      activationRequired: true,
+      activationState: 'PENDING',
+      ...extra,
+    });
+    const note = (): string | null =>
+      query('[data-testid="academic-timer-note"]')?.textContent?.trim() ?? null;
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+
+    it('says the academic timer is not running while the repository is prepared', () => {
+      statusResource.answer.set(pending({ workspaceStatus: 'PROVISIONING' }));
+      render();
+
+      expect(note()).toContain('cronómetro académico no está corriendo');
+      expect(query('[data-testid="deadline"]')).toBeNull();
+      expect(query('[data-testid="workspace-chip"]')?.textContent?.trim()).toBe(
+        'Repositorio: preparando',
+      );
+      expect(query('[data-testid="request-command"]')).not.toBeNull();
+    });
+
+    it('lets the student pair while the repository is still being prepared', () => {
+      statusResource.answer.set(pending({ workspaceStatus: 'PROVISIONING' }));
+      render();
+
+      click('request-command');
+
+      expect(requestCode).toHaveBeenCalledWith(ATTEMPT);
+      expect(textOf(fixture)).toContain('TPI_PAIRING_CODE=7KQ2-M9XP');
+      expect(textOf(fixture)).not.toContain('faltan');
+    });
+
+    it('explains waiting for the app after READY, still without a timer', () => {
+      statusResource.answer.set(
+        pending({ workspaceStatus: 'READY', workspaceReadyAt: '2026-10-13T11:59:00Z' }),
+      );
+      render();
+
+      expect(note()).toContain('cuando la app de evaluación se conecte');
+      expect(query('[data-testid="deadline"]')).toBeNull();
+      expect(query('[data-testid="workspace-chip"]')?.textContent?.trim()).toBe(
+        'Repositorio: listo',
+      );
+    });
+
+    it('never shows a deadline before activation even when a stale one arrives', () => {
+      statusResource.answer.set(pending({ workspaceStatus: 'READY', deadline: future }));
+      render();
+
+      expect(query('[data-testid="deadline"]')).toBeNull();
+    });
+
+    it('does not start the timer just because the app is connected before activation', () => {
+      statusResource.answer.set(
+        pending({
+          session: 'ACTIVE',
+          connection: 'ONLINE',
+          workspaceStatus: 'READY',
+          deadline: future,
+        }),
+      );
+      render();
+
+      expect(note()).toContain('Estamos confirmando el inicio');
+      expect(query('[data-testid="deadline"]')).toBeNull();
+      expect(textOf(fixture)).not.toContain('faltan');
+    });
+
+    it('shows the authoritative deadline only once ACTIVE with an applied instant', () => {
+      statusResource.answer.set(
+        pending({
+          activationState: 'ACTIVE',
+          activatedAt: '2026-10-13T12:00:00Z',
+          deadline: future,
+          activationDeadline: future,
+          workspaceStatus: 'READY',
+        }),
+      );
+      render();
+
+      expect(note()).toContain('ya está iniciado');
+      expect(query('[data-testid="deadline"]')?.textContent).toContain('faltan');
+    });
+
+    it('shows the technical abort, its reason and the pending cleanup, with no launch', () => {
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PREPARATION_TIMEOUT',
+          cleanupState: 'PENDING',
+        }),
+      );
+      render();
+
+      expect(textOf(fixture)).toContain('No pudimos iniciar el intento');
+      expect(textOf(fixture)).toContain('2 minutos');
+      expect(textOf(fixture)).toContain('no hay tiempo académico consumido');
+      expect(textOf(fixture)).toContain('pendiente de confirmación');
+      expect(query('[data-testid="session-status"]')?.textContent).toContain('cancelado');
+      expect(query('app-launch-flow')).toBeNull();
+      expect(query('[data-testid="request-command"]')).toBeNull();
+      expect(query('[data-testid="workspace-start-again"]')?.textContent?.trim()).toBe(
+        'Volver al desafío',
+      );
+      expect(query('[data-testid="workspace-recheck"]')).not.toBeNull();
+    });
+
+    it('stops offering recheck once the cleanup is confirmed and says so', () => {
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PROVIDER_TERMINAL_FAILURE',
+          cleanupState: 'CONFIRMED',
+        }),
+      );
+      render();
+
+      expect(textOf(fixture)).toContain('La limpieza del repositorio del intento se confirmó');
+      expect(query('[data-testid="workspace-recheck"]')).toBeNull();
+    });
+
+    it('uses the Engine challenge id from the route, not the Practical id, for compensation', () => {
+      sessionStorage.clear();
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: {
+          snapshot: { queryParamMap: convertToParamMap({ desafioId: 'engine-challenge' }) },
+        },
+      });
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PREPARATION_TIMEOUT',
+          cleanupState: 'CONFIRMED',
+        }),
+      );
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'FAILED',
+        provisioningPhase: 'COMPENSATION_PENDING',
+      });
+      render();
+
+      expect(lifecycleChallengeId).toBe('engine-challenge');
+      expect(textOf(fixture)).toContain('pendiente de confirmación');
+    });
+
+    it('falls back to the Engine id kept with the attempt entry on a direct visit', () => {
+      sessionStorage.clear();
+      saveAttemptItems(ATTEMPT, {
+        items: [],
+        courseId: 'c-1',
+        challengeId: 'stored-engine',
+      });
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+      });
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PREPARATION_TIMEOUT',
+          cleanupState: 'CONFIRMED',
+        }),
+      );
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'FAILED',
+        provisioningPhase: 'COMPENSATION_CONFIRMED',
+      });
+      render();
+
+      expect(lifecycleChallengeId).toBe('stored-engine');
+      expect(textOf(fixture)).toContain('quedó confirmada');
+      sessionStorage.clear();
+    });
+
+    it('keeps polling Motor while the compensation phase is missing or failed', () => {
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PREPARATION_TIMEOUT',
+          cleanupState: 'CONFIRMED',
+        }),
+      );
+      render();
+      statusResource.reload.mockClear();
+      lifecycleResource.reload.mockClear();
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+      expect(lifecycleResource.reload).toHaveBeenCalledTimes(1);
+
+      lifecycleResource.failure.set(new Error('Motor unavailable'));
+      fixture.detectChanges();
+      lifecycleResource.reload.mockClear();
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+      expect(lifecycleResource.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not read Motor compensation from the Practical challenge id', () => {
+      sessionStorage.clear();
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: { snapshot: { queryParamMap: convertToParamMap({}) } },
+      });
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PREPARATION_TIMEOUT',
+          cleanupState: 'CONFIRMED',
+        }),
+      );
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'FAILED',
+        provisioningPhase: 'COMPENSATION_PENDING',
+      });
+      render();
+
+      expect(lifecycleChallengeId).toBeUndefined();
+      expect(query('[data-testid="workspace-compensation"]')).toBeNull();
+      expect(query('[data-testid="workspace-compensation-unknown"]')).not.toBeNull();
+      expect(textOf(fixture)).not.toContain('pendiente de confirmación');
+    });
+
+    it('shows the compensation Motor reports and never claims a rejected one as restored', () => {
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PROVIDER_TERMINAL_FAILURE',
+          cleanupState: 'CONFIRMED',
+        }),
+      );
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'FAILED',
+        provisioningPhase: 'COMPENSATION_PENDING',
+      });
+      render();
+
+      expect(textOf(fixture)).toContain(
+        'La devolución de los recursos reservados está pendiente de confirmación',
+      );
+
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'FAILED',
+        provisioningPhase: 'COMPENSATION_CONFIRMED',
+      });
+      fixture.detectChanges();
+      expect(textOf(fixture)).toContain('quedó confirmada');
+
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'FAILED',
+        provisioningPhase: 'COMPENSATION_REJECTED',
+      });
+      fixture.detectChanges();
+      expect(textOf(fixture)).toContain('No pudimos confirmar la devolución');
+      expect(textOf(fixture)).not.toContain('quedó confirmada');
+    });
+
+    it('says it is checking, without claiming a result, when Motor has no phase yet', () => {
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PREPARATION_TIMEOUT',
+          cleanupState: 'CONFIRMED',
+        }),
+      );
+      render();
+
+      expect(query('[data-testid="workspace-compensation"]')).toBeNull();
+      expect(query('[data-testid="workspace-compensation-checking"]')).not.toBeNull();
+    });
+
+    it('does not read Motor compensation for a pending or active attempt', () => {
+      statusResource.answer.set(pending({ workspaceStatus: 'PROVISIONING' }));
+      render();
+
+      expect(lifecycleResource.id()).toBeUndefined();
+    });
+
+    it('keeps reading the expected compensation while Motor can still confirm it', () => {
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PROVIDER_TERMINAL_FAILURE',
+          cleanupState: 'CONFIRMED',
+        }),
+      );
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'FAILED',
+        provisioningPhase: 'COMPENSATION_PENDING',
+      });
+      render();
+      statusResource.reload.mockClear();
+      lifecycleResource.reload.mockClear();
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+      expect(lifecycleResource.reload).toHaveBeenCalledTimes(1);
+
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'FAILED',
+        provisioningPhase: 'COMPENSATION_CONFIRMED',
+      });
+      fixture.detectChanges();
+      statusResource.reload.mockClear();
+      lifecycleResource.reload.mockClear();
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS * 3);
+
+      expect(statusResource.reload).not.toHaveBeenCalled();
+      expect(lifecycleResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('tells the student the repository was preserved, without a delete claim', () => {
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PROVIDER_TERMINAL_FAILURE',
+          cleanupState: 'PRESERVED',
+        }),
+      );
+      render();
+
+      expect(textOf(fixture)).toContain('Conservamos el repositorio');
+      expect(textOf(fixture)).not.toContain('se borró');
+      expect(query('[data-testid="workspace-recheck"]')).toBeNull();
+    });
+
+    it('keeps reading while the aborted cleanup is pending and stops when it settles', () => {
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PREPARATION_TIMEOUT',
+          cleanupState: 'PENDING',
+        }),
+      );
+      lifecycleResource.answer.set({
+        attemptId: ATTEMPT,
+        status: 'FAILED',
+        provisioningPhase: 'COMPENSATION_NOT_REQUIRED',
+      });
+      render();
+      statusResource.reload.mockClear();
+
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS);
+      expect(statusResource.reload).toHaveBeenCalledTimes(1);
+
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PREPARATION_TIMEOUT',
+          cleanupState: 'CONFIRMED',
+        }),
+      );
+      fixture.detectChanges();
+      statusResource.reload.mockClear();
+      vi.advanceTimersByTime(SESSION_STATUS_POLL_MS * 3);
+
+      expect(statusResource.reload).not.toHaveBeenCalled();
+    });
+
+    it('moves focus to the way out when the attempt aborts while the student watches', () => {
+      statusResource.answer.set(pending({ workspaceStatus: 'PROVISIONING' }));
+      render();
+      expect(document.activeElement).toBe(document.body);
+
+      statusResource.answer.set(
+        pending({
+          activationState: 'ABORTED',
+          workspaceStatus: 'FAILED',
+          technicalAbortReason: 'PREPARATION_TIMEOUT',
+          cleanupState: 'PENDING',
+        }),
+      );
+      fixture.detectChanges();
+
+      expect(document.activeElement).toBe(query('[data-testid="workspace-start-again"] button'));
+    });
+
+    it('keeps the legacy page unchanged when the backend does not report activation', () => {
+      statusResource.answer.set({ session: 'NONE' });
+      render();
+
+      expect(note()).toBeNull();
+      expect(textOf(fixture)).not.toContain('cronómetro académico');
     });
   });
 

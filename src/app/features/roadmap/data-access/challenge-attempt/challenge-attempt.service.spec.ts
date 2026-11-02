@@ -122,6 +122,34 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     expect(toastInfo).not.toHaveBeenCalled();
   });
 
+  it('navigates by the persisted pending identity before the repository is ready', () => {
+    openConfirmed(command);
+
+    httpTesting.expectOne(gateUrl).flush({
+      data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+      success: true,
+      timestamp: '2026-10-11T00:00:00Z',
+    });
+    httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush({
+      attempt_id: 'att-pending',
+      challenge_id: 'chal-1',
+      status: 'PROVISIONING',
+      provisioning_phase: 'PREPARING_WORKSPACE',
+      started_at: null,
+      expires_at: null,
+      reserved_items: [],
+    });
+
+    // The screen opens the real pending attempt; the pairing code is requested there, while the
+    // repository keeps being prepared by Practical.
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'att-pending'], {
+      queryParams: { desafioId: 'chal-1', alumnoId: 'stu-1', courseId: 'c-1', sectionId: 's-1' },
+      replaceUrl: true,
+    });
+    expect(service.opening()).toBe(false);
+    expect(toastInfo).not.toHaveBeenCalled();
+  });
+
   describe('entering with equipped items', () => {
     const shield: EntryItem = {
       itemInstanceId: 'inst-1',
@@ -194,7 +222,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       sessionStorage.clear();
     });
 
-    it('keeps nothing when the Motor reserved no item', () => {
+    it('keeps only the Engine challenge id when the Motor reserved no item', () => {
       entryItems.mockReturnValue(of([shield]));
       service.open(command);
 
@@ -211,7 +239,70 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         reserved_items: [],
       });
 
-      expect(readAttemptItems('att-7')).toBeNull();
+      expect(readAttemptItems('att-7')).toEqual({
+        items: [],
+        courseId: 'c-1',
+        challengeId: 'chal-1',
+      });
+      sessionStorage.clear();
+    });
+
+    it('keeps the items the student entered with while the attempt is pending', () => {
+      entryItems.mockReturnValue(of([shield]));
+      service.open(command);
+
+      service.confirmEntry();
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+      httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush({
+        attempt_id: 'att-pending',
+        challenge_id: 'chal-1',
+        status: 'PROVISIONING',
+        provisioning_phase: 'PREPARING_WORKSPACE',
+        started_at: null,
+        expires_at: null,
+        reserved_items: [],
+      });
+
+      // Preparation reserved nothing, but the student did enter with these items: the attempt
+      // screen reads their live state (still equipped, reserved later) from Accounting.
+      expect(readAttemptItems('att-pending')?.items).toEqual([
+        { id: 'inst-1', name: 'Escudo', art: { kind: 'shield', tier: 1 } },
+      ]);
+      sessionStorage.clear();
+    });
+
+    it('keeps the Engine challenge id even when the pending attempt has no items', () => {
+      entryItems.mockReturnValue(of([]));
+      service.open(command);
+
+      service.confirmEntry();
+      httpTesting.expectOne(gateUrl).flush({
+        data: { eligible: true, reason: null, challenge_id: 'chal-1', attempt_type: 'NORMAL' },
+        success: true,
+        timestamp: '2026-10-11T00:00:00Z',
+      });
+      httpTesting.expectOne('/api/engine-challenge/challenges/chal-1/intentos').flush({
+        attempt_id: 'att-pending-empty',
+        challenge_id: 'chal-1',
+        status: 'PROVISIONING',
+        provisioning_phase: 'PREPARING_WORKSPACE',
+        started_at: null,
+        expires_at: null,
+        reserved_items: [],
+      });
+
+      // The launch page reads the Engine challenge id from this entry after a reload; it must
+      // exist even when the student entered with no items.
+      expect(readAttemptItems('att-pending-empty')).toEqual({
+        items: [],
+        courseId: 'c-1',
+        challengeId: 'chal-1',
+      });
+      sessionStorage.clear();
     });
 
     it('resumes an open attempt without asking, keeping what the Motor reserved then', () => {
