@@ -1182,7 +1182,7 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.suggestedCount()).toBe(7);
       expect(comp.suggestedAvailable()).toBe(7);
       const root = harness.routeNativeElement!;
-      expect(root.querySelectorAll('generic-type-card')).toHaveLength(7);
+      expect(root.querySelectorAll('.suggested-choice generic-checkbox')).toHaveLength(7);
       expect(root.querySelectorAll('.suggested-choice generic-input')).toHaveLength(7);
       expect(root.querySelector('.suggested-count')?.textContent).toContain('7 de 7 elegidas');
     });
@@ -1293,8 +1293,8 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.suggestedItems().find(i => i.key === 'xpBronze')?.exists).toBe(true);
       expect(comp.suggestedAvailable()).toBe(6);
       expect(comp.suggestedCount()).toBe(6);
-      const cards = [...harness.routeNativeElement!.querySelectorAll('generic-type-card')];
-      expect(cards.filter(card => card.textContent?.includes('Ya existe'))).toHaveLength(1);
+      const choices = [...harness.routeNativeElement!.querySelectorAll('.suggested-choice')];
+      expect(choices.filter(choice => choice.textContent?.includes('Ya existe'))).toHaveLength(1);
       comp.createSuggested();
       expect(badgesDataMock.create).toHaveBeenCalledTimes(6);
     });

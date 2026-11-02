@@ -633,48 +633,42 @@
         {{ 'badges.suggested.selectNone' | t }}
       </generic-button>
     </div>
-    <div class="suggested-grid">
+    <div class="suggested-list">
       @for (item of suggestedItems(); track item.key) {
         <div class="suggested-choice">
-          <generic-type-card
-            class="suggested-card"
-            [title]="item.name"
-            [description]="item.rule"
-            [selected]="!item.exists && suggestedPicked().has(item.key)"
+          <span class="suggested-icon" aria-hidden="true">
+            @if (insigniaImage(item.icon); as imageUrl) {
+              <img class="catalog-insignia-option" [src]="imageUrl" alt="" />
+            } @else {
+              <app-pixel-icon
+                [grid]="genericIcon(item.icon).grid"
+                [colors]="genericIcon(item.icon).colors"
+                [size]="32"
+              />
+            }
+          </span>
+          <generic-checkbox
+            [label]="item.name"
+            [description]="item.exists ? ('badges.suggested.exists' | t) : item.rule"
+            [checked]="!item.exists && suggestedPicked().has(item.key)"
             [disabled]="item.exists || suggestedRunning()"
-            [actionLabel]="
-              item.exists
-                ? ('badges.suggested.exists' | t)
-                : suggestedPicked().has(item.key)
-                  ? ('badges.suggested.cardPicked' | t)
-                  : ('badges.suggested.cardPick' | t)
-            "
-            (picked)="toggleSuggested(item.key, !suggestedPicked().has(item.key))"
-          >
-            <span icon>
-              @if (insigniaImage(item.icon); as imageUrl) {
-                <img class="catalog-insignia-option" [src]="imageUrl" alt="" />
-              } @else {
-                <app-pixel-icon
-                  [grid]="genericIcon(item.icon).grid"
-                  [colors]="genericIcon(item.icon).colors"
-                  [size]="32"
-                />
-              }
-            </span>
-          </generic-type-card>
+            (checkedChange)="toggleSuggested(item.key, $event)"
+          />
           <generic-input
+            class="suggested-value"
             type="number"
             [name]="'suggested-' + item.key"
             [min]="1"
             [max]="item.max"
             [step]="1"
             [label]="item.valueLabel"
+            [ariaDescribedBy]="'suggested-name-' + item.key"
             [value]="item.rawValue"
             [error]="suggestedPicked().has(item.key) ? item.error : ''"
             [disabled]="item.exists || !suggestedPicked().has(item.key) || suggestedRunning()"
             (valueChange)="setSuggestedValue(item.key, $event)"
           />
+          <span class="suggested-name" [id]="'suggested-name-' + item.key">{{ item.name }}</span>
         </div>
       }
     </div>
