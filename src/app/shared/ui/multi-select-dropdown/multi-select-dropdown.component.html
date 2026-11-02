@@ -33,20 +33,22 @@
       role="group"
       [attr.aria-labelledby]="instanceId + '-label'"
     >
-      <div class="popover-header">
-        <label class="checkbox-option select-all-label">
-          <input
-            type="checkbox"
-            class="tpi-checkbox"
-            [checked]="isAllSelected()"
-            (change)="toggleAll()"
-          />
-          <span class="option-title">{{ 'common.filters.selectAll' | t }}</span>
-        </label>
-        <button type="button" class="clear-link-btn" (click)="clear()">
-          {{ 'common.filters.clearSelection' | t }}
-        </button>
-      </div>
+      @if (!single()) {
+        <div class="popover-header">
+          <label class="checkbox-option select-all-label">
+            <input
+              type="checkbox"
+              class="tpi-checkbox"
+              [checked]="isAllSelected()"
+              (change)="toggleAll()"
+            />
+            <span class="option-title">{{ 'common.filters.selectAll' | t }}</span>
+          </label>
+          <button type="button" class="clear-link-btn" (click)="clear()">
+            {{ 'common.filters.clearSelection' | t }}
+          </button>
+        </div>
+      }
 
       <div class="popover-body">
         @for (group of viewGroups(); track group.name) {
@@ -56,7 +58,8 @@
           @for (item of group.options; track item.value) {
             <label class="checkbox-option">
               <input
-                type="checkbox"
+                [type]="single() ? 'radio' : 'checkbox'"
+                [attr.name]="instanceId"
                 class="tpi-checkbox"
                 [checked]="selected().includes(item.value)"
                 (change)="toggle(item.value)"

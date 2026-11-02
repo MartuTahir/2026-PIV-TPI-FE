@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
+import { GenericModal } from '@2026-p4-fe/ui';
+
 import {
   DEFAULT_SECTION_SETTINGS_RESPONSE,
   SectionResponse,
@@ -37,6 +39,13 @@ describe('SectionDeleteConfirmModalComponent', () => {
     compiled = fixture.nativeElement as HTMLElement;
     fixture.componentRef.setInput('section', SECTION);
     fixture.detectChanges();
+  });
+
+  it('is a small modal, as the standard asks of a confirmation that waits for the server', () => {
+    const modal = fixture.debugElement.query(By.directive(GenericModal))
+      .componentInstance as GenericModal;
+
+    expect(modal.size()).toBe('sm');
   });
 
   it('reports the affected activity count and the consequences', () => {

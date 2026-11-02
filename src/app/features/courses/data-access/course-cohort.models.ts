@@ -57,9 +57,9 @@ export interface CourseCohortItem {
 }
 
 /**
- * Cohort as GET /course/course-cohorts/me returns it to ANY role. Students get only
- * the shared fields: the backend leaves out `professorRole`, `settings` and
- * `invitationCode` for them on purpose, so those are optional here.
+ * Cohort as GET /course/course-cohorts/me returns it to ANY role. Students get the
+ * shared fields and `settings`, where the cohort keeps its own name; `professorRole`
+ * and `invitationCode` may be left out or null for them, so those are optional here.
  */
 export type MyCohortSummary = Pick<
   CourseCohortItem,
@@ -114,6 +114,8 @@ export interface CloneCourseCohortRequest {
   inheritVisibility?: boolean;
   inheritProfessors?: boolean;
   inheritSections?: boolean;
+  inheritMaterials?: boolean;
+  /** @deprecated The clone endpoint now calls this option `inheritMaterials`. */
   inheritActivities?: boolean;
   inheritRestrictions?: boolean;
   professors?: { professorId: string; role?: CohortProfessorRole }[];
@@ -139,6 +141,22 @@ export interface CourseCohortResponse {
   /** Moment the teacher asked for AI while there was no active calibration; AI stays off. */
   aiRequestedAt?: string | null;
 }
+
+/** Maps an origin section or material identifier to the identifier created by a clone. */
+export type CloneIdMap = Readonly<Record<string, string>>;
+
+/** Body returned with HTTP 201 by the Course Cohort clone endpoint. */
+export interface CloneCourseCohortResponse {
+  cohort: CourseCohortResponse;
+  sectionIdMap: CloneIdMap;
+  materialIdMap: CloneIdMap;
+}
+
+/**
+ * Clone result exposed to feature callers. The destination cohort stays available both under
+ * `cohort` (the endpoint contract) and through its direct fields while existing callers migrate.
+ */
+export type CloneCourseCohortResult = CourseCohortResponse & CloneCourseCohortResponse;
 
 /** The two cohort flags the authoring policy reads; either may be missing on older responses. */
 export interface CohortAuthoringFlags {

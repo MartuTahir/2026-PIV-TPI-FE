@@ -8,7 +8,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiSectionNavComponent } from './course-ai-section-nav.component';
 
 describe('CourseAiSectionNavComponent', () => {
-  it('links the sections in order and shows all sections when AI is disabled or enabled', () => {
+  it('links the five sections in order, with no Rubric nor Golden Set, whether AI is on or off', () => {
     const cohort = signal({ aiEnabled: false });
     TestBed.configureTestingModule({
       imports: [CourseAiSectionNavComponent],
@@ -20,23 +20,20 @@ describe('CourseAiSectionNavComponent', () => {
     });
     const fixture = TestBed.createComponent(CourseAiSectionNavComponent);
     fixture.componentRef.setInput('cohortId', 'cohort-1');
-    fixture.componentRef.setInput('active', 'rubric');
+    fixture.componentRef.setInput('active', 'calibration');
     fixture.detectChanges();
     const links = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')];
     const labels = [
       'Proveedores LLM',
       'Modelos LLM',
       'Calibraci\u00f3n',
-      'R\u00fabrica',
-      'Golden Set',
       'Cr\u00e9ditos',
       'Consumo',
     ];
     expect(links().map(link => link.textContent?.trim())).toEqual(labels);
-    expect(links()[3].getAttribute('href')).toBe(
-      '/courses/cohort-1/ai-consumption/calibration?tab=rubric',
-    );
-    expect(links()[3].getAttribute('aria-current')).toBe('page');
+    expect(links()[2].getAttribute('href')).toBe('/courses/cohort-1/ai-consumption/calibration');
+    expect(links()[2].getAttribute('aria-current')).toBe('page');
+    expect(links().some(link => /Golden Set|Rúbrica/.test(link.textContent ?? ''))).toBe(false);
     expect(links()[1].getAttribute('href')).toBe('/courses/cohort-1/ai-consumption/models');
     cohort.set({ aiEnabled: true });
     fixture.detectChanges();

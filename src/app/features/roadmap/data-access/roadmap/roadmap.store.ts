@@ -11,6 +11,7 @@ import {
   type Observable,
   type Subscription,
 } from 'rxjs';
+import { BadgeAwardAnnouncer } from '../badges/badge-award-announcer';
 import { RoadmapDataPort, type RelationPatch } from './roadmap-data.port';
 import { roadmapErrorMessage, roadmapPartialErrorMessage } from './roadmap-error-message';
 import {
@@ -247,6 +248,15 @@ function sameData(left: unknown, right: unknown): boolean {
   );
 }
 
+/**
+ * How a save reports a failure. By default the store says it in a toast. A screen that shows it
+ * next to its own form passes `inlineError`: the store stays silent, `onError` gets the error and
+ * the screen words it with {@link RoadmapStore.failureMessage}, so the failure is told once.
+ */
+export interface SaveFailureOptions {
+  inlineError?: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RoadmapStore {
   private reloadAfterReorder = false;
@@ -266,6 +276,7 @@ export class RoadmapStore {
     }
   >();
   private readonly port = inject(RoadmapDataPort);
+  private readonly badgeAwards = inject(BadgeAwardAnnouncer);
   private readonly i18n = inject(I18nPort);
   private readonly feedback = inject(SaveFeedbackService);
   private readonly syncChannel = inject(SyncChannelService, { optional: true });
@@ -281,8 +292,8 @@ export class RoadmapStore {
   }
 
   /**
-   * Whether a student reads the roadmap: their screens show the group picker or the error in
-   * place, so the read skips the global error toast (T-33.1). Teachers keep the toast.
+   * Whether a student reads the roadmap: the student-only reads (level, progress, avatar) go out
+   * only for them.
    */
   private get studentReading(): boolean {
     // `roles()`, like RoadmapRoleService: it is the session role and the one test sessions provide.
@@ -436,8 +447,8 @@ export class RoadmapStore {
   );
   /**
    * Nodes the backend reports as `completed` for the student: contents already read (HU-06) and
-   * challenges the Motor approved (HU-03). The archipelago and the island read this instead of
-   * only the browser's `VisitService`, so what they show is the student's real progress.
+   * challenges the Motor approved (HU-03). The archipelago and the island count readings and
+   * passed towers only from here, so what they show is the student's real progress.
    */
   readonly completedNodeIds = computed(
     () =>
@@ -531,6 +542,7 @@ export class RoadmapStore {
    */
   open(courseCohortId: string, roadmapId: string | null = null): void {
     this._hasOpened.set(true);
+    this.badgeAwards.setActiveCourse(courseCohortId);
     // Reopening the same course keeps previous data (stale-while-revalidate) to prevent blank flashes
     const sameCourse = this._courseCohortId() === courseCohortId && this._roadmapId() === roadmapId;
     if (!sameCourse) {
@@ -738,10 +750,10 @@ export class RoadmapStore {
       this.courseCohortId() !== courseCohortId ||
       this._roadmapId() !== roadmapId;
     const groupId = this._chosenGroupId() ?? undefined;
-    // Quiet for everyone: the screens explain a failed read themselves (empty or error state).
-    const options = { quiet: true };
+    // Every screen that opens the store shows the outcome in place: the group picker, the course
+    // without roadmap (404, expected) or the error with a retry. A toast would repeat it (T-33.1).
     this.reloadRequest = this.port
-      .getRoadmap(courseCohortId, groupId, options)
+      .getRoadmap(courseCohortId, groupId, { quiet: true })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: r => {
@@ -806,7 +818,10 @@ export class RoadmapStore {
     onError: () => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     const siblings = dto.parentSectionId
       ? (this.sectionById(dto.parentSectionId)?.subsections ?? [])
       : this.sections();
@@ -875,7 +890,10 @@ export class RoadmapStore {
     onError: () => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     this.port.updateSection(courseCohortId, sectionId, dto).subscribe({
       next: () => {
         this.reload();
@@ -897,7 +915,10 @@ export class RoadmapStore {
     onError: (error: unknown) => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateSectionVisibility(courseCohortId, sectionId, isVisible).subscribe({
       next: () => {
         this.reload();
@@ -926,7 +947,10 @@ export class RoadmapStore {
       return;
     }
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     this.port.removeSection(courseCohortId, sectionId).subscribe({
       next: () => {
         this.reload();
@@ -955,7 +979,10 @@ export class RoadmapStore {
 
   reorderSections(orderedIds: string[], onOk: () => void = noop, onError: () => void = noop): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     this.port.reorderSections(courseCohortId, orderedIds).subscribe({
       next: () => {
         this.reload();
@@ -1006,7 +1033,10 @@ export class RoadmapStore {
     } = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      callbacks.onError?.(undefined);
+      return;
+    }
     this.port
       .addActivity(courseCohortId, sectionId, dto, callbacks.sortOrder, callbacks.rule)
       .subscribe({
@@ -1055,7 +1085,7 @@ export class RoadmapStore {
   addActivityAfterPrevious(
     sectionId: string,
     dto: NewActivity,
-    onOk: () => void = noop,
+    onOk: (created?: Activity) => void = noop,
     onError: () => void = noop,
   ): void {
     this.addActivityAt(sectionId, dto, '__end', onOk, onError);
@@ -1073,13 +1103,13 @@ export class RoadmapStore {
    * `rule` is the unlock rule the creation wizard built for the new node («Prerrequisitos»). The
    * node has no id until the backend answers, so the rule is saved right after the create, in the
    * same chain, instead of the default «requires the node before it». The node that follows is
-   * re-chained either way.
+   * re-chained either way. `onOk` receives the created node.
    */
   addActivityAt(
     sectionId: string,
     dto: NewActivity,
     position: string,
-    onOk: () => void = noop,
+    onOk: (created?: Activity) => void = noop,
     onError: () => void = noop,
     rule?: RuleGroup,
   ): void {
@@ -1195,7 +1225,7 @@ export class RoadmapStore {
               ),
             );
           }
-          return rules.length
+          const chain = rules.length
             ? forkJoin(rules).pipe(
                 map(() => true),
                 catchError((error: unknown) => {
@@ -1206,13 +1236,14 @@ export class RoadmapStore {
                 }),
               )
             : of(true);
+          return chain.pipe(map(chained => ({ chained, created })));
         }),
       )
       .subscribe({
-        next: chained => {
+        next: ({ chained, created }) => {
           this.reload();
           if (chained) this.feedback.ok(this.i18n.t('roadmapStore.nodeAdded'));
-          onOk();
+          onOk(created);
         },
         error: err => {
           if (isContentLinkFailure(err)) {
@@ -1227,21 +1258,30 @@ export class RoadmapStore {
       });
   }
 
+  /**
+   * Saves the edit of a node. With `inlineError` a plain failure is left to the screen; a node
+   * saved without its material, or a last recovery node that cannot stop being one, still says so
+   * in a toast, since neither is a failed save.
+   */
   editActivity(
     sectionId: string,
     activityId: string,
     dto: NewActivity,
     onOk: () => void = noop,
-    onError: () => void = noop,
+    onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
     // The last recovery node cannot stop being one: the course would lose its only way back.
     if (this.isLastRecoveryNode(activityId) && dto.livesPolicy !== 'RECOVERY') {
       this.feedback.error(this.i18n.t('roadmapStore.lastRecoveryNode'));
-      onError();
+      onError(undefined);
       return;
     }
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     const before = activitiesOf(this.sections()).find(activity => activity.id === activityId);
     this.port.updateActivity(courseCohortId, sectionId, activityId, dto).subscribe({
       next: saved => {
@@ -1260,11 +1300,11 @@ export class RoadmapStore {
           // The rest of the edit is stored: show it. The form stays open to pick the material again.
           this.reload();
           this.feedback.error(this.partialMessage(err, 'roadmapStore.linkFailedOnEdit'));
-          onError();
+          onError(err);
           return;
         }
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.nodeSaveFailed')));
-        onError();
+        this.reportFailure(err, 'roadmapStore.nodeSaveFailed', options);
+        onError(err);
       },
     });
   }
@@ -1312,7 +1352,10 @@ export class RoadmapStore {
       return;
     }
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.removeActivity(courseCohortId, sectionId, activityId).subscribe({
       next: () => {
         this.reload();
@@ -1559,7 +1602,10 @@ export class RoadmapStore {
     onError?: (err: unknown) => void,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError?.(undefined);
+      return;
+    }
     this.port.addConnection(courseCohortId, nodeOriginId, nodeDestinationId).subscribe({
       next: () => {
         this.reload();
@@ -1597,9 +1643,13 @@ export class RoadmapStore {
     relationType: CatalogRelationType,
     onOk?: () => void,
     onError?: (err: unknown) => void,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError?.(undefined);
+      return;
+    }
     this.port
       .addRelation(courseCohortId, {
         sourceId: nodeOriginId,
@@ -1613,7 +1663,7 @@ export class RoadmapStore {
           onOk?.();
         },
         error: err => {
-          this.feedback.error(this.message(err, this.i18n.t('roadmapStore.relationAddFailed')));
+          this.reportFailure(err, 'roadmapStore.relationAddFailed', options);
           onError?.(err);
         },
       });
@@ -1625,9 +1675,13 @@ export class RoadmapStore {
     patch: RelationPatch,
     onOk?: () => void,
     onError?: (err: unknown) => void,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError?.(undefined);
+      return;
+    }
     this.port.updateRelation(courseCohortId, relationId, patch).subscribe({
       next: () => {
         this.reload();
@@ -1635,16 +1689,24 @@ export class RoadmapStore {
         onOk?.();
       },
       error: (err: unknown) => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.relationUpdateFailed')));
+        this.reportFailure(err, 'roadmapStore.relationUpdateFailed', options);
         onError?.(err);
       },
     });
   }
 
   /** Removes a typed relation of the map; the backend keeps it as a logical deletion (HU-65). */
-  removeRelation(relationId: string, onOk?: () => void, onError?: (err: unknown) => void): void {
+  removeRelation(
+    relationId: string,
+    onOk?: () => void,
+    onError?: (err: unknown) => void,
+    options: SaveFailureOptions = {},
+  ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError?.(undefined);
+      return;
+    }
     this.port.removeRelation(courseCohortId, relationId).subscribe({
       next: () => {
         this.reload();
@@ -1652,7 +1714,7 @@ export class RoadmapStore {
         onOk?.();
       },
       error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.relationRemoveFailed')));
+        this.reportFailure(err, 'roadmapStore.relationRemoveFailed', options);
         onError?.(err);
       },
     });
@@ -1665,7 +1727,10 @@ export class RoadmapStore {
     onError?: (err: unknown) => void,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError?.(undefined);
+      return;
+    }
     this.port.setHiddenRelationTypes(courseCohortId, types).subscribe({
       next: () => onOk?.(),
       error: err => {
@@ -1685,9 +1750,13 @@ export class RoadmapStore {
     prerequisiteNodeIds: string[],
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateRules(courseCohortId, nodeId, mode, prerequisiteNodeIds).subscribe({
       next: () => {
         this.reload();
@@ -1695,7 +1764,7 @@ export class RoadmapStore {
         onOk();
       },
       error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.rulesFailed')));
+        this.reportFailure(err, 'roadmapStore.rulesFailed', options);
         onError(err);
       },
     });
@@ -1710,9 +1779,13 @@ export class RoadmapStore {
     rule: RuleGroup,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateRuleTree(courseCohortId, nodeId, rule).subscribe({
       next: () => {
         this.reload();
@@ -1720,7 +1793,7 @@ export class RoadmapStore {
         onOk();
       },
       error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.rulesFailed')));
+        this.reportFailure(err, 'roadmapStore.rulesFailed', options);
         onError(err);
       },
     });
@@ -1732,9 +1805,10 @@ export class RoadmapStore {
     choice: { mode: PrerequisiteMode; prerequisiteIds: string[]; rule?: RuleGroup },
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
-    if (choice.rule) this.updateRuleTree(nodeId, choice.rule, onOk, onError);
-    else this.updateRules(nodeId, choice.mode, choice.prerequisiteIds, onOk, onError);
+    if (choice.rule) this.updateRuleTree(nodeId, choice.rule, onOk, onError, options);
+    else this.updateRules(nodeId, choice.mode, choice.prerequisiteIds, onOk, onError, options);
   }
 
   /**
@@ -1747,13 +1821,18 @@ export class RoadmapStore {
     prerequisiteSectionIds: string[],
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.finishUnitRules(
       this.port.updateSectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds),
       onOk,
       onError,
+      options,
     );
   }
 
@@ -1766,13 +1845,18 @@ export class RoadmapStore {
     rule: RuleGroup,
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.finishUnitRules(
       this.port.updateSectionRuleTree(courseCohortId, sectionId, rule),
       onOk,
       onError,
+      options,
     );
   }
 
@@ -1782,9 +1866,18 @@ export class RoadmapStore {
     choice: { mode: PrerequisiteMode; prerequisiteIds: string[]; rule?: RuleGroup },
     onOk: () => void = noop,
     onError: (err: unknown) => void = noop,
+    options: SaveFailureOptions = {},
   ): void {
-    if (choice.rule) this.updateSectionRuleTree(sectionId, choice.rule, onOk, onError);
-    else this.updateSectionRules(sectionId, choice.mode, choice.prerequisiteIds, onOk, onError);
+    if (choice.rule) this.updateSectionRuleTree(sectionId, choice.rule, onOk, onError, options);
+    else
+      this.updateSectionRules(
+        sectionId,
+        choice.mode,
+        choice.prerequisiteIds,
+        onOk,
+        onError,
+        options,
+      );
   }
 
   /** Reloads and tells the teacher when a unit rule was saved, or why it was not. */
@@ -1792,6 +1885,7 @@ export class RoadmapStore {
     request: Observable<void>,
     onOk: () => void,
     onError: (err: unknown) => void,
+    options: SaveFailureOptions,
   ): void {
     request.subscribe({
       next: () => {
@@ -1800,7 +1894,7 @@ export class RoadmapStore {
         onOk();
       },
       error: err => {
-        this.feedback.error(this.message(err, this.i18n.t('roadmapStore.unitRulesFailed')));
+        this.reportFailure(err, 'roadmapStore.unitRulesFailed', options);
         onError(err);
       },
     });
@@ -1816,7 +1910,10 @@ export class RoadmapStore {
     onError: (err: unknown) => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateAvailability(courseCohortId, nodeId, available).subscribe({
       next: () => {
         this.reload();
@@ -1842,7 +1939,10 @@ export class RoadmapStore {
     onError: (err: unknown) => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateAiUsage(courseCohortId, nodeId, usesAi).subscribe({
       next: () => {
         this.reload();
@@ -1869,7 +1969,10 @@ export class RoadmapStore {
     onError: (err: unknown) => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateItemEffects(courseCohortId, nodeId, effects).subscribe({
       next: () => {
         this.reload();
@@ -1980,6 +2083,19 @@ export class RoadmapStore {
       traceId: traceIdOf(err),
     });
     return roadmapPartialErrorMessage(err, this.i18n.t(key), this.i18n);
+  }
+
+  /**
+   * What a failed save says, the same text the store's toast would show: the backend code through
+   * the shared dictionary, or `fallback` with what is known. For a screen that shows it inline.
+   */
+  failureMessage(err: unknown, fallback: string): string {
+    return this.message(err, fallback);
+  }
+
+  /** Tells a failed save in a toast, unless the screen shows it next to its form. */
+  private reportFailure(err: unknown, fallbackKey: string, options: SaveFailureOptions): void {
+    if (!options.inlineError) this.feedback.error(this.message(err, this.i18n.t(fallbackKey)));
   }
 
   private message(err: unknown, fallback: string): string {

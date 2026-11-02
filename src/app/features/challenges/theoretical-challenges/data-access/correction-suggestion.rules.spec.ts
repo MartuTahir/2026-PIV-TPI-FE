@@ -75,6 +75,79 @@ describe('correction suggestion rules (HU123)', () => {
         met: true,
         points: '2,50',
         justification: 'Explica la diferencia entre pila y cola.',
+        criteria: [],
+      });
+    });
+
+    describe('breakdown by criterion (D24 T-R3)', () => {
+      const breakdown = [
+        { key: 'concepto', name: 'Concepto', weight: 60, score: 1, justification: 'Lo define.' },
+        { key: 'ejemplo', name: 'Ejemplo', weight: 40, score: 0, justification: 'No da uno.' },
+      ];
+
+      it('passes each criterion of an APPLIED suggestion, in order, with its numbers on 100', () => {
+        const view = suggestionView(
+          suggestion({ suggestedPoints: 60, criteriaScores: breakdown }),
+          100,
+        );
+
+        expect(view).toMatchObject({
+          kind: 'rubric',
+          points: '60,00',
+          criteria: [
+            {
+              key: 'concepto',
+              name: 'Concepto',
+              weight: '60',
+              score: '100',
+              justification: 'Lo define.',
+            },
+            {
+              key: 'ejemplo',
+              name: 'Ejemplo',
+              weight: '40',
+              score: '0',
+              justification: 'No da uno.',
+            },
+          ],
+        });
+      });
+
+      it('does not recalculate the grade: the points are the weighted total the service sent', () => {
+        const view = suggestionView(
+          suggestion({ suggestedPoints: 36, criteriaScores: breakdown }),
+          100,
+        );
+
+        expect(view).toMatchObject({ kind: 'rubric', points: '36,00' });
+      });
+
+      it('writes decimal weights and partial scores with the decimal separator of the language', () => {
+        const view = suggestionView(
+          suggestion({
+            criteriaScores: [
+              { key: 'a', name: 'A', weight: 33.3, score: 0.755, justification: 'Casi.' },
+            ],
+          }),
+          100,
+          'es-AR',
+        );
+
+        expect(view).toMatchObject({ criteria: [{ weight: '33,3', score: '75,5' }] });
+      });
+
+      it('shows no breakdown for a rubric of one text, null or absent', () => {
+        expect(suggestionView(suggestion({ criteriaScores: null }), 100)).toMatchObject({
+          criteria: [],
+        });
+        expect(suggestionView(suggestion(), 100)).toMatchObject({ criteria: [] });
+      });
+
+      it('never shows a residual breakdown next to a suggestion by terms', () => {
+        const view = suggestionView(byTerms({ criteriaScores: breakdown }), 100);
+
+        expect(view.kind).toBe('terms');
+        expect(view).not.toHaveProperty('criteria');
       });
     });
 
@@ -94,6 +167,7 @@ describe('correction suggestion rules (HU123)', () => {
         met: false,
         points: '10,00',
         justification: 'Explica la diferencia entre pila y cola.',
+        criteria: [],
       });
     });
 

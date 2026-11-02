@@ -1,6 +1,6 @@
 import type { AccountingItem, ItemScope } from './accounting.models';
-import type { BagLayout } from './equip-layout';
-import { spareUnits } from './item-use';
+import type { BagLayout, BagRow } from './equip-layout';
+import { spareUnits, unitsForChallenge, type OwnedUnit } from './item-use';
 
 /** One unit of an item, bought at `bought` with `usesLeft` uses. */
 function unit(
@@ -151,5 +151,55 @@ describe('spareUnits', () => {
     };
 
     expect(spareUnits(layout, items).size).toBe(0);
+  });
+});
+
+describe('unitsForChallenge', () => {
+  function owned(
+    id: string,
+    effect: string | null,
+    row: BagRow | null,
+    bought: string,
+    status = 'EQUIPPED',
+  ): OwnedUnit {
+    return {
+      itemInstanceId: id,
+      status,
+      itemEffect: effect,
+      equippedRow: row,
+      createdDatetime: bought,
+      remainingUses: 1,
+    };
+  }
+
+  const ids = (units: OwnedUnit[]): string[] => units.map(unit => unit.itemInstanceId);
+
+  it('takes the units whose backpack row applies, one per effect, oldest first', () => {
+    const units = [
+      owned('new-shield', 'ABSORB_FAILURE', 'THEORETICAL', TUESDAY),
+      owned('old-shield', 'ABSORB_FAILURE', 'PRACTICAL', MONDAY),
+      owned('theory', 'BOOST_XP', 'THEORETICAL', MONDAY),
+      owned('exercises', 'BOOST_COINS', 'EXERCISES_ONLY', MONDAY),
+      owned('bag', 'BOOST_TIME', null, MONDAY, 'AVAILABLE'),
+    ];
+
+    expect(ids(unitsForChallenge(units, 'PRACTICAL'))).toEqual(['exercises', 'old-shield']);
+    expect(ids(unitsForChallenge(units, 'THEORETICAL'))).toEqual([
+      'exercises',
+      'theory',
+      'new-shield',
+    ]);
+    expect(ids(unitsForChallenge(units, 'PRACTICAL', true))).toEqual(['old-shield']);
+  });
+
+  it('takes every unit with no effect, and none without a row it knows', () => {
+    const units = [
+      owned('a', null, 'THEORETICAL', MONDAY),
+      owned('b', null, 'THEORETICAL', TUESDAY),
+      owned('loose', null, null, MONDAY),
+      owned('odd', null, 'EXAMS' as BagRow, MONDAY),
+    ];
+
+    expect(ids(unitsForChallenge(units, 'THEORETICAL'))).toEqual(['a', 'b']);
   });
 });

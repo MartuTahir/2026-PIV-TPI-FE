@@ -67,8 +67,10 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN
     expect(element.querySelector('generic-search-field')).not.toBeNull();
     expect(element.querySelector('.dropdown-trigger')).not.toBeNull();
-    // Only the period: with a single theme, a theme select would offer no real choice
-    expect(element.querySelectorAll('generic-select').length).toBe(1);
+    // Only the period, drawn like the event type dropdown: with a single theme, a theme select
+    // would offer no real choice
+    expect(element.querySelectorAll('generic-select').length).toBe(0);
+    expect(element.querySelectorAll('app-multi-select-dropdown').length).toBe(1);
     // No "Aplicar" and no "Actualizar": the filters apply as they change, the page refreshes the
     // history by itself, and "Limpiar filtros" waits for a filter
     expect(buttons()).toEqual([]);
@@ -80,7 +82,7 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN the first query is the period on screen, with nothing else
     expect(component.period()).toBe('7d');
     expect(initial).toEqual([
-      { resource: '', actorId: '', eventType: '', entity: '', ...defaultBounds() },
+      { resource: '', q: '', actorId: '', eventType: '', entity: '', ...defaultBounds() },
     ]);
   });
 
@@ -119,7 +121,7 @@ describe('AdminAuditFiltersComponent', () => {
     expect(sizes.every(size => size === 'md')).toBe(true);
   });
 
-  it('search_byResource_emitsTheTrimmedResourceOnceTheTypingStops', () => {
+  it('search_text_emitsTheTrimmedTextOnceTheTypingStops', () => {
     // GIVEN
     vi.useFakeTimers();
     component.selectedEvents.set(['PARAMETER_CHANGED']);
@@ -135,7 +137,8 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN
     expect(emitted).toEqual([
       {
-        resource: 'PAR-13',
+        resource: '',
+        q: 'PAR-13',
         actorId: '',
         eventType: 'PARAMETER_CHANGED',
         entity: '',
@@ -145,7 +148,7 @@ describe('AdminAuditFiltersComponent', () => {
     ]);
   });
 
-  it('search_textThatLooksLikeAPerson_isStillSearchedAsAParameterKey', () => {
+  it('search_textThatLooksLikeAPerson_isSentAsFreeText', () => {
     // GIVEN the backend matches actor_id only by account id and resource only by exact key: an
     // email or a name sent as the actor never matched anything
     vi.useFakeTimers();
@@ -161,7 +164,8 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN
     expect(emitted).toEqual([
       {
-        resource: 'ana@utn.edu.ar',
+        resource: '',
+        q: 'ana@utn.edu.ar',
         actorId: '',
         eventType: '',
         entity: '',
@@ -171,14 +175,14 @@ describe('AdminAuditFiltersComponent', () => {
     ]);
   });
 
-  it('search_copy_saysItLooksForTheExactParameterKey', () => {
+  it('search_copy_saysItLooksByKeyNameOrAuthor', () => {
     // GIVEN / WHEN
     const field = fixture.debugElement.query(By.directive(GenericSearchField))
       .componentInstance as GenericSearchField;
 
-    // THEN: it promises no search by person or email, which the backend cannot do
-    expect(field.label()).toBe('Buscar por clave de parámetro');
-    expect(field.placeholder()).toBe('Clave exacta, p. ej. PAR-13');
+    // THEN: it promises what the backend matches: key, name and author
+    expect(field.label()).toBe('Buscar en la auditoría');
+    expect(field.placeholder()).toBe('Clave, nombre o responsable, p. ej. PAR-13');
   });
 
   it('search_typing_waitsForTheLastKeyAndQueriesOnce', () => {
@@ -195,7 +199,7 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN nothing left yet; once the wait is over, one query with the whole text
     expect(emitted).toEqual([]);
     vi.advanceTimersByTime(1);
-    expect(emitted.map(filters => filters.resource)).toEqual(['PAR-13']);
+    expect(emitted.map(filters => filters.q)).toEqual(['PAR-13']);
   });
 
   it('search_erased_appliesAtOnce', () => {
@@ -211,7 +215,7 @@ describe('AdminAuditFiltersComponent', () => {
     settle();
 
     // THEN with no wait
-    expect(emitted.map(filters => filters.resource)).toEqual(['']);
+    expect(emitted.map(filters => filters.q)).toEqual(['']);
   });
 
   it('search_typedBackToTheAppliedText_doesNotQueryAgain', () => {
@@ -240,7 +244,7 @@ describe('AdminAuditFiltersComponent', () => {
 
     // THEN no timer to wait for
     expect(emitted).toEqual([
-      { resource: '', actorId: '', eventType: '', entity: '', from: '', to: '' },
+      { resource: '', q: '', actorId: '', eventType: '', entity: '', from: '', to: '' },
     ]);
   });
 
@@ -529,7 +533,7 @@ describe('AdminAuditFiltersComponent', () => {
     expect(component.period()).toBe('7d');
     expect(component.hasFilters()).toBe(false);
     expect(emitted).toEqual([
-      { resource: '', actorId: '', eventType: '', entity: '', ...defaultBounds() },
+      { resource: '', q: '', actorId: '', eventType: '', entity: '', ...defaultBounds() },
     ]);
   });
 
@@ -591,6 +595,7 @@ describe('AdminAuditFiltersComponent', () => {
     expect(emitted).toEqual([
       {
         resource: '',
+        q: '',
         actorId: '',
         eventType: 'PARAMETER_CHANGED,PARAMETER_DEFINITION_CREATED',
         entity: 'parameters',

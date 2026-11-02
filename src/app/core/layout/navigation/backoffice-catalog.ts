@@ -199,6 +199,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'followSourcesFreshness',
       },
       {
+        id: 'academic-summary',
+        labelKey: `${NAV}.academicSummary`,
+        route: '/admin/reports/academic-summary',
+        capability: 'viewAcademicSummary',
+      },
+      {
         id: 'teacher-panel',
         labelKey: `${NAV}.teacherPanel`,
         route: '/admin/reports/teacher',
@@ -294,6 +300,12 @@ export const SUB_SCREENS: readonly {
     segments: ['admin', 'llm', 'golden-set', 'rubric-templates', ':id'],
     sectionId: 'calibration',
     labelKey: 'admin.rubricTemplates.editor.title',
+  },
+  {
+    segments: ['admin', 'ai-consumption', 'users', 'course', ':courseId'],
+    sectionId: 'ai-users',
+    labelKey: 'admin.backoffice.screens.course',
+    paramIsCourse: true,
   },
   {
     segments: ['admin', 'ai-consumption', 'domains', ':domain'],

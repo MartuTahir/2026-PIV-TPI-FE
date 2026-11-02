@@ -1,0 +1,62 @@
+<form
+  role="search"
+  class="search"
+  (submit)="goToFirst($event)"
+  (keydown)="onKeydown($event)"
+  (focusin)="openPanel()"
+  (input)="openPanel()"
+  (focusout)="onFocusOut($event)"
+>
+  <generic-search-field
+    shortcut="Ctrl K"
+    [(value)]="query"
+    [placeholder]="'navbar.quickSearch.placeholder' | t"
+    [label]="'navbar.quickSearch.label' | t"
+    [clearLabel]="'navbar.quickSearch.clear' | t"
+    (click)="openPanel()"
+  />
+
+  @if (open()) {
+    <div class="panel">
+      <h3 class="group-title">{{ 'navbar.quickSearch.results' | t }}</h3>
+      @if (results().length) {
+        <ul class="entries" role="list">
+          @for (entry of results(); track entry.path) {
+            <ng-container
+              [ngTemplateOutlet]="row"
+              [ngTemplateOutletContext]="{ $implicit: entry, first: $first }"
+            />
+          }
+        </ul>
+      } @else {
+        <p class="empty" role="status">{{ 'navbar.quickSearch.empty' | t }}</p>
+      }
+
+      @if (recents().length) {
+        <h3 class="group-title">{{ 'navbar.quickSearch.recent' | t }}</h3>
+        <ul class="entries" role="list">
+          @for (entry of recents(); track entry.path) {
+            <ng-container
+              [ngTemplateOutlet]="row"
+              [ngTemplateOutletContext]="{ $implicit: entry, first: false }"
+            />
+          }
+        </ul>
+      }
+    </div>
+  }
+</form>
+
+<ng-template #row let-entry let-first="first">
+  <li>
+    <a class="entry" [class.first]="first" [routerLink]="entry.path" (click)="picked(entry)">
+      <span class="entry-icon"><generic-icon [name]="entry.icon" [size]="16" /></span>
+      <span class="entry-text">
+        <span class="entry-label">{{ entry.label }}</span>
+        @if (entry.description) {
+          <span class="entry-description">{{ entry.description }}</span>
+        }
+      </span>
+    </a>
+  </li>
+</ng-template>

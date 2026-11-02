@@ -4,6 +4,7 @@ import {
   STANDARD_ADJUSTMENT_REASON,
   TeacherAttemptReviewWire,
   TeacherReviewQuestionWire,
+  attemptsOfStudent,
   buildTeacherReview,
 } from './teacher-attempt-review';
 
@@ -157,6 +158,46 @@ describe('buildTeacherReview (D22, HU74, HU54)', () => {
       'MANUAL_UPDATE',
       'INTEGRITY',
       'TOTAL_ADJUSTMENT',
+    ]);
+  });
+
+  it('leaves out the attempts the student has not delivered, which the teacher view cannot open', () => {
+    const items = [
+      { attemptId: 'a', studentId: 's1', status: 'COMPLETED', attemptNumber: 1 },
+      { attemptId: 'b', studentId: 's1', status: 'STARTED', attemptNumber: 2 },
+      { attemptId: 'c', studentId: 's1', status: 'PROVISIONING', attemptNumber: 3 },
+      { attemptId: 'd', studentId: 's1', status: 'PENDING_MANUAL', attemptNumber: 4 },
+    ];
+    expect(attemptsOfStudent(items, 's1').map(item => item.attemptId)).toEqual(['a', 'd']);
+  });
+});
+
+describe('attemptsOfStudent', () => {
+  it('keeps only the attempts of the student, by number and then by start', () => {
+    const items = [
+      {
+        attemptId: 'c',
+        studentId: 's1',
+        status: 'COMPLETED',
+        attemptNumber: null,
+        startedAt: '2026-10-02',
+      },
+      { attemptId: 'x', studentId: 's2', status: 'COMPLETED', attemptNumber: 1 },
+      { attemptId: 'b', studentId: 's1', status: 'COMPLETED', attemptNumber: 2 },
+      { attemptId: 'a', studentId: 's1', status: 'COMPLETED', attemptNumber: 1 },
+      {
+        attemptId: 'd',
+        studentId: 's1',
+        status: 'COMPLETED',
+        attemptNumber: null,
+        startedAt: '2026-10-01',
+      },
+    ];
+    expect(attemptsOfStudent(items, 's1').map(item => item.attemptId)).toEqual([
+      'a',
+      'b',
+      'd',
+      'c',
     ]);
   });
 });

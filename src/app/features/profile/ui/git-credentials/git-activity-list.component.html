@@ -1,0 +1,69 @@
+@if (loading() && activities().length === 0) {
+  <div class="skeletons" aria-busy="true" aria-hidden="true">
+    <generic-skeleton variant="text" [lines]="3" />
+    <generic-skeleton variant="text" [lines]="3" />
+  </div>
+} @else if (error(); as message) {
+  <generic-callout tone="danger" [title]="'profile.gitCredentials.feedback.unavailable' | t">
+    <p>{{ message }}</p>
+    <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+      {{ 'profile.gitCredentials.feedback.retry' | t }}
+    </generic-button>
+  </generic-callout>
+} @else if (activities().length === 0) {
+  <div class="empty">
+    <p>{{ 'profile.gitCredentials.history.emptyTitle' | t }}</p>
+    <p>{{ 'profile.gitCredentials.history.emptyBody' | t }}</p>
+  </div>
+} @else {
+  <ul class="activity-list" [class.dense]="dense()" role="list">
+    @for (activity of activities(); track activity.eventId) {
+      <li class="activity">
+        <div class="title-line">
+          <strong>{{ actionKey(activity) | t }}</strong>
+          <generic-badge [tone]="outcomeTone(activity)" appearance="soft" size="sm">
+            {{ outcomeKey(activity) | t }}
+          </generic-badge>
+        </div>
+        <p class="meta">
+          <span>{{ activity.occurredAt | localDateTime }}</span>
+          @if (activity.deviceLabel; as device) {
+            <span>{{ 'profile.gitCredentials.history.device' | t: { device } }}</span>
+          } @else if (activity.groupName; as groupName) {
+            <span>{{ 'profile.gitCredentials.history.group' | t: { group: groupName } }}</span>
+          }
+        </p>
+        @if (activity.reasonCode) {
+          <p class="reason">
+            {{ 'profile.gitCredentials.history.reason' | t }}: {{ reasonKey(activity) | t }}
+          </p>
+        }
+        @if (activity.changes.length > 0) {
+          <ul class="changes" role="list">
+            @for (change of activity.changes; track $index) {
+              <li>{{ changeKey(change.field) | t }}: {{ changeText(change) }}</li>
+            }
+          </ul>
+        }
+      </li>
+    }
+  </ul>
+
+  @if (total() > pageSize()) {
+    <div class="pagination">
+      <generic-pagination
+        [page]="page()"
+        (pageChange)="pageChange.emit($event)"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="[]"
+        [total]="total()"
+        [showSummary]="false"
+        [noun]="'profile.gitCredentials.pagination.history' | t"
+        [navLabel]="'common.pagination.nav' | t"
+        [previousLabel]="'common.pagination.previous' | t"
+        [nextLabel]="'common.pagination.next' | t"
+        [pageLabel]="'common.pagination.page' | t"
+      />
+    </div>
+  }
+}

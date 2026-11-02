@@ -1,6 +1,11 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
+import {
+  CHEST_ICON_KINDS,
+  CHEST_ICON_NAME_KEYS,
+  pickableChestVariants,
+} from '../../data-access/chest-icon';
 import { pickableIconVariants } from '../../data-access/item-icon';
 import { ItemIconPickerComponent } from './item-icon-picker.component';
 
@@ -109,6 +114,81 @@ describe('ItemIconPickerComponent', () => {
     expect(labels(1, b => b.getAttribute('aria-checked') === 'true')).toEqual(['Azul']);
     expect(labels(0, b => b.tabIndex === 0)).toEqual(['Forma 2']);
     expect(labels(1, b => b.tabIndex === 0)).toEqual(['Azul']);
+  });
+
+  it('draws one kind per shape and lines up six columns when the kit has a kind for each', async () => {
+    fixture.componentRef.setInput('kind', 'chest');
+    fixture.componentRef.setInput('shapeKinds', CHEST_ICON_KINDS);
+    fixture.componentRef.setInput('variants', pickableChestVariants(2));
+    await openPanel();
+
+    const shapes = options(0).map(option => art(option));
+
+    expect(shapes.length).toBe(6);
+    expect(new Set(shapes).size).toBe(6);
+    expect(options(1).length).toBe(6);
+    expect(panel()?.querySelector('.icon-panel')?.classList).toContain('has-six-columns');
+  });
+
+  it('names a shape only for assistive tech and the tooltip when it has a name', async () => {
+    fixture.componentRef.setInput('kind', 'chest');
+    fixture.componentRef.setInput('shapeKinds', CHEST_ICON_KINDS);
+    fixture.componentRef.setInput('shapeNameKeys', CHEST_ICON_NAME_KEYS);
+    await openPanel();
+
+    expect(options(0).map(option => option.getAttribute('aria-label'))).toEqual([
+      'Cofre Clásico',
+      'Cofre Barato',
+      'Cofre de Hierro',
+      'Cofre de Esmeralda',
+      'Cofre de Monedas',
+      'Cofre de Vidas',
+    ]);
+    expect(options(0).some(option => option.textContent?.includes('Forma'))).toBe(false);
+    expect(slot()?.getAttribute('aria-label')).toContain('Cofre Barato');
+  });
+
+  it('says the name of a shape only after the pointer rests on it, and waits again next time', async () => {
+    const tip = (): string | undefined =>
+      document.querySelector('[role="tooltip"]')?.textContent?.trim();
+    const enter = (element: Element): void => {
+      element.dispatchEvent(new Event('pointerenter'));
+      element.dispatchEvent(new MouseEvent('mouseenter'));
+    };
+    const rest = async (ms: number): Promise<void> => {
+      await new Promise(resolve => setTimeout(resolve, ms));
+      await settle();
+    };
+    fixture.componentRef.setInput('kind', 'chest');
+    fixture.componentRef.setInput('shapeKinds', CHEST_ICON_KINDS);
+    fixture.componentRef.setInput('shapeNameKeys', CHEST_ICON_NAME_KEYS);
+    await openPanel();
+    const host = panel()?.querySelectorAll('.choice-tip')[3] as HTMLElement;
+
+    enter(host);
+    await settle();
+    expect(tip()).toBeUndefined();
+
+    await rest(550);
+    expect(tip()).toBe('Cofre de Esmeralda');
+
+    host.dispatchEvent(new Event('pointerleave'));
+    host.dispatchEvent(new MouseEvent('mouseleave'));
+    await rest(200);
+    expect(tip()).toBeUndefined();
+
+    enter(host);
+    await settle();
+    expect(tip()).toBeUndefined();
+  });
+
+  it('shows the note it is given', async () => {
+    fixture.componentRef.setInput('noteKey', 'marketplace.chests.iconNote');
+    await openPanel();
+
+    expect(panel()?.querySelector('.panel-note')?.textContent?.trim()).toBe(
+      'Se guarda con el cofre y es el que ven los alumnos en el Mercado.',
+    );
   });
 
   it('gives each picker its own row title ids', async () => {

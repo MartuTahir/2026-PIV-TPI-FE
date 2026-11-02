@@ -4,6 +4,10 @@ export type ChallengeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type ChallengeType = 'THEORETICAL' | 'PRACTICAL';
 export type ChallengeDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
 
+/**
+ * Attempt type the Motor accepts. The server decides it from the Roadmap gate, so this only
+ * types the payload and the values read back.
+ */
 export type AttemptType = 'NORMAL' | 'LIVES' | 'LLM' | 'EXAM';
 
 export interface StartAttemptRequest {
@@ -16,6 +20,11 @@ export interface StartAttemptResponse {
   attemptId: string;
   challengeId: string;
   status: string;
+  /**
+   * Items Accounting reserved for the attempt, new or resumed (Motor #407); empty when it
+   * reserved none, absent on a Motor that does not send them yet.
+   */
+  reservedItems?: { itemInstanceId: string; itemEffect: string | null }[];
 }
 
 /**

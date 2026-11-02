@@ -688,7 +688,7 @@ describe('GradingPlanTabComponent', () => {
 
       tab().changePromptInstructions('Another text.');
       expect(tab().showReview()).toBe(false);
-      // The same panel keeps going as the draft: nothing to approve until it is saved.
+      // The same panel keeps going as the draft, which can be approved at once.
       expect(tab().showPromptPanel()).toBe(true);
 
       tab().changePromptInstructions(null);
@@ -714,6 +714,19 @@ describe('GradingPlanTabComponent', () => {
       expect(tab().isDirty()).toBe(true);
       expect(toast.error).toHaveBeenCalledTimes(1);
       expect(toast.success).not.toHaveBeenCalled();
+    });
+
+    it('approving a draft saves the plan and approves it in one request', () => {
+      render(pendingState());
+      service['approvePrompt'].mockClear();
+      service['save'].mockReturnValue(of(pendingState('Own rules.')));
+
+      tab().changePromptInstructions('Own rules.');
+      tab().approvePrompts([entry]);
+
+      expect(service['save']).toHaveBeenCalledTimes(1);
+      expect(service['save'].mock.calls[0][3]).toBe(true);
+      expect(service['approvePrompt']).not.toHaveBeenCalled();
     });
 
     it('never approves by itself when it saves: the teacher approves the saved prompt', () => {

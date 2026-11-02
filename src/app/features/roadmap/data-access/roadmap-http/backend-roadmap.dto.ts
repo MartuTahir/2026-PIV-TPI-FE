@@ -228,6 +228,8 @@ export interface BackendNodePatch {
   positionY?: number;
   biome?: Biome;
   allowedRetries?: number | null;
+  /** Assistants of the node; `null` gives the challenge's own back, `[]` allows none. */
+  aiRoles?: string[] | null;
 }
 
 /** `GET /courses/{courseId}/students/me/level` (HU-38). Both next-level fields are null at the max level. */
@@ -418,4 +420,6 @@ export interface BackendContentRead {
   studentId: string;
   nodeId: string;
   readAt: string;
+  /** Badges this first reading granted; empty when the node was already read. */
+  awardedBadgeIds?: string[];
 }

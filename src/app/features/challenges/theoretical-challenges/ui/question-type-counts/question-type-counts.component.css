@@ -21,11 +21,22 @@
   border-block-end: 1px solid var(--tpi-border);
 }
 
-/* The buttons on their own line, so the meter below takes the whole width. */
 .actions {
-  margin-block-start: var(--space-3);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* How the type spreads among the difficulties, under its name. */
+.detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-1);
+}
+
+.breakdown {
+  color: var(--tpi-text-secondary);
 }

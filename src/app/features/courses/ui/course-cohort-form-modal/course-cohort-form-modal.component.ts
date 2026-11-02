@@ -3,7 +3,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  HostListener,
   computed,
   effect,
   inject,
@@ -13,15 +12,22 @@ import {
   signal,
   untracked,
   viewChild,
+  type WritableSignal,
 } from '@angular/core';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
+  GenericDisclosure,
   GenericDateField,
   GenericInput,
   GenericDrawer,
+  GenericRadioGroup,
+  GenericRadioOption,
+  GenericSegmented,
+  GenericSegmentedOption,
   GenericSelect,
   GenericSelectOption,
   GenericStep,
@@ -34,6 +40,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
+import type { CourseContent } from '../../data-access/course-content.models';
 import {
   addDaysIso,
   addMonthsIso,
@@ -58,6 +65,24 @@ import {
   CreateCourseCohortRequest,
 } from '../../data-access/course-cohort.models';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import {
+  normalize as normalizeSearch,
+  SearchableSelectComponent,
+  SearchableSelectOption,
+} from '../../../../shared/ui/searchable-select/searchable-select.component';
+import {
+  isEditableActivity,
+  withSubsections,
+  type EditableActivity,
+  type Roadmap,
+  type Section,
+} from '../../../roadmap/data-access/roadmap/roadmap.models';
+
+export interface CloneCourseContentSelection {
+  readonly sectionIds: readonly string[];
+  readonly materialIds: readonly string[];
+  readonly activityIds: readonly string[];
+}
 
 export interface ProfessorOption {
   id: string;
@@ -65,6 +90,20 @@ export interface ProfessorOption {
   email?: string;
   role?: string;
 }
+
+/** Settings of the origin course that a clone can inherit one by one. */
+const INHERITABLE_SETTINGS = [
+  'modality',
+  'schedule',
+  'capacity',
+  'description',
+  'color',
+  'tags',
+  'visibility',
+] as const;
+type InheritableSetting = (typeof INHERITABLE_SETTINGS)[number];
+
+const MODALITIES: readonly CohortModality[] = ['PRESENTIAL', 'VIRTUAL', 'HYBRID'];
 
 /** Year of an ISO start date (YYYY-MM-DD), or the current year when there is none yet. */
 function cohortYear(startDate: string): number {
@@ -80,13 +119,18 @@ function cohortYear(startDate: string): number {
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
+    GenericDisclosure,
     GenericDateField,
     GenericInput,
     GenericDrawer,
+    GenericRadioGroup,
+    GenericSegmented,
     GenericSelect,
     GenericStepper,
     GenericSwitch,
     GenericTextarea,
+    SearchableSelectComponent,
     TPipe,
   ],
   template: `
@@ -131,94 +175,29 @@ function cohortYear(startDate: string): number {
         @if (currentStep() === 0) {
           <div class="step-content">
             @if (!initialCohort() && existingCohorts().length > 0) {
-              <div class="grid-2">
-                <button
-                  type="button"
-                  class="pill-btn"
-                  [class.active]="creationMode() === 'NEW'"
-                  (click)="setCreationMode('NEW')"
-                >
-                  {{ 'courses.cohortForm.modeNew' | t }}
-                </button>
-                <button
-                  type="button"
-                  class="pill-btn"
-                  [class.active]="creationMode() === 'CLONE'"
-                  (click)="setCreationMode('CLONE')"
-                >
-                  {{ 'courses.cohortForm.modeClone' | t }}
-                </button>
-              </div>
+              <generic-segmented
+                fullWidth
+                [label]="'courses.cohortForm.modeLabel' | t"
+                [options]="creationModeOptions()"
+                [value]="creationMode()"
+                (valueChange)="onCreationModeChange($event)"
+              />
             }
             @if (creationMode() === 'CLONE') {
-              <!-- Searchable dropdown of the clone-origin course -->
-              <div class="search-box">
-                <label class="field-label" for="origin-search-input">
-                  {{ 'courses.cohortForm.originLabel' | t }}
-                </label>
-                <div class="search-inner">
-                  <input
-                    id="origin-search-input"
-                    class="arcade-search-input"
-                    type="text"
-                    [placeholder]="'courses.cohortForm.originPlaceholder' | t"
-                    autocomplete="off"
-                    [disabled]="submitting() || !!cloneOriginCohort()"
-                    [value]="originCohortSearch()"
-                    (input)="onOriginCohortSearchInput($event)"
-                    (focus)="isOriginDropdownOpen.set(true)"
-                  />
-                  @if (!cloneOriginCohort()) {
-                    <button
-                      type="button"
-                      class="dropdown-arrow"
-                      [attr.aria-label]="'courses.cohortForm.originToggle' | t"
-                      [disabled]="submitting()"
-                      (click)="toggleOriginDropdown()"
-                    >
-                      ▼
-                    </button>
-                  }
-                </div>
-
-                @if (originCohortIdError()) {
-                  <span class="error-msg">{{ originCohortIdError() }}</span>
-                }
-
-                @if (isOriginDropdownOpen()) {
-                  <div class="dropdown-menu-list" role="listbox">
-                    @if (filteredOriginCohorts().length === 0) {
-                      <div class="dropdown-empty">{{ 'courses.cohortForm.originEmpty' | t }}</div>
-                    } @else {
-                      @for (cohort of filteredOriginCohorts(); track cohort.id) {
-                        <button
-                          type="button"
-                          class="dropdown-menu-item"
-                          [class.selected]="cohort.id === selectedOriginCohortId()"
-                          role="option"
-                          [attr.aria-selected]="cohort.id === selectedOriginCohortId()"
-                          (click)="selectOriginCohort(cohort)"
-                        >
-                          <div class="prof-item-content">
-                            <strong class="item-name">{{ getCohortDisplayName(cohort) }}</strong>
-                            <span class="item-sub">
-                              {{
-                                'courses.cohortForm.originItemPeriod'
-                                  | t
-                                    : {
-                                        name: cohort.courseBaseName,
-                                        start: cohort.startDate,
-                                        end: cohort.endDate,
-                                      }
-                              }}
-                            </span>
-                          </div>
-                        </button>
-                      }
-                    }
-                  </div>
-                }
-              </div>
+              <!-- The origin is searched by its name or its subject: the picker leaves the
+                   filtering to the form. -->
+              <app-searchable-select
+                [label]="'courses.cohortForm.originLabel' | t"
+                [placeholder]="'courses.cohortForm.originPlaceholder' | t"
+                [noResultsLabel]="'courses.cohortForm.originEmpty' | t"
+                [filterLocally]="false"
+                [disabled]="submitting() || !!cloneOriginCohort()"
+                [options]="originCohortOptions()"
+                [error]="originCohortIdError()"
+                [value]="selectedOriginCohortId()"
+                (queryChange)="onOriginCohortSearchChange($event)"
+                (valueChange)="onOriginCohortPicked($event)"
+              />
 
               <div class="required-field">
                 <generic-input
@@ -260,202 +239,233 @@ function cohortYear(startDate: string): number {
               <div class="card-box clone">
                 <h4 class="clone-options-title">{{ 'courses.cohortForm.cloneQuestion' | t }}</h4>
 
-                <div class="card-box">
+                <div class="card-box inheritance-panel settings-panel">
                   <div class="inheritance-panel-heading">
                     <span class="field-label">{{ 'courses.cohortForm.settingsHeading' | t }}</span>
                     <span class="inheritance-help">
                       {{ 'courses.cohortForm.settingsHelp' | t }}
                     </span>
                   </div>
-                  <div class="grid-2" [attr.aria-label]="'courses.cohortForm.settingsAria' | t">
-                    <button
-                      type="button"
-                      class="pill-btn lg"
-                      [class.selected]="settingsInheritanceMode() === 'ALL'"
-                      [attr.aria-pressed]="settingsInheritanceMode() === 'ALL'"
-                      [disabled]="submitting()"
-                      (click)="setSettingsInheritanceMode('ALL')"
-                    >
-                      {{ 'courses.cohortForm.settingsAll' | t }}
-                    </button>
-                    <button
-                      type="button"
-                      class="pill-btn lg"
-                      [class.selected]="settingsInheritanceMode() === 'CUSTOM'"
-                      [attr.aria-pressed]="settingsInheritanceMode() === 'CUSTOM'"
-                      [disabled]="submitting()"
-                      (click)="setSettingsInheritanceMode('CUSTOM')"
-                    >
-                      {{ 'courses.cohortForm.settingsCustom' | t }}
-                    </button>
-                  </div>
+                  <generic-segmented
+                    fullWidth
+                    [label]="'courses.cohortForm.settingsAria' | t"
+                    [options]="settingsInheritanceOptions()"
+                    [value]="settingsInheritanceMode()"
+                    (valueChange)="onSettingsInheritanceChange($event)"
+                  />
 
                   @if (settingsInheritanceMode() === 'CUSTOM') {
-                    <div class="inheritance-options">
-                      <span class="inheritance-subtitle">
+                    <fieldset class="inheritance-options">
+                      <legend class="inheritance-subtitle">
                         {{ 'courses.cohortForm.settingsAvailable' | t }}
-                      </span>
-                      <label class="checkbox-label">
-                        <input
-                          type="checkbox"
-                          [checked]="inheritModality()"
-                          (change)="setSettingInheritance('modality', $any($event.target).checked)"
+                      </legend>
+                      @for (setting of inheritableSettings; track setting) {
+                        <generic-checkbox
+                          [label]="'courses.cohortForm.inherit.' + setting | t"
+                          [disabled]="submitting()"
+                          [checked]="isSettingInherited(setting)"
+                          (checkedChange)="setSettingInheritance(setting, $event)"
                         />
-                        <span>{{ 'courses.cohortForm.inherit.modality' | t }}</span>
-                      </label>
-                      <label class="checkbox-label">
-                        <input
-                          type="checkbox"
-                          [checked]="inheritSchedule()"
-                          (change)="setSettingInheritance('schedule', $any($event.target).checked)"
-                        />
-                        <span>{{ 'courses.cohortForm.inherit.schedule' | t }}</span>
-                      </label>
-                      <label class="checkbox-label">
-                        <input
-                          type="checkbox"
-                          [checked]="inheritCapacity()"
-                          (change)="setSettingInheritance('capacity', $any($event.target).checked)"
-                        />
-                        <span>{{ 'courses.cohortForm.inherit.capacity' | t }}</span>
-                      </label>
-                      <label class="checkbox-label">
-                        <input
-                          type="checkbox"
-                          [checked]="inheritDescription()"
-                          (change)="
-                            setSettingInheritance('description', $any($event.target).checked)
-                          "
-                        />
-                        <span>{{ 'courses.cohortForm.inherit.description' | t }}</span>
-                      </label>
-                      <label class="checkbox-label">
-                        <input
-                          type="checkbox"
-                          [checked]="inheritColor()"
-                          (change)="setSettingInheritance('color', $any($event.target).checked)"
-                        />
-                        <span>{{ 'courses.cohortForm.inherit.color' | t }}</span>
-                      </label>
-                      <label class="checkbox-label">
-                        <input
-                          type="checkbox"
-                          [checked]="inheritTags()"
-                          (change)="setSettingInheritance('tags', $any($event.target).checked)"
-                        />
-                        <span>{{ 'courses.cohortForm.inherit.tags' | t }}</span>
-                      </label>
-                      <label class="checkbox-label">
-                        <input
-                          type="checkbox"
-                          [checked]="inheritVisibility()"
-                          (change)="
-                            setSettingInheritance('visibility', $any($event.target).checked)
-                          "
-                        />
-                        <span>{{ 'courses.cohortForm.inherit.visibility' | t }}</span>
-                      </label>
-                    </div>
+                      }
+                    </fieldset>
                   }
                 </div>
 
-                <div class="card-box">
+                <div class="card-box inheritance-panel content-panel">
                   <div class="inheritance-panel-heading">
                     <span class="field-label">{{ 'courses.cohortForm.otherHeading' | t }}</span>
                     <span class="inheritance-help">{{ 'courses.cohortForm.otherHelp' | t }}</span>
                   </div>
-                  <div class="grid-2">
-                    <label class="checkbox-label">
-                      <input
-                        type="checkbox"
-                        [checked]="inheritProfessors()"
-                        (change)="inheritProfessors.set($any($event.target).checked)"
-                      />
-                      <span>{{ 'courses.cohortForm.inherit.professors' | t }}</span>
-                    </label>
-                    <label class="checkbox-label">
-                      <input
-                        type="checkbox"
-                        [checked]="inheritSections()"
-                        (change)="inheritSections.set($any($event.target).checked)"
-                      />
-                      <span>{{ 'courses.cohortForm.inherit.sections' | t }}</span>
-                    </label>
-                    <label class="checkbox-label">
-                      <input
-                        type="checkbox"
-                        [checked]="inheritRestrictions()"
-                        (change)="inheritRestrictions.set($any($event.target).checked)"
-                      />
-                      <span>{{ 'courses.cohortForm.inherit.restrictions' | t }}</span>
-                    </label>
+                  <div class="inheritance-options content-inheritance-options">
+                    <generic-checkbox
+                      [label]="'courses.cohortForm.inherit.professors' | t"
+                      [checked]="inheritProfessors()"
+                      [disabled]="submitting()"
+                      (checkedChange)="inheritProfessors.set($event)"
+                    />
+                    <generic-checkbox
+                      [label]="'courses.cohortForm.inherit.sections' | t"
+                      [checked]="inheritSections()"
+                      [disabled]="submitting()"
+                      (checkedChange)="setInheritSections($event)"
+                    />
+                    <generic-checkbox
+                      [label]="'courses.cohortForm.inherit.materials' | t"
+                      [description]="
+                        !inheritSections()
+                          ? ('courses.cohortForm.inherit.materialsUnavailable' | t)
+                          : ''
+                      "
+                      [checked]="inheritMaterials()"
+                      [disabled]="submitting() || !inheritSections()"
+                      (checkedChange)="setInheritMaterials($event)"
+                    />
+                    <generic-checkbox
+                      [label]="'courses.cohortForm.inherit.restrictions' | t"
+                      [checked]="inheritRestrictions()"
+                      [disabled]="submitting()"
+                      (checkedChange)="inheritRestrictions.set($event)"
+                    />
                   </div>
+                  @if (originRoadmapLoading()) {
+                    <p role="status">{{ 'courses.cohortForm.cloneContentLoading' | t }}</p>
+                  } @else if (originRoadmapError()) {
+                    <generic-callout
+                      tone="danger"
+                      [title]="'courses.cohortForm.cloneContentError' | t"
+                    >
+                      <p>{{ originRoadmapError() }}</p>
+                      <generic-button action variant="ghost" size="sm" (click)="loadRetried.emit()">
+                        {{ 'common.actions.retry' | t }}
+                      </generic-button>
+                    </generic-callout>
+                  }
+                  @if (originRoadmap()) {
+                    <generic-disclosure
+                      [title]="'courses.cohortForm.cloneContentTitle' | t"
+                      [summary]="'courses.cohortForm.cloneContentHelp' | t"
+                      [(open)]="isCloneContentDisclosureOpen"
+                    >
+                      <generic-button
+                        disclosureActions
+                        variant="link"
+                        size="sm"
+                        [disabled]="submitting()"
+                        (click)="selectAllCloneContent()"
+                      >
+                        {{ 'courses.cohortForm.cloneContentAll' | t }}
+                      </generic-button>
+                      <generic-button
+                        disclosureActions
+                        variant="link"
+                        size="sm"
+                        [disabled]="submitting()"
+                        (click)="clearCloneContentSelection()"
+                      >
+                        {{ 'courses.cohortForm.cloneContentNone' | t }}
+                      </generic-button>
+                      <div class="clone-content-picker">
+                        @for (material of generalCloneMaterials(); track material.id) {
+                          <div class="clone-content-item">
+                            <generic-checkbox
+                              [label]="material.title"
+                              [checked]="isCloneMaterialSelected(material.id)"
+                              [disabled]="submitting()"
+                              (checkedChange)="setCloneMaterialSelected(null, material.id, $event)"
+                            />
+                            <generic-badge tone="primary">
+                              {{ 'courses.cohortForm.cloneMaterialKind' | t }}
+                            </generic-badge>
+                          </div>
+                        }
+                        @for (section of cloneSections(); track section.id; let index = $index) {
+                          <generic-disclosure
+                            class="clone-section-choice"
+                            [title]="section.name"
+                            [count]="cloneSectionItemCount(section)"
+                            [open]="isCloneSectionOpen(section.id, index)"
+                            (openChange)="setCloneSectionOpen(section.id, $event)"
+                          >
+                            <generic-checkbox
+                              disclosureLead
+                              class="clone-section-toggle"
+                              [label]="
+                                'courses.cohortForm.cloneSectionSelectLabel'
+                                  | t: { name: section.name }
+                              "
+                              [checked]="isCloneSectionSelected(section.id)"
+                              [disabled]="submitting()"
+                              (checkedChange)="setCloneSectionSelected(section, $event)"
+                            />
+                            <div class="clone-section-content-grid">
+                              @for (
+                                material of unlinkedMaterialsForSection(section);
+                                track material.id
+                              ) {
+                                <div class="clone-content-item">
+                                  <generic-checkbox
+                                    [label]="material.title"
+                                    [checked]="isCloneMaterialSelected(material.id)"
+                                    [disabled]="submitting() || !isCloneSectionSelected(section.id)"
+                                    (checkedChange)="
+                                      setCloneMaterialSelected(section, material.id, $event)
+                                    "
+                                  />
+                                  <generic-badge tone="primary">
+                                    {{ 'courses.cohortForm.cloneMaterialKind' | t }}
+                                  </generic-badge>
+                                </div>
+                              }
+                              @for (activity of editableActivities(section); track activity.id) {
+                                @if (isCloneChallenge(activity)) {
+                                  <div class="clone-content-item">
+                                    <generic-checkbox
+                                      [label]="activity.name"
+                                      [checked]="isCloneActivitySelected(activity.id)"
+                                      [disabled]="
+                                        submitting() || !isCloneSectionSelected(section.id)
+                                      "
+                                      (checkedChange)="
+                                        setCloneActivitySelected(section, activity.id, $event)
+                                      "
+                                    />
+                                    <generic-badge tone="secondary">
+                                      {{ 'courses.cohortForm.cloneChallengeKind' | t }}
+                                    </generic-badge>
+                                  </div>
+                                } @else if (activity.contentId) {
+                                  <div class="clone-content-item">
+                                    <generic-checkbox
+                                      [label]="activity.name"
+                                      [checked]="isCloneMaterialSelected(activity.contentId)"
+                                      [disabled]="
+                                        submitting() || !isCloneSectionSelected(section.id)
+                                      "
+                                      (checkedChange)="
+                                        setCloneMaterialSelected(
+                                          section,
+                                          activity.contentId,
+                                          $event
+                                        )
+                                      "
+                                    />
+                                    <generic-badge tone="primary">
+                                      {{ 'courses.cohortForm.cloneMaterialKind' | t }}
+                                    </generic-badge>
+                                  </div>
+                                }
+                              }
+                            </div>
+                          </generic-disclosure>
+                        }
+                      </div>
+                    </generic-disclosure>
+                  }
                 </div>
               </div>
             } @else {
               <!-- Searchable Dropdown de Materia -->
-              <div class="search-box">
-                <label class="field-label" for="course-search-input">
-                  {{ 'courses.cohortForm.subjectLabel' | t }}
-                </label>
-                <div class="subject-input-row">
-                  <div class="search-inner">
-                    <input
-                      id="course-search-input"
-                      class="arcade-search-input"
-                      type="text"
-                      [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
-                      autocomplete="off"
-                      [disabled]="submitting()"
-                      [value]="courseBaseSearch()"
-                      (input)="onCourseSearchInput($event)"
-                      (focus)="isCourseDropdownOpen.set(true)"
-                    />
-                    <button
-                      type="button"
-                      class="dropdown-arrow"
-                      [attr.aria-label]="'courses.cohortForm.subjectToggle' | t"
-                      [disabled]="submitting()"
-                      (click)="toggleCourseDropdown()"
-                    >
-                      ▼
-                    </button>
-                  </div>
-                  @if (canCreateCourseBase()) {
-                    <generic-button
-                      type="button"
-                      variant="secondary"
-                      [disabled]="submitting()"
-                      (click)="requestCreateCourseBase()"
-                    >
-                      {{ 'courses.cohortForm.createSubject' | t }}
-                    </generic-button>
-                  }
-                </div>
-
-                @if (courseBaseIdError()) {
-                  <span class="error-msg">{{ courseBaseIdError() }}</span>
-                }
-
-                @if (isCourseDropdownOpen()) {
-                  <div class="dropdown-menu-list" role="listbox">
-                    @if (filteredCourseBases().length === 0) {
-                      <div class="dropdown-empty">{{ 'courses.cohortForm.subjectEmpty' | t }}</div>
-                    } @else {
-                      @for (course of filteredCourseBases(); track course.id) {
-                        <button
-                          type="button"
-                          class="dropdown-menu-item"
-                          [class.selected]="course.id === courseBaseId()"
-                          role="option"
-                          [attr.aria-selected]="course.id === courseBaseId()"
-                          (click)="selectCourseBase(course)"
-                        >
-                          <span class="item-name">{{ course.name }}</span>
-                        </button>
-                      }
-                    }
-                  </div>
+              <div class="subject-input-row">
+                <app-searchable-select
+                  class="subject-picker"
+                  [label]="'courses.cohortForm.subjectLabel' | t"
+                  [placeholder]="'courses.cohortForm.subjectPlaceholder' | t"
+                  [noResultsLabel]="'courses.cohortForm.subjectEmpty' | t"
+                  [disabled]="submitting()"
+                  [options]="courseBaseOptions()"
+                  [error]="courseBaseIdError()"
+                  [value]="courseBaseId()"
+                  (valueChange)="courseBaseId.set($event)"
+                />
+                @if (canCreateCourseBase()) {
+                  <generic-button
+                    type="button"
+                    variant="secondary"
+                    [disabled]="submitting()"
+                    (click)="requestCreateCourseBase()"
+                  >
+                    {{ 'courses.cohortForm.createSubject' | t }}
+                  </generic-button>
                 }
               </div>
 
@@ -584,21 +594,19 @@ function cohortYear(startDate: string): number {
 
               <!-- Searchable Dropdown de Profesores (Multi-Docente) -->
               <div class="grid-gap">
-                <div class="flex-between">
-                  <label class="field-label" for="prof-search-input">
-                    {{ 'courses.cohortForm.staffLabel' | t }}
-                  </label>
-                  @if (canAddSelf()) {
-                    <button
-                      type="button"
-                      class="cyan-btn"
-                      [disabled]="submitting()"
-                      (click)="addSelfAsProfessor()"
-                    >
-                      {{ 'courses.cohortForm.addSelf' | t }}
-                    </button>
-                  }
-                </div>
+                <!-- Picking a professor adds it to the list below and leaves the picker empty for
+                     the next one. They are searched by name or email. -->
+                <app-searchable-select
+                  [label]="'courses.cohortForm.staffLabel' | t"
+                  [placeholder]="'courses.cohortForm.profPlaceholder' | t"
+                  [noResultsLabel]="'courses.cohortForm.profEmpty' | t"
+                  [filterLocally]="false"
+                  [disabled]="submitting()"
+                  [options]="professorOptions()"
+                  value=""
+                  (queryChange)="professorSearch.set($event)"
+                  (valueChange)="onProfessorPicked($event)"
+                />
 
                 <!-- Badges de profesores asignados -->
                 <div
@@ -628,57 +636,15 @@ function cohortYear(startDate: string): number {
                       </span>
                     }
                   }
-                </div>
-
-                <!-- Input buscador de profesores -->
-                <div class="search-box">
-                  <div class="search-inner">
-                    <input
-                      id="prof-search-input"
-                      class="arcade-search-input"
-                      type="text"
-                      [placeholder]="'courses.cohortForm.profPlaceholder' | t"
-                      autocomplete="off"
+                  @if (canAddSelf()) {
+                    <generic-button
+                      variant="ghost"
+                      size="sm"
                       [disabled]="submitting()"
-                      [value]="professorSearch()"
-                      (input)="onProfSearchInput($event)"
-                      (focus)="isProfDropdownOpen.set(true)"
-                    />
-                    <button
-                      type="button"
-                      class="dropdown-arrow"
-                      [attr.aria-label]="'courses.cohortForm.profToggle' | t"
-                      [disabled]="submitting()"
-                      (click)="toggleProfDropdown()"
+                      (click)="addSelfAsProfessor()"
                     >
-                      ▼
-                    </button>
-                  </div>
-
-                  @if (isProfDropdownOpen()) {
-                    <div class="dropdown-menu-list" role="listbox">
-                      @if (filteredProfessors().length === 0) {
-                        <div class="dropdown-empty">{{ 'courses.cohortForm.profEmpty' | t }}</div>
-                      } @else {
-                        @for (prof of filteredProfessors(); track prof.id) {
-                          <button
-                            type="button"
-                            class="dropdown-menu-item"
-                            role="option"
-                            aria-selected="false"
-                            (click)="addProfessor(prof)"
-                          >
-                            <div class="prof-item-content">
-                              <strong class="item-name">{{ prof.name }}</strong>
-                              @if (prof.email) {
-                                <span class="item-sub">{{ prof.email }}</span>
-                              }
-                            </div>
-                            <span class="add-tag">{{ 'courses.cohortForm.add' | t }}</span>
-                          </button>
-                        }
-                      }
-                    </div>
+                      {{ 'courses.cohortForm.addSelf' | t }}
+                    </generic-button>
                   }
                 </div>
               </div>
@@ -722,41 +688,15 @@ function cohortYear(startDate: string): number {
                 />
               </div>
 
-              <div class="grid-gap">
-                <span class="field-label" id="cohort-modality-label">
-                  {{ 'courses.cohortForm.modalityLabel' | t }}
-                </span>
-                <div
-                  class="modality-pills"
-                  role="radiogroup"
-                  aria-labelledby="cohort-modality-label"
-                >
-                  <button
-                    type="button"
-                    class="pill-btn"
-                    [class.active]="modality() === 'PRESENTIAL'"
-                    (click)="modality.set('PRESENTIAL')"
-                  >
-                    {{ 'courses.cohortForm.modalityPills.PRESENTIAL' | t }}
-                  </button>
-                  <button
-                    type="button"
-                    class="pill-btn"
-                    [class.active]="modality() === 'VIRTUAL'"
-                    (click)="modality.set('VIRTUAL')"
-                  >
-                    {{ 'courses.cohortForm.modalityPills.VIRTUAL' | t }}
-                  </button>
-                  <button
-                    type="button"
-                    class="pill-btn"
-                    [class.active]="modality() === 'HYBRID'"
-                    (click)="modality.set('HYBRID')"
-                  >
-                    {{ 'courses.cohortForm.modalityPills.HYBRID' | t }}
-                  </button>
-                </div>
-              </div>
+              <generic-radio-group
+                name="cohort-modality"
+                orientation="horizontal"
+                distribute="equal"
+                [label]="'courses.cohortForm.modalityLabel' | t"
+                [options]="modalityOptions()"
+                [value]="modality()"
+                (valueChange)="onModalityChange($event)"
+              />
 
               <div class="grid-2">
                 <generic-input
@@ -867,46 +807,27 @@ function cohortYear(startDate: string): number {
                 [(value)]="enrollmentStartDate"
               />
 
-              <div class="field-box">
-                <label class="field-label" for="deadline-input">
-                  {{ 'courses.cohortForm.enrollmentDeadline' | t }}
-                </label>
-                <input
-                  id="deadline-input"
-                  class="arcade-search-input"
-                  [class.has-error]="enrollmentDeadlineError()"
-                  type="date"
-                  [min]="enrollmentStartDate() || todayIso"
-                  [disabled]="submitting()"
-                  [value]="enrollmentDeadline()"
-                  (input)="onDeadlineInput($event)"
-                />
-                @if (enrollmentDeadlineError()) {
-                  <span class="error-msg">{{ enrollmentDeadlineError() }}</span>
-                }
-              </div>
+              <generic-input
+                [label]="'courses.cohortForm.enrollmentDeadline' | t"
+                type="date"
+                [min]="enrollmentStartDate() || todayIso"
+                [error]="enrollmentDeadlineError()"
+                [disabled]="submitting()"
+                [(value)]="enrollmentDeadline"
+              />
             </div>
 
-            <div class="field-box">
-              <label class="field-label" for="max-students-input">
-                {{ 'courses.cohortForm.maxStudents' | t }}
-              </label>
-              <input
-                id="max-students-input"
-                class="arcade-search-input"
-                [class.has-error]="maxStudentsError()"
-                type="number"
-                min="1"
-                step="1"
-                [placeholder]="'courses.cohortForm.maxStudentsPlaceholder' | t"
-                [disabled]="submitting()"
-                [value]="maxStudents()"
-                (input)="onMaxStudentsInput($event)"
-              />
-              @if (maxStudentsError()) {
-                <span class="error-msg">{{ maxStudentsError() }}</span>
-              }
-            </div>
+            <generic-input
+              [label]="'courses.cohortForm.maxStudents' | t"
+              type="number"
+              inputmode="numeric"
+              [min]="1"
+              [step]="1"
+              [placeholder]="'courses.cohortForm.maxStudentsPlaceholder' | t"
+              [error]="maxStudentsError()"
+              [disabled]="submitting()"
+              [(value)]="maxStudents"
+            />
 
             <!-- Summary of the course to create -->
             <div class="card-box">
@@ -1093,7 +1014,12 @@ function cohortYear(startDate: string): number {
             <generic-button
               type="submit"
               variant="primary"
-              [disabled]="submitting() || (creationMode() === 'NEW' && courseBases().length === 0)"
+              [disabled]="
+                submitting() ||
+                (creationMode() === 'NEW' && courseBases().length === 0) ||
+                (creationMode() === 'CLONE' &&
+                  (originRoadmapLoading() || !!originRoadmapError() || !originRoadmap()))
+              "
             >
               {{
                 (submitting()
@@ -1133,25 +1059,30 @@ function cohortYear(startDate: string): number {
       gap: 0.4rem;
     }
     .grid-2,
-    .grid-3,
-    .modality-pills {
+    .grid-3 {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 0.5rem;
     }
-    .grid-3,
-    .modality-pills {
+    .grid-3 {
       grid-template-columns: repeat(3, 1fr);
     }
-    .card-box,
-    .pill-btn,
-    .arcade-search-input {
+    .card-box {
+      min-width: 0;
+      margin: 0;
+      padding: 0.75rem;
       border: var(--line);
       border-radius: 4px;
       background: var(--bg-surface);
     }
-    .card-box {
-      padding: 0.75rem;
+    fieldset.inheritance-options {
+      min-width: 0;
+      margin: 0;
+      padding: 0.5rem 0 0;
+      border: 0;
+    }
+    legend {
+      padding: 0;
     }
     .card-box,
     .inheritance-options {
@@ -1163,112 +1094,73 @@ function cohortYear(startDate: string): number {
       border-radius: 6px;
       gap: 0.5rem;
     }
+    .inheritance-panel {
+      gap: 0.65rem;
+      border-color: color-mix(in srgb, var(--tpi-primary) 24%, var(--tpi-border));
+    }
+    .settings-panel {
+      background: color-mix(in srgb, var(--tpi-primary) 4%, var(--bg-surface));
+    }
+    .content-panel {
+      background: color-mix(in srgb, var(--tpi-text-secondary) 5%, var(--bg-surface));
+    }
+    .content-inheritance-options {
+      padding-top: 0;
+    }
+    .clone-content-picker {
+      display: grid;
+      gap: var(--space-2);
+    }
+    .clone-content-picker {
+      padding-top: var(--space-2);
+    }
+    .clone-section-choice {
+      display: block;
+    }
+    .clone-section-toggle {
+      display: block;
+      width: 2rem;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .clone-section-content-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-2) var(--space-4);
+    }
+    .clone-content-item {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+    .clone-content-item generic-checkbox {
+      min-width: 0;
+    }
+    .clone-content-item generic-badge {
+      flex: none;
+    }
     .inheritance-panel-heading {
       display: grid;
       gap: 0.2rem;
       margin-bottom: 0.25rem;
     }
-    .inheritance-options {
-      padding-top: 0.5rem;
-    }
-    .pill-btn {
-      padding: 0.5rem 0.75rem;
-      color: var(--tpi-text-secondary);
-      font: inherit;
-      cursor: pointer;
-      text-align: center;
-    }
-    .pill-btn.active,
-    .pill-btn.selected {
-      border-color: var(--tpi-primary);
-      background: color-mix(in srgb, var(--tpi-primary) 15%, transparent);
-      color: var(--tpi-primary);
-      font-weight: 600;
-    }
-    .pill-btn.lg {
-      min-height: 2.75rem;
-      color: var(--text-primary);
-      font-weight: 600;
-    }
-    .pill-btn:disabled {
-      opacity: 0.65;
-      cursor: not-allowed;
-    }
-    .search-box,
-    .search-inner {
-      position: relative;
-    }
-    .search-inner {
-      display: flex;
-      align-items: center;
-    }
+    /* The new subject action sits beside the picker's control, under its label. */
     .subject-input-row {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 0.5rem;
     }
-    .subject-input-row .search-inner {
+    .subject-input-row generic-button {
+      margin-top: 1.5rem;
+    }
+    .subject-picker {
       flex: 1;
       min-width: 0;
     }
-    .arcade-search-input {
-      width: 100%;
-      height: 2.5rem;
-      padding: 0 2rem 0 0.75rem;
-      color: var(--text-primary);
-      outline: none;
-    }
-    .arcade-search-input:focus {
-      border-color: var(--tpi-primary);
-    }
-    .dropdown-arrow,
-    .cyan-btn {
-      border: 0;
-      background: none;
-      cursor: pointer;
-    }
-    .dropdown-arrow {
-      position: absolute;
-      right: 0.75rem;
-      font-size: 0.7rem;
-      color: var(--tpi-text-secondary);
-    }
-    .dropdown-menu-list {
-      position: absolute;
-      top: 100%;
-      left: 0;
-      right: 0;
-      z-index: 50;
-      max-height: 10rem;
-      overflow-y: auto;
-      background: var(--bg-surface);
-      border: 1px solid var(--tpi-primary);
-      border-radius: 4px;
-      margin-top: 0.25rem;
-    }
-    .dropdown-menu-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      padding: 0.5rem 0.75rem;
-      cursor: pointer;
-      color: inherit;
-      font: inherit;
-      text-align: left;
-      background: transparent;
-      border: 0;
-      border-bottom: var(--line);
-    }
-    .dropdown-menu-item:hover,
-    .dropdown-menu-item.selected {
-      background: color-mix(in srgb, var(--tpi-primary) 12%, transparent);
-    }
-    .dropdown-empty {
-      padding: 0.75rem;
-      font-size: 0.85rem;
-      color: var(--tpi-text-secondary);
-      text-align: center;
+    /* A field never widens the step past the drawer. */
+    .step-content > * {
+      min-width: 0;
     }
     .flex-between {
       display: flex;
@@ -1287,13 +1179,11 @@ function cohortYear(startDate: string): number {
       flex-wrap: wrap;
     }
     .assigned-chips-container,
-    .checkbox-label,
     .color-select-row {
       display: flex;
       gap: 0.5rem;
     }
-    .assigned-chips-container,
-    .checkbox-label {
+    .assigned-chips-container {
       align-items: center;
     }
     .prof-chip {
@@ -1304,18 +1194,6 @@ function cohortYear(startDate: string): number {
       border: 1px solid var(--tpi-primary);
       border-radius: 4px;
       padding: 0.15rem 0.4rem;
-    }
-    .cyan-btn {
-      padding: 0;
-      font-size: 0.8rem;
-      font-weight: 600;
-    }
-    .checkbox-label {
-      font-size: 0.825rem;
-      cursor: pointer;
-    }
-    .checkbox-label input {
-      accent-color: var(--tpi-primary);
     }
     .color-select-row {
       align-items: flex-end;
@@ -1338,16 +1216,8 @@ function cohortYear(startDate: string): number {
     .summary-row {
       font-size: 0.85rem;
     }
-    .prof-item-content {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 0.15rem 0.75rem;
-      min-width: 0;
-    }
     .summary-key,
     .inheritance-help,
-    .item-sub,
     .no-prof-hint {
       color: var(--tpi-text-secondary);
       font-size: 0.75rem;
@@ -1369,17 +1239,12 @@ function cohortYear(startDate: string): number {
       font-size: 0.85rem;
       font-weight: 600;
     }
-    .inheritance-subtitle,
-    .add-tag {
+    .inheritance-subtitle {
+      color: var(--text-primary);
       font-size: 0.75rem;
       font-weight: 600;
     }
-    .inheritance-subtitle {
-      color: var(--text-primary);
-    }
-    .cyan-btn,
     .clone-options-title,
-    .add-tag,
     .summary-val-cloned {
       color: var(--tpi-primary);
     }
@@ -1421,15 +1286,23 @@ function cohortYear(startDate: string): number {
     @media (max-width: 36rem) {
       .grid-2,
       .grid-3,
-      .modality-pills {
+      .modality-pills,
+      .clone-section-content-grid {
         grid-template-columns: 1fr;
+      }
+      /* Narrow: the new subject action goes under the picker. */
+      .subject-input-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .subject-input-row generic-button {
+        margin-top: 0;
       }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CourseCohortFormModalComponent {
-  private readonly elementRef = inject(ElementRef);
   private readonly authService = inject(AuthService, { optional: true });
   private readonly i18n = inject(I18nPort);
 
@@ -1437,6 +1310,10 @@ export class CourseCohortFormModalComponent {
   readonly initialCohort = input<CourseCohortItem | null>(null);
   readonly cloneOriginCohort = input<CourseCohortItem | null>(null);
   readonly existingCohorts = input<CourseCohortItem[]>([]);
+  readonly originRoadmap = input<Roadmap | null>(null);
+  readonly originMaterials = input<CourseContent[]>([]);
+  readonly originRoadmapLoading = input(false);
+  readonly originRoadmapError = input('');
   readonly courseBases = input<CourseBaseResponse[]>([]);
   readonly professors = input<ProfessorOption[]>([]);
   readonly initialCourseBaseId = input<string>('');
@@ -1453,18 +1330,23 @@ export class CourseCohortFormModalComponent {
   /** The user asked to load the options of `loadError` again. */
   readonly loadRetried = output<void>();
   readonly submitted = output<CreateCourseCohortRequest>();
-  readonly cloneSubmitted = output<{ originCohortId: string; payload: CloneCourseCohortRequest }>();
+  readonly cloneSubmitted = output<{
+    originCohortId: string;
+    payload: CloneCourseCohortRequest;
+    selection?: CloneCourseContentSelection;
+  }>();
+  readonly originCohortSelected = output<string>();
   readonly cancelled = output<void>();
 
   readonly creationMode = signal<'NEW' | 'CLONE'>('NEW');
 
   // Clonación
   readonly selectedOriginCohortId = signal('');
+  /** What the user types in the origin picker; it searches the name and the subject. */
   readonly originCohortSearch = signal('');
-  readonly isOriginDropdownOpen = signal(false);
   readonly cohortName = signal('');
   /** Course base picked in "new" mode, kept aside while the clone mode shows the origin's one. */
-  private newModeCourseBase = { id: '', search: '' };
+  private newModeCourseBaseId = '';
   /** Last automatic clone name, to tell it apart from a name the user typed. */
   private lastSuggestedCloneName = '';
   private autoAssignedProfessor = false;
@@ -1480,7 +1362,30 @@ export class CourseCohortFormModalComponent {
   readonly inheritVisibility = signal(true);
   readonly inheritProfessors = signal(true);
   readonly inheritSections = signal(true);
+  readonly inheritMaterials = signal(true);
   readonly inheritRestrictions = signal(true);
+  readonly selectedCloneSectionIds = signal<ReadonlySet<string>>(new Set());
+  readonly selectedCloneMaterialIds = signal<ReadonlySet<string>>(new Set());
+  readonly selectedCloneActivityIds = signal<ReadonlySet<string>>(new Set());
+  readonly isCloneContentDisclosureOpen = signal(true);
+  readonly openCloneSections = signal<Readonly<Record<string, boolean>>>({});
+  readonly cloneSections = computed(() => {
+    const roadmap = this.originRoadmap();
+    return roadmap ? withSubsections(roadmap.sections) : [];
+  });
+
+  /** The signal of each setting the user can inherit one by one. */
+  private readonly inheritedSetting: Readonly<Record<InheritableSetting, WritableSignal<boolean>>> =
+    {
+      modality: this.inheritModality,
+      schedule: this.inheritSchedule,
+      capacity: this.inheritCapacity,
+      description: this.inheritDescription,
+      color: this.inheritColor,
+      tags: this.inheritTags,
+      visibility: this.inheritVisibility,
+    };
+  readonly inheritableSettings = INHERITABLE_SETTINGS;
 
   readonly modalTitle = computed(() => {
     if (this.title()) return this.title();
@@ -1492,17 +1397,14 @@ export class CourseCohortFormModalComponent {
   });
 
   /**
-   * One polite region for the whole form: the hand-made field errors, said together when they
-   * change. An alert per field would interrupt on every date the person picks.
+   * One polite region for the date errors, said together when they change: an alert per field
+   * would interrupt on every date the person picks. The pickers and the enrollment fields
+   * announce their own errors.
    */
   readonly errorSummary = computed(() =>
     [
-      this.originCohortIdError(),
-      this.courseBaseIdError(),
       this.startDateError(),
       this.endDateError(),
-      this.enrollmentDeadlineError(),
-      this.maxStudentsError(),
       this.canEnableAi() ? '' : this.i18n.t('courses.cohortForm.aiBlocked'),
     ]
       .filter(message => message !== '')
@@ -1534,11 +1436,9 @@ export class CourseCohortFormModalComponent {
 
   // Paso 0: Curso y Docentes
   readonly courseBaseId = signal('');
-  readonly courseBaseSearch = signal('');
-  readonly isCourseDropdownOpen = signal(false);
   readonly assignedProfessors = signal<ProfessorOption[]>([]);
+  /** What the user types in the professor picker; it searches the name and the email. */
   readonly professorSearch = signal('');
-  readonly isProfDropdownOpen = signal(false);
   readonly displayName = signal('');
   /** Short description of the course, also kept in the legacy `description` key. */
   readonly description = signal('');
@@ -1612,16 +1512,39 @@ export class CourseCohortFormModalComponent {
 
   readonly hasSubmitted = signal(false);
 
-  readonly filteredCourseBases = computed(() => {
-    const query = this.courseBaseSearch().toLowerCase().trim();
-    return this.courseBases()
-      .filter(
-        course =>
-          !query ||
-          course.name.toLowerCase().includes(query) ||
-          course.id.toLowerCase().includes(query),
-      )
-      .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
+  /** The subjects in alphabetical order; the picker filters them by what the user types. */
+  readonly courseBaseOptions = computed<SearchableSelectOption[]>(() =>
+    [...this.courseBases()]
+      .sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }))
+      .map(course => ({ value: course.id, label: course.name })),
+  );
+
+  readonly creationModeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const disabled = this.submitting();
+    return [
+      { value: 'NEW', label: this.i18n.t('courses.cohortForm.modeNew'), disabled },
+      { value: 'CLONE', label: this.i18n.t('courses.cohortForm.modeClone'), disabled },
+    ];
+  });
+
+  readonly settingsInheritanceOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    const disabled = this.submitting();
+    return [
+      { value: 'ALL', label: this.i18n.t('courses.cohortForm.settingsAll'), disabled },
+      { value: 'CUSTOM', label: this.i18n.t('courses.cohortForm.settingsCustom'), disabled },
+    ];
+  });
+
+  readonly modalityOptions = computed<GenericRadioOption[]>(() => {
+    this.i18n.lang();
+    const disabled = this.submitting();
+    return MODALITIES.map(value => ({
+      value,
+      label: this.i18n.t(`courses.cohortForm.modalityPills.${value}`),
+      disabled,
+    }));
   });
 
   /** Year shown in the name placeholder example: the start date's, or the current one. */
@@ -1713,12 +1636,32 @@ export class CourseCohortFormModalComponent {
   });
 
   readonly filteredOriginCohorts = computed(() => {
-    const query = this.originCohortSearch().toLowerCase().trim();
+    const selected = this.selectedOriginCohort();
+    const enteredText = this.originCohortSearch().trim();
+    const normalizedEnteredText = normalizeSearch(enteredText);
+    const normalizedSelectedName = selected
+      ? normalizeSearch(this.getCohortDisplayName(selected))
+      : '';
+    const query =
+      selected && normalizedEnteredText === normalizedSelectedName ? '' : normalizedEnteredText;
     return this.existingCohorts().filter(cohort => {
-      const dispName = this.getCohortDisplayName(cohort).toLowerCase();
-      const baseName = (cohort.courseBaseName || '').toLowerCase();
+      const dispName = normalizeSearch(this.getCohortDisplayName(cohort));
+      const baseName = normalizeSearch(cohort.courseBaseName || '');
       return !query || dispName.includes(query) || baseName.includes(query);
     });
+  });
+
+  readonly originCohortOptions = computed<SearchableSelectOption[]>(() => {
+    this.i18n.lang();
+    return this.filteredOriginCohorts().map(cohort => ({
+      value: cohort.id,
+      label: this.getCohortDisplayName(cohort),
+      description: this.i18n.t('courses.cohortForm.originItemPeriod', {
+        name: cohort.courseBaseName,
+        start: cohort.startDate,
+        end: cohort.endDate,
+      }),
+    }));
   });
 
   readonly inheritedItemsSummary = computed(() => {
@@ -1727,16 +1670,11 @@ export class CourseCohortFormModalComponent {
     if (this.inheritSettings()) {
       keys.push('allSettings');
     } else {
-      if (this.inheritModality()) keys.push('modality');
-      if (this.inheritSchedule()) keys.push('schedule');
-      if (this.inheritCapacity()) keys.push('capacity');
-      if (this.inheritDescription()) keys.push('description');
-      if (this.inheritColor()) keys.push('color');
-      if (this.inheritTags()) keys.push('tags');
-      if (this.inheritVisibility()) keys.push('visibility');
+      keys.push(...INHERITABLE_SETTINGS.filter(setting => this.inheritedSetting[setting]()));
     }
     if (this.inheritProfessors()) keys.push('professors');
     if (this.inheritSections()) keys.push('sections');
+    if (this.inheritMaterials()) keys.push('materials');
     if (this.inheritRestrictions()) keys.push('restrictions');
     const items = keys.map(key => this.i18n.t(`courses.cohortForm.inheritedItems.${key}`));
     return items.length > 0
@@ -1745,7 +1683,7 @@ export class CourseCohortFormModalComponent {
   });
 
   readonly filteredProfessors = computed(() => {
-    const query = this.professorSearch().toLowerCase().trim();
+    const query = normalizeSearch(this.professorSearch().trim());
     const assignedIds = new Set(this.assignedProfessors().map(p => p.id));
     const currentUser = this.authService?.currentUser();
     const currentUserId = currentUser?.id;
@@ -1756,10 +1694,18 @@ export class CourseCohortFormModalComponent {
         (!currentUserId || prof.id !== currentUserId) &&
         (!currentUserEmail || prof.email?.toLowerCase() !== currentUserEmail) &&
         (!query ||
-          prof.name.toLowerCase().includes(query) ||
-          Boolean(prof.email?.toLowerCase().includes(query))),
+          normalizeSearch(prof.name).includes(query) ||
+          Boolean(prof.email && normalizeSearch(prof.email).includes(query))),
     );
   });
+
+  readonly professorOptions = computed<SearchableSelectOption[]>(() =>
+    this.filteredProfessors().map(prof => ({
+      value: prof.id,
+      label: prof.name,
+      ...(prof.email ? { description: prof.email } : {}),
+    })),
+  );
 
   readonly assignedProfessorsNames = computed(() =>
     this.assignedProfessors()
@@ -1911,9 +1857,6 @@ export class CourseCohortFormModalComponent {
         const match = this.courseBases().find(c => c.name === cohort.courseBaseName);
         if (match) {
           this.courseBaseId.set(match.id);
-          this.courseBaseSearch.set(match.name);
-        } else if (cohort.courseBaseName) {
-          this.courseBaseSearch.set(cohort.courseBaseName);
         }
         const s = readCohortSettings(cohort.settings);
         this.displayName.set(s.displayName);
@@ -1934,12 +1877,8 @@ export class CourseCohortFormModalComponent {
         const initialId = this.initialCourseBaseId();
         if (initialId) {
           this.courseBaseId.set(initialId);
-          const match = this.courseBases().find(c => c.id === initialId);
-          if (match) this.courseBaseSearch.set(match.name);
         } else if (this.courseBases().length === 1 && !this.courseBaseId()) {
-          const single = this.courseBases()[0];
-          this.courseBaseId.set(single.id);
-          this.courseBaseSearch.set(single.name);
+          this.courseBaseId.set(this.courseBases()[0].id);
         }
 
         if (!this.scheduleDefaultsApplied) {
@@ -1963,6 +1902,39 @@ export class CourseCohortFormModalComponent {
     });
 
     effect(() => {
+      const roadmap = this.originRoadmap();
+      const sections = roadmap ? withSubsections(roadmap.sections) : [];
+      untracked(() => {
+        this.openCloneSections.set({});
+        this.selectedCloneSectionIds.set(new Set(sections.map(section => section.id)));
+        this.selectedCloneMaterialIds.set(
+          new Set(
+            this.originMaterials()
+              .map(material => material.id)
+              .concat(
+                sections.flatMap(section =>
+                  section.activities.flatMap(activity =>
+                    isEditableActivity(activity) && activity.contentId ? [activity.contentId] : [],
+                  ),
+                ),
+              ),
+          ),
+        );
+        this.selectedCloneActivityIds.set(
+          new Set(
+            sections.flatMap(section =>
+              section.activities.flatMap(activity =>
+                isEditableActivity(activity) && this.isCloneChallenge(activity)
+                  ? [activity.id]
+                  : [],
+              ),
+            ),
+          ),
+        );
+      });
+    });
+
+    effect(() => {
       if (!this.canEnableAi()) {
         this.aiEnabled.set(false);
       }
@@ -1980,15 +1952,18 @@ export class CourseCohortFormModalComponent {
 
     if (mode === 'NEW') {
       // Cloning writes the origin's course base into the shared fields; give back the one chosen here.
-      this.courseBaseId.set(this.newModeCourseBase.id);
-      this.courseBaseSearch.set(this.newModeCourseBase.search);
+      this.courseBaseId.set(this.newModeCourseBaseId);
       return;
     }
 
-    this.newModeCourseBase = { id: this.courseBaseId(), search: this.courseBaseSearch() };
-    const origin = this.selectedOriginCohort() ?? this.existingCohorts()[0];
+    this.newModeCourseBaseId = this.courseBaseId();
+    const origin = this.selectedOriginCohort() ?? this.cloneOriginCohort();
     if (origin) {
       this.selectOriginCohort(origin);
+    } else {
+      this.selectedOriginCohortId.set('');
+      this.originCohortSearch.set('');
+      this.courseBaseId.set('');
     }
   }
 
@@ -2004,40 +1979,202 @@ export class CourseCohortFormModalComponent {
     this.inheritVisibility.set(checked);
   }
 
-  setSettingInheritance(
-    setting: 'modality' | 'schedule' | 'capacity' | 'description' | 'color' | 'tags' | 'visibility',
-    checked: boolean,
-  ): void {
+  isSettingInherited(setting: InheritableSetting): boolean {
+    return this.inheritedSetting[setting]();
+  }
+
+  setSettingInheritance(setting: InheritableSetting, checked: boolean): void {
     this.settingsInheritanceMode.set('CUSTOM');
     this.inheritSettings.set(false);
-    switch (setting) {
-      case 'modality':
-        this.inheritModality.set(checked);
-        break;
-      case 'schedule':
-        this.inheritSchedule.set(checked);
-        break;
-      case 'capacity':
-        this.inheritCapacity.set(checked);
-        break;
-      case 'description':
-        this.inheritDescription.set(checked);
-        break;
-      case 'color':
-        this.inheritColor.set(checked);
-        break;
-      case 'tags':
-        this.inheritTags.set(checked);
-        break;
-      case 'visibility':
-        this.inheritVisibility.set(checked);
-        break;
-    }
+    this.inheritedSetting[setting].set(checked);
   }
 
   setSettingsInheritanceMode(mode: 'ALL' | 'CUSTOM'): void {
     this.settingsInheritanceMode.set(mode);
     this.toggleAllSettings(mode === 'ALL');
+  }
+
+  /** Materials only exist within cloned sections, so a cleared parent also clears this choice. */
+  setInheritSections(checked: boolean): void {
+    this.inheritSections.set(checked);
+    if (!checked) {
+      this.inheritMaterials.set(false);
+      this.clearCloneContentSelection();
+    } else if (this.selectedCloneSectionIds().size === 0) {
+      this.selectAllCloneContent();
+    }
+  }
+
+  setInheritMaterials(checked: boolean): void {
+    if (!this.inheritSections()) return;
+    this.inheritMaterials.set(checked);
+    if (!checked) this.selectedCloneMaterialIds.set(new Set());
+    else {
+      this.selectedCloneMaterialIds.set(
+        new Set(
+          this.originMaterials()
+            .map(material => material.id)
+            .concat(
+              this.cloneSections().flatMap(section =>
+                section.activities.flatMap(activity =>
+                  isEditableActivity(activity) && activity.contentId ? [activity.contentId] : [],
+                ),
+              ),
+            ),
+        ),
+      );
+    }
+  }
+
+  editableActivities(section: Section): EditableActivity[] {
+    return section.activities.filter(isEditableActivity);
+  }
+
+  cloneSectionItemCount(section: Section): number {
+    return (
+      this.unlinkedMaterialsForSection(section).length +
+      this.editableActivities(section).filter(
+        activity => this.isCloneChallenge(activity) || Boolean(activity.contentId),
+      ).length
+    );
+  }
+
+  isCloneSectionOpen(sectionId: string, position: number): boolean {
+    return this.openCloneSections()[sectionId] ?? position === 0;
+  }
+
+  setCloneSectionOpen(sectionId: string, open: boolean): void {
+    this.openCloneSections.update(current => ({ ...current, [sectionId]: open }));
+  }
+
+  isCloneChallenge(activity: EditableActivity): boolean {
+    return (
+      activity.type === 'theoretical-challenge' ||
+      activity.type === 'practical-challenge' ||
+      activity.type === 'boss'
+    );
+  }
+
+  materialsForSection(section: Section): CourseContent[] {
+    const sectionId = section.courseSectionId ?? section.id;
+    return this.originMaterials().filter(material => material.courseSectionId === sectionId);
+  }
+
+  /** Materials already represented by a reading node have their own node checkbox. */
+  unlinkedMaterialsForSection(section: Section): CourseContent[] {
+    const linkedIds = new Set(
+      section.activities.filter(isEditableActivity).map(activity => activity.contentId),
+    );
+    return this.materialsForSection(section).filter(material => !linkedIds.has(material.id));
+  }
+
+  generalCloneMaterials(): CourseContent[] {
+    return this.originMaterials().filter(material => material.courseSectionId === null);
+  }
+
+  isCloneSectionSelected(sectionId: string): boolean {
+    return this.selectedCloneSectionIds().has(sectionId);
+  }
+
+  isCloneMaterialSelected(materialId: string): boolean {
+    return this.selectedCloneMaterialIds().has(materialId);
+  }
+
+  isCloneActivitySelected(activityId: string): boolean {
+    return this.selectedCloneActivityIds().has(activityId);
+  }
+
+  selectAllCloneContent(): void {
+    const sections = this.cloneSections();
+    this.selectedCloneSectionIds.set(new Set(sections.map(section => section.id)));
+    this.selectedCloneMaterialIds.set(
+      new Set(
+        this.originMaterials()
+          .map(material => material.id)
+          .concat(
+            sections.flatMap(section =>
+              section.activities.flatMap(activity =>
+                isEditableActivity(activity) && activity.contentId ? [activity.contentId] : [],
+              ),
+            ),
+          ),
+      ),
+    );
+    this.selectedCloneActivityIds.set(
+      new Set(
+        sections.flatMap(section =>
+          section.activities.flatMap(activity =>
+            isEditableActivity(activity) && this.isCloneChallenge(activity) ? [activity.id] : [],
+          ),
+        ),
+      ),
+    );
+    this.inheritSections.set(sections.length > 0);
+    this.inheritMaterials.set(this.selectedCloneMaterialIds().size > 0);
+  }
+
+  clearCloneContentSelection(): void {
+    this.selectedCloneSectionIds.set(new Set());
+    this.selectedCloneMaterialIds.set(new Set());
+    this.selectedCloneActivityIds.set(new Set());
+    this.inheritSections.set(false);
+    this.inheritMaterials.set(false);
+  }
+
+  setCloneSectionSelected(section: Section, checked: boolean): void {
+    const sections = new Set(this.selectedCloneSectionIds());
+    const materials = new Set(this.selectedCloneMaterialIds());
+    const activities = new Set(this.selectedCloneActivityIds());
+    const sectionTree = withSubsections([section]);
+    for (const child of sectionTree) {
+      if (checked) sections.add(child.id);
+      else sections.delete(child.id);
+      for (const activity of child.activities.filter(isEditableActivity)) {
+        if (activity.contentId) {
+          if (checked && this.inheritMaterials()) materials.add(activity.contentId);
+          else materials.delete(activity.contentId);
+        } else if (this.isCloneChallenge(activity)) {
+          if (checked) activities.add(activity.id);
+          else activities.delete(activity.id);
+        }
+      }
+      if (this.inheritMaterials()) {
+        for (const material of this.materialsForSection(child)) {
+          if (checked) materials.add(material.id);
+          else materials.delete(material.id);
+        }
+      }
+    }
+    this.selectedCloneSectionIds.set(sections);
+    this.selectedCloneMaterialIds.set(materials);
+    this.selectedCloneActivityIds.set(activities);
+    this.inheritSections.set(sections.size > 0);
+    this.inheritMaterials.set(materials.size > 0);
+  }
+
+  setCloneMaterialSelected(section: Section | null, materialId: string, checked: boolean): void {
+    const materials = new Set(this.selectedCloneMaterialIds());
+    const sections = new Set(this.selectedCloneSectionIds());
+    if (checked) {
+      materials.add(materialId);
+      if (section) sections.add(section.id);
+    } else materials.delete(materialId);
+    this.selectedCloneMaterialIds.set(materials);
+    this.selectedCloneSectionIds.set(sections);
+    this.inheritSections.set(sections.size > 0);
+    this.inheritMaterials.set(materials.size > 0);
+  }
+
+  setCloneActivitySelected(section: Section, activityId: string, checked: boolean): void {
+    const activities = new Set(this.selectedCloneActivityIds());
+    const sections = new Set(this.selectedCloneSectionIds());
+    if (checked) {
+      activities.add(activityId);
+      sections.add(section.id);
+    } else activities.delete(activityId);
+    this.selectedCloneActivityIds.set(activities);
+    this.selectedCloneSectionIds.set(sections);
+    this.inheritSections.set(sections.size > 0);
   }
 
   /**
@@ -2053,6 +2190,15 @@ export class CourseCohortFormModalComponent {
     }
     if (!this.startTime()) this.startTime.set(DEFAULT_CLASS_START_TIME);
     if (!this.endTime()) this.endTime.set(DEFAULT_CLASS_END_TIME);
+  }
+
+  /** Tomorrow in the user's local calendar, represented as an ISO date without UTC conversion. */
+  private tomorrowIso(): string {
+    const [year, month, day] = this.todayIso.split('-').map(Number);
+    const tomorrow = new Date(year, month - 1, day + 1);
+    return `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(
+      tomorrow.getDate(),
+    ).padStart(2, '0')}`;
   }
 
   onStartDate(iso: string): void {
@@ -2088,88 +2234,65 @@ export class CourseCohortFormModalComponent {
     if (iso !== null) this.endDate.set(iso);
   }
 
-  onMaxStudentsInput(event: Event): void {
-    this.maxStudents.set((event.target as HTMLInputElement).value);
+  onCreationModeChange(value: string): void {
+    if (value === 'NEW' || value === 'CLONE') this.setCreationMode(value);
   }
 
-  onDeadlineInput(event: Event): void {
-    this.enrollmentDeadline.set((event.target as HTMLInputElement).value);
+  onSettingsInheritanceChange(value: string): void {
+    if (value === 'ALL' || value === 'CUSTOM') this.setSettingsInheritanceMode(value);
   }
 
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: MouseEvent): void {
-    const target = event.target as Node | null;
-    const host = this.elementRef.nativeElement as HTMLElement | null;
-    if (target && host && !host.contains(target)) {
-      this.isCourseDropdownOpen.set(false);
-      this.isProfDropdownOpen.set(false);
-      this.isOriginDropdownOpen.set(false);
-    }
+  onModalityChange(value: string | undefined): void {
+    const modality = MODALITIES.find(option => option === value);
+    if (modality) this.modality.set(modality);
   }
 
-  toggleOriginDropdown(): void {
-    if (!this.submitting()) {
-      this.isOriginDropdownOpen.update(v => !v);
-    }
-  }
-
-  onOriginCohortSearchInput(event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
-    this.originCohortSearch.set(val);
-    this.isOriginDropdownOpen.set(true);
-    if (!val) {
+  onOriginCohortPicked(id: string): void {
+    if (!id) {
       this.selectedOriginCohortId.set('');
+      this.originCohortSelected.emit('');
+      return;
+    }
+    const cohort = this.existingCohorts().find(c => c.id === id);
+    if (cohort) this.selectOriginCohort(cohort);
+  }
+
+  onOriginCohortSearchChange(query: string): void {
+    this.originCohortSearch.set(query);
+    if (query && this.selectedOriginCohortId()) {
+      this.selectedOriginCohortId.set('');
+      this.originCohortSelected.emit('');
     }
   }
 
   selectOriginCohort(cohort: CourseCohortItem): void {
     this.selectedOriginCohortId.set(cohort.id);
-    this.originCohortSearch.set(this.getCohortDisplayName(cohort));
-    this.isOriginDropdownOpen.set(false);
+    this.originCohortSelected.emit(cohort.id);
+    this.originCohortSearch.set('');
+
+    // The modal may initialize the new-course date before clone mode is selected.
+    // Move that untouched default to tomorrow so the clone is ready for the next course day.
+    if (this.startDate() === this.todayIso && this.endDateSuggested) {
+      this.onStartDateText(formatDisplayDate(this.tomorrowIso()));
+    }
 
     const match = this.courseBases().find(c => c.name === cohort.courseBaseName);
     if (match) {
       this.courseBaseId.set(match.id);
-      this.courseBaseSearch.set(match.name);
-    }
-  }
-
-  toggleCourseDropdown(): void {
-    if (!this.submitting()) {
-      this.isCourseDropdownOpen.update(v => !v);
-    }
-  }
-
-  onCourseSearchInput(event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
-    this.courseBaseSearch.set(val);
-    this.isCourseDropdownOpen.set(true);
-    if (!val) {
-      this.courseBaseId.set('');
     }
   }
 
   requestCreateCourseBase(): void {
-    this.isCourseDropdownOpen.set(false);
     this.createCourseBaseRequested.emit();
   }
 
   selectCourseBase(course: CourseBaseResponse): void {
     this.courseBaseId.set(course.id);
-    this.courseBaseSearch.set(course.name);
-    this.isCourseDropdownOpen.set(false);
   }
 
-  toggleProfDropdown(): void {
-    if (!this.submitting()) {
-      this.isProfDropdownOpen.update(v => !v);
-    }
-  }
-
-  onProfSearchInput(event: Event): void {
-    const val = (event.target as HTMLInputElement).value;
-    this.professorSearch.set(val);
-    this.isProfDropdownOpen.set(true);
+  onProfessorPicked(id: string): void {
+    const prof = this.professors().find(p => p.id === id);
+    if (prof) this.addProfessor(prof);
   }
 
   addProfessor(prof: ProfessorOption): void {
@@ -2177,7 +2300,6 @@ export class CourseCohortFormModalComponent {
       this.assignedProfessors.update(list => [...list, prof]);
     }
     this.professorSearch.set('');
-    this.isProfDropdownOpen.set(false);
   }
 
   addSelfAsProfessor(): void {
@@ -2307,6 +2429,11 @@ export class CourseCohortFormModalComponent {
 
       this.cloneSubmitted.emit({
         originCohortId: this.selectedOriginCohortId(),
+        selection: {
+          sectionIds: [...this.selectedCloneSectionIds()],
+          materialIds: [...this.selectedCloneMaterialIds()],
+          activityIds: [...this.selectedCloneActivityIds()],
+        },
         payload: {
           startDate: this.startDate().trim(),
           endDate: this.endDate().trim(),
@@ -2322,6 +2449,7 @@ export class CourseCohortFormModalComponent {
           inheritVisibility: this.inheritVisibility(),
           inheritProfessors: this.inheritProfessors(),
           inheritSections: this.inheritSections(),
+          inheritMaterials: this.inheritSections() && this.inheritMaterials(),
           inheritRestrictions: this.inheritRestrictions(),
           ...(profsList ? { professors: profsList } : {}),
         },

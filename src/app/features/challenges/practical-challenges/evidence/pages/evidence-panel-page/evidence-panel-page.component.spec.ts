@@ -470,7 +470,7 @@ describe('EvidencePanelPageComponent', () => {
     const component = fixture.componentInstance;
     const timeline = root.querySelector('app-evidence-timeline');
     const marks = root.querySelector('app-evidence-review-marks');
-    expect(root.querySelectorAll('[role="tab"]').length).toBe(6);
+    expect(root.querySelectorAll('[role="tab"]').length).toBe(5);
     expect(root.querySelectorAll('[role="tabpanel"]:not([hidden])').length).toBe(1);
     const summaryPanel = root.querySelector('#professor-review-panel-summary');
     expect(summaryPanel?.querySelector('app-evidence-challenge-info')).toBeNull();
@@ -497,7 +497,6 @@ describe('EvidencePanelPageComponent', () => {
       'Desafío y entrega',
       'Comparación',
       'Origen y proceso',
-      'Defensa oral',
       'Mis marcas 0',
     ]);
     expect(root.querySelector('#review-mark-form-title')).not.toBeNull();
@@ -525,12 +524,7 @@ describe('EvidencePanelPageComponent', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const component = fixture.componentInstance;
-    for (const selector of [
-      'app-evidence-similarity',
-      'app-evidence-provenance',
-      'app-evidence-replay',
-      'app-evidence-defense-points',
-    ]) {
+    for (const selector of ['app-evidence-similarity', 'app-evidence-provenance']) {
       expect(root.querySelector(selector)).toBeNull();
     }
 
@@ -545,13 +539,6 @@ describe('EvidencePanelPageComponent', () => {
     fixture.detectChanges();
     expect(
       root.querySelector('#professor-review-panel-origin app-evidence-provenance'),
-    ).not.toBeNull();
-    expect(root.querySelector('#professor-review-panel-origin app-evidence-replay')).not.toBeNull();
-
-    component.openTab('defense');
-    fixture.detectChanges();
-    expect(
-      root.querySelector('#professor-review-panel-defense app-evidence-defense-points'),
     ).not.toBeNull();
   });
 

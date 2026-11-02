@@ -26,6 +26,20 @@ export type ReviewReason =
   | 'REVIEW';
 
 /**
+ * D24 (T-R3): how the AI graded one weighted criterion of the rubric. Only for the
+ * professor: it never reaches the student's feedback.
+ */
+export interface CriterionScore {
+  readonly key: string;
+  readonly name: string;
+  /** The weight of the criterion, on 100. */
+  readonly weight: number;
+  /** How much of the criterion the answer meets, from 0 to 1. */
+  readonly score: number;
+  readonly justification: string;
+}
+
+/**
  * The Tema 07 suggestion for an open answer (HU91), only for the professor:
  * the student never sees the terms, the score nor the justification. Every
  * code may bring a value this front does not know yet, which reads as
@@ -54,6 +68,12 @@ export interface CorrectionSuggestion {
   readonly score: number | null;
   /** D19: why the AI graded it so, only with `APPLIED`. Shown as text. */
   readonly justification: string | null;
+  /**
+   * D24 (T-R3): the breakdown by criterion, whole and only with `APPLIED`; `null` otherwise.
+   * It does not change the grade: `suggestedPoints` already is the weighted total. Absent in
+   * answers queued before the service sent it.
+   */
+  readonly criteriaScores?: readonly CriterionScore[] | null;
 }
 
 /** Datos de una respuesta anónima, compartidos por corrección y rectificación. */
@@ -78,6 +98,8 @@ export interface CorrectionAnswer {
 }
 
 export interface PendingCorrection extends CorrectionAnswer {
+  /** Who wrote the answer: the queue is not anonymous anymore. Named by account, never shown as an id. */
+  readonly studentId?: string | null;
   /** HU123 / HU121: what the professor wrote for the student of a graded answer, if anything. */
   readonly teacherFeedback?: string | null;
   /**
