@@ -1036,21 +1036,6 @@ export class BadgesCatalogPageComponent {
     message: string;
   } | null>(null);
 
-  /** The offer is available while the course has no XP, level or streak badge. */
-  protected readonly canSuggest = computed(
-    () =>
-      this.isTeacher() &&
-      // An empty list from a catalog that did not load is not a course without those badges.
-      this.catalog.hasValue() &&
-      !this.loadError() &&
-      !this.badges().some(
-        badge =>
-          badge.criterion === 'MIN_XP' ||
-          badge.criterion === 'LEVEL_REACHED' ||
-          badge.criterion === 'MAX_STREAK',
-      ),
-  );
-
   /** Raw input stays as text so an empty or fractional number can show a field error. */
   protected readonly suggestedValues = signal<Readonly<Record<string, string>>>(
     Object.fromEntries(SUGGESTED_BADGES.map(badge => [badge.key, String(badge.value)])),

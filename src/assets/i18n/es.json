@@ -4043,14 +4043,10 @@
       "showRecommended": "Ver solo los recomendados"
     },
     "suggested": {
-      "title": "Podés sumar insignias de XP, nivel y racha",
-      "description": "Elegí las sugeridas que quieras agregar al curso. Después podés editarlas o quitarlas.",
-      "create": "Crear insignias sugeridas",
       "creating": "Creando…",
       "panelTitle": "Insignias sugeridas",
-      "cardPick": "Elegir",
-      "cardPicked": "Elegida",
       "panelHelp": "Elegí cuáles crear y, si querés, cambiá sus valores. También podés editarlas o quitarlas después.",
+      "allCreated": "Todas las insignias sugeridas ya están en el curso.",
       "selectAll": "Elegir todas",
       "selectNone": "Ninguna",
       "valueLabel": {

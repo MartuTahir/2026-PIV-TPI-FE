@@ -186,20 +186,11 @@
   }
 }
 
-.new-badge {
+.badge-actions {
   display: flex;
-  width: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-3);
   margin-bottom: var(--space-5);
-}
-
-.new-badge ::ng-deep .btn {
-  flex: 1;
-  border-style: dashed;
-}
-
-.suggested-offer {
-  display: block;
-  margin-bottom: var(--space-4);
 }
 
 .suggested-outcome {

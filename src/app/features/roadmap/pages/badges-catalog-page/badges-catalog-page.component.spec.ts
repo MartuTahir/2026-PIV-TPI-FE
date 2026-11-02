@@ -49,7 +49,6 @@ interface BadgesCatalogInternals {
   ruleLocked: Signal<boolean>;
   repeatedRule: Signal<BadgeCatalog | null>;
   repeatedRuleText: Signal<string>;
-  canSuggest: Signal<boolean>;
   statsOpen: WritableSignal<boolean>;
   showHidden: WritableSignal<boolean>;
   hiddenCount: Signal<number>;
@@ -1041,15 +1040,66 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.repeatedRule()?.badgeId).toBe('b-5');
     });
 
-    it('offers suggested badges to a teacher with no XP, level or streak badge', async () => {
-      expect((await open([NODE_BADGE])).canSuggest()).toBe(true);
+    it('shows a suggested badges button to the teacher', async () => {
+      await open([NODE_BADGE]);
+      const actions = harness.routeNativeElement!.querySelector('.badge-actions');
+
+      expect(actions?.textContent).toContain('Insignias sugeridas');
     });
 
-    it('does not offer suggestions once the course has an XP badge', async () => {
-      expect((await open([SAMPLE_BADGE])).canSuggest()).toBe(false);
+    it('keeps the suggested badges button after one is created and opens the remaining ones', async () => {
+      const bronze = {
+        ...SAMPLE_BADGE,
+        name: 'Hito de XP · Bronce',
+        valueCriterion: 600,
+      };
+      const comp = await open([bronze]);
+      const actions = harness.routeNativeElement!.querySelector('.badge-actions');
+      const suggestedButton = [...(actions?.querySelectorAll('button') ?? [])].find(button =>
+        button.textContent?.includes('Insignias sugeridas'),
+      );
+
+      suggestedButton?.click();
+      expect(comp.suggestedPanelOpen()).toBe(true);
+      expect(comp.suggestedAvailable()).toBe(6);
+      expect(comp.suggestedCount()).toBe(6);
+      expect(comp.suggestedItems().find(item => item.key === 'xpBronze')?.exists).toBe(true);
     });
 
-    it('does not offer them when the catalog failed to load, since an empty list is not an empty course', async () => {
+    it('lets the teacher review suggested badges when all seven already exist', async () => {
+      const rules = [
+        ['Hito de XP · Bronce', 'MIN_XP', 600],
+        ['Hito de XP · Plata', 'MIN_XP', 1800],
+        ['Hito de XP · Oro', 'MIN_XP', 4200],
+        ['Subiste de nivel', 'LEVEL_REACHED', 2],
+        ['Constancia · 30 días', 'MAX_STREAK', 30],
+        ['Constancia · 60 días', 'MAX_STREAK', 60],
+        ['Constancia · 90 días', 'MAX_STREAK', 90],
+      ] as const;
+      const existing = rules.map(([name, criterion, valueCriterion], index) => ({
+        ...SAMPLE_BADGE,
+        badgeId: `suggested-${index}`,
+        name,
+        criterion,
+        valueCriterion,
+      }));
+      const comp = await open(existing);
+      const actions = harness.routeNativeElement!.querySelector('.badge-actions');
+      const suggestedButton = [...(actions?.querySelectorAll('button') ?? [])].find(button =>
+        button.textContent?.includes('Insignias sugeridas'),
+      );
+
+      suggestedButton?.click();
+      harness.detectChanges();
+
+      expect(comp.suggestedPanelOpen()).toBe(true);
+      expect(comp.suggestedAvailable()).toBe(0);
+      expect(harness.routeNativeElement?.textContent).toContain(
+        'Todas las insignias sugeridas ya están en el curso.',
+      );
+    });
+
+    it('disables the suggested badges button when the catalog failed to load', async () => {
       await setup();
       badgesDataMock.getCatalog.mockReturnValue(throwError(() => new Error('offline')));
       component = await harness.navigateByUrl(`/badges/${COURSE_ID}`, BadgesCatalogPageComponent);
@@ -1057,7 +1107,11 @@ describe('BadgesCatalogPageComponent', () => {
       const page = component as unknown as BadgesCatalogInternals;
 
       expect(page.loadError()).toBe(true);
-      expect(page.canSuggest()).toBe(false);
+      const actions = harness.routeNativeElement!.querySelector('.badge-actions');
+      const suggestedButton = [...(actions?.querySelectorAll('button') ?? [])].find(button =>
+        button.textContent?.includes('Insignias sugeridas'),
+      );
+      expect(suggestedButton?.disabled).toBe(true);
     });
 
     it('creates the seven suggested badges one after another and says how many', async () => {
