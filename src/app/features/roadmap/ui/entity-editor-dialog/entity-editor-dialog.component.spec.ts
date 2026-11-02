@@ -1,7 +1,10 @@
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { describe, expect, it, vi } from 'vitest';
+
+import { GenericDrawer } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -18,6 +21,7 @@ import {
   EntityEditorDialogComponent,
   type EditChallengeRequest,
   type EditorResult,
+  type NodeEditorTab,
 } from './entity-editor-dialog.component';
 
 const READY: MaterialChoices = {
@@ -325,6 +329,10 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       'Video externo',
       'Texto o Markdown',
     ]);
+    const linkOption = component.materialSourceOptions().find(option => option.value === 'link');
+    const videoOption = component.materialSourceOptions().find(option => option.value === 'video');
+    expect(linkOption?.description).toContain('que no sea de YouTube');
+    expect(videoOption?.description).toContain('Enlace de YouTube');
     const picker = (fixture.nativeElement as HTMLElement).querySelector('generic-option-cards');
     expect(picker?.textContent).toContain('Archivo');
     expect(picker?.textContent).toContain('Texto o Markdown');
@@ -695,7 +703,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
 
     component.title.set('Video de la clase');
     component.setMaterialSource('video');
-    component.externalUrl.set('https://www.youtube.com/watch?v=abc123');
+    component.externalUrl.set('https://www.youtube.com/watch?v=abc12345678');
     component.submitExternalResource();
 
     const result = saved();
@@ -3118,6 +3126,37 @@ describe('EntityEditorDialogComponent — resources already published for a read
     component.closeUploadModal();
     expect(component.uploadModalOpen()).toBe(false);
   });
+
+  it('warns about a legacy link to the YouTube home and does not save it', async () => {
+    await open('mat-1');
+    component.url.set('https://www.youtube.com');
+
+    component.editResource(component.visibleResources()[0]);
+    expect(component.externalUrlNotice()).toBeNull();
+    component.onExternalUrlFocusout();
+    expect(component.externalUrlNotice()).toEqual({ kind: 'not-a-video' });
+
+    component.submitExternalResource();
+
+    expect(component.externalError()).toBeTruthy();
+    expect(component.url()).toBe('https://www.youtube.com');
+    expect(component.externalModalOpen()).toBe(true);
+  });
+
+  it('rewrites a legacy youtube-nocookie link to the watch format', async () => {
+    await open('mat-1');
+    component.url.set('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    publishContent.mockClear();
+
+    component.editResource(component.visibleResources()[0]);
+    expect(component.externalResourceType()).toBe('LINK');
+    expect(component.externalUrlNotice()).toBeNull();
+    expect(component.externalUrl()).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    component.submitExternalResource();
+
+    expect(component.url()).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(publishContent).not.toHaveBeenCalled();
+  });
 });
 
 describe('EntityEditorDialogComponent — challenge created notice', () => {
@@ -3210,5 +3249,276 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     const fixture = await open(true);
 
     expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
+  });
+});
+
+describe('EntityEditorDialogComponent — YouTube links in the reading editor', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  async function open(): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', true);
+    fixture.componentRef.setInput('canAddResource', true);
+    fixture.componentRef.setInput('courseCohortId', 'cohort-1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    component.title.set('Lectura de prueba');
+  }
+
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  beforeEach(() => {
+    publishContent.mockClear();
+    publishHtml.mockClear();
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [
+        provideSpanishI18n(),
+        { provide: CourseContentService, useValue: { publish: publishContent } },
+        { provide: CourseHtmlPageService, useValue: { publish: publishHtml } },
+      ],
+    });
+  });
+
+  it('switches a YouTube video link to an external video and publishes it', async () => {
+    await open();
+    component.setMaterialSource('link');
+    component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ');
+    fixture.detectChanges();
+
+    expect(component.externalResourceType()).toBe('VIDEO_EXTERNAL');
+    expect(component.materialSource()).toBe('video');
+    expect(component.externalUrlNotice()).toEqual({ kind: 'switched', normalized: false });
+    expect(text()).toContain('Detectamos un enlace de YouTube');
+
+    component.submitExternalResource();
+
+    expect(publishContent).toHaveBeenCalledWith(
+      'cohort-1',
+      { type: 'VIDEO_EXTERNAL', title: 'Lectura de prueba', url: 'https://youtu.be/dQw4w9WgXcQ' },
+      undefined,
+    );
+  });
+
+  it('blocks a YouTube page that is not a video', async () => {
+    await open();
+    component.setMaterialSource('link');
+    component.onExternalUrlChange('https://www.youtube.com');
+    fixture.detectChanges();
+
+    expect(component.externalResourceType()).toBe('LINK');
+    expect(component.externalUrlNotice()).toBeNull();
+    component.onExternalUrlFocusout();
+    fixture.detectChanges();
+    expect(component.externalUrlNotice()).toEqual({ kind: 'not-a-video' });
+    expect(text()).toContain('Ese enlace de YouTube no es un video');
+
+    component.submitExternalResource();
+
+    expect(publishContent).not.toHaveBeenCalled();
+    expect(component.externalError()).toContain('Pegá el enlace de un video');
+  });
+
+  it('rewrites a youtube-nocookie link before publishing', async () => {
+    await open();
+    component.setMaterialSource('link');
+    component.onExternalUrlChange('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    fixture.detectChanges();
+
+    expect(component.externalUrl()).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(component.externalUrlNotice()).toEqual({ kind: 'switched', normalized: true });
+
+    component.submitExternalResource();
+
+    expect(publishContent).toHaveBeenCalledWith(
+      'cohort-1',
+      {
+        type: 'VIDEO_EXTERNAL',
+        title: 'Lectura de prueba',
+        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      },
+      undefined,
+    );
+  });
+
+  it('reverts an automatic switch and publishes another site as a link', async () => {
+    await open();
+    component.setMaterialSource('link');
+    component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ');
+    component.onExternalUrlChange('https://example.com/guide');
+    expect(component.externalResourceType()).toBe('LINK');
+    expect(component.materialSource()).toBe('link');
+    component.submitExternalResource();
+    expect(publishContent).toHaveBeenCalledWith(
+      'cohort-1',
+      { type: 'LINK', title: 'Lectura de prueba', url: 'https://example.com/guide' },
+      undefined,
+    );
+  });
+
+  it('preserves the teacher video choice after changing sites', async () => {
+    await open();
+    component.setMaterialSource('video');
+    component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ');
+    component.onExternalUrlChange('https://example.com/guide');
+    expect(component.externalResourceType()).toBe('VIDEO_EXTERNAL');
+    expect(component.materialSource()).toBe('video');
+  });
+
+  it('leaves an external video from another site untouched', async () => {
+    await open();
+    component.setMaterialSource('video');
+    component.onExternalUrlChange('https://web.telegram.org/a/');
+    fixture.detectChanges();
+
+    expect(component.externalUrlNotice()).toBeNull();
+    component.submitExternalResource();
+
+    expect(publishContent).toHaveBeenCalledWith(
+      'cohort-1',
+      { type: 'VIDEO_EXTERNAL', title: 'Lectura de prueba', url: 'https://web.telegram.org/a/' },
+      undefined,
+    );
+  });
+});
+
+describe('EntityEditorDialogComponent — nothing typed is lost or saved twice (audit 2026-10-27, theme 05)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  async function open(isNew = false): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', isNew);
+    fixture.componentRef.setInput('initialTitle', 'Lectura 1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('initialUrl', 'https://example.org/guia');
+    fixture.componentRef.setInput('materials', { status: 'ready', materials: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function cancelCount(): () => number {
+    let count = 0;
+    component.cancelled.subscribe(() => (count += 1));
+    return () => count;
+  }
+
+  /** The drawer itself, as X, Escape and the backdrop reach it (GenericDrawer.close()). */
+  function drawer(): GenericDrawer {
+    return fixture.debugElement.query(By.directive(GenericDrawer))
+      .componentInstance as GenericDrawer;
+  }
+
+  it('keeps the drawer open while it asks, when the teacher closes it with changes', async () => {
+    await open();
+    const cancelled = cancelCount();
+    component.title.set('Lectura 1 revisada');
+
+    drawer().close();
+    fixture.detectChanges();
+
+    expect(drawer().open()).toBe(true);
+    expect(component.discardConfirmationOpen()).toBe(true);
+    expect(cancelled()).toBe(0);
+
+    component.keepEditingForm();
+    fixture.detectChanges();
+    expect(drawer().open()).toBe(true);
+    expect(component.title()).toBe('Lectura 1 revisada');
+  });
+
+  it('closes through the drawer at once when nothing changed', async () => {
+    await open();
+    const cancelled = cancelCount();
+
+    drawer().close();
+
+    expect(component.discardConfirmationOpen()).toBe(false);
+    expect(cancelled()).toBe(1);
+  });
+
+  it('ignores the drawer close while the host is saving', async () => {
+    await open();
+    const cancelled = cancelCount();
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+
+    drawer().close();
+    fixture.detectChanges();
+
+    expect(drawer().open()).toBe(true);
+    expect(cancelled()).toBe(0);
+  });
+
+  it('closes at once when nothing was changed', async () => {
+    await open();
+    const cancelled = cancelCount();
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(false);
+    expect(cancelled()).toBe(1);
+  });
+
+  it('asks before discarding a change, and keeps it when the teacher stays', async () => {
+    await open();
+    const cancelled = cancelCount();
+    component.title.set('Lectura 1 revisada');
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(true);
+    expect(cancelled()).toBe(0);
+    component.keepEditingForm();
+    expect(component.title()).toBe('Lectura 1 revisada');
+    expect(cancelled()).toBe(0);
+
+    component.requestCancel();
+    component.confirmDiscardForm();
+    expect(cancelled()).toBe(1);
+  });
+
+  it('does not emit a second save while the host is saving the first one', async () => {
+    await open(true);
+    let saves = 0;
+    component.saveResult.subscribe(() => (saves += 1));
+
+    component.save();
+    fixture.componentRef.setInput('saving', true);
+    // A new node is a wizard: «Guardar» is on its last step only.
+    component.activeTab.set(component.tabs().at(-1)!.id as NodeEditorTab);
+    fixture.detectChanges();
+    component.save();
+
+    expect(saves).toBe(1);
+    const footerSave = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ].find(button => button.textContent?.includes('Guardando'));
+    expect(footerSave?.disabled).toBe(true);
+  });
+
+  it('counts the real size of the code instead of a fixed 1 KB', async () => {
+    await open(true);
+    component.setMaterialSource('html');
+    component.setRichContentSource('<p>' + 'a'.repeat(3000) + '</p>');
+    fixture.detectChanges();
+
+    expect(component.htmlSizeKb()).toBe(3);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('3 KB de 512 KB');
   });
 });

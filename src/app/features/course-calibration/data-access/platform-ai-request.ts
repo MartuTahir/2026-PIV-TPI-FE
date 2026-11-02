@@ -164,13 +164,18 @@ export class PlatformAiRequest {
     this.failure.set(null);
     this.phase.set('checking');
     this.sentAt.set(Date.now());
-    this.run(
-      this.api.requestPreflight(input.courseId, body, crypto.randomUUID()).pipe(
-        tap(job => this.remember(input, 'preflight', job.id)),
-        switchMap(job => this.followPreflight(input, body, job.id)),
-        catchError((failure: unknown) => this.fail(failure)),
-      ),
-    );
+    const previous = readPendingJob(input.courseId, this.storage);
+    const sameRequest =
+      previous?.kind === 'preflight' &&
+      !previous.id &&
+      JSON.stringify({
+        user_prompt: previous.userPrompt,
+        dimensions: toDimensionInputs(previous.criteria),
+        case_count: previous.caseCount,
+      }) === JSON.stringify(body);
+    const key = sameRequest ? previous.idempotencyKey! : crypto.randomUUID();
+    this.remember(input, 'preflight', undefined, undefined, key);
+    this.run(this.submitPreflight(input, body, key));
   }
 
   /** Picks up a request left running in this browser (after leaving or reloading). */
@@ -194,12 +199,28 @@ export class PlatformAiRequest {
     };
     if (pending.kind === 'preflight') {
       this.phase.set('checking');
-      this.run(this.followPreflight(this.input, body, pending.id));
+      this.run(
+        pending.id
+          ? this.followPreflight(this.input, body, pending.id)
+          : this.submitPreflight(this.input, body, pending.idempotencyKey!),
+      );
     } else {
       this.phase.set('proposing');
-      this.run(this.followProposal(courseId, pending.id));
+      this.run(
+        pending.id
+          ? this.followProposal(courseId, pending.id)
+          : this.submitProposal(this.input, body, pending.preflightId!, pending.idempotencyKey!),
+      );
     }
     return pending;
+  }
+
+  private submitPreflight(input: RequestInput, body: RubricAssistInput, key: string) {
+    return this.api.requestPreflight(input.courseId, body, key).pipe(
+      tap(job => this.remember(input, 'preflight', job.id, undefined, key)),
+      switchMap(job => this.followPreflight(input, body, job.id)),
+      catchError((failure: unknown) => this.failFollowing(failure)),
+    );
   }
 
   private followPreflight(input: RequestInput, body: RubricAssistInput, id: string) {
@@ -216,11 +237,23 @@ export class PlatformAiRequest {
 
   private propose(input: RequestInput, body: RubricAssistInput, preflightId: string) {
     this.phase.set('proposing');
+    const key = crypto.randomUUID();
+    this.remember(input, 'proposal', undefined, preflightId, key);
+    return this.submitProposal(input, body, preflightId, key);
+  }
+
+  private submitProposal(
+    input: RequestInput,
+    body: RubricAssistInput,
+    preflightId: string,
+    key: string,
+  ) {
     return this.api
-      .requestProposal(input.courseId, { ...body, preflight_id: preflightId }, crypto.randomUUID())
+      .requestProposal(input.courseId, { ...body, preflight_id: preflightId }, key)
       .pipe(
-        tap(job => this.remember(input, 'proposal', job.id, preflightId)),
+        tap(job => this.remember(input, 'proposal', job.id, preflightId, key)),
         switchMap(job => this.followProposal(input.courseId, job.id)),
+        catchError((failure: unknown) => this.failFollowing(failure)),
       );
   }
 
@@ -302,8 +335,9 @@ export class PlatformAiRequest {
   private remember(
     input: RequestInput,
     kind: PendingAuthoringJob['kind'],
-    id: string,
+    id: string | undefined,
     preflightId?: string,
+    idempotencyKey?: string,
   ): void {
     savePendingJob(
       input.courseId,
@@ -311,6 +345,7 @@ export class PlatformAiRequest {
         kind,
         id,
         preflightId,
+        idempotencyKey,
         rubricName: input.rubricName,
         caseCount: input.caseCount,
         userPrompt: this.prompt().trim(),

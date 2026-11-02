@@ -12,15 +12,18 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function start() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
-  registerLlmCalibrationMock(app, { requireSession: () => ({ role: 'PROFESSOR' }) });
+  registerLlmCalibrationMock(app, {
+    requireSession: req => ({ role: 'PROFESSOR', id: req.get('X-Actor') ?? 'teacher-1' }),
+  });
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const base = `http://127.0.0.1:${server.address().port}/api/llm/courses/c1`;
-  const call = async (path, body, key) => {
+  const call = async (path, body, key, actor = 'teacher-1') => {
     const response = await fetch(`${base}${path}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
         'content-type': 'application/json',
+        'X-Actor': actor,
         ...(key ? { 'Idempotency-Key': key } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -185,6 +188,47 @@ test('platform AI: one request at a time per person', async () => {
     const second = await call('/rubric-authoring/preflights', body, 'b');
     assert.equal(second.status, 409);
     assert.equal(second.body.code, 'AUTHORING_JOB_ACTIVE');
+  } finally {
+    server.close();
+  }
+});
+
+test('authoring jobs and blocks are isolated by teacher', async () => {
+  const { server, call } = await start();
+  try {
+    const body = { user_prompt: 'short', dimensions, case_count: 3 };
+    const first = await call('/rubric-authoring/preflights', body, 'same-key', 'teacher-1');
+    const second = await call('/rubric-authoring/preflights', body, 'same-key', 'teacher-2');
+    assert.equal(first.status, 202);
+    assert.equal(second.status, 202);
+    assert.notEqual(first.body.id, second.body.id);
+    assert.equal(
+      (
+        await call(
+          `/rubric-authoring/preflights/${first.body.id}`,
+          undefined,
+          undefined,
+          'teacher-2',
+        )
+      ).status,
+      404,
+    );
+    await wait(90);
+    await call(`/rubric-authoring/preflights/${first.body.id}`);
+    for (let i = 0; i < 2; i++) {
+      const next = await call('/rubric-authoring/preflights', body, `a-${i}`);
+      await wait(90);
+      await call(`/rubric-authoring/preflights/${next.body.id}`);
+    }
+    assert.equal((await call('/rubric-authoring/lock')).body.blocked, true);
+    assert.equal(
+      (await call('/rubric-authoring/lock', undefined, undefined, 'teacher-2')).body.blocked,
+      false,
+    );
+    assert.equal(
+      (await call('/rubric-authoring/preflights', body, 'next', 'teacher-2')).status,
+      202,
+    );
   } finally {
     server.close();
   }

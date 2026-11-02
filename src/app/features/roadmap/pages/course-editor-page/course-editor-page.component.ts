@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -8,11 +8,13 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericSpinner,
   GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { injectCourseName } from '../../data-access/course-name';
@@ -77,6 +79,7 @@ function isRoadmapTab(id: string): boolean {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericConfirmModal,
     GenericSpinner,
     GenericTabs,
     TPipe,
@@ -84,7 +87,7 @@ function isRoadmapTab(id: string): boolean {
   templateUrl: './course-editor-page.component.html',
   styleUrl: './course-editor-page.component.css',
 })
-export class CourseEditorPageComponent {
+export class CourseEditorPageComponent implements LeaveConfirmable {
   readonly store = inject(RoadmapStore);
   private readonly route = inject(ActivatedRoute);
 
@@ -171,6 +174,16 @@ export class CourseEditorPageComponent {
    * @param id tab to open
    */
   selectTab(id: string): void {
+    // Leaving the guide tab unmounts its form: unsaved changes would be lost without a word.
+    if (this.activeTab() === 'guide' && id !== 'guide' && this.guideDirty()) {
+      this.pendingTab = id;
+      this.confirmGuideDiscard.set(true);
+      return;
+    }
+    this.openTab(id);
+  }
+
+  private openTab(id: string): void {
     if (id === 'guide') {
       void this.router.navigate([], {
         relativeTo: this.route,
@@ -199,10 +212,13 @@ export class CourseEditorPageComponent {
   /** The guide is only asked for once its tab is opened. */
   private readonly guideOpened = computed(() => this.activeTab() === 'guide');
 
-  /** The course's guide (T-69.2): name and look its teacher chose. */
+  /**
+   * The course's guide (T-69.2): name and look its teacher chose. Read quietly: the tab shows a
+   * failed read as its own callout, with a retry.
+   */
   readonly mentorResource = rxResource({
     params: () => (this.guideOpened() && this.courseCohortId()) || undefined,
-    stream: ({ params }) => this.mentors.fetch(params),
+    stream: ({ params }) => this.mentors.fetch(params, { quiet: true }),
   });
 
   /**
@@ -216,6 +232,62 @@ export class CourseEditorPageComponent {
 
   readonly mentorSaving = signal(false);
   readonly mentorError = signal('');
+
+  /** The guide form differs from what is saved: changing tab or leaving asks first. */
+  readonly guideDirty = signal(false);
+  /** Opens the «discard the guide changes?» confirmation. */
+  readonly confirmGuideDiscard = signal(false);
+  /** Tab asked for while the guide had unsaved changes; opened if the teacher discards them. */
+  private pendingTab: string | null = null;
+  /** The answer the router waits for, shared by repeated guard calls while the modal is open. */
+  private leaveDecision?: Promise<boolean>;
+  private leaveResolver?: (leave: boolean) => void;
+
+  /**
+   * Asked by `unsavedChangesGuard` on any navigation away from the course editor: with unsaved
+   * guide changes the teacher discards them or stays.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.guideDirty()) return true;
+    // A navigation away supersedes a tab change waiting on the same confirmation: discarding then
+    // leaves, instead of opening that tab and leaving too.
+    this.pendingTab = null;
+    this.confirmGuideDiscard.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  /**
+   * Answer of the discard confirmation: discarding opens the tab that was asked for, or lets the
+   * navigation through; staying keeps the guide tab and what was typed.
+   */
+  resolveGuideDiscard(discard: boolean): void {
+    this.confirmGuideDiscard.set(false);
+    const tab = this.pendingTab;
+    this.pendingTab = null;
+    if (discard) {
+      this.guideDirty.set(false);
+      if (tab) this.openTab(tab);
+    }
+    this.leaveResolver?.(discard);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
+  }
+
+  constructor() {
+    // Closing or reloading the browser tab with unsaved guide changes: the browser asks.
+    effect(onCleanup => {
+      if (!this.guideDirty() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
+  }
 
   /**
    * Saves the guide. Only the course's owner professor, ADMIN or GESTOR can: anyone else gets a

@@ -174,8 +174,11 @@ export class RunDetailDrawerComponent {
 
   /** @returns "2,7 puntos": one decimal at most, in the active language */
   protected pointsText(value: number): string {
-    return this.i18n.t('calibrationFlow.history.points', {
-      n: new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 1 }).format(value),
+    const count = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 1 }).format(
+      value,
+    );
+    return this.i18n.t(`calibrationFlow.history.points.${count === '1' ? 'one' : 'many'}`, {
+      count,
     });
   }
 

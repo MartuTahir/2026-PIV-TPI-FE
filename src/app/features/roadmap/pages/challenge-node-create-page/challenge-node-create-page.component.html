@@ -276,6 +276,8 @@
                         approvalThreshold: form.approvalThresholdError(),
                         retries: form.retriesError(),
                       }"
+                      [xpUnavailable]="xpUnavailable()"
+                      (xpRetry)="retryXpParameters()"
                       [aiPermission]="aiPermission()"
                       [aiHidden]="aiHidden()"
                       [(aiEvaluator)]="form.aiEvaluator"

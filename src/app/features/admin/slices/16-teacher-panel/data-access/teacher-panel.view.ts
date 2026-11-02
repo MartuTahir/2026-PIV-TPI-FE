@@ -556,27 +556,28 @@ export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
  * Returns localized student table columns when an i18n dictionary is active.
  *
  * @param withCourse adds the course of each row, for the panel of the whole platform
+ * @param withLegajo shows the student file id; the users directory keeps the file id from a
+ *   PROFESSOR, so the column is left out for them instead of a column full of dashes
  */
 export function buildStudentTableColumns(
   i18n?: I18nPort,
   withCourse = false,
+  withLegajo = true,
 ): GenericTableColumn[] {
-  if (!i18n?.has('admin.teacherPanel.columns.challenges')) {
-    return withCourse
-      ? [
-          ...STUDENT_TABLE_COLUMNS.slice(0, 2),
-          { key: 'course', header: 'Curso' },
-          ...STUDENT_TABLE_COLUMNS.slice(2),
-        ]
-      : STUDENT_TABLE_COLUMNS;
-  }
+  const localized = i18n?.has('admin.teacherPanel.columns.challenges') === true;
+  const header = (column: GenericTableColumn): GenericTableColumn =>
+    localized
+      ? { key: column.key, header: i18n.t(`admin.teacherPanel.columns.${column.key}`) }
+      : column;
+  const course: GenericTableColumn = localized
+    ? { key: 'course', header: i18n.t('admin.teacherPanel.columns.course') }
+    : { key: 'course', header: 'Curso' };
+  const base = STUDENT_TABLE_COLUMNS.map(header);
   return [
-    { key: 'legajo', header: i18n.t('admin.teacherPanel.columns.legajo') },
-    { key: 'student', header: i18n.t('admin.teacherPanel.columns.student') },
-    ...(withCourse ? [{ key: 'course', header: i18n.t('admin.teacherPanel.columns.course') }] : []),
-    { key: 'challenges', header: i18n.t('admin.teacherPanel.columns.challenges') },
-    { key: 'status', header: i18n.t('admin.teacherPanel.columns.status') },
-    { key: 'gamification', header: i18n.t('admin.teacherPanel.columns.gamification') },
+    ...(withLegajo ? [base[0]] : []),
+    base[1],
+    ...(withCourse ? [course] : []),
+    ...base.slice(2),
   ];
 }
 
@@ -808,8 +809,9 @@ function panelFailureOf(error: unknown): PanelFailure {
       };
     case HTTP_NOT_FOUND:
       return {
-        title: 'Curso no encontrado',
-        message: 'No existe un curso con ese identificador. Revisalo e intentá de nuevo.',
+        title: 'No encontramos este curso en el panel',
+        message:
+          'El curso no está disponible en el panel: puede que no exista, que todavía no tenga datos o que no tengas acceso. Revisá el curso elegido.',
         retryable: false,
       };
     case HTTP_BAD_REQUEST:

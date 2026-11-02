@@ -256,16 +256,20 @@ export function registerRubricAuthoringMock(
   app,
   { route, send, problem, replay, remember, scenario, startCalibration },
 ) {
-  const authoringOf = state =>
-    (state.authoring ??= { jobs: new Map(), attempts: 0, blockedUntil: 0 });
+  const authoringOf = (state, actor) => {
+    const actors = (state.authoring ??= new Map());
+    const id = actor.id;
+    if (!actors.has(id)) actors.set(id, { jobs: new Map(), attempts: 0, blockedUntil: 0 });
+    return actors.get(id);
+  };
   const base = '/api/llm/courses/:courseId/rubric-authoring';
 
   /** Every endpoint 404s when the feature is off, like the real flag. */
   const on = handler =>
-    route((req, res, state) =>
+    route((req, res, state, actor) =>
       scenario === 'authoring-off'
         ? problem(res, 404, 'not_found', 'La autoría de rúbricas no está habilitada.')
-        : handler(req, res, state),
+        : handler(req, res, state, actor),
     );
 
   const userPrompt = (dimensions, caseCount) =>
@@ -281,14 +285,14 @@ export function registerRubricAuthoringMock(
   };
 
   /** The job as the contract shows it, its state derived from the clock. */
-  function jobView(state, job) {
+  function jobView(state, job, actor) {
     const elapsed = Date.now() - job.startedAt;
     const view = { id: job.id, attempts: job.attempts };
     if (elapsed < QUEUED_MS) return { ...view, status: 'QUEUED' };
     if (elapsed < JOB_MS) return { ...view, status: 'RUNNING' };
     if (!job.finished) {
       job.finished = true;
-      const authoring = authoringOf(state);
+      const authoring = authoringOf(state, actor);
       if (authoring.active === job.id) authoring.active = null;
       if (job.kind === 'preflight' && !job.result.sufficient) {
         authoring.attempts += 1;
@@ -301,8 +305,8 @@ export function registerRubricAuthoringMock(
   }
 
   /** 429 while the person is blocked, 409 while another request of theirs runs. */
-  function gate(req, res, state) {
-    const authoring = authoringOf(state);
+  function gate(req, res, state, actor) {
+    const authoring = authoringOf(state, actor);
     if (authoring.blockedUntil > Date.now()) {
       const retry = Math.ceil((authoring.blockedUntil - Date.now()) / 1000);
       res.set('Retry-After', String(retry));
@@ -314,7 +318,7 @@ export function registerRubricAuthoringMock(
     }
     if (authoring.active) {
       const job = authoring.jobs.get(authoring.active);
-      if (job) jobView(state, job);
+      if (job) jobView(state, job, actor);
       if (authoring.active) {
         problem(res, 409, 'AUTHORING_JOB_ACTIVE', 'Ya hay un pedido en curso.');
         return false;
@@ -380,8 +384,8 @@ export function registerRubricAuthoringMock(
     }),
   );
 
-  const startJob = (state, kind, result, failure = null) => {
-    const authoring = authoringOf(state);
+  const startJob = (state, actor, kind, result, failure = null) => {
+    const authoring = authoringOf(state, actor);
     const job = { id: randomUUID(), kind, startedAt: Date.now(), attempts: 0, result, failure };
     authoring.jobs.set(job.id, job);
     authoring.active = job.id;
@@ -390,13 +394,13 @@ export function registerRubricAuthoringMock(
 
   app.post(
     `${base}/preflights`,
-    on((req, res, state) => {
+    on((req, res, state, actor) => {
       if (replay(req, res)) return;
       const { dimensions, user_prompt: prompt } = req.body ?? {};
       const reason = dimensionsProblem(dimensions);
       if (reason || !String(prompt ?? '').trim())
         return problem(res, 422, 'validation_error', reason ?? 'user_prompt');
-      if (!gate(req, res, state)) return;
+      if (!gate(req, res, state, actor)) return;
       const text = normalize(prompt);
       const missing = dimensions
         .map(item => {
@@ -415,22 +419,22 @@ export function registerRubricAuthoringMock(
           return null;
         })
         .filter(Boolean);
-      const job = startJob(state, 'preflight', {
+      const job = startJob(state, actor, 'preflight', {
         sufficient: missing.length === 0,
         missing,
         body: { prompt, dimensions },
       });
-      const view = jobView(state, job);
+      const view = jobView(state, job, actor);
       remember(req, 202, view);
       return send(res, 202, view);
     }),
   );
 
   const readJob = kind =>
-    on((req, res, state) => {
-      const job = authoringOf(state).jobs.get(req.params.id);
+    on((req, res, state, actor) => {
+      const job = authoringOf(state, actor).jobs.get(req.params.id);
       if (!job || job.kind !== kind) return problem(res, 404, 'not_found', 'No existe.');
-      const view = jobView(state, job);
+      const view = jobView(state, job, actor);
       if (view.result?.body) {
         const { body: _body, ...result } = view.result;
         view.result = result;
@@ -442,29 +446,30 @@ export function registerRubricAuthoringMock(
 
   app.post(
     `${base}/proposals`,
-    on((req, res, state) => {
+    on((req, res, state, actor) => {
       if (replay(req, res)) return;
       const { dimensions, user_prompt: prompt, preflight_id: preflightId } = req.body ?? {};
       const count = caseCountOf(req.body);
       const reason = dimensionsProblem(dimensions);
       if (reason || !count) return problem(res, 422, 'validation_error', reason ?? 'case_count');
-      const preflight = authoringOf(state).jobs.get(preflightId);
+      const preflight = authoringOf(state, actor).jobs.get(preflightId);
       if (
         !preflight ||
         preflight.kind !== 'preflight' ||
-        jobView(state, preflight).status !== 'COMPLETED' ||
+        jobView(state, preflight, actor).status !== 'COMPLETED' ||
         !preflight.result.sufficient ||
         preflight.result.body.prompt !== prompt
       )
         return problem(res, 409, 'AUTHORING_PREFLIGHT_REQUIRED', 'Falta una validación previa.');
-      if (!gate(req, res, state)) return;
+      if (!gate(req, res, state, actor)) return;
       const job = startJob(
         state,
+        actor,
         'proposal',
         proposal(dimensions, count),
         scenario === 'authoring-fail' ? 'INVALID_MODEL_OUTPUT' : null,
       );
-      const view = jobView(state, job);
+      const view = jobView(state, job, actor);
       remember(req, 202, view);
       return send(res, 202, view);
     }),
@@ -474,8 +479,8 @@ export function registerRubricAuthoringMock(
 
   app.get(
     `${base}/lock`,
-    on((req, res, state) => {
-      const authoring = authoringOf(state);
+    on((req, res, state, actor) => {
+      const authoring = authoringOf(state, actor);
       const blocked = authoring.blockedUntil > Date.now();
       if (!blocked && authoring.blockedUntil) {
         authoring.blockedUntil = 0;
@@ -491,7 +496,7 @@ export function registerRubricAuthoringMock(
 
   app.post(
     `${base}/confirmations`,
-    on((req, res, state) => {
+    on((req, res, state, actor) => {
       if (replay(req, res)) return;
       const key = req.get('Idempotency-Key');
       if (!key) return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
@@ -521,7 +526,7 @@ export function registerRubricAuthoringMock(
         )
       )
         return problem(res, 409, 'LLM_RUBRIC_NAME_TAKEN', 'Ya hay una rúbrica con ese nombre.');
-      if (origin === 'AI_ASSISTED' && authoringOf(state).blockedUntil > Date.now())
+      if (origin === 'AI_ASSISTED' && authoringOf(state, actor).blockedUntil > Date.now())
         return problem(res, 429, 'EVALUATION_AUTHORING_BLOCKED', 'Bloqueado.', {
           retry_after: 60,
         });

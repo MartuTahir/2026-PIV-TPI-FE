@@ -41,6 +41,7 @@ import { organizationBrandName } from '../../../../../../core/organization/organ
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 import { ApiError, httpStatusOf } from '../../../../../../core/models/problem-details.model';
+import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { parameterErrorMessage } from '../../../01-parameters-catalog/data-access/parameter-error-message';
 import { PARAMETER_CATALOG_HELP_TOPICS } from '../../../01-parameters-catalog/help-topics';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -83,7 +84,6 @@ import {
   zoneOffset,
 } from '../../data-access/system-settings-form';
 import { TrustedDevicesSettingsService } from '../../data-access/trusted-devices-settings.service';
-import { LeaveConfirmable } from '../../data-access/unsaved-settings.guard';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 import {
   GitLinkField,

@@ -47,6 +47,16 @@ describe('ArcadeFinishSignComponent', () => {
     expect(host.querySelector('.finish-score')).toBeNull();
   });
 
+  it('puts the secondary way out before the main detail action', () => {
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const buttons = Array.from(host.querySelectorAll('.finish-actions button'));
+
+    expect(buttons.map(button => button.className.includes('finish-back'))).toEqual([true, false]);
+    expect(buttons[1].classList.contains('finish-detail')).toBe(true);
+  });
+
   it('always offers the way out: the roadmap when it can go back, else the home', () => {
     const back = vi.fn();
     fixture.componentInstance.back.subscribe(back);

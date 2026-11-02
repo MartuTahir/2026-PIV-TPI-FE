@@ -158,6 +158,26 @@ async function createFixture(
   return { fixture, service, versionsResource, settingsResource };
 }
 
+describe('LegalTermsPageComponent load failure', () => {
+  it('offers a retry when the versions cannot be loaded, and reads them again', async () => {
+    const { fixture, versionsResource } = await createFixture([]);
+
+    versionsResource.fail(new Error('down'));
+    fixture.detectChanges();
+    const root = elementOf(fixture);
+
+    expect(root.textContent).toContain('admin.legalTerms.loadError');
+    const retry = Array.from(root.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === 'common.actions.retry',
+    );
+    expect(retry).toBeDefined();
+
+    retry!.click();
+
+    expect(versionsResource.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
 function findButton(
   fixture: ComponentFixture<unknown>,
   text: string,

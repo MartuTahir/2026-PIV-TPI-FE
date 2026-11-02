@@ -138,19 +138,22 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
       problem(res, 403, 'forbidden', 'No tenés permiso para la calibración de este curso.');
       return;
     }
-    handler(req, res, req.params.courseId ? course(req.params.courseId) : null);
+    req.calibrationActor = user.id;
+    handler(req, res, req.params.courseId ? course(req.params.courseId) : null, user);
   };
 
   /** Same Idempotency-Key, same answer (the real service keeps the first one). */
   const replay = (req, res) => {
-    const key = req.get('Idempotency-Key');
+    const supplied = req.get('Idempotency-Key');
+    const key = supplied && JSON.stringify([req.calibrationActor, req.params.courseId, supplied]);
     if (!key || !replies.has(key)) return false;
     const [status, body] = replies.get(key);
     send(res, status, body);
     return true;
   };
   const remember = (req, status, body) => {
-    const key = req.get('Idempotency-Key');
+    const supplied = req.get('Idempotency-Key');
+    const key = supplied && JSON.stringify([req.calibrationActor, req.params.courseId, supplied]);
     if (key) replies.set(key, [status, body]);
   };
 

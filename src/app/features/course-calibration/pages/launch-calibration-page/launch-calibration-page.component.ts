@@ -308,10 +308,7 @@ export class LaunchCalibrationPageComponent {
         date: this.date(group.created_at ?? lead?.created_at),
         rubric: lead ? this.rubricLabel(lead) : '—',
         status: this.groupStatus(group),
-        difference:
-          difference === null
-            ? '—'
-            : this.i18n.t('calibrationFlow.history.points', { n: this.number(difference) }),
+        difference: difference === null ? '—' : this.points(difference),
         detail: '',
       };
     });
@@ -587,7 +584,7 @@ export class LaunchCalibrationPageComponent {
   protected readonly canChange = AUTHORING_SERVER_SUPPORT.nextVersion;
 
   private rubricLabel(run: Pick<HistoryRun, 'rubric_version_id'>): string {
-    const pack = this.packs.value()?.items.find(item => item.id === run.rubric_version_id);
+    const pack = this.packs.value()?.items.find(item => item.id === run?.rubric_version_id);
     return pack
       ? `${pack.name} · v${pack.version}`
       : this.i18n.t('calibrationFlow.history.unknownRubric');
@@ -601,6 +598,14 @@ export class LaunchCalibrationPageComponent {
       hour: '2-digit',
       minute: '2-digit',
     }).format(new Date(value));
+  }
+
+  /** @returns "1 punto" or "2,4 puntos", the singular picked from the rounded value */
+  private points(value: number): string {
+    const count = this.number(value);
+    return this.i18n.t(`calibrationFlow.history.points.${count === '1' ? 'one' : 'many'}`, {
+      count,
+    });
   }
 
   private number(value: number): string {

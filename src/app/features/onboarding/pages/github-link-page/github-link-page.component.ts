@@ -1,5 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import {
   GenericButton,
@@ -13,6 +22,8 @@ import {
 } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { primaryRole } from '../../../../core/layout/navigation/navigation';
+import { Role } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
@@ -28,30 +39,52 @@ interface TourStep {
 
 const ALL_PROVIDERS: readonly GitLinkProvider[] = ['GITHUB', 'BITBUCKET', 'GITLAB'];
 
-const TOUR_STEPS: TourStep[] = [
-  {
-    id: 'account',
-    icon: 'user',
-    titleKey: 'onboarding.steps.account.title',
-    bodyKey: 'onboarding.steps.account.body',
-    highlightKeys: [
-      'onboarding.steps.account.highlights.challenges',
-      'onboarding.steps.account.highlights.roadmap',
-      'onboarding.steps.account.highlights.explore',
-    ],
-  },
-  {
-    id: 'security',
-    icon: 'lock',
-    titleKey: 'onboarding.steps.security.title',
-    bodyKey: 'onboarding.steps.security.body',
-    highlightKeys: [
-      'onboarding.steps.security.highlights.password',
-      'onboarding.steps.security.highlights.emailCode',
-      'onboarding.steps.security.highlights.notifications',
-    ],
-  },
-];
+/** What each role does on the platform: the only tour text that depends on the role. */
+const ACCOUNT_HIGHLIGHTS: Record<Role, readonly string[]> = {
+  STUDENT: [
+    'onboarding.steps.account.highlights.challenges',
+    'onboarding.steps.account.highlights.roadmap',
+    'onboarding.steps.account.highlights.explore',
+  ],
+  PROFESSOR: [
+    'onboarding.steps.account.staffHighlights.professor.authoring',
+    'onboarding.steps.account.staffHighlights.professor.roadmap',
+    'onboarding.steps.account.staffHighlights.professor.correction',
+  ],
+  GESTOR: [
+    'onboarding.steps.account.staffHighlights.gestor.users',
+    'onboarding.steps.account.staffHighlights.gestor.courses',
+    'onboarding.steps.account.staffHighlights.gestor.followUp',
+  ],
+  ADMIN: [
+    'onboarding.steps.account.staffHighlights.admin.organization',
+    'onboarding.steps.account.staffHighlights.admin.reports',
+    'onboarding.steps.account.staffHighlights.admin.config',
+  ],
+};
+
+function tourSteps(role: Role): TourStep[] {
+  return [
+    {
+      id: 'account',
+      icon: 'user',
+      titleKey: 'onboarding.steps.account.title',
+      bodyKey: 'onboarding.steps.account.body',
+      highlightKeys: ACCOUNT_HIGHLIGHTS[role],
+    },
+    {
+      id: 'security',
+      icon: 'lock',
+      titleKey: 'onboarding.steps.security.title',
+      bodyKey: 'onboarding.steps.security.body',
+      highlightKeys: [
+        'onboarding.steps.security.highlights.password',
+        'onboarding.steps.security.highlights.emailCode',
+        'onboarding.steps.security.highlights.notifications',
+      ],
+    },
+  ];
+}
 
 /** Last step of the flow: provider linking. Shown after the tour steps. */
 const REPOSITORIES_STEP: TourStep = {
@@ -98,7 +131,7 @@ export class GithubLinkPageComponent {
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
 
-  protected readonly steps = TOUR_STEPS;
+  protected readonly steps = computed(() => tourSteps(primaryRole(this.tokenStore.roles())));
   protected readonly repositoriesStep = REPOSITORIES_STEP;
   protected readonly stepIndex = signal(0);
   protected readonly phase = signal<Phase>('checking');
@@ -113,23 +146,23 @@ export class GithubLinkPageComponent {
   private entering = false;
   /** An error came back from the provider. Stay on the list so it can be read. */
   private readonly showingNotice = this.gitLinks.hasNotice();
+  /** Decided once: a refresh that changes the claims mid-tour must not read the links again. */
+  private readonly checksLinks = this.linkRequired() && !this.showingNotice;
+  private readonly existingLinks = rxResource({
+    params: () => (this.checksLinks ? true : undefined),
+    stream: () => this.gitLinks.list(),
+  });
 
   constructor() {
-    if (!this.linkRequired()) {
-      this.phase.set('tour');
+    if (!this.checksLinks) {
+      // With a notice the answer would be ignored: the providers list reads the links itself.
+      this.phase.set(this.linkRequired() ? 'link' : 'tour');
       return;
     }
-    // With a notice the answer would be ignored: the providers list reads the links itself.
-    if (this.showingNotice) {
-      this.phase.set('link');
-      return;
-    }
-    this.gitLinks.list().subscribe({
-      next: links => {
-        if (links.length > 0) this.enter();
-        else this.phase.set('tour');
-      },
-      error: () => this.phase.set('tour'),
+    effect(() => {
+      if (this.existingLinks.isLoading()) return;
+      const linked = this.existingLinks.hasValue() && this.existingLinks.value().length > 0;
+      untracked(() => (linked ? this.enter() : this.phase.set('tour')));
     });
   }
 
@@ -147,7 +180,7 @@ export class GithubLinkPageComponent {
 
   protected readonly progressSteps = computed<GenericStep[]>(() => {
     this.i18n.lang();
-    const shown = this.linkRequired() ? [...TOUR_STEPS, REPOSITORIES_STEP] : TOUR_STEPS;
+    const shown = this.linkRequired() ? [...this.steps(), REPOSITORIES_STEP] : this.steps();
     return shown.map(step => ({
       id: step.id,
       label: this.i18n.t(`onboarding.stepper.${step.id}`),
@@ -156,7 +189,7 @@ export class GithubLinkPageComponent {
   });
 
   next(): void {
-    if (this.stepIndex() < this.steps.length - 1) {
+    if (this.stepIndex() < this.steps().length - 1) {
       this.stepIndex.update(i => i + 1);
     } else {
       this.submitTour();
@@ -168,7 +201,7 @@ export class GithubLinkPageComponent {
     this.errorMessage.set(null);
     if (this.phase() === 'link') {
       this.phase.set('tour');
-      this.stepIndex.set(this.steps.length - 1);
+      this.stepIndex.set(this.steps().length - 1);
     } else if (this.stepIndex() > 0) {
       this.stepIndex.update(i => i - 1);
     }
@@ -181,7 +214,8 @@ export class GithubLinkPageComponent {
     this.errorMessage.set(null);
     this.authService.patchOnboarding({ tourOk: true }).subscribe({
       next: () => {
-        this.authService.refresh().subscribe({
+        // The page tells a failed confirmation itself.
+        this.authService.refresh({ quiet: true }).subscribe({
           next: () => {
             this.loading.set(false);
             // Both providers off: the tour alone already closed onboarding.
@@ -223,7 +257,8 @@ export class GithubLinkPageComponent {
     if (this.entering) return;
     this.entering = true;
     this.phase.set('entering');
-    this.authService.refresh().subscribe({
+    // Entering goes on whatever the refresh answers, so its failure is not worth a toast.
+    this.authService.refresh({ quiet: true }).subscribe({
       next: () => this.finishOnboarding(),
       error: () => this.finishOnboarding(),
     });

@@ -65,6 +65,17 @@
         />
       }
     </section>
+    @if (rosterProblem(); as problem) {
+      <generic-callout
+        class="roster-notice"
+        [tone]="problem === 'failed' ? 'danger' : 'warning'"
+        [title]="t(problem === 'failed' ? 'rosterFailed' : 'rosterIncomplete')"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="retryRoster()">
+          {{ t('retry') }}
+        </generic-button>
+      </generic-callout>
+    }
     <app-course-ai-activity
       [range]="range()"
       [names]="rosterNames()"

@@ -30,6 +30,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
@@ -111,6 +112,7 @@ const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
     CasesEditorComponent,
     CriteriaEditorComponent,
     ExternalAiPanelComponent,
+    ErrorStateComponent,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -164,6 +166,13 @@ export class AuthoringFlowPageComponent {
     (this.packs.value()?.items ?? []).filter(item => item.state === 'PUBLISHED'),
   );
 
+  readonly catalogError = computed(() => !!this.packs.error() || !!this.templates.error());
+
+  retryCatalogs(): void {
+    if (this.packs.error()) this.packs.reload();
+    if (this.templates.error()) this.templates.reload();
+  }
+
   /** Ready once the course and its rubrics are known and the flow has started. */
   readonly ready = signal(false);
   private initialSignature = '';
@@ -183,6 +192,9 @@ export class AuthoringFlowPageComponent {
 
   readonly confirming = signal(false);
   readonly confirmError = signal('');
+  readonly confirmUncertain = signal(false);
+  readonly confirmationLocked = computed(() => this.confirming() || this.confirmUncertain());
+  private pendingConfirmation: RubricBundleConfirmationInput | null = null;
 
   /** Ticks every second while the prompt dialog is open (elapsed time and countdown). */
   readonly now = signal(Date.now());
@@ -190,9 +202,13 @@ export class AuthoringFlowPageComponent {
   constructor() {
     effect(() => {
       const courseId = this.courseId();
-      const loaded = (ref: { value: () => unknown; error: () => unknown }): boolean =>
-        !!ref.value() || !!ref.error();
-      if (!courseId || !loaded(this.packs) || !loaded(this.templates) || untracked(this.ready)) {
+      if (
+        !courseId ||
+        !this.packs.value() ||
+        !this.templates.value() ||
+        this.catalogError() ||
+        untracked(this.ready)
+      ) {
         return;
       }
       untracked(() => this.begin(courseId));
@@ -244,7 +260,12 @@ export class AuthoringFlowPageComponent {
   }
 
   private snapshot(): string {
-    return `${this.store.rubricName()}|${criteriaSignature(this.store.criteria())}`;
+    return JSON.stringify([
+      this.store.rubricName(),
+      criteriaSignature(this.store.criteria()),
+      this.store.caseCount(),
+      this.pasted(),
+    ]);
   }
 
   // ---- Steps -----------------------------------------------------------------------------
@@ -275,7 +296,7 @@ export class AuthoringFlowPageComponent {
   });
 
   goToStep(event: { step: GenericStep; index: number }): void {
-    if (event.step.locked) return;
+    if (event.step.locked || this.confirmationLocked()) return;
     const step = event.step.id as AuthoringStep;
     if (step === 'request') {
       // With the platform AI the "Prompt" step is its dialog: the copy-and-paste template would
@@ -517,12 +538,16 @@ export class AuthoringFlowPageComponent {
     const courseId = this.courseId();
     if (!courseId || !this.pasted().trim()) return;
     this.checking.set(true);
-    const criteria = this.store.criteria();
+    const criteria = structuredClone(this.store.criteria());
+    const text = this.pasted();
+    const isCurrent = (): boolean =>
+      text === this.pasted() && JSON.stringify(criteria) === JSON.stringify(this.store.criteria());
     this.api
-      .validateExternal(courseId, toDimensionInputs(criteria), this.pasted())
+      .validateExternal(courseId, toDimensionInputs(criteria), text)
       .pipe(finalize(() => this.checking.set(false)))
       .subscribe({
         next: result => {
+          if (!isCurrent()) return;
           if (result.valid && result.bundle) {
             this.store.setDraft(result.bundle, this.store.userPrompt());
             this.pasteCheck.set({ valid: true });
@@ -535,8 +560,10 @@ export class AuthoringFlowPageComponent {
             ),
           });
         },
-        error: (failure: unknown) =>
-          this.pasteCheck.set({ valid: false, problems: [this.failureText(failure)] }),
+        error: (failure: unknown) => {
+          if (isCurrent())
+            this.pasteCheck.set({ valid: false, problems: [this.failureText(failure)] });
+        },
       });
   }
 
@@ -598,7 +625,7 @@ export class AuthoringFlowPageComponent {
     this.confirmError.set('');
     const base = this.store.base();
     const prompt = this.store.userPrompt().trim();
-    const body: RubricBundleConfirmationInput = {
+    const body: RubricBundleConfirmationInput = this.pendingConfirmation ?? {
       origin: this.store.origin(),
       // A next version (P2) keeps the family's name; a new rubric names itself.
       ...(base
@@ -608,10 +635,13 @@ export class AuthoringFlowPageComponent {
       ...(prompt ? { user_prompt: prompt } : {}),
       bundle: bundleFromDraft(this.store.criteria(), draft),
     };
+    this.pendingConfirmation = body;
     this.confirmRequest(courseId, body, this.store.confirmKey())
       .pipe(finalize(() => this.confirming.set(false)))
       .subscribe({
         next: confirmation => {
+          this.pendingConfirmation = null;
+          this.confirmUncertain.set(false);
           this.finished = true;
           clearPendingJob(courseId, this.storage);
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
@@ -646,6 +676,15 @@ export class AuthoringFlowPageComponent {
   }
 
   private confirmFailed(failure: unknown): void {
+    const status = failureAnswer(failure)?.status;
+    if (status === undefined || status === 0 || status === 408 || status >= 500) {
+      this.confirmUncertain.set(true);
+      this.confirmError.set(this.i18n.t('calibrationFlow.confirm.uncertain'));
+      return;
+    }
+    this.pendingConfirmation = null;
+    this.confirmUncertain.set(false);
+    this.store.confirmKey.set(crypto.randomUUID());
     const code = authoringErrorCode(failure);
     const errors = bundleErrorsOf(failure);
     if (errors.length) {
@@ -683,7 +722,7 @@ export class AuthoringFlowPageComponent {
   /** Leaving in the middle asks first, unless all that is on screen can be resumed from the hub. */
   private losesWork(): boolean {
     if (this.finished || !this.dirty()) return false;
-    return !!this.store.draft() || !this.request.canResumeLater();
+    return !!this.store.draft() || !!this.pasted() || !this.request.canResumeLater();
   }
 
   canLeave(): boolean | Promise<boolean> {

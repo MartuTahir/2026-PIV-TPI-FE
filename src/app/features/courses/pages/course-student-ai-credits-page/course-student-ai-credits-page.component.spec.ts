@@ -232,6 +232,29 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     expect(text()).not.toContain('PRIVATE');
     expect(text()).not.toContain('Reintentar');
   });
+  it('keeps the data and shows a callout, not a full error state, when a refresh fails', async () => {
+    tick();
+    request(DETAIL).flush(student);
+    flushHistory();
+    await settle();
+    const page = fixture.componentInstance;
+    const original = page.displayed();
+    const host = fixture.nativeElement as HTMLElement;
+
+    page.refresh();
+    tick();
+    request(DETAIL).flush({}, { status: 503, statusText: 'Unavailable' });
+    flushHistory();
+    await settle();
+
+    expect(page.displayed()).toEqual(original);
+    expect(host.querySelector('app-error-state')).toBeNull();
+    const callout = Array.from(host.querySelectorAll('generic-callout')).find(item =>
+      item.querySelector('button')?.textContent?.includes('Reintentar'),
+    );
+    expect(callout).toBeDefined();
+  });
+
   it('refreshes on tab return without clearing the selected view, dates or displayed data', async () => {
     tick();
     request(DETAIL).flush(student);

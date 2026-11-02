@@ -412,6 +412,16 @@ describe('ChallengeContentPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Se quitó angular');
   });
 
+  it('announces when H2 is removed together with Java on the content step', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    selection().h2RemovedWithJava.set(true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se desmarcó la base H2 porque requiere Java',
+    );
+  });
+
   it('sends every authoritative resolved field, including persistence, in the handoff', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
@@ -3029,7 +3039,7 @@ describe('ChallengeContentPageComponent', () => {
 
       const crumbs = fixture.componentInstance.parentCrumb();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: RETURN_URL },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');

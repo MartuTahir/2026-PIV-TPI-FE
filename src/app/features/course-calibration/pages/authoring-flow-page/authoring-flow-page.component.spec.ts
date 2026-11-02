@@ -76,6 +76,7 @@ function mountFlow(
   toast: { success: ReturnType<typeof vi.fn> },
   templates: unknown[] = [],
   mode: 'ai' | 'external' = 'external',
+  catalogs?: { packs: ReturnType<typeof resource>; templates: ReturnType<typeof resource> },
 ): ComponentFixture<AuthoringFlowPageComponent> {
   TestBed.configureTestingModule({
     imports: [AuthoringFlowPageComponent],
@@ -95,6 +96,7 @@ function mountFlow(
         provide: CourseRubricPacksService,
         useValue: {
           packsResource: () =>
+            catalogs?.packs ??
             resource({
               items: [
                 {
@@ -119,7 +121,9 @@ function mountFlow(
       },
       {
         provide: CourseRubricsService,
-        useValue: { templatesResource: () => resource({ items: templates }) },
+        useValue: {
+          templatesResource: () => catalogs?.templates ?? resource({ items: templates }),
+        },
       },
       { provide: RubricAuthoringService, useValue: api },
     ],
@@ -128,6 +132,30 @@ function mountFlow(
   fixture.detectChanges();
   return fixture;
 }
+
+describe('catalog loading', () => {
+  it.each(['packs', 'templates'] as const)(
+    'retries a failed %s catalog before starting',
+    failed => {
+      const catalogs = {
+        packs: resource<unknown>({ items: [] }),
+        templates: resource<unknown>({ items: [] }),
+      };
+      catalogs[failed].value.set(undefined);
+      catalogs[failed].error.set(new Error('failed') as never);
+      const fixture = mountFlow({}, { success: vi.fn() }, [], 'external', catalogs);
+      const page = fixture.componentInstance;
+      expect(page.ready()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')).toBeTruthy();
+      page.retryCatalogs();
+      expect(catalogs[failed].reload).toHaveBeenCalledOnce();
+      catalogs[failed].error.set(undefined);
+      catalogs[failed].value.set({ items: [] });
+      fixture.detectChanges();
+      expect(page.ready()).toBe(true);
+    },
+  );
+});
 
 describe('AuthoringFlowPageComponent (with another AI)', () => {
   let fixture: ComponentFixture<AuthoringFlowPageComponent>;
@@ -281,6 +309,72 @@ describe('AuthoringFlowPageComponent (with another AI)', () => {
     expect(page.leaveOpen()).toBe(true);
     page.finishLeave(false);
     expect(await leaving).toBe(false);
+  });
+
+  it('warns before leaving after changing pasted text or the case count', () => {
+    page.setPasted('unsaved');
+    expect(page.canLeave()).toBeInstanceOf(Promise);
+    page.finishLeave(false);
+    page.setPasted('');
+    page.store.setCaseCount(page.store.caseCount() + 1);
+    expect(page.canLeave()).toBeInstanceOf(Promise);
+    page.finishLeave(false);
+  });
+
+  it('discards validation results after the text or criteria change', () => {
+    fillCriteria();
+    for (const change of [
+      () => page.setPasted('changed'),
+      () => page.store.editCriterion(0, 'name', 'Changed'),
+    ]) {
+      const result = new Subject<{ valid: boolean; errors: []; bundle: RubricBundle }>();
+      api['validateExternal'].mockReturnValueOnce(result);
+      page.setPasted('submitted');
+      page.validatePasted();
+      change();
+      result.next({ valid: true, errors: [], bundle });
+      result.complete();
+      expect(page.pasteCheck()).toBeNull();
+      expect(page.store.draft()).toBeNull();
+    }
+  });
+
+  it.each([0, 408, 500])(
+    'retries an uncertain confirmation with its original body and key (status %s)',
+    status => {
+      fillCriteria();
+      page.setPasted('submitted');
+      page.validatePasted();
+      page.store.step.set('cases');
+      api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+      page.start();
+      expect(page.confirmUncertain()).toBe(true);
+      expect(page.confirmError()).toContain('No se pudo confirmar');
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('app-cases-editor')
+          ?.parentElement?.hasAttribute('inert'),
+      ).toBe(true);
+      const first = api['confirm'].mock.calls[0];
+      api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+      page.start();
+      expect(api['confirm'].mock.calls[1]).toEqual(first);
+    },
+  );
+
+  it('allows editing after a definite confirmation rejection', () => {
+    fillCriteria();
+    page.setPasted('submitted');
+    page.validatePasted();
+    api['confirm'].mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 400 })));
+    page.start();
+    expect(page.confirmUncertain()).toBe(false);
+    expect(page.confirmError()).toContain('No se guard\u00f3 nada');
+    const rejectedKey = page.store.confirmKey();
+    const current = page.store.draft()!.cases[0];
+    page.store.updateCase(0, current);
+    expect(page.store.confirmKey()).not.toBe(rejectedKey);
   });
 
   it('keeps confirming while the retry with a fresh key travels', () => {

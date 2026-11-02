@@ -2,17 +2,19 @@ import { HttpContext } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
 import {
-  GenericBadge,
   GenericButton,
   GenericCallout,
   GenericEmptyState,
-  GenericProgress,
   GenericSkeleton,
+  GenericTable,
+  type GenericTableColumn,
+  type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { HttpGenericService } from '../../../../../../core/http';
-import { TPipe } from '../../../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
+import { EvidenceInfoHintComponent } from '../evidence-info-hint/evidence-info-hint.component';
 import {
   CodeProvenance,
   evidenceProvenanceEndpoint,
@@ -20,30 +22,27 @@ import {
 } from '../../data-access/evidence-integrity';
 
 /**
- * Where the code of the attempt came from, as four labelled bars. It is always presented as an estimate
- * by timing: it says how the text appeared, not who wrote it, and every bar carries its own number and text
- * so nothing depends on color.
+ * Where the code of the attempt came from, as a table of four rows: how the text appeared, what that means,
+ * how many characters and what share of the total. It is always presented as an estimate by timing: it
+ * says how the text appeared, not who wrote it.
  */
 @Component({
   selector: 'app-evidence-provenance',
   imports: [
-    GenericBadge,
+    EvidenceInfoHintComponent,
     GenericButton,
     GenericCallout,
     GenericEmptyState,
-    GenericProgress,
     GenericSkeleton,
+    GenericTable,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="origin__head">
       <h3>{{ 'evidencePanel.integrity.provenance.title' | t }}</h3>
-      <generic-badge tone="neutral">
-        {{ 'evidencePanel.integrity.provenance.estimate' | t }}
-      </generic-badge>
+      <app-evidence-info-hint [text]="hint()" />
     </header>
-    <p class="origin__note" role="note">{{ 'evidencePanel.integrity.provenance.note' | t }}</p>
     @if (provenance.isLoading()) {
       <generic-skeleton variant="text" [lines]="4" />
     } @else if (provenance.error()) {
@@ -62,31 +61,13 @@ import {
           [description]="'evidencePanel.integrity.provenance.empty.description' | t"
         />
       } @else {
-        <ul class="origin__list">
-          @for (share of shares(); track share.key) {
-            <li>
-              <generic-progress
-                [value]="share.chars"
-                [max]="result.totalChars"
-                [label]="'evidencePanel.integrity.provenance.origins.' + share.key + '.label' | t"
-                [valueText]="
-                  'evidencePanel.integrity.provenance.value'
-                    | t: { chars: share.chars, percent: share.percent }
-                "
-                [showValue]="false"
-              />
-              <p class="origin__value">
-                {{
-                  'evidencePanel.integrity.provenance.value'
-                    | t: { chars: share.chars, percent: share.percent }
-                }}
-              </p>
-              <p class="origin__help">
-                {{ 'evidencePanel.integrity.provenance.origins.' + share.key + '.help' | t }}
-              </p>
-            </li>
-          }
-        </ul>
+        <generic-table
+          [caption]="'evidencePanel.integrity.provenance.caption' | t"
+          [columns]="columns()"
+          [rows]="tableRows()"
+          rowKey="id"
+          [emptyMessage]="'evidencePanel.integrity.provenance.empty.title' | t"
+        />
         @if (!result.estimated) {
           <generic-callout tone="warning">
             {{ 'evidencePanel.integrity.provenance.notEstimated' | t }}
@@ -110,30 +91,11 @@ import {
     .origin__head h3 {
       margin: 0;
     }
-    .origin__note,
-    .origin__help,
-    .origin__value {
-      margin: 0;
-      color: var(--tpi-text-secondary);
-    }
-    .origin__value {
-      color: var(--tpi-text);
-      font-weight: 600;
-    }
-    .origin__help {
-      font-size: var(--fs-small);
-    }
-    .origin__list {
-      display: grid;
-      gap: var(--space-3);
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
   `,
 })
 export class EvidenceProvenanceComponent {
   private readonly http = inject(HttpGenericService);
+  private readonly i18n = inject(I18nPort);
 
   /** The attempt whose origin is estimated. */
   readonly attemptId = input.required<string>();
@@ -150,5 +112,34 @@ export class EvidenceProvenanceComponent {
   readonly shares = computed(() => {
     const value = this.data();
     return value ? provenanceShares(value) : [];
+  });
+
+  /** The estimate disclaimer and how a change is attributed, for the "i" next to the title. */
+  readonly hint = computed(() => {
+    this.i18n.lang();
+    return `${this.i18n.t('evidencePanel.integrity.provenance.estimate')}: ${this.i18n.t('evidencePanel.integrity.provenance.note')}`;
+  });
+
+  readonly columns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string =>
+      this.i18n.t(`evidencePanel.integrity.provenance.columns.${key}`);
+    return [
+      { key: 'origin', header: header('origin') },
+      { key: 'meaning', header: header('meaning') },
+      { key: 'chars', header: header('chars'), align: 'right' },
+      { key: 'percent', header: header('percent'), align: 'right' },
+    ];
+  });
+
+  readonly tableRows = computed<GenericTableRow[]>(() => {
+    this.i18n.lang();
+    return this.shares().map(share => ({
+      id: share.key,
+      origin: this.i18n.t(`evidencePanel.integrity.provenance.origins.${share.key}.label`),
+      meaning: this.i18n.t(`evidencePanel.integrity.provenance.origins.${share.key}.help`),
+      chars: share.chars,
+      percent: `${share.percent} %`,
+    }));
   });
 }

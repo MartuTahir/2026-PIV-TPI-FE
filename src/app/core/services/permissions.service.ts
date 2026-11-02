@@ -228,14 +228,22 @@ const RULES = {
   readCourseGoldenSets: ['PROFESSOR', 'ADMIN'],
   /** Writing a rubric of the course: the prompt and the copy-and-paste template. */
   authorCourseRubric: ['PROFESSOR'],
+  /** Completing authoring also saves golden cases and starts calibration. */
+  createCourseRubric: ['PROFESSOR'],
   /** Writing the test cases of the course; the confirmation of a rubric asks it as well. */
   writeCourseGoldenSets: ['PROFESSOR'],
   /** Platform AI proposals, the confirmation that saves and calibrates, and launching a run. */
   startCourseCalibration: ['PROFESSOR'],
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
-  /** The teacher panel; T02 checks course membership for each request. */
-  viewTeacherPanel: ['ADMIN'],
+  /**
+   * The teacher panel of one course: Backoffice `GET /reports/courses/{id}/teacher` is
+   * `@RequirePermission(backoffice.reports.read, legacyRoles = {ADMIN, PROFESSOR})`, and the
+   * catalogue gives that code to the ADMIN and PROFESSOR packs. The front only opens the door: the
+   * Backoffice asks T02 whether the PROFESSOR teaches that course (403 when not) and its row-level
+   * security keeps the rest out. A GESTOR is left out, as in the endpoint's legacy roles.
+   */
+  viewTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
    * The teacher panel of every course of the organization together (Backoffice
    * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
@@ -251,7 +259,7 @@ const RULES = {
    * left without the panel it can read. A course (`reports/teacher/:courseId`) still needs
    * `viewTeacherPanel`. This role table is only their union.
    */
-  openTeacherPanel: ['ADMIN'],
+  openTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
    * The badge catalogue of a course (roadmap `/courses/{id}/badges`, `roadmap.badges.read`). The
    * GESTOR pack holds no badge code, so a GESTOR acting as teacher would only get 403s.
@@ -589,6 +597,13 @@ export class PermissionsService {
    * (fail closed). A composed capability is true when any of its delegates is.
    */
   can(capability: Capability): boolean {
+    if (capability === 'createCourseRubric') {
+      return (
+        this.can('authorCourseRubric') &&
+        this.can('writeCourseGoldenSets') &&
+        this.can('startCourseCalibration')
+      );
+    }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));
     const permissions = PERMISSION_CODES[capability];

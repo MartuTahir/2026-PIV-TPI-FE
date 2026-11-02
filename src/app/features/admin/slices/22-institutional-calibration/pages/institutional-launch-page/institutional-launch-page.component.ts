@@ -256,10 +256,7 @@ export class InstitutionalLaunchPageComponent {
       date: this.date(run.created_at),
       rubric: this.rubricLabel(run),
       status: runStatus(run, null),
-      difference:
-        run.mae_final === undefined
-          ? '—'
-          : this.i18n.t('calibrationFlow.history.points', { n: this.number(run.mae_final) }),
+      difference: run.mae_final === undefined ? '—' : this.points(run.mae_final),
       detail: '',
     }));
   });
@@ -380,6 +377,14 @@ export class InstitutionalLaunchPageComponent {
       hour: '2-digit',
       minute: '2-digit',
     }).format(new Date(value));
+  }
+
+  /** @returns "1 punto" or "2,4 puntos", the singular picked from the rounded value */
+  private points(value: number): string {
+    const count = this.number(value);
+    return this.i18n.t(`calibrationFlow.history.points.${count === '1' ? 'one' : 'many'}`, {
+      count,
+    });
   }
 
   private number(value: number): string {

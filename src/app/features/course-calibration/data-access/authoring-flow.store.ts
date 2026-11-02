@@ -355,6 +355,7 @@ export class AuthoringFlowStore {
     const copy = structuredClone(draft);
     change(copy);
     this.draft.set(copy);
+    this.confirmKey.set(crypto.randomUUID());
     // An edit may fix what the server pointed out; it checks again on the next confirmation.
     this.serverProblems.set([]);
   }

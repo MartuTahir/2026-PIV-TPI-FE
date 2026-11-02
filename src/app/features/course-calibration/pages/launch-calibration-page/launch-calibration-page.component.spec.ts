@@ -9,7 +9,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
-import { HistoryPage } from '../../data-access/calibration.models';
+import { Page, StabilityGroup } from '../../data-access/calibration.models';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import {
   ChallengeCalibrationService,
@@ -63,27 +63,30 @@ const sets = {
   ],
 };
 
-const history = (ids: string[], total = ids.length): HistoryPage => ({
+const history = (ids: string[]): Page<StabilityGroup> => ({
   items: ids.map(id => ({
-    id,
+    id: `group-${id}`,
     state: 'FAILED',
-    rubric_version_id: 'p1',
-    golden_set_version_id: 'g1',
-    mae_final: 7.4,
     created_at: '2026-10-31T12:00:00Z',
+    runs: [
+      {
+        id,
+        course_id: 'c1',
+        state: 'FAILED',
+        rubric_version_id: 'p1',
+        golden_set_version_id: 'g1',
+        mae_final: 7.4,
+        created_at: '2026-10-31T12:00:00Z',
+      },
+    ],
   })),
-  page: 0,
-  size: 5,
-  total_elements: total,
 });
 
 describe('LaunchCalibrationPageComponent', () => {
   let fixture: ComponentFixture<LaunchCalibrationPageComponent>;
   let page: LaunchCalibrationPageComponent;
   let start: ReturnType<typeof vi.fn>;
-  let historyResource: FakeResource<HistoryPage>;
-  let offPage: FakeResource<unknown>;
-  let historyQuery: (() => unknown) | null;
+  let historyResource: FakeResource<Page<StabilityGroup>>;
   let toast: { success: ReturnType<typeof vi.fn> };
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
@@ -91,8 +94,6 @@ describe('LaunchCalibrationPageComponent', () => {
     vi.useFakeTimers();
     start = vi.fn(() => of({ id: 'r9', course_id: 'c1', state: 'QUEUED' }));
     historyResource = resource(history(['r1', 'r2']));
-    offPage = resource<unknown>(undefined);
-    historyQuery = null;
     toast = { success: vi.fn() };
     TestBed.configureTestingModule({
       imports: [LaunchCalibrationPageComponent],
@@ -130,11 +131,7 @@ describe('LaunchCalibrationPageComponent', () => {
         {
           provide: ChallengeCalibrationService,
           useValue: {
-            // The first resource is the active run; the second, a run asked for by ?run=.
-            runResource: vi
-              .fn()
-              .mockImplementationOnce(() => resource(undefined))
-              .mockImplementationOnce(() => offPage),
+            runResource: () => resource(undefined),
           },
         },
       ],
@@ -194,14 +191,14 @@ describe('LaunchCalibrationPageComponent', () => {
     });
 
     it('pages the history 5 at a time and refreshes it while a run is going', async () => {
-      expect(historyQuery?.()).toEqual({ courseId: 'c1', page: 0, size: 5 });
+      historyResource.value.set(history(['r1', 'r2', 'r3', 'r4', 'r5', 'r6']));
+      expect(page.rows()).toHaveLength(5);
       page.page.set(2);
-      expect(historyQuery?.()).toEqual({ courseId: 'c1', page: 1, size: 5 });
-
+      expect(page.rows()).toHaveLength(1);
+      page.page.set(1);
       expect(page.rows()[0]).toMatchObject({ status: 'notPassed', difference: '7,4 puntos' });
       historyResource.value.set({
-        ...history(['r1']),
-        items: [{ id: 'r1', state: 'RUNNING' }],
+        items: [{ ...history(['r1']).items[0], state: 'RUNNING' }],
       });
       await vi.advanceTimersByTimeAsync(10_000);
       expect(historyResource.reload).toHaveBeenCalledTimes(1);
@@ -224,20 +221,53 @@ describe('LaunchCalibrationPageComponent', () => {
     expect(page.detail()?.criteria).toEqual(['Claridad']);
   });
 
-  it('reads the run of ?run= on its own when it is on another page', () => {
-    create({ run: 'old' });
-    expect(page.detailOpen()).toBe(true);
-    offPage.value.set({ ...history(['old']).items[0], course_id: 'c1' });
+  it('finds a deep-linked run on another page and shows all runs in its group', () => {
+    create();
+    const old = history(['old']).items[0];
+    old.runs.push({ ...old.runs[0], id: 'old-2' }, { ...old.runs[0], id: 'old-3' });
+    historyResource.value.set({ items: [...history(['1', '2', '3', '4', '5']).items, old] });
+    page.openRun('old-2');
     fixture.detectChanges();
-    expect(page.detail()?.id).toBe('old');
+    expect(page.detail()?.id).toBe('old-2');
+    expect(page.detail()?.runs?.map(run => run.id)).toEqual(['old', 'old-2', 'old-3']);
+    expect(page.rows()).toHaveLength(5);
   });
 
-  it('says so when the run of ?run= does not exist', () => {
-    create({ run: 'missing' });
-    offPage.error.set(new HttpErrorResponse({ status: 404 }));
+  it('speaks for a group with its passed run, in singular when it rounds to 1', () => {
+    create();
+    const group = history(['a']).items[0];
+    group.runs.push({ ...group.runs[0], id: 'b', state: 'PASSED', mae_final: 1.04 });
+    historyResource.value.set({ items: [group] });
     fixture.detectChanges();
+    expect(page.rows()[0]['difference']).toContain('punto');
+    expect(page.rows()[0]['difference']).not.toContain('puntos');
+    page.openRun(group.id);
+    expect(page.detail()?.id).toBe('b');
+  });
+
+  it('keeps polling a running group after a failed refresh', async () => {
+    create();
+    historyResource.value.set({ items: [{ ...history(['r1']).items[0], state: 'RUNNING' }] });
+    fixture.detectChanges();
+    historyResource.value.set(undefined);
+    historyResource.error.set(new HttpErrorResponse({ status: 503 }));
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(historyResource.reload).toHaveBeenCalled();
+  });
+
+  it('opens a group that has not received any runs yet', () => {
+    create();
+    historyResource.value.set({ items: [{ id: 'new', state: 'RUNNING', runs: [] }] });
+    page.openRun('new');
+    fixture.detectChanges();
+    expect(page.detail()?.status).toBe('running');
+    expect(page.detail()?.runs).toEqual([]);
+  });
+
+  it('says so only when the run is absent from a successfully loaded collection', () => {
+    create({ run: 'missing' });
     expect(page.runNotFound()).toBe(true);
     expect(page.detailOpen()).toBe(false);
-    expect(host().textContent).toContain('No encontramos esa calibración en el curso.');
   });
 });

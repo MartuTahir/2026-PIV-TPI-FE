@@ -51,6 +51,9 @@ const RUBRIC_ERRORS_KEY = 'theoretical.rubric.errors';
  * It reaches the back on its own (the catalog and the assistant) because the form that hosts it
  * is used from several pages; the form only owns the two values it saves, `text` and `rubricRef`.
  * The criterion is never shown to the student: it is written for the person who grades.
+ *
+ * The weighted criteria of D24 are projected at the end of the block; the assistant and the
+ * predefined rubrics keep touching only the text, which then reads as the general instruction.
  */
 @Component({
   selector: 'app-open-answer-criterion',
@@ -82,6 +85,12 @@ export class OpenAnswerCriterionComponent {
 
   /** A message of the backend about this field, e.g. `criterion` rejected. */
   readonly error = input('');
+
+  /**
+   * The rubric has weighted criteria (D24): the text becomes their optional general instruction,
+   * and the criteria editor projected below counts the whole text.
+   */
+  readonly withCriteria = input(false);
 
   /** The criterion text, up to 4000 characters. Two-way with the form. */
   readonly text = model('');
