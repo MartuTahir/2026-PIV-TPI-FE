@@ -91,6 +91,20 @@ export interface AttemptDetail {
   readonly statementFrozen?: boolean;
   /** Commit of the challenge when the attempt started; null when it was not recorded. */
   readonly statementChallengeSha?: string | null;
+  /**
+   * The mandatory condition the attempt is graded under, whatever its score. Present only for bug fixing
+   * and refactoring. Absent for every other type, and for a backend that does not send it yet.
+   */
+  readonly mandatoryCondition?: AttemptMandatoryCondition;
+}
+
+/**
+ * Which mandatory condition an attempt follows and the version of its rule pinned when it started. A bug-fixing
+ * attempt without a version follows the historical rule (only the originally failing tests must pass).
+ */
+export interface AttemptMandatoryCondition {
+  readonly kind: 'BUG_FIXING' | 'REFACTORING';
+  readonly ruleVersion?: number;
 }
 
 /**

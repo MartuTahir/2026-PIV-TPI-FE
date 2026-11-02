@@ -20743,6 +20743,18 @@
     "invalidBody": "Não foi possível {{ action }}: o servidor respondeu com um conteúdo inválido."
   },
   "practicalUi": {
+    "requirement": {
+      "title": "O que você precisa cumprir para ser aprovado",
+      "lead": "Além da nota, a sua entrega precisa cumprir isto. Se não cumprir, não é aprovada mesmo com nota alta.",
+      "BUG_FIXING": {
+        "fix": "Os testes que falhavam com o código original precisam passar.",
+        "keep": "Os testes que já passavam precisam continuar passando: a correção não pode quebrar o que funcionava."
+      },
+      "REFACTORING": {
+        "behavior": "Todos os testes de regressão precisam ser executados e passar: o comportamento não pode mudar.",
+        "quality": "O código precisa melhorar em complexidade e não piorar em estilo além do que o enunciado permite."
+      }
+    },
     "attemptStatus": {
       "STARTED": "Em andamento",
       "SUBMITTED": "Entregue"

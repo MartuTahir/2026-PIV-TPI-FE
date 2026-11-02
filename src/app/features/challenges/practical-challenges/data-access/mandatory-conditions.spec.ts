@@ -1,8 +1,15 @@
+import { provideHttpClient, withInterceptors, HttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import {
   mandatoryConditionKind,
   ReferenceRunFacts,
   referenceRunState,
 } from './mandatory-conditions';
+import { AttemptDetail } from './practical-challenges.models';
 
 const quiet: ReferenceRunFacts = {
   status: null,
@@ -67,5 +74,27 @@ describe('referenceRunState', () => {
 
   it('does not call a pending run stale', () => {
     expect(referenceRunState({ ...quiet, status: 'PENDING', stale: true })).toBe('pending');
+  });
+});
+
+describe('the mandatory condition on the wire', () => {
+  it('reads the attempt detail of the backend with the names of the model', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+      ],
+    });
+    const http = TestBed.inject(HttpClient);
+    const controller = TestBed.inject(HttpTestingController);
+
+    const promise = firstValueFrom(http.get<AttemptDetail>('/api/attempts/attempt-1'));
+    controller.expectOne('/api/attempts/attempt-1').flush({
+      id: 'attempt-1',
+      mandatory_condition: { kind: 'BUG_FIXING', rule_version: 1 },
+    });
+
+    expect((await promise).mandatoryCondition).toEqual({ kind: 'BUG_FIXING', ruleVersion: 1 });
+    controller.verify();
   });
 });

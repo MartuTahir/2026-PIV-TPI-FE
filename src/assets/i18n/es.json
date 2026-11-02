@@ -20772,6 +20772,18 @@
     "invalidBody": "No se pudo {{ action }}: el servidor respondió con un contenido inválido."
   },
   "practicalUi": {
+    "requirement": {
+      "title": "Qué tenés que cumplir para aprobar",
+      "lead": "Además de la nota, tu entrega tiene que cumplir esto. Si no lo cumple, no se aprueba aunque el puntaje sea alto.",
+      "BUG_FIXING": {
+        "fix": "Los tests que fallaban con el código original tienen que pasar.",
+        "keep": "Los tests que ya pasaban tienen que seguir pasando: el arreglo no puede romper lo que funcionaba."
+      },
+      "REFACTORING": {
+        "behavior": "Todos los tests de regresión tienen que ejecutarse y pasar: el comportamiento no puede cambiar.",
+        "quality": "El código tiene que mejorar en complejidad y no empeorar en estilo más de lo que pide la consigna."
+      }
+    },
     "attemptStatus": {
       "STARTED": "En curso",
       "SUBMITTED": "Entregado"

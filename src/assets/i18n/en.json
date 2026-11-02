@@ -20772,6 +20772,18 @@
     "invalidBody": "Could not {{ action }}: the server responded with invalid content."
   },
   "practicalUi": {
+    "requirement": {
+      "title": "What you must meet to pass",
+      "lead": "Besides the grade, your delivery must meet this. If it does not, it does not pass even with a high score.",
+      "BUG_FIXING": {
+        "fix": "The tests that failed with the original code must pass.",
+        "keep": "The tests that already passed must keep passing: the fix cannot break what worked."
+      },
+      "REFACTORING": {
+        "behavior": "Every regression test must run and pass: behavior cannot change.",
+        "quality": "The code must improve in complexity and not get worse in style beyond what the assignment allows."
+      }
+    },
     "attemptStatus": {
       "STARTED": "In progress",
       "SUBMITTED": "Submitted"
