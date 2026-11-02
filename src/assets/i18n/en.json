@@ -17275,6 +17275,13 @@
         "VIDEO_EXTERNAL": "External video",
         "GITHUB_REPO": "GitHub repository"
       },
+      "youtube": {
+        "switchedTitle": "We detected a YouTube link",
+        "switchedBody": "We publish it as External video so the tutor can read the transcript. The title and the link stay the same.",
+        "switchedAdjustedBody": "We publish it as External video so the tutor can read the transcript. The title stays the same, and we rewrote the link in the youtube.com/watch format so the tutor can process it.",
+        "notAVideoTitle": "That YouTube link is not a video",
+        "notAVideoBody": "Paste a video link (youtube.com/watch?v=…, youtu.be/… or a Short). The home page, a channel or a playlist cannot be indexed."
+      },
       "errors": {
         "emptyFile": "The file is empty.",
         "fileType": "File type not allowed. You can upload PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown (.md) or images (PNG, JPG, WEBP).",
@@ -17432,6 +17439,8 @@
       "urlLabel": "Web address",
       "urlPlaceholder": "https://…",
       "type": "Resource type",
+      "videoTypeOption": "External video (YouTube)",
+      "videoTypeHint": "YouTube link with preview and transcript.",
       "chooseFile": "Choose file",
       "dropOrSelect": "Drag and drop a file here, or",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG or WEBP. Up to 20 MB.",
@@ -22838,9 +22847,9 @@
     "materialSourceNew": "File",
     "materialSourceNewHint": "A PDF, presentation, document, or image uploaded to the course.",
     "materialSourceLink": "Link",
-    "materialSourceLinkHint": "A web page the student opens in another tab.",
+    "materialSourceLinkHint": "A web page (not from YouTube) that the student opens in another tab.",
     "materialSourceVideo": "External video",
-    "materialSourceVideoHint": "External video with a preview.",
+    "materialSourceVideoHint": "YouTube link with preview and transcript.",
     "singleResourceLimitTitle": "Content is already linked",
     "singleResourceLimit": "Each theoretical content item allows only one file or resource. Remove the current one before adding another.",
     "externalResourceSubtitle": "The resource will be published in this section.",

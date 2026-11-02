@@ -73,6 +73,31 @@ describe('CohortMaterialCreatePageComponent', () => {
     });
   });
 
+  it('publishes a YouTube link as an external video', () => {
+    component.publishExternal({
+      type: 'LINK',
+      title: 'Clase de punteros',
+      externalUrl: 'https://youtu.be/dQw4w9WgXcQ',
+    });
+
+    expect(contentService.publish).toHaveBeenCalledWith('cohort-123', {
+      type: 'VIDEO_EXTERNAL',
+      title: 'Clase de punteros',
+      url: 'https://youtu.be/dQw4w9WgXcQ',
+    });
+  });
+
+  it('blocks a YouTube page that is not a video', () => {
+    component.publishExternal({
+      type: 'LINK',
+      title: 'Página principal',
+      externalUrl: 'https://www.youtube.com',
+    });
+
+    expect(contentService.publish).not.toHaveBeenCalled();
+    expect(component.requestError()).toContain('Pegá el enlace de un video');
+  });
+
   it('navigates back to safe returnUrl when specified', () => {
     fixture.componentRef.setInput('returnUrl', '/roadmap/play/c-123');
     fixture.detectChanges();
