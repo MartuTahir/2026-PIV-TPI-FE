@@ -14345,7 +14345,6 @@
           "challenges": "Resolva desafios para colocar em prática o que você aprende.",
           "roadmap": "Acompanhe seu percurso e seu progresso no roteiro.",
           "explore": "Consulte o ranking, o marketplace e suas notificações."
-        }
         },
         "staffHighlights": {
           "professor": {
@@ -14363,6 +14362,7 @@
             "reports": "Consulte os relatórios, os alertas e a auditoria da sua organização.",
             "config": "Configure os parâmetros e ajustes do sistema e supervisione o uso de IA."
           }
+        }
       },
       "security": {
         "title": "Verificação em duas etapas",

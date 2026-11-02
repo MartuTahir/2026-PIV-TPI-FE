@@ -14345,7 +14345,6 @@
           "challenges": "Solve challenges to put what you learn into practice.",
           "roadmap": "Follow your path and progress on the roadmap.",
           "explore": "Check the ranking, marketplace, and your notifications."
-        }
         },
         "staffHighlights": {
           "professor": {
@@ -14363,6 +14362,7 @@
             "reports": "Check your organization's reports, alerts, and audit history.",
             "config": "Configure system parameters and settings, and oversee AI usage."
           }
+        }
       },
       "security": {
         "title": "Two-step verification",

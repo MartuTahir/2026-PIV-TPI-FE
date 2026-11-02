@@ -185,7 +185,11 @@ describe('GithubLinkPageComponent', () => {
     roles.set([role]);
     await setup();
 
+    // A missing key comes back as the key itself, from `t()` and from the page alike, so comparing
+    // the two proves nothing: the dictionary has to answer a real text for it.
+    expect(t(key)).not.toBe(key);
     expect(host.textContent).toContain(t(key));
+    expect(host.textContent).not.toContain('staffHighlights');
     expect(host.textContent).not.toContain(t('onboarding.steps.account.highlights.challenges'));
   });
 
