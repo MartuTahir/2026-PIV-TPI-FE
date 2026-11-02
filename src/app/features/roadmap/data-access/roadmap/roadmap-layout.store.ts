@@ -40,9 +40,17 @@ export class RoadmapLayoutStore {
   private activeSave: Promise<void> | null = null;
   private missing = false;
   private migrating = false;
+  private beforeDestroy: (() => void) | null = null;
+
+  /** Flush a canvas gesture before the store checks for pending saves. */
+  setBeforeDestroy(flush: (() => void) | null): void {
+    this.beforeDestroy = flush;
+  }
 
   constructor() {
     this.destroy.onDestroy(() => {
+      this.beforeDestroy?.();
+      this.beforeDestroy = null;
       const pending = !!this.timer || this.saving;
       if (this.timer) clearTimeout(this.timer);
       // Leaving inside the debounce window must not lose the edit: keep a local copy and send it
