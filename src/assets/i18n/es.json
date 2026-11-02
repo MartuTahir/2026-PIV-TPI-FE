@@ -32927,6 +32927,8 @@
       "editHint": "Para editar, usá el menú ⋮ del mapa.",
       "open": "Inspector",
       "visibility": "Visibilidad",
+      "windowFrom": "Desde",
+      "windowUntil": "Hasta",
       "visible": "Visible",
       "hidden": "Oculta",
       "close": "Ocultar el inspector",

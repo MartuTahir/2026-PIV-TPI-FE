@@ -32173,6 +32173,10 @@
     "inspector": {
       "open": "Inspetor",
       "visibility": "Visibilidade",
+      "window": "Janela",
+      "unbounded": "Sem limite",
+      "windowFrom": "Desde",
+      "windowUntil": "Até",
       "visible": "Visível",
       "hidden": "Oculta",
       "content": "Conteúdo",

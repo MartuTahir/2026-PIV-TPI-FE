@@ -60,13 +60,23 @@
       }
       <generic-stat
         icon="clock"
+        layout="inline"
+        [class.window-bounded]="activity().availableFrom || activity().availableUntil"
         [label]="'graphEditor.inspector.window' | t"
         [value]="
           !activity().availableFrom && !activity().availableUntil
             ? ('graphEditor.inspector.unbounded' | t)
-            : (activity().availableFrom || ('graphEditor.inspector.unbounded' | t)) +
-              ' – ' +
-              (activity().availableUntil || ('graphEditor.inspector.unbounded' | t))
+            : (activity().availableFrom
+                ? ('graphEditor.inspector.windowFrom' | t) +
+                  ' ' +
+                  ((activity().availableFrom | localDateTime) || activity().availableFrom)
+                : '') +
+              (activity().availableFrom && activity().availableUntil ? '\n' : '') +
+              (activity().availableUntil
+                ? ('graphEditor.inspector.windowUntil' | t) +
+                  ' ' +
+                  ((activity().availableUntil | localDateTime) || activity().availableUntil)
+                : '')
         "
       />
     </div>

@@ -11,6 +11,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { LocalDateTimePipe } from '../../../../core/format';
 import { TPipe } from '../../../../core/i18n';
 import type { Activity } from '../../data-access/roadmap/roadmap.models';
 import { nodeGlyphOf } from '../../domain/region-theme';
@@ -61,6 +62,7 @@ export interface InspectorConnection {
     GenericSectionCard,
     GenericStat,
     GenericTitle,
+    LocalDateTimePipe,
     TPipe,
   ],
   templateUrl: './node-inspector.component.html',

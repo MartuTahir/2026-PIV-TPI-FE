@@ -33,4 +33,51 @@ describe('NodeInspectorComponent', () => {
     expect(element.querySelector('input, select')).toBeNull();
     expect(element.querySelector('button[genericIconButton]')).not.toBeNull();
   });
+
+  it('formats window bounds in the active locale and falls back for invalid dates', async () => {
+    await TestBed.configureTestingModule({
+      imports: [NodeInspectorComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(NodeInspectorComponent);
+    fixture.componentRef.setInput('name', 'Node');
+    const activity = {
+      id: 'a',
+      name: 'Node',
+      type: 'theory',
+      isMandatory: true,
+      positionX: 0,
+      positionY: 0,
+    };
+    fixture.componentRef.setInput('activity', {
+      ...activity,
+      availableFrom: '2026-11-01T01:40:00Z',
+      availableUntil: '2026-11-08T01:40:00Z',
+    });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const stat = element.querySelector<HTMLElement>('.window-bounded')!;
+    const expected = new Intl.DateTimeFormat('es-AR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date('2026-11-01T01:40:00Z'));
+    expect(stat.textContent).toContain(`Desde ${expected}`);
+    expect(stat.textContent).toContain('Hasta ');
+    expect(stat.textContent).not.toContain('2026-11-01T01:40:00Z');
+    expect(stat.textContent).toContain('\n');
+
+    fixture.componentRef.setInput('activity', { ...activity, availableUntil: 'not-a-date' });
+    fixture.detectChanges();
+    expect(stat.textContent).toContain('Hasta not-a-date');
+    expect(stat.textContent).not.toContain('Desde');
+
+    fixture.componentRef.setInput('activity', activity);
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Sin límite');
+    expect(element.querySelector('.window-bounded')).toBeNull();
+  });
 });
