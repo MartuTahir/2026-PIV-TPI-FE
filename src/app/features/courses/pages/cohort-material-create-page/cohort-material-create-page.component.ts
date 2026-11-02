@@ -12,6 +12,7 @@ import {
   type CourseContentDraft,
   validateExternalUrl,
 } from '../../data-access/course-content.models';
+import { resolveExternalContent } from '../../data-access/youtube-url';
 import {
   type ExternalContentFormValue,
   SectionResourcesEditorComponent,
@@ -51,7 +52,12 @@ export class CohortMaterialCreatePageComponent {
       this.requestError.set(this.i18n.t(urlError, { maxLength: CONTENT_URL_MAX_LENGTH }));
       return;
     }
-    this.publish({ type: value.type, title, url: value.externalUrl });
+    const resolution = resolveExternalContent(value.type, value.externalUrl);
+    if (resolution.kind === 'blocked') {
+      this.requestError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
+      return;
+    }
+    this.publish({ type: resolution.type, title, url: resolution.url });
   }
 
   goBack(): void {

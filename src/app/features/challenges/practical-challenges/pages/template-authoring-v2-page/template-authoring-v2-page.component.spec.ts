@@ -1,3 +1,4 @@
+import { unsavedChangesGuard } from '../../../../../core/guards/unsaved-changes.guard';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
 import { HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
@@ -76,7 +77,6 @@ import {
   SAMPLE_CHALLENGE_MAIN_PATH,
   buildSampleChallenge,
 } from '../../data-access/sample-challenge.fixture';
-import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import {
   RubricAuthoringService,
   RubricWriteError,
@@ -1576,7 +1576,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(navigateByUrl).toHaveBeenCalledTimes(1);
     const [target, extras] = navigateByUrl.mock.calls[0];
-    expect(target.toString()).toBe(RETURN_URL);
+    expect(target.toString()).toBe(RETURN_URL + '?editedChallenge=challenge-1');
     expect(extras).toEqual({
       state: { createdChallengeForNode: { nodeUnitId: 'unit-7', challengeId: 'challenge-1' } },
     });

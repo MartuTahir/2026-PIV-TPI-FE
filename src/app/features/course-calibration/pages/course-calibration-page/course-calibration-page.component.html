@@ -29,7 +29,7 @@
 
   @if (courseId(); as id) {
     <app-course-ai-settings />
-    <app-course-ai-section-nav [cohortId]="id" [active]="activeTab()" />
+    <app-course-ai-section-nav [cohortId]="id" active="calibration" />
     <div class="panel">
       @switch (activeTab()) {
         @case ('rubric') {

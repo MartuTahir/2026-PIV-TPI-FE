@@ -222,6 +222,129 @@ describe('CohortSettingsPageComponent', () => {
     ).toBeTruthy();
   });
 
+  describe('subject', () => {
+    function form(): CohortSettingsFormComponent {
+      return fixture.debugElement.query(By.directive(CohortSettingsFormComponent))
+        .componentInstance as CohortSettingsFormComponent;
+    }
+
+    function recreate(): void {
+      fixture = TestBed.createComponent(CohortSettingsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    }
+
+    it('hands the active subjects and the current one to the form', async () => {
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(service.getInstitutionByName).toHaveBeenCalledWith(
+        'Universidad Tecnológica Nacional',
+        { quiet: true },
+      );
+      expect(service.getCourseBasesByInstitution).toHaveBeenCalledWith('institution-1', {
+        quiet: true,
+      });
+      expect(form().initialCourseBaseId()).toBe('base-1');
+      expect(form().courseBases()).toEqual([{ id: 'base-1', name: 'Programación IV' }]);
+      expect(form().courseBasesUnavailable()).toBe(false);
+    });
+
+    it('does not read the subjects while the course is read only', async () => {
+      service.getCourseBasesByInstitution.mockClear();
+      service.getInstitutionByName.mockClear();
+      withMembership(false);
+      recreate();
+      await fixture.whenStable();
+
+      expect(service.getInstitutionByName).not.toHaveBeenCalled();
+      expect(service.getCourseBasesByInstitution).not.toHaveBeenCalled();
+      expect(component.subjects()).toEqual([]);
+    });
+
+    it('tells the form when the subjects could not be read', async () => {
+      service.getCourseBasesByInstitution.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      recreate();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(form().courseBasesUnavailable()).toBe(true);
+      expect(form().subjectOptions()).toEqual([{ value: 'base-1', label: 'Programación IV' }]);
+    });
+
+    it('reads the subjects again when the form retries', async () => {
+      service.getCourseBasesByInstitution.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 })),
+      );
+      recreate();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(form().courseBasesUnavailable()).toBe(true);
+
+      form().subjectsRetry.emit();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(form().courseBasesUnavailable()).toBe(false);
+      expect(form().courseBases()).toEqual([{ id: 'base-1', name: 'Programación IV' }]);
+    });
+
+    it('tells the form while the subjects are being read', async () => {
+      const pending = new Subject<{ id: string; name: string }[]>();
+      service.getCourseBasesByInstitution.mockReturnValueOnce(pending.asObservable());
+      recreate();
+      fixture.detectChanges();
+
+      expect(form().courseBasesLoading()).toBe(true);
+
+      pending.next([]);
+      pending.complete();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(form().courseBasesLoading()).toBe(false);
+    });
+
+    it('moves the course to the new subject and shows its name right away', () => {
+      const moved = { ...cohort, courseBaseId: 'base-2', courseBaseName: 'Inglés I' };
+      service.updateCohortConfiguration.mockReturnValueOnce(of(moved));
+      service.getCohortById.mockReturnValueOnce(of(moved));
+
+      component.save({ courseBaseId: 'base-2' });
+
+      expect(service.updateCohortConfiguration).toHaveBeenCalledWith('cohort-1', {
+        courseBaseId: 'base-2',
+      });
+      expect(facade.cohort()?.courseBaseId).toBe('base-2');
+      expect(facade.cohort()?.courseBaseName).toBe('Inglés I');
+      expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
+      expect(cohortList.reload).toHaveBeenCalled();
+      expect(component.saveSuccess()).toBe(true);
+    });
+
+    it('explains that the chosen subject is no longer available', () => {
+      service.updateCohortConfiguration.mockReturnValueOnce(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 404,
+              error: { status: 404, code: 'COURSE_BASE_NOT_FOUND' },
+            }),
+        ),
+      );
+
+      component.save({ courseBaseId: 'base-gone' });
+      fixture.detectChanges();
+
+      expect(component.saveError()).toBe(
+        'La materia elegida ya no está disponible: puede que la hayan dado de baja. Elegí otra.',
+      );
+      expect(facade.cohort()?.courseBaseId).toBe('base-1');
+    });
+  });
+
   it('shows the activate button only while the cohort is a draft', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const activateButton = (): Element | null =>

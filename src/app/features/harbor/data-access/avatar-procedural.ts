@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 /**
  * Procedural character models (port of the origin `avatar-preview.html`).
@@ -29,35 +30,94 @@ function std(color: number, roughness = 0.5, metalness = 0): THREE.MeshStandardM
 export function createBackpack(color = '#2563eb'): THREE.Group {
   const group = new THREE.Group();
   group.name = 'backpack';
-  const mainMat = std(hex(color, 0x2563eb), 0.6, 0.1);
-  const darkMat = std(0x1e293b, 0.7);
-  const zipMat = std(0x94a3b8, 0.3, 0.8);
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.22), mainMat);
-  body.castShadow = true;
+  const packColor = hex(color, 0x2563eb);
+  const pack = new THREE.Color(packColor);
+  const light = pack.clone().lerp(new THREE.Color(1, 1, 1), 0.15);
+  const shade = pack.clone().multiplyScalar(0.62);
+  const deep = pack.clone().multiplyScalar(0.28);
+  const gold = new THREE.Color(0xf59e0b);
+
+  const fabric = (c: THREE.Color, roughness = 0.62, metalness = 0.05): THREE.MeshStandardMaterial =>
+    new THREE.MeshStandardMaterial({ color: c, roughness, metalness });
+  const metalMat = new THREE.MeshStandardMaterial({ color: gold, roughness: 0.3, metalness: 0.7 });
+  const strapMat = new THREE.MeshStandardMaterial({ color: deep, roughness: 0.75 });
+
+  // 1. Main backpack body (rounded geometry matching the inventory showcase)
+  const body = new THREE.Mesh(new RoundedBoxGeometry(0.42, 0.46, 0.22, 3, 0.04), fabric(pack));
+  body.position.set(0, 0, -0.06);
   group.add(body);
 
-  const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 0.1), mainMat);
-  pocket.position.set(0, -0.09, -0.15);
-  pocket.castShadow = true;
-  group.add(pocket);
+  // 2. Reinforced bottom base
+  const base = new THREE.Mesh(new RoundedBoxGeometry(0.43, 0.12, 0.23, 3, 0.025), fabric(shade));
+  base.position.set(0, -0.17, -0.06);
+  group.add(base);
 
-  const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.016, 0.102), zipMat);
-  zipper.position.set(0, 0.05, -0.15);
-  group.add(zipper);
+  // 3. Side pockets
+  const pocketL = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.24, 0.16, 2, 0.02), fabric(shade));
+  pocketL.position.set(0.22, -0.03, -0.06);
+  group.add(pocketL);
 
-  const strapL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.46, 0.18), darkMat);
-  strapL.position.set(0.14, 0.02, 0.1);
-  group.add(strapL);
+  const pocketR = new THREE.Mesh(new RoundedBoxGeometry(0.07, 0.24, 0.16, 2, 0.02), fabric(shade));
+  pocketR.position.set(-0.22, -0.03, -0.06);
+  group.add(pocketR);
 
-  const strapR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.46, 0.18), darkMat);
-  strapR.position.set(-0.14, 0.02, 0.1);
-  group.add(strapR);
+  // 4. Front compartment pocket (faces outward on the back)
+  const frontPocket = new THREE.Mesh(
+    new RoundedBoxGeometry(0.32, 0.24, 0.09, 3, 0.025),
+    fabric(shade),
+  );
+  frontPocket.position.set(0, -0.07, -0.18);
+  group.add(frontPocket);
 
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.018, 8, 16, Math.PI), darkMat);
-  handle.position.set(0, 0.26, 0);
+  // 5. Pocket emblem plate
+  const emblemPlate = new THREE.Mesh(
+    new RoundedBoxGeometry(0.16, 0.11, 0.012, 2, 0.005),
+    fabric(light),
+  );
+  emblemPlate.position.set(0, -0.07, -0.23);
+  group.add(emblemPlate);
+
+  // 6. Upper flap hanging down over the front pocket
+  const flap = new THREE.Mesh(new RoundedBoxGeometry(0.43, 0.18, 0.24, 3, 0.035), fabric(light));
+  flap.position.set(0, 0.15, -0.07);
+  group.add(flap);
+
+  // 7. Gold clasp / buckle on the flap
+  const clasp = new THREE.Mesh(new RoundedBoxGeometry(0.065, 0.09, 0.03, 2, 0.01), metalMat);
+  clasp.position.set(0, 0.06, -0.19);
+  group.add(clasp);
+
+  // 8. Top carry handle and strap anchors
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 8, 16, Math.PI), strapMat);
+  handle.position.set(0, 0.24, -0.06);
   handle.rotation.x = Math.PI;
   group.add(handle);
+
+  const anchorL = new THREE.Mesh(new RoundedBoxGeometry(0.04, 0.025, 0.04, 2, 0.01), strapMat);
+  anchorL.position.set(0.07, 0.24, -0.06);
+  group.add(anchorL);
+
+  const anchorR = new THREE.Mesh(new RoundedBoxGeometry(0.04, 0.025, 0.04, 2, 0.01), strapMat);
+  anchorR.position.set(-0.07, 0.24, -0.06);
+  group.add(anchorR);
+
+  // 9. Shoulder straps looping forward to wrap over the character's torso
+  const strapL = new THREE.Mesh(new RoundedBoxGeometry(0.065, 0.44, 0.16, 2, 0.02), strapMat);
+  strapL.position.set(0.13, 0.01, 0.05);
+  group.add(strapL);
+
+  const strapR = new THREE.Mesh(new RoundedBoxGeometry(0.065, 0.44, 0.16, 2, 0.02), strapMat);
+  strapR.position.set(-0.13, 0.01, 0.05);
+  group.add(strapR);
+
+  group.traverse(child => {
+    if (child instanceof THREE.Mesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+
   return group;
 }
 
@@ -92,7 +152,7 @@ export function createCape(color = '#b91c1c'): THREE.Group {
     const x = origX * curW;
 
     const wave = Math.sin(origX * Math.PI * 3.5) * 0.022;
-    const drapeCurve = Math.sin(v * Math.PI * 0.75) * -0.06 - v * 0.04;
+    const drapeCurve = Math.sin(v * Math.PI * 0.75) * -0.07 - v * 0.05;
     const z = drapeCurve + wave;
 
     pos.setXYZ(i, x, -v * height, z);

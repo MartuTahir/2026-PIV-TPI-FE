@@ -6,6 +6,7 @@
   display: none;
 }
 
+.load-error,
 .sync-error,
 .retired-units {
   display: block;

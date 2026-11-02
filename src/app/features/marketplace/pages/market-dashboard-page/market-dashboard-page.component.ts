@@ -21,6 +21,7 @@ import {
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { chestIconOf } from '../../data-access/chest-icon';
 import { ChestStudentService } from '../../data-access/chest-student.service';
 import { auctionItemKind, auctionLotName } from '../../data-access/auction-manage-view';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
@@ -289,9 +290,10 @@ export class MarketDashboardPageComponent {
     if (this.chests.error()) return null;
     const chest = [...(this.chests.value() ?? [])].sort((a, b) => a.coinPrice - b.coinPrice)[0];
     if (!chest) return null;
+    const { kind, shape, variant } = chestIconOf(chest);
     return {
       name: chest.name,
-      icon: { kind: 'chest', tier: 1, variant: 'default' },
+      icon: { kind, tier: shape, variant },
       facts: [{ text: this.coins(chest.coinPrice), coins: true }],
     };
   });

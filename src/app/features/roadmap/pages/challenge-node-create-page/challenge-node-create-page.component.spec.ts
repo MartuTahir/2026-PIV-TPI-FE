@@ -10,7 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
-import { provideFakeAuthoringParameters } from '../../../challenges/data-access/authoring-parameters.testing';
+import { AuthoringParametersService } from '../../../challenges/data-access/authoring-parameters.service';
+import {
+  FakeAuthoringParametersService,
+  provideFakeAuthoringParameters,
+} from '../../../challenges/data-access/authoring-parameters.testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
@@ -263,6 +267,20 @@ describe('ChallengeNodeCreatePageComponent', () => {
     for (let step = 0; step < 4 && page.step() !== 'review'; step++) page.next();
     expect(page.step()).toBe('review');
   }
+
+  it('tells the rules card the XP values could not be read and reads them again on retry', () => {
+    const parameters = TestBed.inject(
+      AuthoringParametersService,
+    ) as unknown as FakeAuthoringParametersService;
+    const card = page as unknown as { xpUnavailable(): boolean; retryXpParameters(): void };
+    expect(card.xpUnavailable()).toBe(false);
+
+    parameters.failed.set(true);
+
+    expect(card.xpUnavailable()).toBe(true);
+    card.retryXpParameters();
+    expect(parameters.reloads).toBe(1);
+  });
 
   it('keeps the teacher on the first step until the challenge has a title', () => {
     page.next();

@@ -68,6 +68,7 @@ export type ErrorTypeSlug =
   | 'last-org-admin'
   | 'permission-conflict'
   | 'permission-escalation'
+  | 'permission-pack-name-taken'
   | 'permission-wrong-scope'
   | 'unknown-permission'
   | 'invalid-transition'
@@ -230,7 +231,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'unsupported-language':
     'El lenguaje de este desafío no está habilitado. Consultá al equipo docente para continuar.',
   'workspace-not-configured':
-    'El entorno de este lenguaje todavía no está configurado. Consultá al equipo docente antes de volver a intentar.',
+    'El espacio de trabajo Git todavía no está configurado para tu organización o para este lenguaje. Consultá con la administración del curso antes de volver a intentar.',
   'invalid-code': 'El código es incorrecto o venció.',
   'invalid-link': 'El enlace no es válido o ya venció.',
   'not-authenticated': 'Tu sesión expiró. Iniciá sesión de nuevo.',
@@ -253,6 +254,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'last-org-admin': 'Tiene que quedar al menos un administrador de la organización.',
   'permission-conflict': 'No se puede eliminar este pack mientras tenga cuentas asignadas.',
   'permission-escalation': 'No podés otorgar permisos que no tenés habilitados.',
+  'permission-pack-name-taken': 'Ya existe un pack con ese nombre.',
   'permission-wrong-scope': 'El permiso no corresponde a este tipo de cuenta.',
   'unknown-permission':
     'Ese permiso ya no está disponible. Actualizá la pantalla e intentá de nuevo.',

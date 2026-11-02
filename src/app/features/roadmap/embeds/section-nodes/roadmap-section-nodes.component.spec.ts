@@ -8,9 +8,15 @@ import { Observable, Subject, map, of, switchMap, throwError } from 'rxjs';
 import { type MockInstance, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { meWithRole } from '../../../../testing/me-with-role.testing';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
+import type {
+  CourseContent,
+  CourseContentDraft,
+} from '../../../courses/data-access/course-content.models';
+import { CourseContentService } from '../../../courses/data-access/course-content.service';
 import type { ChallengePoolCatalog } from '../../data-access/challenge-pool/challenge-pool.models';
 import { SaveFeedbackService } from '../../data-access/feedback/save-feedback.service';
 import {
@@ -30,6 +36,7 @@ import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { EntityEditorDialogComponent } from '../../ui/entity-editor-dialog/entity-editor-dialog.component';
 import { NODE_TYPE_LABEL } from '../../ui/labels';
+import { NodeCreationWizardComponent } from '../../ui/node-creation-wizard/node-creation-wizard.component';
 import { provideRoadmapEditorTesting } from '../roadmap-editor.testing';
 import { RoadmapUnitSettingsComponent } from '../unit-settings/roadmap-unit-settings.component';
 import { RoadmapSectionNodesComponent } from './roadmap-section-nodes.component';
@@ -1025,6 +1032,55 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
     expect(saved?.length).toBe(before + 1);
     expect(saved?.at(-1)?.name).toBe('Lectura del asistente');
     expect(component.wizardSectionId()).toBeNull();
+  });
+
+  describe('«Subir archivo» of the node assistant (audit 2026-10-27, theme 05)', () => {
+    const DRAFT: CourseContentDraft = {
+      type: 'FILE',
+      title: 'Guía.pdf',
+      file: new File(['x'], 'Guía.pdf', { type: 'application/pdf' }),
+    };
+
+    function publishing(answer: Observable<CourseContent>): MockInstance {
+      return vi.spyOn(TestBed.inject(CourseContentService), 'publish').mockReturnValue(answer);
+    }
+
+    it('publishes the file in the Courses section and hands the assistant what was published', () => {
+      const { fixture, section } = unitWhere(() => true);
+      const component = fixture.componentInstance;
+      const published = { id: 'content-9', title: 'Guía.pdf' } as CourseContent;
+      const publish = publishing(of(published));
+      component.openWizard(section.id);
+      fixture.detectChanges();
+      const wizard = fixture.debugElement.query(By.directive(NodeCreationWizardComponent))
+        .componentInstance as NodeCreationWizardComponent;
+
+      // Through the assistant's own output: the embed listens to it.
+      wizard.contentUploadRequested.emit({
+        draft: DRAFT,
+        courseSectionId: 'course-section-1',
+      });
+      fixture.detectChanges();
+
+      expect(publish).toHaveBeenCalledWith(store().courseCohortId(), DRAFT, 'course-section-1');
+      expect(component.uploadedContent()).toEqual(published);
+      expect(component.contentUploading()).toBe(false);
+      expect(wizard.uploadedContent()).toEqual(published);
+    });
+
+    it('keeps a failed upload in the assistant, with its error', () => {
+      const { fixture, section } = unitWhere(() => true);
+      const component = fixture.componentInstance;
+      publishing(throwError(() => ({ status: 503 })));
+      component.openWizard(section.id);
+      fixture.detectChanges();
+
+      component.onWizardContentUpload({ draft: DRAFT, courseSectionId: 'course-section-1' });
+
+      expect(component.contentUploadError()).toBeTruthy();
+      expect(component.uploadedContent()).toBeNull();
+      expect(component.wizardSectionId()).toBe(section.id);
+    });
   });
 
   it('saves the assistant node only once when the action fires twice', () => {
@@ -2725,16 +2781,18 @@ describe('RoadmapSectionNodesComponent (roadmap nodes of a Courses section)', ()
       expectMissingToast(errorToast);
     });
 
-    it('tells so when the catalogue read fails', () => {
+    it('tells so when the catalogue read fails, once: the read raises no toast of its own', () => {
       const section = handBack('PUBLISHED');
-      vi.spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges').mockReturnValue(
-        throwError(() => ({ status: 503 })),
-      );
+      const read = vi
+        .spyOn(TestBed.inject(ChallengesService), 'getOwnChallenges')
+        .mockReturnValue(throwError(() => ({ status: 503 })));
       const errorToast = vi.spyOn(TestBed.inject(SaveFeedbackService), 'error');
 
       mount(section.name);
 
       expectMissingToast(errorToast);
+      const options = read.mock.calls[0][1];
+      expect(options?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     });
   });
 

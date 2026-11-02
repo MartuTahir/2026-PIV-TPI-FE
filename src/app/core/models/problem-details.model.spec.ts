@@ -383,6 +383,11 @@ const ACCOUNTING_STUDENT_CODES = [
   'ACCOUNTING_LIFE_PARAMETERS_UNAVAILABLE',
 ];
 
+/**
+ * Codes of the sandbox a front screen can receive. The sandbox still answers the dry run with
+ * `SANDBOX_DRY_RUN_NOT_FOUND`, `_RATE_LIMITED` and `_IN_PROGRESS`, but no screen calls the dry run
+ * since #1512, so those codes have no text and are left out on purpose.
+ */
 const SANDBOX_CODES = [
   'SANDBOX_UNSUPPORTED_LANGUAGE',
   'SANDBOX_MISSING_IDEMPOTENCY_KEY',
@@ -390,7 +395,6 @@ const SANDBOX_CODES = [
   'SANDBOX_QUEUE_FULL',
   'SANDBOX_STUDENT_LIMIT_EXCEEDED',
   'SANDBOX_EXECUTION_NOT_FOUND',
-  'SANDBOX_DRY_RUN_NOT_FOUND',
   'SANDBOX_EXECUTION_NOT_REGRADABLE',
   'SANDBOX_TOKEN_EXPIRED',
   'SANDBOX_INVALID_TOKEN',
@@ -422,8 +426,6 @@ const SANDBOX_CODES = [
   'SANDBOX_TARGET_ASSIGNMENT_LOCKED',
   'SANDBOX_TARGET_NOT_ASSIGNABLE',
   'SANDBOX_PIPELINE_TARGET_UNAVAILABLE',
-  'SANDBOX_DRY_RUN_RATE_LIMITED',
-  'SANDBOX_DRY_RUN_IN_PROGRESS',
 ];
 
 describe('error code dictionary', () => {

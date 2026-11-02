@@ -257,6 +257,28 @@ describe('InvitationRedeemPageComponent', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
+  it('says the enrollment could not be read when no check ever answered, and lets the student retry', () => {
+    vi.useFakeTimers();
+    const { fixture, host, router } = setup('EXISTING');
+
+    submit(fixture, 'PIV-2026');
+    enrollmentWaitService.waitSubjects[0].next('unreachable');
+    fixture.detectChanges();
+
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(host.textContent).toContain('No pudimos consultar tu matrícula');
+    expect(host.textContent).not.toContain('todavía no se refleja');
+    expect(host.querySelector('generic-input')).toBeNull();
+    expect(buttonByText(host, 'Ir al inicio')).toBeDefined();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+    buttonByText(host, 'Reintentar')?.click();
+    fixture.detectChanges();
+
+    expect(enrollmentWaitService.waitSubjects).toHaveLength(2);
+    expect(host.textContent).toContain('Estamos matriculándote en Programación IV.');
+  });
+
   it('reuses the baseline on retry and detects an enrollment that arrived late', () => {
     vi.useFakeTimers();
     const { fixture, host, router } = setup('EXISTING');

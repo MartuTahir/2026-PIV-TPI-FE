@@ -24,10 +24,11 @@ import {
   GenericIconButton,
   GenericProgress,
   GenericSkeleton,
-  GenericSubtitle,
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -44,6 +45,7 @@ import {
   AdjustmentReason,
   AdjustmentRemovals,
   DEFAULT_GENERATION_FORM,
+  withDrawnPlans,
   GenerationFormErrors,
   GenerationFormValue,
   GeneratorErrorView,
@@ -62,12 +64,18 @@ import {
   QuestionGeneratorService,
   generatorCohortsOf,
 } from '../../data-access/question-generator.service';
+import { bindCourseBankCrumbs } from '../../data-access/course-bank';
+import { saveViewMode, savedViewMode } from '../../data-access/saved-view';
 import { GenerationRequestFormComponent } from '../../ui/generation-request-form/generation-request-form.component';
 import {
   GENERATION_STATUS_LABELS,
   GenerationRequestListComponent,
 } from '../../ui/generation-request-list/generation-request-list.component';
+import { GeneratorStepsComponent } from '../../ui/generator-steps/generator-steps.component';
 import { bankUrl } from '../../data-access/course-bank';
+
+/** UI preference: the view of the requests the professor chose last (`list-views` skill). */
+export const REQUESTS_VIEW_KEY = 'tpi.view.challenges.generatorRequests';
 
 /** The tabs of the page: the form of a new request, and the professor's requests. */
 export type GeneratorTab = 'new' | 'history';
@@ -134,6 +142,7 @@ export const followedStatusMessage = (
     TPipe,
     GenerationRequestFormComponent,
     GenerationRequestListComponent,
+    GeneratorStepsComponent,
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
@@ -142,8 +151,8 @@ export const followedStatusMessage = (
     GenericIconButton,
     GenericProgress,
     GenericSkeleton,
-    GenericSubtitle,
     GenericTabs,
+    GenericViewToggle,
     GenericTitle,
     MascotComponent,
     RouterLink,
@@ -155,8 +164,8 @@ export const followedStatusMessage = (
         <generic-title [level]="1">
           {{ cohort()?.label ?? ('theoretical.generator.title' | t) }}
         </generic-title>
-        <generic-subtitle>{{ 'theoretical.generator.subtitle' | t }}</generic-subtitle>
       </header>
+      <app-generator-steps [current]="0" />
 
       <!-- Always in the DOM: a live region created together with its text may not be announced. -->
       <p id="followed-status" class="visually-hidden" aria-live="polite">{{ followedMessage() }}</p>
@@ -251,8 +260,8 @@ export const followedStatusMessage = (
                   </div>
                 </generic-callout>
               </div>
-              @if (followedStepIndex() >= 0) {
-                <!-- Read-only run (queued, generating, ready); #followed-status announces the changes. -->
+              @if (followedStepIndex() >= 0 && request.status !== 'READY') {
+                <!-- Read-only run (queued, generating); #followed-status announces the changes. -->
                 <generic-progress
                   [value]="followedStepIndex() + 1"
                   [max]="followedStepCount"
@@ -289,6 +298,7 @@ export const followedStatusMessage = (
 
         <generic-tabs
           [idPrefix]="tabsId"
+          align="start"
           [tabs]="tabs()"
           [activeId]="activeTab()"
           (activeIdChange)="selectTab($event)"
@@ -415,8 +425,21 @@ export const followedStatusMessage = (
                 <app-mascot inline icon class="state-mascot" mood="idle" />
               </generic-empty-state>
             } @else {
+              <div class="view-bar">
+                <generic-view-toggle
+                  [mode]="viewMode()"
+                  [groupLabel]="'theoretical.generator.view.label' | t"
+                  [cardsLabel]="'theoretical.generator.view.cards' | t"
+                  [cardsTitle]="'theoretical.generator.view.cardsTitle' | t"
+                  [listLabel]="'theoretical.generator.view.list' | t"
+                  [listTitle]="'theoretical.generator.view.listTitle' | t"
+                  (modeChange)="setViewMode($event)"
+                />
+              </div>
               <app-generation-request-list
                 [requests]="requestList()"
+                [documents]="documents()"
+                [view]="viewMode()"
                 [followedId]="followedId()"
                 (followed)="follow($event)"
                 (reviewed)="review($event)"
@@ -483,7 +506,11 @@ export class QuestionGeneratorPageComponent {
   );
   protected readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'new', label: this.t('theoretical.generator.newRequest') },
-    { id: 'history', label: this.t('theoretical.generator.history') },
+    {
+      id: 'history',
+      label: this.t('theoretical.generator.history'),
+      count: this.requestList().length || undefined,
+    },
   ]);
 
   /** Documents the generator can read for the selected cohort (E10). */
@@ -504,7 +531,7 @@ export class QuestionGeneratorPageComponent {
   protected readonly form = linkedSignal<string | undefined, GenerationFormValue>({
     source: this.cohortId,
     computation: (_cohort, previous) => ({
-      ...(previous?.value ?? DEFAULT_GENERATION_FORM),
+      ...(previous?.value ?? withDrawnPlans(DEFAULT_GENERATION_FORM)),
       documents: [],
     }),
   });
@@ -583,6 +610,14 @@ export class QuestionGeneratorPageComponent {
   });
 
   /** How many steps a request that goes well has, the end of the progress bar. */
+  /** List or grid of the requests; the list is the default. */
+  protected readonly viewMode = signal<ViewMode>(savedViewMode(REQUESTS_VIEW_KEY));
+
+  protected setViewMode(mode: ViewMode): void {
+    this.viewMode.set(mode);
+    saveViewMode(REQUESTS_VIEW_KEY, mode);
+  }
+
   protected readonly followedStepCount = FOLLOWED_STEPS.length;
 
   /** Where the followed request stands in the steps; -1 once it failed, when there is no bar. */
@@ -701,6 +736,10 @@ export class QuestionGeneratorPageComponent {
   private lastStatus: GenerationRequestStatus | undefined;
 
   constructor() {
+    bindCourseBankCrumbs(
+      () => this.cohort()?.id,
+      () => this.cohort()?.label,
+    );
     // Check the followed request again until it is ready or failed: every 3 s
     // for a minute, then every 10 s. Leaving the page clears the timer. While a
     // check fails the polling stops: retrying a 404 or a dead connection by itself

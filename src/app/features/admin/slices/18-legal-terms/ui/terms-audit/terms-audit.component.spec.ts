@@ -45,9 +45,13 @@ async function create(initial: TermsAuditPage | undefined = pageOf([entry()])): 
   fixture: ComponentFixture<TermsAuditComponent>;
   asked: () => Asked | undefined;
   value: ReturnType<typeof signal<TermsAuditPage | undefined>>;
+  failure: ReturnType<typeof signal<unknown>>;
+  reload: ReturnType<typeof vi.fn>;
 }> {
   const value = signal<TermsAuditPage | undefined>(initial);
   let query: () => Asked | undefined = () => undefined;
+  const failure = signal<unknown>(undefined);
+  const reload = vi.fn(() => true);
   await TestBed.configureTestingModule({
     imports: [TermsAuditComponent],
     providers: [
@@ -62,7 +66,8 @@ async function create(initial: TermsAuditPage | undefined = pageOf([entry()])): 
             return {
               value: () => (q() ? value() : undefined),
               isLoading: () => false,
-              error: () => undefined,
+              error: () => failure(),
+              reload,
             } as unknown as HttpResourceRef<TermsAuditPage | undefined>;
           },
         },
@@ -71,7 +76,7 @@ async function create(initial: TermsAuditPage | undefined = pageOf([entry()])): 
   }).compileComponents();
   const fixture = TestBed.createComponent(TermsAuditComponent);
   fixture.detectChanges();
-  return { fixture, asked: () => query(), value };
+  return { fixture, asked: () => query(), value, failure, reload };
 }
 
 function page(fixture: ComponentFixture<TermsAuditComponent>): {
@@ -91,6 +96,25 @@ function open(fixture: ComponentFixture<TermsAuditComponent>): void {
 
 describe('TermsAuditComponent', () => {
   afterEach(() => vi.useRealTimers());
+
+  it('offers a retry when the audit cannot be loaded, and reads it again', async () => {
+    const { fixture, failure, reload } = await create();
+    open(fixture);
+
+    failure.set(new Error('down'));
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.textContent).toContain('admin.legalTerms.audit.loadError');
+    const retry = Array.from(root.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === 'common.actions.retry',
+    );
+    expect(retry).toBeDefined();
+
+    retry!.click();
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
 
   it('asks for nothing while it is closed, and for the first page once opened', async () => {
     const { fixture, asked } = await create();

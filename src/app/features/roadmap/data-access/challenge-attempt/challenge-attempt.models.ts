@@ -90,4 +90,10 @@ export interface OpenAttemptCommand {
   livesPolicy: LivesPolicy | undefined;
   /** Whether the node is an exam: it is typed `EXAM` and never puts a life at stake. */
   isExam?: boolean;
+  /**
+   * Runs once the attempt is really asked for: when the student confirms the entry question, or
+   * right away when an open attempt is resumed. What a screen records for an attempt (the lives at
+   * stake, the way back) goes here, so a declined question leaves nothing behind.
+   */
+  entering?: () => void;
 }
