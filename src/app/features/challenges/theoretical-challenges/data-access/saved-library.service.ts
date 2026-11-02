@@ -1,9 +1,14 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpContext, HttpParams } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import {
+  ApiError,
+  problemSlug,
+  toProblemDetails,
+} from '../../../../core/models/problem-details.model';
 
 import {
   MAX_LIBRARY_PAGE_SIZE,
@@ -30,6 +35,23 @@ export const savedCriteriaPath = (cohortId: string): string =>
 /** The saved rubrics of a course. */
 export const savedRubricsPath = (cohortId: string): string =>
   `${courseLibraryPath(cohortId)}/saved-rubrics`;
+
+/**
+ * The library answered `ROUTE_NOT_FOUND`: the deployed service does not have it yet. That 404 is
+ * not the one of a professor outside the course, so the screens must not say so.
+ * @param error what the call failed with
+ * @returns whether the route itself is missing
+ */
+export const isLibraryRouteMissing = (error: unknown): boolean => {
+  if (error instanceof ApiError) {
+    return error.slug === 'route-not-found' || problemSlug(error.problem) === 'route-not-found';
+  }
+  if (error instanceof HttpErrorResponse) {
+    return problemSlug(toProblemDetails(error.error)) === 'route-not-found';
+  }
+  const cause = (error as { cause?: unknown } | null | undefined)?.cause;
+  return cause !== undefined && cause !== error && isLibraryRouteMissing(cause);
+};
 
 /** One search of the library: `q` in names and descriptions, pages from 0. */
 export interface SavedLibrarySearch {

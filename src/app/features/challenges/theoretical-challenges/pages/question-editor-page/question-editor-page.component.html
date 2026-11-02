@@ -110,7 +110,8 @@
           @if (isSaving()) {
             {{ 'theoryBankUi.editor.saving' | t }}
           } @else if (isEditMode()) {
-            {{ 'theoryBankUi.editor.saveAs' | t: { number: nextVersion() } }}
+            <!-- Saving makes the next version; the toast names it, the button just says it saves. -->
+            {{ 'theoryBankUi.editor.saveChanges' | t }}
           } @else {
             {{ 'theoryBankUi.editor.create' | t }}
           }

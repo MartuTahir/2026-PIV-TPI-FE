@@ -892,6 +892,8 @@ export class TheoryItemFormComponent {
   });
   /** Whether the AI suggests a score and feedback for each answer; a new question starts on. */
   readonly aiCorrection = linkedSignal(() => this.seed().aiCorrection);
+  /** The AI corrects this question: the course has AI and the switch is on. Only then is its criterion shown. */
+  protected readonly aiCorrects = computed(() => this.courseHasAi() && this.aiCorrection());
 
   /**
    * Whether the request carries the switch: always on a new question, and on a saved one only when
