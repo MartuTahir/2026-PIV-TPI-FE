@@ -50,7 +50,7 @@ import { bundleFromDraft, DraftProblem, I18nText } from '../../data-access/bundl
 import { describeBundleError } from '../../data-access/bundle-errors';
 import { failureAnswer } from '../../data-access/calibration.models';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
-import { CourseRubricsService } from '../../data-access/course-calibration-api';
+import { CourseRubricsService, QUIET_WIRE } from '../../data-access/course-calibration-api';
 import { clearPendingJob, pendingJobStorage } from '../../data-access/pending-job';
 import { PlatformAiRequest } from '../../data-access/platform-ai-request';
 import {
@@ -148,8 +148,10 @@ export class AuthoringFlowPageComponent {
   );
 
   private readonly packs = inject(CourseRubricPacksService).packsResource(this.courseId);
+  // The catalog callout says a failed read of the packs or the templates (catalogError).
   private readonly templates = inject(CourseRubricsService).templatesResource(
     () => !!this.courseId(),
+    QUIET_WIRE,
   );
   private readonly publishedPacks = computed(() =>
     (this.packs.value()?.items ?? []).filter(item => item.state === 'PUBLISHED'),
