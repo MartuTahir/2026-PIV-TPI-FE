@@ -24,6 +24,18 @@
     <generic-button actions variant="secondary" (click)="refresh()">
       {{ 'courseAiCredits.refresh' | t }}
     </generic-button>
+    <!-- The administration lives on the Credits list: it opens there with this student chosen. -->
+    @if (context.canWrite() && context.cohortId(); as cohort) {
+      <a
+        actions
+        genericButton
+        variant="primary"
+        [routerLink]="['/courses', cohort, 'ai-consumption', 'credits']"
+        [queryParams]="{ student: context.studentId() }"
+      >
+        {{ 'courseAiCredits.students.charge' | t }}
+      </a>
+    }
   </app-course-tab-header>
   @if (!context.aiEnabled()) {
     <generic-empty-state

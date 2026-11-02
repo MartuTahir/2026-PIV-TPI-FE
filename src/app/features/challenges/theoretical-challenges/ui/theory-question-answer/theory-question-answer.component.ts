@@ -23,6 +23,7 @@ import {
   StatementViewComponent,
 } from '../statement-view/statement-view.component';
 
+import { optionLetter } from '../theory-question-view/option-letter';
 import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
 import { ClozeBlankPayload, theoryItemTypeLabel } from '../../data-access/theory-bank.models';
 import {
@@ -122,7 +123,7 @@ import {
                 @for (opt of choiceOptions(); track opt.id) {
                   <div class="checkbox-option-row">
                     <generic-checkbox
-                      [label]="opt.label"
+                      [label]="markedLabel(+opt.id, opt.label)"
                       [disabled]="disabled()"
                       [checked]="isOptionChecked(+opt.id)"
                       (checkedChange)="toggleOption(+opt.id, $event)"
@@ -140,19 +141,46 @@ import {
                 [options]="choiceOptions()"
                 [disabled]="disabled()"
                 [value]="selectedChoice()"
+                [showResult]="correctChoice() !== null"
+                [correctOptionId]="correctChoice()"
                 (valueChange)="chooseOption($event)"
               />
+              @if (canClearChoice()) {
+                <generic-button variant="ghost" size="sm" (click)="clearChoice()">
+                  {{ 'theoryQuestion.clearAnswer' | t }}
+                </generic-button>
+              }
             }
           }
           @case ('TRUE_FALSE') {
-            <generic-radio-group
-              class="named-choice"
-              [label]="statement()"
-              [name]="'tf-' + index()"
-              [options]="trueFalseOptions()"
-              [value]="trueFalseValue()"
-              (valueChange)="chooseTrueFalse($event)"
-            />
+            @if (correctChoice() !== null) {
+              <!-- With the key revealed, the kit's choice marks the right one and the picked one. -->
+              <generic-multiple-choice
+                [correctLabel]="'kit.choice.correct' | t"
+                [incorrectLabel]="'kit.choice.incorrect' | t"
+                class="named-choice"
+                [question]="statement() | statementText"
+                [options]="trueFalseChoices()"
+                [disabled]="true"
+                [value]="trueFalseValue() ?? null"
+                [showResult]="true"
+                [correctOptionId]="correctChoice()"
+              />
+            } @else {
+              <generic-radio-group
+                class="named-choice"
+                [label]="statement()"
+                [name]="'tf-' + index()"
+                [options]="trueFalseOptions()"
+                [value]="trueFalseValue()"
+                (valueChange)="chooseTrueFalse($event)"
+              />
+              @if (canClearChoice()) {
+                <generic-button variant="ghost" size="sm" (click)="clearChoice()">
+                  {{ 'theoryQuestion.clearAnswer' | t }}
+                </generic-button>
+              }
+            }
           }
           @case ('SHORT_ANSWER') {
             <generic-input
@@ -214,6 +242,8 @@ import {
               [options]="calculatedChoices()"
               [disabled]="disabled()"
               [value]="selectedChoice()"
+              [showResult]="correctChoice() !== null"
+              [correctOptionId]="correctChoice()"
               (valueChange)="chooseOption($event)"
             />
           }
@@ -221,7 +251,7 @@ import {
             <ol class="ordering-list">
               @for (item of order(); track item; let position = $index) {
                 <li class="ordering-row">
-                  <span>{{ item }}</span>
+                  <span>{{ orderingCode(item) }} · {{ item }}</span>
                   @if (!disabled()) {
                     <span class="ordering-actions">
                       <generic-button
@@ -254,6 +284,7 @@ import {
                   <generic-select
                     [placeholder]="'theoryQuestion.choose' | t"
                     [ariaLabel]="'theoryQuestion.gap' | t: { n: gapIndex + 1 }"
+                    [variant]="optionVariant(indexedOptions(gap.options))"
                     [options]="indexedOptions(gap.options)"
                     [disabled]="disabled()"
                     [value]="gapValue(gapIndex)"
@@ -272,8 +303,11 @@ import {
                     @case ('MULTIPLE_CHOICE') {
                       <generic-select
                         class="cloze-blank"
+                        [inline]="true"
+                        [chars]="14"
                         [placeholder]="'theoryQuestion.choose' | t"
                         [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                        [variant]="optionVariant(indexedOptions(blankOptions(segment.blank)))"
                         [options]="indexedOptions(blankOptions(segment.blank))"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'selectedIndex')"
@@ -328,10 +362,11 @@ import {
             <div class="matching-rows">
               @for (left of matchingLeft(); track left) {
                 <div class="matching-row">
-                  <span>{{ left }}</span>
+                  <span>{{ optionLetter(matchingLeft().indexOf(left)) }} · {{ left }}</span>
                   <generic-select
                     [placeholder]="'theoryQuestion.choosePair' | t"
                     [ariaLabel]="'theoryQuestion.pairFor' | t: { item: left }"
+                    [variant]="optionVariant(rightOptions())"
                     [options]="rightOptions()"
                     [disabled]="disabled()"
                     [value]="rightFor(left)"
@@ -389,17 +424,41 @@ import {
         padding-left: 1.25rem;
       }
 
-      .ordering-row,
-      .matching-row {
+      .ordering-row {
         display: flex;
         justify-content: space-between;
         align-items: center;
         gap: 0.75rem;
+        overflow-wrap: anywhere;
       }
 
       .ordering-actions {
         display: flex;
         gap: 0.25rem;
+      }
+
+      generic-select {
+        min-width: 0;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+
+      .matching-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 0.75rem;
+        overflow-wrap: anywhere;
+      }
+
+      .missing-word-text > generic-select {
+        flex: 1 1 18rem;
+      }
+
+      @media (max-width: 40rem) {
+        .matching-row {
+          grid-template-columns: minmax(0, 1fr);
+        }
       }
 
       .matching-rows {
@@ -459,6 +518,7 @@ import {
       }
     `,
   ],
+  host: { '(pointerdown)': 'rememberPressed($event)', '(click)': 'clearRepeated($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TheoryQuestionAnswerComponent {
@@ -488,6 +548,69 @@ export class TheoryQuestionAnswerComponent {
 
   /** The answer, in the shape the backend corrector reads; undefined until answered. */
   readonly response = model<unknown>();
+
+  /**
+   * The key of the question (its criterion) once the attempt is graded, to mark the right
+   * options; undefined while there is none and for the types that have no option to mark.
+   */
+  readonly reveal = input<unknown>(undefined);
+
+  /** The right option id of a single choice, a true/false or a calculated choice; null without a key. */
+  protected readonly correctChoice = computed<string | null>(() => {
+    const key = this.reveal();
+    if (key === undefined || key === null) {
+      return null;
+    }
+    switch (this.type()) {
+      case 'MULTIPLE_CHOICE': {
+        const index = responseField(key, 'correctIndex');
+        return !this.isMultipleAnswers() && typeof index === 'number' ? String(index) : null;
+      }
+      case 'TRUE_FALSE': {
+        const value = responseField(key, 'correctValue');
+        return typeof value === 'boolean' ? String(value) : null;
+      }
+      case 'CALCULATED_MULTIPLE_CHOICE': {
+        const expected = responseField(key, 'expectedValue');
+        const options = (responseField(key, 'options') ?? []) as unknown[];
+        const index = options.findIndex(
+          option => typeof expected === 'number' && Math.abs(Number(option) - expected) < 0.005,
+        );
+        return index === -1 ? null : String(index);
+      }
+      default:
+        return null;
+    }
+  });
+
+  /** The right indexes of a multiple-answers question; empty without a key. */
+  private readonly correctIndexes = computed<number[]>(() => {
+    const many = responseField(this.reveal(), 'correctIndexes');
+    return Array.isArray(many)
+      ? many.filter((index): index is number => typeof index === 'number')
+      : [];
+  });
+
+  /**
+   * The label of a checkbox with its mark once the key is known: a tick on a right option, a
+   * cross on a wrong one the student picked.
+   * @param index the option index
+   * @param label the option text
+   */
+  protected markedLabel(index: number, label: string): string {
+    if (this.correctIndexes().length === 0) {
+      return label;
+    }
+    if (this.correctIndexes().includes(index)) {
+      return `✓ ${label}`;
+    }
+    return this.isOptionChecked(index) ? `✗ ${label}` : label;
+  }
+
+  /** The true/false options as the kit's choice reads them. */
+  protected readonly trueFalseChoices = computed<GenericChoiceOption[]>(() =>
+    this.booleanChoices().map(option => ({ id: String(option.value), label: option.label })),
+  );
 
   /** Whether this front has an input for {@link type}. */
   protected readonly answerable = computed(() => isAnswerable(this.type()));
@@ -598,9 +721,9 @@ export class TheoryQuestionAnswerComponent {
 
   /** Right column of a matching question, as select options. */
   protected readonly rightOptions = computed<GenericSelectOption[]>(() =>
-    ((this.payload() as MatchingPayload).right ?? []).map(right => ({
+    ((this.payload() as MatchingPayload).right ?? []).map((right, index) => ({
       value: right,
-      label: right,
+      label: `${optionLetter(index)} · ${right}`,
     })),
   );
 
@@ -718,6 +841,63 @@ export class TheoryQuestionAnswerComponent {
     this.response.set(text.trim() === '' ? undefined : { answer: text });
   }
 
+  /** The radio that was already picked when the student pressed on it, to tell a repeat press. */
+  private pressedPicked: HTMLInputElement | null = null;
+
+  /**
+   * Remembers whether the press landed on the option already picked: by the time the click
+   * arrives the radio is checked either way.
+   * @param event the press
+   */
+  protected rememberPressed(event: Event): void {
+    const radio = this.radioOf(event);
+    this.pressedPicked = radio?.checked ? radio : null;
+  }
+
+  /**
+   * Pressing the picked option of a single choice or a true/false again clears the answer, so
+   * the student is not stuck with the first click when they prefer not to answer.
+   * @param event the click
+   */
+  protected clearRepeated(event: Event): void {
+    const radio = this.radioOf(event);
+    if (!radio || radio !== this.pressedPicked || this.disabled()) {
+      return;
+    }
+    this.pressedPicked = null;
+    // Stops the label from clicking the radio again, which would pick it back.
+    event.preventDefault();
+    this.response.set(undefined);
+  }
+
+  /** Whether a single choice or a true/false has an answer the student can still take back. */
+  protected readonly canClearChoice = computed(
+    () =>
+      !this.disabled() &&
+      (this.type() === 'TRUE_FALSE' ||
+        (this.type() === 'MULTIPLE_CHOICE' && !this.isMultipleAnswers())) &&
+      (this.selectedChoice() !== null || this.trueFalseValue() !== undefined),
+  );
+
+  /** Takes the answer back with the keyboard too: the repeated click only exists for the pointer. */
+  protected clearChoice(): void {
+    this.response.set(undefined);
+  }
+
+  private radioOf(event: Event): HTMLInputElement | null {
+    if (this.disabled() || !(event.target instanceof Element)) {
+      return null;
+    }
+    const single = this.type() === 'TRUE_FALSE' || !this.isMultipleAnswers();
+    if (!single || (this.type() !== 'TRUE_FALSE' && this.type() !== 'MULTIPLE_CHOICE')) {
+      return null;
+    }
+    const holder = event.target.closest('label');
+    const radio =
+      event.target instanceof HTMLInputElement ? event.target : holder?.querySelector('input');
+    return radio instanceof HTMLInputElement && radio.type === 'radio' ? radio : null;
+  }
+
   /**
    * Chooses a `MULTIPLE_CHOICE` option.
    * @param id the option id, its index as text
@@ -790,8 +970,23 @@ export class TheoryQuestionAnswerComponent {
    * @param options the gap options
    * @returns select options
    */
+  protected readonly optionLetter = optionLetter;
+
+  protected orderingCode(item: string): string {
+    return optionLetter(((this.payload() as OrderingPayload).items ?? []).indexOf(item));
+  }
+
+  protected optionVariant(options: readonly GenericSelectOption[]): 'native' | 'listbox' {
+    return options.some(option => option.label.length > 80 || option.label.includes('\n'))
+      ? 'listbox'
+      : 'native';
+  }
+
   protected indexedOptions(options: readonly string[]): GenericSelectOption[] {
-    return options.map((label, index) => ({ value: String(index), label }));
+    return options.map((label, index) => ({
+      value: String(index),
+      label: `${optionLetter(index)} · ${label}`,
+    }));
   }
 
   /**

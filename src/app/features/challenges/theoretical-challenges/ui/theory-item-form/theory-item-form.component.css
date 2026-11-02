@@ -14,6 +14,9 @@
 :host(.columns) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+
+  /* One explicit row for the two columns; what the page trails after them gets its own auto row. */
+  grid-template-rows: minmax(0, 1fr);
   gap: 1.25rem;
   height: 100%;
   min-height: 0;
@@ -127,43 +130,16 @@
   resize: none;
 }
 
-/* True or false: two moderate squares side by side, in the flow under the heading. */
+/* True or false: the kit's radio group, two equal neutral options in the flow under the heading. */
 .tf-choices {
-  display: flex;
-  justify-content: center;
-  gap: var(--space-4);
-  padding-block: var(--space-4) calc(var(--space-4) + 0.75rem);
+  display: block;
+  padding-block: var(--space-2);
 }
 
-/* Element and kit classes: the kit sizes its buttons with a more specific rule. */
-button.tf-choice.tpi-btn {
-  width: 15.4rem;
-  height: 4.5rem;
-  flex-direction: column;
-  gap: var(--space-2);
-  font-size: var(--fs-body, 1rem);
-}
-
-/* The one not chosen keeps the color of its answer in the border and the text. */
-button.tf-true.tpi-btn-ghost {
-  border-color: var(--accent-success);
-  color: var(--accent-success);
-}
-
-button.tf-false.tpi-btn-ghost {
-  border-color: var(--accent-danger);
-  color: var(--accent-danger);
-}
-
-/* Hovering keeps the color of the answer instead of the kit's blue highlight. */
-button.tf-true.tpi-btn-ghost:hover {
-  background: var(--badge-success-bg);
-  border-color: var(--accent-success);
-}
-
-button.tf-false.tpi-btn-ghost:hover {
-  background: var(--badge-danger-bg);
-  border-color: var(--accent-danger);
+/* The penalty is a grading rule, not an answer: a quiet line under the choices, left-aligned. */
+.tf-penalty {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
 }
 
 /* HU122: numeric, the number and its margin of error side by side, big in the middle. */

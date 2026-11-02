@@ -296,6 +296,10 @@ describe('OpenAnswerCriteriaLibraryComponent (D24 T-R4)', () => {
     expect(host(fixture).querySelector<HTMLInputElement>('.rubric-name input')?.value).toBe(
       'Pilas',
     );
+    // Updating names the rubric it overwrites.
+    expect(host(fixture).querySelector('.update-rubric')?.textContent).toContain(
+      'Actualizar «Pilas»',
+    );
     click(fixture, '.update-rubric button');
 
     const [cohortId, id, request] = library['updateRubric'].mock.calls[0] as [
@@ -306,6 +310,38 @@ describe('OpenAnswerCriteriaLibraryComponent (D24 T-R4)', () => {
     expect([cohortId, id]).toEqual(['course-1', 'r-1']);
     expect(request.criteria.map(each => each.savedCriterionId)).toEqual(['sc-1', 'sc-2']);
     expect(fixture.componentInstance.savedRubricRef()).toEqual({ id: 'r-1', version: 4 });
+  });
+
+  it('with another name, only saves a new rubric: it never overwrites the one they came from', () => {
+    library['createRubric'].mockReturnValue(
+      of({ ...RUBRIC, id: 'r-2', version: 1, name: 'Colas' }),
+    );
+    const fixture = TestBed.createComponent(OpenAnswerCriteriaLibraryComponent);
+    fixture.componentRef.setInput('savedRubricRef', { id: 'r-1', version: 3 });
+    fixture.detectChanges();
+    fixture.componentInstance.criteria.set([row('concepto', 100)]);
+    fixture.detectChanges();
+
+    saveRubric(fixture, '.save-new', 'Colas');
+
+    expect(host(fixture).querySelector('.update-rubric')).toBeNull();
+    expect(library['updateRubric']).not.toHaveBeenCalled();
+    expect(library['createRubric']).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.savedRubricRef()).toEqual({ id: 'r-2', version: 1 });
+  });
+
+  it('does not offer to update while the rubric they came from could not be read', () => {
+    library['getRubric'].mockReturnValue(throwError(() => failure(404, [])));
+    const fixture = TestBed.createComponent(OpenAnswerCriteriaLibraryComponent);
+    fixture.componentRef.setInput('savedRubricRef', { id: 'r-1', version: 3 });
+    fixture.detectChanges();
+    fixture.componentInstance.criteria.set([row('concepto', 100)]);
+    fixture.detectChanges();
+
+    click(fixture, '.save-rubric');
+
+    expect(host(fixture).querySelector('.update-rubric')).toBeNull();
+    expect(host(fixture).querySelector('.save-new')?.textContent).toContain('Guardar como nueva');
   });
 
   it('offers to bring the current version of a criterion another professor edited (409)', () => {
@@ -373,6 +409,24 @@ describe('OpenAnswerCriteriaLibraryComponent (D24 T-R4)', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.criteria()[0]).not.toHaveProperty('savedCriterionRef');
+  });
+
+  it('says the library is not available, not that the person is no professor, on ROUTE_NOT_FOUND', () => {
+    library['createRubric'].mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 404,
+            error: { status: 404, code: 'ROUTE_NOT_FOUND', params: {}, errors: [] },
+          }),
+      ),
+    );
+    const fixture = render([row('concepto', 100)]);
+
+    saveRubric(fixture, '.save-new');
+
+    expect(host(fixture).textContent).toContain('todavía no está disponible en este servidor');
+    expect(host(fixture).textContent).not.toContain('No sos docente');
   });
 
   it('says the person is not a professor of the course when the library answers 404', () => {

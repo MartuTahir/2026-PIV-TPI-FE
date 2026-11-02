@@ -15,6 +15,8 @@
 
 .hud-start {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: 0.5rem;
 }
@@ -30,16 +32,81 @@
 }
 
 .hud-count,
-.tour-status {
+.tour-status,
+.chip,
+.chip-page {
   padding: 0.3rem 0.6rem;
   font-family: var(--font-retro, monospace);
   font-size: 0.8rem;
   color: var(--walk-ink);
-  background: rgb(18 22 26 / 80%);
+  background: rgb(18 22 26 / 80%); /* ui-kit#321 */
 }
 
 .tour-status {
   margin: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip,
+.chip-page {
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 3px solid var(--walk-night);
+  cursor: pointer;
+}
+
+.chip.answered {
+  color: var(--walk-night);
+  background: var(--walk-gold);
+}
+
+.chip.outcome-correct,
+.chip.outcome-incorrect,
+.chip.outcome-partial,
+.chip.outcome-pending {
+  /* The chips are off while the tour runs; the verdict colors must not fade with them. */
+  opacity: 1;
+}
+
+.chip.outcome-correct {
+  color: var(--walk-night);
+  background: #4caf50; /* ui-kit#321 */
+}
+
+.chip.outcome-incorrect {
+  color: #fff; /* ui-kit#321 */
+  background: #d94141; /* ui-kit#321 */
+}
+
+.chip.outcome-partial,
+.chip.outcome-pending {
+  color: var(--walk-night);
+  background: #e8a33d; /* ui-kit#321 */
+}
+
+.chip.current {
+  outline: 3px solid var(--walk-neon);
+  outline-offset: 1px;
+}
+
+.chip:disabled {
+  cursor: default;
+}
+
+.chip:focus-visible,
+.chip-page:focus-visible {
+  outline: 3px solid var(--walk-neon);
+  outline-offset: 2px;
 }
 
 .touch-controls {

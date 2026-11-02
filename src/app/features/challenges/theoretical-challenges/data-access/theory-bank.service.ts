@@ -51,6 +51,14 @@ export interface BankPageQuery {
 }
 
 /**
+ * The search as it is sent: trimmed and cut to the length the backend accepts.
+ * @param q the text typed by the professor
+ * @returns the text for the `q` parameter, empty when there is no search
+ */
+export const bankSearchText = (q: string | undefined): string =>
+  q?.trim().slice(0, BANK_SEARCH_MAX_LENGTH).trim() ?? '';
+
+/**
  * Builds the request of one page of the professor's bank. The backend
  * paginates, filters, searches and orders; newest questions first by default.
  * The search is trimmed and cut to the length the backend accepts, and only
@@ -74,7 +82,7 @@ export const bankPageRequest = ({
   if (type) {
     params['type'] = type;
   }
-  const search = q?.trim().slice(0, BANK_SEARCH_MAX_LENGTH).trim();
+  const search = bankSearchText(q);
   if (search) {
     params['q'] = search;
   }
