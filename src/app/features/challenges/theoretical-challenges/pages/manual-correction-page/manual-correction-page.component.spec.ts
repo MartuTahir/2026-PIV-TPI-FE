@@ -8,7 +8,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { GenericConfirmModal, GenericDrawer, GenericInput, GenericTextarea } from '@2026-p4-fe/ui';
 
@@ -33,10 +33,7 @@ import { reasonError } from '../../data-access/correction-grading';
 import { MiniProfileService } from '../../../../../core/services/mini-profile.service';
 import { gradeError } from '../../data-access/grade-input';
 
-import {
-  CORRECTIONS_VIEW_KEY,
-  ManualCorrectionPageComponent,
-} from './manual-correction-page.component';
+import { ManualCorrectionPageComponent } from './manual-correction-page.component';
 
 const answer = (overrides: Partial<PendingCorrection> = {}): PendingCorrection => ({
   correctionId: 'corr-1',
@@ -90,12 +87,24 @@ describe('ManualCorrectionPageComponent', () => {
     reload: vi.fn(),
   };
 
+  let navigate: MockInstance<Router['navigate']>;
+
+  /** Pretends the page was opened at `/courses/<cohortId>/grades/corrections`. */
+  const openInCourse = (cohortId: string): void => {
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(
+      `/courses/${cohortId}/grades/corrections?content=content-1`,
+    );
+  };
+
   /**
-   * Renders the queue: the cards of every challenge, or one challenge being graded.
+   * Renders the page: the challenge being graded, or nothing to show without a `content`.
    * @param content the `?content=` of the challenge to grade, if any
    * @returns the fixture
    */
   const render = (content?: string): ComponentFixture<ManualCorrectionPageComponent> => {
+    // The router has no routes here: the redirect must not try to match a real one. Spied here, not in
+    // `beforeEach`, because injecting the router instantiates the module and a spec may still override providers.
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(ManualCorrectionPageComponent);
     if (content) {
       fixture.componentRef.setInput('content', content);
@@ -166,7 +175,6 @@ describe('ManualCorrectionPageComponent', () => {
   };
 
   beforeEach(() => {
-    localStorage.setItem(CORRECTIONS_VIEW_KEY, 'cards');
     pendingValue.set(undefined);
     pendingLoading.set(false);
     pendingError.set(undefined);
@@ -203,79 +211,130 @@ describe('ManualCorrectionPageComponent', () => {
     expect(host(fixture).querySelector('app-correction-grade-form')).not.toBeNull();
   });
 
-  describe('the challenges (HU123)', () => {
-    it('shows one card per challenge with its name, what is left, when it was taken and its deadline', () => {
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(new Date('2026-10-11T12:00:00Z'));
-      try {
-        pendingValue.set([
-          answer({ challengeId: 'ch-1' }),
-          answer({ correctionId: 'corr-2', contentId: 'content-2', challengeId: 'ch-2' }),
-        ]);
-        countValue.set([
-          { contentId: 'content-1', pending: 1, nextDueAt: '2026-10-11T17:00:00Z' },
-          { contentId: 'content-2', pending: 1, nextDueAt: null },
-        ]);
-        challenges.set(
-          new Map([
-            [
-              'ch-1',
-              {
-                id: 'ch-1',
-                title: 'Parcial 1',
-                opensAt: '2026-10-08T08:00:00',
-                dueDate: '2026-10-09T23:00:00',
-              } as Challenge,
-            ],
-            ['ch-2', { id: 'ch-2', title: 'Trabajo práctico 2' } as Challenge],
-          ]),
-        );
+  describe('the challenge on screen (HU123)', () => {
+    it('names the challenge by its engine title, or by its place in the queue without one', () => {
+      pendingValue.set([answer({ challengeId: 'ch-1' })]);
+      challenges.set(new Map([['ch-1', { id: 'ch-1', title: 'Parcial 1' } as Challenge]]));
+      expect(host(render('content-1')).querySelector('#focus-title')?.textContent).toContain(
+        'Parcial 1',
+      );
 
-        const fixture = render();
-        const cards = host(fixture).querySelectorAll('.challenge-cards > li');
-
-        expect(cards.length).toBe(2);
-        expect(cards[0]?.textContent).toContain('Parcial 1');
-        expect(cards[0]?.textContent).toContain('1 por corregir');
-        expect(cards[0]?.textContent).toContain('Se tomó del 8/10 al 9/10');
-        expect(cards[0]?.textContent).toContain('La corrección cierra en 5 h');
-        expect(cards[1]?.textContent).toContain('Trabajo práctico 2');
-        expect(cards[1]?.textContent).not.toContain('Se tomó');
-        expect(text(fixture)).not.toContain('2 respuestas en 2 cuestionarios');
-        expect(host(fixture).querySelector('[data-correction]')).toBeNull();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it('names a challenge by its place in the queue while the engine has no title for it', () => {
-      pendingValue.set([answer()]);
-
-      const fixture = render();
-
-      expect(host(fixture).querySelector('.challenge-cards')?.textContent).toContain(
+      challenges.set(new Map());
+      expect(host(render('content-1')).querySelector('#focus-title')?.textContent).toContain(
         'Desafío sin nombre (1)',
       );
     });
 
-    it('keeps the course header visible in the queue and the active correction', () => {
+    it('asks the course layout to step aside and uses the page scroll', () => {
       pendingValue.set([answer()]);
 
-      const cards = render();
-      expect(host(cards).hasAttribute('data-hide-course-header')).toBe(false);
-
       const grading = render('content-1');
-      expect(host(grading).hasAttribute('data-hide-course-header')).toBe(false);
-      // The list fits the window; the correction of one challenge uses the page scroll.
-      expect(host(cards).hasAttribute('data-fit-viewport')).toBe(true);
+      // Grading is a focused task reached from the tracking screen: no course header or tabs.
+      expect(host(grading).hasAttribute('data-focus-task')).toBe(true);
       expect(host(grading).hasAttribute('data-fit-viewport')).toBe(false);
     });
   });
 
-  it('shows an empty state when there is nothing to grade', () => {
-    pendingValue.set([]);
+  describe('the way back', () => {
+    const backLink = (
+      fixture: ComponentFixture<ManualCorrectionPageComponent>,
+    ): HTMLAnchorElement | null => host(fixture).querySelector<HTMLAnchorElement>('.focus-back a');
 
-    expect(text(render())).toContain('No tenés respuestas para corregir');
+    it('goes back to the tracking screen of the challenge, in this course', () => {
+      openInCourse('cohort-9');
+      pendingValue.set([answer({ challengeId: 'ch-1' })]);
+
+      const back = backLink(render('content-1'));
+
+      expect(back?.getAttribute('href')).toBe('/challenges/ch-1/tracking?cohortId=cohort-9');
+      expect(back?.textContent).toContain('Volver al seguimiento de entregas');
+    });
+
+    it('finds the course when the route is inside an organization', () => {
+      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(
+        '/o/tup/courses/cohort-9/grades/corrections?content=content-1',
+      );
+      pendingValue.set([answer()]);
+
+      expect(backLink(render('content-1'))?.getAttribute('href')).toBe('/courses/cohort-9/grades');
+    });
+
+    it('falls back to the gradebook when the challenge is not known', () => {
+      openInCourse('cohort-9');
+      pendingValue.set([answer()]);
+
+      const back = backLink(render('content-1'));
+
+      expect(back?.getAttribute('href')).toBe('/courses/cohort-9/grades');
+      expect(back?.textContent).toContain('Volver a calificaciones');
+    });
+
+    it('falls back to the courses without a course in the route', () => {
+      pendingValue.set([answer({ challengeId: 'ch-1' })]);
+
+      expect(backLink(render('content-1'))?.getAttribute('href')).toBe('/courses');
+    });
+
+    it('keeps the same way out in the done notice, next to the next challenge', () => {
+      openInCourse('cohort-9');
+      pendingValue.set([
+        answer({ currentScore: 20, challengeId: 'ch-1' }),
+        answer({ correctionId: 'corr-2', contentId: 'content-2', challengeId: 'ch-2' }),
+      ]);
+
+      const actions = host(render('content-1')).querySelectorAll('.done-actions a');
+
+      expect(actions[0]?.getAttribute('href')).toBe('/challenges/ch-1/tracking?cohortId=cohort-9');
+      expect(actions[0]?.textContent).toContain('Volver al seguimiento de entregas');
+      expect(actions[1]?.getAttribute('href')).toContain('content=content-2');
+    });
+
+    it('is still there while the queue loads, fails or has nothing for the challenge', () => {
+      openInCourse('cohort-9');
+      const href = (fixture: ComponentFixture<ManualCorrectionPageComponent>): string | null =>
+        backLink(fixture)?.getAttribute('href') ?? null;
+
+      pendingLoading.set(true);
+      expect(href(render('content-1'))).toBe('/courses/cohort-9/grades');
+
+      pendingLoading.set(false);
+      pendingError.set(new Error('boom'));
+      expect(href(render('content-1'))).toBe('/courses/cohort-9/grades');
+
+      pendingError.set(undefined);
+      pendingValue.set([]);
+      const empty = render('content-1');
+      expect(href(empty)).toBe('/courses/cohort-9/grades');
+      expect(text(empty)).toContain('No tenés respuestas para corregir');
+    });
+  });
+
+  describe('without a challenge to grade', () => {
+    it('sends the professor to the gradebook of the course', () => {
+      openInCourse('cohort-9');
+      pendingValue.set([answer()]);
+
+      render();
+
+      expect(navigate).toHaveBeenCalledWith(['/courses', 'cohort-9', 'grades'], {
+        replaceUrl: true,
+      });
+    });
+
+    it('sends the professor to the courses when the route has no course', () => {
+      render();
+
+      expect(navigate).toHaveBeenCalledWith(['/courses'], { replaceUrl: true });
+    });
+
+    it('does not redirect while a challenge is on screen', () => {
+      openInCourse('cohort-9');
+      pendingValue.set([answer()]);
+
+      render('content-1');
+
+      expect(navigate).not.toHaveBeenCalled();
+    });
   });
 
   describe('correction workspace regions', () => {
@@ -314,33 +373,6 @@ describe('ManualCorrectionPageComponent', () => {
       expect(grading?.querySelectorAll('app-correction-grade-form').length).toBe(1);
       expect(content?.parentElement).toBe(grading?.parentElement);
     });
-  });
-
-  it('keeps the theoretical menu by default and hides it when mounted from a course', () => {
-    pendingValue.set([]);
-
-    const fixture = render();
-    expect(host(fixture).querySelector('app-theory-nav')).not.toBeNull();
-
-    fixture.componentRef.setInput('showTheoryNav', false);
-    fixture.detectChanges();
-    expect(host(fixture).querySelector('app-theory-nav')).toBeNull();
-  });
-
-  it('offers the integrity review of the course only inside a course', () => {
-    const link = (
-      fixture: ComponentFixture<ManualCorrectionPageComponent>,
-    ): HTMLAnchorElement | null =>
-      host(fixture).querySelector('.page-actions a[href*="/challenges/theoretical/integrity"]');
-    expect(link(render())).toBeNull();
-
-    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(
-      '/courses/cohort-9/grades/corrections',
-    );
-    const inCourse = link(render());
-    expect(inCourse?.getAttribute('href')).toBe(
-      '/challenges/theoretical/integrity?cohortId=cohort-9',
-    );
   });
 
   it('names the student of each answer in one batch read, and never shows the id', () => {
@@ -640,10 +672,6 @@ describe('ManualCorrectionPageComponent', () => {
       atNoon(() => {
         pendingValue.set([answer()]);
         countValue.set(counts('2026-10-11T17:00:00Z'));
-
-        const card = host(render()).querySelector('.challenge-cards > li')?.textContent ?? '';
-        expect(card).toContain('Tu plazo vence en 5 h');
-        expect(card).toContain('La corrección cierra en 46 h');
 
         const focus = text(render('content-1'));
         expect(focus).toContain('Tu plazo vence en 5 h; después, las respuestas pasan a la IA');
@@ -1005,14 +1033,6 @@ describe('ManualCorrectionPageComponent', () => {
       expect(page.canLeave()).toBe(true);
     });
 
-    it('starts in list view without a saved preference and respects a saved cards preference', () => {
-      localStorage.removeItem(CORRECTIONS_VIEW_KEY);
-      pendingValue.set([answer()]);
-      expect(host(render()).querySelector('app-correction-group-table')).not.toBeNull();
-      localStorage.setItem(CORRECTIONS_VIEW_KEY, 'cards');
-      expect(host(render()).querySelector('app-correction-group-card')).not.toBeNull();
-    });
-
     it('keeps the current draft when returning to the queue and reopening the challenge', () => {
       pendingValue.set([answer(), answer({ correctionId: 'corr-2' })]);
       const fixture = render('content-1');
@@ -1178,7 +1198,7 @@ describe('ManualCorrectionPageComponent', () => {
       // Both ways out share one spaced row, so they do not render glued together.
       expect(next?.closest('.done-actions')?.querySelectorAll('a').length).toBe(2);
       const actions = next?.parentElement?.querySelectorAll('a');
-      expect(actions?.[0]?.textContent).toContain('Volver a pendientes');
+      expect(actions?.[0]?.textContent).toContain('Volver a calificaciones');
       expect(actions?.[1]).toBe(next);
     });
   });

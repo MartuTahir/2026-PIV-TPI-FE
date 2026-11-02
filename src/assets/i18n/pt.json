@@ -19668,6 +19668,7 @@
         "searchChallenge": "Pesquisar desafio",
         "searchChallengePlaceholder": "Pesquisar por nome...",
         "noChallengesFound": "Nenhum desafio encontrado",
+        "submissions": "Ver entregas",
         "reviewQueue": "Entregas a revisar",
         "recalculate": "Recalcular notas"
       },
@@ -22383,25 +22384,13 @@
     "group": {
       "untitled": "Desafio sem nome ({{ position }})",
       "teacherDue": "Seu prazo vence {{ timeLeft }}; depois, as respostas passam para a IA",
-      "teacherDueWithDate": "Seu prazo vence {{ timeLeft }} ({{ when }})",
       "closes": "A correção fecha {{ timeLeft }}",
-      "closesWithDate": "A correção fecha {{ timeLeft }} ({{ when }})",
       "progressLabel": "Andamento da correção",
       "progress": "{{ done }} de {{ total }} corrigidas"
     },
-    "card": {
-      "pending": "{{ count }} para corrigir",
-      "period": "Tomado de {{ from }} a {{ to }}",
-      "until": "Entregas até {{ to }}",
-      "since": "Aberto desde {{ from }}",
-      "done": "Tudo corrigido",
-      "start": "Corrigir",
-      "review": "Ver corrigidas",
-      "urgent": "Vence {{ timeLeft }}",
-      "actionOn": "{{ action }}: {{ subject }}"
-    },
     "focus": {
-      "back": "Voltar",
+      "backToTracking": "Voltar ao acompanhamento de entregas",
+      "backToGrades": "Voltar às notas",
       "criteriaColumn": "Como corrigi-la",
       "rubric": "Sua rubrica",
       "position": "Resposta {{ position }} de {{ total }}",
@@ -22481,23 +22470,6 @@
       "max": "Máximo",
       "set": "Colocar {{ value }} de nota"
     },
-    "view": {
-      "label": "Visualização dos desafios a corrigir",
-      "cards": "Cartões",
-      "cardsTitle": "Ver os desafios como cartões",
-      "list": "Lista",
-      "listTitle": "Ver os desafios em uma tabela"
-    },
-    "table": {
-      "challenge": "Desafio",
-      "pending": "Estado",
-      "progress": "Corrigidas",
-      "teacherDue": "Seu prazo vence",
-      "closes": "A correção fecha",
-      "action": "Ação"
-    },
-    "listNoun": "desafios",
-    "listPagination": "Páginas de desafios a corrigir",
     "errors": {
       "forbidden": "Você não tem permissão para corrigir esta resposta.",
       "notAvailable": "Esta resposta não está disponível para correção nesta conta.",

@@ -5,6 +5,7 @@ import {
   Component,
   DestroyRef,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -13,7 +14,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { Params, Router, RouterLink } from '@angular/router';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 
@@ -30,12 +31,7 @@ import {
   GenericDisclosure,
   GenericProgress,
   GenericSectionCard,
-  GenericFitPage,
-  type GenericPageCapacity,
-  GenericPagination,
   GenericSpinner,
-  GenericViewToggle,
-  type ViewMode,
 } from '@2026-p4-fe/ui';
 import {
   StatementTextPipe,
@@ -79,26 +75,16 @@ import {
   CorrectionGradeFormComponent,
   GradePreset,
 } from '../../ui/correction-grade-form/correction-grade-form.component';
-import {
-  CorrectionGroupCard,
-  CorrectionGroupCardComponent,
-} from '../../ui/correction-group-card/correction-group-card.component';
-import { CorrectionGroupTableComponent } from '../../ui/correction-group-table/correction-group-table.component';
 import { CorrectionSuggestionComponent } from '../../ui/correction-suggestion/correction-suggestion.component';
-import { windowFitHeight } from '../../ui/window-fit';
-import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
-import { THEORY_HELP_TOPICS } from '../../help-topics';
 import {
   CORRECTION_HISTORY_AVAILABLE,
   ManualCorrectionService,
 } from '../../data-access/manual-correction.service';
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
-import { TheoryNavComponent } from '../../ui/theory-nav/theory-nav.component';
 import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { PageComponent } from '../../../../../core/layout/page/page.component';
 import { OpenAnswerTextPipe } from '../../ui/open-answer-text.pipe';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
@@ -111,41 +97,6 @@ const CLOCK_TICK_MS = 60_000;
 
 /** HU96: the service marks the handoff on its sweep, once a minute: read the queue again after it. */
 const HANDOFF_SWEEP_LAG_MS = 120_000;
-
-/** UI preference: the view of the list of challenges the professor chose last (`list-views` skill). */
-export const CORRECTIONS_VIEW_KEY = 'tpi.view.challenges.corrections';
-
-/** The view saved last; the compact list is the default for daily correction. */
-const savedCorrectionsView = (): ViewMode => {
-  try {
-    return localStorage.getItem(CORRECTIONS_VIEW_KEY) === 'cards' ? 'cards' : 'list';
-  } catch {
-    return 'list';
-  }
-};
-
-/** How one challenge card is measured: as many columns as fit, the pager below them. */
-const GROUP_CARDS_FIT = {
-  itemWidth: 352,
-  itemHeight: 200,
-  gap: 16,
-  // The pager below the cards, with its gap and a little slack.
-  footerHeight: 76,
-  maxColumns: 4,
-} as const;
-
-/** How one challenge row is measured: one per line, under the header row of the table. */
-const GROUP_LIST_FIT = {
-  itemWidth: 1,
-  itemHeight: 58,
-  gap: 0,
-  // The header row of the table, and the pager below it.
-  footerHeight: 52 + 76,
-  maxColumns: 1,
-} as const;
-
-/** Under this much time left, the card of a group marks its closest deadline as urgent. */
-const URGENT_DEADLINE_MS = 24 * 60 * 60 * 1000;
 
 /** HU96: while answers wait for a deadline, how often the queue is read again. */
 const HANDOFF_REREAD_MS = 300_000;
@@ -169,6 +120,13 @@ interface QuestionBlock {
   /** The first answer: statement, instructions, rubric and worth are the same for all of them. */
   readonly first: PendingCorrection;
   readonly answers: QueueAnswer[];
+}
+
+/** Where the way back of the page leads: router commands, their query and the name of the place. */
+interface BackTarget {
+  readonly commands: readonly string[];
+  readonly queryParams?: Params;
+  readonly labelKey: string;
 }
 
 /** A deadline of a group as the page shows it: the instant, how long is left and the local date. */
@@ -203,68 +161,32 @@ interface GroupDeadline {
     GenericDisclosure,
     GenericProgress,
     GenericSectionCard,
-    GenericFitPage,
-    GenericPagination,
     GenericSpinner,
-    GenericViewToggle,
-    TheoryNavComponent,
     IntegrityFlagsBadgeComponent,
     CorrectionGradeFormComponent,
-    CorrectionGroupCardComponent,
-    CorrectionGroupTableComponent,
-    PageComponent,
     CorrectionSuggestionComponent,
-    HelpHintComponent,
     TPipe,
   ],
   template: `
-    <!-- The list fits the window and pages; the correction of one challenge uses the page scroll. -->
-    <section
-      class="correction-page"
-      [class.is-focus]="!!selectedGroup()"
-      [style.height.px]="selectedGroup() ? null : pageHeight()"
-    >
-      <!-- The tabs move between the two lists; the answer workspace has its own way back. -->
-      @if (showTheoryNav() && !selectedGroup()) {
-        <app-theory-nav />
-      }
+    <!-- The correction of one challenge uses the page scroll. -->
+    <section class="correction-page">
+      <!-- Without a challenge on screen (loading, error, nothing to grade) the way out is still here. -->
       @if (!selectedGroup()) {
-        <!-- The page header draws the way back (check-back-links): to the gradebook inside a course. -->
-        <app-page
-          class="page-header"
-          [title]="'manualCorrection.title' | t"
-          [backLink]="listBack().link"
-          [backLabel]="listBack().labelKey | t"
-        >
-          <app-help-hint titleAside [topic]="helpTopic" />
-          <div class="page-actions" actions>
-            @if (courseId(); as cohort) {
-              <a
-                genericButton
-                variant="secondary"
-                size="sm"
-                [routerLink]="['/challenges/theoretical/integrity']"
-                [queryParams]="{ cohortId: cohort }"
-              >
-                {{ 'theoryNav.integrity' | t }}
-              </a>
-            }
-            <ng-container [ngTemplateOutlet]="refreshButton" />
-            <generic-view-toggle
-              size="control"
-              [mode]="viewMode()"
-              (modeChange)="setViewMode($event)"
-              [groupLabel]="'manualCorrection.view.label' | t"
-              [cardsLabel]="'manualCorrection.view.cards' | t"
-              [cardsTitle]="'manualCorrection.view.cardsTitle' | t"
-              [listLabel]="'manualCorrection.view.list' | t"
-              [listTitle]="'manualCorrection.view.listTitle' | t"
-            />
-          </div>
-        </app-page>
+        <div class="focus-back">
+          <a
+            genericButton
+            variant="ghost"
+            size="sm"
+            [routerLink]="back().commands"
+            [queryParams]="back().queryParams"
+          >
+            <generic-icon name="arrow-left" [size]="14" label="" />
+            {{ back().labelKey | t }}
+          </a>
+        </div>
       }
 
-      <!-- One refresh button, drawn in the header of whichever view is on screen. -->
+      <!-- The refresh button, drawn in the header of the challenge on screen. -->
       <ng-template #refreshButton>
         <generic-button
           variant="ghost"
@@ -313,14 +235,20 @@ interface GroupDeadline {
           <div class="focus-body">
             <!-- Back, name and deadlines in one compact header: the answer gets the height. -->
             <header class="focus-header">
+              <div class="focus-back">
+                <a
+                  genericButton
+                  variant="ghost"
+                  size="sm"
+                  [routerLink]="back().commands"
+                  [queryParams]="back().queryParams"
+                >
+                  <generic-icon name="arrow-left" [size]="14" label="" />
+                  {{ back().labelKey | t }}
+                </a>
+              </div>
               <div class="focus-heading">
-                <div class="focus-title-row">
-                  <a genericButton variant="ghost" size="sm" [routerLink]="backLink()">
-                    <generic-icon name="arrow-left" [size]="14" label="" />
-                    {{ 'manualCorrection.focus.back' | t }}
-                  </a>
-                  <h2 id="focus-title">{{ titleOf(group) }}</h2>
-                </div>
+                <h2 id="focus-title">{{ titleOf(group) }}</h2>
                 @if (teacherDueOf(group) || dueOf(group)) {
                   <p class="group-due">
                     @if (teacherDueOf(group); as teacher) {
@@ -382,74 +310,83 @@ interface GroupDeadline {
 
             <!-- Every answer of the challenge in order: jump to one, or step with Previous / Next. -->
             <nav class="answer-strip" [attr.aria-label]="'manualCorrection.focus.stripLabel' | t">
-              <button
-                genericButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-answer-prev
-                [disabled]="!previousId()"
-                [attr.aria-label]="'manualCorrection.focus.previousLabel' | t"
-                (click)="select(previousId())"
-              >
-                <generic-icon name="arrow-left" [size]="14" label="" />
-                {{ 'manualCorrection.focus.previous' | t }}
-              </button>
-              <ol class="answer-chips" role="list">
-                @for (entry of group.answers; track entry.item.correctionId; let i = $index) {
-                  @let current = entry.item.correctionId === activeAnswer()?.item?.correctionId;
-                  <li>
-                    <button
-                      genericButton
-                      type="button"
-                      size="sm"
-                      data-answer-chip
-                      [variant]="current ? 'secondary' : 'quiet'"
-                      [attr.aria-current]="current ? 'true' : null"
-                      [attr.aria-label]="
-                        entry.graded
-                          ? ('manualCorrection.focus.chipGradedLabel'
-                            | t
-                              : {
-                                  position: i + 1,
-                                  points: entry.graded.points,
-                                  scale: entry.item.gradeScale,
-                                })
-                          : ('manualCorrection.focus.chipPendingLabel' | t: { position: i + 1 })
-                      "
-                      (click)="select(entry.item.correctionId)"
-                    >
-                      @if (entry.graded; as done) {
-                        <generic-icon name="check" [size]="14" label="" />
-                        {{
-                          'manualCorrection.focus.chipGraded'
-                            | t
-                              : {
-                                  position: i + 1,
-                                  points: done.points,
-                                  scale: entry.item.gradeScale,
-                                }
-                        }}
-                      } @else {
-                        {{ i + 1 }}
-                      }
-                    </button>
-                  </li>
-                }
-              </ol>
-              <button
-                genericButton
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-answer-next
-                [disabled]="!nextId()"
-                [attr.aria-label]="'manualCorrection.focus.nextLabel' | t"
-                (click)="select(nextId())"
-              >
-                {{ 'manualCorrection.focus.next' | t }}
-                <generic-icon name="arrow-right" [size]="14" label="" />
-              </button>
+              <div class="strip-head">
+                <p class="strip-title">{{ 'manualCorrection.focus.stripLabel' | t }}</p>
+                <p class="strip-hint">{{ 'manualCorrection.focus.stripHint' | t }}</p>
+              </div>
+              <div class="strip-row">
+                <button
+                  genericButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-answer-prev
+                  [disabled]="!previousId()"
+                  [attr.aria-label]="'manualCorrection.focus.previousLabel' | t"
+                  (click)="select(previousId())"
+                >
+                  <generic-icon name="arrow-left" [size]="14" label="" />
+                  {{ 'manualCorrection.focus.previous' | t }}
+                </button>
+                <ol class="answer-chips" role="list">
+                  @for (entry of group.answers; track entry.item.correctionId; let i = $index) {
+                    @let current = entry.item.correctionId === activeAnswer()?.item?.correctionId;
+                    <li>
+                      <button
+                        genericButton
+                        type="button"
+                        size="md"
+                        data-answer-chip
+                        class="answer-chip"
+                        [class.is-graded]="!!entry.graded"
+                        [class.is-pending]="!entry.graded"
+                        [variant]="current ? 'primary' : 'secondary'"
+                        [attr.aria-current]="current ? 'true' : null"
+                        [attr.aria-label]="
+                          entry.graded
+                            ? ('manualCorrection.focus.chipGradedLabel'
+                              | t
+                                : {
+                                    position: i + 1,
+                                    points: entry.graded.points,
+                                    scale: entry.item.gradeScale,
+                                  })
+                            : ('manualCorrection.focus.chipPendingLabel' | t: { position: i + 1 })
+                        "
+                        (click)="select(entry.item.correctionId)"
+                      >
+                        <span class="chip-number">{{ i + 1 }}</span>
+                        @if (entry.graded; as done) {
+                          <span class="chip-state">
+                            <generic-icon name="check" [size]="14" label="" />
+                            {{
+                              'manualCorrection.focus.chipScore'
+                                | t: { points: done.points, scale: entry.item.gradeScale }
+                            }}
+                          </span>
+                        } @else {
+                          <span class="chip-state">
+                            {{ 'manualCorrection.focus.chipPending' | t }}
+                          </span>
+                        }
+                      </button>
+                    </li>
+                  }
+                </ol>
+                <button
+                  genericButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  data-answer-next
+                  [disabled]="!nextId()"
+                  [attr.aria-label]="'manualCorrection.focus.nextLabel' | t"
+                  (click)="select(nextId())"
+                >
+                  {{ 'manualCorrection.focus.next' | t }}
+                  <generic-icon name="arrow-right" [size]="14" label="" />
+                </button>
+              </div>
             </nav>
 
             <!-- Polite confirmation of the last save; the region stays in the page so it is announced. -->
@@ -710,9 +647,10 @@ interface GroupDeadline {
                   <a
                     genericButton
                     [variant]="nextGroup() ? 'secondary' : 'primary'"
-                    [routerLink]="backLink()"
+                    [routerLink]="back().commands"
+                    [queryParams]="back().queryParams"
                   >
-                    {{ 'manualCorrection.focus.back' | t }}
+                    {{ back().labelKey | t }}
                   </a>
                   @if (nextGroup(); as next) {
                     <a
@@ -728,56 +666,6 @@ interface GroupDeadline {
               </generic-empty-state>
             }
           </div>
-        </section>
-      } @else {
-        <!-- What the window leaves holds as many challenges as fit: the page never scrolls, the rest pages. -->
-        <section
-          class="list-area"
-          genericFitPage
-          [itemWidth]="listFit().itemWidth"
-          [itemHeight]="listFit().itemHeight"
-          [gap]="listFit().gap"
-          [footerHeight]="listFit().footerHeight"
-          [maxColumns]="listFit().maxColumns"
-          (capacityChange)="onListCapacity($event)"
-        >
-          @if (viewMode() === 'list') {
-            <app-correction-group-table
-              [caption]="'manualCorrection.title' | t"
-              [groups]="pagedCards()"
-            />
-          } @else {
-            <ul
-              class="challenge-cards"
-              [style.grid-template-columns]="'repeat(' + listColumns() + ', minmax(0, 1fr))'"
-            >
-              @for (card of pagedCards(); track card.contentId) {
-                <li>
-                  <app-correction-group-card [card]="card" />
-                </li>
-              }
-            </ul>
-          }
-          <!-- Always there, at the bottom of the area, however many challenges the page holds. -->
-          @if (groupCards().length > 0) {
-            <div class="list-pagination">
-              <generic-pagination
-                [page]="currentListPage()"
-                (pageChange)="listPage.set($event)"
-                [pageSize]="listPageSize()"
-                [pageSizeOptions]="[]"
-                [total]="groupCards().length"
-                [noun]="'manualCorrection.listNoun' | t"
-                [navLabel]="'manualCorrection.listPagination' | t"
-                [previousLabel]="'common.pagination.previous' | t"
-                [nextLabel]="'common.pagination.next' | t"
-                [pageLabel]="'common.pagination.page' | t"
-                [showingLabel]="'common.pagination.showing' | t"
-                [ofLabel]="'common.pagination.of' | t"
-                [pageSizeLabel]="'common.pagination.pageSize' | t"
-              />
-            </div>
-          }
         </section>
       }
 
@@ -901,32 +789,12 @@ interface GroupDeadline {
         display: block;
       }
 
-      /* Exactly the height the window leaves; the list or the answer takes what is left in it. */
+      /* Grading one challenge: no fixed height and no inner scroll, the page scroll does it. */
       .correction-page {
         display: flex;
         flex-direction: column;
         gap: var(--page-gap);
         min-height: 0;
-        /* A fallback: on a low window or at 200 % zoom, what does not fit is still reachable. */
-        overflow-y: auto;
-        /* The kit tabs bleed past the page edges; without this, overflow-y turns on a sideways scroll. */
-        overflow-x: hidden;
-      }
-
-      /* Grading one challenge: no fixed height and no inner scroll, the page scroll does it. */
-      .correction-page.is-focus {
-        overflow: visible;
-      }
-
-      .page-header {
-        display: block;
-      }
-
-      .page-actions {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: var(--space-3);
       }
 
       /* The empty state lays its actions inline with no spacing: keep the two links apart. */
@@ -1033,37 +901,6 @@ interface GroupDeadline {
         white-space: nowrap;
       }
 
-      /* One card per challenge: as many per row as fit, one on a phone. */
-      /* Exactly the height the window leaves: the challenges that fit on top, the pager at the bottom. */
-      .list-area {
-        flex: 1 1 auto;
-        display: flex;
-        flex-direction: column;
-        gap: var(--space-3);
-        min-height: 0;
-      }
-
-      .list-pagination {
-        flex: none;
-        margin-top: auto;
-        padding-block: var(--space-2);
-        border-top: 1px solid var(--tpi-border);
-      }
-
-      .list-pagination > generic-pagination {
-        display: block;
-        width: 100%;
-        min-width: 0;
-      }
-
-      .challenge-cards {
-        display: grid;
-        gap: var(--space-4);
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
       /* The answer grows with its content; only the bar below sticks to the window. */
       .focus {
         display: flex;
@@ -1078,13 +915,18 @@ interface GroupDeadline {
         padding-bottom: var(--space-2);
       }
 
-      /* The name and the deadline on the left, the progress on the right; stacked on a phone. */
+      /* Back on its own line; under it the name and deadlines on the left and the progress on the
+         right, centred on the same height; stacked on a phone. */
       .focus-header {
         display: flex;
         flex-wrap: wrap;
-        align-items: flex-end;
+        align-items: center;
         justify-content: space-between;
         gap: var(--space-2) var(--space-4);
+      }
+
+      .focus-back {
+        flex: 0 0 100%;
       }
 
       .focus-header h2,
@@ -1097,9 +939,8 @@ interface GroupDeadline {
         align-items: flex-start;
       }
 
-      /* Same size as the course name above it, not bigger. */
       .focus-header h2 {
-        font-size: var(--fs-h3);
+        font-size: var(--fs-h2);
       }
 
       /* The question once: its statement and worth, then the answers to grade below it. */
@@ -1175,8 +1016,39 @@ interface GroupDeadline {
         color: var(--tpi-text);
       }
 
-      /* Previous, the numbered answers and Next on one row; many answers wrap and scroll on their own. */
+      /* A panel of its own, named and explained, so it reads as "the answers of this challenge". */
       .answer-strip {
+        display: grid;
+        gap: var(--space-3);
+        padding: var(--space-3) var(--space-4);
+        border: 1px solid var(--tpi-border);
+        border-radius: var(--tpi-radius-md);
+        background: var(--tpi-surface);
+      }
+
+      .strip-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--space-1) var(--space-3);
+      }
+
+      .strip-title,
+      .strip-hint {
+        margin: 0;
+      }
+
+      .strip-title {
+        font-weight: 600;
+      }
+
+      .strip-hint {
+        font-size: var(--fs-small);
+        color: var(--tpi-text-secondary);
+      }
+
+      /* Previous, the numbered answers and Next on one row; many answers wrap and scroll on their own. */
+      .strip-row {
         display: flex;
         align-items: flex-start;
         gap: var(--space-2);
@@ -1186,13 +1058,35 @@ interface GroupDeadline {
         display: flex;
         flex: 1 1 auto;
         flex-wrap: wrap;
-        gap: var(--space-1);
+        gap: var(--space-2);
         min-width: 0;
-        max-height: 7.5rem;
+        max-height: 9rem;
         margin: 0;
         padding: 0;
         overflow-y: auto;
         list-style: none;
+      }
+
+      /* Number first, then its state in words: a pending answer is dashed, a graded one shows its grade. */
+      .answer-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+      }
+
+      .chip-number {
+        font-weight: 700;
+      }
+
+      .chip-state {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        font-size: var(--fs-small);
+      }
+
+      .answer-chip.is-pending:not([aria-current]) {
+        border-style: dashed;
       }
 
       .save-confirmation {
@@ -1278,13 +1172,6 @@ interface GroupDeadline {
         display: grid;
         gap: var(--space-1);
         min-width: 0;
-      }
-
-      .focus-title-row {
-        display: flex;
-        align-items: center;
-        gap: var(--space-2);
-        flex-wrap: wrap;
       }
 
       /* Both deadlines on one small line, apart from each other. */
@@ -1449,8 +1336,8 @@ interface GroupDeadline {
   ],
   host: {
     '(window:beforeunload)': 'onBeforeUnload($event)',
-    // The list fits the window; the active correction grows naturally beneath the persistent course header.
-    '[attr.data-fit-viewport]': "selectedGroup() ? null : ''",
+    // Grading is a focused task: the course layout hides its header and tabs (the page has its own way back).
+    'data-focus-task': '',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -1459,8 +1346,6 @@ export class ManualCorrectionPageComponent {
   private historyRequest: Subscription | null = null;
   private historyRequestId = 0;
   private readonly i18n = inject(I18nPort);
-  /** Cards or table for the list of challenges; the choice is remembered for the next visit. */
-  protected readonly viewMode = signal<ViewMode>(savedCorrectionsView());
   private readonly permissions = inject(PermissionsService);
   private readonly cohortContext = inject(CohortContextFacade);
   protected readonly canCorrect = computed(
@@ -1468,16 +1353,6 @@ export class ManualCorrectionPageComponent {
       this.permissions.can('correctTheoreticalAnswers') &&
       (!this.cohortContext.cohort() || this.cohortContext.canWrite()),
   );
-
-  /**
-   * The theoretical challenges menu (back to the catalog and the other tabs). The course
-   * gradebook mounts this page inside the course and turns it off through route data.
-   */
-  readonly showTheoryNav = input(true, {
-    // The router binds route data to inputs and passes `undefined` when a route has none, which
-    // would hide the tabs under /challenges: only an explicit `false` turns them off.
-    transform: (value: boolean | undefined) => value ?? true,
-  });
 
   protected readonly service = inject(ManualCorrectionService);
 
@@ -1490,6 +1365,12 @@ export class ManualCorrectionPageComponent {
   constructor() {
     pollEvery(() => this.tick(), { intervalMs: CLOCK_TICK_MS });
     this.destroyRef.onDestroy(() => this.cancelLeave());
+    // There is no list of challenges: without `?content=` the way in is the tracking screen or the gradebook.
+    effect(() => {
+      if (!this.content()) {
+        void this.router.navigate(this.gradesCommands(), { replaceUrl: true });
+      }
+    });
   }
 
   /** Whether the "Historial" action is shown: hidden until the back ships it (HU34). */
@@ -1523,8 +1404,8 @@ export class ManualCorrectionPageComponent {
   protected readonly graded = signal<GradedAnswer[]>([]);
 
   /**
-   * HU123: the content being graded, from `?content=`. Without it the page shows
-   * one card per challenge; with it, its answers one at a time.
+   * HU123: the content being graded, from `?content=`: its answers one at a time. Without it the
+   * page sends the professor to the gradebook.
    */
   readonly content = input<string | undefined>();
 
@@ -1762,73 +1643,42 @@ export class ManualCorrectionPageComponent {
     return item.studentId ? (this.studentNames.value()?.get(item.studentId) ?? null) : null;
   }
 
-  /** HU123: where the professor goes back to: the queue, without the challenge. */
   private readonly router = inject(Router);
 
-  /** The list takes what the window leaves below it; the correction of one challenge does not. */
-  protected readonly pageHeight = windowFitHeight();
-  /** Size of one challenge in the current view, to measure how many fit. */
-  protected readonly listFit = computed(() =>
-    this.viewMode() === 'cards' ? GROUP_CARDS_FIT : GROUP_LIST_FIT,
-  );
-  /** Columns of the cards and challenges per page, as the measure fits them. */
-  protected readonly listColumns = signal(1);
-  protected readonly listPageSize = signal(12);
-  /** Zero-based page of the list; the queue comes whole, so it is paged here. */
-  protected readonly listPage = signal(0);
-  /** The page shown, kept inside the pages there are when the list shrinks. */
-  protected readonly currentListPage = computed(() => {
-    const pages = Math.max(1, Math.ceil(this.groupCards().length / this.listPageSize()));
-    return Math.min(this.listPage(), pages - 1);
-  });
-  /** The challenges of the page shown. */
-  protected readonly pagedCards = computed(() => {
-    const size = this.listPageSize();
-    const start = this.currentListPage() * size;
-    return this.groupCards().slice(start, start + size);
-  });
-
   /**
-   * Shows as many challenges as fit, keeping the first one on screen in view.
-   * @param capacity rows and columns that fit, measured by the list area
-   */
-  protected onListCapacity(capacity: GenericPageCapacity): void {
-    this.listColumns.set(capacity.columns);
-    const size = this.listPageSize();
-    if (capacity.pageSize === size) return;
-    const firstShown = this.currentListPage() * size;
-    this.listPageSize.set(capacity.pageSize);
-    this.listPage.set(Math.floor(firstShown / capacity.pageSize));
-  }
-
-  /**
-   * The course the queue is opened in, read from its route; empty under `/challenges`.
-   * @returns the cohort id of `/courses/<cohortId>/grades/corrections`, or ''
+   * The course the queue is opened in, read from its route.
+   * @returns the cohort id of `/courses/<cohortId>/grades/corrections`, also under `/o/<slug>`, or ''
    */
   protected courseId(): string {
     return (
-      /^\/courses\/([^/]+)\/grades\/corrections$/.exec(this.router.url.split('?')[0])?.[1] ?? ''
+      /\/courses\/([^/]+)\/grades\/corrections$/.exec(this.router.url.split('?')[0])?.[1] ?? ''
     );
   }
 
   /**
-   * Where the list goes back to. Inside a course the queue is reached from the gradebook, and its
-   * route is the single segment `grades/corrections`, so the parent crumb would skip it. Under
-   * `/challenges` the parent crumb (the theory challenges) redirects back to this list, so it goes
-   * one level up, to the courses.
-   * @returns the destination and its name
+   * The gradebook of the course, the way out when the challenge is not known; `/courses` without a course.
+   * @returns the router commands of the destination
    */
-  protected listBack(): { readonly link: string; readonly labelKey: string } {
-    const path = this.router.url.split('?')[0];
-    const suffix = '/grades/corrections';
-    return path.startsWith('/courses/') && path.endsWith(suffix)
-      ? { link: path.slice(0, -'/corrections'.length), labelKey: 'courses.routes.grades.title' }
-      : { link: '/courses', labelKey: 'navbar.items.courses' };
+  private gradesCommands(): string[] {
+    const cohortId = this.courseId();
+    return cohortId ? ['/courses', cohortId, 'grades'] : ['/courses'];
   }
 
-  protected backLink(): string {
-    return this.router.url.split('?')[0];
-  }
+  /**
+   * Where the professor goes back to: the tracking screen of the challenge on screen, where grading
+   * starts. Without the challenge or the course there is nothing to track, so it is the gradebook.
+   */
+  protected readonly back = computed((): BackTarget => {
+    const cohortId = this.courseId();
+    const challengeId = this.selectedGroup()?.challengeId;
+    return cohortId && challengeId
+      ? {
+          commands: ['/challenges', challengeId, 'tracking'],
+          queryParams: { cohortId },
+          labelKey: 'manualCorrection.focus.backToTracking',
+        }
+      : { commands: this.gradesCommands(), labelKey: 'manualCorrection.focus.backToGrades' };
+  });
 
   /**
    * Whether the answer has a "how to grade it" column beside it: the rubric (HU123).
@@ -1954,84 +1804,6 @@ export class ManualCorrectionPageComponent {
     }
   }
 
-  /** Every group of the list as its card and its table row show it. */
-  protected readonly groupCards = computed((): readonly CorrectionGroupCard[] =>
-    this.groups().map(group => this.cardOf(group)),
-  );
-
-  /** A deadline without its sentence, for the table: "en 47 h (29/10, 18:00)"; empty without one. */
-  private shortDeadline(due: GroupDeadline | null): string {
-    return due ? `${due.timeLeft} (${due.when})` : '';
-  }
-
-  /**
-   * Shows the cards or the table, and remembers the choice.
-   * @param mode the chosen view
-   */
-  protected setViewMode(mode: ViewMode): void {
-    this.viewMode.set(mode);
-    try {
-      localStorage.setItem(CORRECTIONS_VIEW_KEY, mode);
-    } catch {
-      // The preference is a convenience: without storage the default view is used.
-    }
-  }
-
-  /**
-   * What the card of a group in the list shows (HU123, HU96).
-   * @param group the group
-   * @returns its title, counts, deadlines and, when the closest one is under a day, how long is left
-   */
-  protected cardOf(group: QueueGroup): CorrectionGroupCard {
-    const closest = [this.teacherDueOf(group), this.dueOf(group)]
-      .filter((due): due is GroupDeadline => due !== null)
-      .sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt))[0];
-    const urgent = closest && Date.parse(closest.dueAt) - this.now() < URGENT_DEADLINE_MS;
-    return {
-      contentId: group.contentId,
-      title: this.titleOf(group),
-      pending: group.pending.length,
-      graded: group.gradedCount,
-      total: group.answers.length,
-      period: this.periodOf(group),
-      teacherDue: this.teacherDueTextOf(group),
-      closes: this.dueTextOf(group),
-      teacherDueShort: this.shortDeadline(this.teacherDueOf(group)),
-      closesShort: this.shortDeadline(this.dueOf(group)),
-      urgentIn: urgent ? closest.timeLeft : null,
-    };
-  }
-
-  /**
-   * The cutoff of a group as one line, for its card (HU123, HU96).
-   * @param group the group
-   * @returns e.g. "La corrección cierra en 5 h (25/10, 18:00)", or empty without one
-   */
-  protected dueTextOf(group: QueueGroup): string {
-    const due = this.dueOf(group);
-    return due
-      ? this.i18n.t('manualCorrection.group.closesWithDate', {
-          timeLeft: due.timeLeft,
-          when: due.when,
-        })
-      : '';
-  }
-
-  /**
-   * HU96: the professor's deadline of a group as one line, for its card.
-   * @param group the group
-   * @returns e.g. "Tu plazo vence en 2 días (24/10, 18:00)", or empty once it passed
-   */
-  protected teacherDueTextOf(group: QueueGroup): string {
-    const due = this.teacherDueOf(group);
-    return due
-      ? this.i18n.t('manualCorrection.group.teacherDueWithDate', {
-          timeLeft: due.timeLeft,
-          when: due.when,
-        })
-      : '';
-  }
-
   private deadlineAt(dueAt: string): GroupDeadline {
     return {
       dueAt,
@@ -2041,45 +1813,9 @@ export class ManualCorrectionPageComponent {
         month: '2-digit',
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle: 'h23',
       }),
     };
-  }
-
-  /**
-   * When the challenge was open to take, from the engine: the period of the whole challenge, never
-   * when each student took it, which would tell the answers of one submission apart (HU56, HU123).
-   * @param group the group
-   * @returns e.g. "Se tomó del 20/10 al 22/10", or null when the challenge has no dates
-   */
-  protected periodOf(group: QueueGroup): string | null {
-    const challenge = group.challengeId
-      ? this.service.challengesById().get(group.challengeId)
-      : null;
-    const from = this.dayOf(challenge?.opensAt);
-    const to = this.dayOf(challenge?.dueDate);
-    if (from && to) {
-      return this.i18n.t('manualCorrection.card.period', { from, to });
-    }
-    if (to) {
-      return this.i18n.t('manualCorrection.card.until', { to });
-    }
-    return from ? this.i18n.t('manualCorrection.card.since', { from }) : null;
-  }
-
-  /**
-   * A date of the engine as day and month, in the language of the page (HU123).
-   * @param value a LocalDateTime without zone, if any
-   * @returns e.g. "08/10", or null
-   */
-  private dayOf(value: string | null | undefined): string | null {
-    if (!value) {
-      return null;
-    }
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-      return null;
-    }
-    return date.toLocaleDateString(this.i18n.locale(), { day: '2-digit', month: '2-digit' });
   }
 
   /** HU82: the last grade arrived after the correction deadline. */
@@ -2178,9 +1914,6 @@ export class ManualCorrectionPageComponent {
 
   /** HU123: the answer whose written feedback "Usar como base" would replace, while it asks. */
   protected readonly baseTarget = signal<PendingCorrection | null>(null);
-
-  /** HU123: what the queue is, in the (i) beside its title. */
-  protected readonly helpTopic = THEORY_HELP_TOPICS.correctionQueue;
 
   /** HU121: the longest feedback the service keeps. */
   protected readonly maxFeedbackLength = MAX_FEEDBACK_LENGTH;
@@ -2593,6 +2326,7 @@ export class ManualCorrectionPageComponent {
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+      hourCycle: 'h23',
     });
   }
 

@@ -516,7 +516,6 @@ export const COURSES_ROUTES: Routes = [
             m => m.ManualCorrectionPageComponent,
           ),
         data: {
-          showTheoryNav: false,
           title: 'courses.routes.gradesCorrections.title',
           description: 'courses.routes.gradesCorrections.description',
         },

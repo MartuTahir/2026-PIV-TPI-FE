@@ -285,7 +285,6 @@ describe('COURSES_ROUTES', () => {
       ManualCorrectionPageComponent,
     );
     expect(es.t(String(corrections.data?.['title']))).toBe('Corrección de preguntas abiertas');
-    expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
   it('mounts the subjects screen for a GESTOR before the cohort routes take the segment', async () => {

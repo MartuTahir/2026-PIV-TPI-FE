@@ -19671,6 +19671,7 @@
         "searchChallenge": "Buscar desafío",
         "searchChallengePlaceholder": "Buscar por nombre...",
         "noChallengesFound": "No se encontraron desafíos",
+        "submissions": "Ver entregas",
         "reviewQueue": "Entregas a revisar",
         "recalculate": "Recalcular notas"
       },
@@ -22395,25 +22396,13 @@
     "group": {
       "untitled": "Desafío sin nombre ({{ position }})",
       "teacherDue": "Tu plazo vence {{ timeLeft }}; después, las respuestas pasan a la IA",
-      "teacherDueWithDate": "Tu plazo vence {{ timeLeft }} ({{ when }})",
       "closes": "La corrección cierra {{ timeLeft }}",
-      "closesWithDate": "La corrección cierra {{ timeLeft }} ({{ when }})",
       "progressLabel": "Avance de la corrección",
       "progress": "{{ done }} de {{ total }} corregidas"
     },
-    "card": {
-      "pending": "{{ count }} por corregir",
-      "period": "Se tomó del {{ from }} al {{ to }}",
-      "until": "Entregas hasta el {{ to }}",
-      "since": "Abierto desde el {{ from }}",
-      "done": "Todo corregido",
-      "start": "Corregir",
-      "review": "Ver corregidas",
-      "urgent": "Vence {{ timeLeft }}",
-      "actionOn": "{{ action }}: {{ subject }}"
-    },
     "focus": {
-      "back": "Volver a pendientes",
+      "backToTracking": "Volver al seguimiento de entregas",
+      "backToGrades": "Volver a calificaciones",
       "questionPosition": "Pregunta {{ position }} de {{ total }}",
       "studentAnswer": "Respuesta del estudiante",
       "completedAnswers": "Respuestas corregidas",
@@ -22430,7 +22419,9 @@
       "previousLabel": "Respuesta anterior",
       "next": "Siguiente",
       "nextLabel": "Respuesta siguiente",
-      "chipGraded": "{{ position }} · {{ points }}/{{ scale }}",
+      "stripHint": "Tocá una respuesta para verla o corregirla de nuevo.",
+      "chipScore": "{{ points }}/{{ scale }}",
+      "chipPending": "Pendiente",
       "chipGradedLabel": "Respuesta {{ position }}, corregida: {{ points }} de {{ scale }}",
       "chipPendingLabel": "Respuesta {{ position }}, pendiente",
       "savedNext": "Guardada: {{ points }} de {{ max }}. Ahora respuesta {{ position }} de {{ total }}.",
@@ -22508,23 +22499,6 @@
       "max": "Máximo",
       "set": "Poner {{ value }} de nota"
     },
-    "view": {
-      "label": "Vista de los desafíos por corregir",
-      "cards": "Tarjetas",
-      "cardsTitle": "Ver los desafíos como tarjetas",
-      "list": "Lista",
-      "listTitle": "Ver los desafíos en una tabla"
-    },
-    "table": {
-      "challenge": "Desafío",
-      "pending": "Estado",
-      "progress": "Corregidas",
-      "teacherDue": "Tu plazo vence",
-      "closes": "La corrección cierra",
-      "action": "Acción"
-    },
-    "listNoun": "desafíos",
-    "listPagination": "Páginas de desafíos por corregir",
     "errors": {
       "forbidden": "No tenés permiso para corregir esta respuesta.",
       "notAvailable": "Esta respuesta no está disponible para corregir desde esta cuenta.",

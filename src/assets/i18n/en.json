@@ -19671,6 +19671,7 @@
         "searchChallenge": "Search challenge",
         "searchChallengePlaceholder": "Search by title...",
         "noChallengesFound": "No challenges found",
+        "submissions": "View submissions",
         "reviewQueue": "Submissions to review",
         "recalculate": "Recalculate grades"
       },
@@ -22395,25 +22396,13 @@
     "group": {
       "untitled": "Untitled challenge ({{ position }})",
       "teacherDue": "Your deadline ends {{ timeLeft }}; after that, the answers go to the AI",
-      "teacherDueWithDate": "Your deadline ends {{ timeLeft }} ({{ when }})",
       "closes": "Grading closes {{ timeLeft }}",
-      "closesWithDate": "Grading closes {{ timeLeft }} ({{ when }})",
       "progressLabel": "Grading progress",
       "progress": "{{ done }} of {{ total }} graded"
     },
-    "card": {
-      "pending": "{{ count }} to grade",
-      "period": "Taken from {{ from }} to {{ to }}",
-      "until": "Submissions until {{ to }}",
-      "since": "Open since {{ from }}",
-      "done": "All graded",
-      "start": "Grade",
-      "review": "See graded",
-      "urgent": "Due {{ timeLeft }}",
-      "actionOn": "{{ action }}: {{ subject }}"
-    },
     "focus": {
-      "back": "Back to pending",
+      "backToTracking": "Back to submissions tracking",
+      "backToGrades": "Back to grades",
       "questionPosition": "Question {{ position }} of {{ total }}",
       "studentAnswer": "Student answer",
       "completedAnswers": "Graded answers",
@@ -22430,7 +22419,9 @@
       "previousLabel": "Previous answer",
       "next": "Next",
       "nextLabel": "Next answer",
-      "chipGraded": "{{ position }} · {{ points }}/{{ scale }}",
+      "stripHint": "Select an answer to see it or grade it again.",
+      "chipScore": "{{ points }}/{{ scale }}",
+      "chipPending": "Pending",
       "chipGradedLabel": "Answer {{ position }}, graded: {{ points }} of {{ scale }}",
       "chipPendingLabel": "Answer {{ position }}, pending",
       "savedNext": "Saved: {{ points }} of {{ max }}. Now answer {{ position }} of {{ total }}.",
@@ -22508,23 +22499,6 @@
       "max": "Maximum",
       "set": "Set the grade to {{ value }}"
     },
-    "view": {
-      "label": "View of the challenges to grade",
-      "cards": "Cards",
-      "cardsTitle": "Show the challenges as cards",
-      "list": "List",
-      "listTitle": "Show the challenges in a table"
-    },
-    "table": {
-      "challenge": "Challenge",
-      "pending": "Status",
-      "progress": "Graded",
-      "teacherDue": "Your deadline",
-      "closes": "Grading closes",
-      "action": "Action"
-    },
-    "listNoun": "challenges",
-    "listPagination": "Pages of challenges to grade",
     "errors": {
       "forbidden": "You do not have permission to grade this answer.",
       "notAvailable": "This answer is not available for grading from this account.",
