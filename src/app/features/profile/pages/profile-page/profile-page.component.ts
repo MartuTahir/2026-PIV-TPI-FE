@@ -14,12 +14,13 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { Observable, catchError, of, skip, switchMap } from 'rxjs';
 
 import {
+  AccentService,
   AppearanceName,
   AppearanceService,
   GenericBadge,
@@ -29,6 +30,7 @@ import {
   GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
+  GenericIcon,
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
@@ -38,10 +40,8 @@ import {
   GenericTabs,
   ThemeName,
   ThemeService,
-  GenericIcon,
 } from '@2026-p4-fe/ui';
 
-import { AccentService } from '../../../../core/accent/accent.service';
 import { signOutLoginPath } from '../../../../core/auth/auth-navigation.util';
 import { LocalDayPipe } from '../../../../core/format';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -66,7 +66,6 @@ import {
   BANNER_CONTENT_TYPES,
   BANNER_MAX_BYTES,
   ProfileService,
-  StudentEnrollment,
 } from '../../data-access/profile.service';
 import { AccentPickerComponent } from '../../ui/accent-picker/accent-picker.component';
 import { GoogleAccountPanelComponent } from '../../ui/google-account-card/google-account-panel.component';
@@ -74,7 +73,6 @@ import { LinkedProvidersPanelComponent } from '../linked-providers-panel/linked-
 import { ImageCropDialogComponent } from '../../ui/image-crop-dialog/image-crop-dialog.component';
 import { ProfileBioComponent } from '../../ui/profile-bio/profile-bio.component';
 import { AccessHistoryPanelComponent } from '../access-history-panel/access-history-panel.component';
-import { ProfileCoursesPanelComponent } from '../../ui/profile-courses-panel/profile-courses-panel.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PROFILE_HELP_TOPICS } from '../../help-topics';
 import { ProfileActivityCardComponent } from '../../ui/profile-activity-card/profile-activity-card.component';
@@ -150,7 +148,6 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     TotpPanelComponent,
     TrustedDevicesPanelComponent,
     ProfileBioComponent,
-    ProfileCoursesPanelComponent,
     AccessHistoryPanelComponent,
     ProfileDetailsCardComponent,
     ProfileActivityCardComponent,
@@ -195,20 +192,6 @@ export class ProfilePageComponent {
   /** Coming back from /profile/sessions: land on the card the user left from, not the top. */
   private returnToSessions = false;
 
-  /** Only a student has enrollments: read once `/me` says so, and not again when `/me` refreshes. */
-  private readonly isStudent = computed(() => this.me()?.role === 'STUDENT');
-  /** `undefined` keeps the read idle until `/me` says the user is a student. */
-  private readonly enrollmentsParams = computed(() => this.isStudent() || undefined);
-  private readonly enrollmentsResource = rxResource({
-    params: this.enrollmentsParams,
-    stream: () => this.profileService.myEnrollments(),
-  });
-  /** Student enrollments: `undefined` until loaded, `null` if the read failed (the panel retries it). */
-  protected readonly enrollments = computed<StudentEnrollment[] | null | undefined>(() => {
-    if (this.enrollmentsResource.hasValue()) return this.enrollmentsResource.value();
-    return this.enrollmentsResource.error() ? null : undefined;
-  });
-  protected readonly enrollmentsLoading = this.enrollmentsResource.isLoading;
   /**
    * Per-status counts of the whitelist review queue, read only by whoever may manage it.
    * Asking for the counts keeps the page from downloading the whole queue just to count it.
@@ -381,11 +364,8 @@ export class ProfilePageComponent {
 
   protected readonly tabs = computed<GenericTabItem[]>(() => {
     this.i18n.lang();
-    // The courses panel is a student thing, so other roles get a plain "My account".
-    const accountKey =
-      this.me()?.role === 'STUDENT' ? 'profile.tabs.account' : 'profile.tabs.accountStaff';
     return [
-      { id: 'account', label: this.i18n.t(accountKey) },
+      { id: 'account', label: this.i18n.t('profile.tabs.account') },
       { id: 'appearance', label: this.i18n.t('profile.tabs.appearance') },
       { id: 'security', label: this.i18n.t('profile.tabs.security') },
     ];
@@ -509,18 +489,6 @@ export class ProfilePageComponent {
     this.showAccentToast('info', this.i18n.t('profile.appearance.resetDone'));
   }
 
-  /** Reads only the courses again after a failed load; the rest of the profile stays as it is. */
-  protected retryEnrollments(): void {
-    this.enrollmentsResource.reload();
-  }
-
-  /** Teaching roles manage the course under `/courses`; students open its worlds hub in the roadmap. */
-  protected openCourse(cohortId: string): void {
-    const current = this.me()?.role;
-    const teaching = !!current && current !== 'STUDENT';
-    void this.router.navigate(teaching ? ['/courses', cohortId] : ['/roadmap/play', cohortId]);
-  }
-
   /** Client-side checks are UX only, so the user gets the reason right away; users-service is the authority. */
   protected changePhoto(file: File): void {
     if (this.photoBusy()) return;
@@ -558,7 +526,9 @@ export class ProfilePageComponent {
     this.photoDraft.set(null);
     this.photoUploadError.set(null);
     this.runPhoto(
-      this.profileService.deleteAvatar().pipe(switchMap(() => this.profileService.me())),
+      this.profileService
+        .deleteAvatar()
+        .pipe(switchMap(() => this.profileService.me({ quiet: true }))),
       'profile.photo.removed',
       'profile.photo.errors.removeFailed',
     );
@@ -855,7 +825,7 @@ export class ProfilePageComponent {
     const upcoming = this.upcomingTerms();
     if (!upcoming || this.upcomingDismissing()) return;
     this.runTermsAction(
-      this.termsService.dismissTermsNotice(upcoming.versionCode),
+      this.termsService.dismissTermsNotice(upcoming.versionCode, { quiet: true }),
       this.upcomingDismissing,
       this.upcomingActionError,
       'profile.terms.upcomingDismissFailed',

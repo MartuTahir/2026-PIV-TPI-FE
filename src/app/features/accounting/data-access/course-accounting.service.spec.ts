@@ -5,10 +5,12 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { LoggerService } from '../../../core/logger/logger.service';
 import { User } from '../../auth/data-access/auth.models';
 import {
   BackendAccountState,
+  BackendEquipmentRow,
   BackendInventory,
   BackendItemStatus,
 } from './accounting-http/backend-accounting.dto';
@@ -17,25 +19,28 @@ import {
   CourseAccountingService,
   withEquipped,
 } from './course-accounting.service';
-import { BackendCourseEnrollment } from './course-http/course-enrollments-api.service';
+import { BackendMyCohort } from './course-http/course-cohorts-api.service';
 
 const STUDENT: User = { id: 's-1', email: 'a@b.c', firstName: 'A', lastName: 'B', role: 'student' };
 
-const ENROLLMENTS_URL = '/api/course/enrollments/me';
+const COHORTS_URL = '/api/course/course-cohorts/me?page=0&size=100';
 const ACCOUNT_URL = '/api/accounting/courses/c-1/accounts/me';
 const ITEMS_URL = '/api/accounting/courses/c-1/accounts/me/items';
-const XP_URL = '/api/roadmap/courses/c-1/students/s-1/progress';
+/** Roadmap resolves the level and the XP of the course against PAR-09; the front never does. */
+const XP_URL = '/api/roadmap/courses/c-1/students/me/level';
 
-const enrollment = (cohortId: string, courseBaseName: string): BackendCourseEnrollment => ({
-  enrollmentId: `e-${cohortId}`,
-  cohortId,
+const cohort = (
+  id: string,
+  courseBaseName: string,
+  settings: Record<string, unknown> = {},
+  status = 'ACTIVE',
+): BackendMyCohort => ({
+  id,
   courseBaseName,
-  courseBaseDescription: null,
-  cohortStatus: 'ACTIVE',
+  status,
   startDate: '2026-03-01',
   endDate: '2026-07-31',
-  enrollmentStatus: 'VALIDATED',
-  enrolledDatetime: '2026-09-27T21:49:41.804Z',
+  settings,
 });
 
 const ACCOUNT: BackendAccountState = {
@@ -61,7 +66,21 @@ const INVENTORY: BackendInventory = {
   ],
 };
 
-const XP = { data: { studentId: 's-1', courseId: 'c-1', xpTotal: 1250 }, success: true };
+/**
+ * Level as the code sees it: Roadmap sends snake_case and the case interceptor, which this spec
+ * does not install, hands it over in camelCase.
+ */
+const XP = {
+  data: {
+    level: 3,
+    totalXp: 1250,
+    currentLevelXp: 1200,
+    nextLevelXp: 2200,
+    xpToNextLevel: 950,
+    maxLevel: false,
+  },
+  success: true,
+};
 
 const NOT_FOUND = {
   status: 404,
@@ -81,12 +100,12 @@ describe('CourseAccountingService', () => {
 
   const service = (): CourseAccountingService => TestBed.inject(CourseAccountingService);
 
-  /** Signs the student in and answers Course with the given enrollments. */
-  const enrolled = async (enrollments: BackendCourseEnrollment[]): Promise<void> => {
+  /** Signs the student in and answers Course with the given cohorts. */
+  const enrolled = async (cohorts: BackendMyCohort[]): Promise<void> => {
     currentUser.set(STUDENT);
     service();
     await settle();
-    http.expectOne(ENROLLMENTS_URL).flush(enrollments);
+    http.expectOne(COHORTS_URL).flush({ content: cohorts });
     await settle();
   };
 
@@ -117,8 +136,8 @@ describe('CourseAccountingService', () => {
     expect(service().courses()).toEqual([]);
   });
 
-  it('lists the enrolled courses, in Course order', async () => {
-    await enrolled([enrollment('c-1', 'MSI'), enrollment('c-2', 'Java')]);
+  it('lists the active cohorts, in Course order', async () => {
+    await enrolled([cohort('c-1', 'MSI'), cohort('c-2', 'Java')]);
 
     expect(
       service()
@@ -130,55 +149,87 @@ describe('CourseAccountingService', () => {
     ]);
   });
 
+  it('names each course after its cohort, like the course list', async () => {
+    const aso = 'Arquitectura de Sistemas Operativos';
+    await enrolled([
+      cohort('865d70ba', aso, { displayName: 'Programacion 5' }),
+      cohort('42348ac6', aso, { displayName: 'Arquitectura de sistemas operativos' }),
+    ]);
+
+    expect(
+      service()
+        .courses()
+        .map(c => [c.courseId, c.courseName, c.backpack.emblemText]),
+    ).toEqual([
+      ['865d70ba', 'Programacion 5', 'PR'],
+      ['42348ac6', 'Arquitectura de sistemas operativos', 'AR'],
+    ]);
+  });
+
+  it('offers neither an archived cohort nor one Course does not list', async () => {
+    // Alumno 4 on the mesh: "Programacion IV" is missing from course-cohorts/me.
+    await enrolled([cohort('c-1', 'MSI'), cohort('c-old', 'Java', {}, 'ARCHIVED')]);
+
+    expect(
+      service()
+        .courses()
+        .map(c => c.courseId),
+    ).toEqual(['c-1']);
+  });
+
   it('exposes the Course error instead of falling back to sample courses', async () => {
     currentUser.set(STUDENT);
     service();
     await settle();
-    http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    const request = http.expectOne(COHORTS_URL);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 503, statusText: 'Unavailable' });
     await settle();
 
-    expect(service().enrollments.error()).toBeInstanceOf(HttpErrorResponse);
+    expect(service().cohorts.error()).toBeInstanceOf(HttpErrorResponse);
     expect(service().courses()).toEqual([]);
   });
 
   describe('courseAccounting', () => {
-    it('reports the enrollment lookup as loading while it resolves the active course', async () => {
+    it('reports the cohorts lookup as loading while it resolves the active course', async () => {
       currentUser.set(STUDENT);
       service();
       const course = openCourse('c-1');
       await settle();
 
-      const loadingDuringEnrollmentLookup = course.isLoading();
-      const errorDuringEnrollmentLookup = course.error();
-      http.expectOne(ENROLLMENTS_URL).flush([enrollment('c-1', 'MSI')]);
+      const loadingDuringCohortsLookup = course.isLoading();
+      const errorDuringCohortsLookup = course.error();
+      http.expectOne(COHORTS_URL).flush({ content: [cohort('c-1', 'MSI')] });
       await settle();
       const loadingDuringAccountingReads = course.isLoading();
       http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
       http.expectOne(ITEMS_URL).flush(INVENTORY);
       http.expectOne(XP_URL).flush(XP);
       await settle();
-      expect(loadingDuringEnrollmentLookup).toBe(true);
-      expect(errorDuringEnrollmentLookup).toBeUndefined();
+      expect(loadingDuringCohortsLookup).toBe(true);
+      expect(errorDuringCohortsLookup).toBeUndefined();
       expect(loadingDuringAccountingReads).toBe(true);
       expect(course.isLoading()).toBe(false);
     });
 
-    it('exposes and retries a failed enrollment lookup for the active course', async () => {
+    it('exposes and retries a failed cohorts lookup for the active course', async () => {
       currentUser.set(STUDENT);
       service();
       const course = openCourse('c-1');
       await settle();
 
-      http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      http.expectOne(COHORTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
       await settle();
       const surfacedError = course.error() instanceof HttpErrorResponse;
       const stoppedLoading = !course.isLoading();
 
       course.reload();
       await settle();
-      const retry = http.match(ENROLLMENTS_URL);
+      // The retry goes to Course first; Accounting is not asked until it lists the course.
+      http.expectNone(ACCOUNT_URL);
+      const retry = http.match(COHORTS_URL);
       expect(retry.length).toBe(1);
-      retry[0].flush([enrollment('c-1', 'MSI')]);
+      retry[0].flush({ content: [cohort('c-1', 'MSI')] });
       await settle();
       const account = http.match(ACCOUNT_URL);
       const items = http.match(ITEMS_URL);
@@ -192,7 +243,7 @@ describe('CourseAccountingService', () => {
       expect(course.value()?.courseName).toBe('MSI');
     });
 
-    it('reports when the active course is absent from the resolved enrollment list', async () => {
+    it('reports when the active course is absent from the resolved cohorts', async () => {
       await enrolled([]);
       const course = openCourse('c-1');
       await settle();
@@ -204,12 +255,22 @@ describe('CourseAccountingService', () => {
       http.expectNone(() => true);
     });
 
-    it('keeps enrollment failures separate from course accounting failures', async () => {
+    it('reports an archived cohort as no course, without asking Accounting', async () => {
+      await enrolled([cohort('c-1', 'MSI', {}, 'ARCHIVED')]);
+      const course = openCourse('c-1');
+      await settle();
+
+      expect(course.noCourse()).toBe(true);
+      expect(course.error()).toBeUndefined();
+      http.expectNone(() => true);
+    });
+
+    it('keeps Course failures separate from course accounting failures', async () => {
       currentUser.set(STUDENT);
       service();
       const course = openCourse('c-1');
       await settle();
-      http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+      http.expectOne(COHORTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
       await settle();
 
       expect(course.error()).toBeInstanceOf(HttpErrorResponse);
@@ -217,7 +278,7 @@ describe('CourseAccountingService', () => {
     });
 
     it('builds the course from Accounting and Roadmap', async () => {
-      await enrolled([enrollment('c-1', 'MSI')]);
+      await enrolled([cohort('c-1', 'MSI')]);
       const course = openCourse('c-1');
       await settle();
 
@@ -237,7 +298,7 @@ describe('CourseAccountingService', () => {
     });
 
     it('leaves out an item with an unknown scope and warns which scope, nothing personal', async () => {
-      await enrolled([enrollment('c-1', 'MSI')]);
+      await enrolled([cohort('c-1', 'MSI')]);
       const course = openCourse('c-1');
       await settle();
       const odd = { ...INVENTORY.items[0], itemInstanceId: 'i-2', itemName: 'Raro' };
@@ -255,7 +316,7 @@ describe('CourseAccountingService', () => {
     });
 
     it('exposes the Accounting error and no course when the account is missing', async () => {
-      await enrolled([enrollment('c-1', 'MSI')]);
+      await enrolled([cohort('c-1', 'MSI')]);
       const course = openCourse('c-1');
       await settle();
 
@@ -269,7 +330,7 @@ describe('CourseAccountingService', () => {
     });
 
     it('keeps the course when only Roadmap fails, marking the XP unavailable', async () => {
-      await enrolled([enrollment('c-1', 'MSI')]);
+      await enrolled([cohort('c-1', 'MSI')]);
       const course = openCourse('c-1');
       await settle();
 
@@ -283,8 +344,24 @@ describe('CourseAccountingService', () => {
       expect(course.value()?.xpUnavailable).toBe(true);
     });
 
+    it('explains a 404 of Roadmap on the page only, without a global toast', async () => {
+      await enrolled([cohort('c-1', 'MSI')]);
+      const course = openCourse('c-1');
+      await settle();
+
+      http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
+      http.expectOne(ITEMS_URL).flush(INVENTORY);
+      const progress = http.expectOne(XP_URL);
+      expect(progress.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      progress.flush(null, NOT_FOUND);
+      await settle();
+
+      expect(course.error()).toBeUndefined();
+      expect(course.value()?.xpUnavailable).toBe(true);
+    });
+
     it('never mixes the new course with the previous course data while switching', async () => {
-      await enrolled([enrollment('c-1', 'MSI'), enrollment('c-2', 'Java')]);
+      await enrolled([cohort('c-1', 'MSI'), cohort('c-2', 'Java')]);
       const picked = signal('c-1');
       const course = TestBed.runInInjectionContext(() =>
         service().courseAccounting(() => picked()),
@@ -299,9 +376,17 @@ describe('CourseAccountingService', () => {
       picked.set('c-2');
       await settle();
       // Roadmap answers first; Accounting is still loading the new course.
-      http
-        .expectOne('/api/roadmap/courses/c-2/students/s-1/progress')
-        .flush({ data: { studentId: 's-1', courseId: 'c-2', xpTotal: 10 }, success: true });
+      http.expectOne('/api/roadmap/courses/c-2/students/me/level').flush({
+        data: {
+          level: 1,
+          totalXp: 10,
+          currentLevelXp: 0,
+          nextLevelXp: 500,
+          xpToNextLevel: 490,
+          maxLevel: false,
+        },
+        success: true,
+      });
       await settle();
 
       expect(course.value()).toBeUndefined();
@@ -316,7 +401,7 @@ describe('CourseAccountingService', () => {
     });
 
     it('asks nothing for a course the student is not enrolled in', async () => {
-      await enrolled([enrollment('c-1', 'MSI')]);
+      await enrolled([cohort('c-1', 'MSI')]);
       const course = openCourse('other');
       await settle();
 
@@ -325,7 +410,7 @@ describe('CourseAccountingService', () => {
     });
 
     it('asks again for every source on reload', async () => {
-      await enrolled([enrollment('c-1', 'MSI')]);
+      await enrolled([cohort('c-1', 'MSI')]);
       const course = openCourse('c-1');
       await settle();
       http.expectOne(ACCOUNT_URL).flush({ error: 'ACCOUNT_NOT_FOUND' }, NOT_FOUND);
@@ -344,7 +429,7 @@ describe('CourseAccountingService', () => {
     });
 
     it('rereads only the inventory after an equipment change, keeping the course', async () => {
-      await enrolled([enrollment('c-1', 'MSI')]);
+      await enrolled([cohort('c-1', 'MSI')]);
       const course = openCourse('c-1');
       await settle();
       http.expectOne(ACCOUNT_URL).flush(ACCOUNT);
@@ -366,24 +451,50 @@ describe('CourseAccountingService', () => {
 });
 
 describe('withEquipped', () => {
+  interface Unit {
+    itemInstanceId: string;
+    status: BackendItemStatus;
+    equippedRow?: BackendEquipmentRow | null;
+  }
   const unit = (
     itemInstanceId: string,
     status: BackendItemStatus,
-  ): { itemInstanceId: string; status: BackendItemStatus } => ({ itemInstanceId, status });
+    equippedRow?: BackendEquipmentRow | null,
+  ): Unit => ({ itemInstanceId, status, ...(equippedRow !== undefined ? { equippedRow } : {}) });
 
-  it('equips the listed instances and frees the equipped ones left out', () => {
+  it('equips the listed instances in their row and frees the equipped ones left out', () => {
     const items = [
       unit('a', 'AVAILABLE'),
-      unit('b', 'EQUIPPED'),
-      unit('c', 'EQUIPPED'),
+      unit('b', 'EQUIPPED', 'PRACTICAL'),
+      unit('c', 'EQUIPPED', 'THEORETICAL'),
       unit('r', 'RESERVED'),
     ];
 
-    expect(withEquipped(items, ['a', 'c', 'r'])).toEqual([
-      unit('a', 'EQUIPPED'),
-      unit('b', 'AVAILABLE'),
-      unit('c', 'EQUIPPED'),
+    expect(
+      withEquipped(items, [
+        { itemInstanceId: 'a', row: 'EXERCISES_ONLY' },
+        { itemInstanceId: 'c', row: 'THEORETICAL' },
+        { itemInstanceId: 'r', row: 'PRACTICAL' },
+      ]),
+    ).toEqual([
+      unit('a', 'EQUIPPED', 'EXERCISES_ONLY'),
+      unit('b', 'AVAILABLE', null),
+      unit('c', 'EQUIPPED', 'THEORETICAL'),
       unit('r', 'RESERVED'),
     ]);
+  });
+
+  it('moves an equipped instance to the row Accounting answered', () => {
+    const items = [unit('g', 'EQUIPPED', 'PRACTICAL')];
+
+    expect(withEquipped(items, [{ itemInstanceId: 'g', row: 'THEORETICAL' }])).toEqual([
+      unit('g', 'EQUIPPED', 'THEORETICAL'),
+    ]);
+  });
+
+  it('keeps the same object when nothing changed, so nothing is drawn again', () => {
+    const items = [unit('g', 'EQUIPPED', 'PRACTICAL')];
+
+    expect(withEquipped(items, [{ itemInstanceId: 'g', row: 'PRACTICAL' }])[0]).toBe(items[0]);
   });
 });

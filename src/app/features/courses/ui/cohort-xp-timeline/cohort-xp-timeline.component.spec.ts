@@ -88,7 +88,7 @@ describe('CohortXpTimelineComponent', () => {
     expect(isDisclosureOpen(el())).toBe(true);
     expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
     expect(text()).toContain('Últimas 2 semanas, hasta el 25 oct.');
-    expect(text()).toContain('No cambia los demás datos del resumen.');
+    expect(text()).toContain('Solo cambia la XP semanal y la asistencia del alumno elegido.');
     expect(text()).toContain('Datos de Roadmap al');
   });
 
@@ -122,6 +122,73 @@ describe('CohortXpTimelineComponent', () => {
     expect(table).toContain('1.200');
     expect(table).toContain('Alumnos activos');
     expect(table).toContain('29');
+  });
+
+  it('ready_seriesOfOneStudent_namesTheStudentAndCountsNoActiveStudents', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('student', 'Ada Lovelace');
+    show({ state: 'ready', timeline: timeline() });
+    await openSection();
+
+    // WHEN
+    const tableOption = Array.from(
+      el().querySelectorAll<HTMLElement>('button, [role="radio"]'),
+    ).find(option => /tabla/i.test(option.textContent ?? ''));
+    tableOption?.click();
+    fixture.detectChanges();
+
+    // THEN
+    expect(el().querySelector('h2 .title-text')?.textContent).toContain(
+      'XP generada por semana: Ada Lovelace',
+    );
+    const table = (el().querySelector('generic-table')?.textContent ?? '').replace(/\s+/g, ' ');
+    expect(table).toContain('1.200');
+    expect(table).not.toContain('Alumnos activos');
+  });
+
+  it('ready_weekWithNegativeXp_isDrawnAtZeroAndTheTableAndCaptionKeepTheRealValue', async () => {
+    // GIVEN: a correction took XP away from one student in week 42
+    fixture.componentRef.setInput('student', 'Ada Lovelace');
+    show({
+      state: 'ready',
+      timeline: timeline({
+        points: [
+          { period: '2026-W42', xpTotal: -20, activeStudents: null },
+          { period: '2026-W43', xpTotal: 1200, activeStudents: null },
+        ],
+      }),
+    });
+    await openSection();
+
+    // THEN: the chart never gets a negative value, the caption says where the real one is
+    const chart = (
+      fixture.componentInstance as unknown as { chartData: () => { value: number }[] }
+    ).chartData();
+    expect(chart.map(point => point.value)).toEqual([0, 1200]);
+    expect(el().querySelector('generic-chart, figure')?.outerHTML ?? '').toContain(
+      'el valor real está en la tabla',
+    );
+
+    // WHEN: the person switches to the table
+    Array.from(el().querySelectorAll<HTMLElement>('button, [role="radio"]'))
+      .find(option => /tabla/i.test(option.textContent ?? ''))
+      ?.click();
+    fixture.detectChanges();
+
+    // THEN
+    const table = (el().querySelector('generic-table')?.textContent ?? '').replace(/\s+/g, ' ');
+    expect(table).toMatch(/-\s?20/);
+  });
+
+  it('ready_noNegativeWeek_leavesTheCaptionAsItWas', async () => {
+    // GIVEN / WHEN
+    show({ state: 'ready', timeline: timeline() });
+    await openSection();
+
+    // THEN
+    expect(el().querySelector('generic-chart, figure')?.outerHTML ?? '').not.toContain(
+      'valor real',
+    );
   });
 
   it('ready_available_keepsTheChartAndItsSelectedTableViewWhenTheSectionCloses', async () => {
@@ -179,6 +246,85 @@ describe('CohortXpTimelineComponent', () => {
     // THEN
     expect(text()).toContain('No pudimos leer la serie');
     expect(el().querySelector('app-dashboard-accessible-chart')).toBeNull();
+  });
+
+  it('startOpen_opensTheSectionAndMountsTheChartWithoutAClick', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('startOpen', true);
+
+    // WHEN
+    show({ state: 'ready', timeline: timeline() });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    // THEN
+    expect(isDisclosureOpen(el())).toBe(true);
+    expect(el().querySelector('app-dashboard-accessible-chart')).not.toBeNull();
+  });
+
+  it('startOpen_leavesTheReaderFreeToCloseTheSectionAndKeepsTheChart', async () => {
+    // GIVEN
+    fixture.componentRef.setInput('startOpen', true);
+    show({ state: 'ready', timeline: timeline() });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const chart = el().querySelector('app-dashboard-accessible-chart');
+
+    // WHEN
+    await openSection();
+
+    // THEN
+    expect(isDisclosureOpen(el())).toBe(false);
+    expect(el().querySelector('app-dashboard-accessible-chart')).toBe(chart);
+  });
+
+  it('own_speaksToTheReaderInTheTitlePeriodAndCaption', async () => {
+    // GIVEN: the page also passes the name; the own texts never use it
+    fixture.componentRef.setInput('own', true);
+    fixture.componentRef.setInput('student', 'Ada Lovelace');
+    show({ state: 'ready', timeline: timeline() });
+
+    // WHEN
+    await openSection();
+
+    // THEN
+    expect(el().querySelector('h2 .title-text')?.textContent).toContain('Tu XP por semana');
+    expect(text()).not.toContain('Ada Lovelace');
+    expect(text()).toContain('Últimas 2 semanas, hasta el 25 oct.');
+    expect(text()).not.toContain('alumno elegido');
+    const figure = el().querySelector('generic-chart, figure')?.outerHTML ?? '';
+    expect(figure).toContain('Tu XP por semana en las últimas 2 semanas');
+    expect(figure).not.toContain('XP generada por semana');
+  });
+
+  it('own_noData_explainsItToTheReader', () => {
+    // GIVEN
+    fixture.componentRef.setInput('own', true);
+
+    // WHEN
+    show({ state: 'ready', timeline: timeline({ status: 'NO_DATA', points: [] }) });
+
+    // THEN
+    expect(summaryLine()).toBe('Todavía no hay XP en estas semanas');
+    expect(text()).toContain('Cuando sumes XP en el curso, la vas a ver acá semana a semana.');
+    expect(text()).not.toContain('Cuando los alumnos empiecen a sumar XP');
+  });
+
+  it('own_insufficientSample_keepsTheSharedExplanation', () => {
+    // GIVEN
+    fixture.componentRef.setInput('own', true);
+
+    // WHEN
+    show({
+      state: 'ready',
+      timeline: timeline({
+        status: 'INSUFFICIENT_SAMPLE',
+        points: [{ period: '2026-W43', xpTotal: null, activeStudents: null }],
+      }),
+    });
+
+    // THEN
+    expect(text()).toContain('Con pocos alumnos no se muestra la XP por semana');
   });
 
   it('error_offersARetryThatAsksThePageToReadAgain', () => {

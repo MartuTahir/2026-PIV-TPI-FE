@@ -104,6 +104,18 @@ describe('quizEditSeed', () => {
     });
   });
 
+  it('keeps the question pool of the saved quiz, so saving does not turn it into a fixed one', () => {
+    const [first, second] = saved.questions;
+    const seed = quizEditSeed({
+      ...saved,
+      questions: [{ ...first, drawRule: 1 }, second],
+      drawRules: [{ rule: 1, drawCount: 1 }],
+    });
+
+    expect(seed.selections.map(selection => selection.drawRule)).toEqual([1, undefined]);
+    expect(seed.preserved.drawRules).toEqual([{ rule: 1, drawCount: 1 }]);
+  });
+
   it('refuses a saved question without its item, which no edit could target', () => {
     const [first] = saved.questions;
 

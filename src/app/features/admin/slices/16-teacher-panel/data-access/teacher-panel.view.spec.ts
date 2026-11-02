@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { GenericTableRow } from '@2026-p4-fe/ui';
 
 import { FakeI18nPort, englishI18n } from '../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../core/models/problem-details.model';
 import { MyCohortSummary } from '../../../../courses/data-access/course-cohort.models';
 import {
   LivesConfig,
@@ -33,10 +34,12 @@ import {
   livesSourceNoteKey,
   MAX_DRAWN_HEARTS,
   pageWindow,
+  platformRowKey,
   riskFilterItems,
   riskWords,
   rowStudentIds,
   sameIds,
+  studentIdOfRowKey,
   DETAIL_ACTION,
   STUDENT_TABLE_ACTIONS,
   STUDENT_TABLE_COLUMNS,
@@ -81,6 +84,30 @@ describe('rowStudentIds', () => {
 
     // WHEN / THEN: nothing like "undefined" is ever looked up
     expect(rowStudentIds(rows)).toEqual(['stu-1', 'stu-2']);
+  });
+
+  it('rowStudentIds_rowsOfThePlatform_lookUpTheStudentNotTheCourse', () => {
+    // GIVEN: the same student in two courses
+    const rows: GenericTableRow[] = [
+      { id: platformRowKey('C-1', 'stu-1') },
+      { id: platformRowKey('C-2', 'stu-1') },
+    ];
+
+    // WHEN / THEN
+    expect(rowStudentIds(rows)).toEqual(['stu-1', 'stu-1']);
+  });
+});
+
+describe('platformRowKey', () => {
+  it('platformRowKey_sameStudentInTwoCourses_givesTwoKeys', () => {
+    // GIVEN / WHEN / THEN
+    expect(platformRowKey('C-1', 'stu-1')).not.toBe(platformRowKey('C-2', 'stu-1'));
+  });
+
+  it('studentIdOfRowKey_keyOrPlainId_givesTheStudent', () => {
+    // GIVEN / WHEN / THEN
+    expect(studentIdOfRowKey(platformRowKey('C-1', 'stu-1'))).toBe('stu-1');
+    expect(studentIdOfRowKey('stu-1')).toBe('stu-1');
   });
 });
 
@@ -859,6 +886,23 @@ describe('toTableRows', () => {
     expect(row['id']).toBe('stu-1');
   });
 
+  it('toTableRows_withCourseNames_keysTheRowByCourseAndSaysItsCourse', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf({ courseId: 'C-2' }), courseId => `Curso ${courseId}`);
+
+    // THEN
+    expect(row['id']).toBe(platformRowKey('C-2', 'stu-1'));
+    expect(row['course']).toBe('Curso C-2');
+  });
+
+  it('toTableRows_withoutCourseNames_hasNoCourseCell', () => {
+    // GIVEN / WHEN
+    const [row] = toTableRows(rowOf());
+
+    // THEN
+    expect(row['course']).toBeUndefined();
+  });
+
   it('toTableRows_student_putsNameAndEmailInOneCell', () => {
     // GIVEN / WHEN
     const [row] = toTableRows(rowOf());
@@ -984,6 +1028,56 @@ describe('toTableRows', () => {
       'Attempts',
       'Academic status',
       'Gamification',
+    ]);
+  });
+
+  it('buildStudentTableColumns_withoutLegajo_leavesOutTheFileIdColumn', () => {
+    // GIVEN: the users directory keeps the file id from a PROFESSOR
+    const fakeEn = new FakeI18nPort({
+      'admin.teacherPanel.columns.legajo': 'File ID',
+      'admin.teacherPanel.columns.student': 'Student',
+      'admin.teacherPanel.columns.challenges': 'Attempts',
+      'admin.teacherPanel.columns.status': 'Academic status',
+      'admin.teacherPanel.columns.gamification': 'Gamification',
+    });
+
+    // WHEN
+    const columns = buildStudentTableColumns(fakeEn, false, false);
+
+    // THEN
+    expect(columns.map(column => column.header)).toEqual([
+      'Student',
+      'Attempts',
+      'Academic status',
+      'Gamification',
+    ]);
+  });
+
+  it('buildStudentTableColumns_withoutLegajoAndWithCourse_keepsTheCourseAfterTheStudent', () => {
+    // GIVEN / WHEN
+    const columns = buildStudentTableColumns(undefined, true, false);
+
+    // THEN
+    expect(columns.map(column => column.key)).toEqual([
+      'student',
+      'course',
+      'challenges',
+      'status',
+      'gamification',
+    ]);
+  });
+
+  it('buildStudentTableColumns_withLegajo_keepsTheFileIdColumnFirst', () => {
+    // GIVEN / WHEN
+    const columns = buildStudentTableColumns(undefined, false, true);
+
+    // THEN
+    expect(columns.map(column => column.key)).toEqual([
+      'legajo',
+      'student',
+      'challenges',
+      'status',
+      'gamification',
     ]);
   });
 
@@ -1231,12 +1325,22 @@ describe('describePanelFailure', () => {
     expect(result.retryable).toBe(false);
   });
 
-  it('describePanelFailure_notFound_saysTheCourseDoesNotExist', () => {
+  it('describePanelFailure_notFoundForUserWithoutMembership_doesNotPromiseFutureData', () => {
+    // GIVEN: the 404 of a course the user does not teach looks the same as an unknown course
+    const result = describePanelFailure(failure(404));
+
+    // THEN: it names no single cause and does not tell the user to wait for data
+    expect(result.message).toContain('no tengas acceso');
+    expect(result.message).not.toContain('Cuando la reciba');
+    expect(result.title).not.toContain('todavía');
+  });
+
+  it('describePanelFailure_notFound_isNeutralAboutTheCause', () => {
     // GIVEN / WHEN
     const result = describePanelFailure(failure(404));
 
     // THEN
-    expect(result.title).toBe('Curso no encontrado');
+    expect(result.title).toBe('No encontramos este curso en el panel');
     expect(result.retryable).toBe(false);
   });
 
@@ -1289,6 +1393,30 @@ describe('describePanelFailure', () => {
     expect(result.message).not.toContain('teacher not assigned');
   });
 
+  it('describePanelFailure_problemDetailsFromTheInterceptor_readsItsStatus', () => {
+    // GIVEN: the interceptor turns every problem+json answer into an ApiError
+    const apiError = (status: number): ApiError =>
+      new ApiError(
+        {
+          type: 'about:blank',
+          title: 'x',
+          status,
+          detail: 'denied by rule X',
+          instance: '/x',
+          requestId: 'r1',
+        },
+        null,
+      );
+
+    // WHEN / THEN
+    expect(describePanelFailure(apiError(403)).title).toBe('Sin acceso a este curso');
+    expect(describePanelFailure(apiError(403)).retryable).toBe(false);
+    expect(describePanelFailure(apiError(404)).title).toBe('No encontramos este curso en el panel');
+    expect(describePanelFailure(apiError(400)).retryable).toBe(false);
+    expect(isAccessDenied(apiError(403))).toBe(true);
+    expect(isAccessDenied(apiError(500))).toBe(false);
+  });
+
   for (const status of [401, 503]) {
     it(`describePanelFailure_status${status}_isAGenericFailureThatCanBeRetried`, () => {
       // GIVEN / WHEN
@@ -1330,7 +1458,7 @@ describe('describePanelFailure', () => {
       return [status, result.title, result.message];
     });
 
-    // THEN: the teacher can tell "not yours" from "does not exist" from "badly typed"
+    // THEN: the teacher can tell "not yours" from "no data yet" from "badly typed"
     expect(texts).toEqual([
       [
         400,
@@ -1340,8 +1468,8 @@ describe('describePanelFailure', () => {
       [403, 'Sin acceso a este curso', 'No tenés permiso para ver el panel de este curso.'],
       [
         404,
-        'Curso no encontrado',
-        'No existe un curso con ese identificador. Revisalo e intentá de nuevo.',
+        'No encontramos este curso en el panel',
+        'El curso no está disponible en el panel: puede que no exista, que todavía no tenga datos o que no tengas acceso. Revisá el curso elegido.',
       ],
       [
         500,
@@ -1642,6 +1770,21 @@ describe('teacher panel in English', () => {
       message: 'You are not allowed to see the panel of this course.',
       retryable: false,
     });
+  });
+
+  it('describePanelFailure_englishNotFound_isNeutralAndComesFromTheDictionary', () => {
+    // GIVEN
+    const i18n = englishI18n();
+    const error = new HttpErrorResponse({ status: 404 });
+
+    // WHEN
+    const failure = describePanelFailure(error, i18n);
+
+    // THEN: the English dictionary answers, not the Spanish fallback, and it promises no data
+    expect(failure.title).toBe('We could not find this course in the panel');
+    expect(failure.message).toContain('may not have data yet, or you may not have access');
+    expect(failure.message).not.toContain('Once it does');
+    expect(failure.retryable).toBe(false);
   });
 
   it('toCourseHeading_englishWithoutCohort_namesTheCourseAsUnnamed', () => {

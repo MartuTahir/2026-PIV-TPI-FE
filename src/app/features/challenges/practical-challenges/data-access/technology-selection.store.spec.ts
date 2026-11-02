@@ -1,0 +1,771 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { effect } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { fakeLanguageCatalog, provideFakeLanguageCatalog } from './language-catalog-testing';
+import { TechnologyOption } from './technology-selection.models';
+import { TechnologySelectionStore } from './technology-selection.store';
+
+const URL = '/api/practical-challenge/technology-catalog/composition';
+const STACKS_URL = '/api/practical-challenge/technology-catalog/composition-capabilities';
+
+function option(id: string, overrides: Partial<TechnologyOption> = {}): TechnologyOption {
+  return {
+    id,
+    name: id,
+    language: null,
+    kind: 'backend',
+    available: true,
+    reason: null,
+    combinations: [],
+    ...overrides,
+  };
+}
+
+function pair(
+  challengeType: string,
+  available: boolean,
+  reason: string | null = null,
+): TechnologyOption['combinations'][number] {
+  return { challengeType, frontendKind: 'none', persistenceKind: 'none', available, reason };
+}
+
+const CATALOG = [
+  option('java'),
+  option('javascript', { kind: 'dual' }),
+  option('typescript', { kind: 'frontend' }),
+  option('angular', { kind: 'frontend' }),
+];
+
+function resolved(selection: string[], extra: Record<string, unknown> = {}): object {
+  return {
+    catalog_version: 1,
+    selection,
+    status: 'RESOLVED',
+    language: 'JAVA',
+    frontend_kind: 'ANGULAR',
+    composition_version: 1,
+    components: [],
+    ...extra,
+  };
+}
+
+describe('TechnologySelectionStore', () => {
+  let store: TechnologySelectionStore;
+  let http: HttpTestingController;
+
+  async function settle(): Promise<void> {
+    TestBed.tick();
+    await Promise.resolve();
+    TestBed.tick();
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClientTesting(),
+        provideFakeLanguageCatalog([], { options: CATALOG }),
+        TechnologySelectionStore,
+      ],
+    });
+    store = TestBed.inject(TechnologySelectionStore);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('asks nothing until something is picked', async () => {
+    await settle();
+    http.expectNone(URL);
+    expect(store.state()).toBe('idle');
+    expect(store.resolved()).toBe(false);
+  });
+
+  it('sends the same set whatever order the boxes were ticked in', async () => {
+    store.toggle('angular', true);
+    store.toggle('java', true);
+    await settle();
+    const first = http.expectOne(URL);
+    expect(first.request.body).toEqual({ technologies: ['java', 'angular'] });
+    first.flush(resolved(['java', 'angular']));
+    await settle();
+    const firstAnswer = store.result();
+
+    store.toggle('angular', false);
+    store.toggle('java', false);
+    await settle();
+    store.toggle('java', true);
+    store.toggle('angular', true);
+    await settle();
+    const second = http.expectOne(URL);
+    expect(second.request.body).toEqual({ technologies: ['java', 'angular'] });
+    second.flush(resolved(['java', 'angular']));
+    await settle();
+
+    expect(store.selection()).toEqual(['java', 'angular']);
+    expect(store.result()).toEqual(firstAnswer);
+    expect(store.resolved()).toBe(true);
+  });
+
+  it('asks again when the challenge type changes and sends it', async () => {
+    store.toggle('java', true);
+    await settle();
+    http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+    await settle();
+
+    store.challengeType.set('BUG_FIXING');
+    await settle();
+    const again = http.expectOne(URL);
+    expect(again.request.body).toEqual({ technologies: ['java'], challenge_type: 'BUG_FIXING' });
+    again.flush({
+      catalog_version: 1,
+      selection: ['java'],
+      status: 'UNSUPPORTED',
+      unsupported_reason: 'combination_unavailable',
+      message: 'No template',
+    });
+    await settle();
+    expect(store.resolved()).toBe(false);
+    expect(store.result()?.unsupportedReason).toBe('combination_unavailable');
+  });
+
+  it('ignores the answer of a request a newer pick replaced', async () => {
+    store.toggle('java', true);
+    await settle();
+    const stale = http.expectOne(URL);
+
+    store.toggle('angular', true);
+    await settle();
+    const current = http.expectOne(URL);
+    current.flush(resolved(['java', 'angular']));
+    await settle();
+    expect(stale.cancelled).toBe(true);
+    expect(store.result()?.selection).toEqual(['java', 'angular']);
+    expect(store.resolved()).toBe(true);
+  });
+
+  it('is not resolved while the answer belongs to another pick', async () => {
+    store.toggle('java', true);
+    await settle();
+    http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+    await settle();
+    expect(store.resolved()).toBe(true);
+
+    store.toggle('angular', true);
+    await settle();
+    expect(store.state()).toBe('loading');
+    expect(store.resolved()).toBe(false);
+    http.expectOne(URL);
+  });
+
+  it('shows the clarification of a standalone JavaScript pick and sends the answer', async () => {
+    store.toggle('javascript', true);
+    await settle();
+    http.expectOne(URL).flush({
+      catalog_version: 1,
+      selection: ['javascript'],
+      status: 'NEEDS_CLARIFICATION',
+      questions: [
+        {
+          id: 'execution_function',
+          technologies: ['javascript'],
+          options: ['BACKEND', 'FRONTEND'],
+          reason: 'Either',
+        },
+      ],
+      message: 'Say whether it executes as BACKEND or FRONTEND',
+    });
+    await settle();
+    expect(store.asksFunction()).toBe(true);
+    expect(store.questions().map(question => question.options)).toEqual([['BACKEND', 'FRONTEND']]);
+    expect(store.resolved()).toBe(false);
+
+    store.chooseFunction('FRONTEND');
+    await settle();
+    const answered = http.expectOne(URL);
+    expect(answered.request.body).toEqual({
+      technologies: ['javascript'],
+      execution_function: 'FRONTEND',
+    });
+    answered.flush(
+      resolved(['javascript'], {
+        language: 'JAVASCRIPT',
+        frontend_kind: 'NONE',
+        execution_function: 'FRONTEND',
+      }),
+    );
+    await settle();
+    expect(store.resolved()).toBe(true);
+    expect(store.asksFunction()).toBe(true);
+    expect(store.result()?.executionFunction).toBe('FRONTEND');
+
+    store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+    await settle();
+    expect(http.expectOne(URL).request.body).toEqual({
+      technologies: ['javascript'],
+      challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      execution_function: 'FRONTEND',
+    });
+  });
+
+  it('exposes every question the backend asks and answers a technology one by ticking it', async () => {
+    store.toggle('angular', true);
+    await settle();
+    http.expectOne(URL).flush({
+      catalog_version: 1,
+      selection: ['angular'],
+      status: 'NEEDS_CLARIFICATION',
+      questions: [
+        { id: 'backend', technologies: ['angular'], options: ['java'], reason: 'Needs a backend' },
+        { id: 'other', technologies: ['angular'], options: ['X'], reason: 'Another one' },
+      ],
+      message: 'Pick the backend that goes with Angular',
+    });
+    await settle();
+    expect(store.questions().map(question => question.id)).toEqual(['backend', 'other']);
+    expect(store.asksFunction()).toBe(false);
+    expect(store.resolved()).toBe(false);
+
+    store.answerWithTechnology('java');
+    await settle();
+    const answered = http.expectOne(URL);
+    expect(answered.request.body).toEqual({ technologies: ['java', 'angular'] });
+    answered.flush(resolved(['java', 'angular'], { frontend_kind: 'ANGULAR' }));
+    await settle();
+    expect(store.questions()).toEqual([]);
+    expect(store.resolved()).toBe(true);
+  });
+
+  it('drops the function answer when the pick changes', async () => {
+    store.toggle('javascript', true);
+    store.chooseFunction('BACKEND');
+    await settle();
+    http.expectOne(URL);
+    store.toggle('java', true);
+    await settle();
+    expect(http.expectOne(URL).request.body).toEqual({ technologies: ['java', 'javascript'] });
+    expect(store.chosenFunction()).toBeNull();
+  });
+
+  it('reports a failed request as retryable and never as resolved', async () => {
+    store.toggle('java', true);
+    await settle();
+    http.expectOne(URL).flush({}, { status: 503, statusText: 'Unavailable' });
+    await settle();
+    expect(store.state()).toBe('error');
+    expect(store.resolved()).toBe(false);
+
+    store.retry();
+    await settle();
+    http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+    await settle();
+    expect(store.resolved()).toBe(true);
+  });
+
+  it('explains why a technology cannot be ticked, whatever the current type', () => {
+    const unavailable = option('angular', {
+      available: false,
+      reason: 'Angular frontend stack is not configured for composition',
+    });
+    expect(store.disabledReason(unavailable)).toBe(
+      'Angular frontend stack is not configured for composition',
+    );
+    const limited = option('java', {
+      combinations: [pair('BUG_FIXING', false, 'No template')],
+    });
+    expect(store.disabledReason(limited)).toBe('No template');
+    store.challengeType.set('SQL_QUERY');
+    expect(store.disabledReason(limited)).toBe('No template');
+  });
+
+  describe('technology and modality picked together', () => {
+    const JAVA = option('java', {
+      language: 'JAVA',
+      combinations: [pair('ALGORITHMS', true), pair('SQL_QUERY', false, 'Java has no SQL')],
+    });
+    const SQL = option('sql', {
+      language: 'SQL',
+      kind: 'neutral',
+      combinations: [
+        pair('ALGORITHMS', false, 'SQL only supports SQL_QUERY'),
+        pair('SQL_QUERY', true),
+      ],
+    });
+
+    beforeEach(() => {
+      fakeLanguageCatalog().options.set([JAVA, SQL]);
+    });
+
+    it('keeps SQL selectable under the initial modality', () => {
+      store.challengeType.set('ALGORITHMS');
+      expect(store.disabledReason(SQL)).toBeNull();
+      expect(store.disabledReason(JAVA)).toBeNull();
+    });
+
+    it('moves the modality to SQL_QUERY when SQL is picked', async () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('sql', true);
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      await settle();
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['sql'],
+        challenge_type: 'SQL_QUERY',
+      });
+    });
+
+    it('keeps the modality when the picked technology already accepts it', () => {
+      store.challengeType.set('ALGORITHMS');
+      store.toggle('java', true);
+      expect(store.challengeType()).toBe('ALGORITHMS');
+    });
+
+    it('does not send an SQL query together with another technology', async () => {
+      store.challengeType.set('SQL_QUERY');
+      store.toggle('sql', true);
+      store.toggle('java', true);
+      await settle();
+      expect(store.selection()).toEqual(['sql']);
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['sql'],
+        challenge_type: 'SQL_QUERY',
+      });
+    });
+
+    it('does not move the modality for a technology that accepts none', () => {
+      const none = option('legacy', { combinations: [pair('ALGORITHMS', false, 'Off')] });
+      fakeLanguageCatalog().options.set([none]);
+      store.challengeType.set('SQL_QUERY');
+      store.toggle('legacy', true);
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      http.match(URL);
+    });
+  });
+  describe('SQL query and H2 transitions', () => {
+    const OPTIONS = [
+      option('java', { language: 'JAVA' }),
+      option('csharp', { language: 'CSHARP' }),
+      option('javascript', { language: 'JAVASCRIPT', kind: 'dual' }),
+      option('angular', { kind: 'frontend' }),
+      option('sql-query', {
+        language: 'SQL',
+        kind: 'neutral',
+        combinations: [pair('ALGORITHMS_WITH_AUTOMATIC_TESTS', false), pair('SQL_QUERY', true)],
+      }),
+      option('h2', { kind: 'persistence' }),
+    ];
+
+    beforeEach(() => fakeLanguageCatalog().options.set(OPTIONS));
+
+    it('restores the modality after SQL is unticked and permits a multi-technology pick', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['sql-query']);
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      await settle();
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['sql-query'],
+        challenge_type: 'SQL_QUERY',
+      });
+
+      store.toggle('sql-query', false);
+      expect(store.selection()).toEqual([]);
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      expect(store.selection()).toEqual(['java', 'angular']);
+      await settle();
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['java', 'angular'],
+        challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      });
+    });
+
+    it('sends H2 persistence with Java without changing the modality', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['java', 'h2']);
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      await settle();
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['java', 'h2'],
+        challenge_type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      });
+      request.flush(resolved(['java', 'h2'], { persistence_kind: 'H2', frontend_kind: 'NONE' }));
+      await settle();
+      expect(store.result()?.persistenceKind).toBe('H2');
+    });
+
+    it('removes H2 with Java and exposes a brief notice', async () => {
+      store.toggle('java', true);
+      store.toggle('h2', true);
+      store.toggle('java', false);
+      expect(store.selection()).toEqual([]);
+      expect(store.h2RemovedWithJava()).toBe(true);
+      await settle();
+      http.expectNone(URL);
+    });
+
+    it('does not combine SQL with C# or let another technology join SQL', async () => {
+      store.toggle('csharp', true);
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['csharp']);
+      store.toggle('csharp', false);
+      store.toggle('sql-query', true);
+      store.toggle('java', true);
+      expect(store.selection()).toEqual(['sql-query']);
+      await settle();
+      expect(http.expectOne(URL).request.body).toEqual({
+        technologies: ['sql-query'],
+        challenge_type: 'SQL_QUERY',
+      });
+    });
+
+    it('does not pick H2 when the catalog marks it unavailable', () => {
+      fakeLanguageCatalog().options.set(
+        OPTIONS.map(entry =>
+          entry.id === 'h2'
+            ? { ...entry, available: false, reason: 'Base template missing' }
+            : entry,
+        ),
+      );
+      store.toggle('java', true);
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['java']);
+    });
+  });
+  it('invalidates a resolved answer synchronously when the type changes', async () => {
+    store.toggle('java', true);
+    await settle();
+    http.expectOne(URL).flush(resolved(['java']));
+    await settle();
+    expect(store.resolved()).toBe(true);
+    store.challengeType.set('BUG_FIXING');
+    expect(store.resolved()).toBe(false);
+    expect(store.result()).toBeUndefined();
+    await settle();
+    http.expectOne(URL);
+  });
+
+  it('keeps unknown ids for rejection instead of resolving the known subset', async () => {
+    store.replace(['java', 'unknown']);
+    await settle();
+    const request = http.expectOne(URL);
+    expect(request.request.body).toEqual({ technologies: ['java', 'unknown'] });
+    request.flush(resolved(['java', 'unknown']));
+    await settle();
+    expect(store.selection()).toEqual(['java', 'unknown']);
+    expect(store.resolved()).toBe(false);
+  });
+
+  describe('under a type that shows one file', () => {
+    const LANGUAGES = [
+      option('java', { language: 'JAVA' }),
+      option('javascript', { language: 'JAVASCRIPT', kind: 'dual' }),
+      option('angular', { language: 'TYPESCRIPT', framework: 'angular', kind: 'frontend' }),
+      option('h2', { kind: 'persistence' }),
+      // The catalog publishes SQL as a SQL query language only, as the preview mock does.
+      option('sql-query', {
+        language: 'SQL',
+        kind: 'neutral',
+        combinations: [pair('SQL_QUERY', true), pair('BUG_HUNTING', false, 'No template')],
+      }),
+    ];
+
+    beforeEach(() => fakeLanguageCatalog().options.set(LANGUAGES));
+
+    it('keeps the inline type when SQL is picked: SQL is the language of the file', async () => {
+      store.challengeType.set('CODE_COMPLETION');
+      store.toggle('sql-query', true);
+      await settle();
+
+      expect(store.challengeType()).toBe('CODE_COMPLETION');
+      expect(store.selection()).toEqual(['sql-query']);
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['sql-query'],
+        challenge_type: 'CODE_COMPLETION',
+      });
+    });
+
+    it('never sends how JavaScript executes once the type shows one file', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('javascript', true);
+      store.chooseFunction('BACKEND');
+      await settle();
+      http.match(URL);
+
+      store.challengeType.set('BUG_HUNTING');
+      await settle();
+
+      const request = http.expectOne(URL);
+      expect(request.request.body).toEqual({
+        technologies: ['javascript'],
+        challenge_type: 'BUG_HUNTING',
+      });
+    });
+
+    it('still moves another type to SQL_QUERY when SQL is picked', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('sql-query', true);
+      await settle();
+
+      expect(store.challengeType()).toBe('SQL_QUERY');
+      http.match(URL);
+    });
+
+    it('replaces the pick instead of adding to it', async () => {
+      store.challengeType.set('BUG_HUNTING');
+      store.toggle('java', true);
+      store.toggle('javascript', true);
+      await settle();
+
+      expect(store.singleTechnology()).toBe(true);
+      expect(store.selection()).toEqual(['javascript']);
+      http.match(URL);
+    });
+
+    it('keeps the first standalone language when the type changes and says what it dropped', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      await settle();
+      expect(store.selection()).toEqual(['java', 'angular']);
+
+      store.challengeType.set('CODE_COMPLETION');
+      await settle();
+
+      expect(store.selection()).toEqual(['java']);
+      expect(store.dropped()).toEqual(['angular']);
+      store.toggle('javascript', true);
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+
+    it('forgets what it dropped once the type takes several technologies again', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      store.challengeType.set('BUG_HUNTING');
+      await settle();
+      expect(store.dropped()).toEqual(['angular']);
+
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      await settle();
+
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+
+    it('forgets what it dropped when the pick is replaced for another challenge', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      store.challengeType.set('CODE_COMPLETION');
+      await settle();
+      expect(store.dropped()).toEqual(['angular']);
+
+      store.replace([]);
+
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+
+    it('marks a framework or a persistence as not standalone only for that type', () => {
+      const [java, , angular, h2] = LANGUAGES;
+      expect(store.notStandaloneForType(angular)).toBe(false);
+
+      store.challengeType.set('BUG_HUNTING');
+
+      expect(store.notStandaloneForType(angular)).toBe(true);
+      expect(store.notStandaloneForType(h2)).toBe(true);
+      expect(store.notStandaloneForType(java)).toBe(false);
+    });
+
+    it('leaves the other types combinable', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      store.toggle('angular', true);
+      await settle();
+
+      expect(store.singleTechnology()).toBe(false);
+      expect(store.selection()).toEqual(['java', 'angular']);
+      expect(store.dropped()).toEqual([]);
+      http.match(URL);
+    });
+  });
+
+  describe('web stacks of the backend', () => {
+    const STACKS = {
+      max_components: 3,
+      capabilities: [],
+      web_stacks: [
+        {
+          stack_id: 'java-spring-boot-h2',
+          technology_id: 'java',
+          framework: 'spring-boot',
+          persistence: 'h2',
+          mode: 'server',
+          available: true,
+        },
+        {
+          stack_id: 'java-javalin-h2',
+          technology_id: 'java',
+          framework: 'javalin',
+          persistence: 'h2',
+          mode: 'server',
+          available: false,
+          unavailable_reason: 'The base image is not published',
+        },
+      ],
+    };
+
+    async function readStacks(answer: object = STACKS): Promise<void> {
+      store.openStacks();
+      await settle();
+      http.expectOne(STACKS_URL).flush(answer);
+      await settle();
+    }
+
+    it('reads nothing about stacks until a screen offers them', async () => {
+      await settle();
+
+      http.expectNone(STACKS_URL);
+      expect(store.stackOptions()).toEqual([]);
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('reads the stacks the capability model publishes, with the catalog name of each technology', async () => {
+      fakeLanguageCatalog().options.set([option('java', { name: 'Java' })]);
+
+      await readStacks();
+
+      expect(store.stackOptions()).toEqual([
+        {
+          id: 'java-spring-boot-h2',
+          technologyId: 'java',
+          technology: 'Java',
+          framework: 'spring-boot',
+          persistence: 'h2',
+          available: true,
+          reasonCode: null,
+        },
+        {
+          id: 'java-javalin-h2',
+          technologyId: 'java',
+          technology: 'Java',
+          framework: 'javalin',
+          persistence: 'h2',
+          available: false,
+          reasonCode: 'The base image is not published',
+        },
+      ]);
+    });
+
+    it('offers no stack when the answer carries none', async () => {
+      await readStacks({ max_components: 3, capabilities: [] });
+
+      expect(store.stackOptions()).toEqual([]);
+    });
+
+    /** Picks Java, so the stack of its backend has a technology to back. */
+    async function pickJava(): Promise<void> {
+      store.replace(['java']);
+      await settle();
+      http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+      await settle();
+    }
+
+    it('keeps one stack and forgets an id the platform does not offer', async () => {
+      await readStacks();
+      await pickJava();
+
+      store.chooseStack('java-spring-boot-h2');
+      expect(store.chosenStackId()).toBe('java-spring-boot-h2');
+
+      store.chooseStack('gone');
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('names no stack while the catalog was not read', () => {
+      store.chooseStack('java-spring-boot-h2');
+
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('does not ask again on its own when the read fails', async () => {
+      // The card reads the stacks from an effect that tracks the fields it offers, like this one.
+      TestBed.runInInjectionContext(() => {
+        effect(() => {
+          store.openStacks();
+        });
+      });
+      await settle();
+      http.expectOne(STACKS_URL).flush('boom', { status: 500, statusText: 'Server error' });
+      await settle();
+
+      // Reading the failure while the caller's effect tracked it would ask again and fail again.
+      http.expectNone(STACKS_URL);
+      expect(store.stacksState()).toBe('error');
+    });
+
+    it('forgets a stack whose technology is no longer picked', async () => {
+      await readStacks();
+      await pickJava();
+      store.chooseStack('java-spring-boot-h2');
+      expect(store.chosenStackId()).toBe('java-spring-boot-h2');
+
+      store.replace(['javascript']);
+      await settle();
+      expect(store.chosenStackId()).toBeNull();
+      http.expectOne(URL).flush(resolved(['javascript'], { language: 'JAVASCRIPT' }));
+      await settle();
+
+      // The pick is forgotten, not just hidden: picking Java again does not revive a Java stack.
+      await pickJava();
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('names no stack while the challenge takes a single file, which has no backend', async () => {
+      await readStacks();
+      await pickJava();
+      store.chooseStack('java-spring-boot-h2');
+
+      store.challengeType.set('BUG_HUNTING');
+      await settle();
+      http.expectOne(URL).flush(resolved(['java'], { frontend_kind: 'NONE' }));
+      await settle();
+
+      expect(store.chosenStackId()).toBeNull();
+    });
+
+    it('reports the read of the stacks as loading, ready or failed', async () => {
+      expect(store.stacksState()).toBe('idle');
+
+      store.openStacks();
+      await settle();
+      expect(store.stacksState()).toBe('loading');
+
+      http.expectOne(STACKS_URL).flush(STACKS);
+      await settle();
+      expect(store.stacksState()).toBe('ready');
+    });
+  });
+
+  it('blocks a previous resolution when the catalog fails or removes availability', async () => {
+    store.toggle('java', true);
+    await settle();
+    http.expectOne(URL).flush(resolved(['java']));
+    await settle();
+    const catalog = fakeLanguageCatalog();
+    catalog.state.set('error');
+    expect(store.resolved()).toBe(false);
+    catalog.state.set('ready');
+    catalog.options.set([option('java', { available: false, reason: 'No verified template' })]);
+    expect(store.resolved()).toBe(false);
+  });
+});

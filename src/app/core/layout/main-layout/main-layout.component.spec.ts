@@ -49,6 +49,8 @@ describe('MainLayoutComponent', () => {
           { path: 'two', component: PageStub },
           { path: 'platform', component: PageStub },
           { path: 'login', component: PageStub },
+          { path: 'courses/:cohortId/market', component: PageStub },
+          { path: 'o/:slug/courses/:cohortId/market', component: PageStub },
         ]),
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -129,6 +131,25 @@ describe('MainLayoutComponent', () => {
     expect(host.querySelector(`#${helpId}`)?.textContent).toContain('flechas izquierda y derecha');
   });
 
+  it.each(['/courses/c1/market', '/o/tup/courses/c1/market'])(
+    'lets the course market at %s scroll instead of locking the shell',
+    async url => {
+      vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: true }));
+      create();
+      const shell = (): Element => host.querySelector('.shell')!;
+
+      await router.navigateByUrl('/one');
+      fixture.detectChanges();
+      expect(shell().classList).toContain('market-fixed-viewport');
+
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      expect(shell().classList).not.toContain('market-fixed-viewport');
+
+      vi.unstubAllGlobals();
+    },
+  );
+
   it('makes the main content programmatically focusable only', () => {
     create();
 
@@ -169,10 +190,20 @@ describe('MainLayoutComponent', () => {
   it('gives an ADMIN the overview and every Backoffice group', () => {
     create('ADMIN');
 
-    const links = Array.from(host.querySelectorAll('app-bottom-nav a.item')).map(link =>
-      link.getAttribute('href'),
-    );
+    // The rail lists every destination; the phone bar keeps five tabs and moves the rest to "More".
+    const links = Array.from(
+      host.querySelectorAll('app-sidebar ul.group:not(.secondary) a.tpi-rail-item'),
+    ).map(link => link.getAttribute('href'));
     expect(links).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
+  });
+
+  it('keeps the rail for roles with more than the home and the courses', () => {
+    create('STUDENT');
+    expect(host.querySelector('app-sidebar')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+    create('ADMIN');
+    expect(host.querySelector('app-sidebar')).not.toBeNull();
   });
 
   it('uses the platform home and omits organization courses for a platform session', async () => {

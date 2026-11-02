@@ -74,10 +74,10 @@ export interface RoleNavigation {
 const dashboard: NavItem = { path: '/dashboard', labelKey: 'navbar.items.dashboard', icon: 'home' };
 const courses: NavItem = { path: '/courses', labelKey: 'navbar.items.courses', icon: 'book' };
 const ranking: NavItem = { path: '/ranking', labelKey: 'navbar.items.ranking', icon: 'trophy' };
-/** Community chat: lives in the top bar, not in the rail, for the roles that have it. */
+/** Chat: lives in the top bar, not in the rail, for the roles that have it. */
 export const CHAT_ITEM: NavItem = {
   path: '/chat',
-  labelKey: 'navbar.items.community',
+  labelKey: 'navbar.items.chat',
   icon: 'chat',
 };
 
@@ -154,22 +154,8 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
         path: '/platform/permissions',
         labelKey: 'organization.platform.navigation.permissions',
         icon: 'sliders',
-      },
-      capability: 'readPlatformAccess',
-    },
-    {
-      item: {
-        path: '/platform/base-packs',
-        labelKey: 'organization.platform.navigation.basePacks',
-        icon: 'key',
-      },
-      capability: 'readPlatformAccess',
-    },
-    {
-      item: {
-        path: '/platform/audit',
-        labelKey: 'admin.backoffice.sections.audit',
-        icon: 'eye',
+        // The organization base packs are reached from Roles y permisos, not from the menu.
+        match: ['/platform/base-packs'],
       },
       capability: 'readPlatformAccess',
     },
@@ -183,6 +169,11 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
 
 /** Everything the Backoffice offers, for a role that may open it all. */
 const ADMIN_NAVIGATION: RoleNavigation = backofficeNavigation(() => true);
+
+/** The manager also reaches the ranking, to follow every course it manages, beside the courses. */
+function withManagerRanking(navigation: RoleNavigation): RoleNavigation {
+  return { ...navigation, secondary: [...navigation.secondary, ranking] };
+}
 
 /**
  * Shell navigation per global role, following the redesign mock: the primary items are
@@ -203,8 +194,15 @@ export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
     primary: [dashboard, courses, ranking, marketplace],
     secondary: [],
   },
-  GESTOR: ADMIN_NAVIGATION,
+  GESTOR: withManagerRanking(ADMIN_NAVIGATION),
   ADMIN: ADMIN_NAVIGATION,
+};
+
+/** The teacher panel, for a role that reads it outside the Backoffice (a PROFESSOR). */
+const TEACHER_PANEL_ITEM: NavItem = {
+  path: '/admin/reports/teacher',
+  labelKey: 'admin.backoffice.sections.teacherPanel',
+  icon: 'report',
 };
 
 /** Keeps existing role navigation and adds any Backoffice groups granted to another role. */
@@ -212,14 +210,30 @@ export function navigationForRole(
   role: Role,
   can: (capability: Capability) => boolean,
 ): RoleNavigation {
+  // The organization Git grant opens the settings screen without the staff write code; its group
+  // shows only the sections the person may open, never the settings of someone else.
+  const hasBackoffice = can('openBackoffice');
+  const hasOrganizationGit = can('manageOrganizationGit');
   if (role === 'ADMIN' || role === 'GESTOR') {
-    return can('openBackoffice')
-      ? backofficeNavigation(can)
-      : { primary: [dashboard, courses], secondary: [] };
+    if (hasBackoffice) {
+      const navigation = backofficeNavigation(can);
+      return role === 'GESTOR' ? withManagerRanking(navigation) : navigation;
+    }
+    const granted = hasOrganizationGit ? backofficeGroupItems(can) : [];
+    const navigation =
+      granted.length > 0
+        ? { primary: [dashboard, ...granted], secondary: [courses] }
+        : { primary: [dashboard, courses], secondary: [] };
+    return role === 'GESTOR' ? withManagerRanking(navigation) : navigation;
   }
-  const granted = can('openBackoffice') ? backofficeGroupItems(can) : [];
+  const granted = hasBackoffice || hasOrganizationGit ? backofficeGroupItems(can) : [];
+  // A PROFESSOR opens the teacher panel on its own route, without the Backoffice: it gets its own
+  // item, unless a granted Backoffice group already leads there.
+  const panelInGroups = granted.some(item => isNavItemActive(item, TEACHER_PANEL_ITEM.path));
+  const panel = can('openTeacherPanel') && !panelInGroups ? [TEACHER_PANEL_ITEM] : [];
+  const extra = [...panel, ...granted];
   const base = NAVIGATION_BY_ROLE[role];
-  return granted.length > 0 ? { ...base, secondary: [...base.secondary, ...granted] } : base;
+  return extra.length > 0 ? { ...base, secondary: [...base.secondary, ...extra] } : base;
 }
 
 /** Precedence used when a session carries more than one role. */
@@ -230,13 +244,14 @@ export function primaryRole(roles: readonly Role[]): Role {
   return ROLE_PRECEDENCE.find(role => roles.includes(role)) ?? 'STUDENT';
 }
 
-/** The navigation the shell shows for a session: the Backoffice roles get the groups they may open. */
+/**
+ * The navigation the shell shows for a session, for its most privileged role. It is the same menu
+ * the rail builds with {@link navigationForRole}, so the breadcrumb never names a section the rail
+ * hides (an ADMIN or GESTOR without `openBackoffice` gets only the home and the courses).
+ */
 export function navigationFor(
   roles: readonly Role[],
   can: (capability: Capability) => boolean,
 ): RoleNavigation {
-  const role = primaryRole(roles);
-  return role === 'ADMIN' || role === 'GESTOR'
-    ? backofficeNavigation(can)
-    : NAVIGATION_BY_ROLE[role];
+  return navigationForRole(primaryRole(roles), can);
 }

@@ -1,4 +1,5 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -7,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { fakeResource } from '../../../admin/slices/09-llm-providers/data-access/fake-resource.testing';
+import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
 import type {
@@ -28,6 +30,9 @@ class ActivityStub {
   readonly rosterStudents = input<unknown>();
 }
 
+@Component({ selector: 'app-course-ai-settings', template: '' })
+class SettingsStub {}
+
 describe('CohortAiConsumptionPageComponent read-only spending', () => {
   let fixture: ComponentFixture<CohortAiConsumptionPageComponent>;
   const cohort = signal({ id: 'c1', aiEnabled: true });
@@ -36,9 +41,9 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
   const domains = fakeResource<CourseAiDomains | undefined>(undefined);
   const roster = fakeResource<CourseAiRoster | undefined>(undefined);
   const service = {
-    summaryResource: vi.fn(() => summary),
-    domainsResource: vi.fn(() => domains),
-    studentsRosterResource: vi.fn(() => roster),
+    summaryResource: vi.fn((_query: () => unknown) => summary),
+    domainsResource: vi.fn((_query: () => unknown) => domains),
+    studentsRosterResource: vi.fn((_query: () => unknown) => roster),
     budgetResource: vi.fn(),
     studentsResource: vi.fn(),
     assign: vi.fn(),
@@ -86,6 +91,10 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
       ],
     })
       .overrideComponent(CohortAiConsumptionPageComponent, {
+        remove: { imports: [CourseAiSettingsComponent] },
+        add: { imports: [SettingsStub] },
+      })
+      .overrideComponent(CohortAiConsumptionPageComponent, {
         remove: { imports: [CourseAiActivityComponent] },
         add: { imports: [ActivityStub] },
       })
@@ -102,7 +111,7 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
     expect(service.budgetResource).not.toHaveBeenCalled();
     expect(service.studentsResource).not.toHaveBeenCalled();
     const tabs = [...host.querySelectorAll('app-course-ai-section-nav a')];
-    expect(tabs[0]?.getAttribute('aria-current')).toBe('page');
+    expect(tabs.at(-1)?.getAttribute('aria-current')).toBe('page');
   });
   it('keeps the applied range unchanged when draft dates are invalid', () => {
     const page = fixture.componentInstance;
@@ -115,6 +124,17 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
     page.setDate('to', '2026-10-23');
     page.applyRange();
     expect(page.range()).toEqual({ from: '2026-10-22', to: '2026-10-23' });
+  });
+  it('shows navigation and the disabled message without a consumption query', () => {
+    cohort.set({ id: 'c1', aiEnabled: false });
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(5);
+    expect(host.querySelector('app-course-ai-settings')).not.toBeNull();
+    expect(host.textContent).toContain('Este curso no tiene IA habilitada');
+    expect(service.summaryResource.mock.calls[0][0]()).toBeUndefined();
+    expect(service.domainsResource.mock.calls[0][0]()).toBeUndefined();
+    expect(service.studentsRosterResource.mock.calls[0][0]()).toBeUndefined();
   });
   it('pauses queries for disabled AI and student contexts', () => {
     const page = fixture.componentInstance;
@@ -131,6 +151,50 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
     expect(summary.reload).toHaveBeenCalled();
     expect(domains.reload).toHaveBeenCalled();
   });
+  describe('the student roster that names the spending', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.roster-notice');
+
+    it('says nothing while the roster is complete', () => {
+      expect(notice()).toBeNull();
+    });
+
+    it('says the roster could not load and reloads it, instead of leaving nameless students', () => {
+      roster.error.set(new Error('Unavailable'));
+      fixture.detectChanges();
+
+      expect(notice()?.textContent).toContain('No pudimos cargar la lista de alumnos');
+      notice()?.querySelector('button')?.click();
+      expect(roster.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('warns that the names are incomplete when only some roster pages arrived', () => {
+      roster.value.set({
+        students: [],
+        complete: false,
+        pendingPages: 0,
+        failedPages: [2],
+        expectedCount: 40,
+      });
+      fixture.detectChanges();
+
+      expect(notice()?.textContent).toContain('lista de alumnos está incompleta');
+    });
+
+    it('does not warn about an incomplete list while the other roster pages are still arriving', () => {
+      roster.value.set({
+        students: [],
+        complete: false,
+        pendingPages: 2,
+        failedPages: [],
+        expectedCount: 250,
+      });
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
+  });
+
   it('does not read a throwing roster value after failure', () => {
     roster.error.set(new Error('Unavailable'));
     const spy = vi.spyOn(roster, 'value').mockImplementation(() => {
@@ -138,5 +202,36 @@ describe('CohortAiConsumptionPageComponent read-only spending', () => {
     });
     expect(fixture.componentInstance.rosterStudents()).toEqual([]);
     spy.mockRestore();
+  });
+});
+
+describe('CohortAiConsumptionPageComponent with disabled AI', () => {
+  it('does not issue consumption or roster HTTP requests', async () => {
+    await TestBed.configureTestingModule({
+      imports: [CohortAiConsumptionPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: CohortContextFacade,
+          useValue: { cohort: signal({ id: 'c1', aiEnabled: false }), isStudent: signal(false) },
+        },
+      ],
+    })
+      .overrideComponent(CohortAiConsumptionPageComponent, {
+        remove: { imports: [CourseAiSettingsComponent] },
+        add: { imports: [SettingsStub] },
+      })
+      .compileComponents();
+    const fixture = TestBed.createComponent(CohortAiConsumptionPageComponent);
+    fixture.detectChanges();
+    TestBed.tick();
+    await fixture.whenStable();
+    expect(TestBed.inject(HttpTestingController).match(() => true)).toEqual([]);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Este curso no tiene IA habilitada',
+    );
   });
 });

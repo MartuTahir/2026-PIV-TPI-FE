@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -11,19 +10,24 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { catchError, finalize, forkJoin, map, of } from 'rxjs';
+import { catchError, finalize, forkJoin, map, of, throwError } from 'rxjs';
 
 import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { stickyInsetOf } from '../../../../core/layout/page/sticky-inset';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { cohortDisplayName } from '../../data-access/cohort-settings.models';
+import { isCohortGitConfigured } from '../../data-access/cohort-git.models';
+import { CohortParticipantsService } from '../../data-access/cohort-participants.service';
+import { cohortDisplayName, readCohortSettings } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
+import { courseCodeMessage, errorCode, errorStatus } from '../../data-access/http-error.utils';
 import {
   MultiInviteProfessorRequest,
   ProfessorCandidate,
@@ -33,24 +37,28 @@ import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
-/** i18n key of the message for a failed professor assignment. */
-function professorAssignmentErrorKey(error: HttpErrorResponse): string {
-  const body: unknown = error.error;
-  const code =
-    typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string'
-      ? body.code
-      : '';
-  if (code === 'CONFLICT') return 'courses.layout.assignErrors.conflict';
-  if (code === 'NOT_FOUND') return 'courses.layout.assignErrors.notFound';
-  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED')
-    return 'courses.layout.assignErrors.forbidden';
-  return 'courses.layout.assignErrors.generic';
+/**
+ * Message for a failed professor assignment: the text of the backend `code` when it has one,
+ * else a text per status. The interceptor rethrows the answer as an `ApiError`, so the code and
+ * status are read with the shared helpers, never from `error.error`.
+ */
+function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string {
+  const specific = courseCodeMessage(error, i18n);
+  if (specific) return specific;
+  const code = errorCode(error);
+  const status = errorStatus(error);
+  if (code === 'CONFLICT' || status === 409) return i18n.t('courses.layout.assignErrors.conflict');
+  if (code === 'NOT_FOUND' || status === 404) return i18n.t('courses.layout.assignErrors.notFound');
+  if (code === 'FORBIDDEN' || code === 'ACCESS_DENIED' || status === 403)
+    return i18n.t('courses.layout.assignErrors.forbidden');
+  return i18n.t('courses.layout.assignErrors.generic');
 }
 
 /**
  * Container layout page acting as the shell wrapper for a course cohort (professor view).
  * Integrates persistent header metadata, internal navigation, and the router outlet.
  */
+
 @Component({
   selector: 'app-cohort-layout-page',
   standalone: true,
@@ -62,6 +70,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
     GenericButton,
     GenericCallout,
     GenericPageLoading,
+    ErrorStateComponent,
     TPipe,
   ],
   template: `
@@ -72,17 +81,16 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
         <!-- The page loading above keeps its live region mounted and shows the state. -->
       } @else if (error()) {
         <div class="state-container">
-          <generic-callout tone="danger" [title]="'courses.layout.errorTitle' | t">
-            <p>{{ error() }}</p>
-            <div class="error-actions">
-              <generic-button variant="ghost" size="sm" (click)="reload()">
-                {{ 'common.actions.retry' | t }}
-              </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="goBack()">
-                {{ 'courses.layout.backToCourses' | t }}
-              </generic-button>
-            </div>
-          </generic-callout>
+          <app-error-state
+            [title]="'courses.layout.errorTitle' | t"
+            [description]="error() ?? ''"
+            [retryLabel]="'common.actions.retry' | t"
+            (retry)="reload()"
+          >
+            <generic-button stateAction variant="ghost" size="sm" (click)="goBack()">
+              {{ 'courses.layout.backToCourses' | t }}
+            </generic-button>
+          </app-error-state>
         </div>
       } @else if (cohort(); as currentCohort) {
         <app-cohort-professor-header
@@ -93,6 +101,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [isStudent]="isStudent()"
           [isGestor]="isGestor()"
           [isArchived]="isArchived()"
+          [hasGitOrganization]="hasGitOrganization()"
           (assignProfessors)="openAssignModal()"
           (openSettings)="goToCourseSection(currentCohort.id, 'settings')"
           (openGroups)="goToCourseSection(currentCohort.id, 'groups')"
@@ -112,16 +121,17 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
           [hiddenTabs]="hiddenTabs()"
           [isArchived]="isArchived()"
           [canViewDashboard]="canViewDashboard()"
+          [canViewIntegrity]="canViewIntegrity()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
           <div class="cohort-inner-content">
             @if (isArchived()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.archivedTitle' | t">
+              <generic-callout tone="info" [title]="'courses.layout.archivedTitle' | t">
                 <p>{{ 'courses.layout.archivedBody' | t }}</p>
               </generic-callout>
             } @else if (isReadOnly() && !isStudent()) {
-              <generic-callout tone="neutral" [title]="'courses.layout.readOnlyTitle' | t">
+              <generic-callout tone="info" [title]="'courses.layout.readOnlyTitle' | t">
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
@@ -136,6 +146,7 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
             [selectedIds]="selectedCandidateIds()"
             [submitting]="isSubmittingAssignment()"
             [requestError]="assignmentError()"
+            [loadError]="professorsLoadError()"
             (cancelled)="closeAssignModal()"
             (submitted)="assignProfessor($event)"
           />
@@ -169,6 +180,21 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       display: none;
     }
 
+    /* Creating a rubric takes the whole window (focused mode): the course header and its tabs
+       step aside, and the page keeps its own way back. */
+    :host:has([data-focus-task]) app-cohort-professor-header,
+    :host:has([data-focus-task]) app-cohort-professor-nav,
+    :host:has([data-focus-task]) .sticky-nav-sentinel {
+      display: none;
+    }
+
+    /* A task page that leaves the course (adding a challenge to a section) hides the tabs too: the
+       breadcrumb and its back link already say where it belongs and how to go back. */
+    :host:has([data-hide-course-nav]) app-cohort-professor-nav,
+    :host:has([data-hide-course-nav]) .sticky-nav-sentinel {
+      display: none;
+    }
+
     .sticky-nav-sentinel {
       height: 1px;
       width: 100%;
@@ -185,12 +211,6 @@ function professorAssignmentErrorKey(error: HttpErrorResponse): string {
       max-width: 40rem;
       margin: 0 auto;
       width: 100%;
-    }
-
-    .error-actions {
-      display: flex;
-      gap: 0.75rem;
-      margin-top: 1rem;
     }
 
     /* The app shell already pads the page, as on the ranking: only the gap under the cohort nav. */
@@ -212,6 +232,7 @@ export class CohortLayoutPageComponent {
   private readonly auth = inject(AuthService);
   private readonly accounting = inject(AccountingService);
   private readonly coursesService = inject(CoursesService);
+  private readonly participantsService = inject(CohortParticipantsService);
   readonly facade = inject(CohortContextFacade);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -226,9 +247,34 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
+  /** The integrity board is the evidence of the attempts of the course: teachers only. */
+  readonly canViewIntegrity = computed(
+    () => !this.facade.isStudent() && this.permissions.can('viewAttemptEvidence'),
+  );
   readonly isStudent = this.facade.isStudent;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;
+
+  /**
+   * Whether the course works with GitHub. Without an organization no practical challenge can
+   * create its repository, so only these courses offer the download of the practical environment.
+   * The call stays quiet and a response that is not available falls back to the settings key.
+   *
+   * A course with practical authoring enabled also counts: students cannot read the Git
+   * configuration yet (that endpoint answers 403 to them), so without this a student of a course
+   * with practical work would never see the download. Drop it once that read is open to members.
+   */
+  private readonly gitConfig = this.coursesService.getCohortGitConfigResource(() =>
+    // A student's session is answered 403 by that endpoint: their visibility comes from the
+    // settings and the authoring flags, so there is no point in a request that always fails.
+    this.isStudent() ? undefined : this.cohort()?.id,
+  );
+  readonly hasGitOrganization = computed(
+    () =>
+      isCohortGitConfigured(this.gitConfig.hasValue() ? this.gitConfig.value() : undefined) ||
+      readCohortSettings(this.cohort()?.settings).gitOrganization !== '' ||
+      this.facade.authoringAvailable(),
+  );
 
   /** The same permissions the tab routes check (cohortCapabilityGuard), so no tab opens on a 403. */
   readonly hiddenTabs = computed(() => {
@@ -252,14 +298,18 @@ export class CohortLayoutPageComponent {
     return this.cohort()?.professorRole === 'GESTOR';
   });
 
-  readonly rosterResource = this.coursesService.listCourseCohortProfessors(() =>
-    this.isGestor() ? this.cohort()?.id : undefined,
-  );
+  readonly rosterResource = this.coursesService.listCourseCohortProfessors(() => {
+    this.facade.participantsRefreshTrigger();
+    return this.isGestor() ? this.cohort()?.id : undefined;
+  });
 
+  // `value()` throws while the resource is in error: no assigned ids are known then.
   readonly assignedIds = computed(() =>
-    toCourseCohortProfessorsPaginatedResponse(this.rosterResource.value()).data.map(
-      professor => professor.professorId,
-    ),
+    toCourseCohortProfessorsPaginatedResponse(
+      this.rosterResource.hasValue() ? this.rosterResource.value() : undefined,
+    )
+      .data.filter(professor => professor.activo !== false)
+      .map(professor => professor.professorId),
   );
 
   readonly candidates = signal<ProfessorCandidate[]>([]);
@@ -267,6 +317,7 @@ export class CohortLayoutPageComponent {
   readonly isAssignModalOpen = signal(false);
   readonly isSubmittingAssignment = signal(false);
   readonly assignmentError = signal('');
+  readonly professorsLoadError = signal('');
 
   readonly currentUser = computed(() => this.auth.currentUser());
 
@@ -289,6 +340,7 @@ export class CohortLayoutPageComponent {
   private readonly navSentinel = viewChild<ElementRef<HTMLElement>>('navSentinel');
   private readonly nav = viewChild(CohortProfessorNavComponent, { read: ElementRef });
   readonly isNavSticky = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
     inject(BreadcrumbService).bindPageCrumbs(() => {
@@ -302,6 +354,26 @@ export class CohortLayoutPageComponent {
       if (id) {
         this.facade.loadCohort(id);
       }
+    });
+
+    // The tabs stick under the shell header, so an `app-page` header inside a tab has to stick
+    // below them: publish where they end (`PageComponent` reads `--page-sticky-top`).
+    effect(onCleanup => {
+      const navHost = this.nav()?.nativeElement as HTMLElement | undefined;
+      if (!navHost || typeof ResizeObserver === 'undefined') return;
+      const style = this.host.nativeElement.style;
+      const publish = (): void => {
+        const inset = stickyInsetOf(navHost);
+        if (inset > 0) style.setProperty('--page-sticky-top', `${inset}px`);
+        else style.removeProperty('--page-sticky-top');
+      };
+      const observer = new ResizeObserver(publish);
+      observer.observe(navHost);
+      publish();
+      onCleanup(() => {
+        observer.disconnect();
+        style.removeProperty('--page-sticky-top');
+      });
     });
 
     effect(onCleanup => {
@@ -360,6 +432,7 @@ export class CohortLayoutPageComponent {
   openAssignModal(): void {
     if (!this.isGestor() || this.isArchived() || !this.cohort()?.id) return;
     this.assignmentError.set('');
+    this.professorsLoadError.set('');
     this.selectedCandidateIds.set([]);
     this.coursesService.getProfessors().subscribe({
       next: profs => {
@@ -373,7 +446,7 @@ export class CohortLayoutPageComponent {
       },
       error: () => {
         this.candidates.set([]);
-        this.assignmentError.set(this.i18n.t('courses.layout.professorsLoadError'));
+        this.professorsLoadError.set(this.i18n.t('courses.layout.professorsLoadError'));
       },
     });
     this.isAssignModalOpen.set(true);
@@ -393,17 +466,48 @@ export class CohortLayoutPageComponent {
     this.isSubmittingAssignment.set(true);
     this.assignmentError.set('');
 
-    const requests = payload.professorIds.map(id =>
-      this.coursesService
+    const existingProfessors = toCourseCohortProfessorsPaginatedResponse(
+      this.rosterResource.hasValue() ? this.rosterResource.value() : undefined,
+    ).data;
+
+    const requests = payload.professorIds.map(id => {
+      const existing = existingProfessors.find(p => p.professorId === id || p.id === id);
+      if (existing?.activo === false) {
+        const targetId = existing.id;
+        return this.participantsService
+          .updateProfessorStatus(cohortId, targetId, { active: true })
+          .pipe(
+            map((): { id: string; success: boolean; error: unknown } => ({
+              id,
+              success: true,
+              error: null,
+            })),
+            catchError((error: unknown) => of({ id, success: false, error })),
+          );
+      }
+      return this.coursesService
         .inviteProfessor(cohortId, {
           professorId: id,
           rol: payload.rol,
         })
         .pipe(
-          map(() => ({ id, success: true, error: null as HttpErrorResponse | null })),
-          catchError((error: HttpErrorResponse) => of({ id, success: false, error })),
-        ),
-    );
+          catchError((error: unknown) => {
+            if (errorStatus(error) === 409) {
+              const targetId = existing?.id ?? id;
+              return this.participantsService.updateProfessorStatus(cohortId, targetId, {
+                active: true,
+              });
+            }
+            return throwError(() => error);
+          }),
+          map((): { id: string; success: boolean; error: unknown } => ({
+            id,
+            success: true,
+            error: null,
+          })),
+          catchError((error: unknown) => of({ id, success: false, error })),
+        );
+    });
 
     forkJoin(requests)
       .pipe(finalize(() => this.isSubmittingAssignment.set(false)))
@@ -412,9 +516,12 @@ export class CohortLayoutPageComponent {
           const successful = results.filter(r => r.success);
           const failed = results.filter(r => !r.success);
 
-          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately
+          // If at least one assignment succeeded, reload the roster so assignedIds updates immediately,
+          // and the participants table of the child route, which loads its own list.
           if (successful.length > 0) {
             this.rosterResource.reload();
+            this.facade.loadCohort(cohortId);
+            this.facade.notifyParticipantsChanged();
           }
 
           if (failed.length === 0) {
@@ -442,7 +549,7 @@ export class CohortLayoutPageComponent {
               const firstError = failed[0]?.error;
               this.assignmentError.set(
                 firstError
-                  ? this.i18n.t(professorAssignmentErrorKey(firstError))
+                  ? professorAssignmentErrorMessage(firstError, this.i18n)
                   : this.i18n.t('courses.layout.assignErrors.generic'),
               );
             }

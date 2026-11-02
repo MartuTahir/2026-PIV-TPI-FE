@@ -1,10 +1,11 @@
-import { HttpResourceRef } from '@angular/common/http';
+import { HttpResourceRef, HttpResourceRequest } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
 import { Observable, of } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { HttpGenericService, RequestOptions } from '../../../core/http';
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
 
 import { CohortGroupsService } from './cohort-groups.service';
 
@@ -21,8 +22,11 @@ class HttpGenericServiceStub {
   patchCapture: MutationCapture | undefined;
   deleteCapture: MutationCapture | undefined;
 
-  resource<T>(urlFn: () => string | undefined): HttpResourceRef<T | undefined> {
-    this.resourceEndpoints.push(urlFn() ?? '');
+  resource<T>(
+    urlFn: () => string | HttpResourceRequest | undefined,
+  ): HttpResourceRef<T | undefined> {
+    const res = urlFn();
+    this.resourceEndpoints.push(typeof res === 'string' ? res : (res?.url ?? ''));
     return {} as HttpResourceRef<T | undefined>;
   }
 
@@ -73,47 +77,58 @@ describe('CohortGroupsService', () => {
     ]);
   });
 
-  it('creates a group through the default snake_case interceptor', () => {
+  const skipsToast = (capture: MutationCapture | undefined): unknown =>
+    capture?.options?.context?.get(SKIP_ERROR_TOAST);
+
+  it('creates a group without the global toast: the modal shows the failure', () => {
     service.createGroup('cohort-1', { name: 'Grupo A' }).subscribe();
 
     expect(http.postCapture?.endpoint).toBe('/course/course-cohorts/cohort-1/groups');
     expect(http.postCapture?.body).toEqual({ name: 'Grupo A' });
-    expect(http.postCapture?.options).toBeUndefined();
+    expect(skipsToast(http.postCapture)).toBe(true);
   });
 
   it('uses the enrollment participant id when adding and removing a membership', () => {
     service.addStudentToGroup('cohort-1', 'enrollment-1', 'group-1').subscribe();
     expect(http.putCapture?.endpoint).toContain('/participants/enrollment-1/group');
     expect(http.putCapture?.body).toEqual({ cohortGroupId: 'group-1' });
-    expect(http.putCapture?.options).toBeUndefined();
+    // The groups page summarizes a bulk change itself.
+    expect(skipsToast(http.putCapture)).toBe(true);
 
     service.removeStudentFromGroup('cohort-1', 'enrollment-1', 'group-1').subscribe();
     expect(http.deleteCapture?.endpoint).toBe(
       '/course/course-cohorts/cohort-1/participants/enrollment-1/groups/group-1',
     );
+    expect(skipsToast(http.deleteCapture)).toBe(true);
   });
 
-  it('moves a student to a group through the default snake_case interceptor', () => {
+  it('skips the global toast for a single membership change: the page toasts it', () => {
+    service.addStudentToGroup('cohort-1', 'enrollment-1', 'group-1').subscribe();
+    expect(skipsToast(http.putCapture)).toBe(true);
+  });
+
+  it('moves a student to a group without the global toast', () => {
     service.moveStudentToGroup('cohort-1', 'enrollment-1', 'group-2').subscribe();
 
     expect(http.patchCapture?.endpoint).toBe(
       '/course/course-cohorts/cohort-1/participants/enrollment-1/group',
     );
     expect(http.patchCapture?.body).toEqual({ cohortGroupId: 'group-2' });
-    expect(http.patchCapture?.options).toBeUndefined();
+    expect(skipsToast(http.patchCapture)).toBe(true);
   });
 
-  it('updates a group through the default snake_case interceptor', () => {
+  it('updates a group without the global toast: the modal shows the failure', () => {
     service.updateGroup('cohort-1', 'group-1', { name: 'Grupo Modificado' }).subscribe();
 
     expect(http.putCapture?.endpoint).toBe('/course/course-cohorts/cohort-1/groups/group-1');
     expect(http.putCapture?.body).toEqual({ name: 'Grupo Modificado' });
-    expect(http.putCapture?.options).toBeUndefined();
+    expect(skipsToast(http.putCapture)).toBe(true);
   });
 
   it('deletes a group through delete endpoint', () => {
     service.deleteGroup('cohort-1', 'group-1').subscribe();
 
     expect(http.deleteCapture?.endpoint).toBe('/course/course-cohorts/cohort-1/groups/group-1');
+    expect(skipsToast(http.deleteCapture)).toBe(true);
   });
 });

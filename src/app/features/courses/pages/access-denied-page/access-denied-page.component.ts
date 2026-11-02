@@ -3,12 +3,11 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  inject,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { RouterLink } from '@angular/router';
 
-import { GenericButton, GenericIcon } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 
@@ -21,69 +20,12 @@ import { TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-access-denied-page',
   standalone: true,
-  imports: [GenericButton, GenericIcon, TPipe],
-  template: `
-    <section class="access-denied">
-      <span class="icon" aria-hidden="true">
-        <generic-icon name="lock" [size]="48" />
-      </span>
-
-      <h1 tabindex="-1" #heading>{{ 'courses.accessDenied.title' | t }}</h1>
-
-      <p>{{ 'courses.accessDenied.body' | t }}</p>
-
-      <div class="actions">
-        <generic-button variant="cyan" size="md" (click)="goToCourses()">
-          {{ 'courses.accessDenied.back' | t }}
-        </generic-button>
-      </div>
-    </section>
-  `,
-  styles: [
-    `
-      :host {
-        display: block;
-      }
-
-      .access-denied {
-        max-width: 32rem;
-        margin: 4rem auto;
-        padding: 2rem;
-        text-align: center;
-        display: grid;
-        justify-items: center;
-        gap: 1rem;
-      }
-
-      .icon {
-        color: var(--tpi-text-secondary, #4b5563);
-      }
-
-      h1 {
-        margin: 0;
-        color: var(--tpi-text, inherit);
-      }
-
-      h1:focus {
-        outline: 2px solid var(--tpi-primary, #00fff7);
-        outline-offset: 4px;
-      }
-
-      p {
-        margin: 0;
-        color: var(--tpi-text-secondary, #4b5563);
-      }
-
-      .actions {
-        margin-top: 1rem;
-      }
-    `,
-  ],
+  imports: [GenericButtonStyle, GenericIcon, RouterLink, TPipe],
+  templateUrl: './access-denied-page.component.html',
+  styleUrl: './access-denied-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AccessDeniedPageComponent implements AfterViewInit {
-  private readonly router = inject(Router);
-
   readonly heading = viewChild.required<ElementRef<HTMLHeadingElement>>('heading');
 
   /**
@@ -93,9 +35,5 @@ export class AccessDeniedPageComponent implements AfterViewInit {
    */
   ngAfterViewInit(): void {
     this.heading().nativeElement.focus();
-  }
-
-  goToCourses(): void {
-    void this.router.navigate(['/courses']);
   }
 }

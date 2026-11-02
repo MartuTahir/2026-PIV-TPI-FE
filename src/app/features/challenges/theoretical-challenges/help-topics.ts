@@ -37,12 +37,20 @@ export const THEORY_TYPE_HELP_TOPICS = Object.fromEntries(
  * only the spec reads, so it does not travel in the bundle.
  */
 export const THEORY_HELP_TOPICS: Readonly<
-  Record<'categories' | 'draftVersion' | 'draftImport' | 'correctionQueue', HelpTopic>
+  Record<
+    'categories' | 'draftVersion' | 'draftImport' | 'correctionQueue' | 'integrityQueue',
+    HelpTopic
+  >
 > = {
   correctionQueue: {
     id: 'correctionQueue',
     titleKey: 'manualCorrection.help.title',
     stepKeys: ['manualCorrection.help.step1', 'manualCorrection.help.step2'],
+  },
+  integrityQueue: {
+    id: 'integrityQueue',
+    titleKey: 'integrity.help.title',
+    stepKeys: ['integrity.help.step1'],
   },
   categories: {
     id: 'categories',

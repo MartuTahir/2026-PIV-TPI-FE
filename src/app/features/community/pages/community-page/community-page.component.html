@@ -1,8 +1,8 @@
 <section class="page" [attr.data-layout]="layout()">
   <header class="header-row">
     <div class="title-with-help">
-      <generic-title [level]="1" id="community-page-title">
-        {{ community()?.name || ('community.title' | t) }}
+      <generic-title [level]="2" id="community-page-title">
+        {{ 'community.title' | t }}
         @if (!isLoading() && selectedForum(); as forum) {
           <span class="title-forum">- {{ forum.title }}</span>
         }
@@ -36,7 +36,7 @@
       >
         <generic-card padding="md">
           <div class="hero-content">
-            <div class="hero-body">
+            <div class="hero-body" [class.sr-only]="!selectedForum()">
               <div class="hero-text">
                 <div class="hero-heading">
                   <h2 id="selected-forum-title" class="hero-title">
@@ -62,6 +62,7 @@
                   (editRequested)="openEditForm()"
                   (archiveRequested)="requestArchive()"
                   (restoreRequested)="restoreForum()"
+                  (deleteRequested)="requestForumDelete()"
                 />
               }
             </div>
@@ -70,13 +71,13 @@
               [(searchText)]="feed.searchText"
               [forums]="forums()"
               [forumId]="selectedForumId()"
-              [tag]="feed.query().tag"
+              [tags]="feed.query().tags"
+              [tagLimitReached]="feed.isTagLimitReached()"
               [status]="status()"
-              [suggestedTags]="side.tagItems()"
               [recentSearches]="recentSearches()"
               [filters]="activeFilters()"
               (forumSelected)="onForumSelected($event)"
-              (tagSelected)="$event ? feed.setTag($event) : feed.clearTag()"
+              (tagSelected)="$event ? feed.toggleTag($event) : feed.clearTags()"
               (statusSelected)="feed.setStatus($event)"
               (searchPicked)="feed.setSearch($event)"
               (recentsCleared)="clearRecentSearches()"
@@ -113,8 +114,9 @@
         <app-community-side-blocks
           [cohortId]="cohortId()"
           [tags]="side.tagItems()"
+          [tagsFailed]="side.tagsFailed()"
           [showActivity]="false"
-          (tagSelected)="feed.setTag($event)"
+          (tagSelected)="feed.addTag($event)"
         />
       </div>
 
@@ -243,9 +245,6 @@
             <section class="forum-feed" aria-labelledby="selected-forum-title">
               <app-community-discovery
                 [cohortId]="cohortId()"
-                [trending]="side.tagItems()"
-                [trendingLoading]="side.tagsLoading()"
-                [trendingFailed]="side.tagsFailed()"
                 [news]="discovery.news()"
                 [mostRated]="discovery.mostRated()"
                 [accentColor]="cohortColor()"
@@ -253,12 +252,14 @@
                 [currentUserId]="feed.currentUserId()"
                 [votingIds]="feed.votingIds()"
                 [canFeature]="canFeature()"
+                [canAskQuestion]="canAskInForum()"
                 [viewer]="viewer()"
+                (askQuestion)="openQuestionDrawer()"
                 (vote)="voteInDiscovery($event)"
                 (editRequested)="editPost($event)"
                 (deleteRequested)="requestDelete($event)"
                 (featureRequested)="openFeature($event)"
-                (tagSelected)="feed.setTag($event)"
+                (tagSelected)="feed.addTag($event)"
                 (seeAll)="feed.browseTab($event)"
                 (retryNews)="discovery.reloadNews()"
                 (retryMostRated)="discovery.reloadMostRated()"
@@ -287,8 +288,8 @@
                 (deleteRequested)="requestDelete($event)"
                 (featureRequested)="openFeature($event)"
                 (sortChange)="feed.setTab($event)"
-                (tagSelected)="feed.setTag($event)"
-                (tagCleared)="feed.clearTag()"
+                (tagSelected)="feed.addTag($event)"
+                (tagRemoved)="feed.removeTag($event)"
                 (clearFilters)="feed.clearFilters()"
                 (pageChange)="feed.setPage($event)"
                 (pageSizeChange)="feed.setPageSize($event)"
@@ -304,6 +305,7 @@
       <aside class="community-aside" [attr.aria-label]="'community.about.title' | t">
         <app-community-about
           [name]="community()?.name ?? null"
+          [description]="selectedForum()?.description ?? null"
           [stats]="side.stats()"
           [statsLoading]="side.statsLoading()"
           [statsFailed]="side.statsFailed()"
@@ -313,8 +315,10 @@
           [tags]="side.tagItems()"
           [showTags]="false"
           [unanswered]="side.unanswered()"
+          [unansweredFailed]="side.unansweredFailed()"
           [featured]="side.featured()"
-          (tagSelected)="feed.setTag($event)"
+          [featuredFailed]="side.featuredFailed()"
+          (tagSelected)="feed.addTag($event)"
         />
       </aside>
     </div>
@@ -337,8 +341,9 @@
     ) | t
   "
   [closeLabel]="'community.forums.drawer.close' | t"
-  [dismissable]="!isSubmitting()"
-  (closed)="closeForm()"
+  [dismissable]="!isSubmitting() && !isForumDiscardConfirmOpen()"
+  [confirmClose]="true"
+  (closeRequested)="closeForm()"
 >
   @if (isFormOpen()) {
     <app-community-forum-form
@@ -375,6 +380,18 @@
   }
 </generic-drawer>
 
+<!-- Closing the forum drawer with changes drops them, so it is confirmed first. -->
+<generic-confirm-modal
+  [open]="isForumDiscardConfirmOpen()"
+  [title]="'community.forums.discardConfirm.title' | t"
+  [message]="'community.forums.discardConfirm.message' | t"
+  [confirmLabel]="'community.forums.discardConfirm.confirm' | t"
+  [cancelLabel]="'community.forums.discardConfirm.cancel' | t"
+  destructive
+  (confirmed)="confirmForumDiscard()"
+  (cancelled)="cancelForumDiscard()"
+/>
+
 <!-- Archiving blocks new questions for everybody in the forum, so it is always confirmed. -->
 <generic-confirm-modal
   [open]="isArchiveConfirmOpen()"
@@ -386,6 +403,19 @@
   [cancelLabel]="'community.forums.archiveConfirm.cancel' | t"
   (confirmed)="confirmArchive()"
   (cancelled)="cancelArchive()"
+/>
+
+<!-- Deleting a forum cannot be undone, so it is always confirmed; the backend refuses a forum with posts. -->
+<generic-confirm-modal
+  [open]="isForumDeleteConfirmOpen()"
+  (openChange)="isForumDeleteConfirmOpen.set($event)"
+  [title]="'community.forums.deleteConfirm.title' | t"
+  [message]="'community.forums.deleteConfirm.message' | t: { title: forumToDelete()?.title ?? '' }"
+  [confirmLabel]="'community.forums.deleteConfirm.confirm' | t"
+  [cancelLabel]="'community.forums.deleteConfirm.cancel' | t"
+  [destructive]="true"
+  (confirmed)="confirmForumDelete()"
+  (cancelled)="cancelForumDelete()"
 />
 
 <!-- Deleting hides the content of the post, so it is always confirmed. -->

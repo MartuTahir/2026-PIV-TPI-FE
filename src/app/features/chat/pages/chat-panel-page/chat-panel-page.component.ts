@@ -1,6 +1,5 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -18,6 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, Subscription, finalize } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
@@ -30,12 +30,13 @@ import {
   GenericSegmentedOption,
   GenericTextarea,
 } from '@2026-p4-fe/ui';
+import { CountBubbleDirective } from '../../../../shared/ui/count-bubble/count-bubble.directive';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
@@ -56,7 +57,9 @@ import {
   PanelSearchResult,
 } from '../../data-access/chat-panel.models';
 import { ChatPanelStateService } from '../../data-access/chat-panel-state.service';
+import { ChatDirectorySearchService } from '../../data-access/chat-directory-search.service';
 import { ChatGroupInvitationsService } from '../../data-access/chat-group-invitations.service';
+import { NotificationsService } from '../../../notifications/data-access/services/notifications.service';
 import { ChatMessageRequestsService } from '../../data-access/chat-message-requests.service';
 import {
   BroadcastRecipient,
@@ -103,6 +106,11 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
  * covers the caller's course rosters: the container never reads a global directory, so a student
  * session stays inside its courses.
  */
+/** A tab of the panel and how many things are new in it. */
+interface PanelTabOption extends GenericSegmentedOption {
+  readonly count: number;
+}
+
 @Component({
   selector: 'app-chat-panel-page',
   standalone: true,
@@ -114,8 +122,10 @@ type ChatPanelListStatus = 'loading' | 'ready' | 'error';
     ChatNotesComponent,
     ChatPanelListComponent,
     ChatPanelSearchResultsComponent,
+    CountBubbleDirective,
     CourseChannelPageComponent,
     DirectConversationPageComponent,
+    GenericBadge,
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
@@ -141,11 +151,13 @@ export class ChatPanelPageComponent {
   readonly data = inject(ChatPanelDataService);
   readonly invitations = inject(ChatGroupInvitationsService);
   readonly requests = inject(ChatMessageRequestsService);
+  private readonly notifications = inject(NotificationsService);
 
   private readonly presence = inject(PresenceService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
   private readonly chat = inject(ChatService);
+  private readonly directorySearch = inject(ChatDirectorySearchService);
   private readonly difusionHistoryStore = inject(ChatDifusionHistoryService);
   private readonly regional = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
@@ -188,12 +200,16 @@ export class ChatPanelPageComponent {
   /** Why the last first message could not be sent; null when nothing failed. */
   readonly firstMessageError = signal<string | null>(null);
 
-  /** Everyone the caller can reach, once each, for the "+" directory. */
+  /**
+   * People the "+" directory lists, once each and never the caller. Typing searches every student and
+   * professor of the platform; with nothing typed it suggests the people of the caller's courses.
+   */
   readonly composePeople = computed<readonly PanelDirectoryPerson[]>(() => {
     const self = this.auth.currentUser()?.id ?? null;
     const seen = new Set<string>();
     const people: PanelDirectoryPerson[] = [];
-    for (const person of this.directoryPeople()) {
+    const source = this.isSearching() ? this.searchResults() : this.directoryPeople();
+    for (const person of source) {
       if (!person.userId || person.userId === self || seen.has(person.userId)) continue;
       seen.add(person.userId);
       people.push(person);
@@ -266,13 +282,16 @@ export class ChatPanelPageComponent {
     () => new Set([...this.requests.pending(), ...this.invitations.pending()]),
   );
 
-  /** Individuales, Grupales and Solicitudes, with what is new in each. Admins only chat 1:1. */
-  readonly tabOptions = computed<GenericSegmentedOption[]>(() => {
+  /**
+   * Individuales, Grupales and Solicitudes, with what is new in each. Admins only chat 1:1. The count
+   * is not part of the label: the tab draws it as a small red bubble on its corner.
+   */
+  readonly tabOptions = computed<PanelTabOption[]>(() => {
     this.i18n.lang();
-    const tab = (value: ChatPanelTab, count: number): GenericSegmentedOption => ({
+    const tab = (value: ChatPanelTab, count: number): PanelTabOption => ({
       value,
-      // The count rides in the label ("Grupales 3"), as in the team mock.
-      label: [this.i18n.t(`chat.panel.tabs.${value}`), count > 0 ? count : ''].join(' ').trim(),
+      label: this.i18n.t(`chat.panel.tabs.${value}`),
+      count,
     });
     if (this.isAdmin()) {
       return [tab('individual', this.individualUnread())];
@@ -302,23 +321,37 @@ export class ChatPanelPageComponent {
     return 'ready';
   });
 
+  /**
+   * Whether the list is replaced by the "no courses" notice. Chat is not tied to a course: the search,
+   * a first message and a new group work across the whole directory, the requests tab holds what other
+   * people wrote, and a request that was accepted leaves a direct room that belongs to no course. The
+   * notice only stands in for a panel with nothing else to show.
+   */
   readonly showsNoCourses = computed(
-    () => this.listStatus() === 'ready' && this.data.courses().length === 0,
+    () =>
+      this.listStatus() === 'ready' &&
+      this.data.courses().length === 0 &&
+      this.state.tab() !== 'requests' &&
+      !this.isSearching() &&
+      this.firstMessageTo() === null &&
+      !this.newGroupOpen() &&
+      this.data.allIndividualRows().length === 0 &&
+      this.groupRows().length === 0,
   );
 
   /** Raw search text with the surrounding spaces trimmed. */
   readonly trimmedQuery = computed(() => this.state.query().trim());
 
-  /** Whether the user is searching someone in their courses. */
+  /** Whether the user is searching for someone. */
   readonly isSearching = computed(() => this.trimmedQuery().length > 0);
 
-  /** People of every course roster that match the query, each tagged with its course. */
+  /** Every student and professor of the platform that matches the query, once each. */
   readonly searchResults = computed<readonly PanelSearchResult[]>(() =>
-    this.data.searchAll(this.trimmedQuery()),
+    this.directorySearch.results(),
   );
 
-  /** Whether the directory offers of any course are still being resolved. */
-  readonly searchLoading = computed(() => this.data.searchingAny());
+  /** Whether the search is still waiting for its answer. */
+  readonly searchLoading = computed(() => this.directorySearch.loading());
 
   /** A new room is being opened: the results stay on screen but cannot be selected again. */
   readonly opening = signal(false);
@@ -374,6 +407,11 @@ export class ChatPanelPageComponent {
 
   constructor() {
     effect(() => {
+      const query = this.trimmedQuery();
+      untracked(() => this.directorySearch.setQuery(query));
+    });
+
+    effect(() => {
       const scope = this.noteScope();
       untracked(() => {
         if (this.pendingNoteScope !== null && this.pendingNoteScope !== scope) {
@@ -384,8 +422,9 @@ export class ChatPanelPageComponent {
       });
     });
 
-    // A notification asked for a conversation: once the data is loaded, select its course and
-    // tab and open it. A direct chat the list does not know yet triggers one reload before giving up.
+    // A notification asked for a conversation: once the data is loaded, select its course (when it
+    // has one) and tab and open it. A chat the list does not know yet triggers one reload before
+    // giving up; giving up leaves the list on screen, never the conversation that was open before.
     effect(() => {
       const pending = this.state.pendingTarget();
       const status = this.data.status();
@@ -393,10 +432,15 @@ export class ChatPanelPageComponent {
         return;
       }
       const resolved =
-        status === 'ready' ? resolvePendingTarget(pending, this.data.conversations()) : null;
+        status === 'ready'
+          ? resolvePendingTarget(pending, this.data.conversations(), this.data.roomNames())
+          : null;
       untracked(() => {
         if (resolved !== null) {
-          this.state.selectCourse(resolved.courseId);
+          // A room bound to no course keeps the selected course, or takes the first one now: left
+          // for later, the automatic course selection would close the conversation just opened.
+          const courseId = resolved.courseId ?? this.courseForCourselessRoom();
+          if (courseId !== null) this.state.selectCourse(courseId);
           this.state.selectTab(resolved.tab);
           this.state.openTarget(resolved.target);
         } else if (status === 'ready' && !this.reloadedForPending) {
@@ -423,6 +467,13 @@ export class ChatPanelPageComponent {
           this.invitations.load();
           this.requests.load();
         });
+      }
+    });
+
+    // Somebody declined a request of the caller: its room stops saying "Pendiente" and shuts for good.
+    effect(() => {
+      if (this.notifications.requestDeclinedNotices() > 0) {
+        untracked(() => this.requests.loadSent());
       }
     });
 
@@ -565,6 +616,17 @@ export class ChatPanelPageComponent {
     this.noteOpen = this.openDirectoryChat(recipient, () => this.noteScope() === scope) ?? null;
   }
 
+  /**
+   * Course to show behind a room bound to no course: the selected one while it is still listed,
+   * otherwise the first course, the same choice the automatic course selection makes.
+   */
+  private courseForCourselessRoom(): string | null {
+    const courses = this.data.courses();
+    const current = this.state.courseId();
+    if (current !== null && courses.some(course => course.id === current)) return current;
+    return courses[0]?.id ?? null;
+  }
+
   private isNoteRole(role: string): role is ParticipantRole {
     return role === 'STUDENT' || role === 'PROFESSOR' || role === 'ADMIN' || role === 'GESTOR';
   }
@@ -656,6 +718,7 @@ export class ChatPanelPageComponent {
         next: () => {
           this.firstMessageTo.set(null);
           this.chat.conversations.reload();
+          this.requests.loadSent();
           this.toast.success(this.i18n.t('chat.compose.sent', { name: person.name }));
         },
         error: (error: unknown) =>
@@ -868,7 +931,7 @@ export class ChatPanelPageComponent {
   }
 
   /** Tabs shown in the expanded sidebar — same as the panel (Difusión has its own nav button). */
-  readonly expandedTabOptions = computed<GenericSegmentedOption[]>(() => {
+  readonly expandedTabOptions = computed<PanelTabOption[]>(() => {
     this.i18n.lang();
     return [...this.tabOptions()];
   });
@@ -1199,7 +1262,6 @@ export class ChatPanelPageComponent {
     if (status === 403) return this.i18n.t('chat.difusion.errors.forbidden');
     if (status === 404) return this.i18n.t('chat.difusion.errors.notFound');
     if (status === 409) return this.i18n.t('chat.difusion.errors.conflict');
-    if (error instanceof ApiError && !error.hidesServerDetail) return error.message;
     return this.i18n.t('chat.difusion.sendFailed');
   }
 
@@ -1216,7 +1278,7 @@ export class ChatPanelPageComponent {
 
   /** Why a group could not be created: a block, somebody no longer listed, or a bad form. */
   private createGroupErrorText(error: unknown): string {
-    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    const status = httpStatusOf(error);
     if (status === 403) return this.i18n.t('chat.newGroup.errors.blocked');
     if (status === 404) return this.i18n.t('chat.newGroup.errors.notFound');
     if (status === 400 || status === 422) return this.i18n.t('chat.newGroup.errors.invalid');
@@ -1225,7 +1287,7 @@ export class ChatPanelPageComponent {
 
   /** User-facing text of a failed open: a 403 means the room is not enabled yet. */
   private openErrorText(error: unknown): string {
-    if (error instanceof HttpErrorResponse && error.status === 403) {
+    if (httpStatusOf(error) === 403) {
       return this.i18n.t('chat.panel.errors.notEnabled');
     }
     return this.i18n.t('chat.panel.errors.openFailed');

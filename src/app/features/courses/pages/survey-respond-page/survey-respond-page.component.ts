@@ -1,11 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  OnInit,
-  computed,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
 import {
@@ -218,19 +211,36 @@ import { SurveyProfessorTabsComponent } from '../../ui/survey-professor-tabs/sur
   styleUrl: './survey-respond-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class SurveyRespondPageComponent implements OnInit {
+export class SurveyRespondPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly surveysService = inject(SurveysService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
 
-  readonly loading = signal(true);
-  readonly loadError = signal<string | null>(null);
   readonly submitting = signal(false);
 
-  readonly form = signal<EvaluationFormResponse | null>(null);
-  readonly cohortId = signal<string>('');
+  /** Cohort of the survey, from the route (`cohortId`, or the older `surveyId`). */
+  readonly cohortId = signal<string>(
+    this.route.snapshot.paramMap.get('cohortId') ??
+      this.route.snapshot.paramMap.get('surveyId') ??
+      '',
+  );
+  /** Evaluation form of the cohort; idle without a cohort in the route. */
+  private readonly formResource = this.surveysService.surveyForm(
+    () => this.cohortId() || undefined,
+  );
+
+  readonly loading = computed(() => this.formResource.isLoading());
+  readonly loadError = computed<string | null>(() => {
+    this.i18n.lang();
+    if (!this.cohortId()) return this.i18n.t('surveys.respond.noCohort');
+    const failure: unknown = this.formResource.error();
+    return failure ? surveyErrorMessage(failure, this.i18n, 'surveys.respond.loadError') : null;
+  });
+  readonly form = computed<EvaluationFormResponse | null>(() =>
+    this.formResource.hasValue() ? (this.formResource.value() ?? null) : null,
+  );
   readonly currentStepIndex = signal(0);
 
   /** Map of answers keyed by `${questionId}` or `${questionId}_${targetProfessorId}` */
@@ -301,36 +311,9 @@ export class SurveyRespondPageComponent implements OnInit {
     return this.requiredMissingCount() === 0;
   });
 
-  ngOnInit(): void {
-    const param =
-      this.route.snapshot.paramMap.get('cohortId') ??
-      this.route.snapshot.paramMap.get('surveyId') ??
-      '';
-    this.cohortId.set(param);
-    this.loadForm();
-  }
-
+  /** Reads the form again, from the retry button. */
   loadForm(): void {
-    const id = this.cohortId();
-    if (!id) {
-      this.loadError.set(this.i18n.t('surveys.respond.noCohort'));
-      this.loading.set(false);
-      return;
-    }
-
-    this.loading.set(true);
-    this.loadError.set(null);
-
-    this.surveysService.getSurveyForm(id).subscribe({
-      next: data => {
-        this.form.set(data);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.loadError.set(surveyErrorMessage(err, this.i18n, 'surveys.respond.loadError'));
-        this.loading.set(false);
-      },
-    });
+    if (this.cohortId()) this.formResource.reload();
   }
 
   getStandardQuestions(section: FormSection): FormQuestion[] {
@@ -411,7 +394,8 @@ export class SurveyRespondPageComponent implements OnInit {
       next: () => {
         this.toast.success(
           this.i18n.t('surveys.respond.successToastTitle'),
-          this.i18n.t('surveys.respond.successAllToastBody'),
+          // Only this survey: others may still be pending, and the guard sends the student there.
+          this.i18n.t('surveys.respond.successToastBody'),
         );
         void this.router.navigate(['/dashboard']);
       },

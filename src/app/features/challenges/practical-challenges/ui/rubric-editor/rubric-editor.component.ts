@@ -8,12 +8,16 @@ import {
   signal,
 } from '@angular/core';
 
-import { GenericCallout, GenericSelect, GenericSelectOption } from '@2026-p4-fe/ui';
+import {
+  GenericCallout,
+  GenericConfirmModal,
+  GenericSelect,
+  GenericSelectOption,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
 
-import { JAVA_LANGUAGE, LanguageDescriptor } from '../../data-access/language-registry';
+import { LanguageDescriptor } from '../../data-access/language-registry';
 import { RubricStyleCheck } from '../../data-access/rubric-authoring.models';
 import {
   CriteriaCatalog,
@@ -71,8 +75,8 @@ interface SummaryIssue {
   selector: 'app-rubric-editor',
   imports: [
     GenericCallout,
+    GenericConfirmModal,
     GenericSelect,
-    HelpHintComponent,
     PlanAreaPanelComponent,
     PlanNavComponent,
     PlanTotalComponent,
@@ -98,26 +102,26 @@ interface SummaryIssue {
       <div class="plan-main">
         <header class="rubric-heading">
           <h2>{{ 'rubricAuthoring.title' | t }}</h2>
-          <app-help-hint
-            [title]="'rubricAuthoring.title' | t"
-            [steps]="['rubricAuthoring.intro' | t]"
-          />
           <div class="preset">
-            <generic-select
-              [label]="'rubricAuthoring.preset.label' | t"
-              [placeholder]="'rubricAuthoring.preset.placeholder' | t"
-              [options]="presetOptions()"
-              [value]="presetKey()"
-              [disabled]="saving()"
-              [inline]="true"
-              (valueChange)="choosePreset($event)"
-            />
-            <app-help-hint
-              [title]="'rubricAuthoring.preset.label' | t"
-              [steps]="['rubricAuthoring.preset.hint' | t]"
-            />
+            <div class="preset-controls">
+              <generic-select
+                [label]="'rubricAuthoring.preset.label' | t"
+                [placeholder]="'rubricAuthoring.preset.placeholder' | t"
+                [options]="presetOptions()"
+                [(value)]="presetChoice"
+                [disabled]="saving()"
+                [inline]="true"
+                (valueChange)="requestPreset($event)"
+              />
+            </div>
+            <!-- What the level on screen is for, in the backend's own words: a name alone says nothing. -->
+            @if (presetDescription(); as description) {
+              <p class="preset-description">{{ description }}</p>
+            }
           </div>
         </header>
+
+        <p class="rubric-intro">{{ 'rubricAuthoring.intro' | t }}</p>
 
         @if (summaryIssues().length > 0) {
           <generic-callout tone="danger" [title]="'rubricAuthoring.validation.summaryTitle' | t">
@@ -189,6 +193,16 @@ interface SummaryIssue {
         }
       </div>
     </form>
+    <generic-confirm-modal
+      destructive
+      [open]="pendingPreset() !== null"
+      [title]="'rubricAuthoring.preset.replaceConfirm.title' | t"
+      [message]="'rubricAuthoring.preset.replaceConfirm.message' | t"
+      [confirmLabel]="'rubricAuthoring.preset.replaceConfirm.confirm' | t"
+      [cancelLabel]="'common.actions.cancel' | t"
+      (confirmed)="confirmPreset()"
+      (cancelled)="cancelPreset()"
+    />
   `,
   styleUrl: './rubric-editor.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -215,22 +229,15 @@ export class RubricEditorComponent {
   /** The plan is folded into its rail: the main panel gets the width back. */
   readonly navCollapsed = signal(false);
 
+  // Without a descriptor only correctness is known; no language borrows another one's dimensions.
   private readonly dimensions = computed(
-    () =>
-      this.languageDescriptor()?.applicableDimensions ??
-      (this.document().language.toUpperCase() === 'JAVA'
-        ? JAVA_LANGUAGE.applicableDimensions
-        : (['correctness'] as const)),
+    () => this.languageDescriptor()?.applicableDimensions ?? (['correctness'] as const),
   );
   readonly allStyleChecks = computed<readonly RubricStyleCheck[]>(
-    () =>
-      this.languageDescriptor()?.availableStyleChecks ??
-      (this.document().language.toUpperCase() === 'JAVA' ? JAVA_LANGUAGE.availableStyleChecks : []),
+    () => this.languageDescriptor()?.availableStyleChecks ?? [],
   );
   readonly defaultStyleChecks = computed<readonly RubricStyleCheck[]>(
-    () =>
-      this.languageDescriptor()?.defaultStyleChecks ??
-      (this.document().language.toUpperCase() === 'JAVA' ? JAVA_LANGUAGE.defaultStyleChecks : []),
+    () => this.languageDescriptor()?.defaultStyleChecks ?? [],
   );
   /** Areas the language can weigh. */
   readonly applicable = computed(() =>
@@ -344,6 +351,14 @@ export class RubricEditorComponent {
         ?.id ?? CUSTOM_PRESET_KEY,
   );
 
+  /**
+   * What the level on screen is for, as the catalog describes it. Empty for the custom one: once
+   * the professor changes something there is no ready-made level left to explain.
+   */
+  readonly presetDescription = computed(
+    () => this.presets().find(preset => preset.id === this.presetKey())?.description ?? '',
+  );
+
   /** Correctness threshold: owned by the base of the rubric and read-only. */
   readonly threshold = computed(() => {
     const checked = this.validation();
@@ -435,6 +450,32 @@ export class RubricEditorComponent {
       .filter(warning => warning.code !== 'RUBRIC_INERT_CRITERIA')
       .map(warning => this.issueText(warning));
   });
+
+  /** What the "Starting point" select shows: back to the level in force when a change is cancelled. */
+  readonly presetChoice = linkedSignal(() => this.presetKey());
+  /** The level that would replace the edited rubric, until it is confirmed. */
+  readonly pendingPreset = signal<string | null>(null);
+
+  /**
+   * A level replaces the whole draft: with unsaved edits it is asked first.
+   * @param key the level picked
+   */
+  requestPreset(key: string): void {
+    if (key === this.presetKey()) return;
+    if (this.pendingChanges() > 0) this.pendingPreset.set(key);
+    else this.choosePreset(key);
+  }
+
+  confirmPreset(): void {
+    const key = this.pendingPreset();
+    this.pendingPreset.set(null);
+    if (key !== null) this.choosePreset(key);
+  }
+
+  cancelPreset(): void {
+    this.pendingPreset.set(null);
+    this.presetChoice.set(this.presetKey());
+  }
 
   choosePreset(key: string): void {
     const preset = this.presetDrafts().find(candidate => candidate.id === key);

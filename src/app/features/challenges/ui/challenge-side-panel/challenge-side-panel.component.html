@@ -120,6 +120,8 @@
           [(settings)]="settings"
           [context]="settingsContext()"
           [disabled]="saving()"
+          [xpUnavailable]="xpUnavailable()"
+          (xpRetry)="xpRetry.emit()"
         />
         @if (showSaveBlocked()) {
           <p class="save-blocked" role="status">{{ 'challengeForm.saveBlocked' | t }}</p>
@@ -154,6 +156,16 @@
         </section>
 
         <dl class="facts-list">
+          @if (pool(); as badge) {
+            <div class="fact">
+              <dt>{{ 'challengeVariants.poolFact' | t }}</dt>
+              <dd>
+                <generic-badge class="pool-badge" tone="primary" appearance="soft" size="sm">
+                  {{ badge.key | t: { count: badge.count } }}
+                </generic-badge>
+              </dd>
+            </div>
+          }
           @if (challenge().settings?.timeLimitMinutes; as minutes) {
             <div class="fact">
               <dt>{{ 'challengeSettings.window.timeLimitMinutes' | t }}</dt>

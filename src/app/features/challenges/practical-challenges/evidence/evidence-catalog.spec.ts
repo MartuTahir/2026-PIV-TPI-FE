@@ -34,6 +34,13 @@ describe('versioned evidence presentation catalog', () => {
       'CAPTURE_RESUMED',
       'EDITOR_COPY',
       'EDITOR_PASTE',
+      'EDITOR_INSERTION',
+      'PREVIEW_WINDOW_OPENED',
+      'PREVIEW_WINDOW_CLOSED',
+      'DEVTOOLS_OPENED',
+      'DEVTOOLS_CLOSED',
+      'BROWSER_CONSOLE_SUMMARY',
+      'APP_QUIT',
       'SESSION_STARTED',
       'SESSION_SUPERSEDED',
       'SESSION_REVOKED',
@@ -53,6 +60,7 @@ describe('versioned evidence presentation catalog', () => {
       'GAP_VERDICT',
       'RUN_OBSERVED',
       'PUSH_ACCEPTED',
+      'GIT_FETCH',
       'TUTOR_INTERACTION',
       'INGESTION_REJECTED',
     ];
@@ -80,6 +88,30 @@ describe('versioned evidence presentation catalog', () => {
         expect(value.name).not.toContain(type);
       }
     }
+  });
+
+  it('places the preview window events in the group that explains them, as the telemetry API does', () => {
+    for (const type of [
+      'PREVIEW_WINDOW_OPENED',
+      'PREVIEW_WINDOW_CLOSED',
+      'DEVTOOLS_OPENED',
+      'DEVTOOLS_CLOSED',
+    ])
+      expect(EVIDENCE_EVENT_CATALOG[type].group).toBe('workspace');
+    expect(EVIDENCE_EVENT_CATALOG['BROWSER_CONSOLE_SUMMARY'].group).toBe('execution');
+    expect(EVIDENCE_EVENT_CATALOG['APP_QUIT'].group).toBe('connection');
+  });
+
+  it('names the preview window events in Spanish and says developer tools edits leave no trace', () => {
+    const i18n = spanishI18n();
+    expect(evidenceEventText(i18n, 'PREVIEW_WINDOW_OPENED')).toBe(
+      'Se abrió la vista previa de la aplicación',
+    );
+    expect(evidenceEventText(i18n, 'DEVTOOLS_OPENED', 'help')).toContain('no deja otro rastro');
+    expect(evidenceEventText(i18n, 'BROWSER_CONSOLE_SUMMARY')).toBe(
+      'Resumen de la consola de la vista previa',
+    );
+    expect(evidenceEventText(i18n, 'APP_QUIT', 'help')).toContain('no es una sanción');
   });
 
   it('uses Spanish names and safe help without exposing codes or missing keys', () => {

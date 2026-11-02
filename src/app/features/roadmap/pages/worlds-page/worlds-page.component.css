@@ -27,10 +27,14 @@
   justify-content: space-between;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-4);
+
+  /* A touch of the border grey keeps the fade from glaring white in light mode. */
+  --worlds-hud-tint: color-mix(in srgb, var(--tpi-bg) 85%, var(--tpi-border));
+
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--tpi-bg) 88%, transparent) 0%,
-    color-mix(in srgb, var(--tpi-bg) 55%, transparent) 55%,
+    color-mix(in srgb, var(--worlds-hud-tint) 88%, transparent) 0%,
+    color-mix(in srgb, var(--worlds-hud-tint) 55%, transparent) 55%,
     transparent 100%
   );
   pointer-events: none;
@@ -121,7 +125,9 @@
   font-size: var(--fs-h3);
   font-weight: 700;
   line-height: 1.2;
-  color: var(--accent-gold-fill);
+
+  /* .rm-dark pins --accent-gold-fill to a pale gold; the HUD gradient follows the app theme, so use the app-level alias. */
+  color: var(--tpi-warning);
 }
 
 .worlds-map-icon {
@@ -478,4 +484,15 @@
 .worlds-zone-controls-3d:focus-within {
   clip-path: none;
   background: var(--tpi-bg);
+}
+
+.worlds-loading-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tpi-bg);
+  pointer-events: auto;
 }

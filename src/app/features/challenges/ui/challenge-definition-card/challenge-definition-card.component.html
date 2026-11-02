@@ -31,107 +31,128 @@
       [disabled]="disabled()"
       [readOnly]="readOnly()"
       [titleError]="titleError()"
+      [titleFromNode]="titleFromNode()"
       [descriptionError]="descriptionError()"
     />
-    <div class="field nochg">
-      <div class="lbl">
-        {{ 'challengeCreate.ui.definition.type' | t }}
-        <span class="req">*</span>
-        <app-field-help placement="right" field="type" />
-      </div>
-      <generic-segmented
-        class="type-seg"
-        [label]="'challengeCreate.ui.definition.type' | t"
-        [options]="typeOptions()"
-        [value]="type()"
-        (valueChange)="onTypeChange($event)"
-      />
-      @if (typeError()) {
-        <div class="err" id="challenge-type-error" role="alert">{{ typeError() }}</div>
-      }
-    </div>
-    <div class="field">
-      <div class="lbl">
-        {{ 'challengeCreate.ui.definition.difficulty' | t }}
-        <span class="req">*</span>
-        <app-field-help placement="right" field="difficulty" />
-      </div>
-      <generic-carousel
-        [label]="'challengeCreate.ui.difficultyCarousel.label' | t"
-        [previousLabel]="'challengeCreate.ui.difficultyCarousel.previousLevel' | t"
-        [nextLabel]="'challengeCreate.ui.difficultyCarousel.nextLevel' | t"
-        [options]="difficultyOptions()"
-        [value]="difficulty()"
-        [disabled]="disabled() || readOnly()"
-        (valueChange)="onDifficultyChange($event)"
-      />
-      @if (difficultyError()) {
-        <div class="err" role="alert">{{ difficultyError() }}</div>
-      }
-    </div>
-    @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
-      <div class="field nochg practical-only">
+    <!-- Type, difficulty and modality: a column beside the description on wide cards. -->
+    <div class="def-side">
+      <div class="field nochg">
         <div class="lbl">
-          <label for="modality">
-            <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
-            <span class="req">*</span>
-          </label>
-          <app-field-help placement="right" field="modality" />
+          {{ 'challengeCreate.ui.definition.type' | t }}
+          <span class="req">*</span>
+          <app-field-help placement="right" field="type" />
         </div>
-        <generic-select
-          id="modality"
-          class="field-select"
-          [label]="'challengeCreate.ui.definition.modality' | t"
-          [labelHidden]="true"
-          [value]="practicalType()"
-          (valueChange)="onPracticalTypeChange($event)"
-          [options]="practicalTypeOptions()"
-          [disabled]="disabled() || readOnly()"
-          [required]="true"
+        <generic-segmented
+          class="type-seg"
+          [label]="'challengeCreate.ui.definition.type' | t"
+          [options]="typeOptions()"
+          [value]="type()"
+          (valueChange)="onTypeChange($event)"
         />
+        @if (typeError()) {
+          <div class="err" id="challenge-type-error" role="alert">{{ typeError() }}</div>
+        }
       </div>
-      <div class="field practical-only">
+      <div class="field">
         <div class="lbl">
-          <label for="language">
-            <span>{{ 'contentPage.language' | t }}</span>
-            <span class="req">*</span>
-          </label>
-          <app-field-help placement="right" field="language" />
+          {{ 'challengeCreate.ui.definition.difficulty' | t }}
+          <span class="req">*</span>
+          <app-field-help placement="right" field="difficulty" />
         </div>
-        <generic-select
-          id="language"
-          class="field-select"
-          [label]="'contentPage.language' | t"
-          [labelHidden]="true"
-          [value]="programmingLanguage()"
-          (valueChange)="onLanguageChange($event)"
-          [options]="languageOptions()"
+        <generic-carousel
+          [label]="'challengeCreate.ui.difficultyCarousel.label' | t"
+          [previousLabel]="'challengeCreate.ui.difficultyCarousel.previousLevel' | t"
+          [nextLabel]="'challengeCreate.ui.difficultyCarousel.nextLevel' | t"
+          [options]="difficultyOptions()"
+          [value]="difficulty()"
           [disabled]="disabled() || readOnly()"
-          [required]="true"
+          (valueChange)="onDifficultyChange($event)"
         />
+        @if (difficultyError()) {
+          <div class="err" role="alert">{{ difficultyError() }}</div>
+        }
       </div>
-      @if (offersFrontendChoices()) {
-        <div class="field practical-only">
+      @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
+        <div class="field nochg practical-only">
           <div class="lbl">
-            <label for="frontendKind">
-              <span>{{ 'practicalFrontend.label' | t }}</span>
+            <label for="modality">
+              <span>{{ 'challengeCreate.ui.definition.modality' | t }}</span>
               <span class="req">*</span>
             </label>
-            <app-field-help placement="right" field="frontend" />
+            <app-field-help placement="right" field="modality" />
           </div>
           <generic-select
-            id="frontendKind"
+            id="modality"
             class="field-select"
-            [label]="'practicalFrontend.label' | t"
+            [label]="'challengeCreate.ui.definition.modality' | t"
             [labelHidden]="true"
-            [value]="frontendKind()"
-            (valueChange)="frontendKind.set($event)"
-            [options]="frontendOptions()"
+            [value]="practicalType()"
+            (valueChange)="practicalType.set($event)"
+            [options]="practicalTypeOptions()"
             [disabled]="disabled() || readOnly()"
             [required]="true"
           />
         </div>
       }
+    </div>
+    @if (type() === 'PRACTICAL' && !hidePracticalFields()) {
+      <div class="field practical-only full">
+        <app-technology-selector
+          [options]="selection.options()"
+          [selection]="selection.selection()"
+          [reasons]="reasons()"
+          [unavailable]="selection.notStandaloneIds()"
+          [single]="selection.singleTechnology()"
+          [disabled]="disabled() || readOnly()"
+          (toggled)="onTechnologyToggled($event.id, $event.checked)"
+        >
+          <app-technology-composition-summary
+            technology-summary
+            [state]="selection.state()"
+            [result]="selection.result()"
+            [options]="selection.options()"
+            [questions]="selection.questions()"
+            [asksFunction]="selection.asksFunction()"
+            [chosenFunction]="selection.chosenFunction()"
+            [inline]="selection.singleTechnology()"
+            (functionChosen)="selection.chooseFunction($event)"
+            (technologyChosen)="selection.answerWithTechnology($event)"
+            (retry)="selection.retry()"
+          />
+        </app-technology-selector>
+        @if (selection.droppedNames()) {
+          <generic-callout tone="info" density="compact" [live]="true">
+            <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
+          </generic-callout>
+        }
+        @if (!selection.singleTechnology() && selection.stackOptions().length) {
+          <app-web-stack-selector
+            [stacks]="selection.stackOptions()"
+            [value]="selection.chosenStackId()"
+            [disabled]="disabled() || readOnly()"
+            (chosen)="selection.chooseStack($event)"
+          />
+        }
+        @if (offersStacks()) {
+          <app-web-stack-catalog-notice
+            [state]="selection.stacksState()"
+            [count]="selection.stackOptions().length"
+            (retry)="selection.retryStacks()"
+          />
+        }
+        <app-language-catalog-notice
+          [state]="languageCatalog.state()"
+          [availableCount]="availableCount()"
+          [unavailable]="[]"
+          (retry)="languageCatalog.reload()"
+        />
+        @if (selection.h2RemovedWithJava()) {
+          <generic-callout tone="info" density="compact" [live]="true">
+            <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
+          </generic-callout>
+        }
+        <ng-content select="[technology-confirmation]" />
+      </div>
     }
   </div>
 </section>

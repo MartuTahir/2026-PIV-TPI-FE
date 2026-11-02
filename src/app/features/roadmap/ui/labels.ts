@@ -1,7 +1,6 @@
 import type { I18nPort } from '../../../core/i18n';
 import type { BadgeOrigin } from '../data-access/badges/badges.models';
 import type {
-  Difficulty,
   IconKey,
   LivesPolicy,
   NodeBlockReason,
@@ -35,10 +34,13 @@ export const BIOME_LABEL: Record<Biome, { icon: string; label: string }> = {
   pirate: { icon: '🏴‍☠️', label: 'roadmapLabels.biome.pirate' },
 };
 
-export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
-  BASIC: 'BASIC',
-  MEDIUM: 'MEDIUM',
-  ADVANCED: 'ADVANCED',
+export const DIFFICULTY_LABEL: Record<string, string> = {
+  easy: 'roadmapLabels.difficulty.easy',
+  medium: 'roadmapLabels.difficulty.medium',
+  hard: 'roadmapLabels.difficulty.hard',
+  BASIC: 'roadmapLabels.difficulty.easy',
+  MEDIUM: 'roadmapLabels.difficulty.medium',
+  ADVANCED: 'roadmapLabels.difficulty.hard',
 };
 
 export const ATTACHMENT_TYPE_LABEL: Record<AttachmentType, string> = {
@@ -96,6 +98,7 @@ export const NODE_BLOCK_REASON_LABEL: Record<NodeBlockReason, string> = {
   unit_prerequisite_pending: 'roadmapLabels.blockReason.unit_prerequisite_pending',
   content_not_read: 'roadmapLabels.blockReason.content_not_read',
   no_lives: 'roadmapLabels.blockReason.no_lives',
+  lives_available: 'roadmapLabels.blockReason.lives_available',
   node_unavailable: 'roadmapLabels.blockReason.node_unavailable',
   course_archived: 'roadmapLabels.blockReason.course_archived',
   not_enrolled: 'roadmapLabels.blockReason.not_enrolled',

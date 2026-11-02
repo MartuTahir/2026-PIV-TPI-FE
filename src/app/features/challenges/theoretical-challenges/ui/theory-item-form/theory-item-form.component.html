@@ -1,24 +1,14 @@
 <div class="item-form-lead">
   <ng-content select="[formLead]" />
-  <!-- In two columns the statement takes the free height: as many rows as fit, measured. -->
-  <fieldset
-    class="form-section statement-section"
-    genericFitPage
-    [itemWidth]="1"
-    [itemHeight]="statementLine"
-    [gap]="0"
-    [footerHeight]="statementChrome"
-    [maxColumns]="1"
-    (capacityChange)="statementFit.set($event.rows)"
-  >
+  <!-- The statement is what the student reads: full width and a few lines high, above the answer. -->
+  <fieldset class="form-section statement-section">
     <legend class="section-legend">
-      <span class="legend-icon" aria-hidden="true"><generic-icon name="edit" [size]="16" /></span>
-      <span class="legend-text">{{ 'theoryForm.statement' | t }}</span>
+      <app-question-header [icon]="'edit'" [label]="'theoryForm.statement' | t" />
     </legend>
     <generic-textarea
       class="statement-input"
       [placeholder]="'theoryForm.statementPlaceholder' | t"
-      [rows]="statementRows()"
+      [rows]="statementRows"
       [value]="statement()"
       (valueChange)="statement.set($event)"
       [error]="getFieldError('statement')"
@@ -52,8 +42,6 @@
       />
     </fieldset>
   }
-  <!-- What the page adds after the statement (the editor puts the categories there). -->
-  <ng-content select="[formTrail]" />
 </div>
 
 <div class="item-form-answer">
@@ -97,10 +85,7 @@
       <!-- HU122: the same layout as multiple choice; the answer is one of two big choices. -->
       <fieldset class="form-section answer-section">
         <legend class="section-legend">
-          <span class="legend-icon" aria-hidden="true">
-            <app-question-type-icon [type]="type()" [size]="16" />
-          </span>
-          <span class="legend-text">{{ 'theoryForm.answers' | t }}</span>
+          <app-question-header [type]="type()" [label]="'theoryForm.answers' | t" />
         </legend>
         @if (getFieldError('payload')) {
           <generic-callout class="field-error-banner" tone="danger" density="compact">
@@ -201,14 +186,11 @@
     @case ('SHORT_ANSWER') {
       <fieldset class="form-section answer-section">
         <legend class="section-legend">
-          <span class="legend-icon" aria-hidden="true">
-            <app-question-type-icon [type]="type()" [size]="16" />
-          </span>
-          <span class="legend-text">{{ 'theoryForm.acceptedAnswers' | t }}</span>
-          <app-help-hint
-            [iconSize]="18"
-            [title]="'theoryForm.acceptedAnswers' | t"
-            [steps]="['theoryForm.acceptedAny' | t]"
+          <app-question-header
+            [type]="type()"
+            [label]="'theoryForm.acceptedAnswers' | t"
+            [helpTitle]="'theoryForm.acceptedAnswers' | t"
+            [helpSteps]="['theoryForm.acceptedAny' | t]"
           />
         </legend>
         @if (getFieldError('criterion.answers') || getFieldError('criterion')) {
@@ -259,14 +241,11 @@
     @case ('NUMERIC') {
       <fieldset class="form-section answer-section">
         <legend class="section-legend">
-          <span class="legend-icon" aria-hidden="true">
-            <app-question-type-icon [type]="type()" [size]="16" />
-          </span>
-          <span class="legend-text">{{ 'theoryForm.numericTitle' | t }}</span>
-          <app-help-hint
-            [iconSize]="18"
-            [title]="'theoryForm.numericTitle' | t"
-            [steps]="['theoryForm.numericHelp' | t]"
+          <app-question-header
+            [type]="type()"
+            [label]="'theoryForm.numericTitle' | t"
+            [helpTitle]="'theoryForm.numericTitle' | t"
+            [helpSteps]="['theoryForm.numericHelp' | t]"
           />
         </legend>
         @if (
@@ -312,14 +291,11 @@
     @case ('MISSING_WORD') {
       <fieldset class="form-section answer-section">
         <legend class="section-legend">
-          <span class="legend-icon" aria-hidden="true">
-            <app-question-type-icon [type]="type()" [size]="16" />
-          </span>
-          <span class="legend-text">{{ 'theoryForm.mwTitle' | t }}</span>
-          <app-help-hint
-            [iconSize]="18"
-            [title]="'theoryForm.mwTitle' | t"
-            [steps]="['theoryForm.mwHelp' | t]"
+          <app-question-header
+            [type]="type()"
+            [label]="'theoryForm.mwTitle' | t"
+            [helpTitle]="'theoryForm.mwTitle' | t"
+            [helpSteps]="['theoryForm.mwHelp' | t]"
           />
         </legend>
         @if (
@@ -419,42 +395,56 @@
       </fieldset>
     }
 
-    <!-- 8. OPEN_ANSWER (HU13): what the student has to do, and the rubric only the professor sees -->
+    <!--
+      8. OPEN_ANSWER (HU13): the statement is the prompt. A question made by hand has no other text;
+      one that comes from AI or an import also carries what the student reads and the corrector's
+      texts, in a folded section.
+    -->
     @case ('OPEN_ANSWER') {
       <fieldset class="form-section answer-section open-section">
         <legend class="section-legend">
-          <span class="legend-icon" aria-hidden="true">
-            <app-question-type-icon [type]="type()" [size]="16" />
-          </span>
-          <span class="legend-text">{{ 'theoryForm.promptLabel' | t }}</span>
-          <app-help-hint
-            [iconSize]="18"
-            [title]="'theoryForm.openTitle' | t"
-            [steps]="['theoryForm.openHelp' | t]"
+          <app-question-header
+            [type]="type()"
+            [label]="'theoryForm.openTitle' | t"
+            [helpTitle]="'theoryForm.openTitle' | t"
+            [helpSteps]="['theoryForm.openHelp' | t]"
           />
         </legend>
-        <generic-textarea
-          class="open-field"
-          [placeholder]="'theoryForm.promptPlaceholder' | t"
-          [rows]="3"
-          [value]="openInstructions()"
-          (valueChange)="openInstructions.set($event)"
-          [error]="getFieldError('payload.instructions') || getFieldError('payload')"
-        />
-        <div class="section-legend">
-          <span class="legend-icon tone-gold" aria-hidden="true">
-            <generic-icon name="eye" [size]="16" />
-          </span>
-          <span class="legend-text">{{ 'theoryForm.rubricLabel' | t }}</span>
-        </div>
-        <generic-textarea
-          class="open-field"
-          [placeholder]="'theoryForm.rubricPlaceholder' | t"
-          [rows]="3"
-          [value]="openRubric()"
-          (valueChange)="openRubric.set($event)"
-          [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
-        />
+        @if (hasCorrectorData()) {
+          <!-- A message from the backend about one of its fields opens it, so the message is seen. -->
+          <generic-disclosure
+            class="corrector-section"
+            flush
+            [open]="!!(getFieldError('payload.instructions') || getFieldError('criterion.rubric'))"
+            [title]="'theoryForm.correctorTitle' | t"
+            [summary]="'theoryForm.correctorSummary' | t"
+          >
+            <generic-textarea
+              class="open-field"
+              [label]="'theoryForm.promptLabel' | t"
+              [placeholder]="'theoryForm.promptPlaceholder' | t"
+              [rows]="3"
+              [value]="openInstructions()"
+              (valueChange)="openInstructions.set($event)"
+              [error]="getFieldError('payload.instructions') || getFieldError('payload')"
+            />
+            <generic-textarea
+              class="open-field"
+              [label]="'theoryForm.rubricLabel' | t"
+              [placeholder]="'theoryForm.rubricPlaceholder' | t"
+              [rows]="3"
+              [value]="openRubric()"
+              (valueChange)="openRubric.set($event)"
+              [error]="getFieldError('criterion.rubric') || getFieldError('criterion')"
+            />
+          </generic-disclosure>
+        } @else {
+          <p class="open-hint">{{ 'theoryForm.openManualHint' | t }}</p>
+        }
+        <!--
+          The criterion stays for every question: a new one starts from the default rubric, which
+          is what the AI corrector grades with.
+        -->
         <app-open-answer-criterion
           class="open-field"
           [statement]="statement()"
@@ -462,10 +452,22 @@
           [(text)]="openGradingInstructions"
           [(rubricRef)]="openRubricRef"
           (defaultApplied)="onDefaultCriterion()"
+          [withCriteria]="openCriteria().length > 0"
           [error]="
-            getFieldError('criterion.grading_instructions') || getFieldError('criterion.rubric_ref')
+            getFieldError('criterion.grading_instructions') ||
+            getFieldError('criterion.rubric_ref') ||
+            getFieldError('criterion.criteria')
           "
-        />
+        >
+          <!-- D24: weighted criteria, with the course library (T-R4) to load and save them. -->
+          <app-open-answer-criteria-library
+            [(criteria)]="openCriteria"
+            [(generalInstructions)]="openGradingInstructions"
+            [(rubricRef)]="openRubricRef"
+            [(savedRubricRef)]="openSavedRubricRef"
+            [errors]="fieldErrors()"
+          />
+        </app-open-answer-criterion>
         <!-- Only a course with AI has a corrector to ask; a new question starts with it on. -->
         @if (courseHasAi()) {
           <generic-switch
@@ -505,14 +507,12 @@
   @if (isCalculatedType()) {
     <fieldset class="form-section answer-section calc-section">
       <legend class="section-legend">
-        <span class="legend-icon tone-gold" aria-hidden="true">
-          <app-question-type-icon [type]="type()" [size]="16" />
-        </span>
-        <span class="legend-text">{{ 'theoryForm.variables' | t }}</span>
-        <app-help-hint
-          [iconSize]="18"
-          [title]="'theoryForm.variables' | t"
-          [steps]="['theoryForm.variablesHelp' | t]"
+        <app-question-header
+          [type]="type()"
+          [label]="'theoryForm.variables' | t"
+          tone="gold"
+          [helpTitle]="'theoryForm.variables' | t"
+          [helpSteps]="['theoryForm.variablesHelp' | t]"
         />
       </legend>
 
@@ -644,3 +644,6 @@
     </fieldset>
   }
 </div>
+
+<!-- What the page adds after the answer (the bank puts the categories here, with little weight). -->
+<ng-content select="[formTrail]" />

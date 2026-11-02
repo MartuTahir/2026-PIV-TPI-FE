@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
+  GenericIcon,
   GenericInput,
 } from '@2026-p4-fe/ui';
 
@@ -11,31 +11,53 @@ import { TPipe } from '../../../../core/i18n';
 import { FRIEND_GROUP_TITLE_MAX_LENGTH } from '../../data-access/chat.models';
 import type { PanelDirectoryPerson } from '../../data-access/chat-panel.models';
 
-function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-}
-
 /**
- * People the "+" of the chat opens: everyone the caller can reach, filtered by the panel search.
- * One person gets a 1:1 request. Marking at least one turns on "Crear grupo", which asks for a name.
+ * People the "+" of the chat opens. The container decides who is listed: the people of the caller's
+ * courses, or whoever on the platform matches what was typed. This list shows them as given and
+ * never filters them again. One person gets a 1:1 request. Marking at least one turns on
+ * "Crear grupo", which asks for a name; the marks survive a change of the listed people, and the
+ * people marked stay listed apart (with a way to take each one off) so the person can always see
+ * who the group is being made with.
  */
 @Component({
   selector: 'app-chat-compose-list',
   standalone: true,
-  imports: [
-    GenericButton,
-    GenericButtonStyle,
-    GenericCallout,
-    GenericCheckbox,
-    GenericInput,
-    TPipe,
-  ],
+  imports: [GenericButton, GenericCallout, GenericCheckbox, GenericIcon, GenericInput, TPipe],
   template: `
     <div class="compose">
+      <p class="compose-hint">{{ 'chat.compose.hint' | t }}</p>
+
+      @if (selectedCount() > 0) {
+        <div
+          class="compose-selected"
+          role="group"
+          [attr.aria-label]="'chat.compose.selected' | t: { count: selectedCount() }"
+        >
+          <p class="compose-selected-title">
+            {{ 'chat.compose.selected' | t: { count: selectedCount() } }}
+          </p>
+          <ul class="compose-chips">
+            @for (item of selectedPeople(); track item.userId) {
+              <li class="compose-chip">
+                <span class="compose-chip-name">{{ item.name }}</span>
+                <generic-button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  class="compose-chip-remove"
+                  [iconOnly]="true"
+                  [disabled]="busy()"
+                  [ariaLabel]="'chat.compose.remove' | t: { name: item.name }"
+                  (click)="unselect(item.userId)"
+                >
+                  <generic-icon name="close" [size]="12" />
+                </generic-button>
+              </li>
+            }
+          </ul>
+        </div>
+      }
+
       <div class="compose-create">
         @if (askingName()) {
           <form class="compose-name" (submit)="$event.preventDefault(); confirmGroup()">
@@ -75,11 +97,13 @@ function fold(text: string): string {
         </generic-callout>
       }
 
-      @if (visible().length === 0) {
-        <p class="compose-empty">{{ 'chat.compose.empty' | t }}</p>
+      @if (people().length === 0) {
+        <p class="compose-empty" [attr.role]="loading() ? 'status' : null">
+          {{ (loading() ? 'chat.compose.searching' : 'chat.compose.empty') | t }}
+        </p>
       } @else {
         <ul class="compose-list">
-          @for (person of visible(); track person.userId) {
+          @for (person of people(); track person.userId) {
             <li class="compose-row">
               <generic-checkbox
                 [label]="person.name"
@@ -140,6 +164,56 @@ function fold(text: string): string {
       font-size: var(--fs-small);
     }
 
+    .compose-hint {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--fs-small);
+    }
+
+    .compose-selected {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+      min-width: 0;
+    }
+
+    .compose-selected-title {
+      margin: 0;
+      font-size: var(--fs-small);
+      font-weight: var(--fw-semibold);
+    }
+
+    .compose-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-1);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .compose-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      max-width: 100%;
+      padding: var(--space-1) var(--space-2);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-control);
+      background: var(--surface-subtle);
+      font-size: var(--fs-small);
+    }
+
+    .compose-chip-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .compose-chip-remove {
+      flex: 0 0 auto;
+    }
+
     .compose-list {
       display: flex;
       flex-direction: column;
@@ -167,8 +241,8 @@ function fold(text: string): string {
 })
 export class ChatComposeListComponent {
   readonly people = input.required<readonly PanelDirectoryPerson[]>();
-  /** Text of the search at the top of the chat. */
-  readonly query = input('');
+  /** The search that fills the list is still waiting for its answer. */
+  readonly loading = input(false);
   readonly busy = input(false);
   readonly error = input<string | null>(null);
 
@@ -178,33 +252,36 @@ export class ChatComposeListComponent {
   protected readonly titleMax = FRIEND_GROUP_TITLE_MAX_LENGTH;
   protected readonly name = signal('');
   protected readonly askingName = signal(false);
-  private readonly selected = signal<ReadonlySet<string>>(new Set());
+  /** Name of each person marked, by user id: the listed people may change, the marks stay. */
+  private readonly selected = signal<ReadonlyMap<string, string>>(new Map());
 
   protected readonly selectedCount = computed(() => this.selected().size);
 
-  protected readonly visible = computed(() => {
-    const query = fold(this.query());
-    const people = this.people();
-    if (!query) return people;
-    return people.filter(person =>
-      fold(`${person.name} ${person.courseTag ?? ''}`).includes(query),
-    );
-  });
+  protected readonly selectedPeople = computed(() =>
+    [...this.selected()].map(([userId, name]) => ({ userId, name })),
+  );
 
   protected isSelected(person: PanelDirectoryPerson): boolean {
     return this.selected().has(person.userId);
   }
 
   protected toggle(person: PanelDirectoryPerson, checked: boolean): void {
-    const next = new Set(this.selected());
-    if (checked) next.add(person.userId);
-    else next.delete(person.userId);
+    if (checked) {
+      this.selected.update(current => new Map(current).set(person.userId, person.name));
+    } else {
+      this.unselect(person.userId);
+    }
+  }
+
+  protected unselect(userId: string): void {
+    const next = new Map(this.selected());
+    next.delete(userId);
     this.selected.set(next);
     if (next.size < 1) this.askingName.set(false);
   }
 
   protected confirmGroup(): void {
     if (this.busy() || this.selected().size < 1) return;
-    this.create.emit({ title: this.name().trim(), memberIds: [...this.selected()] });
+    this.create.emit({ title: this.name().trim(), memberIds: [...this.selected().keys()] });
   }
 }

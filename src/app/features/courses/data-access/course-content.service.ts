@@ -1,9 +1,9 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Observable, catchError, forkJoin, from, map, of, switchMap, throwError } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, putFileToPresignedUrl } from '../../../core/http';
 import { ContentRelinkService } from '../../roadmap/data-access/content-relink/content-relink.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
@@ -60,6 +60,7 @@ export class CourseContentService {
     courseCohortId: () => string | undefined,
     courseSectionId: () => string | undefined = () => undefined,
     includeSections: () => boolean = () => false,
+    options: { quiet?: boolean } = {},
   ): HttpResourceRef<CourseContent[] | undefined> {
     return this.httpService.resource<CourseContent[]>(() => {
       const cohortId = courseCohortId();
@@ -73,7 +74,10 @@ export class CourseContentService {
       } else if (includeSections()) {
         query = '?include_sections=true';
       }
-      return `/course/course-cohorts/${cohortId}/contents${query}`;
+      return {
+        url: `/course/course-cohorts/${cohortId}/contents${query}`,
+        ...(options.quiet ? { context: QUIET() } : {}),
+      };
     });
   }
 
@@ -82,10 +86,12 @@ export class CourseContentService {
    * while the cohort or section identifier is unavailable.
    *
    * @param courseSectionId Signal returning the section identifier (or undefined).
+   * @param options `quiet` skips the global toast for a screen that shows the load error itself.
    */
   listSectionContents(
     courseCohortId: () => string | undefined,
     courseSectionId: () => string | undefined,
+    options: { quiet?: boolean } = {},
   ): HttpResourceRef<CourseContent[] | undefined> {
     return this.httpService.resource<CourseContent[]>(() => {
       const cohortId = courseCohortId();
@@ -93,7 +99,10 @@ export class CourseContentService {
       if (!cohortId || !sectionId) {
         return undefined;
       }
-      return `/course/course-cohorts/${cohortId}/contents?course_section_id=${encodeURIComponent(sectionId)}`;
+      return {
+        url: `/course/course-cohorts/${cohortId}/contents?course_section_id=${encodeURIComponent(sectionId)}`,
+        ...(options.quiet ? { context: QUIET() } : {}),
+      };
     });
   }
 
@@ -134,7 +143,8 @@ export class CourseContentService {
 
   /**
    * Registers content. A link or an external video is available at once; a file is
-   * registered as pending and the answer carries where to upload it.
+   * registered as pending and the answer carries where to upload it. Every form that publishes
+   * shows the failure next to itself, so no global toast.
    *
    * @param courseCohortId Identifier of the cohort.
    * @param payload What to publish.
@@ -146,6 +156,7 @@ export class CourseContentService {
     return this.httpService.post<CourseContentCreated, CreateCourseContentRequest>(
       `/course/course-cohorts/${courseCohortId}/contents`,
       payload,
+      { context: QUIET() },
     );
   }
 
@@ -161,24 +172,12 @@ export class CourseContentService {
    * @param contentType The exact Content-Type returned by {@link create}.
    */
   uploadBytes(uploadUrl: string, file: File, contentType: string): Observable<void> {
-    return from(
-      fetch(uploadUrl, {
-        method: 'PUT',
-        body: file,
-        headers: { 'Content-Type': contentType },
-        credentials: 'omit',
-      }),
-    ).pipe(
-      map(response => {
-        if (!response.ok) {
-          throw new Error(`File upload failed with status ${response.status}`);
-        }
-      }),
-    );
+    return putFileToPresignedUrl(uploadUrl, file, contentType);
   }
 
   /**
-   * Step 3 of a file: tell the backend the object is uploaded, so it verifies it.
+   * Step 3 of a file: tell the backend the object is uploaded, so it verifies it. Part of a
+   * publication whose form shows the failure, so no global toast.
    *
    * @param courseContentId Identifier of the pending file.
    */
@@ -186,6 +185,7 @@ export class CourseContentService {
     return this.httpService.post<CourseContent, null>(
       `/course/course-contents/${courseContentId}/confirm`,
       null,
+      { context: QUIET() },
     );
   }
 
@@ -235,7 +235,7 @@ export class CourseContentService {
           switchMap(nodes =>
             relink.link(nodes, replacement.id).pipe(
               switchMap(() =>
-                this.deleteContent(previousContentId).pipe(
+                this.deleteContent(previousContentId, { quiet: true }).pipe(
                   map(() => replacement),
                   // The new content is already linked; keep it if cleanup of the old object fails.
                   catchError(() => of(replacement)),
@@ -244,7 +244,7 @@ export class CourseContentService {
               catchError((error: unknown) =>
                 relink.link(nodes, previousContentId).pipe(
                   catchError(() => of([])),
-                  switchMap(() => this.deleteContent(replacement.id)),
+                  switchMap(() => this.deleteContent(replacement.id, { quiet: true })),
                   catchError(() => of(undefined)),
                   switchMap(() => throwError(() => error)),
                 ),
@@ -252,7 +252,7 @@ export class CourseContentService {
             ),
           ),
           catchError((error: unknown) =>
-            this.deleteContent(replacement.id).pipe(
+            this.deleteContent(replacement.id, { quiet: true }).pipe(
               catchError(() => of(undefined)),
               switchMap(() => throwError(() => error)),
             ),
@@ -267,11 +267,18 @@ export class CourseContentService {
    *
    * @param courseContentId Identifier of the file.
    * @param inline True to show it in the page, false to download it.
+   * @param options `quiet` when a load shows the failure itself (an error state); opening or
+   *   downloading a file is a one-off action, so its failure is the global toast.
    */
-  getDownloadUrl(courseContentId: string, inline: boolean): Observable<CourseContentDownload> {
+  getDownloadUrl(
+    courseContentId: string,
+    inline: boolean,
+    options: { quiet?: boolean } = {},
+  ): Observable<CourseContentDownload> {
     const disposition = inline ? 'inline' : 'attachment';
     return this.httpService.get<CourseContentDownload>(
       `/course/course-contents/${courseContentId}/download-url?disposition=${disposition}`,
+      options.quiet ? { context: QUIET() } : undefined,
     );
   }
 
@@ -280,9 +287,14 @@ export class CourseContentService {
    * storage down the call fails and the content is kept.
    *
    * @param courseContentId Identifier of the content.
+   * @param options `quiet` for a best-effort cleanup whose failure the caller absorbs: the
+   *   person never asked for it, so it must not toast.
    */
-  deleteContent(courseContentId: string): Observable<void> {
-    return this.httpService.delete<void>(`/course/course-contents/${courseContentId}`);
+  deleteContent(courseContentId: string, options: { quiet?: boolean } = {}): Observable<void> {
+    return this.httpService.delete<void>(
+      `/course/course-contents/${courseContentId}`,
+      options.quiet ? { context: QUIET() } : undefined,
+    );
   }
 
   /**
@@ -337,12 +349,15 @@ export class CourseContentService {
   /**
    * Moves a published repository to the latest commit of its branch. Only teaching staff with
    * write access; the backend allows one refresh per content and minute. A private repository
-   * needs the teacher's token again, since the backend did not keep it.
+   * needs the teacher's token again, since the backend did not keep it. A one-off action: its
+   * failure is the global toast.
    *
    * @param courseContentId Identifier of the GITHUB_REPO content.
    * @param repositoryToken GitHub token of a private repository; omitted for a public one.
    */
   refreshRepository(courseContentId: string, repositoryToken?: string): Observable<CourseContent> {
+    // The viewer toasts a failure itself: the global toast stays silent on a refresh that came
+    // too soon (429) or was refused (400/403).
     return this.httpService.post<CourseContent, { repositoryToken: string } | null>(
       `/course/course-contents/${courseContentId}/repository/refresh`,
       repositoryToken ? { repositoryToken } : null,
@@ -442,7 +457,7 @@ export class CourseContentService {
   // Best effort: the original error is what the caller needs, not the cleanup's. The
   // cleanup always emits once (its own failure becomes a value) so the error is rethrown.
   private discardAndFail(courseContentId: string, error: unknown): Observable<never> {
-    return this.deleteContent(courseContentId).pipe(
+    return this.deleteContent(courseContentId, { quiet: true }).pipe(
       catchError(() => of(undefined)),
       switchMap(() => throwError(() => error)),
     );

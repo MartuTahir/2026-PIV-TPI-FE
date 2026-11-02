@@ -11,6 +11,7 @@ import {
   output,
   signal,
   viewChild,
+  WritableSignal,
 } from '@angular/core';
 
 import {
@@ -18,15 +19,18 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericDisclosure,
+  GenericDropdown,
   GenericIcon,
   GenericIconButton,
   GenericImportButton,
   GenericInput,
+  GenericMenuItem,
   GenericSelect,
   GenericSelectOption,
   GenericSkeleton,
-  GenericSwitch,
   GenericSpinner,
+  GenericSwitch,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
@@ -37,9 +41,11 @@ import {
 } from '../../../../../../core/config/system-settings';
 import { AppDateTimePipe } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { DEFAULT_FAVICON_SVG } from '../../../../../../core/services/favicon.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { environment } from '../../../../../../../environments/environment';
 
+import { OrganizationGitField } from '../../data-access/organization-git-integration.service';
 import {
   MAX_PERIOD_DAYS,
   MAX_TRUSTED_DEVICES,
@@ -58,7 +64,6 @@ import {
   validateOrganizationFaviconFile,
   validateOrganizationLogoFile,
 } from '../../data-access/system-settings-form';
-import { GlobalGitField } from '../../data-access/global-git-integration.service';
 import { SYSTEM_SETTINGS_HELP_TOPICS } from '../../help-topics';
 
 /** A change to one of the select-backed, text-backed or file-backed settings. */
@@ -115,7 +120,7 @@ export type GitLinkField =
 export type TrustedDevicesField =
   | { status: 'loading' }
   | { status: 'failed' }
-  | { status: 'ready'; value: string; error: string | null };
+  | { status: 'ready'; value: string; error: string | null; editable: boolean };
 
 /** A change to one of the report limits. */
 export interface ReportLimitChange {
@@ -136,14 +141,16 @@ export interface ReportLimitChange {
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericDisclosure,
+    GenericDropdown,
     GenericIcon,
     GenericIconButton,
     GenericImportButton,
     GenericInput,
     GenericSelect,
     GenericSkeleton,
-    GenericSwitch,
     GenericSpinner,
+    GenericSwitch,
     GenericTitle,
     HelpHintComponent,
     TPipe,
@@ -178,7 +185,9 @@ export class SystemSettingsFormComponent {
   readonly pendingSummary = input('');
   /** When this session last saved; empty before the first save. */
   readonly savedNote = input('');
-  readonly globalGit = input<GlobalGitField>({
+  /** Whether this person owns the SYS sections; without it only the Git fieldset is rendered. */
+  readonly showSystemSettings = input(true);
+  readonly organizationGit = input<OrganizationGitField & { detail: string }>({
     loading: true,
     failed: false,
     organization: '',
@@ -186,12 +195,16 @@ export class SystemSettingsFormComponent {
     linking: false,
     disabled: true,
     message: '',
+    detail: '',
     result: '',
   });
-  readonly readOnly = input(false);
-  readonly globalGitLink = output<void>();
-  readonly globalGitRetry = output<void>();
+  /** The organization Git grant: the page only offers the fieldset with its capability. */
+  readonly showOrganizationGit = input(false);
+  readonly organizationGitLink = output<void>();
+  readonly organizationGitRetry = output<void>();
   readonly gitLink = input<GitLinkField>({ status: 'loading' });
+  /** The Users switch is a platform policy: the page only offers it with its capability. */
+  readonly showGitLink = input(false);
   readonly trustedDevices = input<TrustedDevicesField>({ status: 'loading' });
 
   /** Clock cycle of the chosen date-time pattern; `none` when it shows only the date. */
@@ -221,6 +234,94 @@ export class SystemSettingsFormComponent {
     }
     return options;
   });
+
+  /** Name the platform shows today (organization name); the preview never invents one. */
+  readonly currentBrandName = input('');
+  /** Logo the platform shows today when no system logo is drafted; null when it has none. */
+  readonly currentLogoUrl = input<string | null>(null);
+
+  /** Favicon of the browser tab while no custom one is drafted: the institutional asset. */
+  protected readonly defaultFavicon = DEFAULT_FAVICON_SVG;
+
+  private readonly platformBrandName = this.i18n.translate(
+    'organization.platform.navigation.brand',
+  );
+  protected readonly brandName = computed(
+    () => this.currentBrandName().trim() || this.platformBrandName(),
+  );
+
+  private readonly logoPicker = viewChild<ElementRef<HTMLElement>>('logoPicker');
+  private readonly faviconPicker = viewChild<ElementRef<HTMLElement>>('faviconPicker');
+
+  private readonly uploadLogoLabel = this.i18n.translate(
+    'admin.settings.fields.organizationLogo.upload',
+  );
+  private readonly changeLogoLabel = this.i18n.translate(
+    'admin.settings.fields.organizationLogo.change',
+  );
+  private readonly removeLogoLabel = this.i18n.translate(
+    'admin.settings.fields.organizationLogo.remove',
+  );
+  private readonly uploadFaviconLabel = this.i18n.translate(
+    'admin.settings.fields.organizationFavicon.upload',
+  );
+  private readonly changeFaviconLabel = this.i18n.translate(
+    'admin.settings.fields.organizationFavicon.change',
+  );
+  private readonly removeFaviconLabel = this.i18n.translate(
+    'admin.settings.fields.organizationFavicon.remove',
+  );
+
+  /** Menu of the logo: pick a file (opens the hidden picker) or remove the drafted one. */
+  protected readonly logoMenu = computed<GenericMenuItem[]>(() => [
+    {
+      id: 'add',
+      label: this.draft().organizationLogo ? this.changeLogoLabel() : this.uploadLogoLabel(),
+      disabled: this.saving(),
+    },
+    {
+      id: 'remove',
+      label: this.removeLogoLabel(),
+      danger: true,
+      disabled: this.saving() || !this.draft().organizationLogo,
+    },
+  ]);
+
+  /** Menu of the favicon: pick a file (opens the hidden picker) or remove the drafted one. */
+  protected readonly faviconMenu = computed<GenericMenuItem[]>(() => [
+    {
+      id: 'add',
+      label: this.draft().organizationFavicon
+        ? this.changeFaviconLabel()
+        : this.uploadFaviconLabel(),
+      disabled: this.saving(),
+    },
+    {
+      id: 'remove',
+      label: this.removeFaviconLabel(),
+      danger: true,
+      disabled: this.saving() || !this.draft().organizationFavicon,
+    },
+  ]);
+
+  /** "Subir" opens the hidden picker inside the click, so the browser allows the file dialog. */
+  protected onLogoAction(item: GenericMenuItem): void {
+    if (item.id === 'remove') {
+      this.removeLogo();
+      return;
+    }
+    this.logoPicker()?.nativeElement.querySelector<HTMLInputElement>('input[type="file"]')?.click();
+  }
+
+  protected onFaviconAction(item: GenericMenuItem): void {
+    if (item.id === 'remove') {
+      this.removeFavicon();
+      return;
+    }
+    this.faviconPicker()
+      ?.nativeElement.querySelector<HTMLInputElement>('input[type="file"]')
+      ?.click();
+  }
 
   /** `accept` of the logo picker: SVG, PNG and WebP. */
   readonly logoAccept = ORGANIZATION_LOGO_ACCEPT;
@@ -272,6 +373,79 @@ export class SystemSettingsFormComponent {
   protected readonly maxTrustedDevices = MAX_TRUSTED_DEVICES;
   /** Help of the concepts of this screen (language, time zone, report period). */
   readonly help = input(SYSTEM_SETTINGS_HELP_TOPICS);
+
+  /*
+   * Open state of each collapsible group. Organization, the first one, starts open and the rest
+   * closed (overlays-and-disclosure skill, section 2). A group opens by itself when one of its
+   * fields shows a problem, so a rejected save never leaves its error out of sight.
+   */
+  protected readonly organizationOpen = this.openOnProblem(true, () => {
+    const errors = this.errors();
+    return anyProblem(
+      errors.organizationLogo,
+      errors.organizationFavicon,
+      errors.institutionalDomains,
+      this.logoError(),
+      this.faviconError(),
+      this.newDomainError(),
+    );
+  });
+  protected readonly trustedDevicesOpen = this.openOnProblem(false, () => {
+    const field = this.trustedDevices();
+    return field.status === 'failed' || (field.status === 'ready' && field.error !== null);
+  });
+  protected readonly regionOpen = this.openOnProblem(false, () =>
+    anyProblem(this.errors().language, this.errors().timeZone),
+  );
+  protected readonly formatsOpen = this.openOnProblem(false, () =>
+    anyProblem(this.errors().dateTimeFormat, this.errors().numberLocale),
+  );
+  protected readonly reportsOpen = this.openOnProblem(false, () => {
+    const errors = this.errors();
+    return anyProblem(errors.minDays, errors.defaultDays, errors.maxDays, errors.reportLimits);
+  });
+
+  /**
+   * What each group holds while it is closed: the drafted values, joined with a middle dot as in the
+   * course settings, so nobody has to open a group to check it. A value that cannot be shown yet
+   * (still loading, or invalid) falls back to the group's description.
+   */
+  protected readonly summaries = computed(() => {
+    this.i18n.lang();
+    const preview = this.preview();
+    const describe = (group: string, parts: (string | null)[]): string =>
+      parts.filter(Boolean).join(' · ') ||
+      this.i18n.t(`admin.settings.groups.descriptions.${group}`);
+    const domains = this.draft().institutionalDomains;
+    const trustedDevices = preview.trustedDevices;
+    return {
+      organization: describe('organization', [
+        domains.length > 0
+          ? domains.join(', ')
+          : this.i18n.t('admin.settings.fields.institutionalDomain.unrestricted'),
+      ]),
+      trustedDevices: describe('trustedDevices', [
+        trustedDevices === null
+          ? null
+          : trustedDevices === 0
+            ? this.i18n.t('admin.settings.preview.trustedDevicesOff')
+            : this.i18n.t('admin.settings.preview.trustedDevicesValue', { count: trustedDevices }),
+      ]),
+      region: describe('region', [preview.language, preview.timeZone]),
+      formats: describe('formats', [preview.date, preview.number]),
+      reports: describe('reports', [
+        preview.period ? this.i18n.t('admin.settings.preview.periodValue', preview.period) : null,
+      ]),
+    };
+  });
+
+  /** Open state that the admin toggles and that turns open whenever `problem` starts. */
+  private openOnProblem(initial: boolean, problem: () => boolean): WritableSignal<boolean> {
+    return linkedSignal<boolean, boolean>({
+      source: problem,
+      computation: (hasProblem, previous) => hasProblem || (previous?.value ?? initial),
+    });
+  }
 
   protected onTimeCycleChange(newCycle: string): void {
     if (!isSelectableTimeCycle(newCycle)) return;
@@ -451,4 +625,9 @@ export class SystemSettingsFormComponent {
   focusStatus(): void {
     afterNextRender(() => this.status()?.nativeElement.focus(), { injector: this.injector });
   }
+}
+
+/** Whether any of the messages of a group is set: an empty message is no problem. */
+function anyProblem(...messages: (string | null | undefined)[]): boolean {
+  return messages.some(Boolean);
 }

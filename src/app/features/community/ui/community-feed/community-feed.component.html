@@ -3,7 +3,7 @@
 
 <div class="panel">
   <div class="toolbar">
-    @if (query().tag; as tag) {
+    @for (tag of query().tags; track tag) {
       <p class="active-tag">
         <span>{{ 'community.feed.activeTag' | t }}</span>
         <strong class="active-tag-name">{{ tag }}</strong>
@@ -13,7 +13,7 @@
           size="sm"
           type="button"
           [attr.aria-label]="'community.feed.clearTagLabel' | t: { tag }"
-          (click)="tagCleared.emit()"
+          (click)="tagRemoved.emit(tag)"
         >
           {{ 'community.feed.clearTag' | t }}
         </button>
@@ -173,7 +173,7 @@
       (pageChange)="onPageChange($event)"
       [pageSize]="query().size"
       (pageSizeChange)="pageSizeChange.emit($event)"
-      [pageSizeOptions]="pageSizes"
+      [pageSizeOptions]="[]"
       [total]="total()"
       [summaryText]="'community.feed.summary' | t: range()"
       [noun]="'community.feed.noun' | t"

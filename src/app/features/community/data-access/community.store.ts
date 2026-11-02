@@ -79,6 +79,12 @@ export class CommunityStore {
     return forums.find(f => f.id === selectedId) ?? null;
   });
 
+  /**
+   * Id of the selected forum. It is a string, so replacing the forum object (after an archive, for
+   * instance) does not notify what only needs the id, like the feed requests.
+   */
+  readonly selectedForumKey = computed(() => this.selectedForum()?.id ?? null);
+
   setCohortId(cohortId: string): void {
     this.currentCohortId.set(cohortId);
   }
@@ -109,6 +115,20 @@ export class CommunityStore {
   }
 
   /**
+   * Replaces one forum by id and keeps the list order and the selection. For changes that do not
+   * move the forum in the server order, like archiving and restoring.
+   */
+  upsertForum(saved: Forum): void {
+    this.forums.update(forums => forums.map(f => (f.id === saved.id ? saved : f)));
+  }
+
+  /** Drops a deleted forum. The selection goes to «all forums» only if it was that forum. */
+  removeForum(forumId: string): void {
+    this.forums.update(forums => forums.filter(f => f.id !== forumId));
+    if (this.selectedForumId() === forumId) this.selectedForumId.set(null);
+  }
+
+  /**
    * Applies loaded cohort data (me, community info, forums) and resolves the forum selection:
    * the preferred forum, else the current one, as long as it exists among all forums.
    */
@@ -121,6 +141,26 @@ export class CommunityStore {
     this.forums.set(data.forums);
     this.selectedForumId.set(
       this.resolveSelectedId(data.forums, preferredForumId ?? this.selectedForumId()),
+    );
+  }
+
+  /** True when this cohort is already in the store and neither failed nor is loading. */
+  isLoadedFor(cohortId: string): boolean {
+    return (
+      this.currentCohortId() === cohortId &&
+      this.community() !== null &&
+      this.error() === null &&
+      !this.isLoading()
+    );
+  }
+
+  /**
+   * Selects the preferred forum on already loaded data, with the same rule as `applyCohortData`:
+   * null keeps the current selection, an unknown id leaves it empty.
+   */
+  selectPreferredForum(preferredForumId: string | null): void {
+    this.selectedForumId.set(
+      this.resolveSelectedId(this.forums(), preferredForumId ?? this.selectedForumId()),
     );
   }
 

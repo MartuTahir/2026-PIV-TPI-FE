@@ -19,7 +19,6 @@ import {
 } from '@2026-p4-fe/ui';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
-import { DEFAULT_PET } from '../../../challenges/theoretical-challenges/data-access/student-pet';
 import { WellbeingHeroComponent } from '../../../notifications/wellbeing/ui/wellbeing-hero/wellbeing-hero.component';
 import { WellbeingTrendComponent } from '../../../notifications/wellbeing/ui/wellbeing-trend/wellbeing-trend.component';
 import { MenuPetPreviewComponent } from './menu-pet-preview.component';
@@ -78,12 +77,7 @@ import {
         >
           @switch (selected()) {
             @case ('score') {
-              <app-wellbeing-hero
-                [data]="value"
-                [pet]="fallbackPet"
-                [compact]="true"
-                [customPet]="true"
-              >
+              <app-wellbeing-hero [data]="value" [compact]="true" [customPet]="true">
                 @if (active()) {
                   <app-menu-pet-preview wellbeingPet />
                 }
@@ -93,46 +87,111 @@ import {
               <app-wellbeing-trend [evolution]="value.evolution" [compact]="true" />
             }
             @case ('pillars') {
-              <div class="world-menu-wellbeing-pillars">
-                @for (pillar of pillars(); track pillar.key) {
-                  <generic-card padding="sm">
+              <div class="world-menu-pillars-section">
+                @if (pillar(); as item) {
+                  <generic-card padding="md">
                     <article
                       class="world-menu-wellbeing-pillar"
-                      [class.world-menu-pillar-weak]="pillar.key === value.weakest"
+                      [class.world-menu-pillar-weak]="item.key === value.weakest"
                     >
                       <header>
-                        <strong>{{ pillar.name }}</strong>
+                        <div class="world-menu-pillar-title">
+                          <strong class="world-menu-pillar-name">{{ item.name }}</strong>
+                          @if (item.key === value.weakest) {
+                            <generic-badge tone="gold" appearance="soft" size="sm">
+                              {{ 'wellbeing.pillars.weak' | t }}
+                            </generic-badge>
+                          }
+                        </div>
                         <generic-badge size="sm" appearance="outline">
-                          {{ 'wellbeing.pillars.weight' | t: { percent: pillar.weight } }}
+                          {{ 'wellbeing.pillars.weight' | t: { percent: item.weight } }}
                         </generic-badge>
                       </header>
-                      @if (pillar.excluded) {
-                        <p>{{ 'wellbeing.pillars.excluded' | t }}</p>
+
+                      @if (item.excluded) {
+                        <div class="world-menu-pillar-excluded">
+                          <p class="world-menu-pillar-excluded-title">
+                            {{ 'wellbeing.pillars.excluded' | t }}
+                          </p>
+                          <p class="world-menu-pillar-excluded-hint">
+                            {{ 'wellbeing.pillars.excludedHint' | t }}
+                          </p>
+                        </div>
                       } @else {
-                        <span>
-                          <strong>{{ pillar.score }}</strong>
-                          / 100
-                        </span>
-                        @if (pillar.note !== null) {
+                        <div class="world-menu-pillar-score">
+                          <strong class="world-menu-pillar-score-value">{{ item.score }}</strong>
+                          <span class="world-menu-pillar-score-out">/ 100</span>
+                        </div>
+                        @if (item.note !== null) {
                           <generic-progress
                             size="sm"
-                            [value]="pillar.note"
+                            [value]="item.note"
                             [max]="100"
-                            [ariaLabel]="pillar.name"
+                            [ariaLabel]="item.name"
                           />
                         }
-                        <ul>
-                          @for (line of pillar.details; track line.key) {
-                            <li>{{ line.key | t: line.params }}</li>
-                          }
-                        </ul>
-                        @if (pillar.contribution; as contribution) {
-                          <span>{{ 'wellbeing.pillars.contribution' | t: contribution }}</span>
+                        @if (item.details.length > 0) {
+                          <ul class="world-menu-pillar-details">
+                            @for (line of item.details; track line.key) {
+                              <li>{{ line.key | t: line.params }}</li>
+                            }
+                          </ul>
+                        }
+                        @if (item.contribution; as contribution) {
+                          <p class="world-menu-pillar-contribution">
+                            {{ 'wellbeing.pillars.contribution' | t: contribution }}
+                          </p>
                         }
                       }
                     </article>
                   </generic-card>
-                } @empty {
+
+                  @if (pillars().length > 1) {
+                    <nav
+                      class="world-menu-improvement-pager"
+                      [attr.aria-label]="'worldMenu.wellbeingTabs.pillars' | t"
+                    >
+                      <button
+                        genericButton
+                        variant="quiet"
+                        size="sm"
+                        type="button"
+                        class="world-menu-page-arrow"
+                        [disabled]="pillarIndex() === 0"
+                        [attr.aria-label]="'worldMenu.wellbeingTabs.previous' | t"
+                        (click)="showPillar(pillarIndex() - 1)"
+                      >
+                        <generic-icon name="arrow-left" [size]="16" />
+                      </button>
+                      @for (page of pillarPages(); track page) {
+                        <button
+                          genericButton
+                          variant="quiet"
+                          size="sm"
+                          type="button"
+                          class="world-menu-page-number"
+                          [attr.aria-current]="page === pillarIndex() ? 'page' : null"
+                          [attr.aria-label]="'worldMenu.wellbeingTabs.page' | t: { page: page + 1 }"
+                          (click)="showPillar(page)"
+                        >
+                          {{ page + 1 }}
+                        </button>
+                      }
+                      <button
+                        genericButton
+                        variant="quiet"
+                        size="sm"
+                        type="button"
+                        class="world-menu-page-arrow"
+                        [disabled]="pillarIndex() === pillarPages().length - 1"
+                        [attr.aria-label]="'worldMenu.wellbeingTabs.next' | t"
+                        (click)="showPillar(pillarIndex() + 1)"
+                      >
+                        <generic-icon name="arrow-right" [size]="16" />
+                      </button>
+                    </nav>
+                  }
+                } @else {
                   <p>{{ 'worldMenu.noWellbeing' | t }}</p>
                 }
               </div>
@@ -209,9 +268,9 @@ import {
 export class MenuWellbeingComponent {
   readonly courseId = input('');
   readonly active = input(true);
-  protected readonly fallbackPet = DEFAULT_PET;
   protected readonly selected = signal('score');
   protected readonly improvementPage = signal(0);
+  protected readonly pillarPage = signal(0);
   private readonly i18n = inject(I18nPort);
   private readonly data = inject(WellbeingService);
   protected readonly wellbeing = this.data.getMyWellbeing(() => this.courseId() || undefined);
@@ -237,6 +296,17 @@ export class MenuWellbeingComponent {
       contribution: contributionLabel(pillar, locale),
     }));
   });
+  protected readonly pillarIndex = computed(() =>
+    Math.min(this.pillarPage(), Math.max(0, this.pillars().length - 1)),
+  );
+  protected readonly pillar = computed(() => this.pillars()[this.pillarIndex()] ?? null);
+  protected readonly pillarPages = computed(() =>
+    Array.from({ length: this.pillars().length }, (_, page) => page),
+  );
+
+  protected showPillar(page: number): void {
+    if (page >= 0 && page < this.pillarPages().length) this.pillarPage.set(page);
+  }
   // Page one complete recommendation at a time; clamp if a refresh returns fewer recommendations.
   protected readonly improvementIndex = computed(() =>
     Math.min(
@@ -261,6 +331,7 @@ export class MenuWellbeingComponent {
       this.courseId();
       this.selected.set('score');
       this.improvementPage.set(0);
+      this.pillarPage.set(0);
     });
   }
 }

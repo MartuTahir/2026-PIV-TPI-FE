@@ -22,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
@@ -59,12 +60,6 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
   template: `
     <section class="harbor" [attr.aria-label]="'courses.harbor.title' | t">
       <header class="harbor-head">
-        <div class="harbor-title-group">
-          <generic-title [level]="1">{{ 'courses.harbor.title' | t }}</generic-title>
-          <generic-text [muted]="true">
-            {{ 'courses.harbor.subtitle' | t }}
-          </generic-text>
-        </div>
         <app-back-link
           class="harbor-back-btn"
           [to]="cohortId() ? ['/courses', cohortId()] : ['/courses']"
@@ -72,6 +67,12 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
             (cohortId() ? 'courses.harbor.backToCourse' : 'courses.harbor.backToCourses') | t
           "
         />
+        <div class="harbor-title-group">
+          <generic-title [level]="1">{{ 'courses.harbor.title' | t }}</generic-title>
+          <generic-text [muted]="true">
+            {{ 'courses.harbor.subtitle' | t }}
+          </generic-text>
+        </div>
       </header>
 
       <div class="harbor-stage">
@@ -126,7 +127,6 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
               (configChange)="onConfigChange($event)"
               (categoryFocus)="onCategoryFocus($event)"
               (ready)="closeAvatarEditor()"
-              (closed)="closeAvatarEditor()"
             />
           }
 
@@ -164,6 +164,13 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
     .harbor-title-group {
       min-width: 0;
       flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      text-align: end;
+    }
+    .harbor-title-group generic-text {
+      max-width: 100%;
     }
     .harbor-back-btn {
       flex-shrink: 0;
@@ -326,8 +333,10 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
 
   /** Enrolled student courses mapped from active/archived cohorts and accounting ledger. */
   readonly courses = computed<StudentCourse[]>(() => {
+    // value() of a failed resource throws: the sidebar shows its own error instead of the list.
+    if (this.coursesError()) return [];
     const cohorts = this.facade.cohorts();
-    const accountingData = this.accounting.userAccounting.value();
+    const accountingData = valueOr(this.accounting.userAccounting, undefined);
     const courseAccountingMap = new Map<string, CourseBalance>();
     accountingData?.courses.forEach(c => {
       courseAccountingMap.set(c.courseId, c);
@@ -387,7 +396,10 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   }
 
   protected openCourse(cohortId: string): void {
-    void this.router.navigate(['/roadmap/play', cohortId]);
+    void this.router.navigate(['/roadmap/play', cohortId], {
+      queryParams: { from: 'harbor' },
+      state: { from: 'harbor' },
+    });
   }
 
   protected retryInit(): void {

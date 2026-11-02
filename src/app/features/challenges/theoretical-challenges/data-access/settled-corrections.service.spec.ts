@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   BulkRectifyPartialFailure,
   SettledCorrectionsService,
@@ -26,6 +27,7 @@ describe('SettledCorrectionsService', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        { provide: CohortContextFacade, useValue: { cohort: () => null } },
       ],
     });
     http = TestBed.inject(HttpTestingController);

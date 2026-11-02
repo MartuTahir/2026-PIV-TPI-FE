@@ -11,6 +11,7 @@ import {
   UpdateCohortConfigurationRequest,
   readCohortSettings,
 } from '../../data-access/cohort-settings.models';
+import { CourseBaseResponse } from '../../data-access/course-base.models';
 import { CohortSettingsFormComponent } from './cohort-settings-form.component';
 
 describe('CohortSettingsFormComponent', () => {
@@ -44,8 +45,6 @@ describe('CohortSettingsFormComponent', () => {
       settings?: CohortSettings;
       readOnly?: boolean;
       submitting?: boolean;
-      aiEnabled?: boolean;
-      authoringEnabled?: boolean;
     } = {},
   ): void {
     fixture.componentRef.setInput('settings', inputs.settings ?? savedSettings);
@@ -54,12 +53,6 @@ describe('CohortSettingsFormComponent', () => {
     fixture.componentRef.setInput('courseBaseName', 'Programación IV');
     fixture.componentRef.setInput('readOnly', inputs.readOnly ?? false);
     fixture.componentRef.setInput('submitting', inputs.submitting ?? false);
-    if (inputs.aiEnabled !== undefined) {
-      fixture.componentRef.setInput('aiEnabled', inputs.aiEnabled);
-    }
-    if (inputs.authoringEnabled !== undefined) {
-      fixture.componentRef.setInput('authoringEnabled', inputs.authoringEnabled);
-    }
     fixture.detectChanges();
   }
 
@@ -73,6 +66,13 @@ describe('CohortSettingsFormComponent', () => {
         .querySelector('.save-status')
         ?.textContent?.replace(/\s+/g, ' ')
         .trim() ?? ''
+    );
+  }
+
+  function saveErrorCallout(): string {
+    return (
+      (fixture.nativeElement as HTMLElement).querySelector('generic-callout[tone="danger"]')
+        ?.textContent ?? ''
     );
   }
 
@@ -465,8 +465,6 @@ describe('CohortSettingsFormComponent', () => {
       'enrollment',
       'links',
       'integrations',
-      'ai',
-      'advanced',
       'danger',
     ]);
   });
@@ -477,7 +475,7 @@ describe('CohortSettingsFormComponent', () => {
     render();
 
     expect(component.summaries().general).toBe(
-      'Comisión 1 · Visible para: profesores y alumnos · 2 etiquetas',
+      'Comisión 1 · Programación IV · Visible para: profesores y alumnos · 2 etiquetas',
     );
     expect(component.summaries().appearance).toBe('Color: Personalizado (#3A86FF)');
     expect(component.summaries().schedule).toBe(
@@ -486,7 +484,6 @@ describe('CohortSettingsFormComponent', () => {
     expect(component.summaries().enrollment).toContain('Cupo: 40');
     expect(component.summaries().links).toBe('Sin enlaces configurados');
     expect(component.summaries().integrations).toBe('2 servicios conectados');
-    expect(component.summaries().ai).toBe('IA: habilitada · Autoría: deshabilitada');
 
     component.modality.set('HYBRID');
     component.color.set('#f59e0b');
@@ -510,7 +507,7 @@ describe('CohortSettingsFormComponent', () => {
 
     submit();
 
-    expect(component.openSection()).toBe('advanced');
+    expect(component.openSection()).toBe('enrollment');
   });
 
   it('tells in the save bar that there are unsaved changes and only then enables saving', () => {
@@ -529,10 +526,11 @@ describe('CohortSettingsFormComponent', () => {
     expect(saveButton().disabled).toBe(false);
   });
 
-  it('shows the save result in the save bar and hides the bar when read-only', () => {
+  it('shows the save result next to the save bar and hides the bar when read-only', () => {
     fixture.componentRef.setInput('saveError', 'No tenés permiso para modificar este curso.');
     render();
-    expect(saveStatus()).toBe('No tenés permiso para modificar este curso.');
+    // A failed save is a danger callout above the bar, not a line of the status text.
+    expect(saveErrorCallout()).toContain('No tenés permiso para modificar este curso.');
 
     fixture.componentRef.setInput('saveError', '');
     fixture.componentRef.setInput('saveSuccess', true);
@@ -543,174 +541,9 @@ describe('CohortSettingsFormComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.save-bar')).toBeNull();
   });
 
-  it('sends the AI switch with the save and only when it changed', () => {
+  it('does not render the AI section in course settings', () => {
     render();
-    expect(component.aiSwitch()).toBe(true);
-
-    component.aiSwitch.set(false);
-    expect([...component.changedSections()]).toEqual(['ai']);
-    expect(component.summaries().ai).toBe(
-      'Modificado · IA: deshabilitada · Autoría: deshabilitada',
-    );
-
-    submit();
-
-    expect(emitted).toEqual([{ aiEnabled: false }]);
-  });
-
-  describe('painless authoring preference', () => {
-    function switchInputs(): HTMLInputElement[] {
-      return [
-        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>(
-          '[data-section="ai"] generic-switch input',
-        ),
-      ];
-    }
-
-    function authoringSwitchInput(): HTMLInputElement | undefined {
-      return switchInputs()[1];
-    }
-
-    it('starts from the saved preference without turning it into a change', () => {
-      render({ authoringEnabled: true });
-
-      expect(component.authoringSwitch()).toBe(true);
-      expect(component.summaries().ai).toBe('IA: habilitada · Autoría: habilitada');
-      expect(component.hasChanges()).toBe(false);
-    });
-
-    it('emits only the authoring preference when that is the only change', () => {
-      render();
-      component.authoringSwitch.set(true);
-
-      expect(component.changeCount()).toBe(1);
-      expect(component.summaries().ai).toBe('Modificado · IA: habilitada · Autoría: habilitada');
-
-      submit();
-
-      expect(emitted).toEqual([{ authoringEnabled: true }]);
-    });
-
-    it('keeps authoring saved while AI is off and disables its switch', () => {
-      render({ aiEnabled: false, authoringEnabled: true });
-
-      expect(component.authoringSwitch()).toBe(true);
-      expect(component.aiSwitch()).toBe(false);
-      expect(authoringSwitchInput()?.disabled).toBe(true);
-      expect(component.summaries().ai).toBe('IA: deshabilitada · Autoría: requiere IA');
-      expect(component.authoringHint()).toBe(
-        'La autoría quedó guardada; para usarla, activá la IA del curso.',
-      );
-      expect(component.hasChanges()).toBe(false);
-    });
-
-    it('disables authoring while AI is off and enables it when AI is on', () => {
-      render({ aiEnabled: false, authoringEnabled: false });
-      expect(authoringSwitchInput()?.disabled).toBe(true);
-
-      authoringSwitchInput()?.click();
-      fixture.detectChanges();
-      expect(component.authoringSwitch()).toBe(false);
-      expect(component.hasChanges()).toBe(false);
-
-      render({ aiEnabled: true, authoringEnabled: false });
-      expect(authoringSwitchInput()?.disabled).toBe(false);
-    });
-
-    it('does not reset the authoring preference when AI is turned off', () => {
-      render({ aiEnabled: true, authoringEnabled: true });
-      switchInputs()[0].click();
-      fixture.detectChanges();
-
-      expect(component.aiSwitch()).toBe(false);
-      expect(component.authoringSwitch()).toBe(true);
-      expect(authoringSwitchInput()?.disabled).toBe(true);
-      expect(component.summaries().ai).toBe(
-        'Modificado · IA: deshabilitada · Autoría: requiere IA',
-      );
-
-      submit();
-
-      expect(emitted).toEqual([{ aiEnabled: false }]);
-    });
-
-    it('toggles the authoring lock with the visible AI switch', () => {
-      render({ aiEnabled: false, authoringEnabled: true });
-      expect(authoringSwitchInput()?.disabled).toBe(true);
-
-      switchInputs()[0].click();
-      fixture.detectChanges();
-      expect(authoringSwitchInput()?.disabled).toBe(false);
-
-      switchInputs()[0].click();
-      fixture.detectChanges();
-      expect(authoringSwitchInput()?.disabled).toBe(true);
-      expect(component.authoringSwitch()).toBe(true);
-      expect(component.hasChanges()).toBe(false);
-    });
-
-    it('discards the authoring change back to the saved preference', () => {
-      render({ authoringEnabled: true });
-      component.authoringSwitch.set(false);
-      expect(component.hasChanges()).toBe(true);
-
-      component.discard();
-
-      expect(component.authoringSwitch()).toBe(true);
-      expect(component.hasChanges()).toBe(false);
-    });
-
-    it('disables the authoring switch while the form is read-only or saving', () => {
-      render({ readOnly: true });
-      expect(authoringSwitchInput()?.disabled).toBe(true);
-
-      render({ submitting: true });
-      expect(authoringSwitchInput()?.disabled).toBe(true);
-    });
-  });
-
-  it('lets AI be turned on without an approved calibration and shows the reminder', () => {
-    fixture.componentRef.setInput('aiEnabled', false);
-    fixture.componentRef.setInput(
-      'aiCalibrationHint',
-      'Para activar el curso, la calibración de la IA debe estar aprobada.',
-    );
-    render();
-    const hint = (): string =>
-      (fixture.nativeElement as HTMLElement).querySelector('[data-section="ai"]')?.textContent ??
-      '';
-    expect(hint()).not.toContain('la calibración de la IA debe estar aprobada');
-
-    component.aiSwitch.set(true);
-    fixture.detectChanges();
-
-    expect(hint()).toContain('la calibración de la IA debe estar aprobada');
-    submit();
-    expect(emitted).toEqual([{ aiEnabled: true }]);
-  });
-
-  it('discards a pending AI change', () => {
-    render();
-    component.aiSwitch.set(false);
-
-    component.discard();
-
-    expect(component.aiSwitch()).toBe(true);
-    expect(component.hasChanges()).toBe(false);
-  });
-
-  it('keeps the AI switch enabled in both directions: a missing calibration records a request', () => {
-    const switchDisabled = (): boolean =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
-        '[data-section="ai"] generic-switch input',
-      )?.disabled ?? false;
-    fixture.componentRef.setInput('aiEnabled', false);
-    render();
-    expect(switchDisabled()).toBe(false);
-
-    fixture.componentRef.setInput('aiEnabled', true);
-    fixture.detectChanges();
-    expect(switchDisabled()).toBe(false);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-section="ai"]')).toBeNull();
   });
 
   it('never sends the legacy Git organization when another setting changes', () => {
@@ -766,13 +599,6 @@ describe('CohortSettingsFormComponent', () => {
       component.shortDescription.set('Lunes y miércoles');
 
       expect(component.changes().settings?.shortDescription).toBe('Lunes y miércoles');
-      expect(component.changeCount()).toBe(1);
-    });
-
-    it('counts the AI switch as a change', () => {
-      render();
-      component.aiSwitch.set(false);
-
       expect(component.changeCount()).toBe(1);
     });
 
@@ -874,7 +700,7 @@ describe('CohortSettingsFormComponent', () => {
       component.displayName.set('x'.repeat(101));
       component.registrationAlertDays.set('0');
 
-      expect([...component.invalidSections()]).toEqual(['general', 'advanced']);
+      expect([...component.invalidSections()]).toEqual(['general', 'enrollment']);
     });
 
     it('draws the danger zone in its own tone and never marks it', () => {
@@ -985,13 +811,14 @@ describe('CohortSettingsFormComponent', () => {
       expect(buttons()[1].textContent).toContain('Guardando');
     });
 
-    it('prefers the save error over the change count', () => {
+    it('keeps the change count while the save error is shown above the bar', () => {
       fixture.componentRef.setInput('saveError', 'No se pudo guardar.');
       render();
       component.displayName.set('Otra');
       fixture.detectChanges();
 
-      expect(saveStatus()).toBe('No se pudo guardar.');
+      expect(saveErrorCallout()).toContain('No se pudo guardar.');
+      expect(saveStatus()).toBe('Tenés 1 cambio sin guardar');
     });
   });
 
@@ -999,7 +826,9 @@ describe('CohortSettingsFormComponent', () => {
     it('tells who can see a private course', () => {
       render({ settings: { ...savedSettings, visibility: 'PRIVATE', tags: [] } });
 
-      expect(component.summaries().general).toBe('Comisión 1 · Visible para: profesores');
+      expect(component.summaries().general).toBe(
+        'Comisión 1 · Programación IV · Visible para: profesores',
+      );
     });
 
     it('falls back to the course name when the display name is empty', () => {
@@ -1063,16 +892,6 @@ describe('CohortSettingsFormComponent', () => {
 
       expect(component.summaries().enrollment).toContain('Inscripción: cerrada');
     });
-
-    it('labels the AI usage and the advanced alert', () => {
-      render();
-      component.aiSwitch.set(false);
-
-      expect(component.summaries().ai).toBe(
-        'Modificado · IA: deshabilitada · Autoría: deshabilitada',
-      );
-      expect(component.summaries().advanced).toBe('Alerta de inscripción: a los 7 días');
-    });
   });
 });
 
@@ -1097,7 +916,6 @@ describe('CohortSettingsFormComponent in English', () => {
 
     expect(component.summaries().general).toBe('Section 1 · Visible to: professors');
     expect(component.summaries().schedule).toContain('Modality: ');
-    expect(component.summaries().ai).toBe('AI: enabled · Authoring: disabled');
     expect(component.changeCountLabel()).toBe('You have 0 unsaved changes');
 
     component.displayName.set('Section 2');
@@ -1105,10 +923,212 @@ describe('CohortSettingsFormComponent in English', () => {
 
     expect(component.summaries().general).toMatch(/^Modified · /);
     expect(component.changeCountLabel()).toBe('You have 1 unsaved change');
+  });
+});
 
-    component.authoringSwitch.set(true);
+describe('CohortSettingsFormComponent subject', () => {
+  let fixture: ComponentFixture<CohortSettingsFormComponent>;
+  let component: CohortSettingsFormComponent;
+  let emitted: UpdateCohortConfigurationRequest[];
+
+  const subjects: CourseBaseResponse[] = [
+    { id: 'base-prog', institutionId: 'inst-1', name: 'Programación IV', createdAt: '2026-01-01' },
+    { id: 'base-eng', institutionId: 'inst-1', name: 'Inglés I', createdAt: '2026-01-01' },
+    { id: 'base-arq', institutionId: 'inst-1', name: 'Arquitectura', createdAt: '2026-01-01' },
+  ];
+
+  function render(
+    inputs: {
+      courseBases?: CourseBaseResponse[];
+      currentId?: string;
+      currentName?: string;
+      displayName?: string;
+      readOnly?: boolean;
+      unavailable?: boolean;
+      loading?: boolean;
+    } = {},
+  ): void {
+    fixture.componentRef.setInput(
+      'settings',
+      readCohortSettings({ displayName: inputs.displayName ?? '' }),
+    );
+    fixture.componentRef.setInput('initialStartDate', '2026-04-01');
+    fixture.componentRef.setInput('initialEndDate', '2026-07-31');
+    fixture.componentRef.setInput('courseBaseName', inputs.currentName ?? 'Programación IV');
+    fixture.componentRef.setInput('initialCourseBaseId', inputs.currentId ?? 'base-prog');
+    fixture.componentRef.setInput('courseBases', inputs.courseBases ?? subjects);
+    fixture.componentRef.setInput('courseBasesUnavailable', inputs.unavailable ?? false);
+    fixture.componentRef.setInput('courseBasesLoading', inputs.loading ?? false);
+    fixture.componentRef.setInput('readOnly', inputs.readOnly ?? false);
+    fixture.detectChanges();
+  }
+
+  function subjectSelect(): HTMLSelectElement {
+    return (fixture.nativeElement as HTMLElement).querySelector('.subject-select select')!;
+  }
+
+  function retryButton(): HTMLButtonElement | null {
+    return (fixture.nativeElement as HTMLElement).querySelector(
+      '.three-columns generic-button button',
+    );
+  }
+
+  function subjectField(): string {
+    return (
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('.subject-select')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim() ?? ''
+    );
+  }
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [CohortSettingsFormComponent],
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
+    }).compileComponents();
+    fixture = TestBed.createComponent(CohortSettingsFormComponent);
+    component = fixture.componentInstance;
+    emitted = [];
+    component.saved.subscribe(changes => emitted.push(changes));
+  });
+
+  it('offers the active subjects sorted by name, starting on the current one', () => {
+    render();
+
+    expect(component.subjectOptions().map(option => option.label)).toEqual([
+      'Arquitectura',
+      'Inglés I',
+      'Programación IV',
+    ]);
+    expect(component.courseBaseId()).toBe('base-prog');
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('keeps a deactivated current subject as the first option', () => {
+    render({ currentId: 'base-old', currentName: 'Programación III' });
+
+    expect(component.subjectOptions()[0]).toEqual({
+      value: 'base-old',
+      label: 'Programación III',
+    });
+    expect(component.subjectOptions().length).toBe(4);
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('sends the new subject and marks the general section as modified', () => {
+    render();
+    component.courseBaseId.set('base-eng');
     fixture.detectChanges();
 
-    expect(component.summaries().ai).toContain('Authoring: enabled');
+    expect(component.sectionState('general')).toBe('modified');
+    expect(component.changeCount()).toBe(1);
+
+    component.submit();
+
+    expect(emitted).toEqual([{ courseBaseId: 'base-eng' }]);
+  });
+
+  it('sends the subject together with the other changes', () => {
+    render();
+    component.courseBaseId.set('base-arq');
+    component.endDate.set('2026-08-15');
+
+    component.submit();
+
+    expect(emitted).toEqual([{ courseBaseId: 'base-arq', endDate: '2026-08-15' }]);
+  });
+
+  it('sends nothing when the current subject is picked again', () => {
+    render();
+    component.courseBaseId.set('base-eng');
+    component.courseBaseId.set('base-prog');
+
+    expect(component.hasChanges()).toBe(false);
+    expect(component.changes()).toEqual({});
+  });
+
+  it('tells what moving the course keeps, naming the subject picked', () => {
+    render();
+
+    expect(subjectField()).toContain('Materia');
+    expect(subjectField()).toContain('Se mantienen sus alumnos, profesores y contenido.');
+
+    component.courseBaseId.set('base-eng');
+    fixture.detectChanges();
+
+    expect(subjectField()).toContain('el curso pasa a «Inglés I»');
+  });
+
+  it('uses the subject picked in the summary when the course has no display name', () => {
+    render();
+    component.courseBaseId.set('base-eng');
+    fixture.detectChanges();
+
+    expect(component.subjectName()).toBe('Inglés I');
+    expect(component.summaries().general).toContain('Inglés I');
+  });
+
+  it('shows the subject picked beside the display name in the summary', () => {
+    render({ displayName: 'Comisión 1' });
+    component.courseBaseId.set('base-eng');
+    fixture.detectChanges();
+
+    expect(component.summaries().general).toContain('Comisión 1 · Inglés I');
+  });
+
+  it('restores the saved subject when the changes are discarded', () => {
+    render();
+    component.courseBaseId.set('base-eng');
+
+    component.discard();
+
+    expect(component.courseBaseId()).toBe('base-prog');
+    expect(component.hasChanges()).toBe(false);
+  });
+
+  it('cannot be changed while the course is read only', () => {
+    render({ readOnly: true });
+
+    expect(subjectSelect().disabled).toBe(true);
+  });
+
+  it('explains that only the current subject is offered when the list could not be read', () => {
+    render({ courseBases: [], unavailable: true });
+
+    expect(component.subjectOptions()).toEqual([{ value: 'base-prog', label: 'Programación IV' }]);
+    expect(subjectSelect().disabled).toBe(true);
+    expect(subjectField()).toContain('No pudimos cargar las materias.');
+  });
+
+  it('offers to read the subjects again after they failed', () => {
+    render({ courseBases: [], unavailable: true });
+    let retries = 0;
+    component.subjectsRetry.subscribe(() => retries++);
+
+    retryButton()!.click();
+
+    expect(retries).toBe(1);
+  });
+
+  it('offers no retry while the subjects are fine or the course is read only', () => {
+    render();
+    expect(retryButton()).toBeNull();
+
+    render({ courseBases: [], unavailable: true, readOnly: true });
+    expect(retryButton()).toBeNull();
+  });
+
+  it('says it is reading the subjects and waits for them', () => {
+    render({ courseBases: [], loading: true });
+
+    expect(subjectSelect().disabled).toBe(true);
+    expect(subjectField()).toContain('Buscando las materias…');
+  });
+
+  it('is enabled when there is another subject to pick', () => {
+    render();
+
+    expect(subjectSelect().disabled).toBe(false);
   });
 });

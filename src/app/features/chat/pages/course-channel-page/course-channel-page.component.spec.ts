@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { HttpResourceRef } from '@angular/common/http';
-import { signal } from '@angular/core';
+import { signal, Signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -32,6 +32,7 @@ import { ChatPanelDataService } from '../../data-access/chat-panel-data.service'
 import { ChatService } from '../../data-access/chat.service';
 import { ChatClearConfirmComponent } from '../../ui/chat-clear-confirm/chat-clear-confirm.component';
 import { CourseChannelPageComponent } from './course-channel-page.component';
+import { AgentAvailabilityService } from '../../../../shared/agent/agent-availability.service';
 
 class MockChatService {
   readonly channelValue = signal<CourseChannel | undefined>({
@@ -64,6 +65,7 @@ class MockChatService {
   readonly conversationRows = signal<readonly Conversation[]>([]);
   readonly conversations = {
     value: this.conversationRows.asReadonly(),
+    hasValue: (): boolean => true,
     error: (): undefined => undefined,
   };
   readonly mutedCalls: { channelId: string; muted: boolean }[] = [];
@@ -182,9 +184,11 @@ describe('CourseChannelPageComponent', () => {
   let toast: MockToastService;
   let panelData: MockChatPanelDataService;
   let queryParams: BehaviorSubject<ParamMap>;
+  const agentAvailable = signal(true);
 
   beforeEach(async () => {
     TestBed.resetTestingModule();
+    agentAvailable.set(true);
     chatService = new MockChatService();
     channelState = new MockChatChannelStateService();
     stomp = new MockChatStompService();
@@ -214,6 +218,10 @@ describe('CourseChannelPageComponent', () => {
         { provide: ChatStompService, useValue: stomp },
         { provide: ToastService, useValue: toast },
         { provide: ChatPanelDataService, useValue: panelData },
+        {
+          provide: AgentAvailabilityService,
+          useValue: { availability: (): Signal<boolean> => agentAvailable.asReadonly() },
+        },
       ],
     }).compileComponents();
 
@@ -343,6 +351,15 @@ describe('CourseChannelPageComponent', () => {
     it('offers the agent and the named members of an active group, without the author', () => {
       expect(fixture.componentInstance.mentionCandidates()).toEqual([
         { userId: 'agent', name: 'agente', role: 'AGENT' },
+        { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
+        { userId: 'student-2', name: 'Bruno Pérez', role: 'STUDENT' },
+      ]);
+    });
+
+    it('does not offer the agent once the teacher turns it off', () => {
+      agentAvailable.set(false);
+
+      expect(fixture.componentInstance.mentionCandidates()).toEqual([
         { userId: 'teacher-1', name: 'Brenda Gil', role: 'PROFESSOR' },
         { userId: 'student-2', name: 'Bruno Pérez', role: 'STUDENT' },
       ]);
@@ -638,6 +655,50 @@ describe('CourseChannelPageComponent', () => {
       expect(element().querySelector('.message__quote')?.textContent).toContain(
         'Mensaje no disponible',
       );
+    });
+
+    it('quotes an answered line the server sent as unavailable from the loaded history', () => {
+      const QUESTION_ID = '4f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a31';
+      channelState.messages.set([
+        line({ id: QUESTION_ID, authorId: 'student-1', text: '@agente que es Java?' }),
+        line({
+          agent: true,
+          authorId: 'llm-service',
+          text: 'Java es un lenguaje orientado a objetos.',
+          replyTo: {
+            messageId: QUESTION_ID,
+            type: 'QUOTE',
+            authorId: null,
+            content: null,
+            available: false,
+          },
+        }),
+      ]);
+      fixture.detectChanges();
+
+      const quote = element().querySelector('.message__quote');
+      expect(quote?.textContent).toContain('@agente que es Java?');
+      expect(quote?.textContent).not.toContain('Mensaje no disponible');
+    });
+
+    it('draws no quote on an agent answer whose question is not loaded', () => {
+      channelState.messages.set([
+        line({
+          agent: true,
+          authorId: 'llm-service',
+          text: 'Hola, ¿de qué tema querés hablar hoy?',
+          replyTo: {
+            messageId: '4f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a31',
+            type: 'QUOTE',
+            authorId: null,
+            content: null,
+            available: false,
+          },
+        }),
+      ]);
+      fixture.detectChanges();
+
+      expect(element().querySelector('.message__quote')).toBeNull();
     });
 
     it('starts the reply of the message the person picked in its menu', () => {

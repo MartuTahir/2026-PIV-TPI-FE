@@ -27,6 +27,7 @@ import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { errorCodeMessage } from '../../../../../core/http';
 import { ToastService } from '../../../../../core/services/toast.service';
 
+import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { cohortContextAiPermission } from '../../../utils/course-ai-permission';
 
@@ -53,8 +54,8 @@ import {
 import { RecalculationConfirmComponent } from '../../ui/recalculation-confirm/recalculation-confirm.component';
 import { QuestionWorkspaceComponent } from '../../ui/question-workspace/question-workspace.component';
 import { questionTypeChoicesOf } from '../../ui/question-type-picker/question-type-choices';
+import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
-import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 
 /**
  * Whether two category choices hold the same categories, in any order.
@@ -92,6 +93,7 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
     TheoryItemFormComponent,
     RecalculationConfirmComponent,
     ItemCategoryPickerComponent,
+    StatementViewComponent,
     TPipe,
   ],
   templateUrl: './question-editor-page.component.html',

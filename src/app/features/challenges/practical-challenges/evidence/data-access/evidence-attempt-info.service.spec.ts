@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { provideFakeI18n } from '../../../../../core/i18n/i18n-testing';
 
 import { EvidenceAttemptInfoService } from './evidence-attempt-info.service';
@@ -50,6 +51,10 @@ describe('EvidenceAttemptInfoService', () => {
     const submission = http.expectOne(SUBMISSION_URL);
 
     expect(correction.request.headers.get('Accept-Language')).toBe('es-AR');
+    // Each section shows its own failure with Retry: none of the reads toasts.
+    for (const request of [context, correction, submission]) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    }
 
     context.flush({ id: ATTEMPT, title: 'Challenge' });
     correction.flush({ attemptId: ATTEMPT, score: 80 });

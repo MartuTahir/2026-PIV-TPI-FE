@@ -104,7 +104,12 @@ export class PostAttachmentUploadComponent {
   /** Emits the confirmed picker selection and resets modal state for the next use. */
   confirmSelection(): void {
     const files = this.pickerFiles();
-    if (files.length) this.filesSelected.emit(files);
+    if (files.length) {
+      this.filesSelected.emit(files);
+      if (this.showUploadAction()) {
+        this.uploadRequested.emit();
+      }
+    }
     this.pickerFiles.set([]);
     this.pickerOpen.set(false);
   }

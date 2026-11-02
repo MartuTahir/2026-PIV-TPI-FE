@@ -18,6 +18,7 @@ describe('TeacherPanelStudentComparatorComponent', () => {
     overrides: Partial<StudentRowView> = {},
   ): StudentRowView => ({
     studentId: id,
+    courseId: 'C-1',
     name,
     email: `${id}@example.com`,
     hasAccount: true,
@@ -117,8 +118,26 @@ describe('TeacherPanelStudentComparatorComponent', () => {
     const shown = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(shown).not.toContain(ghostA.slice(0, 8));
     expect(shown).not.toContain(ghostB.slice(0, 8));
-    // THEN the first student, without an email, shows only its legajo line; the second shows both
-    expect(fixture.debugElement.queryAll(By.css('.student-info .muted')).length).toBe(3);
+    // THEN the first student, with neither email nor legajo, shows no line; the second shows both
+    expect(fixture.debugElement.queryAll(By.css('.student-info .muted')).length).toBe(2);
+  });
+
+  it('comparator_professorWithoutLegajos_showsTheNamesWithNoLegajoOrDash', () => {
+    // GIVEN: the users directory keeps email and legajo from a PROFESSOR
+    const forProfessor = { email: '', legajo: '—' };
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('students', [
+      mockStudent('stu-1', 'Ana Pérez', forProfessor),
+      mockStudent('stu-2', 'Bruno Díaz', forProfessor),
+    ]);
+    fixture.detectChanges();
+
+    // THEN: the names alone, never "(—)" nor a "Leg. —" line
+    expect(component.optionsForA().map(option => option.label)).toEqual([
+      'Ana Pérez',
+      'Bruno Díaz',
+    ]);
+    expect(fixture.debugElement.queryAll(By.css('.student-info .muted')).length).toBe(0);
   });
 
   it('comparator_whenOpenWithStudents_autoSelectsFirstTwoStudentsAndRendersComparison', () => {

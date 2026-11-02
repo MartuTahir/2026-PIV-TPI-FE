@@ -1,6 +1,6 @@
 import type { UserNotification } from './models/notification.model';
 
-const ALERT_TYPE = /ALERT|INACTIV|RISK|EXPIR/;
+const ALERT_TYPE = /ALERT|INACTIV|RISK|EXPIR|RETENTION|VENCIMIENTO|PREAVISO/;
 const ALERT_ACTION = /INACTIV|ALERT/;
 const GRADE_TYPE = /GRADE|EVALUATION|CALIFIC/;
 
@@ -22,6 +22,12 @@ export function presentedCategory(item: UserNotification): string | null {
   }
   if (GRADE_TYPE.test(type) || title.includes('calificaci')) {
     return 'GRADES';
+  }
+  if (type === 'CHAT_MESSAGE_SENT' || type.startsWith('CHAT_')) {
+    return 'CHAT';
+  }
+  if (type.startsWith('CHALLENGE_') || type.startsWith('DESAFIO_')) {
+    return 'CHALLENGES';
   }
   const stored = item.category?.trim();
   if (!stored) return null;

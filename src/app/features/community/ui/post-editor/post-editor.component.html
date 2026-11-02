@@ -1,7 +1,7 @@
 <generic-card padding="md" class="editor-card">
   @if (showHeader()) {
     <div class="form-header">
-      <generic-title [level]="1">
+      <generic-title [level]="2">
         {{
           (isEditMode()
             ? 'community.thread.edit.title'
@@ -180,7 +180,7 @@
             [required]="true"
             [disabled]="isBodyDisabled()"
           />
-          @if (!isResolution() && !isEditMode()) {
+          @if (!isResolution() && !isEditMode() && agentAvailable()) {
             <div class="agent-mention">
               <p class="agent-mention-hint">{{ 'community.agentNote.mentionHint' | t }}</p>
               <button

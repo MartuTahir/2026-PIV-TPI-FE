@@ -25,6 +25,7 @@ import {
   GenericIcon,
   GenericSearchField,
   GenericSpinner,
+  GenericSwitch,
   GenericText,
   type GenericFilterChipOption,
   type GenericIconName,
@@ -44,6 +45,7 @@ import {
   evidenceTrailCategory,
   evidenceValueText,
 } from '../../evidence-catalog';
+import { isTechnicalEvent } from '../../evidence-technical-events';
 import { EvidenceTelemetryRange } from '../../data-access/evidence-telemetry.models';
 import {
   ConfidenceLabel,
@@ -167,6 +169,7 @@ const PREFETCH_THRESHOLD_ROWS = 10;
     GenericIcon,
     GenericSearchField,
     GenericSpinner,
+    GenericSwitch,
     GenericText,
     TPipe,
   ],
@@ -363,6 +366,11 @@ const PREFETCH_THRESHOLD_ROWS = 10;
               [options]="categoryOptions()"
               [value]="[category()]"
               (valueChange)="onCategory($event)"
+            />
+            <generic-switch
+              [label]="'evidencePanel.timeline.technical.label' | t"
+              [hint]="technicalHint()"
+              [(checked)]="showTechnical"
             />
           </div>
           @if (rows().length === 0 && !loading()) {
@@ -1270,8 +1278,10 @@ export class EvidenceTimelineComponent {
     const types = this.typeSelections();
     const range = this.timeRange();
     const query = this.normalizedQuery();
+    const hideTechnical = !this.showTechnical() && !types.length;
     return this.items().filter(
       item =>
+        !(hideTechnical && isTechnicalEvent(item)) &&
         (!groups.length || groups.includes(this.eventGroup(item.type))) &&
         (!types.length || types.includes(item.type)) &&
         (!range ||
@@ -1280,6 +1290,23 @@ export class EvidenceTimelineComponent {
         (!query || this.searchText(item).includes(query)),
     );
   });
+
+  /**
+   * Capture bookkeeping (heartbeats, snapshots, automatic pushes) is hidden unless the professor asks for
+   * it or narrows the list to a type, so an explicit choice is never emptied by this rule.
+   */
+  readonly showTechnical = signal(false);
+  private readonly technicalCount = computed(
+    () => this.items().filter(item => isTechnicalEvent(item)).length,
+  );
+  readonly technicalHint = computed(() =>
+    this.i18n.t(
+      this.showTechnical()
+        ? 'evidencePanel.timeline.technical.shown'
+        : 'evidencePanel.timeline.technical.hidden',
+      { count: this.technicalCount() },
+    ),
+  );
 
   /** Free text over the loaded rows; it narrows the view only, the server query stays the same. */
   readonly query = signal('');

@@ -8,6 +8,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import { COURSE_MARKET_SECTIONS } from '../../ui/course-market-header/course-market-header.component';
 import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
+import { MarketReturnService } from '../../data-access/market-return.service';
 import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
 
 /** One data boundary for the header of every course market tab. */
@@ -54,6 +55,7 @@ import { CourseMarketHeaderComponent } from '../../ui/course-market-header';
         [coursesLoading]="data.assigned.isLoading()"
         [balance]="balance()"
         [reservedBalance]="reserved()"
+        [returnTo]="returnTo()"
       >
         <ng-container [ngTemplateOutlet]="purchaseTracking" />
       </app-course-market-header>
@@ -90,7 +92,10 @@ export class MarketHeaderComponent {
     { initialValue: this.router.url },
   );
   protected readonly activeSection = computed(() => {
-    const path = this.url().split(/[?#]/)[0].split('/')[4] ?? '';
+    // The segment after `market`: an organisation prefix (`/o/tup/courses/...`) shifts the indexes.
+    const segments = this.url().split(/[?#]/)[0].split('/');
+    const market = segments.indexOf('market');
+    const path = market < 0 ? '' : (segments[market + 1] ?? '');
     return path === 'offers' ? 'catalog' : path || 'showcase';
   });
   protected readonly items = computed<GenericNavTabItem[]>(() => {
@@ -116,6 +121,9 @@ export class MarketHeaderComponent {
   private readonly wallet = computed(() => this.data.walletOf(this.courseId()));
   protected readonly balance = computed(() => this.wallet()?.available ?? null);
   protected readonly reserved = computed(() => this.wallet()?.reserved ?? null);
+  private readonly marketReturn = inject(MarketReturnService);
+  /** The 3D world unit the market was opened from (#1369). */
+  protected readonly returnTo = computed(() => this.marketReturn.returnUrlFor(this.courseId()));
 
   constructor() {
     effect(() => this.data.openAccount(this.showInventory() ? this.courseId() : undefined));

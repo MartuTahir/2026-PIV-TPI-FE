@@ -14,6 +14,7 @@ const result = (over: Partial<AttemptResult> = {}): AttemptResult => ({
   grade: 60,
   submittedAt: null,
   items: [],
+  manuallyAdjusted: false,
   ...over,
 });
 
@@ -63,6 +64,15 @@ describe('attempt review', () => {
         { label: '1', text: 'y' },
         { label: '2', text: 'x' },
       ]);
+    });
+
+    it('shows a missing field of a pair or an ordering empty instead of "undefined"', () => {
+      expect(describeResponse('ORDERING', {}, { order: [undefined, 'x'] }, t)).toEqual([
+        { label: '1', text: '' },
+        { label: '2', text: 'x' },
+      ]);
+      const lines = describeResponse('MATCHING', {}, { pairs: [{ left: 'a' }] }, t);
+      expect(lines).toEqual([{ label: 'a', text: '' }]);
     });
 
     it('reads the pairs of a matching in the order of the left column', () => {
@@ -203,6 +213,29 @@ describe('attempt review', () => {
       expect(review.grade).toBeNull();
       expect(review.questions.every(q => q.outcome === 'pending')).toBe(true);
       expect(review.questions[0].pointsPossible).toBe('5,00');
+    });
+
+    it('never shows the weighted criteria of an open answer to the student (D24)', () => {
+      // Even if a payload leaked the criterion, the review only reads the answer and the points.
+      const leaked = {
+        ...view,
+        questions: view.questions.map(question => ({
+          ...question,
+          criterion: {
+            gradingInstructions: 'General instruction',
+            criteria: [
+              { key: 'concept', name: 'Secret criterion', description: 'Hidden', weight: 100 },
+            ],
+          },
+        })),
+      } as StudentContent;
+
+      const review = buildAttemptReview(leaked, result(), new FakeI18nPort());
+
+      const shown = JSON.stringify(review);
+      expect(shown).not.toContain('Secret criterion');
+      expect(shown).not.toContain('Hidden');
+      expect(shown).not.toContain('General instruction');
     });
   });
 });

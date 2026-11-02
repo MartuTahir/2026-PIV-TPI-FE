@@ -50,8 +50,20 @@ describe('QuestionImportPageComponent (HU108)', () => {
   /** The import page is opened from the bank of a course (HU111). */
   const courseRoute = (
     cohortId: string,
-  ): { pathFromRoot: { paramMap: Observable<ParamMap> }[] } => ({
+  ): {
+    pathFromRoot: { paramMap: Observable<ParamMap> }[];
+    snapshot: { queryParams: Record<string, string> };
+  } => ({
     pathFromRoot: [{ paramMap: of(convertToParamMap({ cohortId })) }],
+    snapshot: {
+      queryParams: {
+        q: 'testing',
+        type: 'MULTIPLE_CHOICE',
+        category: '7',
+        sort: 'updated_at,desc',
+        page: '2',
+      },
+    },
   });
 
   const csv = (name = 'preguntas.csv'): File => new File(['type,statement\n'], name);
@@ -202,6 +214,82 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(exportFile).toHaveBeenCalledWith('course-1', 'xlsx');
     expect(saveBlob).toHaveBeenCalledWith(blob, expect.stringMatching(/\.xlsx$/));
     expect(importFile).not.toHaveBeenCalled();
+  });
+
+  it('puts the ghost cancel before the primary download in the export options', () => {
+    render();
+    const root = fixture.nativeElement as HTMLElement;
+    Array.from(root.querySelectorAll('button'))
+      .find(button => button.textContent?.trim() === 'Exportar')
+      ?.click();
+    refresh();
+
+    const buttons = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('#question-export-options button'),
+    );
+
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Cancelar', 'Descargar']);
+    expect(buttons[0].classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(buttons[1].classList.contains('tpi-btn-primary')).toBe(true);
+  });
+
+  it('returns to the course bank with the previous search and page', () => {
+    render();
+
+    expect(fixture.componentInstance.bankReturnLink()).toBe(
+      '/courses/course-1/question-bank?q=testing&type=MULTIPLE_CHOICE&category=7&sort=updated_at,desc&page=2',
+    );
+    const backLink = (fixture.nativeElement as HTMLElement).querySelector('app-back-link');
+    expect(backLink?.textContent).toContain('Volver al banco');
+    expect(backLink?.querySelector('a')?.getAttribute('href')).toBe(
+      '/courses/course-1/question-bank?q=testing&type=MULTIPLE_CHOICE&category=7&sort=updated_at,desc&page=2',
+    );
+  });
+
+  it('clears bank filters and pagination after importing questions through either return link', () => {
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    importOn(page, csv());
+
+    expect(page.bankReturnTree().queryParams).toEqual({});
+    const backLink = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+    expect(backLink?.getAttribute('href')).toBe('/courses/course-1/question-bank');
+    page.backToBank();
+    expect(navigate).toHaveBeenCalledWith('/courses/course-1/question-bank');
+  });
+
+  it('keeps the original bank context when an import adds no questions or fails', () => {
+    importFile.mockReturnValue(of(result({ addedCount: 0, added: [] })));
+    const page = render();
+    const originalReturn = page.bankReturnLink();
+
+    importOn(page, csv());
+    expect(page.bankReturnLink()).toBe(originalReturn);
+    page.importAnother();
+    importFile.mockReturnValue(throwError(() => new Error('Unavailable')));
+    importOn(page, csv());
+    expect(page.bankReturnLink()).toBe(originalReturn);
+  });
+
+  it('keeps the bank unfiltered after importing again without adding questions', () => {
+    importFile.mockReturnValue(of(result()));
+    const page = render();
+    importOn(page, csv());
+
+    page.importAnother();
+    refresh();
+    expect(page.bankReturnTree().queryParams).toEqual({});
+    importFile.mockReturnValue(of(result({ addedCount: 0, added: [] })));
+    importOn(page, csv('second.csv'));
+    expect(page.bankReturnTree().queryParams).toEqual({});
+    page.onFilesSelected([csv('third.csv')]);
+    expect(page.bankReturnTree().queryParams).toEqual({});
+    importFile.mockReturnValue(throwError(() => new Error('Unavailable')));
+    page.submit();
+    refresh();
+    expect(page.bankReturnTree().queryParams).toEqual({});
   });
 
   it('prevents concurrent exports and offers JSON after a format compatibility rejection', () => {
@@ -695,6 +783,7 @@ describe('QuestionImportPageComponent (HU108)', () => {
     const navigateSpy = vi
       .spyOn(router, 'navigate')
       .mockImplementation(() => Promise.resolve(true));
+    const navigateByUrlSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const page = render();
 
     page.openExisting({
@@ -711,7 +800,9 @@ describe('QuestionImportPageComponent (HU108)', () => {
     ]);
 
     page.backToBank();
-    expect(navigateSpy).toHaveBeenCalledWith(['/courses', 'course-1', 'question-bank']);
+    expect(navigateByUrlSpy).toHaveBeenCalledWith(
+      '/courses/course-1/question-bank?q=testing&type=MULTIPLE_CHOICE&category=7&sort=updated_at,desc&page=2',
+    );
   });
 
   it('switches the summary and the tables to the new language with a result on screen', async () => {

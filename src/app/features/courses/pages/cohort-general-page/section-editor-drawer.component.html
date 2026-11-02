@@ -17,7 +17,7 @@
   >
     <app-section-settings-editor
       #sectionSettings
-      [section]="section()"
+      [section]="effectiveSection()"
       [embedded]="true"
       [saving]="saving()"
       (saved)="save()"

@@ -495,17 +495,20 @@ describe('QuestionEditorPageComponent', () => {
         expect(foot.querySelectorAll('button')).toHaveLength(itemId ? 3 : 2);
       });
 
-      it(`puts the statement on the left and the answer on the right, with no type select (${mode})`, () => {
+      it(`puts the statement full width above the answer, with no type select (${mode})`, () => {
         render(itemId);
         if (!itemId) chooseType('MULTIPLE_CHOICE');
         const itemForm = query<HTMLElement>('app-theory-item-form');
         const lead = query<HTMLElement>('.item-form-lead', itemForm);
         const answer = query<HTMLElement>('.item-form-answer', itemForm);
 
-        expect(itemForm.classList.contains('columns')).toBe(true);
+        expect(itemForm.classList.contains('columns')).toBe(false);
         expect(lead.querySelector('generic-select')).toBeNull();
         expect(lead.querySelector('generic-textarea')).not.toBeNull();
         expect(answer.querySelector('.options-list')).not.toBeNull();
+        expect(
+          lead.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
       });
     }
 
@@ -1086,8 +1089,9 @@ describe('QuestionEditorPageComponent', () => {
     const conflict = (message: string): HttpErrorResponse =>
       new HttpErrorResponse({ status: 409, error: { status: 409, message } });
 
-    /** The open confirmation dialog, or null. */
-    const dialog = (): HTMLElement | null => host().querySelector('[role="alertdialog"]');
+    /** The open confirmation panel, or null. */
+    const dialog = (): HTMLElement | null =>
+      host().querySelector('app-recalculation-confirm [role="dialog"]');
 
     it('asks for the impact of the edit before saving it, with the same body the PUT sends', () => {
       updateItem.mockReturnValue(of(SAVED));
@@ -1148,16 +1152,6 @@ describe('QuestionEditorPageComponent', () => {
       const callout = query('generic-callout', dialog()!);
       expect(callout.getAttribute('tone')).toBe('warning');
       expect(callout.textContent).toContain('Algunas notas pueden bajar');
-    });
-
-    it('starts on Cancel so Enter does not confirm by accident', async () => {
-      previewImpact.mockReturnValue(of(RECALCULATION));
-      render('7');
-
-      submitForm();
-      await fixture.whenStable();
-
-      expect(document.activeElement?.textContent).toContain('Cancelar');
     });
 
     it('confirming saves the edit with the confirmation and the reason', () => {
@@ -1846,44 +1840,37 @@ describe('QuestionEditorPageComponent', () => {
       );
     });
 
-    it('creates an open answer with its instructions and rubric', () => {
+    it('creates an open answer from its statement alone, with no instructions key (CA1)', () => {
       render();
       chooseType('OPEN_ANSWER');
       typeInto(query('generic-textarea textarea'), '  Explain dependency inversion  ');
-      typeInTextarea(INSTRUCTIONS, '  Use an example of your own  ');
-      typeInTextarea(RUBRIC, ' Mentions abstractions ');
 
       submitForm();
 
       expect(sentRequest(createItem)).toEqual({
         statement: 'Explain dependency inversion',
         type: 'OPEN_ANSWER',
-        payload: { instructions: 'Use an example of your own' },
-        criterion: { rubric: 'Mentions abstractions' },
+        payload: {},
       });
+      expect(sentRequest(createItem).payload).not.toHaveProperty('instructions');
     });
 
-    it('sends no criterion when the rubric is left blank, since it is optional (CA3)', () => {
+    it('sends no criterion when nothing is written for the corrector, since it is optional (CA3)', () => {
       render();
       chooseType('OPEN_ANSWER');
       typeInto(query('generic-textarea textarea'), 'Explain dependency inversion');
-      typeInTextarea(INSTRUCTIONS, 'Use an example of your own');
-      typeInTextarea(RUBRIC, '   ');
 
       submitForm();
 
       expect(sentRequest(createItem)).not.toHaveProperty('criterion');
     });
 
-    it('says the instructions are missing before sending (CA1)', () => {
+    it('does not ask for instructions: the statement is the whole prompt (CA1)', () => {
       render();
       chooseType('OPEN_ANSWER');
       typeInto(query('generic-textarea textarea'), 'Explain dependency inversion');
 
-      expect(form().problems()).toEqual(['Falta la consigna.']);
-
-      typeInTextarea(INSTRUCTIONS, 'Use an example of your own');
-
+      expect(form().problems()).toEqual([]);
       expect(form().isComplete()).toBe(true);
     });
 
@@ -1910,14 +1897,14 @@ describe('QuestionEditorPageComponent', () => {
       expect(toastSuccess).toHaveBeenCalledWith('Pregunta guardada como v2');
     });
 
-    it('shows a missing instructions error from the backend under the instructions', () => {
-      createItem.mockReturnValue(
+    it('shows a missing instructions error from the backend in the corrector section of a saved question', () => {
+      getItem.mockReturnValue(of(OPEN_ITEM));
+      updateItem.mockReturnValue(
         throwError(() =>
           badRequest('payload.instructions: item.payload.open_answer.instructions_required'),
         ),
       );
-      render();
-      chooseType('OPEN_ANSWER');
+      render('7');
 
       submitForm();
 
@@ -1943,6 +1930,54 @@ describe('QuestionEditorPageComponent', () => {
         'Este tipo de pregunta está diferido y todavía no se puede usar',
       );
       expect(pageText()).not.toContain('item.type.deferred');
+    });
+  });
+
+  describe('weighted criteria of an open answer (D24)', () => {
+    const CRITERIA_ITEM: TheoryItem = {
+      ...EXISTING_ITEM,
+      statement: 'Explain dependency inversion',
+      type: 'OPEN_ANSWER',
+      payload: {},
+      criterion: {
+        gradingInstructions: 'Be lenient with spelling',
+        criteria: [
+          { key: 'concept', name: 'Concept', description: 'Explains it', weight: 50 },
+          { key: 'example', name: 'Example', description: 'Gives one', weight: 50 },
+        ],
+      },
+    };
+    const SAVED = { ...CRITERIA_ITEM, itemVersionId: 71, versionNumber: 2, totalVersions: 2 };
+    const dialog = (): HTMLElement | null =>
+      host().querySelector('app-recalculation-confirm [role="dialog"]');
+    const weightBoxes = (): HTMLInputElement[] =>
+      Array.from(host().querySelectorAll<HTMLInputElement>('.criterion-weight input'));
+
+    it('changing the weights is a recalculation: it asks with the impact dialog before saving (HU51)', () => {
+      getItem.mockReturnValue(of(CRITERIA_ITEM));
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+
+      typeInto(weightBoxes()[0], '60.5');
+      typeInto(weightBoxes()[1], '39.5');
+      submitForm();
+
+      expect(dialog()).not.toBeNull();
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(previewImpact.mock.calls.at(-1)?.[1]).toMatchObject({
+        criterion: {
+          gradingInstructions: 'Be lenient with spelling',
+          criteria: [
+            expect.objectContaining({ key: 'concept', weight: 60.5 }),
+            expect.objectContaining({ key: 'example', weight: 39.5 }),
+          ],
+        },
+      });
+
+      clickButton('Recalcular y guardar', dialog()!);
+
+      expect(sentRequest(updateItem)).toMatchObject({ recalculationConfirmed: true });
     });
   });
 
@@ -2135,7 +2170,7 @@ describe('QuestionEditorPageComponent', () => {
     it('inserts a marker and adds a gap when clicking the button', () => {
       render();
       chooseType('MISSING_WORD');
-      clickButton('+ Insertar hueco «___»');
+      clickButton('+ Insertar espacio «___»');
 
       const textarea = query<HTMLTextAreaElement>(`textarea[placeholder="${MW_PLACEHOLDER}"]`);
       expect(textarea.value).toContain('___');

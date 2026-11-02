@@ -17,8 +17,9 @@
     </div>
   } @else if (failed()) {
     <generic-callout tone="danger" [title]="'courses.aiSettings.functions.loadError' | t">
-      <generic-button variant="ghost" size="sm" (click)="retry.emit()">
-        {{ 'admin.llm.common.retry' | t }}
+      <p>{{ 'courses.aiSettings.functions.loadErrorBody' | t }}</p>
+      <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
+        {{ 'common.actions.retry' | t }}
       </generic-button>
     </generic-callout>
   } @else {
@@ -26,7 +27,7 @@
       <generic-callout tone="danger" density="compact">
         <p>{{ 'courses.aiSettings.functions.deploymentsError' | t }}</p>
         <generic-button action variant="ghost" size="sm" (click)="retry.emit()">
-          {{ 'admin.llm.common.retry' | t }}
+          {{ 'common.actions.retry' | t }}
         </generic-button>
       </generic-callout>
     }

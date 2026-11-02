@@ -306,6 +306,10 @@ describe('TopbarComponent', () => {
       expect(chatTrigger()?.getAttribute('aria-label')).toContain('chat.panel.triggerUnread');
     });
 
+    it('names the trigger as the chat, not as the community, when nothing is unread', () => {
+      expect(chatTrigger()?.getAttribute('aria-label')).toBe('navbar.items.chat');
+    });
+
     it('closes the panel when the user navigates to the full chat', async () => {
       const state = TestBed.inject(ChatPanelStateService);
       state.open();
@@ -369,6 +373,21 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
+  it('offers the character modal button to professors and opens it when clicked', () => {
+    trigger().click();
+    fixture.detectChanges();
+
+    const charBtn = menu()?.querySelector<HTMLButtonElement>('.character-btn');
+    expect(charBtn).not.toBeNull();
+    expect(charBtn?.textContent).toContain('navbar.account.character');
+    expect(host().querySelector('app-character-modal')).toBeNull();
+
+    charBtn?.click();
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-character-modal')).not.toBeNull();
+  });
+
   it('offers the character and inventory shortcuts to students', () => {
     fixture.componentRef.setInput('user', {
       firstName: 'Matías',
@@ -380,6 +399,7 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).not.toBeNull();
+    expect(menu()?.querySelector('.character-btn')).toBeNull();
     expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
     expect(menu()?.querySelector('.legajo')).not.toBeNull();

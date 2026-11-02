@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { HttpGenericService, RequestOptions } from '../../../core/http';
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../../../core/interceptors/auth.interceptor';
 import {
   AppendBroadcastMessageRequest,
   AudioMessageSent,
@@ -31,10 +31,12 @@ import {
   CreateFriendGroupRequest,
   CreateMessageRequest,
   DirectoryRequest,
+  GlobalDirectoryPage,
   GroupInvitation,
   MessageRequestFolder,
   MessageRequestOutcome,
   MessageRequestPage,
+  SentMessageRequestPage,
   OpenConversationRequest,
   SendChatMessageRequest,
   normalizeCourseChannel,
@@ -61,6 +63,9 @@ function idempotentOptions(idempotencyKey?: string): RequestOptions {
 /** Most message requests the panel reads in one go; the folder total says if there are more. */
 const MESSAGE_REQUESTS_PAGE_SIZE = 50;
 
+/** Most people the panel search reads in one go; the server caps a page at 50. */
+export const DIRECTORY_SEARCH_PAGE_SIZE = 50;
+
 /** Campaigns the diffusion history reads per page. */
 export const BROADCAST_HISTORY_PAGE_SIZE = 20;
 
@@ -81,22 +86,29 @@ export const AROUND_PAGE_SIZE = 31;
 export class ChatService {
   private readonly http = inject(HttpGenericService);
 
-  /** Reactive query for `GET /api/notifications/chat/channels`. */
+  /**
+   * Reactive query for `GET /api/notifications/chat/channels`. It only names the rooms of the
+   * panel, which lists them unnamed when it fails, so there is no global toast.
+   */
   readonly rooms = this.http.resource<ChatRoom[]>(() => ({
     url: `${CHAT_API}/channels`,
+    context: skipErrorToast(),
   }));
 
   /**
    * Rooms the signed-in person may see, including 1:1 chats.
    * The gateway supplies the caller. This client does not send `X-User-Id`.
+   * The panel shows its own error state when it fails, so there is no global toast.
    */
   readonly conversations = this.http.resource<Conversation[]>(() => ({
     url: `${CHAT_API}/conversations`,
+    context: skipErrorToast(),
   }));
 
   /**
    * The single group channel of a course, with its state and members.
-   * The backend hides a DRAFT channel from students.
+   * The backend hides a DRAFT channel from students. The room shows its own load error, so there
+   * is no global toast.
    */
   courseChannel(courseId: () => string | undefined): HttpResourceRef<CourseChannel | undefined> {
     return this.http.resource<CourseChannel>(
@@ -105,7 +117,7 @@ export class ChatService {
         if (!id) {
           return undefined;
         }
-        return { url: `${CHAT_API}/courses/${id}/channel` };
+        return { url: `${CHAT_API}/courses/${id}/channel`, context: skipErrorToast() };
       },
       { parse: normalizeCourseChannel },
     );
@@ -116,6 +128,7 @@ export class ChatService {
    * The case converter reads `messages` and `next_cursor` as camelCase.
    * With a message to focus, it asks for the lines around it instead of the newest ones, so a
    * mention notification opens on that message however old it is (HU3/16).
+   * Every room shows its own load error, so there is no global toast.
    */
   history(
     channelId: () => string | undefined,
@@ -131,19 +144,23 @@ export class ChatService {
         ? {
             url: `${CHAT_API}/channels/${id}/messages`,
             params: { around, size: AROUND_PAGE_SIZE },
+            context: skipErrorToast(),
           }
-        : { url: `${CHAT_API}/channels/${id}/messages` };
+        : { url: `${CHAT_API}/channels/${id}/messages`, context: skipErrorToast() };
     });
   }
 
-  /** Whether the signed-in person may read and write this room. */
+  /**
+   * Whether the signed-in person may read and write this room. The room shows its own load
+   * error, so there is no global toast.
+   */
   access(channelId: () => string | undefined): HttpResourceRef<Conversation | undefined> {
     return this.http.resource<Conversation>(() => {
       const id = channelId();
       if (!id) {
         return undefined;
       }
-      return { url: `${CHAT_API}/conversations/${id}/access` };
+      return { url: `${CHAT_API}/conversations/${id}/access`, context: skipErrorToast() };
     });
   }
 
@@ -156,11 +173,12 @@ export class ChatService {
     );
   }
 
-  /** Opens one offered room and returns it. */
+  /** Opens one offered room and returns it. Every caller explains a failure itself. */
   openConversation(request: OpenConversationRequest): Observable<Conversation> {
     return this.http.post<Conversation, OpenConversationRequest>(
       `${CHAT_API}/conversations`,
       request,
+      { context: skipErrorToast() },
     );
   }
 
@@ -196,12 +214,14 @@ export class ChatService {
    *
    * The identity comes from the gateway header, so the body carries nothing but the
    * flag. The call is idempotent: asking for the state the channel already has is
-   * answered like the first time, not as an error.
+   * answered like the first time, not as an error. The room reports a failure itself, so there
+   * is no global toast.
    */
   setMuted(channelId: string, muted: boolean): Observable<ChannelMuteState> {
     return this.http.put<ChannelMuteState, { muted: boolean }>(
       `${CHAT_API}/channels/${channelId}/mute`,
       { muted },
+      { context: skipErrorToast() },
     );
   }
 
@@ -225,10 +245,26 @@ export class ChatService {
 
   /**
    * Hides all messages of a room for the signed-in person only.
-   * Messages after clearing remain visible.
+   * Messages after clearing remain visible. The room reports a failure itself.
    */
   clearRoom(roomId: string): Observable<void> {
-    return this.http.post<void, Record<string, never>>(`${CHAT_API}/rooms/${roomId}/clear`, {});
+    return this.http.post<void, Record<string, never>>(
+      `${CHAT_API}/rooms/${roomId}/clear`,
+      {},
+      { context: skipErrorToast() },
+    );
+  }
+
+  /**
+   * Searches every student and professor of the platform by name, the caller excluded
+   * (`GET /api/notifications/chat/directory?q=`). Each person says whether the caller already has a
+   * room or a request with them. Read for the panel's own sake, so a failure shows no toast.
+   */
+  searchDirectory(query: string): Observable<GlobalDirectoryPage> {
+    return this.http.get<GlobalDirectoryPage>(`${CHAT_API}/directory`, {
+      ...QUIET_FAILURE,
+      params: { q: query, size: DIRECTORY_SEARCH_PAGE_SIZE },
+    });
   }
 
   /**
@@ -242,11 +278,26 @@ export class ChatService {
     );
   }
 
-  /** Accepts a message request: both people may write in its room from now on. */
+  /**
+   * Message requests the signed-in person sent and still waits for, newest first
+   * (`GET /api/notifications/chat/requests/sent`). Read for the panel's own sake.
+   */
+  sentMessageRequests(): Observable<SentMessageRequestPage> {
+    return this.http.get<SentMessageRequestPage>(
+      `${CHAT_API}/requests/sent?size=${MESSAGE_REQUESTS_PAGE_SIZE}`,
+      QUIET_FAILURE,
+    );
+  }
+
+  /**
+   * Accepts a message request: both people may write in its room from now on. The panel explains
+   * a failure itself, so there is no global toast.
+   */
   acceptMessageRequest(requestId: string): Observable<MessageRequestOutcome> {
     return this.http.post<MessageRequestOutcome, Record<string, never>>(
       `${CHAT_API}/requests/${requestId}/accept`,
       {},
+      { context: skipErrorToast() },
     );
   }
 
@@ -264,11 +315,12 @@ export class ChatService {
     );
   }
 
-  /** Declines a message request. The requester is never told. */
+  /** Declines a message request. The requester is never told. The panel explains a failure. */
   declineMessageRequest(requestId: string): Observable<void> {
     return this.http.post<void, Record<string, never>>(
       `${CHAT_API}/requests/${requestId}/decline`,
       {},
+      { context: skipErrorToast() },
     );
   }
 
@@ -280,19 +332,27 @@ export class ChatService {
     return this.http.get<GroupInvitation[]>(`${CHAT_API}/groups/invitations`, QUIET_FAILURE);
   }
 
-  /** Accepts an invitation: the signed-in person joins the group and gets the room back. */
+  /**
+   * Accepts an invitation: the signed-in person joins the group and gets the room back. The panel
+   * explains a failure itself, so there is no global toast.
+   */
   acceptGroupInvitation(invitationId: string): Observable<Conversation> {
     return this.http.post<Conversation, Record<string, never>>(
       `${CHAT_API}/groups/invitations/${invitationId}/accept`,
       {},
+      { context: skipErrorToast() },
     );
   }
 
-  /** Declines an invitation. Nobody is told, and the person can be invited again. */
+  /**
+   * Declines an invitation. Nobody is told, and the person can be invited again. The panel
+   * explains a failure itself.
+   */
   declineGroupInvitation(invitationId: string): Observable<void> {
     return this.http.post<void, Record<string, never>>(
       `${CHAT_API}/groups/invitations/${invitationId}/decline`,
       {},
+      { context: skipErrorToast() },
     );
   }
 
@@ -467,23 +527,32 @@ export class ChatService {
 
   /**
    * Creates a friend group (`POST /api/notifications/chat/groups`, HU-06): the caller joins it
-   * and every person named gets an invitation. A blank title is stored as "Grupo".
+   * and every person named gets an invitation. A blank title is stored as "Grupo". The form shows
+   * why it failed, so there is no global toast.
    */
   createFriendGroup(request: CreateFriendGroupRequest): Observable<Conversation> {
-    return this.http.post<Conversation, CreateFriendGroupRequest>(`${CHAT_API}/groups`, request);
+    return this.http.post<Conversation, CreateFriendGroupRequest>(`${CHAT_API}/groups`, request, {
+      context: skipErrorToast(),
+    });
   }
 
-  /** Invites more people to a friend group the caller belongs to. Members are skipped. */
+  /**
+   * Invites more people to a friend group the caller belongs to. Members are skipped. The picker
+   * shows why it failed, so there is no global toast.
+   */
   inviteToFriendGroup(groupId: string, memberIds: readonly string[]): Observable<Conversation> {
     return this.http.post<Conversation, { memberIds: readonly string[] }>(
       `${CHAT_API}/groups/${groupId}/members`,
       { memberIds },
+      { context: skipErrorToast() },
     );
   }
 
-  /** The caller leaves a friend group. */
+  /** The caller leaves a friend group. The room reports a failure itself. */
   leaveFriendGroup(groupId: string): Observable<void> {
-    return this.http.delete<void>(`${CHAT_API}/groups/${groupId}/members/me`);
+    return this.http.delete<void>(`${CHAT_API}/groups/${groupId}/members/me`, {
+      context: skipErrorToast(),
+    });
   }
 }
 

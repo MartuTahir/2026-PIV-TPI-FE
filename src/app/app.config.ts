@@ -11,8 +11,7 @@ import { provideAnimationsAsync } from '@angular/platform-browser/animations/asy
 
 import { firstValueFrom } from 'rxjs';
 
-import { AppearanceService, ThemeService } from '@2026-p4-fe/ui';
-import { AccentService } from './core/accent/accent.service';
+import { AccentService, AppearanceService, ThemeService } from '@2026-p4-fe/ui';
 import { VisionService } from './core/a11y/vision.service';
 import { DyslexiaModeService } from './core/a11y/dyslexia-mode.service';
 import { FaviconService } from './core/services/favicon.service';
@@ -30,6 +29,7 @@ import { GlobalErrorHandler } from './core/error-handling/global-error-handler';
 import { AuthService } from './core/auth/auth.service';
 import { LocalizedTitleStrategy } from './core/i18n/localized-title.strategy';
 import { provideI18n } from './core/i18n';
+import { provideSystemLanguage } from './core/config/system-settings';
 
 import { adminErrorInterceptor } from './features/admin';
 
@@ -56,6 +56,7 @@ export const appConfig: ApplicationConfig = {
     ),
     provideAnimationsAsync(),
     provideI18n(),
+    provideSystemLanguage(),
     { provide: TitleStrategy, useExisting: LocalizedTitleStrategy },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },
     provideAppInitializer(() => firstValueFrom(inject(AuthService).restoreSessionOnBoot())),

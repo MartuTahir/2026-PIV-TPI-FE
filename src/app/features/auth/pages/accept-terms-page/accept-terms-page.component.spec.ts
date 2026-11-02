@@ -1,10 +1,10 @@
-import { HttpResourceRef } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { SafeResource } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -36,11 +36,13 @@ function stubTermsService(
     { eventType: 'ACCEPTED', versionCode: 'v2', occurredAt: '2026-01-01T00:00:00Z' },
   ],
   historyError?: Error,
+  termsError?: Error,
 ): TermsService {
   const resource = {
-    value: (): TermsOfServiceDocument | undefined => CURRENT_TERMS,
+    value: (): TermsOfServiceDocument | undefined => (termsError ? undefined : CURRENT_TERMS),
     isLoading: (): boolean => false,
-    error: (): unknown => undefined,
+    error: (): unknown => termsError,
+    reload: vi.fn(() => true),
   };
   const historyResource = {
     value: (): {
@@ -53,8 +55,8 @@ function stubTermsService(
     error: (): unknown => historyError,
   };
   return {
-    currentTermsResource: (): HttpResourceRef<TermsOfServiceDocument | undefined> =>
-      resource as unknown as HttpResourceRef<TermsOfServiceDocument | undefined>,
+    currentTermsResource: (): SafeResource<TermsOfServiceDocument> =>
+      resource as unknown as SafeResource<TermsOfServiceDocument>,
     acceptTerms: vi.fn(() => of(undefined)),
     rejectTerms: vi.fn(() => of(undefined)),
     acceptedTermsHistoryResource: vi.fn(() => historyResource),
@@ -67,8 +69,8 @@ describe('AcceptTermsPageComponent', () => {
   let authServiceSpy: { logout: ReturnType<typeof vi.fn> };
   let router: Router;
 
-  function create(history?: HistoryEvent[], historyError?: Error): void {
-    terms = stubTermsService(history, historyError);
+  function create(history?: HistoryEvent[], historyError?: Error, termsError?: Error): void {
+    terms = stubTermsService(history, historyError, termsError);
     authServiceSpy = { logout: vi.fn(() => of(undefined)) };
     TestBed.configureTestingModule({
       imports: [AcceptTermsPageComponent],
@@ -178,6 +180,18 @@ describe('AcceptTermsPageComponent', () => {
     expect(terms.acceptTerms).toHaveBeenCalledWith('v3');
   });
 
+  it('shows one error with a retry when the current terms cannot be read, and blocks accepting', () => {
+    create(undefined, undefined, new Error('terms unavailable'));
+    const host = fixture.nativeElement as HTMLElement;
+    const callouts = host.querySelectorAll('generic-callout[tone="danger"]');
+    expect(callouts).toHaveLength(1);
+    expect(callouts[0].textContent).toContain('No pudimos cargar los términos vigentes');
+    expect(findButton('Aceptar')?.disabled).toBe(true);
+
+    findButton('Reintentar')?.click();
+    expect(terms.currentTermsResource().reload).toHaveBeenCalledOnce();
+  });
+
   it('is a tab stop: Enter or Space on the focused card opens the drawer', () => {
     create();
     const host = fixture.nativeElement as HTMLElement;
@@ -229,11 +243,24 @@ describe('AcceptTermsPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-drawer')).toBeNull();
   });
 
-  it('answers from inside the drawer: No acepto logs out', () => {
+  it('answers from inside the drawer: No acepto asks before logging out, like the page does', () => {
     create();
     const drawer = openDrawer();
 
     findButtonIn(drawer, 'No acepto')?.click();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-drawer')).toBeNull();
+    const dialog = host.querySelector('[role="alertdialog"]');
+    expect(dialog).not.toBeNull();
+    expect(authServiceSpy.logout).not.toHaveBeenCalled();
+    expect(dialog?.contains(document.activeElement)).toBe(true);
+
+    Array.from(dialog?.querySelectorAll('button') ?? [])
+      .find(button => button.textContent?.trim() === 'Rechazar y cerrar sesión')
+      ?.click();
     fixture.detectChanges();
 
     expect(authServiceSpy.logout).toHaveBeenCalled();

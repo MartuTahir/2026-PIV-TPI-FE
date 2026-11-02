@@ -1,6 +1,7 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpContext } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
+  DestroyRef,
   Component,
   computed,
   effect,
@@ -12,26 +13,30 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, forkJoin, map, of } from 'rxjs';
+import { catchError, of } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
   GenericCallout,
-  GenericConfirmModal,
   GenericIcon,
   type GenericIconName,
 } from '@2026-p4-fe/ui';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { LoggerService } from '../../../../core/logger/logger.service';
+import { ToastService } from '../../../../core/services/toast.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 
 import { contentPreviewKindOf } from '../../data-access/content-preview';
 import { CourseContent } from '../../data-access/course-content.models';
 import { CourseContentService } from '../../data-access/course-content.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { errorStatus } from '../../data-access/http-error.utils';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
 import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
+import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
 import {
   contentDetails,
   contentIconName,
@@ -45,7 +50,10 @@ import {
   type ResourceTarget,
   type SectionResource,
 } from '../../../roadmap/embeds';
+import { OpenAttemptCommand } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../../roadmap/data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeEntryConfirmComponent } from '../../../roadmap/ui/challenge-entry-confirm/challenge-entry-confirm.component';
+import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   NodeFeedbackService,
   type NodeCountedAttempt,
@@ -57,6 +65,7 @@ import {
   withSubsections,
 } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store';
+import { LivesNoticeService } from '../../../roadmap/data-access/lives/lives-notice.service';
 import { VisitService } from '../../../roadmap/data-access/roadmap/visit.service';
 import {
   resolveStudentNodeStatus,
@@ -98,13 +107,15 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
     GenericBadge,
     GenericButton,
     GenericCallout,
-    GenericConfirmModal,
+
     GenericIcon,
     PrerequisiteChipsComponent,
     RepositoryFolderTreeComponent,
+    RepositorySelectionDrawerComponent,
     RoadmapSectionNodesComponent,
     SectionResourceListComponent,
     TPipe,
+    ChallengeEntryConfirmComponent,
   ],
   templateUrl: './section-resources-container.component.html',
   styleUrl: './section-resources-container.component.css',
@@ -114,6 +125,8 @@ export class SectionResourcesContainerComponent {
   private readonly contentService = inject(CourseContentService);
   private readonly sectionsService = inject(SectionsService, { optional: true });
   private readonly i18n = inject(I18nPort);
+  private readonly logger = inject(LoggerService);
+  private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
   private readonly jump = inject(PrerequisiteJumpService);
   /** Cohort of the page: its AI switch decides whether a node may use the platform AI. */
@@ -138,16 +151,42 @@ export class SectionResourcesContainerComponent {
 
   /** Attempts service: the same entry the 3D world uses, so the student opens the challenge here. */
   private readonly attempts = inject(ChallengeAttemptService);
+  private readonly challenges = inject(ChallengesService);
   private readonly nodeFeedback = inject(NodeFeedbackService, { optional: true });
   private readonly visits = inject(VisitService, { optional: true });
   /** True while the gate + attempt round-trip is in flight. */
   readonly opening = this.attempts.opening;
+  /**
+   * Entry this card asked for. Every section card has this container and the question lives in a
+   * shared service, so only the card that asked shows it, and only it drops it when it goes.
+   */
+  private readonly askedEntry = signal<OpenAttemptCommand | null>(null);
+  /** The challenge being opened would reserve equipped items: the student is asked first. */
+  readonly entryConfirmation = computed(() => {
+    const pending = this.attempts.entryConfirmation();
+    return pending?.command === this.askedEntry() ? pending : null;
+  });
+  readonly entryItems = computed(() =>
+    this.entryConfirmation() ? this.attempts.entryConfirmationItems() : [],
+  );
+  /** The student enters with the items the challenge reserves. */
+  confirmEntry(): void {
+    if (this.entryConfirmation()) this.attempts.confirmEntry();
+  }
+  /** The student does not enter: no attempt is asked for. */
+  cancelEntry(): void {
+    const asked = this.askedEntry();
+    if (asked) this.attempts.cancelEntry(asked);
+  }
+  /** A question left open when the screen goes would keep every challenge locked. */
+  private readonly cancelEntryOnLeave = inject(DestroyRef).onDestroy(() => this.cancelEntry());
   /** A challenge waits while another opens, but its own pending attempt can be re-entered. */
   isChallengeLocked(nodeId: string): boolean {
     return this.attempts.isLocked(nodeId);
   }
   /** Roadmap unit store, provided on the courses route; absent on pages that only read resources. */
   private readonly store = inject(RoadmapStore, { optional: true });
+  private readonly livesNotice = inject(LivesNoticeService);
 
   readonly countedAttempts = signal<ReadonlyMap<string, NodeCountedAttempt>>(new Map());
 
@@ -167,7 +206,9 @@ export class SectionResourcesContainerComponent {
   readonly challengeNodes = computed<readonly Activity[]>(() =>
     (this.unit()?.activities ?? []).filter(
       node =>
-        (node.type === 'theoretical-challenge' || node.type === 'practical-challenge') &&
+        (node.type === 'theoretical-challenge' ||
+          node.type === 'practical-challenge' ||
+          node.type === 'boss') &&
         !!node.challengeId,
     ),
   );
@@ -213,20 +254,16 @@ export class SectionResourcesContainerComponent {
     const nodes = this.unblockedChallengeNodes();
     if (!service || !courseId || nodes.length === 0) return;
     untracked(() => {
-      forkJoin(
-        nodes.map(node =>
-          service.countedAttempt(courseId, node.id, node.challengeId!, { quiet: true }).pipe(
-            map(attempt => [node.id, attempt] as const),
-            catchError(() => of([node.id, null] as const)),
-          ),
-        ),
-      ).subscribe(entries => {
-        const map = new Map<string, NodeCountedAttempt>();
-        for (const [id, attempt] of entries) {
-          if (attempt) map.set(id, attempt);
-        }
-        this.countedAttempts.set(map);
-      });
+      // Each badge fills in as its own answer arrives, instead of waiting for the slowest one.
+      this.countedAttempts.set(new Map());
+      for (const node of nodes) {
+        service
+          .countedAttempt(courseId, node.id, node.challengeId!, { quiet: true })
+          .pipe(catchError(() => of(null)))
+          .subscribe(attempt => {
+            if (attempt) this.countedAttempts.update(prev => new Map(prev).set(node.id, attempt));
+          });
+      }
     });
   });
 
@@ -240,6 +277,7 @@ export class SectionResourcesContainerComponent {
       nodeType: node.type ?? '',
       progressStatus: progress?.status ?? (this.isCompleted(node) ? 'completed' : 'enabled'),
       countedAttempt: counted,
+      livesPolicy: node.livesPolicy,
       isVisited,
     });
   }
@@ -423,22 +461,75 @@ export class SectionResourcesContainerComponent {
   }
 
   /**
-   * Opens the challenge attempt from the simplified view. The unit travels with the attempt so the
-   * attempt screen can offer a way back to that unit in the roadmap.
+   * Opens the challenge introduction from the simplified view: the student reads the statement and
+   * the rules there, and starts the attempt from it (row 83). The node, its type, its unit and its
+   * lives policy travel with it, so the attempt opens exactly as the node used to open it.
    * @param node the challenge node tapped
    */
   openChallenge(node: Activity): void {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
     this.visits?.openChallenge(this.courseCohortId(), node.id);
-    this.attempts.open({
-      courseId: this.courseCohortId(),
-      nodeId: node.id,
-      challengeId: node.challengeId,
-      nodeType: node.type as 'theoretical-challenge' | 'practical-challenge',
-      sectionId: unit.id,
-      livesPolicy: node.livesPolicy,
-    });
+    if (this.attempts.canReattach(node.id)) {
+      // The student left this node's attempt while it was being created: go straight back to it.
+      this.openDirectly(node, unit.id);
+      return;
+    }
+    void this.router.navigate(
+      ['/courses', this.courseCohortId(), 'challenges', node.challengeId, 'intro'],
+      {
+        queryParams: {
+          nodeId: node.id,
+          nodeType: node.type,
+          sectionId: unit.id,
+          livesPolicy: node.livesPolicy ?? null,
+        },
+      },
+    );
+  }
+
+  /**
+   * Opens the attempt without the introduction, for an attempt that is already being created.
+   * An exam node (boss) reads its modality from the Motor first: guessing would open a practical
+   * exam as theoretical, so it is refused when the type cannot be read.
+   * @param node the challenge node tapped
+   * @param sectionId unit the attempt is opened from
+   */
+  private openDirectly(node: Activity, sectionId: string): void {
+    const courseId = this.courseCohortId();
+    const lives = this.store?.progress()?.currentLives ?? null;
+    const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
+      const command: OpenAttemptCommand = {
+        courseId,
+        nodeId: node.id,
+        challengeId: node.challengeId!,
+        nodeType,
+        sectionId,
+        livesPolicy: node.livesPolicy,
+        ...(node.type === 'boss' ? { isExam: true } : {}),
+        // Recorded only once the student really enters, not when they decline the question.
+        entering: () => {
+          // If this attempt spends the last life, the world explains it when the student comes back.
+          this.livesNotice.markAttemptOpened(courseId, sectionId, lives);
+        },
+      };
+      this.askedEntry.set(command);
+      this.attempts.open(command);
+    };
+    if (node.type === 'theoretical-challenge' || node.type === 'practical-challenge') {
+      open(node.type);
+      return;
+    }
+    this.challenges
+      .getChallenge(node.challengeId!, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+      .subscribe({
+        next: challenge =>
+          open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
+        error: error => {
+          this.logger.warn('Could not read the challenge type; the attempt is not opened', error);
+          this.toast.error(this.i18n.t('challengePool.modalityUnknown'));
+        },
+      });
   }
 
   /**
@@ -496,10 +587,12 @@ export class SectionResourcesContainerComponent {
     }
     return map;
   });
+  // Quiet: a failed read is the callout of this section, with its retry, not also a toast.
   readonly contentsResource = this.contentService.listContents(
     () => this.courseCohortId(),
     () => (this.roadmapOnly() ? undefined : this.courseSectionId()),
     () => this.roadmapOnly(),
+    { quiet: true },
   );
   readonly contents = computed<readonly CourseContent[]>(() => {
     const contents = this.contentsResource.error() ? [] : (this.contentsResource.value() ?? []);
@@ -579,6 +672,19 @@ export class SectionResourcesContainerComponent {
     return this.nodes()?.addContent() ?? false;
   }
 
+  /** Whether the repository side sheet of a unit of its own roadmap is open. */
+  readonly repositoryDrawerOpen = signal(false);
+
+  /**
+   * The repository side sheet published, saved or was discarded: the node dialog opens again with
+   * its draft, and the repository published meanwhile gets linked to the new reading.
+   */
+  onRepositoryFinished(): void {
+    this.repositoryDrawerOpen.set(false);
+    this.contentsResource.reload();
+    this.nodes()?.resumeAfterResource();
+  }
+
   /** «Añadir contenido → Repositorio de GitHub» in a unit of its own roadmap. */
   addRepository(): void {
     this.nodes()?.addRepository();
@@ -595,11 +701,18 @@ export class SectionResourcesContainerComponent {
       return;
     }
     if (this.roadmapOnly()) {
-      // Only a unit of its own roadmap asks for a repository here; it is published for the course.
-      const page = target === 'repository' ? ['repository'] : ['resources', 'new'];
-      void this.router.navigate(['/courses', this.courseCohortId(), 'general', ...page], {
-        queryParams: { returnUrl: this.router.url },
-      });
+      // Only a unit of its own roadmap asks for a repository here; it is published for the course,
+      // in a side sheet over this page.
+      if (target === 'repository') {
+        this.repositoryDrawerOpen.set(true);
+        return;
+      }
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'resources', 'new'],
+        {
+          queryParams: { returnUrl: this.router.url },
+        },
+      );
       return;
     }
     void this.router.navigate(
@@ -620,36 +733,44 @@ export class SectionResourcesContainerComponent {
     this.nodes()?.openUnitRules();
   }
 
-  /** Opens a file the roadmap nodes list points at by its content id. */
-  /** Material the professor asked to remove, waiting for the confirmation. */
-  readonly resourceToRemove = signal<string | null>(null);
-  readonly resourceToRemoveTitle = computed(
-    () => this.contents().find(item => item.id === this.resourceToRemove())?.title ?? '',
-  );
-
-  askRemoveResource(contentId: string): void {
-    this.resourceToRemove.set(contentId);
-  }
-
-  confirmRemoveResource(): void {
-    const contentId = this.resourceToRemove();
-    this.resourceToRemove.set(null);
-    if (contentId) this.removeResource(contentId);
-  }
-
-  /** Deletes a material of the section listed as a pending node (a Courses content). */
+  /**
+   * Deletes a material of the section listed as a pending node (a Courses content). A one-off
+   * action: a failure is the global toast.
+   */
   removeResource(contentId: string): void {
     this.contentService.deleteContent(contentId).subscribe({
       next: () => this.contentsResource.reload(),
-      error: () => this.fileOpenError.set(this.i18n.t('courses.resources.removeError')),
+      // Handled: the global toast already told why.
+      error: () => undefined,
     });
   }
 
+  /** Opens a file the roadmap nodes list points at by its content id. */
   openFileById(contentId: string): void {
     const content = this.contents().find(item => item.id === contentId);
-    if (content) this.openFile(content);
+    if (content) {
+      this.openFile(content);
+      return;
+    }
+
+    // The roadmap can emit the click just before the contents resource finishes refreshing. Rich
+    // resources already carry enough metadata to keep Markdown/HTML navigation responsive.
+    const resource = this.resources().find(item => item.id === contentId);
+    if (!resource?.richContentFormat) return;
+    if (resource.richContentFormat === 'html') {
+      void this.router.navigate(
+        ['/courses', this.courseCohortId(), 'general', 'pages', contentId],
+        { queryParams: { sectionId: resource.courseSectionId ?? undefined } },
+      );
+      return;
+    }
+    void this.router.navigate(['/courses', this.courseCohortId(), 'files', contentId], {
+      queryParams: {
+        sectionId: resource.courseSectionId ?? undefined,
+        returnUrl: this.router.url,
+      },
+    });
   }
-  readonly fileOpenError = signal('');
 
   constructor() {
     // Read-only viewers have no course status widget opening the store: open it here so the
@@ -660,8 +781,9 @@ export class SectionResourcesContainerComponent {
     });
 
     effect(() => {
-      const error = this.contentsResource.error();
-      if (error instanceof HttpErrorResponse && [403, 404].includes(error.status)) {
+      // The interceptor rethrows the answer as an `ApiError`: read the status with `errorStatus`.
+      const status = errorStatus(this.contentsResource.error());
+      if (status === 403 || status === 404) {
         this.sectionsService?.invalidateListingCache();
       }
     });
@@ -685,8 +807,9 @@ export class SectionResourcesContainerComponent {
       });
       return;
     }
+    const previewKind = contentPreviewKindOf(content);
     // External links render as anchors that open themselves: opening them here too would double up.
-    if (content.type !== 'FILE' && contentPreviewKindOf(content) !== 'video') return;
+    if (content.type !== 'FILE' && previewKind !== 'video') return;
     // An HTML page is never opened as a raw file: on the app's origin it would run as the user.
     if (isHtmlPage(content)) {
       void this.router.navigate(

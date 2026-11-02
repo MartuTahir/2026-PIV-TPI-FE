@@ -8,8 +8,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { ApiError } from '../../../../core/models/problem-details.model';
 
-import { CodeReviewService } from './code-review.service';
+import { problemBody } from '../../practical-challenges/data-access/problem-json.testing';
+import { CodeReviewService, toReviewError } from './code-review.service';
 
 const BASE = '/api/practical-challenge/assessment/attempts/a1/code-reviews';
 const PUBLISHED = `${BASE}/published`;
@@ -88,7 +90,10 @@ describe('CodeReviewService', () => {
   it('reads the published rounds and the draft in camelCase, and reads again on reload', async () => {
     const resource = TestBed.runInInjectionContext(() => service.review(() => 'a1'));
     TestBed.tick();
-    http.expectOne(BASE).flush({ published: [], draft: WIRE_REVIEW });
+    const read = http.expectOne(BASE);
+    // The review shows "could not load the breakdown" itself: no toast.
+    expect(read.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    read.flush({ published: [], draft: WIRE_REVIEW });
     await TestBed.inject(ApplicationRef).whenStable();
 
     const draft = resource.value()?.draft;
@@ -589,6 +594,33 @@ describe('CodeReviewService', () => {
       service.deleteComment('a1', 'c1').subscribe({ error: value => errors.push(value) });
       http.expectOne(`${BASE}/draft/comments/c1`).flush({}, { status, statusText: 'error' });
       expect(errors).toEqual([{ action: 'delete', kind, fields: [] }]);
+    });
+
+    it('reads the ApiError the interceptor makes of a problem+json answer', () => {
+      const failure = (status: number, slug: string, patch = {}): ApiError =>
+        new ApiError(problemBody(status, slug, patch), null);
+      const required = { field: 'reason', code: 'VALIDATION_REQUIRED', params: {} };
+
+      expect(toReviewError('adjust', failure(400, 'validation', { errors: [required] }))).toEqual({
+        action: 'adjust',
+        kind: 'validation',
+        fields: ['reason'],
+      });
+      expect(toReviewError('adjust', failure(409, 'grade-adjustment-manual-grading'))).toEqual({
+        action: 'adjust',
+        kind: 'manualGrading',
+        fields: [],
+      });
+      expect(toReviewError('delete', failure(404, 'resource-not-found'))).toEqual({
+        action: 'delete',
+        kind: 'notFound',
+        fields: [],
+      });
+      expect(toReviewError('publish', failure(503, 'service-unavailable'))).toEqual({
+        action: 'publish',
+        kind: 'serviceDown',
+        fields: [],
+      });
     });
   });
 });

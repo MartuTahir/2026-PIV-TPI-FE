@@ -17,8 +17,18 @@ import { rootAuthNamespaceGuard } from '../../core/auth/auth.guard';
 
 afterEach(() => TestBed.resetTestingModule());
 
+/** Finds a route by path, including the ones nested under the shared auth stage. */
+function findRoute(routes: Route[], path: string): Route | undefined {
+  for (const candidate of routes) {
+    if (candidate.path === path) return candidate;
+    const nested = candidate.children ? findRoute(candidate.children, path) : undefined;
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
 function routeAt(path: string): Route {
-  const route = AUTH_ROUTES.find(candidate => candidate.path === path);
+  const route = findRoute(AUTH_ROUTES, path);
   if (!route) {
     throw new Error(`Route "${path}" is not defined`);
   }
@@ -186,8 +196,24 @@ describe('AUTH_ROUTES', () => {
 
     expect(result).toBeInstanceOf(UrlTree);
     if (!(result instanceof UrlTree)) throw new Error('The anonymous route should redirect');
-    expect(router.serializeUrl(result)).toBe(
-      '/platform/login?reason=not-authenticated&returnUrl=%2Fdashboard',
-    );
+    expect(router.serializeUrl(result)).toBe('/platform/login?returnUrl=%2Fdashboard');
+  });
+
+  it('opens the platform staff invitation without a guard, so the token fragment survives', () => {
+    const route = PLATFORM_AUTH_ROUTES.find(entry => entry.path === 'staff-invitation');
+
+    expect(route).toBeDefined();
+    expect(route?.canActivate).toBeUndefined();
+    expect(route?.children?.[0]?.canActivate).toBeUndefined();
+    expect(route?.children?.[0]?.data).toEqual({ authWide: true });
+  });
+});
+
+describe('PLATFORM_AUTH_ROUTES', () => {
+  it('gives platform accounts their own terms screen, behind the session guard', () => {
+    const terms = PLATFORM_AUTH_ROUTES.find(route => route.path === 'accept-terms');
+
+    expect(terms?.loadComponent).toBeDefined();
+    expect(terms?.canActivate).toHaveLength(1);
   });
 });

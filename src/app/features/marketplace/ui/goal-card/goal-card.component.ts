@@ -261,7 +261,8 @@ export class GoalCardComponent {
   );
 
   readonly rewardKind = computed<ItemKind | null>(() => {
-    if (this.goal().benefitType !== 'ITEM') return 'chest';
+    // Same art as the list view (GOAL_BENEFIT_ART): an external benefit is a trophy, not a chest.
+    if (this.goal().benefitType !== 'ITEM') return 'trophy';
     const type = this.rewardItem()?.itemType;
     switch (type) {
       case 'SHIELD':

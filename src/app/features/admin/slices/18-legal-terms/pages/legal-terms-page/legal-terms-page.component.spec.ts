@@ -21,6 +21,9 @@ import { disclosureStates } from '../../../../../../testing/disclosure.testing';
 interface FakeResource<T> {
   value: () => T | undefined;
   set: (value: T) => void;
+  /** Puts the read in error: like Angular's httpResource, `value()` throws from then on. */
+  fail: (error: unknown) => void;
+  hasValue: () => boolean;
   isLoading: () => boolean;
   error: () => unknown;
   reload: ReturnType<typeof vi.fn>;
@@ -28,11 +31,19 @@ interface FakeResource<T> {
 
 function fakeResource<T>(initial: T | undefined): FakeResource<T> {
   const state = signal(initial);
+  const error = signal<unknown>(undefined);
   return {
-    value: () => state(),
+    value: (): T | undefined => {
+      if (error()) {
+        throw new Error('Resource is currently in an error state', { cause: error() });
+      }
+      return state();
+    },
     set: (next: T) => state.set(next),
+    fail: (next: unknown) => error.set(next),
+    hasValue: () => !error() && state() !== undefined,
     isLoading: () => false,
-    error: () => undefined,
+    error: () => error(),
     reload: vi.fn(() => true),
   };
 }
@@ -101,7 +112,11 @@ const SCHEDULED: AdminTermsVersion = {
 function fakeAdminTermsService(
   versions: AdminTermsVersion[],
   settings: LegalSettings = { minDaysBetweenVersions: 15, fallbackLocale: 'es' },
-): { service: AdminTermsService; versionsResource: FakeResource<AdminTermsVersion[]> } {
+): {
+  service: AdminTermsService;
+  versionsResource: FakeResource<AdminTermsVersion[]>;
+  settingsResource: FakeResource<LegalSettings>;
+} {
   const versionsResource = fakeResource(versions);
   const settingsResource = fakeResource(settings);
   const service = {
@@ -121,7 +136,7 @@ function fakeAdminTermsService(
     deleteDraft: vi.fn(() => of(undefined)),
     updateSettings: vi.fn(() => of(settings)),
   } as unknown as AdminTermsService;
-  return { service, versionsResource };
+  return { service, versionsResource, settingsResource };
 }
 
 async function createFixture(
@@ -131,16 +146,37 @@ async function createFixture(
   fixture: ComponentFixture<LegalTermsPageComponent>;
   service: AdminTermsService;
   versionsResource: FakeResource<AdminTermsVersion[]>;
+  settingsResource: FakeResource<LegalSettings>;
 }> {
-  const { service, versionsResource } = fakeAdminTermsService(versions, settings);
+  const { service, versionsResource, settingsResource } = fakeAdminTermsService(versions, settings);
   await TestBed.configureTestingModule({
     imports: [LegalTermsPageComponent],
     providers: [provideFakeI18n(), { provide: AdminTermsService, useValue: service }],
   }).compileComponents();
   const fixture = TestBed.createComponent(LegalTermsPageComponent);
   fixture.detectChanges();
-  return { fixture, service, versionsResource };
+  return { fixture, service, versionsResource, settingsResource };
 }
+
+describe('LegalTermsPageComponent load failure', () => {
+  it('offers a retry when the versions cannot be loaded, and reads them again', async () => {
+    const { fixture, versionsResource } = await createFixture([]);
+
+    versionsResource.fail(new Error('down'));
+    fixture.detectChanges();
+    const root = elementOf(fixture);
+
+    expect(root.textContent).toContain('admin.legalTerms.loadError');
+    const retry = Array.from(root.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === 'common.actions.retry',
+    );
+    expect(retry).toBeDefined();
+
+    retry!.click();
+
+    expect(versionsResource.reload).toHaveBeenCalledTimes(1);
+  });
+});
 
 function findButton(
   fixture: ComponentFixture<unknown>,
@@ -617,6 +653,30 @@ describe('LegalTermsPageComponent', () => {
     expect(items.map(item => item.id)).toEqual(['edit', 'schedule', 'delete']);
     expect(items.find(item => item.id === 'delete')?.danger).toBe(true);
     expect(items.find(item => item.id === 'schedule')?.disabled).toBe(false);
+  });
+
+  it('shows the load error when the versions read fails, instead of throwing above it', async () => {
+    const { fixture, versionsResource } = await createFixture([ACTIVE, SCHEDULED]);
+    expect(elementOf(fixture).textContent).toContain('admin.legalTerms.scheduledTitle');
+
+    versionsResource.fail(new Error('boom'));
+    fixture.detectChanges();
+
+    const text = elementOf(fixture).textContent ?? '';
+    expect(text).toContain('admin.legalTerms.loadError');
+    expect(text).not.toContain('admin.legalTerms.scheduledTitle');
+    expect(elementOf(fixture).querySelector('.versions')).toBeNull();
+  });
+
+  it('keeps working on the default cooldown when the legal settings cannot be read', async () => {
+    const { fixture, settingsResource } = await createFixture([ACTIVE]);
+
+    settingsResource.fail(new Error('boom'));
+    fixture.detectChanges();
+
+    expect(
+      (fixture.componentInstance as unknown as { cooldownDays: () => number }).cooldownDays(),
+    ).toBe(0);
   });
 
   it('disables scheduling in the draft menu while another version is scheduled', async () => {

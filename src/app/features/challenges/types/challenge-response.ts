@@ -4,7 +4,7 @@ export type ChallengeStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type ChallengeType = 'THEORETICAL' | 'PRACTICAL';
 export type ChallengeDifficulty = 'BASIC' | 'MEDIUM' | 'ADVANCED';
 
-export type AttemptType = 'NORMAL' | 'LIVES' | 'LLM';
+export type AttemptType = 'NORMAL' | 'LIVES' | 'LLM' | 'EXAM';
 
 export interface StartAttemptRequest {
   courseId: string;
@@ -16,6 +16,11 @@ export interface StartAttemptResponse {
   attemptId: string;
   challengeId: string;
   status: string;
+  /**
+   * Items Accounting reserved for the attempt, new or resumed (Motor #407); empty when it
+   * reserved none, absent on a Motor that does not send them yet.
+   */
+  reservedItems?: { itemInstanceId: string; itemEffect: string | null }[];
 }
 
 /**

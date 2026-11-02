@@ -11,8 +11,9 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Subscription, catchError } from 'rxjs';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { UrlTree } from '@angular/router';
+import { EMPTY, Subscription, catchError, of } from 'rxjs';
 
 import {
   GenericBadge,
@@ -25,6 +26,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { QuestionAppealComponent } from '../../ui/question-appeal/question-appeal.component';
 import { StudentAppeal } from '../../data-access/appeal.models';
@@ -36,6 +38,14 @@ import {
   AttemptReviewSource,
 } from '../../data-access/attempt-review.service';
 import { BackLinkComponent } from '../../../../../shared/ui/back-link/back-link.component';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
+import { RoadmapReturnContext } from '../../../data-access/roadmap-return-context';
 
 /** Icon of each outcome, shown next to its text so the state never depends on color alone. */
 export const REVIEW_OUTCOME_ICONS: Readonly<Record<ReviewOutcome, string>> = {
@@ -167,10 +177,12 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
  */
 @Component({
   selector: 'app-attempt-review-page',
+  providers: [RoadmapReturnContext],
   imports: [
     BackLinkComponent,
     StatementViewComponent,
     GenericBadge,
+    ErrorStateComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
@@ -182,7 +194,7 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
   ],
   template: `
     <main class="review-page">
-      <app-back-link [to]="backHref()" [label]="'theoretical.attempt.review.back' | t" />
+      <app-back-link [to]="backTo()" [queryParams]="backQuery()" [label]="backLabelKey() | t" />
       <header class="header">
         <generic-title [level]="1">{{ 'theoretical.attempt.review.title' | t }}</generic-title>
         <generic-subtitle>{{ 'theoretical.attempt.review.subtitle' | t }}</generic-subtitle>
@@ -196,9 +208,12 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
       @if (loading()) {
         <!-- The page loading above covers the first load. -->
       } @else if (errorKey(); as key) {
-        <generic-callout tone="danger" [title]="'theoretical.attempt.review.loadErrorTitle' | t">
-          <p>{{ key | t }}</p>
-        </generic-callout>
+        <app-error-state
+          [title]="'theoretical.attempt.review.loadErrorTitle' | t"
+          [description]="key | t"
+          [retryLabel]="canRetryLoad() ? ('common.actions.retry' | t) : null"
+          (retry)="retryLoad()"
+        />
       } @else if (review(); as current) {
         @if (!current.submitted) {
           <generic-callout
@@ -223,6 +238,13 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
                   'theoretical.attempt.review.grade'
                     | t: { grade: current.grade, scale: current.scale }
                 }}
+              </p>
+            }
+            @if (current.manuallyAdjusted) {
+              <p>
+                <generic-badge tone="gold" appearance="soft" size="sm">
+                  {{ 'theoretical.attempt.review.manuallyAdjusted' | t }}
+                </generic-badge>
               </p>
             }
             <p>
@@ -501,10 +523,46 @@ const STATUS_NOTICES: Readonly<Record<string, { title: string; text: string }>> 
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AttemptReviewPageComponent {
+  readonly roadmapReturn = inject(RoadmapReturnContext);
   private readonly reviews = inject(AttemptReviewService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
   private readonly appealService = inject(StudentAppealService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+  private readonly courses = inject(CoursesService);
+
+  /** The course the attempt belongs to, read for its display name in the breadcrumb trail. */
+  private readonly crumbCourse = rxResource({
+    params: () => this.courseId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  /** Parent breadcrumb trail: connects to the course hierarchy or attempts list, never the catalog. */
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const roadmapParents = this.roadmapReturn.parents();
+    if (roadmapParents) return roadmapParents;
+    const courseId = this.courseId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = (course ? cohortDisplayName(course) : '') || null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      crumbs.push({
+        label: this.i18n.t('myAttempts.title'),
+        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+      });
+      return crumbs;
+    }
+    return [{ label: this.i18n.t('myAttempts.title'), path: '/attempts' }];
+  });
 
   /** The attempt of the route (`attempts/:attemptId/review`). */
   readonly attemptId = input.required<string>();
@@ -551,21 +609,37 @@ export class AttemptReviewPageComponent {
     return buildAttemptReview(source.view, source.result, this.i18n, source.feedback);
   });
 
-  /** Where "Volver al intento" goes: the attempt page of the same attempt. */
-  readonly backHref = computed(() => {
+  /**
+   * Where the back link goes: the attempts of the course when the review was opened from it, else
+   * the attempt page. Router commands, so a query is a real query and not part of the path.
+   */
+  readonly backTo = computed<UrlTree | readonly string[]>(() => {
+    const target = this.roadmapReturn.target();
+    if (target) return target.tree;
     const courseId = this.courseId();
-    const challengeId = this.challengeId();
     return courseId
-      ? `/courses/${encodeURIComponent(courseId)}/my-attempts${
-          challengeId ? `?challengeId=${encodeURIComponent(challengeId)}` : ''
-        }`
-      : `/challenges/theoretical/attempts/${this.attemptId()}`;
+      ? ['/courses', courseId, 'my-attempts']
+      : ['/challenges/theoretical/attempts', this.attemptId()];
+  });
+
+  /** The challenge the course attempts were filtered by, kept on the way back. */
+  readonly backQuery = computed(() => {
+    if (this.roadmapReturn.target()) return null;
+    const challengeId = this.challengeId();
+    return this.courseId() && challengeId ? { challengeId } : null;
+  });
+
+  /** The name of the destination of the back link. */
+  readonly backLabelKey = computed(() => {
+    if (this.roadmapReturn.target()) return 'challengePreview.backToRoadmap';
+    return this.courseId() ? 'myAttempts.title' : 'theoretical.attempt.review.back';
   });
 
   /** The notice of a state without a final grade, or null. */
   readonly notice = computed(() => STATUS_NOTICES[this.review()?.status ?? ''] ?? null);
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       const attemptId = this.attemptId();
       untracked(() => this.load(attemptId));
@@ -708,6 +782,16 @@ export class AttemptReviewPageComponent {
       review.status === 'GRADED' &&
       review.questions.some(question => this.isAppealable(question))
     );
+  }
+
+  /** Whether reading the review again can help: a forbidden or missing attempt will not change. */
+  protected readonly canRetryLoad = computed(
+    () => this.errorKey() === 'theoretical.attempt.review.generic',
+  );
+
+  /** Reads the review again after a failed read. */
+  protected retryLoad(): void {
+    this.load(this.attemptId());
   }
 
   /** Reads the appeals again after a failed read. */

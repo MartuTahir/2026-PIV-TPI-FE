@@ -19,6 +19,7 @@ import { ApiError } from '../../../../../core/models/problem-details.model';
 import {
   isPlatformOnly,
   isTerminalExportStatus,
+  needsDefinition,
   ReportExportFormat,
   ReportExportJob,
   ReportExportRequest,
@@ -74,13 +75,17 @@ export class ReportExportService {
   /**
    * Asks the backend for an export; it answers 202 with the job PENDING.
    *
-   * @param request report type, format (CSV when absent), the course when it needs one and, for
-   *   the parameters audit, its filters
+   * @param request report type, format (CSV when absent), the course when it needs one, for the
+   *   parameters audit its filters and, for the dynamic metrics, the report to run (its course
+   *   travels inside it, never beside it)
    * @returns the accepted job
    */
   request(request: ReportExportRequest): Observable<ReportExportJob> {
-    const courseId = isPlatformOnly(request.exportType) ? undefined : request.courseId?.trim();
+    const hasDefinition = needsDefinition(request.exportType);
+    const courseId =
+      isPlatformOnly(request.exportType) || hasDefinition ? undefined : request.courseId?.trim();
     const filters = request.exportType === 'PARAMETERS_AUDIT' ? request.filters : undefined;
+    const config = hasDefinition ? request.config : undefined;
     return this.http.post<ReportExportJob, ReportExportRequest & { format: ReportExportFormat }>(
       REPORT_EXPORTS_ENDPOINT,
       {
@@ -88,6 +93,7 @@ export class ReportExportService {
         format: request.format ?? 'CSV',
         ...(courseId ? { courseId } : {}),
         ...(filters ? { filters } : {}),
+        ...(config ? { config } : {}),
       },
       quiet(),
     );

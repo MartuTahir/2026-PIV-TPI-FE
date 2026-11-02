@@ -68,7 +68,7 @@ export class TeacherHomePageComponent {
   private readonly port = inject(RoadmapDataPort);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
-  /** The badge catalogue asks `roadmap.badge.read`, which the GESTOR pack does not hold. */
+  /** The badge catalogue asks `roadmap.badges.read`, which the GESTOR pack does not hold. */
   protected readonly permissions = inject(PermissionsService);
 
   /** Teacher's courses with the real size of their roadmap. */
@@ -92,7 +92,11 @@ export class TeacherHomePageComponent {
    */
   load(): void {
     this.loadState.set('loading');
-    forkJoin(COHORT_STATUS_ORDER.map(status => this.coursesService.getMyCohorts(status)))
+    forkJoin(
+      COHORT_STATUS_ORDER.map(status =>
+        this.coursesService.getMyCohorts(status, undefined, { quiet: true }),
+      ),
+    )
       .pipe(
         map(groups => dedupeById(groups.flat())),
         switchMap(cohorts =>
@@ -119,7 +123,9 @@ export class TeacherHomePageComponent {
       name: cohortDisplayName(cohort),
       status: cohort.status,
     };
-    return this.port.getRoadmap(cohort.id).pipe(
+    // Quiet: a course without roadmap (404) is "0 units", and any other failure is the row's own
+    // alert with a retry, so the global toast would only repeat it or contradict it.
+    return this.port.getRoadmap(cohort.id, undefined, { quiet: true }).pipe(
       map(roadmap => ({
         ...base,
         sections: roadmap.sections.length,

@@ -4,12 +4,19 @@ export type ParameterClassification = 'COURSE' | 'SYSTEM';
 /** Value data type supported by the Backoffice dynamic parameter engine. */
 export type ParameterValueType = 'INTEGER' | 'DECIMAL' | 'BOOLEAN' | 'STRING' | 'OBJECT' | 'ARRAY';
 
-/** Wire request payload sent to POST /api/backoffice/parameters. */
+/** Who owns a definition: the whole platform or a single organization. */
+export type ParameterScope = 'PLATFORM' | 'ORGANIZATION';
+
+/**
+ * Wire request payload sent to POST /api/backoffice/parameters.
+ *
+ * Every creation pairs with a capability offered by the owning microservice's catalog.
+ */
 export interface ParameterDefinitionRequest {
   param_key: string;
   name: string;
   description?: string;
-  owner_microservice: string;
+  owner_microservice?: string;
   parameter_type: ParameterClassification;
   value_type: ParameterValueType;
   default_value: unknown;
@@ -69,6 +76,8 @@ export interface ParameterCapability {
   name: string;
   description?: string;
   parameter_type: ParameterClassification;
+  /** Absent reads as `ORGANIZATION`, like the Backoffice default. */
+  scope?: ParameterScope;
   value_type: ParameterValueType;
   default_value: unknown;
   validation_rules?: Record<string, unknown> | null;
@@ -87,4 +96,9 @@ export interface MicroserviceCapabilitiesResponse {
   catalog_version: number | null;
   parameters: ParameterCapability[];
   rejected?: ParameterRejection[];
+}
+
+/** Whether an organization can pair with this capability (the Backoffice defaults to `ORGANIZATION`). */
+export function allowsOrganizationScope(capability: Pick<ParameterCapability, 'scope'>): boolean {
+  return capability.scope !== 'PLATFORM';
 }

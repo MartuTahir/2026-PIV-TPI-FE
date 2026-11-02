@@ -1,24 +1,68 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+app-auth-card-head {
+  text-align: center;
+}
+
+/* Fills the fixed height of the card, with the content centred under the title. */
+.step {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  animation: step-in 0.28s var(--ease-out) both;
+}
+
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The kit's boxes paint --bg-surface, the same as the card, so they vanish: use the field
+   background of GenericInput (--bg-app) instead. Same override as the login's code step. */
+generic-otp-input {
+  --bg-surface: var(--bg-app);
+
+  display: flex;
+  justify-content: center;
+}
+
+/* Resend, messages and actions share the width of the six boxes. */
+.column {
+  display: grid;
+  gap: var(--space-3);
+  width: min(calc(6 * 48px + 5 * 8px), 100%);
+}
+
+.resend {
+  justify-self: center;
+}
+
 .resent {
-  margin: var(--space-4) 0 0;
+  margin: 0;
+  text-align: center;
   color: var(--tpi-text-secondary);
 }
 
-.verification-code {
-  display: block;
-  margin: var(--space-5) 0 var(--space-4);
-}
-
-/* Keeps the error callout apart from the code field above and the buttons below. */
-generic-callout {
-  display: block;
-  margin: var(--space-4) 0;
-}
-
-/* Side by side and centered; they wrap onto a new line when the card is too narrow. */
+/* Back on the left, the primary action takes the rest of the row. */
 .actions {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
+  gap: var(--space-2);
+}
+
+.actions > generic-button:last-child {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step {
+    animation: none;
+  }
 }

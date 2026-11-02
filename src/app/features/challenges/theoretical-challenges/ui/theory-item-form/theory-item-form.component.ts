@@ -9,8 +9,9 @@ import {
 } from '@angular/core';
 import { RubricRef } from '../../data-access/open-answer-rubric.models';
 import { shuffledCopy } from '../../data-access/shuffled-copy';
+import { OpenAnswerCriteriaLibraryComponent } from '../open-answer-criteria-library/open-answer-criteria-library.component';
 import { OpenAnswerCriterionComponent } from '../open-answer-criterion/open-answer-criterion.component';
-import { QuestionTypeIconComponent } from '../question-type-icon/question-type-icon.component';
+import { QuestionHeaderComponent } from '../question-header/question-header.component';
 import { TheoryOrderingEditorComponent } from './theory-ordering-editor.component';
 import { TheoryMatchingEditorComponent } from './theory-matching-editor.component';
 import { TheoryChoiceEditorComponent } from './theory-choice-editor.component';
@@ -29,6 +30,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
+  GenericDisclosure,
   GenericIcon,
   GenericIconButton,
   GenericInput,
@@ -36,7 +38,6 @@ import {
   GenericSelectOption,
   GenericSwitch,
   GenericTextarea,
-  GenericFitPage,
 } from '@2026-p4-fe/ui';
 
 import {
@@ -67,6 +68,7 @@ import {
   MultipleChoiceScoringMode,
   normalizeTypedBlanks,
   OpenAnswerCriterion,
+  OpenAnswerGradingCriterion,
   OpenAnswerPayload,
   PENALTY_FLOOR,
   QuestionScoring,
@@ -471,6 +473,8 @@ interface FormSeed {
   openRubric: string;
   openGradingInstructions: string;
   openRubricRef: RubricRef | null;
+  openCriteria: OpenAnswerGradingCriterion[];
+  openSavedRubricRef: RubricRef | null;
   aiCorrection: boolean;
   clozeText: string;
   clozeBlanks: ClozeBlankDraft[];
@@ -507,6 +511,8 @@ const BLANK_SEED: FormSeed = {
   openRubric: '',
   openGradingInstructions: '',
   openRubricRef: null,
+  openCriteria: [],
+  openSavedRubricRef: null,
   aiCorrection: true,
   clozeText: '',
   clozeBlanks: [],
@@ -633,6 +639,10 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
       seed.openRubric = criterion?.rubric ?? '';
       seed.openGradingInstructions = criterion?.gradingInstructions ?? '';
       seed.openRubricRef = criterion?.gradingInstructions ? (criterion.rubricRef ?? null) : null;
+      seed.openCriteria = (criterion?.criteria ?? []).map(each => ({ ...each }));
+      seed.openSavedRubricRef = criterion?.criteria?.length
+        ? (criterion.savedRubricRef ?? null)
+        : null;
       seed.aiCorrection = item.aiCorrection === true;
       break;
     }
@@ -679,23 +689,24 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
   selector: 'app-theory-item-form',
   imports: [
     OpenAnswerCriterionComponent,
+    OpenAnswerCriteriaLibraryComponent,
     TheoryClozeEditorComponent,
     TheoryChoiceEditorComponent,
     TheoryMatchingEditorComponent,
     TheoryOrderingEditorComponent,
     GenericButton,
     GenericButtonStyle,
+    GenericDisclosure,
     GenericCallout,
     GenericCheckbox,
     GenericIcon,
-    QuestionTypeIconComponent,
     GenericIconButton,
     GenericInput,
     GenericSelect,
-    GenericFitPage,
     GenericSwitch,
     GenericTextarea,
     HelpHintComponent,
+    QuestionHeaderComponent,
     TPipe,
   ],
   templateUrl: './theory-item-form.component.html',
@@ -784,15 +795,8 @@ export class TheoryItemFormComponent {
     return this.i18n.t(`theoryForm.mode.${this.mcMode()}.help`);
   });
 
-  /** Height of one line of the statement, and what its box adds around the lines. */
-  protected readonly statementLine = 23;
-  protected readonly statementChrome = 100;
-
-  /** Lines of statement that fit the free height of its column, once measured. */
-  readonly statementFit = signal(0);
-
-  /** Rows of the statement: three, or as many as fit when the form is in two columns. */
-  readonly statementRows = computed(() => (this.columns() ? Math.max(3, this.statementFit()) : 3));
+  /** Rows of the statement: a few lines, the answer is what takes the space. */
+  readonly statementRows = 3;
 
   /** Short label of the penalty checkbox for the chosen mode. */
   readonly mcPenaltyLabel = computed(() => {
@@ -856,6 +860,24 @@ export class TheoryItemFormComponent {
   readonly openGradingInstructions = linkedSignal(() => this.seed().openGradingInstructions);
   /** The predefined rubric the grading criterion still is, if any. */
   readonly openRubricRef = linkedSignal(() => this.seed().openRubricRef);
+  /** The weighted criteria of the rubric (D24); empty when it has none. The student never sees them. */
+  readonly openCriteria = linkedSignal(() => this.seed().openCriteria);
+  /** The saved rubric of the course library the criteria were copied from (T-R4), if any. */
+  readonly openSavedRubricRef = linkedSignal(() => this.seed().openSavedRubricRef);
+  /**
+   * Whether the question already carries what the student reads or the corrector's texts, as one
+   * made by AI, an import or an earlier save does. Such a question shows them in a folded section;
+   * a question made by hand does not, its statement is the whole prompt.
+   */
+  readonly hasCorrectorData = computed(() => {
+    const seed = this.seed();
+    return (
+      seed.openInstructions.trim() !== '' ||
+      seed.openRubric.trim() !== '' ||
+      seed.openGradingInstructions.trim() !== '' ||
+      seed.openCriteria.length > 0
+    );
+  });
   /** Whether the AI suggests a score and feedback for each answer; a new question starts on. */
   readonly aiCorrection = linkedSignal(() => this.seed().aiCorrection);
 
@@ -1038,6 +1060,8 @@ export class TheoryItemFormComponent {
       openRubric: this.openRubric(),
       openGradingInstructions: this.openGradingInstructions(),
       openRubricRef: this.openRubricRef(),
+      openCriteria: this.openCriteria(),
+      openSavedRubricRef: this.openSavedRubricRef(),
       aiCorrection: this.aiCorrection(),
       clozeText: this.clozeText(),
       clozeBlanks: this.clozeBlanks(),
@@ -1152,11 +1176,6 @@ export class TheoryItemFormComponent {
         });
         break;
       }
-      case 'OPEN_ANSWER':
-        if (this.openInstructions().trim() === '') {
-          found.push(i18n.t('theoryForm.problem.openMissingPrompt'));
-        }
-        break;
       case 'CLOZE':
         found.push(...this.clozeProblems());
         break;
@@ -1807,13 +1826,27 @@ export class TheoryItemFormComponent {
         const rubric = this.openRubric().trim();
         const gradingInstructions = this.openGradingInstructions().trim();
         const rubricRef = this.openRubricRef();
-        payload = { instructions: this.openInstructions().trim() } satisfies OpenAnswerPayload;
+        // Sent trimmed, as the back counts them; without criteria the key is left out (never []).
+        // The library references (T-R4) are provenance: they only travel with criteria.
+        const criteria = this.openCriteria().map(each => ({
+          key: each.key,
+          name: each.name.trim(),
+          description: each.description.trim(),
+          weight: each.weight,
+          ...(each.savedCriterionRef ? { savedCriterionRef: each.savedCriterionRef } : {}),
+        }));
+        const savedRubricRef = this.openSavedRubricRef();
+        // The instructions are optional: without them the student reads the statement. Left out, not empty.
+        const instructions = this.openInstructions().trim();
+        payload = (instructions ? { instructions } : {}) satisfies OpenAnswerPayload;
         criterion =
-          rubric || gradingInstructions
+          rubric || gradingInstructions || criteria.length
             ? ({
                 ...(rubric ? { rubric } : {}),
                 ...(gradingInstructions ? { gradingInstructions } : {}),
                 ...(gradingInstructions && rubricRef ? { rubricRef } : {}),
+                ...(criteria.length ? { criteria } : {}),
+                ...(criteria.length && savedRubricRef ? { savedRubricRef } : {}),
               } satisfies OpenAnswerCriterion)
             : undefined;
         break;

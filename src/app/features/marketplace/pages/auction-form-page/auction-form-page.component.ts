@@ -12,6 +12,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Observable, switchMap, tap } from 'rxjs';
 
 import {
+  GenericButton,
   GenericButtonStyle,
   GenericCallout,
   GenericConfirmModal,
@@ -59,6 +60,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
     AuctionFormComponent,
     CourseClosedNoticeComponent,
     ErrorStateComponent,
+    GenericButton,
     GenericButtonStyle,
     GenericCallout,
     GenericConfirmModal,
@@ -108,6 +110,27 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
             <a action genericButton variant="ghost" size="sm" [routerLink]="sectionLink()">
               {{ 'marketplace.professor.auctions.backToSection' | t }}
             </a>
+          </generic-callout>
+        } @else if (professorReadOnly()) {
+          <generic-callout tone="info" [title]="'marketplace.manage.readOnlyTitle' | t">
+            {{
+              (editing() ? 'marketplace.manage.readOnlyEdit' : 'marketplace.manage.readOnlyPublish')
+                | t
+            }}
+          </generic-callout>
+        } @else if (contextFailed()) {
+          <generic-callout tone="danger" [title]="'marketplace.manage.cohortFailedTitle' | t">
+            <p>
+              {{
+                (editing()
+                  ? 'marketplace.manage.cohortFailedEdit'
+                  : 'marketplace.manage.cohortFailedPublish'
+                ) | t
+              }}
+            </p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
           </generic-callout>
         } @else if (ready()) {
           @if (saveError(); as message) {
@@ -174,6 +197,14 @@ export class AuctionFormPageComponent implements LeaveConfirmable {
   readonly editing = computed(() => !!this.auctionId());
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
+  /** A professor with read-only access sees the vitrina but cannot publish or edit. */
+  readonly professorReadOnly = this.context.professorReadOnly(() => this.courseId());
+  /** The lookup of the course failed, so the page cannot tell whether the user may edit. */
+  readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
   private readonly courseName = this.context.courseName(() => this.courseId());
   private readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 

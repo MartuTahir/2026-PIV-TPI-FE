@@ -9,7 +9,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { DOCUMENT } from '@angular/common';
+import { Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router, type Params } from '@angular/router';
 
 import { Observable } from 'rxjs';
@@ -28,8 +28,13 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
-import type { ReportItem, ReportStatus } from '../../data-access/community.models';
+import type {
+  ModerationActionResponse,
+  ReportItem,
+  ReportStatus,
+} from '../../data-access/community.models';
 import { describeCommunityFailure } from '../../data-access/community.errors';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { DebouncedSearch, SEARCH_DEBOUNCE_MS } from '../../data-access/debounced-search';
 import type { ModerationDecision } from '../../data-access/community.view';
@@ -111,7 +116,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
   providers: [ModerationQueueStore, ModerationAuditStore],
   template: `
     <!-- The page header draws the title and the back link to its parent crumb, Comunidad. -->
-    <app-page [title]="'community.moderation.title' | t" [subtitle]="subtitle()">
+    <app-page [title]="'community.moderation.title' | t" [titleLevel]="2" [subtitle]="subtitle()">
       <section class="moderation">
         @if (loading()) {
           <div
@@ -313,7 +318,8 @@ export class ModerationPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
-  private readonly document = inject(DOCUMENT);
+  private readonly pageTitle = inject(Title);
+  private readonly cohortLoader = inject(CommunityCohortLoader);
 
   /** Store of the tray; the page owns it, so leaving the screen drops the state. */
   protected readonly store = inject(ModerationQueueStore);
@@ -479,6 +485,12 @@ export class ModerationPageComponent {
   );
 
   constructor() {
+    effect(() => {
+      this.i18n.lang();
+      this.pageTitle.setTitle(
+        `${this.i18n.t('community.moderation.title')} · ${this.i18n.t('community.title')}`,
+      );
+    });
     // Like the thread: the page owns its whole tail, Comunidad then Moderación.
     inject(BreadcrumbService).bindPageCrumbs(() => [
       {
@@ -574,9 +586,10 @@ export class ModerationPageComponent {
     return this.message(resultsKey, { count: String(total) });
   }
 
-  /** Loads the screen again, so the community access guard asks for the permissions anew. */
+  /** Reloads the cohort permissions without reloading the page. */
   protected retryPermissions(): void {
-    this.document.location.reload();
+    const cohortId = this.cohortId();
+    if (cohortId) this.cohortLoader.retry(cohortId, null);
   }
 
   protected reload(): void {
@@ -602,7 +615,7 @@ export class ModerationPageComponent {
     this.closeDecision();
   }
 
-  /** Runs the confirmed decision and re-reads the tray: the report changed status. */
+  /** Runs the confirmed decision and applies it to the loaded tray: the report changed status. */
   protected confirmDecision(reason: string): void {
     const decision = this.decision();
     const item = this.decisionItem();
@@ -612,7 +625,7 @@ export class ModerationPageComponent {
     this.submitting.set(true);
     this.decisionError.set(null);
 
-    const request: Observable<unknown> =
+    const request: Observable<ReportItem | ModerationActionResponse> =
       decision === 'dismiss'
         ? this.community.resolveReport(item.id, { status: 'DISMISSED', resolutionNotes: reason })
         : this.community.moderate(item.targetType, item.targetId, {
@@ -622,11 +635,13 @@ export class ModerationPageComponent {
           });
 
     request.subscribe({
-      next: () => {
+      next: res => {
         this.submitting.set(false);
         this.closeDecision();
         this.toastId = this.toast.success(this.message(this.toastKey(decision)));
-        this.store.reload();
+        if ('reportStatus' in res)
+          this.store.applyDecision(item, res.reportStatus ?? item.status, res.hidden);
+        else this.store.applyDecision(item, res.status, res.targetHidden);
       },
       error: (error: unknown) => {
         this.submitting.set(false);

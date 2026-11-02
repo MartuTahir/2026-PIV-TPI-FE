@@ -64,6 +64,8 @@ import {
 import { CYBER } from './cyberpunk-kit';
 import { JAPAN_KIT } from './japan-kit';
 import { DESERT_KIT } from './desert-kit';
+import { LAVA_KIT } from './lava-kit';
+import { SNOW_KIT } from './snow-kit';
 import { desertExtraDecor } from './desert-decor';
 
 // Space (moon) biome: Quaternius' Ultimate Space Kit (CC0), lowercased into gltf/decoration/space/.
@@ -153,6 +155,18 @@ export interface BiomeBuildings {
 }
 
 export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
+  snow: {
+    tower: { model: SNOW_KIT.tower },
+    annexes: [SNOW_KIT.annex],
+    castle: SNOW_KIT.castle,
+    castleScale: 1,
+  },
+  lava: {
+    tower: { model: LAVA_KIT.tower },
+    annexes: [LAVA_KIT.annex],
+    castle: LAVA_KIT.castle,
+    castleScale: 1,
+  },
   desert: {
     tower: { model: DESERT_KIT.tower },
     annexes: [DESERT_KIT.annex],

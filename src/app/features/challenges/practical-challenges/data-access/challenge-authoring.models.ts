@@ -89,6 +89,7 @@ export interface BugFixBaseline {
   readonly failingTests: readonly string[];
   readonly passingTests: readonly string[];
   readonly reason: string | null;
+  readonly errorCode?: string | null;
   readonly requestedAt: string;
   readonly completedAt: string | null;
 }
@@ -118,6 +119,7 @@ export interface BugFixPreview {
   readonly visibleTests?: BugFixTestOutcome;
   readonly privateTests?: BugFixTestOutcome;
   readonly reason: string | null;
+  readonly errorCode?: string | null;
   readonly requestedAt: string;
   readonly completedAt: string | null;
 }
@@ -168,6 +170,7 @@ export interface RefactoringBaseline {
  * attempt gate, and reports the draft metrics against the frozen baseline and policy thresholds.
  */
 export interface RefactoringPreview {
+  readonly errorCode?: string | null;
   readonly previewId: string;
   readonly status: RefactoringBaselineStatus;
   readonly metrics: RefactoringMetrics | null;

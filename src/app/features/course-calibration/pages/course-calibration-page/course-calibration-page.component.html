@@ -28,19 +28,9 @@
   </header>
 
   @if (courseId(); as id) {
-    <generic-tabs
-      #sections
-      idPrefix="course-calibration"
-      [tabs]="tabs()"
-      [activeId]="activeTab()"
-      (tabChange)="selectTab($event.id)"
-    />
-    <div
-      role="tabpanel"
-      class="panel"
-      [id]="sections.panelId(activeTab())"
-      [attr.aria-labelledby]="sections.tabId(activeTab())"
-    >
+    <app-course-ai-settings />
+    <app-course-ai-section-nav [cohortId]="id" active="calibration" />
+    <div class="panel">
       @switch (activeTab()) {
         @case ('rubric') {
           <app-rubric-versions-tab [courseId]="id" [canWrite]="canWrite()" />

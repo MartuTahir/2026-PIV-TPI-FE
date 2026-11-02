@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastService } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { PermissionsService } from '../../../../core/services/permissions.service';
+import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -72,6 +72,7 @@ describe('CohortGradesPageComponent', () => {
   const saveBlob = vi.fn<(blob: Blob, filename: string) => void>();
   const showToast = vi.fn();
   let isProfessor = true;
+  let mayCorrectTheory = true;
   const breakdown: CourseGradeBreakdown = {
     studentId: 'u1',
     finalScore: 80,
@@ -89,7 +90,13 @@ describe('CohortGradesPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: PermissionsService, useValue: { can: () => isProfessor } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: Capability): boolean =>
+              isProfessor && (capability !== 'correctTheoreticalAnswers' || mayCorrectTheory),
+          },
+        },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
         {
           provide: CohortGradesService,
@@ -114,7 +121,7 @@ describe('CohortGradesPageComponent', () => {
           },
         },
         { provide: ExportService, useValue: { saveBlob: saveBlob } },
-        { provide: ToastService, useValue: { show: showToast } },
+        { provide: ToastService, useValue: { show: showToast, toasts: signal([]) } },
         {
           provide: CohortGroupsService,
           useValue: {
@@ -144,6 +151,7 @@ describe('CohortGradesPageComponent', () => {
   beforeEach(() => {
     loads = 0;
     isProfessor = true;
+    mayCorrectTheory = true;
     breakdownRequests = [];
     saveBlob.mockClear();
     showToast.mockClear();
@@ -301,6 +309,26 @@ describe('CohortGradesPageComponent', () => {
 
     expect(loads).toBe(2);
     expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
+  });
+
+  it('shows the failure as an announced error state with its retry inside', async () => {
+    load = () => throwError(() => new Error('down'));
+    const host = await render();
+
+    const state = host.querySelector('app-error-state');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    const retry = Array.from(state?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Reintentar'),
+    );
+    expect(retry).toBeDefined();
+
+    load = () => of(snapshot());
+    retry!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(loads).toBe(2);
+    expect(host.querySelector('app-error-state')).toBeNull();
   });
 
   it('explains an empty course: no challenges to grade', async () => {
@@ -477,6 +505,15 @@ describe('CohortGradesPageComponent', () => {
     );
   });
 
+  it('sends to the correction queue only a session its route would let in', async () => {
+    mayCorrectTheory = false;
+    await render();
+
+    expect(fixture.componentInstance.correctionsLink()).toBeNull();
+    expect(fixture.componentInstance.canCorrectTheory()).toBe(false);
+    expect(fixture.componentInstance.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
+  });
+
   it('hides the correction shortcuts from a course manager', async () => {
     isProfessor = false;
     await render();
@@ -499,6 +536,9 @@ describe('CohortGradesPageComponent', () => {
     expect(csv).toContain('Alumno;Legajo;Loops TP;Nota actual;Estado');
     expect(csv).toContain('Pérez, Ana');
     expect(csv).not.toContain('Gómez, Luis');
-    expect(showToast).toHaveBeenCalledWith('Se descargó el CSV con 1 alumnos.', { tone: 'green' });
+    expect(showToast).toHaveBeenCalledWith(
+      'Se descargó el CSV con 1 alumnos.',
+      expect.objectContaining({ tone: 'success' }),
+    );
   });
 });

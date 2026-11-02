@@ -223,25 +223,48 @@ export interface OrderingCriterion {
 }
 
 /**
- * `OPEN_ANSWER` (HU13): the instructions the student reads. The statement
- * travels apart, in `statement`, as in every other type.
+ * `OPEN_ANSWER` (HU13): the instructions the student reads, when they are written apart from the
+ * statement. Optional: without them the student reads the statement, which travels in `statement`
+ * as in every other type.
  */
 export interface OpenAnswerPayload {
-  instructions: string;
+  instructions?: string;
 }
 
 /**
- * `OPEN_ANSWER` (HU13, D19): how the answer is graded. None of it reaches the student.
+ * One weighted criterion of the rubric of an open question (D24). It never reaches the student.
+ * The back checks the limits; the front only warns before sending.
+ */
+export interface OpenAnswerGradingCriterion {
+  /** `^[\p{Ll}\p{Nd}_]{1,40}$`, unique in the question. Made from the name, kept on rename. */
+  key: string;
+  /** 1 to 100 code points. */
+  name: string;
+  /** 1 to 1000 code points. */
+  description: string;
+  /** More than 0 and up to 100, up to 2 decimals; all the weights of a question add up to 100. */
+  weight: number;
+  /** The saved criterion of the course library it was copied from (T-R4); provenance only. */
+  savedCriterionRef?: RubricRef;
+}
+
+/**
+ * `OPEN_ANSWER` (HU13, D19, D24): how the answer is graded. None of it reaches the student.
  *
  * `rubric` is what the professor reads on the correction queue (HU13) and `gradingInstructions`
  * is what the AI corrector applies (D19): two separate texts, so saving one never overwrites the
  * other. `rubricRef` says which predefined rubric `gradingInstructions` still is; the back needs
- * it complete and it only travels with that text.
+ * it complete and it only travels with that text. With `criteria` (D24), `gradingInstructions`
+ * becomes the general instruction applied on top of them.
  */
 export interface OpenAnswerCriterion {
   rubric?: string;
   gradingInstructions?: string;
   rubricRef?: RubricRef;
+  /** The weighted criteria (D24); left out when there are none, never `[]`. */
+  criteria?: OpenAnswerGradingCriterion[];
+  /** The saved rubric of the course library the criteria were copied from (T-R4); provenance only. */
+  savedRubricRef?: RubricRef;
 }
 
 /** The subtypes a blank of a `CLOZE` question can have in this front (the service accepts more). */
@@ -627,6 +650,52 @@ export function summarizeImpacts(
 }
 
 /**
+ * Body of `POST /items/impact-preview`: every edit of one save, the same bodies the PUT would send, and the
+ * passing grade when the screen knows it (otherwise left out: the backend then sends no pass changes). They are
+ * simulated together, so a delivery that answers two edited questions is counted once with the grade it ends up
+ * with, not once per edit.
+ */
+export interface EditsImpactRequest {
+  questionEdits: { itemId: number; question: TheoryItemRequest }[];
+  passThreshold?: number;
+}
+
+/**
+ * One delivery whose grade the edit would change (`students` of the impact preview). Only the delivery
+ * id travels to the screen, never the student: the screen shows it shortened.
+ */
+export interface EditImpactStudent {
+  deliveryId: string;
+  /** The grade the delivery has now, on 100 (CI-69). */
+  previousGrade: number;
+  /** The grade after the edit, on 100; null when the delivery gets none. */
+  newGrade: number | null;
+  /**
+   * `READY` (the grade would be set), `INCOMPATIBLE`, `PENDING`, or `MANUAL_TOTAL`: the professor fixed the total
+   * by hand, so the recalculation does not change it and `newGrade` is only what the answers would give.
+   */
+  status: string;
+}
+
+/**
+ * What a recalculating edit would do to the deliveries already graded, from
+ * `POST /items/impact-preview`. Nothing is saved. The pass counts are null when the request did not
+ * send `passThreshold`.
+ */
+export interface EditImpactPreview {
+  increased: number;
+  decreased: number;
+  unchanged: number;
+  passedToFailed: number | null;
+  failedToPassed: number | null;
+  /** TODO-WIRE: the meaning of "incompatible" (deliveries the edit cannot re-grade) is not confirmed by the front. */
+  incompatibleCount: number;
+  /** Deliveries whose total grade the professor fixed by hand: the recalculation leaves them in conflict. */
+  manualTotalCount: number;
+  students: EditImpactStudent[];
+}
+
+/**
  * Map of field keys (e.g. 'statement', 'payload.options', 'criterion.pairs') to their validation message.
  */
 export type FieldErrors = Record<string, string>;
@@ -713,6 +782,28 @@ export const ERROR_CODES: readonly string[] = [
   'item.payload.open_answer.instructions_required',
   'item.criterion.open_answer.must_be_object',
   'item.criterion.open_answer.rubric_must_be_text',
+  'item.criterion.open_answer.criteria_must_be_array',
+  'item.criterion.open_answer.criteria_count',
+  'item.criterion.open_answer.criteria_key_invalid',
+  'item.criterion.open_answer.criteria_key_repeated',
+  'item.criterion.open_answer.criteria_name_required',
+  'item.criterion.open_answer.criteria_name_too_long',
+  'item.criterion.open_answer.criteria_description_required',
+  'item.criterion.open_answer.criteria_description_too_long',
+  'item.criterion.open_answer.criteria_weight_invalid',
+  'item.criterion.open_answer.criteria_weight_scale',
+  'item.criterion.open_answer.criteria_weights_sum',
+  'item.criterion.open_answer.criteria_text_too_long',
+  'item.criterion.open_answer.saved_rubric_ref_invalid',
+  'item.criterion.open_answer.rubric_ref_requires_grading_instructions',
+  'item.criterion.open_answer.saved_criterion_ref_invalid',
+  'library.criterion.version_required',
+  'library.criterion.not_found',
+  'library.criterion.version_not_found',
+  'library.criterion.version_stale',
+  'library.rubric.name_required',
+  'library.rubric.name_too_long',
+  'library.rubric.description_too_long',
   'item.payload.short_answer.must_be_object',
   'item.criterion.short_answer.answers_min_size',
   'item.criterion.short_answer.answers_must_be_text',
@@ -785,6 +876,8 @@ export const ERROR_CODES: readonly string[] = [
   'content.wizard.single_correct',
   'content.wizard.penalty_not_allowed',
   'content.wizard.attempts_in_progress',
+  'content.points.has_attempts',
+  'content.edit.type_change_with_open_attempts',
   'item.category.name.required',
   'item.category.name.too_long',
   'item.category.name_taken',

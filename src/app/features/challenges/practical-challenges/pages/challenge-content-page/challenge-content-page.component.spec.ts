@@ -13,10 +13,10 @@ import {
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { expect, it, vi } from 'vitest';
 
-import { GenericSelect } from '@2026-p4-fe/ui';
+import { GenericInput, GenericSelect, GenericTabs } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../../core/models/problem-details.model';
-import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../core/services/toast.service';
 
 import {
@@ -24,7 +24,10 @@ import {
   LanguageDescriptor,
   languageDefinition,
 } from '../../data-access/language-registry';
-import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
+import {
+  fakeLanguageCatalog,
+  provideFakeLanguageCatalog,
+} from '../../data-access/language-catalog-testing';
 import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
@@ -36,10 +39,20 @@ import {
   writeAuthoringDraft,
 } from '../../data-access/authoring-draft.store';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import {
+  FakeTechnologySelectionStore,
+  provideFakeTechnologySelection,
+  resolvedSelection,
+} from '../../data-access/technology-selection-testing';
+import { TechnologySelectionStore } from '../../data-access/technology-selection.store';
+import { TechnologySelectorComponent } from '../../ui/technology-selector/technology-selector.component';
+import { TechnologyCompositionSummaryComponent } from '../../ui/technology-composition-summary/technology-composition-summary.component';
+import { WebStackSelectorComponent } from '../../ui/web-stack-selector/web-stack-selector.component';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { emptySqlAnswerKey, toSqlAnswerKeyFile } from '../../data-access/sql-answer-key';
 import { ChallengeContentPageComponent } from './challenge-content-page.component';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
 
@@ -165,6 +178,9 @@ describe('ChallengeContentPageComponent', () => {
     if (type !== undefined) {
       fixture.componentRef.setInput('type', type);
     }
+    fixture.detectChanges();
+    if (course && fixture.componentInstance.compositionValid())
+      fixture.componentInstance.chooseCourse();
   };
 
   const seedReady = (files: { path: string; content: string }[]): void => {
@@ -219,6 +235,19 @@ describe('ChallengeContentPageComponent', () => {
         { provide: TeachingOptionsService, useValue: teachingStub },
         { provide: ChallengesService, useValue: engineStub },
         provideSpanishI18n(),
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: vi.fn((id: string) =>
+              of({
+                id,
+                name: 'Programming',
+                courseBaseName: 'Programming',
+                code: '101',
+              }),
+            ),
+          },
+        },
         provideRouter([]),
         {
           provide: ActivatedRoute,
@@ -234,6 +263,7 @@ describe('ChallengeContentPageComponent', () => {
         providers: [
           { provide: ChallengeAuthoringService, useValue: serviceStub },
           ChallengeProvisioningPoller,
+          provideFakeTechnologySelection(),
         ],
       },
     });
@@ -251,63 +281,229 @@ describe('ChallengeContentPageComponent', () => {
       'course-1',
       DEFAULT_HAND_OFF_TYPE,
       undefined,
+      ...javaArguments,
     );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
     expect(navigate).toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
   });
 
-  it('renders the frontend selector with the catalog options for Java', () => {
-    setFrontendCatalog([javaWithFrontend]);
+  const selection = (): FakeTechnologySelectionStore =>
+    fixture.debugElement.injector.get(
+      TechnologySelectionStore,
+    ) as unknown as FakeTechnologySelectionStore;
+  const composition = (
+    ids: readonly string[] = ['java'],
+    extra: Parameters<typeof resolvedSelection>[1] = {},
+  ): void => selection().resolveAs(resolvedSelection(ids, extra));
+  const javaArguments = [
+    'JAVA',
+    'NONE',
+    {
+      technologies: ['java'],
+      compositionVersion: 1,
+      executionFunction: null,
+      persistenceKind: null,
+    },
+  ];
+
+  it('does not submit a route destination automatically when the first technology resolves', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+    composition(['java']);
+    fixture.detectChanges();
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.needsCourse()).toBe(true);
+    expect(fixture.componentInstance.courseForm.controls.course.value).toBe('course-1');
+  });
+
+  it('invalidates same-tick modality changes and does not restore the modality from the route', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.componentRef.setInput('type', ChallengeType.AlgorithmsWithAutomaticTests);
+    fixture.detectChanges();
+    fixture.componentInstance.chooseType(ChallengeType.Refactoring);
+    fixture.componentInstance.chooseCourse();
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    composition();
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      ChallengeType.Refactoring,
+      undefined,
+      ...javaArguments,
+    );
+    expect(fixture.componentInstance.typeChosen()).toBe(ChallengeType.Refactoring);
+  });
+
+  it('never prepares a refactoring challenge from a frontend composition', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.componentRef.setInput('courseId', 'course-1');
+    fixture.detectChanges();
+    fixture.componentInstance.chooseType(ChallengeType.Refactoring);
+    selection().challengeType.set('REFACTORING');
+    selection().resolveAs(
+      resolvedSelection(['java', 'angular'], {
+        status: 'UNSUPPORTED',
+        language: null,
+        frontendKind: null,
+        compositionVersion: null,
+        unsupportedReason: 'combination_unavailable',
+        message: 'REFACTORING does not accept a frontend_kind',
+      }),
+    );
     fixture.detectChanges();
 
-    const selects = fixture.debugElement.queryAll(By.directive(GenericSelect));
-    expect(selects.length).toBe(2);
-    expect((selects[1].componentInstance as GenericSelect).options()).toEqual([
-      { value: 'none', label: 'Ninguno' },
-      { value: 'angular', label: 'Angular' },
+    expect(fixture.componentInstance.compositionValid()).toBe(false);
+    fixture.componentInstance.chooseCourse();
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+  });
+
+  it('uses one reusable selector and summary, without duplicate language or frontend selects', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    expect(fixture.debugElement.queryAll(By.directive(TechnologySelectorComponent))).toHaveLength(
+      1,
+    );
+    expect(
+      fixture.debugElement.queryAll(By.directive(TechnologyCompositionSummaryComponent)),
+    ).toHaveLength(1);
+    expect(fixture.debugElement.queryAll(By.directive(GenericSelect))).toHaveLength(1);
+  });
+
+  it('offers the backend stacks the platform publishes, and none when it offers none', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    expect(fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent))).toHaveLength(0);
+
+    selection().stackOptions.set([
+      {
+        id: 'java-spring-boot-h2',
+        technologyId: 'java',
+        technology: 'Java',
+        framework: 'spring-boot',
+        persistence: 'h2',
+        available: true,
+        reasonCode: null,
+      },
     ]);
-  });
-
-  it('hides the frontend selector when the language only offers none', () => {
-    fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
 
-    expect(fixture.debugElement.queryAll(By.directive(GenericSelect)).length).toBe(1);
+    expect(fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent))).toHaveLength(1);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Framework: spring-boot');
   });
 
-  it('sends the frontend selected for Java to the Motor hand-off', () => {
-    setFrontendCatalog([javaWithFrontend]);
+  it('asks for a single language when the type shows one file, and says what it dropped', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
-    fixture.debugElement
-      .queryAll(By.directive(GenericSelect))[1]
-      .triggerEventHandler('valueChange', 'angular');
+    const selector = (): TechnologySelectorComponent =>
+      fixture.debugElement.query(By.directive(TechnologySelectorComponent))
+        .componentInstance as TechnologySelectorComponent;
+    expect(selector().single()).toBe(false);
+
+    fixture.componentInstance.chooseType(ChallengeType.BugHunting);
+    selection().dropped.set(['angular']);
+    fixture.detectChanges();
+
+    expect(selector().single()).toBe(true);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Se quitó angular');
+  });
+
+  it('announces when H2 is removed together with Java on the content step', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    selection().h2RemovedWithJava.set(true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se desmarcó la base H2 porque requiere Java',
+    );
+  });
+
+  it('sends every authoritative resolved field, including persistence, in the handoff', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    composition(['java', 'angular', 'h2'], {
+      frontendKind: 'ANGULAR',
+      persistenceKind: 'H2',
+      compositionVersion: 3,
+    });
     fixture.componentInstance.courseForm.controls.course.setValue('course-1');
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
-
-    expect(serviceStub.ensureFromMotor.mock.calls.at(-1)).toEqual([
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
       'challenge-1',
       'course-1',
       DEFAULT_HAND_OFF_TYPE,
       undefined,
-      undefined,
-      'angular',
-    ]);
+      'JAVA',
+      'ANGULAR',
+      {
+        technologies: ['java', 'angular', 'h2'],
+        compositionVersion: 3,
+        executionFunction: null,
+        persistenceKind: 'H2',
+      },
+    );
   });
 
-  it('resets the frontend to none when the language changes', () => {
-    setFrontendCatalog([
-      javaWithFrontend,
-      { ...JAVA_LANGUAGE, code: 'PYTHON', name: 'Python', availableFrontendKinds: ['none'] },
-    ]);
+  it('sends the web stack the professor chose, and shows the selector only while creating', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
-    fixture.componentInstance.courseForm.controls.frontendKind.setValue('angular');
-    fixture.componentInstance.courseForm.controls.language.setValue('PYTHON');
+    composition(['java']);
+    selection().chosenStackId.set('java-spring-boot-h2');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-1');
+    fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.courseForm.controls.frontendKind.value).toBe('none');
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
+      'challenge-1',
+      'course-1',
+      DEFAULT_HAND_OFF_TYPE,
+      undefined,
+      'JAVA',
+      'NONE',
+      {
+        technologies: ['java'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: null,
+        stackId: 'java-spring-boot-h2',
+      },
+    );
+  });
+
+  it.each(['idle', 'loading', 'error'] as const)(
+    'does not create while resolution is %s',
+    state => {
+      selection().state.set(state);
+      setChallenge();
+      fixture.detectChanges();
+      fixture.componentInstance.chooseCourse();
+      expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.needsCourse()).toBe(true);
+    },
+  );
+
+  it.each(['UNSUPPORTED', 'NEEDS_CLARIFICATION'] as const)('does not create for %s', status => {
+    composition(['javascript'], { status, language: null, executionFunction: null });
+    setChallenge();
+    fixture.detectChanges();
+    fixture.componentInstance.chooseCourse();
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+  });
+
+  it('retries the same failed resolver through the shared summary without creating', () => {
+    selection().state.set('error');
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.debugElement
+      .query(By.directive(TechnologyCompositionSummaryComponent))
+      .triggerEventHandler('retry');
+    expect(selection().retries).toBe(1);
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
   });
 
   it('keeps an imported inline challenge on this page, where its answer key editor lives', () => {
@@ -330,6 +526,9 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentRef.setInput('challengeId', 'challenge-2');
     fixture.detectChanges();
     expect(first.observed).toBe(false);
+    composition();
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
     expect(second.observed).toBe(true);
 
     fixture.destroy();
@@ -350,7 +549,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(status?.getAttribute('aria-live')).toBe('polite');
     expect(host.querySelector('generic-page-loading generic-spinner')).not.toBeNull();
     expect(host.querySelectorAll('h1, [role="heading"][aria-level="1"]').length).toBe(1);
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalledWith(['/challenges/practical/edit', 'challenge-1']);
 
     preparation.next(readyChallenge);
     preparation.complete();
@@ -392,7 +591,8 @@ describe('ChallengeContentPageComponent', () => {
   });
 
   it('does not chain the challenge and file reads behind the spinner once the hand-off ended', async () => {
-    serviceStub.challenge.isLoading = (): boolean => true;
+    const reading = signal(true);
+    serviceStub.challenge.isLoading = reading;
     serviceStub.templateFiles.isLoading = (): boolean => true;
     vi.spyOn(TestBed.inject(Router), 'navigate').mockRejectedValue(new Error('cancelled'));
     setChallenge();
@@ -400,6 +600,11 @@ describe('ChallengeContentPageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+    reading.set(false);
+    fixture.detectChanges();
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
     // The reads started with select() and keep running in the editor, not behind this spinner.
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
     expect(fixture.componentInstance.ensuring()).toBe(false);
@@ -425,7 +630,12 @@ describe('ChallengeContentPageComponent', () => {
       cohortId: 'cohort-1',
     });
     expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).querySelector('#course')).toBeNull();
+    // The manual course fields stay hidden while a teaching assignment is offered.
+    expect(
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input label'),
+      ).some(label => label.textContent?.includes('Curso')),
+    ).toBe(false);
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
     expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
@@ -433,6 +643,7 @@ describe('ChallengeContentPageComponent', () => {
       'course-1',
       DEFAULT_HAND_OFF_TYPE,
       'cohort-1',
+      ...javaArguments,
     );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
   });
@@ -471,6 +682,7 @@ describe('ChallengeContentPageComponent', () => {
       'course-1',
       DEFAULT_HAND_OFF_TYPE,
       'cohort-1',
+      ...javaArguments,
     );
   });
 
@@ -483,32 +695,17 @@ describe('ChallengeContentPageComponent', () => {
       'course-1',
       DEFAULT_HAND_OFF_TYPE,
       'cohort-1',
+      ...javaArguments,
     );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
   });
 
-  it('materializes the challenge in the language the authoring context carries', () => {
-    params.next(convertToParamMap({ language: 'JAVASCRIPT' }));
-    setChallenge('challenge-1', 'course-1', 'cohort-1');
-    fixture.detectChanges();
-
-    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
-      'challenge-1',
-      'course-1',
-      DEFAULT_HAND_OFF_TYPE,
-      'cohort-1',
-      'JAVASCRIPT',
-    );
-  });
-
-  it('retries the hand-off in that language and not in the Java the form starts with', () => {
-    params.next(convertToParamMap({ language: 'JAVASCRIPT' }));
+  it('carries the resolved JavaScript function through creation and retry', () => {
+    composition(['javascript'], { language: 'JAVASCRIPT', executionFunction: 'FRONTEND' });
     serviceStub.ensureFromMotor.mockReturnValueOnce(throwError(() => new Error('down')));
     setChallenge('challenge-1', 'course-1', 'cohort-1');
     fixture.detectChanges();
-
     fixture.componentInstance.retryEnsure();
-
     expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(2);
     expect(serviceStub.ensureFromMotor.mock.calls.at(-1)).toEqual([
       'challenge-1',
@@ -516,22 +713,27 @@ describe('ChallengeContentPageComponent', () => {
       DEFAULT_HAND_OFF_TYPE,
       'cohort-1',
       'JAVASCRIPT',
+      'NONE',
+      {
+        technologies: ['javascript'],
+        compositionVersion: 1,
+        executionFunction: 'FRONTEND',
+        persistenceKind: null,
+      },
     ]);
   });
 
-  it('keeps materializing in Java when the context carries no language', () => {
-    setChallenge('challenge-1', 'course-1', 'cohort-1');
+  it('never assumes Java when the route has no language or resolved selection', () => {
+    selection().selection.set([]);
+    selection().result.set(undefined);
+    selection().state.set('idle');
+    setChallenge();
     fixture.detectChanges();
-
-    expect(serviceStub.ensureFromMotor.mock.calls[0]).toEqual([
-      'challenge-1',
-      'course-1',
-      DEFAULT_HAND_OFF_TYPE,
-      'cohort-1',
-    ]);
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.needsCourse()).toBe(true);
   });
 
-  it('autocompletes the hand-off from a route that carries course, cohort and type', () => {
+  it('hands off the resolved composition after confirming the prefilled route destination', () => {
     setChallenge('challenge-1', 'course-1', 'cohort-1', ChallengeType.TimedHackathon);
     fixture.detectChanges();
 
@@ -544,6 +746,7 @@ describe('ChallengeContentPageComponent', () => {
       'course-1',
       ChallengeType.TimedHackathon,
       'cohort-1',
+      ...javaArguments,
     );
     expect(serviceStub.select).toHaveBeenCalledWith('challenge-1');
   });
@@ -558,12 +761,13 @@ describe('ChallengeContentPageComponent', () => {
     expect(nativeText()).toContain('¿En qué curso');
     expect(nativeText()).toContain('Tipo de desafío');
     expect(nativeText()).toContain('Comisión (opcional)');
-    expect(nativeText()).toContain('único lenguaje soportado');
+    expect(nativeText()).toContain('Tecnolog' + '\u00edas');
     expect(nativeText()).not.toContain('Motor');
 
     fixture.componentInstance.courseForm.controls.course.setValue('course-9');
     fixture.componentInstance.courseForm.controls.cohort.setValue('cohort-9');
     fixture.componentInstance.courseForm.controls.type.setValue(ChallengeType.Refactoring);
+    fixture.detectChanges();
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
 
@@ -572,7 +776,29 @@ describe('ChallengeContentPageComponent', () => {
       'course-9',
       ChallengeType.Refactoring,
       'cohort-9',
+      ...javaArguments,
     );
+  });
+
+  it('does not hand off while the language catalog failed, and retries it from the form', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([]);
+    catalog.state.set('error');
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    expect(nativeText()).toContain('No se pudieron cargar los lenguajes disponibles');
+    expect(nativeText()).not.toContain('único lenguaje soportado');
+    fixture.componentInstance.courseForm.controls.course.setValue('course-9');
+    fixture.componentInstance.chooseCourse();
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.needsCourse()).toBe(true);
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('app-language-catalog-notice generic-button button')
+      ?.click();
+    expect(catalog.reloads()).toBe(1);
   });
 
   it('resets the prepared state when the route changes to another challenge', () => {
@@ -582,11 +808,14 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentRef.setInput('courseId', 'course-1');
     fixture.componentRef.setInput('cohortId', 'cohort-1');
     fixture.detectChanges();
+    fixture.componentInstance.chooseCourse();
+    fixture.detectChanges();
     expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
       'challenge-1',
       'course-1',
       DEFAULT_HAND_OFF_TYPE,
       'cohort-1',
+      ...javaArguments,
     );
 
     fixture.componentRef.setInput('challengeId', 'challenge-2');
@@ -601,8 +830,10 @@ describe('ChallengeContentPageComponent', () => {
       'course-1',
       DEFAULT_HAND_OFF_TYPE,
       'cohort-1',
+      ...javaArguments,
     );
 
+    composition();
     fixture.componentInstance.courseForm.controls.course.setValue('course-2');
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
@@ -612,6 +843,7 @@ describe('ChallengeContentPageComponent', () => {
       'course-2',
       DEFAULT_HAND_OFF_TYPE,
       undefined,
+      ...javaArguments,
     );
   });
 
@@ -637,6 +869,44 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.reload).toHaveBeenCalled();
   });
 
+  it('keeps the setup page on the workspace message and allows retrying when the Git workspace is not configured', () => {
+    serviceStub.ensureFromMotor.mockReturnValue(
+      throwError(
+        () =>
+          new ChallengeAuthoringWriteError(503, 'Service unavailable', {
+            code: 'PRACTICAL_WORKSPACE_NOT_CONFIGURED',
+            type: undefined,
+            title: undefined,
+            detail: 'raw backend detail that must never be displayed',
+            retryAfter: undefined,
+          }),
+      ),
+    );
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate');
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl');
+    setChallenge();
+    fixture.detectChanges();
+
+    const message = spanishI18n().t('practicalLanguages.workspaceNotConfigured');
+    expect(fixture.componentInstance.ensureError()).toBe(message);
+    expect(nativeText()).toContain(message);
+    expect(nativeText()).not.toContain('raw backend detail');
+    expect(fixture.componentInstance.ensuring()).toBe(false);
+    // The page may normalise its own query params in place, but never leaves for the editor or setup.
+    const visited = [...navigate.mock.calls, ...navigateByUrl.mock.calls].map(call =>
+      JSON.stringify(call[0]),
+    );
+    expect(visited.some(url => url.includes('/challenges/practical/edit'))).toBe(false);
+    expect(visited.some(url => url.includes('/setup'))).toBe(false);
+    expect(serviceStub.select).toHaveBeenCalledTimes(1);
+
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(1);
+    fixture.componentInstance.retryEnsure();
+    expect(serviceStub.ensureFromMotor).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.ensureError()).toBe(message);
+  });
+
   it('shows the frontend recovery copy when the backend rejects the selected combination', () => {
     setFrontendCatalog([javaWithFrontend]);
     serviceStub.ensureFromMotor.mockReturnValue(
@@ -653,7 +923,7 @@ describe('ChallengeContentPageComponent', () => {
     );
     fixture.componentRef.setInput('challengeId', 'challenge-1');
     fixture.detectChanges();
-    fixture.componentInstance.courseForm.controls.frontendKind.setValue('angular');
+    composition(['java', 'angular'], { frontendKind: 'ANGULAR' });
     fixture.componentInstance.courseForm.controls.course.setValue('course-1');
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
@@ -828,11 +1098,8 @@ describe('ChallengeContentPageComponent', () => {
     fixture.componentInstance.saveContent();
     fixture.detectChanges();
 
-    // The save failure goes to the toast at the bottom right, like the other errors.
-    expect(toastError).toHaveBeenCalledWith(
-      'No se pudo guardar el contenido',
-      fixture.componentInstance.statementError(),
-    );
+    // The field error is the one message: no toast repeats it.
+    expect(toastError).not.toHaveBeenCalled();
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('.save-area generic-callout'),
     ).toBeNull();
@@ -843,9 +1110,7 @@ describe('ChallengeContentPageComponent', () => {
     const field = (fixture.nativeElement as HTMLElement).querySelector('generic-textarea textarea');
     expect(field?.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(field);
-    expect(fixture.componentInstance.contentError()).toBe(
-      fixture.componentInstance.statementError(),
-    );
+    expect(fixture.componentInstance.contentError()).toBeUndefined();
     expect(nativeText()).toContain('Escribí la consigna antes de guardar');
 
     fixture.componentInstance.onStatementChange('Consigna nueva');
@@ -858,6 +1123,7 @@ describe('ChallengeContentPageComponent', () => {
     );
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' }]);
     fixture.detectChanges();
+    const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
 
     fixture.componentInstance.onStatementChange('Nueva consigna');
     fixture.componentInstance.saveContent();
@@ -865,6 +1131,8 @@ describe('ChallengeContentPageComponent', () => {
     expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
     expect(fixture.componentInstance.savingContent()).toBe(false);
     expect(fixture.componentInstance.contentError()).toContain('guardar la consigna');
+    // Outside the SQL wizard the page's own toast is the one message (the request is quiet).
+    expect(toastError).toHaveBeenCalledTimes(1);
   });
 
   it('shows a small missing hint near the save button instead of a prominent banner', () => {
@@ -891,6 +1159,50 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.missingHint()).toContain('frontend/angular.json');
+  });
+
+  it('writes the manual course and cohort through the UI kit inputs', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const inputs = fixture.debugElement.queryAll(By.directive(GenericInput));
+    expect(inputs.map(input => (input.componentInstance as GenericInput).label())).toEqual([
+      'Curso',
+      'Comisión (opcional)',
+    ]);
+
+    inputs[0].triggerEventHandler('valueChange', 'course-7');
+    inputs[1].triggerEventHandler('valueChange', 'cohort-2');
+
+    expect(fixture.componentInstance.courseForm.getRawValue()).toMatchObject({
+      course: 'course-7',
+      cohort: 'cohort-2',
+    });
+  });
+
+  it('draws the groups and the files with the UI kit tabs, naming unsaved files', () => {
+    seedReady([
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' },
+      { path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java', content: 'y' },
+    ]);
+    fixture.detectChanges();
+    const [groups, files] = fixture.debugElement.queryAll(By.directive(GenericTabs));
+    expect((groups.componentInstance as GenericTabs).tabs().map(tab => tab.label)).toEqual([
+      'Proyecto',
+      'Tests',
+    ]);
+    expect((files.componentInstance as GenericTabs).activeId()).toBe(
+      'src/main/java/ar/edu/utn/Main.java',
+    );
+
+    fixture.componentInstance.onFileContent('src/main/java/ar/edu/utn/Main.java', 'changed');
+    fixture.detectChanges();
+    expect((files.componentInstance as GenericTabs).tabs()[0].label).toBe(
+      'Main.java · Tiene cambios sin guardar',
+    );
+
+    groups.triggerEventHandler('tabChange', { id: 'tests', label: 'Tests' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.mainTab()).toBe('tests');
   });
 
   it('shows the files as tabs grouped by code and tests', () => {
@@ -1479,71 +1791,76 @@ describe('ChallengeContentPageComponent', () => {
     ]);
   });
 
-  it('lists algorithms, bug fixing, refactoring and the inline types for Java in the type selector', () => {
-    fixture.detectChanges();
+  it.each(['DRAFT', 'PUBLISHED'])(
+    'reads saved %s composition and preserves files and drafts when the catalog fails',
+    status => {
+      const files = [
+        { path: 'src/main/java/ar/edu/utn/Main.java', content: 'server code' },
+        { path: 'tests/grading.yaml', content: 'official rubric' },
+        { path: '.custom-config', content: 'keep this configuration' },
+      ];
+      serviceStub.challenge.hasValue = (): boolean => true;
+      serviceStub.templateFiles.hasValue = (): boolean => true;
+      serviceStub.templateFiles.value = (): unknown => files;
+      serviceStub.challenge.value = (): unknown => ({
+        ...readyChallenge,
+        type: ChallengeType.BugHunting,
+        status,
+        technologies: ['java'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: null,
+      });
+      fakeLanguageCatalog().state.set('error');
+      selection().state.set('error');
+      setChallenge();
+      fixture.detectChanges();
+      fixture.componentInstance.onFileContent(files[0].path, 'unsaved code');
+      fixture.componentInstance.chooseCourse();
+      fixture.componentInstance.retryEnsure();
+      fixture.componentInstance.canLeave('/challenges');
+      fixture.componentInstance.cancelLeave();
+      fixture.detectChanges();
+      expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+      expect(fixture.debugElement.query(By.directive(TechnologySelectorComponent))).toBeNull();
+      expect(fixture.componentInstance.draft()).toEqual([
+        { ...files[0], content: 'unsaved code' },
+        ...files.slice(1),
+      ]);
+      expect(fixture.componentInstance.pendingLeave()).toBeNull();
+      expect(fixture.componentInstance.challengeDetail()?.compositionVersion).toBe(1);
+    },
+  );
 
-    const options = Array.from(
-      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
-    );
-    expect(options.map(option => option.value)).toEqual([
-      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
-      'BUG_FIXING',
-      'REFACTORING',
-      'ARCHITECTURE_AND_MICROSERVICES_MODELING',
-      'BUG_HUNTING',
-      'CODE_COMPLETION',
-    ]);
+  it('offers known modalities without a separate frontend-language availability matrix', () => {
+    fixture.detectChanges();
+    const select = fixture.debugElement.query(By.directive(GenericSelect))
+      .componentInstance as GenericSelect;
+    expect(select.options().map(option => option.value)).toEqual(Object.values(ChallengeType));
   });
 
-  it('applies the Java-only restriction to the automatic route hand-off', () => {
-    params.next(convertToParamMap({ language: 'PYTHON' }));
+  it('does not replace an unavailable route modality with Java or algorithms', () => {
+    composition(['python'], { status: 'UNSUPPORTED', language: null });
     setChallenge('challenge-1', 'course-1', undefined, ChallengeType.BugFixing);
     fixture.detectChanges();
-
-    expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
-      'challenge-1',
-      'course-1',
-      ChallengeType.AlgorithmsWithAutomaticTests,
-      undefined,
-      'PYTHON',
-    );
-    expect(
-      serviceStub.ensureFromMotor.mock.calls.every(call => call[2] !== ChallengeType.BugFixing),
-    ).toBe(true);
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.typeChosen()).toBe(ChallengeType.BugFixing);
   });
 
-  it('only offers bug fixing and refactoring for Java and falls back to algorithms when the language changes', () => {
-    const component = fixture.componentInstance;
+  it('leaves type availability to the backend without silently replacing the chosen modality', () => {
     fixture.detectChanges();
-    const typeValues = (): string[] =>
-      Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLOptionElement>('#type option'),
-      ).map(option => option.value);
-    component.courseForm.controls.type.setValue(ChallengeType.Refactoring);
-
-    component.courseForm.controls.language.setValue('JAVASCRIPT');
+    fixture.componentInstance.courseForm.controls.type.setValue(ChallengeType.Refactoring);
+    composition(['javascript'], {
+      status: 'UNSUPPORTED',
+      language: null,
+      unsupportedReason: 'combination_unavailable',
+    });
     fixture.detectChanges();
-
-    expect(typeValues()).toEqual([
-      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
-      'BUG_HUNTING',
-      'CODE_COMPLETION',
-    ]);
-    expect(component.courseForm.controls.type.value).toBe(
-      ChallengeType.AlgorithmsWithAutomaticTests,
+    expect(fixture.componentInstance.courseForm.controls.type.value).toBe(
+      ChallengeType.Refactoring,
     );
-
-    component.courseForm.controls.language.setValue('JAVA');
-    fixture.detectChanges();
-
-    expect(typeValues()).toEqual([
-      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
-      'BUG_FIXING',
-      'REFACTORING',
-      'ARCHITECTURE_AND_MICROSERVICES_MODELING',
-      'BUG_HUNTING',
-      'CODE_COMPLETION',
-    ]);
+    fixture.componentInstance.chooseCourse();
+    expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
   });
 
   describe('with a challenge practical already prepared (from the creation screen)', () => {
@@ -1967,7 +2284,7 @@ describe('ChallengeContentPageComponent', () => {
     params.next(convertToParamMap({}));
     fixture.detectChanges();
 
-    expect(back?.getAttribute('href')).toBe('/challenges');
+    expect(back?.getAttribute('href')).toBe('/courses');
     expect(fixture.componentInstance.backLabelKey()).toBe('contentPage.back');
   });
 
@@ -2030,7 +2347,7 @@ describe('ChallengeContentPageComponent', () => {
     expect(fixture.componentInstance.contentError()).toBeTruthy();
   });
 
-  it('keeps the challenge catalog as the return destination when standalone', () => {
+  it('returns to the courses when standalone', () => {
     seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
     fixture.detectChanges();
     fixture.componentInstance.onFileContent(
@@ -2039,11 +2356,30 @@ describe('ChallengeContentPageComponent', () => {
     );
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     const navigateByUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    const success = vi.spyOn(TestBed.inject(ToastService), 'success');
 
     fixture.componentInstance.saveAndReturnToCatalog();
 
     expect(navigateByUrl).not.toHaveBeenCalledWith(RETURN_URL);
-    expect(navigate).toHaveBeenCalledWith(['/challenges']);
+    expect(navigate).toHaveBeenCalledWith(['/courses']);
+    // The page is left at once: the toast is the visible confirmation of the save.
+    expect(success).toHaveBeenCalledWith('Contenido guardado.');
+  });
+
+  it('asks a name only for a test file, whose path is not fixed', () => {
+    seedReady([{ path: 'src/main/java/ar/edu/utn/Main.java', content: 'class Main {}' }]);
+    fixture.detectChanges();
+    const form = fixture.componentInstance.addForm;
+
+    form.controls.kind.setValue('readme');
+    fixture.componentInstance.onKindChange();
+    expect(form.valid).toBe(true);
+
+    form.controls.kind.setValue('test-public');
+    fixture.componentInstance.onKindChange();
+    expect(form.valid).toBe(false);
+    form.controls.name.setValue('SumaTest');
+    expect(form.valid).toBe(true);
   });
   it.each([false, true])(
     'rejects invalid inline content before any HTTP write (duplicate blanks: %s)',
@@ -2070,11 +2406,15 @@ describe('ChallengeContentPageComponent', () => {
               ],
             }),
       });
+      const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
       page.saveContent();
+      fixture.detectChanges();
       expect(serviceStub.updateStatement).not.toHaveBeenCalled();
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
       expect(page.savingContent()).toBe(false);
-      expect(page.contentError()).toContain(duplicate ? 'identificador' : 'comparten líneas');
+      // The key editor lists the problem under it; no toast repeats it.
+      expect(nativeText()).toContain(duplicate ? 'identificador' : 'comparten líneas');
+      expect(toastError).not.toHaveBeenCalled();
     },
   );
 
@@ -2386,6 +2726,7 @@ describe('ChallengeContentPageComponent', () => {
     });
 
     it('rejects an incomplete SQL setup before any HTTP mutation', () => {
+      const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
       seedSql([]);
       const page = fixture.componentInstance;
       page.onStatementChange('');
@@ -2394,6 +2735,28 @@ describe('ChallengeContentPageComponent', () => {
       expect(serviceStub.syncTemplate).not.toHaveBeenCalled();
       expect(page.contentError()).toBeTruthy();
       expect(page.savingContent()).toBe(false);
+      // The wizard's danger callout says it; no toast repeats it.
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
+    it('reports a failed SQL save only in the wizard callout', () => {
+      const toastError = vi.spyOn(TestBed.inject(ToastService), 'error');
+      serviceStub.syncTemplate.mockReturnValue(
+        throwError(() => new ChallengeAuthoringWriteError(503, 'unavailable')),
+      );
+      seedSql([]);
+      const page = fixture.componentInstance;
+      page.onSqlKey({
+        ...page.sqlKey(),
+        schema: 'CREATE TABLE a (id INT);',
+        reference: 'SELECT id FROM a',
+      });
+      page.saveSqlSetup();
+      fixture.detectChanges();
+
+      expect(page.contentError()).toBeTruthy();
+      expect(nativeText()).toContain(page.contentError() ?? '');
+      expect(toastError).not.toHaveBeenCalled();
     });
 
     it('does not silently replace a cleared exercise name', () => {
@@ -2545,7 +2908,8 @@ describe('ChallengeContentPageComponent', () => {
       },
     );
 
-    it('hands the challenge over in SQL whatever language the form held', () => {
+    it('hands the challenge over with the resolved SQL composition', () => {
+      composition(['sql-query'], { language: 'SQL' });
       setChallenge('challenge-1', 'course-1', undefined, ChallengeType.SqlQuery);
       fixture.detectChanges();
       expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
@@ -2554,6 +2918,13 @@ describe('ChallengeContentPageComponent', () => {
         ChallengeType.SqlQuery,
         undefined,
         'SQL',
+        'NONE',
+        {
+          technologies: ['sql-query'],
+          compositionVersion: 1,
+          executionFunction: null,
+          persistenceKind: null,
+        },
       );
     });
   });
@@ -2657,6 +3028,32 @@ describe('ChallengeContentPageComponent', () => {
       vi.advanceTimersByTime(100);
       fixture.detectChanges();
       expect(previewElement()?.querySelector('h2')?.textContent).toBe('Dos');
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds course hierarchy when opened from course context', () => {
+      setChallenge();
+      useContext();
+      fixture.detectChanges();
+
+      const crumbs = fixture.componentInstance.parentCrumb();
+      expect(crumbs).toEqual([
+        { label: 'Mis cursos', path: '/courses' },
+        { label: 'Programming', path: RETURN_URL },
+      ]);
+      expect(JSON.stringify(crumbs)).not.toContain('/challenges');
+    });
+
+    it('returns null when standalone without course context', () => {
+      fixture.componentRef.setInput('challengeId', 'challenge-1');
+      fixture.componentRef.setInput('courseId', undefined);
+      fixture.componentRef.setInput('cohortId', undefined);
+      params.next(convertToParamMap({}));
+      fixture.detectChanges();
+
+      const crumbs = fixture.componentInstance.parentCrumb();
+      expect(crumbs).toBeNull();
     });
   });
 });

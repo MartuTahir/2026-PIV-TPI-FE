@@ -16,24 +16,30 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { rxResource, takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import {
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  ValidatorFn,
+  Validators,
+} from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink, UrlTree } from '@angular/router';
 
-import { Observable, Subscription, of, switchMap, tap } from 'rxjs';
+import { Observable, Subscription, catchError, of, switchMap, tap } from 'rxjs';
 
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
-  GenericInput,
   GenericSelect,
   GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
   GenericIconButton,
+  GenericInput,
   GenericCard,
+  GenericTabItem,
+  GenericTabs,
   GenericTextarea,
   GenericTitle,
   GenericPageLoading,
@@ -43,11 +49,28 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
+import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
 import { reconcileBaseline } from '../../data-access/authoring-baseline-reconcile';
 import { isChallengeProvisioningError } from '../../data-access/challenge-authoring.models';
 import { isValidAuthoringPath } from '../../data-access/authoring-file-templates';
 import { TemplateFileKind, isTestKind } from '../../data-access/java-setup-templates';
+import {
+  ChallengeComposition,
+  toChallengeComposition,
+} from '../../data-access/technology-selection.models';
+import { TechnologySelectionStore } from '../../data-access/technology-selection.store';
+import { TechnologySelectorComponent } from '../../ui/technology-selector/technology-selector.component';
+import { TechnologyCompositionSummaryComponent } from '../../ui/technology-composition-summary/technology-composition-summary.component';
+import { WebStackCatalogNoticeComponent } from '../../ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
+import { WebStackSelectorComponent } from '../../ui/web-stack-selector/web-stack-selector.component';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import {
   isLanguageTestPath,
@@ -59,6 +82,7 @@ import {
   validTeachingDestination,
 } from '../../../data-access/teaching-options.models';
 import { TeachingOptionsService } from '../../../data-access/teaching-options.service';
+import { LanguageCatalogNoticeComponent } from '../../ui/language-catalog-notice/language-catalog-notice.component';
 import { TeachingDestinationPickerComponent } from '../../ui/teaching-destination-picker/teaching-destination-picker.component';
 import { httpStatus, isWellFormedIdentifier } from '../../data-access/attempt-workspace.state';
 import {
@@ -75,13 +99,7 @@ import {
   ChallengeAuthoringService,
   ChallengeAuthoringWriteError,
 } from '../../data-access/challenge-authoring.service';
-import {
-  fixedLanguageOf,
-  ChallengeType,
-  ProgrammingLanguage,
-  WorkspaceFileDto,
-  creatablePracticalTypes,
-} from '../../data-access/practical-challenges.models';
+import { ChallengeType, WorkspaceFileDto } from '../../data-access/practical-challenges.models';
 import { supportsStatementPreview } from '../../data-access/statement-preview';
 import {
   describeWriteHttpError,
@@ -126,7 +144,6 @@ import {
 import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
-import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 
 const isChallengeType = (value: string | undefined): value is ChallengeType =>
   Object.values(ChallengeType).includes(value as ChallengeType);
@@ -134,6 +151,18 @@ const isChallengeType = (value: string | undefined): value is ChallengeType =>
 /**
  * Pause in typing, in milliseconds, before the statement preview is refreshed.
  */
+/**
+ * The name of a file to add is only asked for a test: README, the descriptor and Main have a fixed
+ * path, and their name input is hidden, so requiring it would keep "Add" disabled for good.
+ */
+const nameRequiredForTests: ValidatorFn = control => {
+  const kind: unknown = control.parent?.get('kind')?.value;
+  const blank = String(control.value ?? '').trim() === '';
+  return typeof kind === 'string' && isTestKind(kind as TemplateFileKind) && blank
+    ? { required: true }
+    : null;
+};
+
 const PREVIEW_DEBOUNCE_MS = 400;
 
 /**
@@ -287,15 +316,15 @@ const writeEditorHeight = (key: string, height: number): void => {
     RouterLink,
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
-    GenericInput,
     GenericSelect,
     GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericIconButton,
+    GenericInput,
     GenericCard,
+    GenericTabs,
     GenericTextarea,
     GenericTitle,
     InlineKeyEditorComponent,
@@ -305,6 +334,11 @@ const writeEditorHeight = (key: string, height: number): void => {
     MarkdownViewerComponent,
     MonacoEditorComponent,
     TeachingDestinationPickerComponent,
+    LanguageCatalogNoticeComponent,
+    TechnologySelectorComponent,
+    TechnologyCompositionSummaryComponent,
+    WebStackCatalogNoticeComponent,
+    WebStackSelectorComponent,
     TPipe,
   ],
   template: `
@@ -359,51 +393,72 @@ const writeEditorHeight = (key: string, height: number): void => {
                 [placeholder]="'contentPage.cohortPlaceholder' | t"
               />
             }
-            <div class="add__row">
-              <div class="add__field">
-                <generic-select
-                  [label]="'contentPage.language' | t"
-                  [options]="languageOptions()"
-                  [value]="courseForm.controls.language.value"
-                  (valueChange)="courseForm.controls.language.setValue($event)"
-                />
-              </div>
-              @if (offersFrontendChoices()) {
-                <div class="add__field">
-                  <generic-select
-                    [label]="'practicalFrontend.label' | t"
-                    [options]="frontendOptions()"
-                    [value]="courseForm.controls.frontendKind.value"
-                    (valueChange)="courseForm.controls.frontendKind.setValue($event)"
-                  />
-                </div>
-              }
-              <div class="add__field">
-                <label for="type">{{ 'contentPage.challengeType' | t }}</label>
-                <select id="type" formControlName="type">
-                  @for (option of typeOptions(); track option) {
-                    <option [value]="option">
-                      {{ 'contentPage.type.' + option | t }}
-                    </option>
-                  }
-                </select>
-              </div>
-            </div>
-
-            @if (
-              languageCatalog.languages().length === 1 &&
-              languageCatalog.languages()[0].code === 'JAVA'
-            ) {
-              <p class="add__hint">{{ 'contentPage.javaOnly' | t }}</p>
+            <generic-select
+              [label]="'contentPage.challengeType' | t"
+              [options]="typeSelectOptions()"
+              [disabled]="ensuring()"
+              [value]="courseForm.controls.type.value"
+              (valueChange)="chooseType($event)"
+            />
+            <app-technology-selector
+              [options]="selection.options()"
+              [selection]="selection.selection()"
+              [reasons]="technologyReasons()"
+              [unavailable]="selection.notStandaloneIds()"
+              [disabled]="ensuring()"
+              [single]="selection.singleTechnology()"
+              (toggled)="selection.toggle($event.id, $event.checked)"
+            />
+            @if (selection.droppedNames()) {
+              <generic-callout tone="info" density="compact" [live]="true">
+                <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
+              </generic-callout>
             }
+            @if (selection.h2RemovedWithJava()) {
+              <generic-callout tone="info" density="compact" [live]="true">
+                <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
+              </generic-callout>
+            }
+            @if (!selection.singleTechnology() && selection.stackOptions().length) {
+              <app-web-stack-selector
+                [stacks]="selection.stackOptions()"
+                [value]="selection.chosenStackId()"
+                [disabled]="ensuring()"
+                (chosen)="selection.chooseStack($event)"
+              />
+            }
+            <app-web-stack-catalog-notice
+              [state]="selection.stacksState()"
+              [count]="selection.stackOptions().length"
+              (retry)="selection.retryStacks()"
+            />
+            <app-language-catalog-notice
+              [state]="languageCatalog.state()"
+              [availableCount]="availableTechnologyCount()"
+              [unavailable]="[]"
+              (retry)="languageCatalog.reload()"
+            />
+            <app-technology-composition-summary
+              [state]="selection.state()"
+              [result]="selection.result()"
+              [options]="selection.options()"
+              [questions]="selection.questions()"
+              [asksFunction]="selection.asksFunction()"
+              [chosenFunction]="selection.chosenFunction()"
+              [inline]="selection.singleTechnology()"
+              (functionChosen)="selection.chooseFunction($event)"
+              (technologyChosen)="selection.answerWithTechnology($event)"
+              (retry)="selection.retry()"
+            />
             <generic-button
               variant="primary"
               size="sm"
               type="submit"
               [disabled]="
-                teaching.enabled()
+                !compositionValid() ||
+                (teaching.enabled()
                   ? !destination()?.courseId || teaching.loading() || !!teaching.error()
-                  : courseForm.invalid
+                  : courseForm.invalid)
               "
             >
               {{ 'contentPage.prepare' | t }}
@@ -784,96 +839,78 @@ const writeEditorHeight = (key: string, height: number): void => {
                   [description]="'contentPage.noFilesDescription' | t"
                 />
               } @else {
-                <nav class="tabs" [attr.aria-label]="'contentPage.fileGroups' | t">
-                  <button
-                    genericButton
-                    variant="quiet"
-                    type="button"
-                    class="tab"
-                    [class.tab--active]="mainTab() === 'code'"
-                    (click)="setMainTab('code')"
-                  >
-                    {{ 'contentPage.tabProject' | t }}
-                  </button>
-                  <button
-                    genericButton
-                    variant="quiet"
-                    type="button"
-                    class="tab"
-                    [class.tab--active]="mainTab() === 'tests'"
-                    (click)="setMainTab('tests')"
-                  >
-                    {{ 'contentPage.tabTests' | t }}
-                  </button>
-                </nav>
-
-                <nav class="tabs tabs--files" [attr.aria-label]="'contentPage.groupFiles' | t">
-                  @for (file of filesOfMainTab(); track file.path) {
-                    <button
-                      genericButton
-                      variant="quiet"
-                      type="button"
-                      class="tab"
-                      [class.tab--active]="selectedFilePath() === file.path"
-                      [attr.aria-label]="
-                        modifiedPaths().includes(file.path)
-                          ? ('contentPage.unsavedAria' | t: { name: fileName(file.path) })
-                          : fileName(file.path)
-                      "
-                      (click)="selectFile(file.path)"
-                    >
-                      {{ fileName(file.path) }}
-                      @if (modifiedPaths().includes(file.path)) {
-                        <span class="tab__dot" aria-hidden="true">•</span>
-                      }
-                    </button>
-                  }
-                </nav>
-
-                @if (filesOfMainTab().length === 0) {
-                  <generic-empty-state
-                    [title]="
-                      (mainTab() === 'tests'
-                        ? 'contentPage.noTestsTitle'
-                        : 'contentPage.noCodeTitle'
-                      ) | t
-                    "
-                    [description]="'contentPage.emptyGroupDescription' | t"
+                <generic-tabs
+                  #groupTabsRef
+                  [attr.aria-label]="'contentPage.fileGroups' | t"
+                  [tabs]="groupTabs()"
+                  [activeId]="mainTab()"
+                  (tabChange)="setMainTab($event.id === 'tests' ? 'tests' : 'code')"
+                />
+                <div
+                  role="tabpanel"
+                  [id]="groupTabsRef.panelId(mainTab())"
+                  [attr.aria-labelledby]="groupTabsRef.tabId(mainTab())"
+                >
+                  <generic-tabs
+                    #fileTabsRef
+                    [attr.aria-label]="'contentPage.groupFiles' | t"
+                    [tabs]="fileTabs()"
+                    [activeId]="selectedFile()?.path ?? ''"
+                    (tabChange)="selectFile($event.id)"
                   />
-                } @else if (selectedFile(); as file) {
-                  <div class="editor-pane" #filePane>
-                    @defer {
-                      <app-monaco-editor
-                        class="files__editor"
-                        [value]="file.content"
-                        (valueChange)="onFileContent(file.path, $event)"
-                        [language]="languageForPath(file.path)"
-                        [theme]="monacoTheme()"
-                      />
-                    } @placeholder {
-                      <div class="files__editor-loading">
-                        <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
-                      </div>
-                    } @loading {
-                      <div class="files__editor-loading">
-                        <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
-                      </div>
-                    }
-                  </div>
-                  <div class="file__actions">
-                    @if (modifiedPaths().includes(file.path)) {
-                      <span class="add__hint">{{ 'contentPage.unsavedChanges' | t }}</span>
-                    }
-                    <generic-button
-                      variant="ghost"
-                      size="sm"
-                      destructive
-                      (click)="requestRemoval(file.path)"
+
+                  @if (filesOfMainTab().length === 0) {
+                    <generic-empty-state
+                      [title]="
+                        (mainTab() === 'tests'
+                          ? 'contentPage.noTestsTitle'
+                          : 'contentPage.noCodeTitle'
+                        ) | t
+                      "
+                      [description]="'contentPage.emptyGroupDescription' | t"
+                    />
+                  } @else if (selectedFile(); as file) {
+                    <!-- The panel of the file tab: the kit points its aria-controls here. -->
+                    <div
+                      role="tabpanel"
+                      [id]="fileTabsRef.panelId(file.path)"
+                      [attr.aria-labelledby]="fileTabsRef.tabId(file.path)"
                     >
-                      {{ 'contentPage.removeFile' | t }}
-                    </generic-button>
-                  </div>
-                }
+                      <div class="editor-pane" #filePane>
+                        @defer {
+                          <app-monaco-editor
+                            class="files__editor"
+                            [value]="file.content"
+                            (valueChange)="onFileContent(file.path, $event)"
+                            [language]="languageForPath(file.path)"
+                            [theme]="monacoTheme()"
+                          />
+                        } @placeholder {
+                          <div class="files__editor-loading">
+                            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                          </div>
+                        } @loading {
+                          <div class="files__editor-loading">
+                            <generic-spinner size="sm" [label]="'contentPage.loadingEditor' | t" />
+                          </div>
+                        }
+                      </div>
+                      <div class="file__actions">
+                        @if (modifiedPaths().includes(file.path)) {
+                          <span class="add__hint">{{ 'contentPage.unsavedChanges' | t }}</span>
+                        }
+                        <generic-button
+                          variant="ghost"
+                          size="sm"
+                          destructive
+                          (click)="requestRemoval(file.path)"
+                        >
+                          {{ 'contentPage.removeFile' | t }}
+                        </generic-button>
+                      </div>
+                    </div>
+                  }
+                </div>
               }
 
               <div class="save-area">
@@ -884,7 +921,7 @@ const writeEditorHeight = (key: string, height: number): void => {
                   <p class="add__hint add__hint--warn">{{ missingHint() }}</p>
                 }
                 <generic-button
-                  variant="primary"
+                  variant="secondary"
                   size="md"
                   [disabled]="savingContent()"
                   (click)="saveContent()"
@@ -920,15 +957,16 @@ const writeEditorHeight = (key: string, height: number): void => {
                     <option value="test-public">{{ 'contentPage.kindPublicTest' | t }}</option>
                     <option value="test-private">{{ 'contentPage.kindPrivateTest' | t }}</option>
                   </select>
-                  <generic-input
-                    [ariaLabel]="'contentPage.testFileNameAria' | t"
-                    [hidden]="!isTestSelected()"
-                    [placeholder]="testPlaceholder()"
-                    [value]="addForm.controls.name.value"
-                    (valueChange)="
-                      addForm.controls.name.setValue($event); addForm.controls.name.markAsDirty()
-                    "
-                  />
+                  @if (isTestSelected()) {
+                    <generic-input
+                      [ariaLabel]="'contentPage.testFileNameAria' | t"
+                      [placeholder]="testPlaceholder()"
+                      [value]="addForm.controls.name.value"
+                      (valueChange)="
+                        addForm.controls.name.setValue($event); addForm.controls.name.markAsDirty()
+                      "
+                    />
+                  }
                 </div>
                 <p class="add__hint">
                   {{ 'contentPage.filePath' | t }}
@@ -1212,7 +1250,7 @@ const writeEditorHeight = (key: string, height: number): void => {
       }
 
       .save-area.completion-save {
-        align-items: center;
+        align-items: flex-end;
       }
 
       .content__back {
@@ -1288,6 +1326,11 @@ const writeEditorHeight = (key: string, height: number): void => {
         display: grid;
         gap: 0.75rem;
         justify-items: start;
+      }
+
+      /* A size container has no intrinsic width, so it takes the whole row instead of shrinking to 0. */
+      app-technology-selector {
+        justify-self: stretch;
       }
 
       input,
@@ -1384,43 +1427,6 @@ const writeEditorHeight = (key: string, height: number): void => {
         width: 100%;
       }
 
-      .tab:focus-visible {
-        outline: 2px solid var(--tpi-primary, #0056b3);
-        outline-offset: 2px;
-        border-radius: var(--tpi-radius-sm, 4px);
-      }
-
-      .tabs {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem;
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-        padding-bottom: 0.25rem;
-      }
-
-      .tab {
-        padding: 0.4rem 0.75rem;
-        border: 1px solid transparent;
-        border-bottom: none;
-        border-radius: 0.375rem 0.375rem 0 0;
-        background: none;
-        font: inherit;
-        cursor: pointer;
-        color: var(--tpi-text-secondary, #6b7280);
-      }
-
-      .tab--active {
-        border-color: var(--tpi-border, #e5e7eb);
-        background: var(--tpi-surface, #ffffff);
-        color: var(--tpi-text, #111827);
-        font-weight: 600;
-      }
-
-      .tab__dot {
-        margin-left: 0.25rem;
-        color: var(--tpi-primary, #0056b3);
-      }
-
       .file__actions {
         display: flex;
         align-items: center;
@@ -1428,10 +1434,11 @@ const writeEditorHeight = (key: string, height: number): void => {
         gap: 0.5rem;
       }
 
+      /* The save closes the page: at the right, as every action of the app. */
       .save-area {
         display: flex;
         flex-direction: column;
-        align-items: center;
+        align-items: flex-end;
         gap: 0.5rem;
       }
 
@@ -1512,7 +1519,7 @@ const writeEditorHeight = (key: string, height: number): void => {
     `,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  providers: [ChallengeAuthoringService, ChallengeProvisioningPoller],
+  providers: [ChallengeAuthoringService, ChallengeProvisioningPoller, TechnologySelectionStore],
 })
 export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmable {
   /**
@@ -1551,6 +1558,39 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly themeService = inject(ThemeService);
+  private readonly courses = inject(CoursesService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+
+  readonly effectiveCourseCohortId = computed(() => {
+    return this.cohortId() ?? this.authoringContext().courseCohortId ?? this.courseId() ?? null;
+  });
+
+  private readonly crumbCourse = rxResource({
+    params: () => this.effectiveCourseCohortId() ?? undefined,
+    stream: ({ params }) =>
+      this.courses.getCohortById(params).pipe(catchError(() => of(undefined))),
+  });
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.effectiveCourseCohortId();
+    if (courseId) {
+      const course = this.crumbCourse.hasValue() ? this.crumbCourse.value() : undefined;
+      const courseLabel = course ? cohortDisplayName(course) : null;
+      const returnPath =
+        this.authoringContext().returnUrl ?? `/courses/${encodeURIComponent(courseId)}/general`;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: returnPath,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
 
   /** Query parameters of the entry URL, so the authoring context stays current. */
   private readonly queryParams = toSignal(this.route.queryParamMap, {
@@ -1565,7 +1605,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   /** Back destination: the safe course return URL, or the catalog standalone. */
   readonly backTarget = computed<readonly string[] | UrlTree>(() => {
     const returnUrl = this.authoringContext().returnUrl;
-    return returnUrl ? this.router.parseUrl(returnUrl) : ['/challenges'];
+    if (returnUrl) {
+      return this.router.parseUrl(returnUrl);
+    }
+    const cohortId = this.effectiveCourseCohortId();
+    return cohortId ? this.router.createUrlTree(['/courses', cohortId, 'general']) : ['/courses'];
   });
 
   /** Hands the challenge back to the roadmap node editor that opened the flow, if any. */
@@ -1574,16 +1618,23 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   );
 
   /** Translation key of the back link, which names the course it returns to. */
-  readonly backLabelKey = computed(() =>
-    this.authoringContext().returnUrl ? 'challengeForm.backToCourse' : 'contentPage.back',
-  );
+  readonly backLabelKey = computed(() => {
+    const context = this.authoringContext();
+    if (context.returnTo === 'content') return 'contentPage.backToContent';
+    return context.returnUrl ? 'challengeForm.backToCourse' : 'contentPage.back';
+  });
 
-  /** Translation key of the inline save, which names where it returns: the course or the catalog. */
-  readonly saveAndReturnLabelKey = computed(() =>
-    this.authoringContext().returnUrl
+  /**
+   * Translation key of the inline save, which names where it returns: the «Contenido» step that
+   * opened it, the course or the catalog.
+   */
+  readonly saveAndReturnLabelKey = computed(() => {
+    const context = this.authoringContext();
+    if (context.returnTo === 'content') return 'contentPage.saveAndReturnToContent';
+    return context.returnUrl
       ? 'contentPage.saveAndReturnToCourse'
-      : 'contentPage.saveAndReturnToCatalog',
-  );
+      : 'contentPage.saveAndReturnToCatalog';
+  });
 
   /**
    * Challenge identifier carried by the route parameter.
@@ -1631,11 +1682,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   /** Repository locations displayed in the project tree and used for new files. */
   readonly languageCatalog = inject(LanguageCatalogService);
-  readonly languageOptions = computed(() =>
-    this.languageCatalog
-      .languages()
-      .map(language => ({ value: language.code, label: language.name })),
-  );
   readonly language = computed(() =>
     this.languageCatalog.definition(this.challengeDetail()?.language ?? 'JAVA'),
   );
@@ -1643,10 +1689,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly testPlaceholder = computed(() => this.language().setupExamples['test-public']);
 
   /**
-   * Type options shown in the hand-off selector for the chosen language: bug fixing needs Java;
-   * the inline ones (bug hunting, code completion) take any language, SQL included.
+   * Known modalities; the backend resolver decides availability for the selected technologies.
    */
-  readonly typeOptions = computed(() => creatablePracticalTypes(this.selectedLanguage()));
+  readonly typeOptions = computed(() => Object.values(ChallengeType));
+  readonly typeSelectOptions = computed(() => {
+    this.i18n.lang();
+    return this.typeOptions().map(value => ({
+      value,
+      label: this.i18n.t('contentPage.type.' + value),
+    }));
+  });
 
   /** Whether the challenge is solved in the browser (bug hunting or code completion). */
   readonly isInline = computed(() => isInlineType(this.challengeDetail()?.type));
@@ -1952,44 +2004,36 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   /**
    * Form the professor uses to choose the course, the optional course cohort
-   * and the challenge type when the entry did not carry a course. The language
-   * stays Java.
+   * and the challenge type when the entry did not carry a course.
    */
   readonly courseForm = this.fb.group({
     course: ['', [Validators.required]],
     cohort: [''],
-    language: [ProgrammingLanguage.Java as string, [Validators.required]],
-    frontendKind: ['none'],
     type: [ChallengeType.AlgorithmsWithAutomaticTests, [Validators.required]],
   });
 
-  /** Language picked in the hand-off form; it decides which types are offered. */
-  private readonly selectedLanguage = toSignal(this.courseForm.controls.language.valueChanges, {
-    initialValue: this.courseForm.controls.language.value,
+  readonly selection = inject(TechnologySelectionStore);
+  private readonly selectedType = toSignal(this.courseForm.controls.type.valueChanges, {
+    initialValue: this.courseForm.controls.type.value,
   });
-
-  /** Frontend choices the selected language exposes through the backend catalog. */
-  readonly frontendKinds = computed(
+  readonly compositionValid = computed(
     () =>
-      this.languageCatalog.descriptor(this.selectedLanguage())?.availableFrontendKinds ?? ['none'],
+      this.languageCatalog.ready() &&
+      this.selection.resolved() &&
+      this.selection.challengeType() === this.selectedType(),
+  );
+  readonly technologyReasons = computed(() =>
+    Object.fromEntries(
+      this.selection.options().map(option => [option.id, this.selection.disabledReason(option)]),
+    ),
+  );
+  readonly availableTechnologyCount = computed(
+    () => this.selection.options().filter(option => option.available).length,
   );
 
-  /** Whether the selected language can be paired with a frontend. */
-  readonly offersFrontendChoices = computed(() =>
-    this.frontendKinds().some(frontendKind => frontendKind !== 'none'),
-  );
-
-  /** Frontend choices with their translated labels, preserving unknown catalog values as text. */
-  readonly frontendOptions = computed(() => {
-    this.i18n.lang();
-    return this.frontendKinds().map(frontendKind => {
-      const key = `practicalFrontend.options.${frontendKind}`;
-      return {
-        value: frontendKind,
-        label: this.i18n.has(key) ? this.i18n.t(key) : frontendKind,
-      };
-    });
-  });
+  chooseType(value: string): void {
+    if (isChallengeType(value)) this.courseForm.controls.type.setValue(value);
+  }
 
   /**
    * Challenge detail resource, exposed for the template.
@@ -2070,7 +2114,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    */
   readonly addForm = this.fb.group({
     kind: ['readme' as TemplateFileKind, [Validators.required]],
-    name: ['', [Validators.required]],
+    name: ['', [nameRequiredForTests]],
     content: [''],
   });
 
@@ -2165,12 +2209,31 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.mainTab() === 'code' ? this.codeFiles() : this.testFiles(),
   );
 
-  /**
-   * The template file open in the editor, or the first file of the active tab.
-   */
+  /** The two groups of the template browser, as kit tabs. */
+  readonly groupTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    return [
+      { id: 'code', label: this.i18n.t('contentPage.tabProject') },
+      { id: 'tests', label: this.i18n.t('contentPage.tabTests') },
+    ];
+  });
+
+  /** One kit tab per file of the active group; a file with unsaved changes says so in its name. */
+  readonly fileTabs = computed<GenericTabItem[]>(() => {
+    this.i18n.lang();
+    const modified = this.modifiedPaths();
+    return this.filesOfMainTab().map(file => ({
+      id: file.path,
+      label: modified.includes(file.path)
+        ? `${this.fileName(file.path)} · ${this.i18n.t('contentPage.unsavedChanges')}`
+        : this.fileName(file.path),
+    }));
+  });
+
+  /** The open file of the group, or none while the group is empty. */
   readonly selectedFile = computed(() => {
     const files = this.filesOfMainTab();
-    return files.find(file => file.path === this.selectedFilePath()) ?? files[0];
+    return files.find(file => file.path === this.selectedFilePath()) ?? files.at(0);
   });
 
   /**
@@ -2285,9 +2348,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   /** Challenge whose creation language was already applied to the form. */
   private languageAppliedFor: string | undefined;
 
-  /** Language that last determined the selected frontend. */
-  private frontendLanguage: string | undefined;
-
   /**
    * Resizable panes that host the embedded Monaco editors.
    */
@@ -2298,6 +2358,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     {
       read: ElementRef,
     },
+  );
+  /** The answer key editor, whose problem list explains a key that cannot be saved. */
+  private readonly keyEditor = viewChild<InlineKeyEditorComponent, ElementRef<HTMLElement>>(
+    InlineKeyEditorComponent,
+    { read: ElementRef },
   );
 
   /**
@@ -2346,7 +2411,14 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   readonly leaveScope = signal<'statement' | 'saving'>('statement');
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     this.teaching.load();
+
+    // The web stacks the platform offers are only read while this screen is creating: the editor
+    // of an existing challenge never shows the selector, so it never pays for the read.
+    effect(() => {
+      if (this.needsCourse()) this.selection.openStacks();
+    });
 
     // The browser asks before the tab is closed or reloaded with work that is only in memory.
     // In-app navigation is covered by the leave guard.
@@ -2368,6 +2440,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       if (this.preparedChallengeId === id) {
         return;
       }
+      if (this.preparedChallengeId !== undefined) this.selection.replace([]);
       this.preparedChallengeId = id;
       this.ensureGeneration++;
       this.ensureSubscription?.unsubscribe();
@@ -2381,8 +2454,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       this.courseForm.reset({
         course: '',
         cohort: '',
-        language: ProgrammingLanguage.Java,
-        frontendKind: 'none',
         type: ChallengeType.AlgorithmsWithAutomaticTests,
       });
       this.addForm.reset({ kind: 'readme' as TemplateFileKind, name: '', content: '' });
@@ -2466,64 +2537,45 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       });
     });
 
-    // The language chosen at creation travels in the authoring context. It fills the form once per
-    // challenge, ahead of the hand-off below, so the challenge is materialized in that language and
-    // never in the Java the form starts with.
+    // A route language may prefill a catalog id, never manufacture a composition or default Java.
     effect(() => {
       const id = this.challengeId();
       const language = this.authoringContext().language;
-      if (!language || this.languageAppliedFor === id) {
-        return;
-      }
+      if (!language || !this.languageCatalog.ready() || this.languageAppliedFor === id) return;
       this.languageAppliedFor = id;
-      this.courseForm.controls.language.setValue(language);
+      const matches = this.selection.options().filter(option => option.language === language);
+      if (matches.length === 1) this.selection.replace([matches[0].id]);
     });
 
-    // A frontend belongs to the language that exposed it. Changing language clears the choice;
-    // a catalog refresh that removes the choice also falls back to the safe `none` value.
     effect(() => {
-      const language = this.selectedLanguage();
-      const frontend = this.courseForm.controls.frontendKind;
-      if (this.frontendLanguage !== undefined && this.frontendLanguage !== language) {
-        frontend.setValue('none');
-      }
-      this.frontendLanguage = language;
-      if (!this.frontendKinds().includes(frontend.value)) {
-        frontend.setValue('none');
-      }
+      this.selection.challengeType.set(this.selectedType());
+    });
+    // Picking a technology the chosen type does not accept moves the type to one it accepts.
+    effect(() => {
+      const type = this.selection.challengeType();
+      if (!type || !isChallengeType(type)) return;
+      untracked(() => {
+        if (this.courseForm.controls.type.value !== type) {
+          this.courseForm.controls.type.setValue(type);
+        }
+      });
     });
 
-    // A language that no longer offers the chosen type (bug fixing, refactoring or an inline one
-    // outside Java) falls back to algorithms, so the hand-off never submits a combination the
-    // selector does not show.
+    // Prefill route context without submitting: authors confirm the complete multi-pick.
     effect(() => {
-      const offered = this.typeOptions();
-      const type = this.courseForm.controls.type;
-      if (!offered.includes(type.value)) {
-        type.setValue(offered[0] ?? ChallengeType.AlgorithmsWithAutomaticTests);
-      }
-    });
-
-    // Uses the course, the course cohort and the challenge type carried by the
-    // route, when the hand-off knows them.
-    effect(() => {
+      this.challengeId();
       const courseId = this.courseId();
-      if (!this.teaching.enabled() && courseId?.trim() && !this.courseChosen()) {
-        this.courseChosen.set(courseId.trim());
+      if (!this.teaching.enabled() && courseId?.trim() && !untracked(this.courseChosen)) {
+        this.courseForm.controls.course.setValue(courseId.trim());
       }
       const cohortId = this.cohortId();
-      if (!this.teaching.enabled() && cohortId?.trim() && !this.cohortChosen()) {
-        this.cohortChosen.set(cohortId.trim());
+      if (!this.teaching.enabled() && cohortId?.trim() && !untracked(this.cohortChosen)) {
+        this.courseForm.controls.cohort.setValue(cohortId.trim());
       }
       const typeFromRoute = this.type();
       if (isChallengeType(typeFromRoute)) {
-        const javaOnly =
-          typeFromRoute === ChallengeType.BugFixing || typeFromRoute === ChallengeType.Refactoring;
-        this.typeChosen.set(
-          javaOnly && !this.typeOptions().includes(typeFromRoute)
-            ? ChallengeType.AlgorithmsWithAutomaticTests
-            : typeFromRoute,
-        );
+        this.typeChosen.set(typeFromRoute);
+        this.courseForm.controls.type.setValue(typeFromRoute);
       }
     });
 
@@ -2538,18 +2590,6 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
           courseId: options.cohorts[0].courseId,
           cohortId: options.cohorts[0].value,
         });
-      }
-    });
-
-    // Materializes the challenge Motor hands over, then selects it: the entry
-    // point of this page is a challenge Motor already owns, so it is imported
-    // here first (an existing challenge is answered as it is). The course, the
-    // optional course cohort and the chosen type travel with the request.
-    effect(() => {
-      const id = this.challengeId();
-      const course = this.courseChosen();
-      if (isWellFormedIdentifier(id) && course) {
-        this.ensureFromMotor(id, course, this.typeChosen(), this.cohortChosen());
       }
     });
 
@@ -2685,6 +2725,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * Pre-fills the content with the template of the chosen kind when the kind changes.
    */
   onKindChange(): void {
+    // Only a test file takes a name: README, the descriptor and Main have a fixed path.
+    this.addForm.controls.name.updateValueAndValidity();
     this.addForm.controls.content.setValue(
       this.language().setupContent(this.addForm.controls.kind.value),
     );
@@ -2857,7 +2899,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   saveAndReturnToCatalog(): void {
     if (this.savingContent()) return;
     this.savingContent.set(true);
-    this.commitContent(() => this.returnToOrigin());
+    this.commitContent(() => {
+      // The page is left at once, so the saved hint would never be seen: the toast says it.
+      this.toast.success(this.i18n.t('contentPage.contentSaved'));
+      this.returnToOrigin();
+    });
   }
 
   /**
@@ -2872,7 +2918,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
         this.router.navigateByUrl(returnUrl, { state: this.backState() }),
       );
     } else {
-      void this.leave.runUnguarded(() => this.router.navigate(['/challenges']));
+      void this.leave.runUnguarded(() => this.router.navigate(['/courses']));
     }
   }
 
@@ -2889,13 +2935,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * @param onSaved callback run after a successful commit
    */
   /**
-   * Reports why the content could not be saved in the toast at the bottom right, like the
-   * other errors of the app, and keeps it as the last save failure.
+   * Reports why the content could not be saved, once: the SQL wizard shows it in its danger
+   * callout, and the inline editor, which has no such place, in a toast. The requests of the save
+   * do not toast it themselves.
    * @param message what stopped the save
    */
   private failContent(message: string): void {
     this.contentError.set(message);
-    this.toast.error(this.i18n.t('contentPage.contentFailedTitle'), message);
+    if (!this.sqlWizard()) {
+      this.toast.error(this.i18n.t('contentPage.contentFailedTitle'), message);
+    }
   }
 
   private commitContent(onSaved?: () => void): void {
@@ -2912,10 +2961,9 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       }
     }
     if (!statement) {
+      // The field says it and takes the focus: no toast repeats it.
       this.savingContent.set(false);
-      const message = this.i18n.t('contentPage.statementRequired');
-      this.statementError.set(message);
-      this.failContent(message);
+      this.statementError.set(this.i18n.t('contentPage.statementRequired'));
       this.setStatementEditing(true);
       return;
     }
@@ -2923,8 +2971,11 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     if (this.isInline() && this.inlineKeyEditable()) {
       const problems = answerKeyProblems(this.inlineKey(), this.inlineSource());
       if (problems.length) {
+        // The key editor lists the problems under it: bring the list into view, no toast.
         this.savingContent.set(false);
-        this.failContent(problems.map(problem => this.i18n.t(problem)).join(' '));
+        this.keyEditor()
+          ?.nativeElement.querySelector('.problems')
+          ?.scrollIntoView?.({ block: 'nearest' });
         return;
       }
     }
@@ -3074,7 +3125,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.ensureError.set(undefined);
     this.ensureSubscription?.unsubscribe();
     this.ensureSubscription = this.service
-      .ensureFromMotor(id, course, type, cohort, ...this.creationArguments(type))
+      .ensureFromMotor(id, course, type, cohort, ...this.creationArguments())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: created => {
@@ -3111,17 +3162,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
       });
   }
 
-  /**
-   * Language and frontend that travel with the hand-off. Java without a frontend preserves the
-   * legacy request shape; a Java frontend keeps the optional language position empty.
-   * @param type challenge type of the hand-off
-   * @returns optional language and frontend arguments of the request
-   */
-  private creationArguments(type: ChallengeType): [] | [string] | [undefined, string] {
-    const language = fixedLanguageOf(type) ?? this.courseForm.controls.language.value;
-    if (language !== String(ProgrammingLanguage.Java)) return [language];
-    const frontendKind = this.courseForm.controls.frontendKind.value;
-    return frontendKind === 'none' ? [] : [undefined, frontendKind];
+  /** The resolver owns every creation field; an unresolved pick can never reach this request. */
+  private creationArguments(): [string, string | undefined, ChallengeComposition] {
+    const answer = this.selection.result();
+    if (!this.compositionValid() || !answer?.language)
+      throw new Error('Unresolved technology selection');
+    return [
+      answer.language,
+      answer.frontendKind ?? undefined,
+      toChallengeComposition(answer, this.selection.chosenStackId()),
+    ];
   }
 
   /**
@@ -3129,6 +3179,16 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
    * by the professor and starts the Motor hand-off with them.
    */
   chooseCourse(): void {
+    const id = this.challengeId();
+    if (
+      !isWellFormedIdentifier(id) ||
+      !this.compositionValid() ||
+      this.alreadyPrepared() ||
+      this.challenge.isLoading() ||
+      this.ensuring() ||
+      (this.challenge.error() && httpStatus(this.challenge.error()) !== 404)
+    )
+      return;
     const choice = this.destination();
     if (
       this.teaching.enabled() &&
@@ -3151,6 +3211,7 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
     this.cohortChosen.set(cohort || undefined);
     this.typeChosen.set(this.courseForm.controls.type.value);
     this.rememberCourseInUrl(course, this.cohortChosen());
+    this.ensureFromMotor(id, course, this.typeChosen(), this.cohortChosen());
   }
 
   changeDestination(): void {
@@ -3164,8 +3225,8 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
 
   /**
    * Persists the chosen course (and the optional cohort) as query parameters of
-   * the current URL, keeping the authoring context, so a reload of the
-   * authoring page does not ask for them again.
+   * the current URL, keeping the authoring context. A reload prefills the destination
+   * but still requires confirmation of a newly resolved composition.
    * @param course the chosen course id
    * @param cohort the chosen cohort id, or undefined
    */
@@ -3186,7 +3247,14 @@ export class ChallengeContentPageComponent implements OnDestroy, LeaveConfirmabl
   retryEnsure(): void {
     const id = this.challengeId();
     const course = this.courseChosen();
-    if (isWellFormedIdentifier(id) && course) {
+    if (
+      isWellFormedIdentifier(id) &&
+      course &&
+      this.compositionValid() &&
+      !this.alreadyPrepared() &&
+      !this.ensuring() &&
+      !this.challenge.isLoading()
+    ) {
       this.ensureFromMotor(id, course, this.typeChosen(), this.cohortChosen());
     }
   }

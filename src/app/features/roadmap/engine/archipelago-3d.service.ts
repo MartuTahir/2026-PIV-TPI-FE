@@ -69,6 +69,8 @@ export class Archipelago3dService {
   private camera!: THREE.PerspectiveCamera;
   private renderer!: THREE.WebGLRenderer;
   private animId = 0;
+  private initFrameId = 0;
+  private initResolve?: () => void;
   private running = false;
   private callbacks?: ArchipelagoCallbacks;
 
@@ -251,9 +253,14 @@ export class Archipelago3dService {
     sections: ArchipelagoSection[],
     callbacks: ArchipelagoCallbacks,
     initialUnitId?: string,
-  ): void {
+  ): Promise<void> {
+    this.initResolve?.();
+    this.initResolve = undefined;
+    cancelAnimationFrame(this.initFrameId);
     this.sceneGen++;
     this.buildGen++;
+    this.running = false;
+    cancelAnimationFrame(this.animId);
     try {
       this.reducedMotion =
         typeof window !== 'undefined' &&
@@ -313,12 +320,7 @@ export class Archipelago3dService {
     this.camera.lookAt(0, 0, 0);
 
     // Renderer with AAA render pipeline: sRGB + ACESFilmicToneMapping + soft shadows
-    this.renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-      alpha: false,
-    });
+    this.renderer = this.createRenderer(canvas);
     this.renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -348,32 +350,88 @@ export class Archipelago3dService {
     // 7. Construction of mini-islands formed by clusters of HEXAGONS
     this.buildHexClusterIslands(sections);
 
-    // 7.1 Compute the crystalline coastal gradient of the sea basin according to the islands
-    this.updateOceanBaseCoastalColors();
+    // Show the board and islands first. Route markers, shadows, the boat, wildlife and
+    // their shaders are added on a later frame so the first usable map is not held back
+    // by details that can arrive progressively.
+    const renderer = this.renderer;
+    const scene = this.scene;
+    const camera = this.camera;
+    const sceneGen = this.sceneGen;
+    return new Promise<void>((resolve, reject) => {
+      this.initResolve = resolve;
+      this.initFrameId = requestAnimationFrame(() => {
+        if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
+          resolve();
+          return;
+        }
+        try {
+          renderer.render(scene, camera);
+          this.initFrameId = requestAnimationFrame(() => {
+            if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
+              resolve();
+              return;
+            }
+            // The first frame is visible already, but callers may apply progress only once
+            // animation and updateSections are ready, including slow shader compilation.
+            void this.finishInitialization(
+              sections,
+              initialUnitId,
+              renderer,
+              scene,
+              camera,
+              sceneGen,
+            ).then(
+              () => {
+                if (this.initResolve === resolve) this.initResolve = undefined;
+                resolve();
+              },
+              (error: unknown) => {
+                if (this.initResolve === resolve) this.initResolve = undefined;
+                reject(error instanceof Error ? error : new Error(String(error)));
+              },
+            );
+          });
+        } catch (error: unknown) {
+          if (this.initResolve === resolve) this.initResolve = undefined;
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
+      });
+    });
+  }
 
-    // 8. Dotted nautical treasure route
+  /** Creates the GPU renderer for the current canvas. */
+  private createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+    return new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false,
+    });
+  }
+
+  /** Adds navigation and decoration after the first board frame is already on screen. */
+  private async finishInitialization(
+    sections: ArchipelagoSection[],
+    initialUnitId: string | undefined,
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    sceneGen: number,
+  ): Promise<void> {
     this.routesGroup = new THREE.Group();
     this.scene.add(this.routesGroup);
+    this.updateOceanBaseCoastalColors();
     this.setupTreasureRoutes();
-
-    // 8.1 Route of the units: where it starts and ends, the number of each island and the fog of
-    // the ones whose unit is still locked.
     this.setupRouteEnds();
     this.buildIslandOrderBadges(sections);
     this.buildIslandFog(sections);
-
-    // 9. Navigable 3D boat (ship-large.glb)
-    this.setupBoat();
-
-    // 10. Procedural marine and aerial fauna
+    await this.setupBoat();
+    if (sceneGen !== this.sceneGen || renderer !== this.renderer) return;
     this.setupWildlife();
-
-    // Listeners
     this.setupEvents();
 
     // Position the boat off the starting island coast
     const targetIsland = this.islands.find(isl => isl.id === initialUnitId) ?? this.islands[0];
-
     if (targetIsland) {
       this.nearbyId = targetIsland.id;
       this.boatPos.set(targetIsland.approachX, 0.44, targetIsland.approachZ);
@@ -383,6 +441,13 @@ export class Archipelago3dService {
       this.isSailing = false;
     }
 
+    // Precompile the remaining programs asynchronously, then start animation. If the
+    // browser lacks KHR_parallel_shader_compile, Three.js still waits without blocking
+    // the already-visible first frame.
+    await renderer.compileAsync(scene, camera).catch(error => {
+      this.logger.warn('Archipelago shader precompilation failed; rendering anyway', error);
+    });
+    if (sceneGen !== this.sceneGen || renderer !== this.renderer) return;
     this.running = true;
     this.ngZone.runOutsideAngular(() => this.loop(0));
   }
@@ -3037,7 +3102,7 @@ export class Archipelago3dService {
     }
   }
 
-  private setupBoat(): void {
+  private async setupBoat(): Promise<void> {
     this.boatGroup = new THREE.Group();
     this.scene.add(this.boatGroup);
 
@@ -3046,7 +3111,7 @@ export class Archipelago3dService {
     this.boatGroup.add(this.boatPlaceholder);
 
     // Load 3D model ship-large.glb (src/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb)
-    void this.loadShipModel();
+    await this.loadShipModel();
   }
 
   private createBoatPlaceholder(): THREE.Group {
@@ -3142,41 +3207,51 @@ export class Archipelago3dService {
   }
 
   private async loadShipModel(): Promise<void> {
+    // A current scene accepts the model even while its shaders are compiling. Generation
+    // and boat identity, rather than animation readiness, discard loads after teardown/reinit.
+    const sceneGen = this.sceneGen;
+    const boatGroup = this.boatGroup;
     try {
-      // Load or reuse the pirate fleet's specific colormap texture
-      let colormapTex = Archipelago3dService.cachedColormapTex;
-      if (!colormapTex) {
-        const textureLoader = new THREE.TextureLoader();
-        colormapTex = await new Promise<THREE.Texture | null>(resolve => {
-          textureLoader.load(
-            '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
-            tex => {
-              tex.colorSpace = THREE.SRGBColorSpace;
-              tex.flipY = false;
-              resolve(tex);
-            },
-            undefined,
-            () => resolve(null),
+      // Load or reuse the pirate fleet's specific colormap texture and 3D ship scene in parallel
+      const [colormapTex, rawScene] = await Promise.all([
+        (async (): Promise<THREE.Texture | null> => {
+          if (Archipelago3dService.cachedColormapTex) {
+            return Archipelago3dService.cachedColormapTex;
+          }
+          const textureLoader = new THREE.TextureLoader();
+          const tex = await new Promise<THREE.Texture | null>(resolve => {
+            textureLoader.load(
+              '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
+              t => {
+                t.colorSpace = THREE.SRGBColorSpace;
+                t.flipY = false;
+                resolve(t);
+              },
+              undefined,
+              () => resolve(null),
+            );
+          });
+          if (tex) {
+            Archipelago3dService.cachedColormapTex = tex;
+          }
+          return tex;
+        })(),
+        (async (): Promise<THREE.Group | null> => {
+          if (Archipelago3dService.cachedShipScene) {
+            return Archipelago3dService.cachedShipScene;
+          }
+          const gltf = await this.loadGltfSafe(
+            '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
+            '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
           );
-        });
-        if (colormapTex) {
-          Archipelago3dService.cachedColormapTex = colormapTex;
-        }
-      }
-
-      // Load or reuse the parsed 3D ship scene
-      let rawScene = Archipelago3dService.cachedShipScene;
-      if (!rawScene) {
-        const gltf = await this.loadGltfSafe(
-          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-        );
-        if (gltf.scene) {
-          Archipelago3dService.cachedShipScene = gltf.scene;
-          rawScene = gltf.scene;
-        }
-      }
-      if (!this.running || !this.scene || !rawScene) return;
+          if (gltf.scene) {
+            Archipelago3dService.cachedShipScene = gltf.scene;
+            return gltf.scene;
+          }
+          return null;
+        })(),
+      ]);
+      if (sceneGen !== this.sceneGen || boatGroup !== this.boatGroup || !rawScene) return;
 
       const shipScene = this.cloneShipScene(rawScene);
 
@@ -3213,7 +3288,7 @@ export class Archipelago3dService {
 
       // Remove and free the procedural placeholder
       if (this.boatPlaceholder) {
-        this.boatGroup.remove(this.boatPlaceholder);
+        boatGroup.remove(this.boatPlaceholder);
         this.boatPlaceholder.traverse(c => {
           if ((c as THREE.Mesh).isMesh) {
             (c as THREE.Mesh).geometry?.dispose();
@@ -3228,7 +3303,7 @@ export class Archipelago3dService {
         this.boatPlaceholder = null;
       }
 
-      this.boatGroup.add(shipScene);
+      boatGroup.add(shipScene);
     } catch (err) {
       this.logger.warn(
         '[Archipelago3D] Could not load ship-large.glb, keeping the procedural boat:',
@@ -4155,7 +4230,10 @@ export class Archipelago3dService {
     this.running = false;
     this.selectedSectionId = null;
     this.sceneGen++;
+    cancelAnimationFrame(this.initFrameId);
     cancelAnimationFrame(this.animId);
+    this.initResolve?.();
+    this.initResolve = undefined;
 
     // The ring goes with the scene; its callbacks never run after a teardown.
     this.unlockCelebration = null;

@@ -38,17 +38,28 @@
         (retry)="reloadAll()"
       />
     } @else if (chestResource.value(); as chest) {
-      <app-chest-form
-        [courseId]="courseId()"
-        [initialChest]="chest"
-        [availableOffers]="availableOffers()"
-        [createOfferLink]="createOfferLink()"
-        [serverErrors]="serverErrors()"
-        [serverWarnings]="serverWarnings()"
-        [submitting]="isSubmitting()"
-        (save)="onSubmit($event)"
-        (cancelled)="goBack()"
-      />
+      @if (useWizard()) {
+        <app-chest-editor
+          [courseId]="courseId()"
+          [initialChest]="chest"
+          [catalog]="catalogOffers()"
+          [createOfferLink]="createOfferLink()"
+          [serverErrors]="serverErrors()"
+          (cancelled)="goBack()"
+        />
+      } @else {
+        <app-chest-form
+          [courseId]="courseId()"
+          [initialChest]="chest"
+          [availableOffers]="availableOffers()"
+          [createOfferLink]="createOfferLink()"
+          [serverErrors]="serverErrors()"
+          [serverWarnings]="serverWarnings()"
+          [submitting]="isSubmitting()"
+          (save)="onSubmit($event)"
+          (cancelled)="goBack()"
+        />
+      }
     }
   </app-page>
 }
