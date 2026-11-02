@@ -33,6 +33,11 @@ describe('own attempt actions and status', () => {
     ).toBe('/challenges/practical/attempts/attempt-1');
   });
 
+  it('takes the course along to the summary of a completed theoretical attempt, for "Volver al curso"', () => {
+    expect(myAttemptAction(ownAttempt)?.queryParams).toEqual({ courseId: 'course-1' });
+    expect(myAttemptAction({ ...ownAttempt, courseId: '' })?.queryParams).toBeUndefined();
+  });
+
   describe('resuming an open attempt', () => {
     const open = { ...ownAttempt, detail: { ...ownAttempt.detail, status: 'STARTED' as const } };
 

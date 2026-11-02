@@ -191,7 +191,9 @@ describe('StudentHomeComponent', () => {
       attemptRoute(item: MyAttempt): string | undefined;
       attemptNeedsNavigation(item: MyAttempt): boolean;
     };
+    // Without a course the theoretical attempt has nothing to carry along.
     const started = attempt({
+      courseId: '',
       detail: { attemptId: 'a2', status: 'STARTED', score: null } as MyAttempt['detail'],
     });
     expect(component.attemptRoute(started)).toBe('/challenges/theoretical/attempts/a2');
@@ -221,8 +223,8 @@ describe('StudentHomeComponent', () => {
     const component = fixture.componentInstance as unknown as {
       openAttempt(item: MyAttempt): void;
     };
-    component.openAttempt(attempt());
-    expect(navigateByUrl).toHaveBeenCalledWith('/challenges/theoretical/attempts/attempt-1/review');
+    component.openAttempt(attempt({ courseId: '' }));
+    expect(navigateByUrl).toHaveBeenCalledWith('/challenges/theoretical/attempts/attempt-1');
   });
 
   it('openAttempt_whenTheActionHasQueryParams_buildsTheUrlTree', () => {
