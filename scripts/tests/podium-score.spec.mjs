@@ -35,7 +35,7 @@ describe('local soundtrack', () => {
     const score = new PodiumScore();
     expect(await score.enable()).toBe(true);
     expect(media.currentTime).toBe(0);
-    expect(Audio).toHaveBeenCalledWith('assets/ranking/audio/podium-epic.mp3');
+    expect(Audio).toHaveBeenCalledWith('assets/ranking/audio/podium-epic.webm');
     media.currentTime = 12;
     score.cue({ tier: 'gold', progress: 0 });
     expect(media.currentTime).toBe(12);

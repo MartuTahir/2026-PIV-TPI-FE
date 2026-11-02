@@ -15,7 +15,7 @@ export class PodiumScore {
     const revision = ++this.revision;
     try {
       if (!this.audio) {
-        this.audio = new Audio('assets/ranking/audio/podium-epic.mp3');
+        this.audio = new Audio('assets/ranking/audio/podium-epic.webm');
         this.audio.preload = 'none';
         this.audio.addEventListener('timeupdate', this.updateVolume);
       }
