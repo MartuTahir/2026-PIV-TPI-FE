@@ -24,7 +24,6 @@ import { CourseGradeBreakdown } from '../../data-access/cohort-grades.models';
 import { CourseStreaksService } from '../../data-access/course-streaks.service';
 import { CourseStreakProgress } from '../../data-access/course-streaks.models';
 import { streakProgressFixture } from '../../data-access/course-streaks.testing';
-import { CourseStreakProgressComponent } from '../../ui/course-streak-progress/course-streak-progress.component';
 import { StudentProgressPageComponent } from './student-progress-page.component';
 
 const xpTimeline: StudentXpTimeline = {
@@ -150,6 +149,8 @@ const ranking = {
 
 describe('StudentProgressPageComponent', () => {
   let fixture: ComponentFixture<StudentProgressPageComponent>;
+  let streakResource: RequestMock<CourseStreakProgress>;
+  let mayReadAttempts: ReturnType<typeof signal<boolean>>;
   let progressResource: RequestMock<typeof progress>;
   let levelResource: RequestMock<typeof level>;
   let accountResource: RequestMock<{ courses: (typeof balance)[] }>;
@@ -195,10 +196,7 @@ describe('StudentProgressPageComponent', () => {
         {
           provide: CourseStreaksService,
           useValue: {
-            progressResource: (ref: () => string | undefined) => {
-              streakRef = ref;
-              return streakResource;
-            },
+            progressResource: () => streakResource,
           },
         },
         {
