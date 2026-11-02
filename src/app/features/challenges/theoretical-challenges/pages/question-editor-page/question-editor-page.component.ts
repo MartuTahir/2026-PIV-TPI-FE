@@ -211,14 +211,19 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly slots = viewChildren<ElementRef<HTMLElement>>('slot');
 
   /**
-   * Counts the questions saved with "save and create another": a new count makes the page build
-   * its forms again, blank, since a form only starts from its seed once.
+   * Counts, per type, the questions saved with "save and create another": a new count makes the
+   * page build the form of that type again, blank, since a form only starts from its seed once
+   * (its fields are linked to a seed that never changes for a new question). The forms of the
+   * other types are not rebuilt, so what was written in them survives.
    */
-  readonly formsGeneration = signal(0);
+  readonly formsGeneration = signal<Partial<Record<TheoryItemType, number>>>({});
 
-  /** The forms to render, each with an identity that changes with the generation. */
+  /** The forms to render, each with an identity that changes with the generation of its type. */
   readonly formSlots = computed(() =>
-    this.visitedTypes().map(type => ({ type, id: type + ':' + this.formsGeneration() })),
+    this.visitedTypes().map(type => ({
+      type,
+      id: type + ':' + (this.formsGeneration()[type] ?? 0),
+    })),
   );
 
   /** The keys that save, as the button says them. */
@@ -495,9 +500,10 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   }
 
   /**
-   * After a new question was saved to write another: blank forms of the same type, the same
-   * categories, no leftover error, and the focus on the first field. What is in the form is the
-   * new starting point, so the guard has nothing to ask about.
+   * After a new question was saved to write another: a blank form of the same type, the same
+   * categories, no leftover error, and the focus on the first field. The forms of the other types
+   * keep their drafts. The saved form is the new starting point, so the guard has nothing to ask
+   * about it.
    */
   private startNext(): void {
     this.sourceItem.set(null);
@@ -505,8 +511,9 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
     this.generalError.set(null);
     this.resetCategories(this.selectedCategoryIds());
     const type = this.selectedType();
-    this.visitedTypes.set(type ? [type] : []);
-    this.formsGeneration.update(count => count + 1);
+    if (type) {
+      this.formsGeneration.update(all => ({ ...all, [type]: (all[type] ?? 0) + 1 }));
+    }
     afterNextRender(
       () =>
         this.slots()

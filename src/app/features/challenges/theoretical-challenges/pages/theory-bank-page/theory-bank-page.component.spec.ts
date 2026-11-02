@@ -683,6 +683,20 @@ describe('TheoryBankPageComponent', () => {
       expect(render({ created: '42' }).createdNotice()).not.toBeNull();
     });
 
+    it('compares the search cut to the length the backend accepts, so a long one is no mismatch', () => {
+      search.set('a'.repeat(100) + 'zzz');
+      getItem.mockReturnValue(of(created({ statement: 'a'.repeat(100) })));
+
+      expect(render({ created: '42' }).createdNotice()).toBeNull();
+    });
+
+    it('compares the search ignoring case and accents', () => {
+      search.set('HERENCÍA');
+      getItem.mockReturnValue(of(created({ statement: 'La herencia' })));
+
+      expect(render({ created: '42' }).createdNotice()).toBeNull();
+    });
+
     it('shows nothing when the question cannot be read', () => {
       selectedType.set('MULTIPLE_CHOICE');
       getItem.mockReturnValue(throwError(() => new Error('boom')));

@@ -532,7 +532,7 @@ describe('QuestionEditorPageComponent', () => {
       );
     });
 
-    it('drops what the other types were holding', () => {
+    it('keeps what the other types were holding, and clears only the type saved', () => {
       const page = render();
       form().statement.set('Left in multiple choice');
       writeClaim();
@@ -540,8 +540,11 @@ describe('QuestionEditorPageComponent', () => {
       clickButton('Guardar y crear otra');
       fixture.detectChanges();
 
-      expect(page.visitedTypes()).toEqual(['TRUE_FALSE']);
-      expect(page.hasUnsavedChanges()).toBe(false);
+      expect(page.visitedTypes()).toEqual(['MULTIPLE_CHOICE', 'TRUE_FALSE']);
+      expect(form().statement()).toBe('');
+      chooseType('MULTIPLE_CHOICE');
+      expect(form().statement()).toBe('Left in multiple choice');
+      expect(page.hasUnsavedChanges()).toBe(true);
     });
 
     it('does not ask about unsaved changes right after saving, but does once the next one is edited', () => {

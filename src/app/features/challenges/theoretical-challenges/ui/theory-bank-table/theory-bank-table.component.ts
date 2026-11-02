@@ -20,6 +20,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { LOCAL_DATE_TIME_OPTIONS } from '../../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { statementText } from '../../data-access/statement-code';
 import {
@@ -48,15 +49,7 @@ export const formatBankDate = (iso: string, locale = 'es-AR'): string => {
   if (Number.isNaN(date.getTime())) {
     return iso;
   }
-  return date.toLocaleString(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    // h23 and not hour12:false: some locales print midnight as 24:00 with the latter.
-    hourCycle: 'h23',
-  });
+  return date.toLocaleString(locale, LOCAL_DATE_TIME_OPTIONS);
 };
 
 /**

@@ -34,6 +34,19 @@ export class LocalDayPipe implements PipeTransform {
   }
 }
 
+/**
+ * Day and time on a 24-hour clock in every language, shared by the pipe and the screens that
+ * format a date by hand. h23 and not hour12:false: some locales print midnight as 24:00 with the latter.
+ */
+export const LOCAL_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+};
+
 /** Day and time of the language on a 24-hour clock, never AM/PM: `{{ at | localDateTime }}` is `24/10/2026, 15:45` or `10/24/2026, 15:45`. */
 @Pipe({ name: 'localDateTime', standalone: true, pure: false })
 export class LocalDateTimePipe implements PipeTransform {
@@ -42,14 +55,6 @@ export class LocalDateTimePipe implements PipeTransform {
   transform(value: DateInput): string {
     const date = toDate(value);
     if (!date) return '';
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      // 24-hour clock in every language. h23 and not hour12:false: some locales print midnight as 24:00 with the latter.
-      hourCycle: 'h23',
-    }).format(date);
+    return new Intl.DateTimeFormat(this.i18n.locale(), LOCAL_DATE_TIME_OPTIONS).format(date);
   }
 }

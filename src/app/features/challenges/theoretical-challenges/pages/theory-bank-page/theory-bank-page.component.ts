@@ -16,7 +16,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 
 import {
@@ -79,7 +79,7 @@ import {
   newQuestionUrl,
   routeCohortId,
 } from '../../data-access/course-bank';
-import { TheoryBankService } from '../../data-access/theory-bank.service';
+import { TheoryBankService, bankSearchText } from '../../data-access/theory-bank.service';
 import { GENERATOR_ENABLED } from '../../generator-flag';
 import {
   CategoryRename,
@@ -139,6 +139,10 @@ export const CARDS_FIT = {
   footerHeight: 70,
   maxColumns: 4,
 } as const;
+
+/** Lower case and without accents, to compare a search with a statement. */
+const foldText = (text: string): string =>
+  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /**
  * The view of the bank the professor chose last.
@@ -368,7 +372,7 @@ export const parseSortOption = (value: string): BankSort | undefined => {
               <generic-button variant="secondary" size="sm" (click)="showCreated()">
                 {{ 'theoryBankUi.createdNotice.show' | t }}
               </generic-button>
-              <generic-button variant="ghost" size="sm" (click)="createdNotice.set(null)">
+              <generic-button variant="ghost" size="sm" (click)="dismissCreatedNotice()">
                 {{ 'theoryBankUi.createdNotice.dismiss' | t }}
               </generic-button>
             </div>
@@ -928,8 +932,42 @@ export class TheoryBankPageComponent implements OnInit {
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
   private highlightTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Where a question just created went, when the active filters hide it; null otherwise. */
-  readonly createdNotice = signal<{ id: number; where: string; item: TheoryItem } | null>(null);
+  /** The question just created to check against the filters in use; undefined when there is none. */
+  private readonly createdToCheck = signal<number | undefined>(undefined);
+
+  /**
+   * The question just created, read once to tell whether the filters in use hide it. A failed
+   * read says nothing: the toast of the editor already confirmed the save. `getItem` asks for
+   * inline errors, so this read raises no toast either.
+   */
+  private readonly createdItem = rxResource({
+    params: () => this.createdToCheck(),
+    stream: ({ params }) => this.service.getItem(params),
+  });
+
+  /** The professor closed the notice; it stays closed. */
+  private readonly createdNoticeDismissed = signal(false);
+
+  /**
+   * Where a question just created went, when the filters in use hide it; null otherwise. It
+   * goes away by itself once the filters list the question.
+   */
+  readonly createdNotice = computed((): { id: number; where: string; item: TheoryItem } | null => {
+    if (this.createdNoticeDismissed() || !this.createdItem.hasValue()) return null;
+    const item = this.createdItem.value();
+    if (this.matchesFilters(item)) return null;
+    const categories = (item.categories ?? []).map(category => category.name);
+    const where = [
+      theoryItemTypeLabel(this.i18n, item.type),
+      categories.length ? categories.join(', ') : this.i18n.t('theoryBankUi.categories.none'),
+    ].join(' · ');
+    return { id: item.itemId, where, item };
+  });
+
+  /** Closes the notice without touching the filters. */
+  dismissCreatedNotice(): void {
+    this.createdNoticeDismissed.set(true);
+  }
 
   /**
    * The first touch of the page ends the mark; the notice that offers to show the question is not one.
@@ -949,33 +987,11 @@ export class TheoryBankPageComponent implements OnInit {
   }
 
   /**
-   * Reads a question just created and, when the search or filters in use do not match it, tells
-   * where it went. A failed read says nothing: the toast of the editor already confirmed the save.
-   * @param id the question just created
-   */
-  private warnIfHidden(id: number): void {
-    this.service
-      .getItem(id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: item => {
-          if (this.matchesFilters(item)) return;
-          const categories = (item.categories ?? []).map(category => category.name);
-          const where = [
-            theoryItemTypeLabel(this.i18n, item.type),
-            categories.length ? categories.join(', ') : this.i18n.t('theoryBankUi.categories.none'),
-          ].join(' · ');
-          this.createdNotice.set({ id, where, item });
-        },
-        error: () => undefined,
-      });
-  }
-
-  /**
-   * Whether the search, type and category in use would list a question. The search is the plain
-   * text the backend looks for in the statement.
+   * Best-effort approximation of whether the search, type and category in use would list a
+   * question. The search is cut like the one sent and compared ignoring case and accents; the
+   * backend has the final word on what it matches, so this only decides whether to show a notice.
    * @param item the question
-   * @returns true when the listing includes it
+   * @returns true when the listing probably includes it
    */
   private matchesFilters(item: TheoryItem): boolean {
     const type = this.service.selectedType();
@@ -985,15 +1001,15 @@ export class TheoryBankPageComponent implements OnInit {
       const ids = (item.categories ?? []).map(candidate => String(candidate.id));
       if (category === UNCATEGORIZED ? ids.length > 0 : !ids.includes(category)) return false;
     }
-    const search = this.service.search().toLowerCase();
-    return !search || item.statement.toLowerCase().includes(search);
+    const search = foldText(bankSearchText(this.service.search()));
+    return !search || foldText(item.statement).includes(search);
   }
 
   /** "Ver": drops the search and filters and the order, so the new question is in sight, marked. */
   showCreated(): void {
     const notice = this.createdNotice();
     if (!notice) return;
-    this.createdNotice.set(null);
+    this.createdNoticeDismissed.set(true);
     this.clearFilters();
     this.service.sortBy(undefined);
     this.highlightedId.set(notice.id);
@@ -1013,7 +1029,7 @@ export class TheoryBankPageComponent implements OnInit {
       this.highlightTimer = setTimeout(() => this.clearHighlight(), HIGHLIGHT_MS);
     }
     if (created && this.activeFilterCount() > 0) {
-      this.warnIfHidden(created);
+      this.createdToCheck.set(created);
     }
     this.service.items.reload();
     afterNextRender(
@@ -1354,14 +1370,6 @@ export class TheoryBankPageComponent implements OnInit {
   constructor() {
     // ← and → page the bank, as the arrows of its pager do.
     arrowPaging({ step: delta => this.stepPage(delta) });
-
-    // The notice has no reason to stay once the filters in use list the new question.
-    effect(() => {
-      const notice = this.createdNotice();
-      if (notice && this.matchesFilters(notice.item)) {
-        this.createdNotice.set(null);
-      }
-    });
 
     // A page past the end (e.g. after deleting the last question of the last
     // page) comes back empty: move to the last page that still has questions.

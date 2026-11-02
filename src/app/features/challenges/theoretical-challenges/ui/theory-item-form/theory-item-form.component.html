@@ -99,7 +99,11 @@
         }
         <!--
           Two equal, neutral options: neither answer is "good" or "bad", the professor only picks one.
-          The group has no label of its own: this fieldset's legend names it, so the title shows once.
+          The group is given no `label`: the kit renders it as a visible legend of its inner fieldset, which
+          would repeat the title of this section. So that inner group has no accessible name of its own; the
+          legend of the outer fieldset above only names the section around it.
+          // ui-kit#TBD: GenericRadioGroup needs a visually hidden label (or an aria-label/aria-labelledby
+          // input forwarded to its inner fieldset) so the group can be named without repeating the title.
         -->
         <generic-radio-group
           class="tf-choices"
