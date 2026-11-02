@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { SECTIONS } from './backoffice-catalog';
+
 import {
   backofficeNavigation,
   isNavItemActive,
@@ -239,6 +241,18 @@ describe('shell navigation', () => {
 
     expect(paths).not.toContain('/platform/base-packs');
     expect(permissions?.match).toContain('/platform/base-packs');
+  });
+
+  it('offers the legal terms entry only with the terms capability', () => {
+    const withTerms = platformNavigation(capability => capability === 'manageTerms').primary;
+    const without = platformNavigation(capability => capability !== 'manageTerms').primary;
+
+    expect(withTerms.map(item => item.path)).toEqual(['/platform/legal/terms']);
+    expect(without.map(item => item.path)).not.toContain('/platform/legal/terms');
+  });
+
+  it('never offers the legal terms entry in the organization Backoffice', () => {
+    expect(SECTIONS.map(section => section.route)).not.toContain('/admin/legal/terms');
   });
 
   it('keeps platform navigation inside the platform consoles with no course destination', () => {

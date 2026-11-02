@@ -427,22 +427,11 @@ describe('ADMIN_ROUTES', () => {
       });
     }
 
-    for (const path of ['legal/terms']) {
-      it(`sends a GESTOR holding the terms codes away from "${path}" (DEC-T07)`, () => {
-        signInWithPermissions(['GESTOR'], ['users.legal-terms.read', 'users.legal-terms.write']);
-
-        const [result] = runCanMatch(path);
-
-        expect(result).toBeInstanceOf(UrlTree);
-        expect((result as UrlTree).toString()).toBe('/dashboard');
-      });
-
-      it(`lets an ADMIN holding the terms codes into "${path}"`, () => {
-        signInWithPermissions(['ADMIN'], ['users.legal-terms.read']);
-
-        expect(runCanMatch(path)).toEqual([true]);
-      });
-    }
+    // The terms are platform-wide: the screen lives under /platform and is not mounted here.
+    it('mounts no legal terms screen in the organization Backoffice', () => {
+      expect(BACKOFFICE_ROUTES.some(route => route.path === 'legal/terms')).toBe(false);
+      expect(ADMIN_ROUTES.some(route => route.path === 'legal/terms')).toBe(false);
+    });
 
     // The report builder backend serves ADMIN and PROFESSOR, but /admin does not let a PROFESSOR
     // in yet; meanwhile the guard keeps out the GESTOR, who would only get 403s.

@@ -267,14 +267,14 @@ describe('BackofficeShellComponent', () => {
     });
 
     it('draws no tab bar when only one section of the group is left to the user', async () => {
-      // Parameters and system settings need readParameters and manageSystemSettings, so the terms are left alone.
-      const { host } = await renderAt('/admin/legal/terms', [
-        allowing(['openBackoffice', 'manageTerms']),
+      // System settings need openSystemSettings, so the parameters are left alone.
+      const { host } = await renderAt('/admin/parameters', [
+        allowing(['openBackoffice', 'readParameters']),
       ]);
 
       expect(tabButtons(host)).toEqual([]);
       expect(host.querySelector('generic-nav-tabs')).toBeNull();
-      expect(trail(host)).toBe('Configuración / Términos y Condiciones');
+      expect(trail(host)).toBe('Configuración / Parámetros de cursos');
     });
 
     it('keeps the tab bar for a group with several sections', async () => {
