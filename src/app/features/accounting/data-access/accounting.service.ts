@@ -43,6 +43,19 @@ export class AccountingService {
     stream: ({ params: userId }) => this.loadUserAccounting(userId),
   });
 
+  /**
+   * Reads the balances again when they are already known.
+   *
+   * The resource only refetches when the signed-in user changes, so a screen that is mounted again
+   * after playing (the course list, the course overview) would keep the lives it read before. On a
+   * first mount there is nothing to refresh: the resource loads on its own.
+   */
+  refresh(): void {
+    if (this.userAccounting.hasValue() && !this.userAccounting.isLoading()) {
+      this.userAccounting.reload();
+    }
+  }
+
   private loadUserAccounting(userId: string): Observable<UserAccounting> {
     return this.cohorts.getMyCohorts().pipe(
       map(offeredCourses),
@@ -64,6 +77,7 @@ export class AccountingService {
         coins: account.availableBalance,
         lives: account.currentLives,
         maxLives: account.maxLives,
+        ...(account.reservedLives === undefined ? {} : { reservedLives: account.reservedLives }),
       })),
       catchError((error: unknown) => {
         const status = error instanceof HttpErrorResponse ? error.status : undefined;

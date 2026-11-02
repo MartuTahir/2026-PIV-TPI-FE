@@ -505,7 +505,8 @@
       "COURSE_INVITATION_NOTHING_TO_RESEND": "None of those invitations can be sent again in their current status. Reload the list.",
       "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "A group with this name already exists. Choose another name.",
       "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "You cannot increase the permission of an issued credential. Create a new one from the challenge.",
-      "GIT_CREDENTIAL_INACTIVE": "The credential is expired or revoked, so its permission cannot be changed."
+      "GIT_CREDENTIAL_INACTIVE": "The credential is expired or revoked, so its permission cannot be changed.",
+      "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Another teacher created that challenge: you can only assign your own."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -17114,7 +17115,8 @@
       "level": "Level {{ level }}",
       "chatAria": "Course chat: {{ name }}",
       "chat": "Chat",
-      "xp": "XP"
+      "xp": "XP",
+      "reservedLives": "reserved: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -23027,6 +23029,7 @@
     "viewDetail": "View detail",
     "challengeUnavailable": "This challenge is not available yet: your teacher has not assigned one.",
     "towerPassed": "Tower passed ✅",
+    "recoverLife": "Recover a life",
     "repeat": "Repeat",
     "failedScore": "Not passed · score {{ score }}",
     "nextAttemptRisksLife": "Your next attempt risks a life",
@@ -23062,6 +23065,10 @@
     "promptTalkTo": "to talk to {{ name }}",
     "talk": "Talk",
     "worldLoading": "Loading…",
+    "worldLoadingSlow": "Still loading… the 3D world is taking a little longer to open.",
+    "sprintStepLeft": "Left step (A or left arrow)",
+    "sprintStepRight": "Right step (D or right arrow)",
+    "sprintMax": "Full stride!",
     "worldErrorTitle": "The world could not be loaded",
     "toast": {
       "fogBlockedBy": "Locked: complete “{{ title }}” first to unlock this node.",
@@ -23083,7 +23090,11 @@
     "pageHeading": "Roadmap unit",
     "castleBackWorlds": "Back to Archipelago",
     "castleBackCourses": "Back to My Courses",
-    "viewChallenge": "View challenge"
+    "viewChallenge": "View challenge",
+    "reservedLifeOne": "1 life is held by «{{ title }}». Finish that attempt to use it.",
+    "reservedLifeMany": "{{ count }} lives are held by «{{ title }}». Finish those attempts to use them.",
+    "reservedLifeUnknownOne": "1 life is held by an open attempt. Finish it to use it.",
+    "reservedLifeUnknownMany": "{{ count }} lives are held by open attempts. Finish them to use them."
   },
   "roadmapLabels": {
     "biome": {
@@ -23690,7 +23701,8 @@
       "confirmedShort": "Confirmed",
       "typeLabel": "Practical",
       "noChallengeYet": "This node has no challenge yet.",
-      "pickChallenge": "Choose challenge"
+      "pickChallenge": "Choose challenge",
+      "editQuestionsNotAuthor": "Only the author of the challenge can edit its questions. If you just created it, publish it and open the node again."
     },
     "nodeOptions": {
       "heading": "Node options",
@@ -23795,6 +23807,7 @@
     "material": "Material of the unit",
     "mandatory": "Mandatory reading",
     "icon": "Icon",
+    "iconLockedRecovery": "The recovery node always wears the heart: it gives a life back, so its icon is not chosen.",
     "livesPolicy": "Lives policy",
     "lives": {
       "consume": "Consume a life",
@@ -24923,7 +24936,9 @@
     "equipSomeGone": "Some unit was no longer available (for example, it is in use in a challenge) and was not equipped. The rest was saved.",
     "equipTooMany": "Something was equipped from somewhere else in the meantime and your team no longer fits the backpack. Nothing was changed: take an item out and try again.",
     "noneToEquipTitle": "You have no items to equip right now",
-    "noneToEquipBody": "Items that are in use or already spent do not show up here."
+    "noneToEquipBody": "Items that are in use or already spent do not show up here.",
+    "reservedIn": "Held by: {{ titles }}",
+    "reservedUnknown": "Held by open attempts"
   },
   "desktopGate": {
     "title": "This section requires a computer",
@@ -24934,7 +24949,8 @@
     "streak": "{{ n }} day streak",
     "streakBest": "Best streak: {{ n }} days",
     "streakLost": "No streak yet",
-    "lives": "{{ filled }} of {{ max }} lives"
+    "lives": "{{ filled }} of {{ max }} lives",
+    "livesReserved": "reserved: {{ reserved }}"
   },
   "teacherHome": {
     "bar": "TEACHER VIEW",
@@ -34522,7 +34538,8 @@
       "previous": "Previous recommendation",
       "next": "Next recommendation",
       "page": "Recommendation {{page}}"
-    }
+    },
+    "livesReserved": "reserved: {{ count }}"
   },
   "outOfLives": {
     "title": "You ran out of lives",

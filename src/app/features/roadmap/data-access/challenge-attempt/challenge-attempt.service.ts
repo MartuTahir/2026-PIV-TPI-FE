@@ -414,7 +414,7 @@ export class ChallengeAttemptService {
             this.toast.error(this.i18n.t('attemptGate.openFailed'));
             return EMPTY;
           }
-          const challengeId = eligibility?.challengeId ?? command.challengeId;
+          const challengeId = this.challengeToOpen(command, eligibility);
           if (this.pending) this.pending.challengeId = challengeId;
           // The preparing screen can say up front that this node opens without the assistant.
           if (eligibility && practical) this.handoff.describeAi(eligibility.aiAllowed);
@@ -429,13 +429,26 @@ export class ChallengeAttemptService {
             // The gate already answered: the preparing screen can be shown now, without waiting
             // for it, and the attempt is asked for right after.
             void this.showPreparing(command, studentId, challengeId);
-            return this.createAttempt(this.request, command.courseId, studentId);
+          } else if (practical) {
+            this.followChallenge(command, challengeId);
           }
-          if (practical) this.followChallenge(command, challengeId);
-          return this.createAttempt(
-            this.request,
-            command.courseId,
-            practical ? studentId : undefined,
+          const retryFor = practical ? studentId : undefined;
+          return this.createAttempt(this.request, command.courseId, retryFor).pipe(
+            catchError((error: unknown) => {
+              // Only a 4xx means the Motor refused the request: retrying after a 5xx or a timeout
+              // could create a second attempt on top of one that did exist.
+              const status = httpStatusOf(error);
+              const refused = status !== null && status >= 400 && status < 500;
+              const fallback = refused
+                ? this.fallbackChallengeOf(command, challengeId, eligibility)
+                : null;
+              if (!fallback) return throwError(() => error);
+              // The Motor refused the rotated challenge: the roadmap's own link is the way in.
+              if (this.pending) this.pending.challengeId = fallback;
+              if (practical) this.followChallenge(command, fallback);
+              this.request = { challengeId: fallback, payload, entryItems };
+              return this.createAttempt(this.request, command.courseId, retryFor);
+            }),
           );
         }),
       ),
@@ -728,6 +741,34 @@ export class ChallengeAttemptService {
       return;
     }
     this.showOpenFailure(error);
+  }
+
+  /**
+   * Challenge the attempt opens. A recovery node rotates its challenge on the client while the
+   * roadmap does not resolve it per student, so the command wins over the link the gate reports;
+   * every other node keeps the gate's answer, which is the node's own challenge.
+   */
+  private challengeToOpen(
+    command: OpenAttemptCommand,
+    eligibility: ChallengeEligibility | null | undefined,
+  ): string {
+    if (command.livesPolicy === 'RECOVERY') return command.challengeId;
+    return eligibility?.challengeId ?? command.challengeId;
+  }
+
+  /**
+   * Challenge to retry with when starting failed.
+   * @returns the roadmap's own challenge of the node when a recovery node tried another one;
+   *          `null` when this attempt has nothing to fall back to (the error stands)
+   */
+  private fallbackChallengeOf(
+    command: OpenAttemptCommand,
+    tried: string,
+    eligibility: ChallengeEligibility | null | undefined,
+  ): string | null {
+    if (command.livesPolicy !== 'RECOVERY') return null;
+    const own = eligibility?.challengeId;
+    return own && own !== tried ? own : null;
   }
 
   /**
