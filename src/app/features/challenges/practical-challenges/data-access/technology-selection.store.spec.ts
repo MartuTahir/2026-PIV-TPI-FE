@@ -410,6 +410,25 @@ describe('TechnologySelectionStore', () => {
       http.expectNone(URL);
     });
 
+    it('removes the H2 persistence when the SQL row that stood for it is unticked', async () => {
+      store.challengeType.set('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      store.toggle('java', true);
+      await settle();
+      http.expectOne(URL);
+
+      store.toggle('sql-query', true);
+      expect(store.selection()).toEqual(['java', 'h2']);
+      await settle();
+      http.expectOne(URL);
+
+      store.toggle('sql-query', false);
+      expect(store.selection()).toEqual(['java']);
+      expect(store.challengeType()).toBe('ALGORITHMS_WITH_AUTOMATIC_TESTS');
+      expect(store.h2RemovedWithJava()).toBe(false);
+      await settle();
+      http.expectOne(URL);
+    });
+
     it('does not combine SQL with C# or let another technology join SQL', async () => {
       store.toggle('csharp', true);
       store.toggle('sql-query', true);

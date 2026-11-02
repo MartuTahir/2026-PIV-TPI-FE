@@ -843,6 +843,7 @@ export class AttemptWorkspacePageComponent {
         return;
       }
       this.initializedTutorAttemptId = attemptId;
+      // error-toast-exempt: a background step the student did not ask for; the next question retries it.
       this.service.ensureTutorSession().subscribe({
         error: () => {
           // A transient failure will be retried when the student submits a question.

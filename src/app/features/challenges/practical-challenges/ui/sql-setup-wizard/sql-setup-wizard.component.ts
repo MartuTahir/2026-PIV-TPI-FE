@@ -39,6 +39,7 @@ import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.di
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import {
+  SQL_SOURCE_MAX_LENGTH,
   SqlAnswerKeyDraft,
   SqlDatasetDraft,
   asksDatasetRows,
@@ -146,6 +147,7 @@ export class SqlSetupWizardComponent {
   private readonly injector = inject(Injector);
 
   protected readonly titleMaxLength = SQL_TITLE_MAX_LENGTH;
+  protected readonly sourceMaxLength = SQL_SOURCE_MAX_LENGTH;
   protected readonly totalSteps = SQL_SETUP_STEPS.length;
 
   /** Position of the step on the screen, from 0. */

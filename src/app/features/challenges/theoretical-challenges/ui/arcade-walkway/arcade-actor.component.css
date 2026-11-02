@@ -94,10 +94,33 @@
   }
 }
 
+/* A wrong answer: the character shakes its head from side to side, twice, and stays still. */
+:host(.npc.shake),
+:host(.player.shake) {
+  animation: shake 0.4s ease-in-out 2;
+}
+
+:host(.player.cheer) {
+  animation: cheer 0.6s ease-in-out 3;
+}
+
+@keyframes shake {
+  25% {
+    translate: -1cqh 0;
+  }
+
+  75% {
+    translate: 1cqh 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sprite,
   .bubble.pop,
-  :host(.npc.cheer) {
+  :host(.npc.cheer),
+  :host(.npc.shake),
+  :host(.player.cheer),
+  :host(.player.shake) {
     animation: none;
   }
 }

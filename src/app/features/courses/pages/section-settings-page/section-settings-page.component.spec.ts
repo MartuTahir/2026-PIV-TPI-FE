@@ -192,7 +192,9 @@ class CourseContentServiceStub {
     reload: vi.fn<() => void>(),
   } as unknown as HttpResourceRef<undefined>;
 
-  readonly deleteContent = vi.fn<(_contentId: string) => Observable<void>>(() => of(undefined));
+  readonly deleteContent = vi.fn<
+    (_contentId: string, _options?: { quiet?: boolean }) => Observable<void>
+  >(() => of(undefined));
 
   listSectionContents(): HttpResourceRef<undefined> {
     return this.resource;
@@ -266,7 +268,7 @@ describe('SectionSettingsPageComponent', () => {
       confirmButton('Eliminar')?.click();
       fixture.detectChanges();
 
-      expect(contentService.deleteContent).toHaveBeenCalledWith('content-1');
+      expect(contentService.deleteContent).toHaveBeenCalledWith('content-1', { quiet: true });
       expect(document.body.textContent).not.toContain('Eliminar recurso');
     });
 

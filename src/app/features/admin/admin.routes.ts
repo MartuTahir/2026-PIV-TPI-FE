@@ -5,6 +5,8 @@ import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
+import { platformAuthoringScope } from './slices/22-institutional-calibration/data-access/platform-authoring-scope';
+
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
   // Screens rendered outside the Backoffice shell. They are listed before it on purpose:
@@ -103,7 +105,7 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       // 12-golden-set-cases (ADMIN-only): the institutional golden set, llm-service
-      // /api/llm/admin/golden-sets. Has its own "Golden set institucional" tab, apart from "Calibración".
+      // /api/llm/admin/golden-sets. The test cases of the "Calibración" tab.
       {
         path: 'llm/golden-set/cases',
         canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
@@ -129,24 +131,56 @@ export const ADMIN_ROUTES: Routes = [
             m => m.GoldenSetCasePageComponent,
           ),
       },
-      // 12-golden-set-profile (ADMIN-only; the admin picks the pair, T07 owns the profile)
+      // 22-institutional-calibration (ADMIN-only): the single "Calibración" tab, the teacher's hub
+      // for the platform. "Lanzar calibración" saves the profile (template and golden set) and the
+      // model to calibrate, then starts the run; it replaced the profile and runs screens.
       {
-        path: 'llm/golden-set/profile',
+        path: 'llm/golden-set',
+        pathMatch: 'full',
         canMatch: [permissionGuard('viewAiCalibration')],
         loadComponent: () =>
-          import('./slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component').then(
-            m => m.GoldenSetProfilePageComponent,
+          import('./slices/22-institutional-calibration/pages/institutional-calibration-hub-page/institutional-calibration-hub-page.component').then(
+            m => m.InstitutionalCalibrationHubPageComponent,
           ),
       },
-      // 13-golden-set-runs (ADMIN-only)
       {
-        path: 'llm/golden-set/runs',
+        path: 'llm/golden-set/launch',
         canMatch: [permissionGuard('viewAiCalibration')],
         loadComponent: () =>
-          import('./slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component').then(
-            m => m.GoldenSetRunsPageComponent,
+          import('./slices/22-institutional-calibration/pages/institutional-launch-page/institutional-launch-page.component').then(
+            m => m.InstitutionalLaunchPageComponent,
           ),
       },
+      // The teacher's creation flow and new test cases, over the platform authoring (llm-service
+      // P8): the rubric is the institutional template that every course is offered.
+      {
+        path: 'llm/golden-set/create',
+        // Confirming also starts the calibration, so both capabilities are needed.
+        canMatch: [
+          permissionGuard('authorInstitutionalRubric'),
+          permissionGuard('startInstitutionalCalibration'),
+        ],
+        canDeactivate: [unsavedChangesGuard],
+        providers: [platformAuthoringScope()],
+        loadComponent: () =>
+          import('../course-calibration/pages/authoring-flow-page/authoring-flow-page.component').then(
+            m => m.AuthoringFlowPageComponent,
+          ),
+      },
+      {
+        path: 'llm/golden-set/new-cases',
+        canMatch: [
+          permissionGuard('authorInstitutionalRubric'),
+          permissionGuard('startInstitutionalCalibration'),
+        ],
+        providers: [platformAuthoringScope()],
+        loadComponent: () =>
+          import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(
+            m => m.NewCasesPageComponent,
+          ),
+      },
+      { path: 'llm/golden-set/profile', redirectTo: 'llm/golden-set', pathMatch: 'full' },
+      { path: 'llm/golden-set/runs', redirectTo: 'llm/golden-set/launch', pathMatch: 'full' },
       // 21-rubric-templates (ADMIN-only): institutional rubric templates, llm-service
       // /api/llm/admin/rubric-templates. Under golden-set so the "Calibración" tab stays selected.
       {
@@ -321,16 +355,6 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AlertsPageComponent,
           ),
       },
-      // 18-legal-terms: publish/schedule terms-of-service versions. ADMIN only — a
-      // GESTOR has no access at all here (DEC-T07), unlike most other /admin routes.
-      {
-        path: 'legal/terms',
-        canMatch: [permissionGuard('manageTerms')],
-        loadComponent: () =>
-          import('./slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component').then(
-            m => m.LegalTermsPageComponent,
-          ),
-      },
       // Account screens live inside the shell so the Backoffice navigation stays visible
       {
         path: 'users',
@@ -395,11 +419,13 @@ export const ADMIN_ROUTES: Routes = [
       },
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },
-      { path: 'calibration', redirectTo: 'llm/golden-set/runs', pathMatch: 'full' },
+      { path: 'calibration', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       // Accounts live on the single users list now; /admin/admins is a legacy deep link
       { path: 'admins', redirectTo: 'users', pathMatch: 'full' },
       // Deleting a user happens in a modal on the list now
       { path: 'users/:id/delete', redirectTo: 'users', pathMatch: 'full' },
+      // The terms are platform-wide now: an old link or bookmark lands on the platform screen
+      { path: 'legal/terms', redirectTo: '/platform/legal/terms', pathMatch: 'full' },
       // Wildcard catch-all for unknown backoffice sub-routes
       { path: '**', redirectTo: '', pathMatch: 'full' },
     ],
