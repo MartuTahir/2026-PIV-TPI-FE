@@ -5,6 +5,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { RoadmapGraphViewService } from './graph-view.service';
 import { RoadmapApiError } from './http-roadmap.adapter';
 
@@ -75,6 +76,8 @@ describe('RoadmapGraphViewService', () => {
 
     const request = http.expectOne('/api/roadmap/roadmaps/r-1/graph');
     expect(request.request.method).toBe('GET');
+    // The graph editor absorbs a failed read (no hidden relation types): no toast.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush(ENVELOPE);
 
     expect(nodeCount).toBe(1);

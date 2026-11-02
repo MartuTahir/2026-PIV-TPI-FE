@@ -28,6 +28,8 @@
       [dateTimeFormatOptions]="dateTimeFormatOptions()"
       [numberLocaleOptions]="numberLocaleOptions()"
       [preview]="preview()"
+      [currentBrandName]="currentBrandName()"
+      [currentLogoUrl]="currentLogoUrl()"
       [dirty]="dirty()"
       [saving]="saving()"
       [pendingSummary]="pendingSummary()"
@@ -141,7 +143,6 @@
     <app-parameter-create-drawer
       [open]="isCreateDrawerOpen()"
       defaultClassification="SYSTEM"
-      [lockClassification]="true"
       [organizationMode]="organizationMode()"
       [(ownerMicroservice)]="capabilityOwner"
       [capabilities]="capabilities()"

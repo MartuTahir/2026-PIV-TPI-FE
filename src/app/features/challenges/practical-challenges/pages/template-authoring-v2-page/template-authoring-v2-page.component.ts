@@ -54,11 +54,14 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../core/auth/auth.service';
+import { userErrorMessage } from '../../../../../core/http/user-error-message';
 import { I18nPort, LangCode, TPipe } from '../../../../../core/i18n';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
+import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { supportsStatementPreview } from '../../data-access/statement-preview';
 import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
@@ -120,6 +123,11 @@ import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisi
 import { isKeyAuthoredType } from '../../data-access/inline-attempt.models';
 import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.poller';
 import {
+  TEACHER_GIT_DEVICE_LABEL_MAX_LENGTH,
+  TeacherGitAuthorization,
+} from '../../data-access/teacher-git-authorization.models';
+import { TeacherGitAuthorizationService } from '../../data-access/teacher-git-authorization.service';
+import {
   PracticalAuthoringError,
   PracticalAuthoringService,
   newPracticalAuthoringIdempotencyKey,
@@ -162,9 +170,8 @@ import {
   RefactoringBaselineNotice,
   refactoringBaselineMatchesCommits,
   refactoringBaselineNotice,
-  isRefactoringTestFile,
   refactoringPreviewNotice,
-  refactoringPreviewProblem,
+  refactoringDraftPreviewProblem,
   refactoringPreviewRequestProblem,
   refactoringPreviewStatus,
   refactoringRunRequestProblem,
@@ -183,6 +190,7 @@ import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { RefactoringBaselinePanelComponent } from '../../ui/refactoring-baseline-panel/refactoring-baseline-panel.component';
 import { MonacoDiffEditorComponent } from '../../ui/monaco/monaco-diff-editor.component';
 import { ProvisioningBannersComponent } from '../../ui/provisioning-banners/provisioning-banners.component';
+import { GitLocalCloneComponent } from '../../ui/git-local-clone/git-local-clone.component';
 import {
   AuthoringCopilotPhase,
   PracticalAuthoringPanelComponent,
@@ -196,8 +204,8 @@ import {
   applyAcceptedDecision,
   validateAuthoringAcceptance,
 } from '../../ui/authoring-copilot/practical-authoring-acceptance';
-import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { EDITED_CHALLENGE_PARAM } from '../../../../courses/ui/edited-challenge-notice/edited-challenge-notice.component';
 import { RetestNoticeComponent } from '../../retest/ui/retest-notice/retest-notice.component';
 import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
@@ -303,6 +311,7 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
     MonacoDiffEditorComponent,
     ProvisioningBannersComponent,
     PracticalAuthoringPanelComponent,
+    GitLocalCloneComponent,
     ChallengeVariantsPanelComponent,
   ],
   template: `
@@ -542,6 +551,16 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                         {{ exitLabel() }}
                       </generic-button>
                     </generic-tooltip>
+                    @if (canOpenCloneDrawer()) {
+                      <generic-button
+                        data-testid="open-git-local-clone"
+                        variant="secondary"
+                        size="md"
+                        (click)="openCloneDrawer()"
+                      >
+                        {{ 'gitLocalClone.open' | t }}
+                      </generic-button>
+                    }
                     <generic-tooltip
                       position="left"
                       [text]="headerHint() ?? ''"
@@ -1224,11 +1243,9 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               [retryingId]="variants.retryingId()"
               [actionError]="variants.actionError()"
               [focusRowId]="variants.focusRowId()"
-              [canRecalculate]="variantsRecalculateAllowed()"
               (addRequested)="variants.createVariant($event)"
               (retryRequested)="variants.retryVariant($event)"
               (reloadRequested)="variants.reload()"
-              (recalculateRequested)="openGradeRecalculation($event)"
             />
           </section>
         }
@@ -1351,6 +1368,19 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
           </generic-confirm-modal>
         }
         <p class="sr-status" aria-live="polite">{{ saveMessage() }}</p>
+        <app-git-local-clone
+          [open]="cloneDrawerOpen()"
+          [ready]="cloneReady()"
+          [canWrite]="cloneCanWrite()"
+          [authorization]="cloneAuthorization()"
+          [loading]="cloneBusy()"
+          [error]="cloneError()"
+          [contextKey]="cloneContextKey()"
+          (generate)="generateCloneCommand($event)"
+          (closed)="closeCloneDrawer()"
+          (retry)="retryCloneCommand()"
+          (regenerate)="regenerateCloneCommand()"
+        />
       </section>
     </div>
   `,
@@ -1380,6 +1410,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
   private readonly storage = inject(DRAFT_STORAGE);
   readonly permissions = inject(PermissionsService);
+  private readonly teacherGitAuthorizations = inject(TeacherGitAuthorizationService);
   private readonly document = inject(DOCUMENT);
   readonly autoGrading = inject(AutoGradingStore);
 
@@ -1405,11 +1436,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     params: () => this.calibrationCourseId() ?? undefined,
     stream: ({ params }) => this.readCohort(params),
   });
-  /** The copilot is an AI tool: neither a node without AI nor a course without it offers it. */
+  /** Authoring is controlled by the cohort; the node flag only gates student-facing AI features. */
   readonly copilotOffered = computed(
-    () =>
-      this.nodeAllowsAi() &&
-      !(this.courseAi.hasValue() && this.courseAi.value().aiEnabled === false),
+    () => !(this.courseAi.hasValue() && this.courseAi.value().aiEnabled === false),
   );
 
   /** Course context carried by the entry link (`origin=course`). */
@@ -1437,10 +1466,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    */
   readonly exitLabel = computed(() => {
     this.i18n.lang();
+    const context = this.authoringContext();
     return this.i18n.t(
-      this.authoringContext().returnUrl
-        ? 'practicalAuthoringV2.exitCourse'
-        : 'practicalAuthoringV2.exitChallenges',
+      context.returnTo === 'content'
+        ? 'practicalAuthoringV2.exitContent'
+        : context.returnUrl
+          ? 'practicalAuthoringV2.exitCourse'
+          : 'practicalAuthoringV2.exitChallenges',
     );
   });
   /**
@@ -1469,10 +1501,13 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
   readonly exitHint = computed(() => {
     this.i18n.lang();
+    const context = this.authoringContext();
     return this.i18n.t(
-      this.authoringContext().returnUrl
-        ? 'practicalAuthoringV2.exitCourseHint'
-        : 'practicalAuthoringV2.exitChallengesHint',
+      context.returnTo === 'content'
+        ? 'practicalAuthoringV2.exitContentHint'
+        : context.returnUrl
+          ? 'practicalAuthoringV2.exitCourseHint'
+          : 'practicalAuthoringV2.exitChallengesHint',
     );
   });
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
@@ -1497,6 +1532,30 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   readonly pendingLeave = signal<{ url: string } | null>(null);
   /** What the header exit is about to discard while its confirmation is open. */
   readonly discardTarget = signal<'files' | 'rubric' | 'both' | null>(null);
+  /** Drawer that generates the one-use local clone command. */
+  readonly cloneDrawerOpen = signal(false);
+  readonly cloneAuthorization = signal<TeacherGitAuthorization | null>(null);
+  readonly cloneLoading = signal(false);
+  readonly cloneError = signal<string | null>(null);
+  /** Set while the POST is in flight, even after the drawer was dismissed, so no second POST starts. */
+  private readonly clonePostPending = signal(false);
+  readonly cloneBusy = computed(() => this.cloneLoading() || this.clonePostPending());
+  readonly cloneReady = computed(() => this.provisioning.status() === 'READY');
+  /** The clone endpoint asks for its own `practical-challenge.git-authorization.write` code. */
+  readonly cloneCanWrite = computed(() => this.permissions.can('manageChallengeGitAuthorizations'));
+  /**
+   * Opening the drawer needs a ready repository and the exact Git authorization write code:
+   * authoring the challenge is not enough, and nothing can be generated before READY.
+   */
+  readonly canOpenCloneDrawer = computed(() => this.cloneReady() && this.cloneCanWrite());
+  /** Changes when the organization, the challenge or the signed-in person changes. */
+  readonly cloneContextKey = computed(
+    () =>
+      `${this.tokenStore.organizationId() ?? 'organization'}:${this.challengeId()}:${this.auth.currentUser()?.id ?? ''}`,
+  );
+  private cloneRequest = 0;
+  private lastCloneDeviceLabel = '';
+  private cloneContext = '';
   /**
    * Set while the page itself moves on (a confirmed departure or one of its own redirects), so
    * the leave guard lets that navigation through.
@@ -1606,16 +1665,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       supportsVariants: this.challengeType() !== ChallengeType.SokobanCodeGates,
     }),
   );
-  /** Recalculating grades needs the capability and the cohort write role, like adding a variant. */
-  readonly variantsRecalculateAllowed = computed(
-    () => this.permissions.can('recalculateGrades') && this.calibrationCanWrite(),
-  );
-
-  /** Opens the grade recalculation screen of a row of the pool (the base or one of its variants). */
-  openGradeRecalculation(rowId: string): void {
-    void this.router.navigate(['/challenges/practical/recalculation', rowId]);
-  }
-
   /** Course of the challenge's calibration: the course it was opened from, else its own cohort. */
   readonly calibrationCourseId = computed(() => {
     const fromUrl = this.authoringContext().courseCohortId;
@@ -1632,6 +1681,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.gradingPlanEnabled ? this.challengeId() || undefined : undefined,
   );
   private readonly auth = inject(AuthService);
+  private readonly tokenStore = inject(TokenStoreService);
   private readonly practicalAuthoring = inject(PracticalAuthoringService);
   private readonly practicalAuthoringPoller = inject(PracticalAuthoringPoller);
   readonly copilotOpen = signal(false);
@@ -3338,6 +3388,17 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       this.copilotUserId = userId;
       untracked(() => this.resetCopilot());
     });
+    // A one-use command belongs to one organization, challenge and person: any change starts
+    // the drawer clean instead of leaving the previous authorization or device label behind.
+    effect(() => {
+      const context = this.cloneContextKey();
+      if (this.cloneContext === context) return;
+      this.cloneContext = context;
+      untracked(() => {
+        this.closeCloneDrawer();
+        this.lastCloneDeviceLabel = '';
+      });
+    });
     effect(() => {
       if (!this.copilotOpen()) this.copilotPreviewPath.set(null);
     });
@@ -3855,6 +3916,75 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     this.shownTab.set(this.activeTab());
   }
 
+  /** Opens the local clone drawer from a clean state: a one-use command is never reused. */
+  openCloneDrawer(): void {
+    if (!this.canOpenCloneDrawer()) return;
+    this.cloneAuthorization.set(null);
+    this.cloneError.set(null);
+    this.cloneDrawerOpen.set(true);
+  }
+
+  /** Closes the drawer and invalidates any answer still in flight. */
+  closeCloneDrawer(): void {
+    this.cloneRequest++;
+    this.cloneDrawerOpen.set(false);
+    this.cloneAuthorization.set(null);
+    this.cloneError.set(null);
+    this.cloneLoading.set(false);
+  }
+
+  /**
+   * Asks the server for one authorization. Repeated submits while the request is in flight are
+   * ignored, so a single device label produces a single POST.
+   * @param deviceLabel device name the teacher typed
+   */
+  generateCloneCommand(deviceLabel: string): void {
+    if (this.cloneBusy() || !this.cloneReady() || !this.cloneCanWrite()) return;
+    const label = deviceLabel.trim();
+    if (!label || label.length > TEACHER_GIT_DEVICE_LABEL_MAX_LENGTH) return;
+    const challengeId = this.challengeId();
+    if (!challengeId) return;
+    this.lastCloneDeviceLabel = label;
+    this.cloneError.set(null);
+    this.cloneLoading.set(true);
+    this.clonePostPending.set(true);
+    const requestId = ++this.cloneRequest;
+    this.teacherGitAuthorizations
+      .create(challengeId, { deviceLabel: label })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: authorization => {
+          this.clonePostPending.set(false);
+          if (requestId !== this.cloneRequest) return;
+          this.cloneLoading.set(false);
+          this.cloneAuthorization.set(authorization);
+        },
+        error: (failure: unknown) => {
+          this.clonePostPending.set(false);
+          if (requestId !== this.cloneRequest) return;
+          this.cloneLoading.set(false);
+          this.cloneError.set(
+            userErrorMessage(failure, this.i18n, this.i18n.t('gitLocalClone.errorBody')),
+          );
+        },
+      });
+  }
+
+  /** Repeats the last generation with the same device label after a failure. */
+  retryCloneCommand(): void {
+    if (this.cloneBusy() || !this.lastCloneDeviceLabel) return;
+    this.generateCloneCommand(this.lastCloneDeviceLabel);
+  }
+
+  /** Replaces an expired authorization with a fresh one for the same device label. */
+  regenerateCloneCommand(): void {
+    if (this.cloneBusy() || !this.cloneReady() || !this.cloneCanWrite()) return;
+    if (!this.lastCloneDeviceLabel) return;
+    this.cloneAuthorization.set(null);
+    this.cloneError.set(null);
+    this.generateCloneCommand(this.lastCloneDeviceLabel);
+  }
+
   /**
    * Leaves the editor: a clean page goes straight to the context's destination; unsaved files or
    * rubric changes ask first, and nothing is discarded until the confirmation is accepted.
@@ -3894,9 +4024,21 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const state = this.backState();
     void this.runUnguarded(() =>
       target instanceof UrlTree
-        ? this.router.navigateByUrl(target, { state })
+        ? this.router.navigateByUrl(this.markEdited(target), { state })
         : this.router.navigate(target, { state }),
     );
+  }
+
+  /**
+   * The course address the editor leaves to, with this challenge marked as the one just edited: the course then
+   * tells the teacher, if some attempts were graded with an older version, that they can recalculate them.
+   */
+  private markEdited(target: UrlTree): UrlTree {
+    const id = this.challengeId();
+    if (!id) return target;
+    const marked = this.router.parseUrl(this.router.serializeUrl(target));
+    marked.queryParams = { ...marked.queryParams, [EDITED_CHALLENGE_PARAM]: id };
+    return marked;
   }
 
   /**
@@ -4547,7 +4689,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.rerunningRefactoringBaseline()) return;
     const files = this.refactoringPreviewFiles();
     const signature = draftFilesSignature(this.refactoringPreviewSignatureFiles());
-    const problem = refactoringPreviewProblem(files, this.language());
+    const problem = refactoringDraftPreviewProblem(files, this.language());
     if (problem) {
       this.toast.error(this.i18n.t(problem.key, problem.params));
       return;
@@ -4555,7 +4697,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const id = this.challengeId();
     this.rerunningRefactoringBaseline.set(true);
     this.service
-      .rerunRefactoringBaseline(files, signature)
+      .rerunRefactoringBaseline(files, signature, 'draft')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -4570,9 +4712,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       });
   }
 
-  /** Files the draft preview evaluates: the editor code, without the hidden or visible tests. */
+  /**
+   * Files the draft preview evaluates: the complete editor snapshot (sources, visible tests,
+   * private tests, grading configuration and refactoring policy), saved or not.
+   */
   private refactoringPreviewFiles(): readonly WorkspaceFileDto[] {
-    return this.draftFiles().filter(file => !isRefactoringTestFile(file.path, this.language()));
+    return this.draftFiles().map(file => ({ path: file.path, content: file.content }));
   }
 
   /** Files that identify the preview: documentation never changes what the analyzer measures. */

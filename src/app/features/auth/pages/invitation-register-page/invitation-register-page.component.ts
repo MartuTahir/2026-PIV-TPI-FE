@@ -22,6 +22,11 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { authScopedPath } from '../../../../core/auth/auth-navigation.util';
+import {
+  LEGAJO_MAX_LENGTH,
+  NAMES_MAX_LENGTH,
+  passwordFitsLimit,
+} from '../../data-access/account-field-limits';
 import { InvitationFlowState } from '../../data-access/invitation-flow-state.service';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { InvitationService } from '../../data-access/invitation.service';
@@ -36,6 +41,7 @@ const PASSWORD_VALIDATORS = [
   Validators.required,
   Validators.minLength(12),
   Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/),
+  passwordFitsLimit,
 ];
 
 /** The form is two screens: the details first, then the optional photo. */
@@ -95,6 +101,9 @@ export class InvitationRegisterPageComponent implements OnInit, OnDestroy {
   protected readonly peek = this.flow.peek;
   protected readonly email = computed(() => this.peek()?.email ?? '');
   protected readonly courseName = computed(() => this.peek()?.courseName ?? '');
+
+  protected readonly namesMaxLength = NAMES_MAX_LENGTH;
+  protected readonly legajoMaxLength = LEGAJO_MAX_LENGTH;
 
   protected readonly phase = signal<RegisterPhase>('data');
   protected readonly loading = signal(false);

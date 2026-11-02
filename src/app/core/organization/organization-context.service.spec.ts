@@ -3,7 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AccentService } from '../accent/accent.service';
+import { AccentService } from '@2026-p4-fe/ui';
+
 import { API } from '../config/api.config';
 import { OrganizationContextService } from './organization-context.service';
 

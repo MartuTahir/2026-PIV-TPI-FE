@@ -15,7 +15,6 @@ import { Router } from '@angular/router';
 import {
   GenericBadge,
   GenericButton,
-  GenericCallout,
   GenericCard,
   GenericCellName,
   GenericEmptyState,
@@ -34,6 +33,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import { challengeLoadErrorKey } from '../../data-access/challenge-page-errors';
 import { ChallengesService } from '../../data-access/challenges.service';
@@ -64,7 +64,7 @@ export const LIBRARY_VIEW_KEY = 'tpi.view.challenges.library';
     TPipe,
     GenericBadge,
     GenericButton,
-    GenericCallout,
+    ErrorStateComponent,
     GenericCard,
     GenericCellName,
     GenericEmptyState,

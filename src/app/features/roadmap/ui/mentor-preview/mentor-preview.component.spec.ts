@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { AvatarAnimationsService } from '../../../harbor/data-access/avatar-animations.service';
-import { sanitizeModularConfig } from '../../../harbor/data-access/avatar-config';
+import {
+  sanitizeModularConfig,
+  type AvatarModularConfig,
+} from '../../../harbor/data-access/avatar-config';
 import * as THREE from 'three';
 
 import { findBone, MentorPreviewComponent, relaxedArmDirection } from './mentor-preview.component';
@@ -88,6 +91,291 @@ describe('MentorPreviewComponent', () => {
     fixture.destroy();
     expect(detach).toHaveBeenCalledOnce();
   });
+  it('uses updateInPlace when modifying accessories or modular parts without changing class', async () => {
+    const body = new THREE.Group();
+    const group = new THREE.Group();
+    group.add(body);
+    const tick = vi.fn();
+    const detach = vi.fn();
+    const updateInPlace = vi.fn().mockResolvedValue({ groundPetChanged: false });
+    const buildAvatar = vi.fn().mockResolvedValue({
+      group,
+      body,
+      baseHeight: 2,
+      groundPet: null,
+      tick,
+      detach,
+      updateInPlace,
+    });
+    const clip = new THREE.AnimationClip('Idle_A', 1, []);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AvatarAnimationsService,
+          useValue: { loadClips: (): Promise<THREE.AnimationClip[]> => Promise.resolve([clip]) },
+        },
+        {
+          provide: AvatarModularService,
+          useValue: { buildAvatar },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(MentorPreviewComponent);
+    const initialConfig = sanitizeModularConfig({
+      characterClass: 'Knight',
+      rightHandItem: 'none',
+    });
+    fixture.componentRef.setInput('avatarConfig', initialConfig);
+    const previewInstance = fixture.componentInstance as unknown as {
+      show(): Promise<void>;
+    };
+
+    // First render: full build
+    await previewInstance.show();
+    expect(buildAvatar).toHaveBeenCalledTimes(1);
+    expect(updateInPlace).not.toHaveBeenCalled();
+
+    // Second render: equip an axe (class remains Knight) -> fast path updateInPlace
+    const updatedConfig = { ...initialConfig, rightHandItem: '2H_Axe.gltf' };
+    fixture.componentRef.setInput('avatarConfig', updatedConfig);
+    await previewInstance.show();
+
+    expect(updateInPlace).toHaveBeenCalledTimes(1);
+    expect(buildAvatar).toHaveBeenCalledTimes(1);
+
+    fixture.destroy();
+  });
+
+  it('does not re-mount a stale weapon when switching rapidly from weapon to none with deferred loads', async () => {
+    const body = new THREE.Group();
+    const group = new THREE.Group();
+    group.add(body);
+    const rHand = new THREE.Group();
+    rHand.name = 'handr';
+    body.add(rHand);
+    const tick = vi.fn();
+    const detach = vi.fn();
+
+    let weaponResolve!: (val: { groundPetChanged: boolean }) => void;
+    const weaponPromise = new Promise<{ groundPetChanged: boolean }>(resolve => {
+      weaponResolve = resolve;
+    });
+
+    let handsGen = 0;
+    const updateInPlace = vi
+      .fn<
+        (
+          prev: AvatarModularConfig,
+          next: AvatarModularConfig,
+        ) => Promise<{ groundPetChanged: boolean }>
+      >()
+      .mockImplementation(
+        (
+          prev: AvatarModularConfig,
+          next: AvatarModularConfig,
+        ): Promise<{ groundPetChanged: boolean }> => {
+          const handsChanged = prev.rightHandItem !== next.rightHandItem;
+          if (handsChanged) {
+            const myHandsGen = ++handsGen;
+            const isStale = (): boolean => myHandsGen !== handsGen;
+            if (next.rightHandItem && next.rightHandItem !== 'none') {
+              return weaponPromise.then(res => {
+                if (isStale()) return { groundPetChanged: false };
+                while (rHand.children.length > 0) rHand.remove(rHand.children[0]);
+                const weaponMesh = new THREE.Mesh();
+                weaponMesh.name = 'axe';
+                rHand.add(weaponMesh);
+                return res;
+              });
+            } else {
+              if (isStale()) return Promise.resolve({ groundPetChanged: false });
+              while (rHand.children.length > 0) rHand.remove(rHand.children[0]);
+              return Promise.resolve({ groundPetChanged: false });
+            }
+          }
+          return Promise.resolve({ groundPetChanged: false });
+        },
+      );
+
+    const buildAvatar = vi.fn().mockResolvedValue({
+      group,
+      body,
+      baseHeight: 2,
+      groundPet: null,
+      tick,
+      detach,
+      updateInPlace,
+    });
+    const clip = new THREE.AnimationClip('Idle_A', 1, []);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AvatarAnimationsService,
+          useValue: { loadClips: (): Promise<THREE.AnimationClip[]> => Promise.resolve([clip]) },
+        },
+        {
+          provide: AvatarModularService,
+          useValue: { buildAvatar },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(MentorPreviewComponent);
+    const initialConfig = sanitizeModularConfig({
+      characterClass: 'Knight',
+      rightHandItem: 'none',
+    });
+    fixture.componentRef.setInput('avatarConfig', initialConfig);
+    const previewInstance = fixture.componentInstance as unknown as {
+      show(): Promise<void>;
+    };
+
+    // Initial build
+    await previewInstance.show();
+    expect(rHand.children).toHaveLength(0);
+
+    // Rapid selection 1: select weapon (deferred load)
+    const axeConfig = { ...initialConfig, rightHandItem: '2H_Axe.gltf' };
+    fixture.componentRef.setInput('avatarConfig', axeConfig);
+    const axePromise = previewInstance.show();
+
+    // Rapid selection 2: select none before weapon finishes loading
+    const noneConfig = { ...initialConfig, rightHandItem: 'none' };
+    fixture.componentRef.setInput('avatarConfig', noneConfig);
+    const nonePromise = previewInstance.show();
+
+    // Call 2 completes quickly and clears hand
+    await nonePromise;
+    expect(rHand.children).toHaveLength(0);
+
+    // Call 1 deferred load resolves LAST
+    weaponResolve({ groundPetChanged: false });
+    await axePromise;
+
+    // Hand must remain empty; stale weapon must never be mounted
+    expect(rHand.children).toHaveLength(0);
+
+    fixture.destroy();
+  });
+
+  it('preserves a deferred weapon load when an intervening selection only changes the pet', async () => {
+    const body = new THREE.Group();
+    const group = new THREE.Group();
+    group.add(body);
+    const rHand = new THREE.Group();
+    rHand.name = 'handr';
+    body.add(rHand);
+    const tick = vi.fn();
+    const detach = vi.fn();
+
+    let weaponResolve!: (val: { groundPetChanged: boolean }) => void;
+    const weaponPromise = new Promise<{ groundPetChanged: boolean }>(resolve => {
+      weaponResolve = resolve;
+    });
+
+    let handsGen = 0;
+    const updateInPlace = vi
+      .fn<
+        (
+          prev: AvatarModularConfig,
+          next: AvatarModularConfig,
+        ) => Promise<{ groundPetChanged: boolean }>
+      >()
+      .mockImplementation(
+        (
+          prev: AvatarModularConfig,
+          next: AvatarModularConfig,
+        ): Promise<{ groundPetChanged: boolean }> => {
+          const handsChanged = prev.rightHandItem !== next.rightHandItem;
+          const petChanged = prev.pet !== next.pet;
+          if (handsChanged) {
+            const myHandsGen = ++handsGen;
+            const isStale = (): boolean => myHandsGen !== handsGen;
+            if (next.rightHandItem && next.rightHandItem !== 'none') {
+              return weaponPromise.then(res => {
+                if (isStale()) return { groundPetChanged: false };
+                while (rHand.children.length > 0) rHand.remove(rHand.children[0]);
+                const weaponMesh = new THREE.Mesh();
+                weaponMesh.name = 'axe';
+                rHand.add(weaponMesh);
+                return res;
+              });
+            } else {
+              if (isStale()) return Promise.resolve({ groundPetChanged: false });
+              while (rHand.children.length > 0) rHand.remove(rHand.children[0]);
+              return Promise.resolve({ groundPetChanged: false });
+            }
+          }
+          return Promise.resolve({ groundPetChanged: petChanged });
+        },
+      );
+
+    const buildAvatar = vi.fn().mockResolvedValue({
+      group,
+      body,
+      baseHeight: 2,
+      groundPet: null,
+      tick,
+      detach,
+      updateInPlace,
+    });
+    const clip = new THREE.AnimationClip('Idle_A', 1, []);
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: AvatarAnimationsService,
+          useValue: { loadClips: (): Promise<THREE.AnimationClip[]> => Promise.resolve([clip]) },
+        },
+        {
+          provide: AvatarModularService,
+          useValue: { buildAvatar },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(MentorPreviewComponent);
+    const initialConfig = sanitizeModularConfig({
+      characterClass: 'Knight',
+      rightHandItem: 'none',
+      pet: 'none',
+    });
+    fixture.componentRef.setInput('avatarConfig', initialConfig);
+    const previewInstance = fixture.componentInstance as unknown as {
+      show(): Promise<void>;
+    };
+
+    // Initial build
+    await previewInstance.show();
+    expect(rHand.children).toHaveLength(0);
+
+    // Call 1: select weapon (deferred load)
+    const axeConfig = { ...initialConfig, rightHandItem: '2H_Axe.gltf' };
+    fixture.componentRef.setInput('avatarConfig', axeConfig);
+    const axePromise = previewInstance.show();
+
+    // Call 2: user changes pet while weapon is still loading (keeping axe)
+    const petConfig = { ...axeConfig, pet: 'robot' };
+    fixture.componentRef.setInput('avatarConfig', petConfig);
+    const petPromise = previewInstance.show();
+
+    // Call 2 completes pet update
+    await petPromise;
+
+    // Call 1's deferred weapon load resolves
+    weaponResolve({ groundPetChanged: false });
+    await axePromise;
+
+    // Weapon MUST be mounted because hands did not change in Call 2
+    expect(rHand.children).toHaveLength(1);
+    expect(rHand.children[0].name).toBe('axe');
+
+    fixture.destroy();
+  });
+
   it('describes the guide for screen readers and explains a missing WebGL', async () => {
     TestBed.configureTestingModule({
       providers: [

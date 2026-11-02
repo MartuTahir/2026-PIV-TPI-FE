@@ -172,6 +172,8 @@
           [context]="settingsContext()"
           [challengeKey]="challengeId() ?? null"
           [disabled]="fieldsLocked()"
+          [xpUnavailable]="xpUnavailable()"
+          (xpRetry)="retryXpParameters()"
         />
       </section>
 

@@ -115,6 +115,8 @@ export const API = {
   otherProfileDetails: (id: string) =>
     `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/details`,
   miniProfile: (id: string) => `${API_BASE}/api/users/profile/${encodeURIComponent(id)}/mini`,
+  // POST up to 200 ids at once; only active accounts are found, the rest answer `found: false`.
+  miniProfilesByIds: `${API_BASE}/api/users/profile/mini/by-ids`,
   // GET /api/users is the ADMIN/GESTOR directory (active accounts, newest first).
   users: `${API_BASE}/api/users`,
   myOrganizationEmailDomainsImpact: `${API_BASE}/api/users/me/organization/allowed-email-domains/impact`,
@@ -125,11 +127,19 @@ export const API = {
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/allowed-email-domains`,
   platformOrganizationBranding: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/branding`,
+  platformOrganizationLogoUploadUrl: `${API_BASE}/api/users/platform/organizations/logo/upload-url`,
+  platformOrganizationLogo: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/logo`,
   suspendPlatformOrganization: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/suspend`,
   reactivatePlatformOrganization: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/reactivate`,
   platformAccounts: `${API_BASE}/api/users/platform/accounts`,
+  platformAccountInvitations: `${API_BASE}/api/users/platform/accounts/invitations`,
+  platformAccountInvitation: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/invitations/${encodeURIComponent(id)}`,
+  resendPlatformAccountInvitation: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/invitations/${encodeURIComponent(id)}/resend`,
   platformAccount: (id: string) =>
     `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}`,
   suspendPlatformAccount: (id: string) =>

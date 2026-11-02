@@ -19,7 +19,6 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import {
   authScopedPath,
   defaultAuthenticatedPath,
-  isPlatformNamespace,
   safeAuthReturnUrl,
 } from '../../../../core/auth/auth-navigation.util';
 import { SessionNoticeService } from '../../../../core/auth/session-notice.service';
@@ -87,7 +86,6 @@ export class LoginPageComponent {
   /** i18n key of the error to show. */
   protected readonly errorKey = signal<string | null>(null);
   protected readonly retryAfter = signal<number | null>(null);
-  protected readonly showPlatformOrganizationHelp = isPlatformNamespace(this.router);
   protected readonly forgotPasswordUrl = authScopedPath(this.router, 'forgot-password');
   private readonly queryParams = toSignal(this.route.queryParamMap);
   protected readonly banner = computed(() => {

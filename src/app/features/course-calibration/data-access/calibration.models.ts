@@ -95,6 +95,9 @@ export interface GoldenSetVersion {
   based_on_version_id?: string | null;
   cases?: GoldenSetCaseSummary[] | null;
   created_at?: string | null;
+  /** The rubric pack version these cases were prepared for (and its keys), when there is one. */
+  prepared_for_rubric_version_id?: string | null;
+  prepared_dimension_keys?: string[] | null;
 }
 
 /** `GET /golden-sets/base-versions` items: a published platform version a course can copy. */

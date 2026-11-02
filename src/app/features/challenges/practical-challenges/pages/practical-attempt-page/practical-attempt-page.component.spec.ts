@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -40,6 +40,7 @@ class EntryStub {
 @Component({ selector: 'app-sql-attempt', template: 'sql workspace' })
 class SqlStub {
   readonly attemptId = input<string>();
+  readonly result = signal<unknown>(undefined);
 }
 
 const bugHunting = (overrides: Partial<InlineAttemptViewWire> = {}): InlineAttemptViewWire => ({
@@ -175,6 +176,17 @@ describe('PracticalAttemptPageComponent', () => {
     expect(textOf(fixture)).toContain('sql workspace');
     expect(textOf(fixture)).not.toContain('Encontrá el error');
     http.expectNone(`${BASE}/inline/result`);
+  });
+
+  it('takes an SQL attempt as settled once its own screen has the grade', async () => {
+    await load(bugHunting({ challenge_type: ChallengeType.SqlQuery, status: 'SUBMITTED' }));
+    const sql = fixture.debugElement.query(element => element.name === 'app-sql-attempt')
+      .componentInstance as SqlStub;
+
+    expect(fixture.componentInstance.settled()).toBe(false);
+    sql.result.set({ quality: 100 });
+
+    expect(fixture.componentInstance.settled()).toBe(true);
   });
 
   it('says SQL challenges are switched off when the inline read answers it', async () => {

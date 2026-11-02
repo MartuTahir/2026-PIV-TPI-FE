@@ -11,7 +11,7 @@
     <generic-segmented
       [label]="'admin.backoffice.ingestion.monitor.period.label' | t"
       [options]="periodOptions()"
-      [value]="period()"
+      [value]="selectedPeriod()"
       (valueChange)="setPeriod($event)"
     />
     <!-- The page refreshes on its own: only the time of the data on screen is shown. -->
@@ -34,54 +34,73 @@
   @if (overview(); as current) {
     <app-ingestion-summary [overview]="current" />
 
-    <section class="sources" [attr.aria-labelledby]="'ingestion-sources-title'">
-      <app-ingestion-sources-table
-        [sources]="current.sources"
-        [generatedAt]="current.generatedAt"
-        [selectedTeam]="sourceTeam()"
-        (sourceAction)="onSourceAction($event)"
-      >
-        <div class="title-row">
-          <generic-title [level]="2" id="ingestion-sources-title">
-            {{ 'admin.backoffice.ingestion.monitor.sources.title' | t }}
-          </generic-title>
-          <app-help-hint [topic]="help.sourceStates" />
-        </div>
-      </app-ingestion-sources-table>
-    </section>
-
-    <generic-tabs
-      idPrefix="ingestion-tabs"
-      [tabs]="tabs()"
-      [activeId]="activeTab()"
-      (activeIdChange)="setTab($event)"
-    />
-    <section
-      #tabPanel
-      class="tab-panel"
-      role="tabpanel"
-      tabindex="-1"
-      [id]="'ingestion-tabs-panel-' + activeTab()"
-      [attr.aria-labelledby]="'ingestion-tabs-tab-' + activeTab()"
+    <!-- Each view is a page of its own (a link in the URL), not a panel under the sources. Centred
+         like the section tabs of the Backoffice. -->
+    <generic-nav-tabs
+      align="center"
+      [items]="views()"
+      [activeId]="activeView()"
+      [navLabel]="'admin.backoffice.ingestion.monitor.views.label' | t"
     >
-      @if (activeTab() === 'failures') {
-        <app-ingestion-failures-panel
-          [period]="period()"
-          [from]="from()"
-          [to]="to()"
-          [sources]="current.sources"
-          [(sourceTeam)]="sourceTeam"
-        />
-      } @else {
-        <app-ingestion-history-panel
-          [period]="period()"
-          [from]="from()"
-          [to]="to()"
-          [sources]="current.sources"
-          [(sourceTeam)]="sourceTeam"
-        />
+      <ng-template genericNavTabLink let-item let-active="active">
+        <a
+          class="tpi-tab"
+          [routerLink]="[]"
+          [queryParams]="item.queryParams"
+          [attr.aria-current]="active ? 'page' : null"
+        >
+          {{ item.label }}
+        </a>
+      </ng-template>
+    </generic-nav-tabs>
+
+    @switch (activeView()) {
+      @case ('failures') {
+        <section class="view" [attr.aria-labelledby]="'ingestion-view-title'">
+          <generic-title [level]="2" id="ingestion-view-title">
+            {{ 'admin.backoffice.ingestion.monitor.views.failures' | t }}
+          </generic-title>
+          <app-ingestion-failures-panel
+            [period]="selectedPeriod()"
+            [from]="from()"
+            [to]="to()"
+            [sources]="current.sources"
+            [(sourceTeam)]="sourceTeam"
+          />
+        </section>
       }
-    </section>
+      @case ('history') {
+        <section class="view" [attr.aria-labelledby]="'ingestion-view-title'">
+          <generic-title [level]="2" id="ingestion-view-title">
+            {{ 'admin.backoffice.ingestion.monitor.views.history' | t }}
+          </generic-title>
+          <app-ingestion-history-panel
+            [period]="selectedPeriod()"
+            [from]="from()"
+            [to]="to()"
+            [sources]="current.sources"
+            [(sourceTeam)]="sourceTeam"
+          />
+        </section>
+      }
+      @default {
+        <section class="sources" [attr.aria-labelledby]="'ingestion-sources-title'">
+          <app-ingestion-sources-table
+            [sources]="current.sources"
+            [generatedAt]="current.generatedAt"
+            [selectedTeam]="sourceTeam()"
+            (sourceAction)="onSourceAction($event)"
+          >
+            <div class="title-row">
+              <generic-title [level]="2" id="ingestion-sources-title">
+                {{ 'admin.backoffice.ingestion.monitor.sources.title' | t }}
+              </generic-title>
+              <app-help-hint [topic]="help.sourceStates" />
+            </div>
+          </app-ingestion-sources-table>
+        </section>
+      }
+    }
   } @else if (overviewResource.isLoading()) {
     <div role="status" aria-busy="true">
       <span class="tpi-sr-only">{{ 'admin.backoffice.ingestion.loadingFreshness' | t }}</span>

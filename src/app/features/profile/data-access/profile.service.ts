@@ -1,8 +1,8 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, from, map, switchMap } from 'rxjs';
+import { Observable, map, switchMap } from 'rxjs';
 
-import { HttpGenericService, skipErrorToast } from '../../../core/http';
+import { HttpGenericService, putFileToPresignedUrl, skipErrorToast } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { MeResponse, PublicProfile } from '../../../core/models/auth.model';
@@ -172,26 +172,9 @@ export class ProfileService {
     );
   }
 
-  /**
-   * Step 2: PUT the bytes straight to object storage.
-   *
-   * Native `fetch` on purpose: the target is another origin and must carry no
-   * cookies, interceptors or Authorization header (storage rejects a request
-   * with two signatures). Content-Type must match the one signed in step 1.
-   */
+  /** Step 2: PUT the bytes straight to object storage (see `putFileToPresignedUrl`). */
   uploadImageBytes(url: string, file: File): Observable<void> {
-    return from(
-      fetch(url, {
-        method: 'PUT',
-        body: file,
-        headers: { 'Content-Type': file.type },
-        credentials: 'omit',
-      }),
-    ).pipe(
-      map(res => {
-        if (!res.ok) throw new Error(`Profile image upload failed with status ${res.status}`);
-      }),
-    );
+    return putFileToPresignedUrl(url, file);
   }
 
   /** Step 3: tell users-service the object is uploaded. */

@@ -3,6 +3,7 @@
   [messagesLabel]="'kit.topbar.messages' | t"
   [unreadLabel]="'kit.topbar.unread' | t"
   class="topbar"
+  [class.with-brand]="showBrand()"
 >
   @if (routePrefix()) {
     <app-organization-brand
@@ -14,18 +15,20 @@
     />
   } @else if (logoEnabled) {
     <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
+  } @else if (showBrand()) {
+    <a class="tpi-brand brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">
+      {{ brandName() || ('organization.platform.navigation.brand' | t) }}
+    </a>
   }
-  <!-- On the role's home the trail is empty: the bar shows only the home shortcut. -->
-  <generic-breadcrumb
-    [items]="breadcrumb.items()"
-    [showHome]="true"
-    [homeLabel]="'navbar.breadcrumbHome' | t"
-    [navLabel]="'navbar.breadcrumb' | t"
-    (homeClick)="goHome()"
-    (itemClick)="breadcrumb.go($event)"
-  />
 
   <div end class="actions">
+    @if (hasOrganizationContext()) {
+      <app-quick-search
+        class="quick-search"
+        [destinations]="destinations()"
+        [routePrefix]="routePrefix()"
+      />
+    }
     @if (hasOrganizationContext()) {
       @if (hasChat()) {
         <generic-popover
@@ -126,6 +129,22 @@
                 }
               </a>
             </li>
+            @if (canEditCharacter()) {
+              <li>
+                <button
+                  type="button"
+                  genericButton
+                  variant="ghost"
+                  class="menu-item character-btn"
+                  (click)="openCharacterModal()"
+                >
+                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                    <use href="#nav-shirt" />
+                  </svg>
+                  {{ 'navbar.account.character' | t }}
+                </button>
+              </li>
+            }
             @if (managesAiKeys()) {
               <li>
                 <a
@@ -199,3 +218,7 @@
   destructive
   (confirmed)="signOut.emit()"
 />
+
+@if (characterModalOpen()) {
+  <app-character-modal [(open)]="characterModalOpen" />
+}

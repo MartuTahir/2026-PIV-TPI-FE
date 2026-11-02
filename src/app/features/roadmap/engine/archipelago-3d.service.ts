@@ -391,7 +391,7 @@ export class Archipelago3dService {
             );
           });
         } catch (error: unknown) {
-          this.initResolve = undefined;
+          if (this.initResolve === resolve) this.initResolve = undefined;
           reject(error instanceof Error ? error : new Error(String(error)));
         }
       });
@@ -424,7 +424,8 @@ export class Archipelago3dService {
     this.setupRouteEnds();
     this.buildIslandOrderBadges(sections);
     this.buildIslandLocks(sections);
-    this.setupBoat();
+    await this.setupBoat();
+    if (sceneGen !== this.sceneGen || renderer !== this.renderer) return;
     this.setupWildlife();
     this.setupEvents();
 
@@ -3152,7 +3153,7 @@ export class Archipelago3dService {
     }
   }
 
-  private setupBoat(): void {
+  private async setupBoat(): Promise<void> {
     this.boatGroup = new THREE.Group();
     this.scene.add(this.boatGroup);
 
@@ -3161,7 +3162,7 @@ export class Archipelago3dService {
     this.boatGroup.add(this.boatPlaceholder);
 
     // Load 3D model ship-large.glb (src/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb)
-    void this.loadShipModel();
+    await this.loadShipModel();
   }
 
   private createBoatPlaceholder(): THREE.Group {
@@ -3262,39 +3263,45 @@ export class Archipelago3dService {
     const sceneGen = this.sceneGen;
     const boatGroup = this.boatGroup;
     try {
-      // Load or reuse the pirate fleet's specific colormap texture
-      let colormapTex = Archipelago3dService.cachedColormapTex;
-      if (!colormapTex) {
-        const textureLoader = new THREE.TextureLoader();
-        colormapTex = await new Promise<THREE.Texture | null>(resolve => {
-          textureLoader.load(
-            '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
-            tex => {
-              tex.colorSpace = THREE.SRGBColorSpace;
-              tex.flipY = false;
-              resolve(tex);
-            },
-            undefined,
-            () => resolve(null),
+      // Load or reuse the pirate fleet's specific colormap texture and 3D ship scene in parallel
+      const [colormapTex, rawScene] = await Promise.all([
+        (async (): Promise<THREE.Texture | null> => {
+          if (Archipelago3dService.cachedColormapTex) {
+            return Archipelago3dService.cachedColormapTex;
+          }
+          const textureLoader = new THREE.TextureLoader();
+          const tex = await new Promise<THREE.Texture | null>(resolve => {
+            textureLoader.load(
+              '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
+              t => {
+                t.colorSpace = THREE.SRGBColorSpace;
+                t.flipY = false;
+                resolve(t);
+              },
+              undefined,
+              () => resolve(null),
+            );
+          });
+          if (tex) {
+            Archipelago3dService.cachedColormapTex = tex;
+          }
+          return tex;
+        })(),
+        (async (): Promise<THREE.Group | null> => {
+          if (Archipelago3dService.cachedShipScene) {
+            return Archipelago3dService.cachedShipScene;
+          }
+          const gltf = await this.loadGltfSafe(
+            '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
+            '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
           );
-        });
-        if (colormapTex) {
-          Archipelago3dService.cachedColormapTex = colormapTex;
-        }
-      }
-
-      // Load or reuse the parsed 3D ship scene
-      let rawScene = Archipelago3dService.cachedShipScene;
-      if (!rawScene) {
-        const gltf = await this.loadGltfSafe(
-          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-        );
-        if (gltf.scene) {
-          Archipelago3dService.cachedShipScene = gltf.scene;
-          rawScene = gltf.scene;
-        }
-      }
+          if (gltf.scene) {
+            Archipelago3dService.cachedShipScene = gltf.scene;
+            return gltf.scene;
+          }
+          return null;
+        })(),
+      ]);
       if (sceneGen !== this.sceneGen || boatGroup !== this.boatGroup || !rawScene) return;
 
       const shipScene = this.cloneShipScene(rawScene);

@@ -14,6 +14,7 @@ import {
   merge,
   of,
   take,
+  tap,
   timer,
   timeout,
 } from 'rxjs';
@@ -21,8 +22,11 @@ import {
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { CourseEnrollmentsApiService } from '../../accounting/data-access/course-http/course-enrollments-api.service';
 
-/** How a wait for the student's enrollment ended. */
-export type EnrollmentWaitOutcome = 'enrolled' | 'timeout';
+/**
+ * How a wait for the student's enrollment ended. `timeout`: Course answered but the enrollment
+ * is not there yet. `unreachable`: no read ever got an answer, so nothing is known about it.
+ */
+export type EnrollmentWaitOutcome = 'enrolled' | 'timeout' | 'unreachable';
 
 /** Tuning of {@link EnrollmentWaitService.waitForEnrollment}; both values are in milliseconds. */
 export interface EnrollmentWaitOptions {
@@ -69,14 +73,16 @@ export class EnrollmentWaitService {
     const timeoutMs = options.timeoutMs ?? ENROLLMENT_WAIT_TIMEOUT_MS;
     const targetCohortId = options.targetCohortId ?? null;
 
-    const poll$ = defer(() => {
+    return defer(() => {
       let baseline: ReadonlySet<string> | null = options.baseline ?? null;
-      return concat(of(undefined), timer(intervalMs, intervalMs)).pipe(
+      let answered = false;
+      const poll$ = concat(of(undefined), timer(intervalMs, intervalMs)).pipe(
         exhaustMap(() =>
           this.enrollmentsApi
             .getMyEnrollments(new HttpContext().set(SKIP_ERROR_TOAST, true))
             .pipe(catchError(() => EMPTY)),
         ),
+        tap(() => (answered = true)),
         filter(enrollments => {
           if (targetCohortId !== null && targetCohortId !== '') {
             return enrollments.some(enrollment => enrollment.cohortId === targetCohortId);
@@ -92,9 +98,11 @@ export class EnrollmentWaitService {
         }),
         map((): EnrollmentWaitOutcome => 'enrolled'),
       );
-    });
-    const timeout$ = timer(timeoutMs).pipe(map((): EnrollmentWaitOutcome => 'timeout'));
+      const timeout$ = timer(timeoutMs).pipe(
+        map((): EnrollmentWaitOutcome => (answered ? 'timeout' : 'unreachable')),
+      );
 
-    return merge(poll$, timeout$).pipe(take(1));
+      return merge(poll$, timeout$).pipe(take(1));
+    });
   }
 }

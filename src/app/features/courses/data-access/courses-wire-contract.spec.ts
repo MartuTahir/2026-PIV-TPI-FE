@@ -107,6 +107,21 @@ describe('courses wire contract (snake_case)', () => {
     req.flush({});
   });
 
+  it('sends the new subject of the cohort as course_base_id and reads it back', () => {
+    let result: { courseBaseId?: string; courseBaseName?: string } | undefined;
+    TestBed.inject(CoursesService)
+      .updateCohortConfiguration('cohort-1', { courseBaseId: 'base-eng' })
+      .subscribe(updated => (result = updated));
+
+    const req = controller.expectOne('/api/course/course-cohorts/cohort-1');
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ course_base_id: 'base-eng' });
+    req.flush({ id: 'cohort-1', course_base_id: 'base-eng', course_base_name: 'Inglés I' });
+
+    expect(result?.courseBaseId).toBe('base-eng');
+    expect(result?.courseBaseName).toBe('Inglés I');
+  });
+
   it('sends the authoring preference as snake_case and reads it back', () => {
     let result: { aiEnabled?: boolean; authoringEnabled?: boolean } | undefined;
     TestBed.inject(CoursesService)

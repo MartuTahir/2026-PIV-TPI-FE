@@ -159,3 +159,11 @@
   color: var(--tpi-text-secondary);
   font-size: var(--fs-micro);
 }
+
+/* The loading state takes the width and the height of the queue it stands in for, centered. */
+.loading {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 12rem;
+}

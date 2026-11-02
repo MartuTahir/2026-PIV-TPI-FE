@@ -18,6 +18,7 @@ import { Archipelago3dService, type ArchipelagoSection } from '../../engine/arch
 import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
@@ -29,6 +30,7 @@ interface WorldsInternals {
   hoveredId: WritableSignal<string | null>;
   hoverPos: WritableSignal<{ x: number; y: number }>;
   complete(sectionId: string): boolean;
+  visitedOf(sectionId: string): number;
   lockMessage(sectionId: string): string | null;
   chosenId: WritableSignal<string | null>;
   pageIndex: WritableSignal<number>;
@@ -39,6 +41,7 @@ interface WorldsInternals {
   backToRoadmapFromNotice(): void;
   goToRecoveryNode(): void;
   selectRoadmap(roadmapId: string): void;
+  unitQuery(): { roadmap?: string; group?: string; from?: string } | undefined;
 }
 
 /** Callbacks the page hands to the 3D engine on `init`. */
@@ -73,6 +76,7 @@ describe('WorldsComponent (island map)', () => {
     sessionStorage.clear();
     routeRoadmapId = null;
     routeGroupId = null;
+    routeFrom = null;
     vi.clearAllMocks();
   });
   afterEach(() => {
@@ -85,6 +89,7 @@ describe('WorldsComponent (island map)', () => {
   let routeCourseId = COURSE_SEED_ID;
   let routeRoadmapId: string | null = null;
   let routeGroupId: string | null = null;
+  let routeFrom: string | null = null;
 
   interface CreateOptions {
     /** Whether the browser supports WebGL (the test environment has none by itself). */
@@ -133,7 +138,13 @@ describe('WorldsComponent (island map)', () => {
               },
               queryParamMap: {
                 get: (k: string): string | null =>
-                  k === 'roadmap' ? routeRoadmapId : k === 'group' ? routeGroupId : null,
+                  k === 'roadmap'
+                    ? routeRoadmapId
+                    : k === 'group'
+                      ? routeGroupId
+                      : k === 'from'
+                        ? routeFrom
+                        : null,
               },
             },
           },
@@ -196,6 +207,29 @@ describe('WorldsComponent (island map)', () => {
 
     expect(back.getAttribute('href')).toBe(`/courses/${COURSE_SEED_ID}`);
     expect(back.getAttribute('aria-label')).toContain('Mis cursos');
+  });
+
+  it('leads back to harbor and binds harbor breadcrumb when from=harbor', async () => {
+    routeFrom = 'harbor';
+    const bindSpy = vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb');
+
+    const fixture = await create();
+    expect(bindSpy).toHaveBeenCalled();
+    const back = fixture.debugElement.query(By.css('a.worlds-back')).nativeElement as HTMLElement;
+
+    expect(back.getAttribute('href')).toBe(`/harbor/${COURSE_SEED_ID}`);
+    expect(back.getAttribute('aria-label')).toBe('Volver al muelle');
+    expect(bindSpy).toHaveBeenCalled();
+
+    const parentFactory = bindSpy.mock.calls[0][0];
+    const parentCrumb = parentFactory();
+    expect(parentCrumb).toEqual({
+      label: 'Muelle',
+      path: `/harbor/${COURSE_SEED_ID}`,
+    });
+
+    const internals = fixture.componentInstance as unknown as WorldsInternals;
+    expect(internals.unitQuery()?.from).toBe('harbor');
   });
 
   describe('link to the student inventory (HU-35)', () => {
@@ -547,6 +581,24 @@ describe('WorldsComponent (island map)', () => {
       expect(text(fixture)).toContain('Reintentar');
       expect(text(fixture)).not.toContain('Archipiélago no encontrado');
     });
+
+    it('shows the loading overlay until the 3D engine finishes initialization', async () => {
+      let finishInit!: () => void;
+      mock3d.init.mockReturnValueOnce(
+        new Promise<void>(resolve => {
+          finishInit = resolve;
+        }),
+      );
+
+      const fixture = await create({ webgl: true });
+      expect(fixture.debugElement.query(By.css('.worlds-loading-overlay'))).toBeTruthy();
+
+      finishInit();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.css('.worlds-loading-overlay'))).toBeNull();
+    });
   });
 
   it('without WebGL it renders the accessible DOM route instead of a blank page', async () => {
@@ -609,13 +661,30 @@ describe('WorldsComponent (island map)', () => {
     const section = comp.store.sections()[0];
     const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
     const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
-    const key = `educa.visited.${COURSE_SEED_ID}`;
+    const completed = (ids: string[]): void => {
+      Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set(ids) });
+    };
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: [] }));
+    completed(chests);
     expect(comp.complete(section.id)).toBe(false);
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    completed([...chests, ...towers]);
     expect(comp.complete(section.id)).toBe(true);
+  });
+
+  it('counts only the readings the backend has, not marks this browser kept', async () => {
+    const fixture = await create();
+    const comp = fixture.componentInstance as unknown as WorldsInternals;
+    const section = comp.store.sections()[0];
+    const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
+    const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
+    expect(chests.length).toBeGreaterThan(0);
+    // A chest marked read before its POST answered (older versions) is not a reading.
+    localStorage.setItem(`educa.visited.${COURSE_SEED_ID}`, JSON.stringify({ v: chests }));
+    Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set(towers) });
+
+    expect(comp.visitedOf(section.id)).toBe(0);
+    expect(comp.complete(section.id)).toBe(false);
   });
 
   it('a unit with a pending zone is not complete, though the zone challenge is on its own island (HU-58)', async () => {
@@ -660,12 +729,14 @@ describe('WorldsComponent (island map)', () => {
     const section = comp.store.sections()[0];
     const chests = section.activities.filter(a => a.type === 'theory').map(a => a.id);
     const towers = section.activities.filter(a => a.type !== 'theory').map(a => a.id);
-    const key = `educa.visited.${COURSE_SEED_ID}`;
-
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: towers }));
+    Object.defineProperty(comp.store, 'completedNodeIds', {
+      value: () => new Set([...chests, ...towers]),
+    });
     expect(comp.complete(section.id)).toBe(false);
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: [...towers, 'zone-challenge'] }));
+    Object.defineProperty(comp.store, 'completedNodeIds', {
+      value: () => new Set([...chests, ...towers, 'zone-challenge']),
+    });
     expect(comp.complete(section.id)).toBe(true);
   });
 
@@ -687,13 +758,12 @@ describe('WorldsComponent (island map)', () => {
     const comp = fixture.componentInstance as unknown as WorldsInternals;
     const section = comp.store.sections()[0];
     const chests = section.activities.map(a => a.id);
-    const key = `educa.visited.${COURSE_SEED_ID}`;
     expect(chests.length).toBeGreaterThan(0);
 
-    localStorage.setItem(key, JSON.stringify({ v: [], p: [] }));
+    Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set<string>() });
     expect(comp.complete(section.id)).toBe(false);
 
-    localStorage.setItem(key, JSON.stringify({ v: chests, p: [] }));
+    Object.defineProperty(comp.store, 'completedNodeIds', { value: () => new Set(chests) });
     expect(comp.complete(section.id)).toBe(true);
   });
 
