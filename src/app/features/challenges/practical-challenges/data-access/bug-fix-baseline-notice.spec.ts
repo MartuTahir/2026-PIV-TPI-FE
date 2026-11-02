@@ -131,18 +131,21 @@ describe('bugFixAuthoringReadProblem', () => {
   );
 });
 
+function translationOf(dictionary: unknown, key: string): string {
+  const value = key
+    .split('.')
+    .reduce<unknown>(
+      (node, part) =>
+        node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
+      dictionary,
+    );
+  expect(typeof value).toBe('string');
+  expect(value).not.toBe(key);
+  return value as string;
+}
+
 function expectTranslation(key: string): void {
-  for (const dictionary of [es, en]) {
-    const value = key
-      .split('.')
-      .reduce<unknown>(
-        (node, part) =>
-          node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
-        dictionary,
-      );
-    expect(typeof value).toBe('string');
-    expect(value).not.toBe(key);
-  }
+  for (const dictionary of [es, en]) translationOf(dictionary, key);
 }
 
 describe('bugFixBaselineNotice', () => {
@@ -437,6 +440,54 @@ describe('bugFixPreviewNotice with visible and private tests', () => {
       expect(JSON.stringify(notice)).not.toContain('private diagnostics');
     });
   });
+});
+
+describe('misplaced tests copy', () => {
+  const JAVA_ONLY_FOLDERS = [
+    'src/test/java',
+    'tests/src/test/java',
+    'tests/hidden',
+    'tests/visible',
+  ];
+
+  it.each([
+    'practicalAuthoringV2.bugFixBaseline.saveGate.misplaced',
+    'practicalAuthoringV2.bugFixBaseline.previewMisplaced',
+    'errors.byCode.PRACTICAL_TEST_SOURCE_MISPLACED',
+  ])('stays neutral for C#, Java and JavaScript challenges: %s', key => {
+    for (const dictionary of [es, en]) {
+      const text = translationOf(dictionary, key);
+      for (const folder of JAVA_ONLY_FOLDERS) expect(text).not.toContain(folder);
+      expect(text.toLowerCase()).toContain('test');
+    }
+  });
+
+  it.each(['PRACTICAL_TEST_SOURCE_MISPLACED', 'PRACTICAL_MISPLACED_TEST_SOURCE'])(
+    'maps %s to the same neutral copy whatever the challenge language',
+    code => {
+      const failure = new WriteHttpError(400, 'Raw backend detail', {
+        code,
+        type: undefined,
+        title: undefined,
+        detail: 'Raw backend detail',
+        retryAfter: undefined,
+      });
+      expect(bugFixSaveRequestProblem(failure)).toBe(
+        'practicalAuthoringV2.bugFixBaseline.saveGate.misplaced',
+      );
+      expect(bugFixPreviewRequestProblem(failure)).toBe(
+        'practicalAuthoringV2.bugFixBaseline.previewMisplaced',
+      );
+      for (const dictionary of [es, en]) {
+        expect(translationOf(dictionary, bugFixSaveRequestProblem(failure)!)).not.toContain(
+          'Raw backend detail',
+        );
+        expect(translationOf(dictionary, bugFixPreviewRequestProblem(failure))).not.toContain(
+          'Raw backend detail',
+        );
+      }
+    },
+  );
 });
 
 describe('bugFixPreviewRequestProblem', () => {
