@@ -66,7 +66,10 @@ import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.g
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import type { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
-import { createChallengeDraftForm } from '../../../challenges/data-access/challenge-draft-form';
+import {
+  DEFAULT_RETRIES,
+  createChallengeDraftForm,
+} from '../../../challenges/data-access/challenge-draft-form';
 import {
   challengeGitAuthoringErrorKey,
   challengeMutationErrorKey,
@@ -601,10 +604,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly aiHidden = computed(() => ['none', 'denied'].includes(this.aiPermission()));
 
   // ---- 2. Rules (the Motor's).
-  /** Retries the teacher picks from: none to three, never above the engine's ceiling (PAR-13). */
+  /** Retries the teacher picks from: one to three, never above the engine's ceiling (PAR-13). */
   readonly retryChoices = computed(() => {
     const ceiling = Math.min(MAX_RETRY_CHOICE, this.authoring.maxRetries() ?? MAX_RETRY_CHOICE);
-    return Array.from({ length: ceiling + 1 }, (_, retries) => retries);
+    return Array.from({ length: Math.max(0, ceiling) }, (_, index) => index + 1);
   });
   readonly timeLimitMax = TIME_LIMIT_MAX;
   /**
@@ -1313,8 +1316,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   );
 
   constructor() {
-    // A challenge added to a course starts with one attempt: retries are a choice, not a default.
-    this.form.retries.set('0');
     // The description opens as rich text, the editor teachers use most.
     this.form.descriptionMode.set('rich');
     effect(() => this.store.ensureOpen(this.cohortId()));
@@ -1513,7 +1514,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.form.descriptionMode.set(draft.descriptionMode);
     this.form.type.set(draft.type);
     this.form.difficulty.set(draft.difficulty);
-    this.form.retries.set(draft.retries);
+    this.form.retries.set(draft.retries === '0' ? DEFAULT_RETRIES : draft.retries);
     this.form.approvalThreshold.set(draft.approvalThreshold);
     this.form.settings.set(draft.settings);
     this.form.practicalType.set(draft.practicalType);

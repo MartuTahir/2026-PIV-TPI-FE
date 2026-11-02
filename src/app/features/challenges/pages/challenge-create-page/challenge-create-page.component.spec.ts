@@ -664,7 +664,7 @@ describe('ChallengeCreatePageComponent', () => {
     expect(root.querySelector('app-challenge-definition-card')).not.toBeNull();
     expect(component.type()).toBe('PRACTICAL');
     expect(component.difficulty()).toBe('MEDIUM');
-    expect(component.retries()).toBe('2');
+    expect(component.retries()).toBe('1');
     expect(component.approvalThreshold()).toBe('60');
   });
   it('exposes a single visible level-one heading below the top bar breadcrumb', () => {
@@ -1218,7 +1218,7 @@ describe('ChallengeCreatePageComponent', () => {
 
   it('tells the form how many attempts there are, from the retries typed above', () => {
     expect(component.settingsContext()).toEqual({
-      retries: 2,
+      retries: 1,
       approvalThreshold: 60,
       baseXp: 250,
       xpRange: { min: 250, max: 500 },

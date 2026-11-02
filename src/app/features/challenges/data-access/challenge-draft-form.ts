@@ -45,6 +45,7 @@ export const isWorkspaceType = (value: string): boolean =>
   (CREATABLE_WORKSPACE_TYPES as readonly string[]).includes(value);
 
 const DIFFICULTIES: readonly ChallengeDifficulty[] = ['BASIC', 'MEDIUM', 'ADVANCED'];
+export const DEFAULT_RETRIES = '1';
 
 /**
  * The definition and rules of a challenge as the authoring screens ask for them: the values, the
@@ -69,7 +70,7 @@ export function createChallengeDraftForm() {
   const descriptionMode = signal<'rich' | 'manual'>('manual');
   const type = signal<ChallengeType>('PRACTICAL');
   const difficulty = signal<ChallengeDifficulty>('MEDIUM');
-  const retries = signal('2');
+  const retries = signal(DEFAULT_RETRIES);
   const approvalThreshold = signal('60');
   /** Configurable behavior of the new challenge (G09-HU37). */
   const settings = signal<ChallengeSettings>({ ...CREATE_SETTINGS });
