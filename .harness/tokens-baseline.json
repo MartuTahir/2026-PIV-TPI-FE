@@ -50,6 +50,9 @@
   "src/app/features/auth/pages/activate-page/activate-page.component.css": {
     "font-size": 1
   },
+  "src/app/features/auth/pages/invitation-page/invitation-page.component.css": {
+    "font-size": 1
+  },
   "src/app/features/auth/pages/resend-activation-page/resend-activation-page.component.css": {
     "font-size": 1
   },
