@@ -258,6 +258,16 @@ export interface SaveFailureOptions {
   inlineError?: boolean;
 }
 
+/** Identity of one progress read: the fields that make the store ask for it again. */
+function progressKeyOf(query: {
+  courseCohortId: string | null;
+  studentId: string | undefined;
+  tick: number;
+  groupId: string | null;
+}): string {
+  return [query.courseCohortId, query.studentId, query.tick, query.groupId].join('|');
+}
+
 @Injectable({ providedIn: 'root' })
 export class RoadmapStore {
   private reloadAfterReorder = false;
@@ -378,10 +388,11 @@ export class RoadmapStore {
   /** The student's progress could not be read (not a missing enrollment): the HUD offers a retry. */
   readonly progressFailed = this._progressFailed.asReadonly();
   /**
-   * Whether the progress read already answered, whatever the answer was. An expected
+   * Key of the last progress read that answered, whatever the answer was. An expected
    * 401/403/404 also settles it: a screen waiting on `progress()` must not stay loading forever.
+   * It is a key, not a flag, so a new query reads as loading in the same tick it changes.
    */
-  private readonly _progressSettled = signal(false);
+  private readonly _progressSettledKey = signal<string | null>(null);
   readonly progress = toSignal(
     toObservable(this.progressQuery).pipe(
       distinctUntilChanged(
@@ -393,18 +404,16 @@ export class RoadmapStore {
           a.groupId === b.groupId &&
           a.groupKnown === b.groupKnown,
       ),
-      switchMap(({ courseCohortId, studentId, opened, groupId, groupKnown }) => {
+      switchMap(query => {
+        const { courseCohortId, studentId, opened, groupId, groupKnown } = query;
         this._progressFailed.set(false);
-        if (!opened || !studentId || !courseCohortId || !groupKnown) {
-          this._progressSettled.set(true);
-          return of(undefined);
-        }
-        this._progressSettled.set(false);
+        if (!opened || !studentId || !courseCohortId || !groupKnown) return of(undefined);
+        const settle = (): void => this._progressSettledKey.set(progressKeyOf(query));
         return this.port.getProgress(studentId, courseCohortId, groupId ?? undefined).pipe(
           // A course with no progress yet (or, against the real backend, a
           // student.not-enrolled 403 until Cursos/Tema 02 exists) must not crash every
           // screen that reads `progress()`.
-          tap(() => this._progressSettled.set(true)),
+          tap(settle),
           catchError((error: unknown) => {
             this.logger.error('Roadmap progress load failed', {
               status: statusOf(error),
@@ -413,7 +422,7 @@ export class RoadmapStore {
             });
             // 401/403/404 are the expected cases above; anything else is worth a retry.
             this._progressFailed.set(![401, 403, 404].includes(statusOf(error) ?? 0));
-            this._progressSettled.set(true);
+            settle();
             return of(undefined);
           }),
         );
@@ -431,7 +440,7 @@ export class RoadmapStore {
       !!query.studentId &&
       !!query.courseCohortId &&
       query.groupKnown &&
-      !this._progressSettled()
+      this._progressSettledKey() !== progressKeyOf(query)
     );
   });
   /**

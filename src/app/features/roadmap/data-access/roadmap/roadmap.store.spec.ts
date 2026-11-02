@@ -1402,6 +1402,19 @@ describe('RoadmapStore', () => {
       // An expected 403 settles the read: the screens waiting on it must stop showing "loading".
       expect(store.progressLoading()).toBe(false);
     });
+
+    it('reads as loading while the read is in flight and settles when it answers', () => {
+      const answer = new Subject<never>();
+      vi.spyOn(port, 'getProgress').mockReturnValue(answer);
+      asStudent();
+
+      store.open(OTHER_COURSE);
+      TestBed.tick();
+      expect(store.progressLoading()).toBe(true);
+
+      answer.error({ status: 404 });
+      expect(store.progressLoading()).toBe(false);
+    });
   });
 
   it('completedNodeIds() keeps only the nodes the backend reports as completed', () => {
