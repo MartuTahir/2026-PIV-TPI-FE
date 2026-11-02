@@ -54,7 +54,6 @@ import {
   type ViewMode,
 } from '@2026-p4-fe/ui';
 
-import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { HttpGenericService, skipErrorToast, valueOr } from '../../../../core/http';
@@ -63,7 +62,6 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import type { CourseCohortPageResponse } from '../../../courses/data-access/course-cohort.models';
 import {
@@ -390,7 +388,6 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
     GenericTitle,
     GenericTooltip,
     GenericViewToggle,
-    CourseSwitcherComponent,
     ErrorStateComponent,
     HelpHintComponent,
     OverlayFocusDirective,
@@ -438,13 +435,14 @@ export class RankingPageComponent {
   private readonly photoPending = new Set<string>();
   private ownPhotoRetried = false;
 
-  /** Inside a course section: the course is that one, and no link leads out to `/ranking`. */
-  protected readonly embedded = this.route.snapshot?.data?.['embedded'] === true;
-
-  /** Course of the URL (`/ranking/:courseId`); null when the sidebar opened `/ranking` alone. */
-  protected readonly courseId = toSignal(this.route.paramMap.pipe(map(p => p.get('courseId'))), {
-    initialValue: null,
-  });
+  /**
+   * Course of the URL (`/courses/:cohortId/ranking`, NAV-10); null when the sidebar opened
+   * `/ranking` alone and the student still has to pick one.
+   */
+  private readonly courseId$ = (this.route.parent?.paramMap ?? of(convertToParamMap({}))).pipe(
+    map(p => p.get('cohortId')),
+  );
+  protected readonly courseId = toSignal(this.courseId$, { initialValue: null });
   private readonly visibleRoadmapsResource = this.courseRoadmaps.listResource(
     () => this.courseId() ?? '',
   );
@@ -517,10 +515,6 @@ export class RankingPageComponent {
   });
 
   constructor() {
-    inject(BreadcrumbService).bindPageCrumbs(() => {
-      const name = this.courseName();
-      return name ? [{ label: name }] : [];
-    });
     // A podium that comes back (another course, or after a failure) is waited for again.
     effect(() => {
       if (!this.immersive()) this.podiumSettled.set(false);
@@ -529,7 +523,7 @@ export class RankingPageComponent {
     effect(() => {
       const [only, ...rest] = this.choices();
       if (!this.courseId() && only && rest.length === 0) {
-        void this.router.navigate(['/ranking', only.id], { replaceUrl: true });
+        void this.router.navigate(['/courses', only.id, 'ranking'], { replaceUrl: true });
       }
     });
     // Preloads every photo on screen (and the open row's) to know which ones really load.
@@ -745,10 +739,7 @@ export class RankingPageComponent {
    */
   private readonly result = toSignal(
     combineLatest([
-      this.route.paramMap.pipe(
-        map(p => p.get('courseId')),
-        distinctUntilChanged(),
-      ),
+      this.courseId$.pipe(distinctUntilChanged()),
       // Staff filter by group on the page (`staffGroup`): only a student's group goes to the
       // backend, so picking a group does not read the whole ranking again.
       this.route.queryParamMap.pipe(
@@ -911,10 +902,9 @@ export class RankingPageComponent {
     });
   }
 
-  /** Another course of the picker: its ranking, from the whole course (its groups are its own). */
+  /** A course of the picker: its ranking, inside the course (NAV-10). */
   protected onCourseChange(courseId: string): void {
-    if (courseId === this.courseId()) return;
-    void this.router.navigate(['/ranking', courseId]);
+    void this.router.navigate(['/courses', courseId, 'ranking']);
   }
 
   protected onGroupChange(value: string): void {
@@ -1533,8 +1523,7 @@ export class RankingPageComponent {
    * the whole viewport and the list lives in a panel over it.
    */
   protected readonly immersive = computed(
-    // Inside a course tab the page has no height of its own: the plain page only.
-    () => !this.embedded && this.sceneAvailable() && (this.isStudent() || this.staffScene()),
+    () => this.sceneAvailable() && (this.isStudent() || this.staffScene()),
   );
 
   protected setStaffScene(scene: boolean): void {

@@ -120,10 +120,11 @@ function isTtlBoost(itemType: ItemType, boostMode: BoostMode | null | undefined)
  * @returns the reason, or `null` when the saved prize can stay
  */
 export function savedChestPrizeBlock(prize: {
-  readonly itemType: ItemType;
+  readonly itemType?: ItemType | null;
   readonly boostMode?: BoostMode | null;
 }): ChestPrizeBlock | null {
-  return isTtlBoost(prize.itemType, prize.boostMode) ? 'TTL_BOOST' : null;
+  // A coins prize has no item type: it is never a boost, so nothing blocks it.
+  return prize.itemType != null && isTtlBoost(prize.itemType, prize.boostMode) ? 'TTL_BOOST' : null;
 }
 
 /**

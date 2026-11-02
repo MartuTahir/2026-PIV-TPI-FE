@@ -15,6 +15,9 @@ export const environment = {
   // Step editor of course chests (US-14145). It cannot save until Taiga #14156, so it only opens here,
   // with `?wizard=true` on the create or edit page.
   chestStepEditorEnabled: true,
+  // Coins prizes in chests (DEC-035 H6): the professor's form offers them. Turn it on together with
+  // tpi-market `market.chests.coin-prizes.enabled`; with that one off the backend answers 400.
+  chestCoinPrizesEnabled: true,
   // Variant pools of a practical challenge: the base editor gets a "variants" tab. Off in production
   // until the pool is validated visually.
   variantsEnabled: true,

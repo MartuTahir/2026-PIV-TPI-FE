@@ -79,32 +79,32 @@ export class CohortAttemptsTableComponent {
     return [
       {
         key: 'challenge',
-        header: this.i18n.t('courses.attempts.table.challenge'),
+        header: this.i18n.t('courses.attempts.cohortTable.challenge'),
         width: '28%',
       },
       {
         key: 'status',
-        header: this.i18n.t('courses.attempts.table.status'),
+        header: this.i18n.t('courses.attempts.cohortTable.status'),
         width: '15%',
       },
       {
         key: 'score',
-        header: this.i18n.t('courses.attempts.table.score'),
+        header: this.i18n.t('courses.attempts.cohortTable.score'),
         width: '14%',
       },
       {
         key: 'attempts',
-        header: this.i18n.t('courses.attempts.table.attempts'),
+        header: this.i18n.t('courses.attempts.cohortTable.attempts'),
         width: '13%',
       },
       {
         key: 'lastSubmission',
-        header: this.i18n.t('courses.attempts.table.lastSubmission'),
+        header: this.i18n.t('courses.attempts.cohortTable.lastSubmission'),
         width: '16%',
       },
       {
         key: 'actions',
-        header: this.i18n.t('courses.attempts.table.actions'),
+        header: this.i18n.t('courses.attempts.cohortTable.actions'),
         align: 'right',
         width: '14%',
       },

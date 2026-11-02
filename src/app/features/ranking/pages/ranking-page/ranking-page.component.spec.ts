@@ -53,12 +53,12 @@ const ROADMAP_DATA_STUB = {
   },
 };
 
-/** The ranking of one course, as `/ranking/:courseId` opens it. */
+/** The ranking of one course, as `/courses/:cohortId/ranking` opens it. */
 const IN_COURSE = [
   {
     provide: ActivatedRoute,
     useValue: {
-      paramMap: of(convertToParamMap({ courseId: 'c-1' })),
+      parent: { paramMap: of(convertToParamMap({ cohortId: 'c-1' })) },
       queryParamMap: of(convertToParamMap({})),
     },
   },
@@ -830,7 +830,7 @@ describe('RankingPageComponent', () => {
     });
 
     it('goes back to the students when the next course has no groups', () => {
-      const params = new BehaviorSubject(convertToParamMap({ courseId: 'with' }));
+      const params = new BehaviorSubject(convertToParamMap({ cohortId: 'with' }));
       const withGroups: StaffRankingView = {
         ...zoned(),
         groupMembers: [{ id: 'g1', name: 'Equipo A', memberIds: ['s1', 's2'] }],
@@ -845,7 +845,7 @@ describe('RankingPageComponent', () => {
           ROADMAP_DATA_STUB,
           {
             provide: ActivatedRoute,
-            useValue: { paramMap: params, queryParamMap: of(convertToParamMap({})) },
+            useValue: { parent: { paramMap: params }, queryParamMap: of(convertToParamMap({})) },
           },
           {
             provide: RankingDataPort,
@@ -864,7 +864,7 @@ describe('RankingPageComponent', () => {
       fixture.detectChanges();
       expect(el.querySelector('app-ranking-groups')).not.toBeNull();
 
-      params.next(convertToParamMap({ courseId: 'without' }));
+      params.next(convertToParamMap({ cohortId: 'without' }));
       fixture.detectChanges();
 
       // No groups and no switch: the students ranking is back, not an empty view of groups.
@@ -1092,45 +1092,6 @@ describe('RankingPageComponent', () => {
       el.querySelector<HTMLButtonElement>('.podium3d-back')!.click();
 
       expect(navigate).toHaveBeenCalledWith(['/dashboard']);
-    });
-
-    it('keeps the plain page inside a course tab, whatever view staff picked', () => {
-      localStorage.setItem('tpi.view.ranking.scene', 'true');
-      try {
-        signedInRole = 'TEACHER';
-        TestBed.configureTestingModule({
-          imports: [RankingPageComponent],
-          providers: [
-            provideSystemSettingsTesting(),
-            provideRouter([]),
-            provideSpanishI18n(),
-            ...IN_COURSE,
-            {
-              provide: ActivatedRoute,
-              useValue: {
-                snapshot: { data: { embedded: true } },
-                paramMap: of(convertToParamMap({ courseId: 'c-1' })),
-                queryParamMap: of(convertToParamMap({})),
-              },
-            },
-            ...signedIn(),
-            {
-              provide: RankingDataPort,
-              useValue: { getRanking: (): Observable<StaffRankingView> => of(staffOf(3)) },
-            },
-          ],
-        });
-        const fixture = TestBed.createComponent(RankingPageComponent);
-        fixture.detectChanges();
-        const el = fixture.nativeElement as HTMLElement;
-
-        expect(el.classList).not.toContain('immersive');
-        expect(el.querySelector('app-ranking-podium-3d')).toBeNull();
-        expect(el.querySelector('.scene-btn')).toBeNull();
-        expect(el.querySelector('.staff-table')).not.toBeNull();
-      } finally {
-        localStorage.removeItem('tpi.view.ranking.scene');
-      }
     });
 
     it('keeps the classic page when nobody is ranked yet', () => {
@@ -1475,7 +1436,7 @@ describe('RankingPageComponent', () => {
   });
 
   it('refetches from the first page when :courseId changes', () => {
-    const params = new BehaviorSubject(convertToParamMap({ courseId: 'a' }));
+    const params = new BehaviorSubject(convertToParamMap({ cohortId: 'a' }));
     const staff = (n: number): StaffRankingView => ({
       role: 'TEACHER',
       rows: Array.from({ length: n }, (_, i) => row(i + 1)),
@@ -1495,7 +1456,7 @@ describe('RankingPageComponent', () => {
         ROADMAP_DATA_STUB,
         {
           provide: ActivatedRoute,
-          useValue: { paramMap: params, queryParamMap: of(convertToParamMap({})) },
+          useValue: { parent: { paramMap: params }, queryParamMap: of(convertToParamMap({})) },
         },
         { provide: RankingDataPort, useValue: { getRanking } },
       ],
@@ -1505,7 +1466,7 @@ describe('RankingPageComponent', () => {
     fixture.detectChanges();
     page.page.set(2);
 
-    params.next(convertToParamMap({ courseId: 'b' }));
+    params.next(convertToParamMap({ cohortId: 'b' }));
     fixture.detectChanges();
 
     expect(getRanking).toHaveBeenCalledWith('b', null);
@@ -1624,7 +1585,7 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            paramMap: of(convertToParamMap({})),
+            parent: { paramMap: of(convertToParamMap({})) },
             queryParamMap: of(convertToParamMap({})),
           },
         },
@@ -1668,7 +1629,10 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
     // Each course is a card: the whole card links to the ranking. Same year (none here), so
     // they come by name.
     const links = [...el.querySelectorAll<HTMLAnchorElement>('app-ranking-course-picker a.course')];
-    expect(links.map(a => a.getAttribute('href'))).toEqual(['/ranking/c-2', '/ranking/c-1']);
+    expect(links.map(a => a.getAttribute('href'))).toEqual([
+      '/courses/c-2/ranking',
+      '/courses/c-1/ranking',
+    ]);
     const titles = [...el.querySelectorAll('app-ranking-course-picker .course-title')].map(t =>
       t.textContent?.trim(),
     );
@@ -1679,7 +1643,7 @@ describe('RankingPageComponent without a course (sidebar entry)', () => {
   it('opens the ranking of the only course straight away', async () => {
     const { navigate } = await open([course('c-9', 'Programación IV')]);
 
-    expect(navigate).toHaveBeenCalledWith(['/ranking', 'c-9'], { replaceUrl: true });
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'c-9', 'ranking'], { replaceUrl: true });
   });
 
   it('explains that the ranking needs a course when the user has none', async () => {
@@ -2026,7 +1990,7 @@ describe('RankingPageComponent — group filter (T-45.9)', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            paramMap: of(convertToParamMap({ courseId: 'c-1' })),
+            parent: { paramMap: of(convertToParamMap({ cohortId: 'c-1' })) },
             queryParamMap: queryParamSubject.asObservable(),
           },
         },
@@ -2217,7 +2181,11 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         {
           provide: ActivatedRoute,
           useValue: {
-            paramMap: of(convertToParamMap(options.courseId ? { courseId: options.courseId } : {})),
+            parent: {
+              paramMap: of(
+                convertToParamMap(options.courseId ? { cohortId: options.courseId } : {}),
+              ),
+            },
             queryParamMap: of(convertToParamMap(queryParams)),
           },
         },
@@ -2252,20 +2220,15 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
     return { el: fixture.nativeElement as HTMLElement };
   }
 
-  it('shows the course picker beside the title when courseId matches a course in myCourses', async () => {
+  it('leaves the course to the course header: no picker beside the title (NAV-10)', async () => {
     const { el } = await setupHeaderTest({ courseId: 'c-1' });
-    expect(el.querySelector('.page-header app-course-switcher')?.textContent).toContain(
-      'Programación IV',
-    );
+    expect(el.querySelector('app-course-switcher')).toBeNull();
     // The subtitle describes the ranking; the order lives in the promotion card.
     expect(el.querySelector('.page-header .subtitle')?.textContent).not.toContain('Orden');
   });
 
-  it('keeps the course picker with a group, whose name is in the group filter', async () => {
+  it('keeps the group name in the group filter, not in the subtitle', async () => {
     const { el } = await setupHeaderTest({ courseId: 'c-1', groupId: 'g-1' });
-    expect(el.querySelector('.page-header app-course-switcher')?.textContent).toContain(
-      'Programación IV',
-    );
     expect(el.querySelector('.page-header .subtitle')?.textContent).not.toContain('Comisión 1K1');
   });
 
@@ -2288,7 +2251,7 @@ describe('RankingPageComponent — header course and group labels (T-45.9)', () 
         {
           provide: ActivatedRoute,
           useValue: {
-            paramMap: of(convertToParamMap({ courseId: 'c-1' })),
+            parent: { paramMap: of(convertToParamMap({ cohortId: 'c-1' })) },
             queryParamMap: of(convertToParamMap({})),
           },
         },

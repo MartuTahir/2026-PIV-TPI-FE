@@ -14,18 +14,6 @@
           <generic-title [level]="1">{{ 'ranking.page.title' | t }}</generic-title>
           <app-help-hint [topic]="helpTopics.promo" />
         </div>
-        <div class="head-actions">
-          @if (!embedded && courseId(); as id) {
-            @if (courseName(); as name) {
-              <app-course-switcher
-                [courses]="choices()"
-                [courseId]="id"
-                [currentName]="name"
-                (courseChange)="onCourseChange($event)"
-              />
-            }
-          }
-        </div>
       </div>
       <generic-subtitle class="subtitle">
         {{ (isStudent() ? 'ranking.page.subtitle.student' : 'ranking.page.subtitle.staff') | t }}
@@ -183,7 +171,7 @@
               (valueChange)="onGroupsMode($event)"
             />
           }
-          @if (staff() && !embedded && sceneAvailable() && !immersive()) {
+          @if (staff() && sceneAvailable() && !immersive()) {
             <generic-button
               class="scene-btn"
               variant="secondary"
@@ -260,7 +248,7 @@
           <generic-button action variant="secondary" size="sm" (click)="retry()">
             {{ 'ranking.page.retry' | t }}
           </generic-button>
-        } @else if (!embedded) {
+        } @else {
           <a action genericButton variant="secondary" size="sm" routerLink="/ranking">
             {{ 'ranking.page.pickCourse' | t }}
           </a>

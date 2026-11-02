@@ -7,15 +7,13 @@
 .page-footer {
   display: grid;
   gap: 0.35rem;
-  padding: 0.75rem 1.25rem;
+  padding: 0.5rem 1.25rem;
   border: 1px solid var(--tpi-border);
   border-radius: var(--tpi-radius-lg);
   background: var(--tpi-surface);
 }
 
-/* Keeps a line for the message, so a short one showing up does not move the controls. */
 .footer-message {
-  min-height: 1.5em;
   min-width: 0;
   font-size: var(--fs-small);
   line-height: 1.5;

@@ -3328,20 +3328,15 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     return fixture;
   }
 
-  it('loads the log only when the tab opens and lists the edit', async () => {
+  it('hides the history tab and never loads the log, even for a saved node', async () => {
     getNodeEditLog.mockClear();
     const fixture = await open(false);
-    expect(getNodeEditLog).not.toHaveBeenCalled();
 
+    expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
     fixture.componentInstance.activeTab.set('history');
     fixture.detectChanges();
     await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(getNodeEditLog).toHaveBeenCalledWith('n-1');
-    const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('u-1');
-    expect(text).toContain('name');
+    expect(getNodeEditLog).not.toHaveBeenCalled();
   });
 
   it('has no history tab on a new node', async () => {

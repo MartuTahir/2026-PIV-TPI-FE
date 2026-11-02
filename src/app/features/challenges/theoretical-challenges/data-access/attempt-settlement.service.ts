@@ -57,6 +57,27 @@ export const MOTOR_STATUS_COMPLETED = 'COMPLETED';
 /** Motor status of an attempt waiting for a professor's manual correction. */
 export const MOTOR_STATUS_PENDING_MANUAL = 'PENDING_MANUAL';
 
+/** Motor verdict of an attempt the student passed. */
+export const MOTOR_VERDICT_PASSED = 'PASSED';
+
+/** Motor verdict of an attempt the student did not pass. */
+export const MOTOR_VERDICT_FAILED = 'FAILED';
+
+/** What Motor says about the attempt: passed, failed, or nothing the screen can trust yet. */
+export type AttemptVerdict = 'passed' | 'failed' | 'unknown';
+
+/**
+ * Reads Motor's verdict without guessing: an empty or unexpected value is unknown, not failed.
+ * @param verdict the verdict field of the attempt in Motor
+ * @returns the verdict the screen can tell the student
+ */
+export const verdictOf = (verdict: string | null | undefined): AttemptVerdict =>
+  verdict === MOTOR_VERDICT_PASSED
+    ? 'passed'
+    : verdict === MOTOR_VERDICT_FAILED
+      ? 'failed'
+      : 'unknown';
+
 /**
  * Entries of the own movements read for the settlement. The attempt's entries are the newest, so
  * the first page holds them; the backend caps the size.
@@ -74,11 +95,17 @@ export interface AttemptSettlementSettled {
   xp?: number;
   /** Whether an entry is a reversal from a grade change ("Ajuste por cambio de nota"). */
   adjusted: boolean;
+  /** Whether Motor's verdict is PASSED; unknown counts as not passed, for the coins. */
+  passed: boolean;
+  /** Motor's verdict, with "unknown" apart from "failed". */
+  verdict: AttemptVerdict;
 }
 
 /** The attempt ended with no change in the account. */
 export interface AttemptSettlementNothing {
   kind: 'nothing';
+  /** Motor's verdict: it does not depend on the ledger. */
+  verdict: AttemptVerdict;
 }
 
 /** A professor corrects the attempt by hand: nothing to show yet. */
@@ -89,6 +116,8 @@ export interface AttemptSettlementPendingManual {
 /** Motor or Accounting did not answer in time. */
 export interface AttemptSettlementTimeout {
   kind: 'timeout';
+  /** Motor's verdict when it answered and only Accounting did not; absent when Motor did not. */
+  verdict?: AttemptVerdict;
 }
 
 /** The final answer of the settlement. */
@@ -217,7 +246,7 @@ export class AttemptSettlementService {
           }
           return concat(
             of<AttemptSettlementStep>({ kind: 'settling' }),
-            this.settleMovements(courseId, attemptId, result.experience),
+            this.settleMovements(courseId, attemptId, result.experience, verdictOf(result.verdict)),
           );
         }),
       ),
@@ -229,13 +258,14 @@ export class AttemptSettlementService {
     courseId: string,
     attemptId: string,
     experience: number | null | undefined,
+    verdict: AttemptVerdict,
   ): Observable<AttemptSettlement> {
     return pollUntil(
       this.readMovements(courseId, attemptId),
       movements => movements.count > 0,
     ).pipe(
       switchMap(movements => {
-        const outcome = this.outcomeOf(movements, experience);
+        const outcome = this.outcomeOf(movements, experience, verdict);
         // Only a real change reads the account again, after the animation has played.
         return outcome.kind === 'settled'
           ? concat(
@@ -254,15 +284,16 @@ export class AttemptSettlementService {
   private outcomeOf(
     movements: AttemptMovements | undefined,
     experience: number | null | undefined,
+    verdict: AttemptVerdict,
   ): AttemptSettlement {
-    if (!movements) return { kind: 'timeout' };
+    if (!movements) return { kind: 'timeout', verdict };
     const xp = typeof experience === 'number' ? experience : undefined;
     // Experience alone is a change too: Motor reports it even when there are no coins or lives to move.
     const changed = movements.coins !== 0 || movements.lives !== 0 || (xp ?? 0) > 0;
     if (!changed) {
       // Entries of the attempt that net to nothing are a definitive "nothing". An empty ledger is not
       // an answer: the window ended before Accounting recorded anything, so the grade stays unconfirmed.
-      return movements.count === 0 ? { kind: 'timeout' } : { kind: 'nothing' };
+      return movements.count === 0 ? { kind: 'timeout', verdict } : { kind: 'nothing', verdict };
     }
     return {
       kind: 'settled',
@@ -270,6 +301,8 @@ export class AttemptSettlementService {
       lives: movements.lives,
       xp,
       adjusted: movements.adjusted,
+      passed: verdict === 'passed',
+      verdict,
     };
   }
 
