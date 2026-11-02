@@ -31716,6 +31716,10 @@
     "allocated": "Atribuídos",
     "consumed": "Consumidos",
     "debt": "Você usou {{ amount }} créditos a mais do que tinha atribuídos. Consulte a equipe docente.",
+    "blocked": {
+      "INSUFFICIENT_BUDGET": "Enquanto você não tiver créditos, a assistência com IA não vai responder às suas perguntas. Peça à sua equipe docente que atribua mais créditos. Você pode continuar resolvendo e entregar normalmente.",
+      "PENDING_COURSE_POOL": "Enquanto o curso não tiver orçamento, a assistência com IA não vai responder às suas perguntas. Avise sua equipe docente. Você pode continuar resolvendo e entregar normalmente."
+    },
     "updated": "Atualizado: {{ date }}",
     "history": {
       "title": "Seus movimentos",

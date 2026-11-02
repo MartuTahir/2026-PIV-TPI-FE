@@ -109,6 +109,16 @@ export class MyAiCreditsPageComponent {
   readonly showAvailability = computed(
     () => !!this.data() && this.data()?.availability.status !== 'CHECK_ON_REQUEST',
   );
+  /**
+   * What a blocked student can do. The shared notice names the cause; this says who can unblock it
+   * and that the attempt itself is not stopped.
+   */
+  readonly blockedHelp = computed(() => {
+    const status = this.data()?.availability.status;
+    return status === 'INSUFFICIENT_BUDGET' || status === 'PENDING_COURSE_POOL'
+      ? `myAiCredits.blocked.${status}`
+      : null;
+  });
   readonly debt = computed(() => {
     const debt = this.data()?.balance.debt;
     return debt && hasCreditValue(debt.exactCredits) ? this.credits(debt) : null;

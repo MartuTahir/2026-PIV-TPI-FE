@@ -227,6 +227,20 @@ describe('MyAiCreditsPageComponent', () => {
     );
     expect(text()).toContain('Bloqueado: sin créditos');
     expect(text()).toContain('Usaste 1.200 créditos más');
+    expect(text()).toContain('Pedile a tu equipo docente que te asigne más créditos');
+  });
+
+  it('tells a student without a course budget whom to ask, and stays quiet when not blocked', async () => {
+    await load(summary({ status: 'PENDING_COURSE_POOL' }));
+    expect(text()).toContain('Bloqueado: falta presupuesto del curso');
+    expect(text()).toContain('Avisale a tu equipo docente');
+    expect(text()).toContain('Podés seguir resolviendo y entregar');
+  });
+
+  it('adds no blocked help while the AI assistance is available', async () => {
+    await load(summary({ status: 'INITIALIZATION_REQUIRED' }));
+    expect(text()).toContain('Se activa en el primer uso');
+    expect(text()).not.toContain('equipo docente');
   });
 
   it('shows a denial without retry and without server detail', async () => {

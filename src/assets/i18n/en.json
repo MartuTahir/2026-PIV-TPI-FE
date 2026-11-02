@@ -31646,6 +31646,10 @@
     "allocated": "Allocated",
     "consumed": "Consumed",
     "debt": "You used {{ amount }} credits more than you were allocated. Ask the teaching team.",
+    "blocked": {
+      "INSUFFICIENT_BUDGET": "While you have no credits, the AI assistance will not answer your questions. Ask your teaching team to assign you more credits. You can keep working and submit as usual.",
+      "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
+    },
     "updated": "Updated: {{ date }}",
     "history": {
       "title": "Your movements",

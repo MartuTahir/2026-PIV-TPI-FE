@@ -42,6 +42,9 @@
     }
     @if (showAvailability()) {
       <app-credit-availability [availability]="mine.availability" [showInitialization]="false" />
+      @if (blockedHelp(); as key) {
+        <p class="blocked">{{ key | t }}</p>
+      }
     }
     <p class="updated">
       {{
