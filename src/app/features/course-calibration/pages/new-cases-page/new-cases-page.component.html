@@ -14,7 +14,7 @@
       class="name"
       [label]="'calibrationFlow.newCases.nameLabel' | t"
       [value]="name()"
-      (valueChange)="rename($event)"
+      (valueChange)="name.set($event)"
     />
     <app-cases-editor
       [criteria]="criteria()"

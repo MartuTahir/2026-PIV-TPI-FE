@@ -19,7 +19,11 @@ import { CohortContextFacade } from '../../../courses/data-access/cohort-context
 import { blankDraft, CaseDraft, caseProblemCount } from '../../data-access/bundle-draft';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import { authoringErrorCode, RubricAuthoringService } from '../../data-access/rubric-authoring-api';
-import { AUTHORING_LIMITS, RubricBundle } from '../../data-access/rubric-authoring.models';
+import {
+  AUTHORING_LIMITS,
+  GoldenSetConfirmationInput,
+  RubricBundle,
+} from '../../data-access/rubric-authoring.models';
 import { rubricStartOf } from '../../data-access/rubric-start';
 import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.component';
 
@@ -97,10 +101,11 @@ export class NewCasesPageComponent {
   readonly saving = signal(false);
   readonly error = signal('');
   /**
-   * One Idempotency-Key per content, so a double click or a retry starts one run. The server
-   * refuses the same key with other content, so any edit takes a new one.
+   * The last request and its Idempotency-Key. The same content keeps the key, so a double click or
+   * a retry after a lost answer starts one run; other content takes a new one, because the server
+   * refuses a key that comes back with something else.
    */
-  private key = crypto.randomUUID();
+  private lastSent: { content: string; key: string } | null = null;
 
   readonly launchLink = computed(() => [
     '/courses',
@@ -110,13 +115,7 @@ export class NewCasesPageComponent {
     'launch',
   ]);
 
-  rename(value: string): void {
-    this.name.set(value);
-    this.key = crypto.randomUUID();
-  }
-
   updateCase(change: { index: number; value: CaseDraft }): void {
-    this.key = crypto.randomUUID();
     this.cases.update(list =>
       list.map((item, position) => (position === change.index ? change.value : item)),
     );
@@ -136,15 +135,19 @@ export class NewCasesPageComponent {
         keys.map((key, i) => [key, item.justifications[i]?.trim() ?? '']),
       ),
     }));
+    const body: GoldenSetConfirmationInput = {
+      origin: 'MANUAL',
+      name: this.name().trim(),
+      golden_cases: goldenCases,
+    };
+    const content = JSON.stringify([rubric.id, body]);
+    if (this.lastSent?.content !== content) {
+      this.lastSent = { content, key: crypto.randomUUID() };
+    }
     this.saving.set(true);
     this.error.set('');
     this.api
-      .confirmCases(
-        courseId,
-        rubric.id,
-        { origin: 'MANUAL', name: this.name().trim(), golden_cases: goldenCases },
-        this.key,
-      )
+      .confirmCases(courseId, rubric.id, body, this.lastSent.key)
       .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: confirmation => {
@@ -155,7 +158,7 @@ export class NewCasesPageComponent {
         },
         error: (failure: unknown) => {
           const code = authoringErrorCode(failure);
-          if (code === 'LLM_IDEMPOTENCY_KEY_REUSED') this.key = crypto.randomUUID();
+          if (code === 'LLM_IDEMPOTENCY_KEY_REUSED') this.lastSent = null;
           this.error.set(
             this.i18n.t(
               code === 'LLM_GOLDEN_SET_NAME_TAKEN'
