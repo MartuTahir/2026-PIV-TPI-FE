@@ -1,4 +1,9 @@
-<div class="student-hud-panel" [attr.aria-label]="'courses.header.studentStatsAria' | t">
+<div
+  class="student-hud-panel"
+  role="group"
+  tabindex="0"
+  [attr.aria-label]="'courses.header.studentStatsAria' | t"
+>
   @if (stats(); as current) {
     <generic-tooltip class="hud-item" [text]="'courses.studentCard.livesTitle' | t">
       <span class="hud-label">

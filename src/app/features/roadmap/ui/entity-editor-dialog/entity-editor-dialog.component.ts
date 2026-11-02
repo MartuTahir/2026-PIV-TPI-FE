@@ -2347,6 +2347,9 @@ export class EntityEditorDialogComponent implements OnInit {
   /** One line the closed group shows, so its state is read without opening it. */
   summaryOf(group: OverrideGroup): string {
     this.i18n.lang();
+    // A closed group still has to say why it blocks saving: its field error lives inside.
+    const error = this.groupError(group);
+    if (error) return error;
     const inherited = this.inherited();
     switch (group) {
       case 'timeLimit':
@@ -2407,6 +2410,21 @@ export class EntityEditorDialogComponent implements OnInit {
               count: this.itemEffects().length,
               total: ITEM_EFFECTS.length,
             });
+    }
+  }
+
+  /**
+   * Validation error of a closed configuration group, so its summary says why saving is blocked
+   * instead of leaving a disabled save with the message hidden inside the disclosure.
+   */
+  private groupError(group: OverrideGroup): string {
+    switch (group) {
+      case 'timeLimit':
+        return this.timeLimitError();
+      case 'retries':
+        return this.retriesError();
+      default:
+        return '';
     }
   }
 

@@ -1399,6 +1399,8 @@ describe('RoadmapStore', () => {
       TestBed.tick();
 
       expect(store.progressFailed()).toBe(false);
+      // An expected 403 settles the read: the screens waiting on it must stop showing "loading".
+      expect(store.progressLoading()).toBe(false);
     });
   });
 

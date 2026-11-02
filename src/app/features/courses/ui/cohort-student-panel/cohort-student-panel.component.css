@@ -89,7 +89,7 @@
   gap: 0.4rem;
 }
 
-/* Backpack and badges are one control group: they wrap together, never one under the other. */
+/* Backpack and badges are one control group: they stay in a single row and scroll with the stats. */
 .hud-actions {
   display: flex;
   flex-flow: row nowrap;

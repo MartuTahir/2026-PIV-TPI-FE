@@ -251,9 +251,12 @@ export class SectionResourcesContainerComponent {
   }
 
   private readonly unblockedChallengeNodes = computed(() =>
-    this.challengeNodes().filter(
-      node => !!node.challengeId && this.studentNodeState(node) === 'available',
-    ),
+    this.challengeNodes().filter(node => {
+      if (!node.challengeId) return false;
+      const state = this.studentNodeState(node);
+      // A resolved node still asks for its counted attempt: the badge must keep the grade.
+      return state === 'available' || state === 'resolved';
+    }),
   );
 
   private readonly loadCountedAttemptsEffect = effect(() => {

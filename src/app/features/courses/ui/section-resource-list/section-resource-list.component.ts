@@ -111,6 +111,8 @@ export interface ResourceEntry {
                   }
                   @if (info?.state === 'blocked') {
                     <span class="resource-title resource-title-blocked">{{ titleOf(row) }}</span>
+                  } @else if (info?.state === 'loading') {
+                    <span class="resource-title">{{ titleOf(row) }}</span>
                   } @else if (content.type === 'GITHUB_REPO') {
                     <!-- A repository opens its folders under its row, without leaving the page. -->
                     <generic-button
@@ -157,6 +159,10 @@ export interface ResourceEntry {
                     <generic-badge tone="neutral" size="sm" class="resource-status-badge">
                       {{ 'studentNodeStatus.pendingReading' | t }}
                     </generic-badge>
+                  } @else if (info?.state === 'loading') {
+                    <generic-badge tone="neutral" size="sm" class="resource-status-badge">
+                      {{ 'roadmapNodes.studentStatus.loading' | t }}
+                    </generic-badge>
                   }
                 </span>
                 <span class="resource-details">{{ detailsOf(row) }}</span>
@@ -178,7 +184,12 @@ export interface ResourceEntry {
                   (checkedChange)="completionRequested.emit()"
                 />
               }
-              @if (content.type === 'GITHUB_REPO' && info?.state !== 'blocked' && isExpanded(row)) {
+              @if (
+                content.type === 'GITHUB_REPO' &&
+                info?.state !== 'blocked' &&
+                info?.state !== 'loading' &&
+                isExpanded(row)
+              ) {
                 <app-repository-folder-tree
                   class="repository-contents"
                   [contentId]="content.id"

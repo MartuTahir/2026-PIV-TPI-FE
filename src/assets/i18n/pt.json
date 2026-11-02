@@ -24119,7 +24119,8 @@
     "movedTo": "«{{ name }}» ficou na posição {{ position }} de {{ total }}.",
     "studentStatus": {
       "resolved": "Resolvido",
-      "blocked": "Bloqueado"
+      "blocked": "Bloqueado",
+      "loading": "Carregando."
     },
     "dependency": {
       "title": "Depende de",
@@ -32757,7 +32758,8 @@
       "optional": "é opcional e o aluno pode pulá-lo",
       "boundary": "é um início ou fim de unidade montado pelo sistema",
       "containment": "contém este elemento ou está dentro dele",
-      "cycle": "formaria um ciclo de pré-requisitos"
+      "cycle": "formaria um ciclo de pré-requisitos",
+      "recovery": "é um desafio de recuperação de vida e só é oferecido sem vidas"
     },
     "reasonList": "{{ first }} (e mais {{ n }} motivos)"
   },
