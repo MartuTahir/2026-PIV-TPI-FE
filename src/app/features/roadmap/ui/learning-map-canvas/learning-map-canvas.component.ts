@@ -318,15 +318,7 @@ export class LearningMapCanvasComponent {
   readonly manualLayoutKey = input('');
   readonly roadmapId = input('');
   private readonly layoutStore = inject(RoadmapLayoutStore);
-  private readonly liveRegionOffset = signal<{ id: string; offset: RegionOffset } | null>(null);
-  private readonly regionOffsets = computed(() => {
-    const offsets = this.layoutStore.regionOffsets();
-    const live = this.liveRegionOffset();
-    if (!live) return offsets;
-    const next = new Map(offsets);
-    next.set(live.id, live.offset);
-    return next;
-  });
+  private readonly regionOffsets = this.layoutStore.regionOffsets;
   private readonly edgeRoutes = this.layoutStore.edgeRoutes;
   private edgeMove: {
     pointer: number;
@@ -369,7 +361,25 @@ export class LearningMapCanvasComponent {
     startY: number;
     offset: RegionOffset;
     moved: boolean;
+    delta: RegionOffset;
+    elements: HTMLElement[];
+    edges: Map<
+      string,
+      {
+        paths: SVGPathElement[];
+        source: Point;
+        target: Point;
+        moveSource: boolean;
+        moveTarget: boolean;
+        decorations: Element[];
+      }
+    >;
   } | null = null;
+  private pendingRegionCommit: (() => void) | null = null;
+  private regionCommitFrame: number | null = null;
+  private regionCommitRendering = false;
+  private regionDestroyed = false;
+  private regionCommitTimer: ReturnType<typeof setTimeout> | null = null;
   readonly sectionMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
   readonly sectionAction = output<{ id: string; action: string }>();
   readonly nodeMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
@@ -732,8 +742,7 @@ export class LearningMapCanvasComponent {
     const nextX = Math.max(minimumX, Math.min(maxX, region.x + dx));
     const nextY = Math.max(minimumY, Math.min(maxY, region.y + dy));
     const nextOffset = { x: offset.x + nextX - region.x, y: offset.y + nextY - region.y };
-    if (this.regionMove?.id === id) this.liveRegionOffset.set({ id, offset: nextOffset });
-    else this.writeRegionOffset(id, nextOffset);
+    this.writeRegionOffset(id, nextOffset);
     this.announcement.set(
       this.i18n.t('graphEditor.canvas.sectionPosition', {
         name: this.units().find(unit => unit.id === id)?.name ?? id,
@@ -757,6 +766,8 @@ export class LearningMapCanvasComponent {
   protected startRegionMove(event: PointerEvent, id: string): void {
     if (event.button !== 0) return;
     event.stopPropagation();
+    this.flushPendingRegionCommit();
+    if (this.regionCommitRendering) return;
     const handle = event.currentTarget as HTMLElement;
     handle.setPointerCapture?.(event.pointerId);
     this.regionMove = {
@@ -766,7 +777,106 @@ export class LearningMapCanvasComponent {
       startY: event.clientY,
       offset: this.regionOffsets().get(id) ?? { x: 0, y: 0 },
       moved: false,
+      delta: { x: 0, y: 0 },
+      elements: [],
+      edges: new Map(),
     };
+  }
+
+  private prepareRegionPreview(drag: NonNullable<typeof this.regionMove>): void {
+    const regions = this.layout().regions;
+    const belongs = (id: string): boolean => {
+      const seen = new Set<string>();
+      for (
+        let current: string | null | undefined = id;
+        current && !seen.has(current);
+        current = regions.get(current)?.parentId
+      ) {
+        if (current === drag.id) return true;
+        seen.add(current);
+      }
+      return false;
+    };
+    const root = this.viewport().nativeElement;
+    drag.elements = [...root.querySelectorAll<HTMLElement>('[data-region-id]')].filter(element =>
+      belongs(element.dataset['regionId'] ?? ''),
+    );
+    const groups = new Map(
+      [...root.querySelectorAll<SVGGElement>('[data-edge-group]')].map(element => [
+        element.getAttribute('data-edge-group'),
+        element,
+      ]),
+    );
+    const decorations = new Map<string, Element[]>();
+    for (const element of root.querySelectorAll('[data-edge-decoration]')) {
+      const key = element.getAttribute('data-edge-decoration') ?? '';
+      decorations.set(key, [...(decorations.get(key) ?? []), element]);
+    }
+    const drawn = new Map(this.drawn().map(item => [item.relation.key, item]));
+    const nodeUnits = this.unitOfNode();
+    for (const [key, group] of this.routed().ordered) {
+      const moved = (endpoint: string): boolean =>
+        belongs(
+          endpoint.startsWith('region:') ? endpoint.slice(7) : (nodeUnits.get(endpoint) ?? ''),
+        );
+      const moveSource = moved(group.source);
+      const moveTarget = moved(group.target);
+      const item = drawn.get(key);
+      const element = groups.get(key);
+      const source = item?.route.points[0];
+      const target = item?.route.points.at(-1);
+      if ((!moveSource && !moveTarget) || !element || !source || !target) continue;
+      const hidden = [
+        ...(decorations.get(key) ?? []),
+        ...element.querySelectorAll('.route-handle, .port-dot'),
+      ];
+      for (const decoration of hidden)
+        (decoration as HTMLElement | SVGElement).style.visibility = 'hidden';
+      drag.edges.set(key, {
+        paths: [
+          ...element.querySelectorAll<SVGPathElement>(
+            'path.edge, path.edge-underlay, path.edge-hit',
+          ),
+        ],
+        source,
+        target,
+        moveSource,
+        moveTarget,
+        decorations: hidden,
+      });
+    }
+    for (const element of drag.elements) element.style.willChange = 'transform';
+  }
+
+  private paintRegionPreview(drag: NonNullable<typeof this.regionMove>): void {
+    const { x, y } = drag.delta;
+    for (const element of drag.elements) element.style.transform = `translate(${x}px, ${y}px)`;
+    for (const edge of drag.edges.values()) {
+      const sx = edge.source.x + (edge.moveSource ? x : 0);
+      const sy = edge.source.y + (edge.moveSource ? y : 0);
+      const tx = edge.target.x + (edge.moveTarget ? x : 0);
+      const ty = edge.target.y + (edge.moveTarget ? y : 0);
+      const d = `M ${sx} ${sy} C ${(sx + tx) / 2} ${sy}, ${(sx + tx) / 2} ${ty}, ${tx} ${ty}`;
+      for (const path of edge.paths) path.setAttribute('d', d);
+    }
+  }
+
+  private clearRegionPreview(
+    drag: NonNullable<typeof this.regionMove>,
+    restorePaths: boolean,
+  ): void {
+    for (const element of drag.elements) {
+      element.style.transform = '';
+      element.style.willChange = '';
+    }
+    const drawn = restorePaths
+      ? new Map(this.drawn().map(item => [item.relation.key, item.route.d]))
+      : null;
+    for (const [key, edge] of drag.edges) {
+      if (drawn?.has(key)) for (const path of edge.paths) path.setAttribute('d', drawn.get(key)!);
+      for (const decoration of edge.decorations)
+        (decoration as HTMLElement | SVGElement).style.visibility = '';
+    }
   }
 
   protected continueRegionMove(event: PointerEvent): void {
@@ -794,12 +904,31 @@ export class LearningMapCanvasComponent {
     if (drag?.pointer !== event.pointerId || !this.manualEditing()) return;
     if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 4)
       return;
+    if (!drag.elements.length) this.prepareRegionPreview(drag);
     drag.moved = true;
     this.closePopover();
-    const current = this.regionOffsets().get(drag.id) ?? { x: 0, y: 0 };
-    const x = drag.offset.x + (event.clientX - drag.startX) / this.zoom();
-    const y = drag.offset.y + (event.clientY - drag.startY) / this.zoom();
-    this.moveRegionBy(drag.id, current, x - current.x, y - current.y);
+    const region = this.layout().regions.get(drag.id);
+    if (!region) return;
+    const parent = region.parentId ? this.layout().regions.get(region.parentId) : undefined;
+    const dx = (event.clientX - drag.startX) / this.zoom();
+    const dy = (event.clientY - drag.startY) / this.zoom();
+    const x = Math.max(
+      parent ? parent.x + MAP_METRICS.regionPadding : 0,
+      Math.min(parent ? parent.x + parent.width - region.width : Infinity, region.x + dx),
+    );
+    const y = Math.max(
+      parent ? parent.y + MAP_METRICS.regionHeader : 0,
+      Math.min(parent ? parent.y + parent.height - region.height : Infinity, region.y + dy),
+    );
+    drag.delta = { x: x - region.x, y: y - region.y };
+    this.paintRegionPreview(drag);
+    this.announcement.set(
+      this.i18n.t('graphEditor.canvas.sectionPosition', {
+        name: this.units().find(unit => unit.id === drag.id)?.name ?? drag.id,
+        x: Math.round(x),
+        y: Math.round(y),
+      }),
+    );
   }
 
   protected finishRegionMove(event: PointerEvent): void {
@@ -828,16 +957,52 @@ export class LearningMapCanvasComponent {
       this.flushRegionMove();
       const drag = this.regionMove;
       if (!drag) return;
-      const live = this.liveRegionOffset();
-      const overlaps = drag.moved && this.overlapsUnrelatedRegion(drag.id);
+      const overlaps = drag.moved && this.overlapsUnrelatedRegion(drag.id, drag.delta);
       this.regionMove = null;
-      this.liveRegionOffset.set(null);
-      if (!drag.moved && activate) this.activateSection(drag.id);
-      else if (overlaps) {
-        // The stored position never changed, so reverting needs no additional write.
+      if (!drag.moved) {
+        if (activate) this.activateSection(drag.id);
+      } else if (overlaps) {
+        this.clearRegionPreview(drag, true);
         this.announcement.set(this.i18n.t('graphEditor.canvas.sectionOverlapReverted'));
-      } else if (live) this.writeRegionOffset(drag.id, live.offset);
+      } else {
+        for (const element of drag.elements) element.style.willChange = '';
+        const commit = (): void => {
+          this.pendingRegionCommit = null;
+          this.writeRegionOffset(drag.id, {
+            x: drag.offset.x + drag.delta.x,
+            y: drag.offset.y + drag.delta.y,
+          });
+          if (this.regionDestroyed) {
+            this.clearRegionPreview(drag, false);
+          } else {
+            this.regionCommitRendering = true;
+            afterNextRender(
+              () => {
+                this.clearRegionPreview(drag, true);
+                this.regionCommitRendering = false;
+              },
+              { injector: this.injector },
+            );
+          }
+        };
+        this.pendingRegionCommit = commit;
+        if (!activate || typeof requestAnimationFrame === 'undefined')
+          this.flushPendingRegionCommit();
+        else
+          this.regionCommitFrame = requestAnimationFrame(() => {
+            this.regionCommitFrame = null;
+            this.regionCommitTimer = setTimeout(() => this.flushPendingRegionCommit(), 0);
+          });
+      }
     });
+  }
+
+  private flushPendingRegionCommit(): void {
+    if (this.regionCommitFrame !== null) cancelAnimationFrame(this.regionCommitFrame);
+    if (this.regionCommitTimer !== null) clearTimeout(this.regionCommitTimer);
+    this.regionCommitFrame = null;
+    this.regionCommitTimer = null;
+    this.pendingRegionCommit?.();
   }
 
   private flushRegionMove(): void {
@@ -849,10 +1014,11 @@ export class LearningMapCanvasComponent {
   }
 
   /** Whether the section covers another one that is neither its ancestor nor its descendant. */
-  private overlapsUnrelatedRegion(id: string): boolean {
+  private overlapsUnrelatedRegion(id: string, delta: RegionOffset = { x: 0, y: 0 }): boolean {
     const regions = this.layout().regions;
-    const region = regions.get(id);
-    if (!region) return false;
+    const original = regions.get(id);
+    if (!original) return false;
+    const region = { ...original, x: original.x + delta.x, y: original.y + delta.y };
     const related = (a: string, b: string): boolean => {
       for (let cur = regions.get(a)?.parentId; cur; cur = regions.get(cur)?.parentId)
         if (cur === b) return true;
@@ -1426,12 +1592,16 @@ export class LearningMapCanvasComponent {
       this.resizeViewport(element.clientWidth, element.clientHeight);
       observer?.observe(element);
     });
-    const flushDrag = (): void => this.commitRegionMove(false);
+    const flushDrag = (): void => {
+      this.commitRegionMove(false);
+      this.flushPendingRegionCommit();
+    };
     this.layoutStore.setBeforeDestroy(flushDrag);
     const onPageHide = flushDrag;
     if (typeof window !== 'undefined') window.addEventListener('pagehide', onPageHide);
     this.destroyRef.onDestroy(() => {
       if (typeof window !== 'undefined') window.removeEventListener('pagehide', onPageHide);
+      this.regionDestroyed = true;
       flushDrag();
       this.layoutStore.setBeforeDestroy(null);
       if (this.wheelFrame !== null) cancelAnimationFrame(this.wheelFrame);

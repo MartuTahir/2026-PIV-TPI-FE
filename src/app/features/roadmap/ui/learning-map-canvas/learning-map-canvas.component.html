@@ -52,6 +52,7 @@
       @for (unit of visibleUnits(); track unit.id) {
         <section
           class="region"
+          [attr.data-region-id]="unit.id"
           [class.is-manual-editing]="manualEditing()"
           [attr.data-accent]="unit.accent"
           [attr.data-view]="viewOf(unit)"
@@ -423,6 +424,7 @@
         ) {
           <div
             class="edge-actions"
+            [attr.data-edge-decoration]="item.relation.key"
             tabindex="-1"
             [style.left.px]="item.route.label.x"
             [style.top.px]="item.route.label.y + 36"
@@ -457,6 +459,7 @@
         @if (item.showLabel) {
           <span
             class="edge-label"
+            [attr.data-edge-decoration]="item.relation.key"
             aria-hidden="true"
             [attr.data-emphasis]="item.emphasis"
             [attr.data-kind]="item.relation.kind"

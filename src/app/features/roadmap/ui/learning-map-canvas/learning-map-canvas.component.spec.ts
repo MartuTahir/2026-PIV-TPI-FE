@@ -1092,6 +1092,57 @@ describe('manual relation routing', () => {
     expect(read.drawn()[0].route.points[0].y).toBe(before.y);
   });
 
+  it('previews a region move without invalidating its layout or routed edges', () => {
+    fixture = mount(UNITS, [REQUIRES_A_E], { manualEditing: true });
+    const canvas = fixture.componentInstance as unknown as {
+      startRegionMove(event: PointerEvent, id: string): void;
+      applyRegionMove(event: PointerEvent): void;
+      commitRegionMove(activate: boolean): void;
+      drawn(): unknown;
+    };
+    const header = region('u1').querySelector<HTMLElement>('.region-head')!;
+    const pointer = (x: number): PointerEvent =>
+      ({
+        button: 0,
+        pointerId: 1,
+        clientX: x,
+        clientY: 0,
+        currentTarget: header,
+        stopPropagation: () => undefined,
+      }) as unknown as PointerEvent;
+    const beforeLayout = layout();
+    const beforeDrawn = canvas.drawn();
+    const path = host().querySelector('path.edge')!;
+    const beforePath = path.getAttribute('d');
+    canvas.startRegionMove(pointer(0), 'u1');
+    canvas.applyRegionMove(pointer(12));
+    expect(layout()).toBe(beforeLayout);
+    expect(canvas.drawn()).toBe(beforeDrawn);
+    expect(region('u1').style.transform).toContain('translate(');
+    expect(path.getAttribute('d')).not.toBe(beforePath);
+    canvas.commitRegionMove(false);
+  });
+
+  it('does not invalidate layout when a region header is pressed without moving', () => {
+    fixture = mount(UNITS, [REQUIRES_A_E], { manualEditing: true });
+    const canvas = fixture.componentInstance as unknown as {
+      startRegionMove(event: PointerEvent, id: string): void;
+      commitRegionMove(): void;
+    };
+    const pointer = {
+      button: 0,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      currentTarget: region('u1').querySelector('.region-head'),
+      stopPropagation: () => undefined,
+    } as unknown as PointerEvent;
+    const before = layout();
+    canvas.startRegionMove(pointer, 'u1');
+    canvas.commitRegionMove();
+    expect(layout()).toBe(before);
+  });
+
   it('moves a selected route segment with the keyboard', () => {
     fixture = mount(UNITS, [REQUIRES_A_E], {
       manualEditing: true,

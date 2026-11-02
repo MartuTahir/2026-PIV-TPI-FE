@@ -25,6 +25,7 @@
   @for (item of drawn(); track item.relation.key) {
     <g
       class="edge-group"
+      [attr.data-edge-group]="item.relation.key"
       [attr.data-emphasis]="item.emphasis"
       [attr.data-kind]="item.relation.kind"
       [attr.data-style]="item.relation.lineStyle"
