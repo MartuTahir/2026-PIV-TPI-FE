@@ -181,6 +181,7 @@ class ChatPanelDataServiceStub {
   readonly refreshUnread = vi.fn((): void => undefined);
   readonly status = signal<ChatPanelDataStatus>('idle');
   readonly conversationsFailed = signal(false);
+  readonly coursesIncomplete = signal(false);
   readonly conversationsLoading = signal(false);
   readonly courses = signal<readonly PanelCourse[]>([]);
   readonly conversations = signal<readonly Conversation[]>([]);

@@ -8181,6 +8181,9 @@
       "openError": "Não foi possível abrir a conversa de suporte."
     },
     "panel": {
+      "partial": {
+        "message": "Não foi possível ler alguns cursos, então podem faltar pessoas ou salas na lista."
+      },
       "title": "Mensagens",
       "triggerUnread": "Chat, {{ count }} não lidas",
       "back": "Voltar à lista",

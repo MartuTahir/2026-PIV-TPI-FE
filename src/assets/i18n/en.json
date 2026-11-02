@@ -8181,6 +8181,9 @@
       "openError": "Could not open the support conversation."
     },
     "panel": {
+      "partial": {
+        "message": "We could not read some courses, so people or rooms may be missing from the list."
+      },
       "title": "Messages",
       "triggerUnread": "Chat, {{ count }} unread",
       "back": "Back to the list",
