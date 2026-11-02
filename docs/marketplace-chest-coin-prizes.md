@@ -53,7 +53,7 @@ The drawn prize (`drawnPrize`) is only shown by the chest opening, from the orde
 
 ## Accounting movement (`features/accounting`)
 
-- `CHEST_REWARD_CREDIT` is in `BackendCoinMovementType` and in `COIN_KIND_KEYS`, shown as "Premio de cofre" (`accounting.movements.kinds.coins.CHEST_REWARD_CREDIT`, es / en / pt). It is a positive coins movement, so the totals count it as gained.
+- `CHEST_REWARD_CREDIT` is in `BackendCoinMovementType` and in `COIN_KIND_KEYS`, shown as "Recompensa de un cofre" (`accounting.movements.kinds.coins.CHEST_REWARD_CREDIT`, es / en / pt), and in the staff economy screen (`staff-economy.ts`) with the chest chip. `develop` brought the type, the label and the chip with the staff movements screen; this branch only adds the spec that it counts as coins gained.
 - The name is the provisional one of the Accounting issue: if Accounting confirms another, rename the type, the key and its three translations. Until then, or if it ships with another name, the list does not break: an unknown type is shown as "Otro movimiento de monedas" (`UNKNOWN_KIND_KEYS`).
 - It is not in `ORDER_KINDS`, so its detail does not read a Mercado order: whether its `sourceReferenceId` is the `order_ref` the order endpoint takes is not confirmed yet.
 
