@@ -119,14 +119,14 @@ describe('InstitutionalCalibrationHubPageComponent', () => {
     expect(manual.disabled).toBe(true);
   });
 
-  it('does not offer to launch to an admin who can only read', () => {
+  it('keeps the launch screen open to an admin who can only read, for the history', () => {
     const [, , , launch] = buttons(
       render(PROFILE, EVALUATOR, ['viewAiRubricTemplates', 'authorInstitutionalRubric']),
     );
 
-    expect(launch.disabled).toBe(true);
+    expect(launch.disabled).toBe(false);
     launch.click();
-    expect(navigate).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/admin/llm/golden-set', 'launch']);
   });
 
   it('links the templates and the test cases, each one only with its permission', () => {

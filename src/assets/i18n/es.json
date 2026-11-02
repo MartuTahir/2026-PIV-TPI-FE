@@ -15061,7 +15061,6 @@
       "promoted": "Al aprobar, este modelo quedó como evaluador de todos los cursos que no tienen calibración propia.",
       "promoteFailed": "Aprobó, pero no se pudo activar el modelo como evaluador. Revisalo en Modelos LLM.",
       "needsWrite": "Necesitás permiso para editar las plantillas institucionales.",
-      "needsLaunch": "Necesitás permiso para lanzar calibraciones institucionales.",
       "launchReadOnly": "Tu rol puede ver las calibraciones de la plataforma, pero no lanzarlas.",
       "partialSave": "Si falló un paso, la plantilla y el modelo ya quedaron guardados para toda la plataforma.",
       "relaunchTitle": "¿Volver a lanzar esta calibración?",
