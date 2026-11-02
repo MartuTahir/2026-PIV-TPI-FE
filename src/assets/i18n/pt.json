@@ -11467,6 +11467,7 @@
           "contributionsManaged": "Este curso tem contribuições de docentes, então o total é gerenciado pela gestão de contribuições, não por aqui. Nenhuma alteração foi salva.",
           "checkingResult": "Estamos consultando se a alteração foi aplicada. Não envie novamente.",
           "uncertain": "Não foi possível confirmar o resultado. Consulte o orçamento antes de tentar outra alteração.",
+          "leaveBlocked": "A alteração está sendo salva. Aguarde o resultado antes de sair.",
           "differentResult": "O orçamento atual é diferente do solicitado. Revise antes de confirmar outra alteração.",
           "reconciled": "O orçamento atual corresponde ao valor solicitado.",
           "checkResult": "Consultar resultado",

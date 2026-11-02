@@ -532,7 +532,11 @@ export class AiCreditsCoursePageComponent {
    * @param courseCohortId course picked; empty for none.
    */
   selectCourse(courseCohortId: string): void {
-    if (courseCohortId === this.courseCohortId() || this.budgetBusy()) return;
+    if (courseCohortId === this.courseCohortId()) return;
+    if (this.budgetBusy()) {
+      if (this.budgetPhase() === 'saving') this.budgetNotice.set('leaveBlocked');
+      return;
+    }
     // The editor is reset once, by the effect that follows the course.
     if (!this.budgetDirty() && !this.budgetChange()) {
       this.courseCohortId.set(courseCohortId);
@@ -549,7 +553,10 @@ export class AiCreditsCoursePageComponent {
    * timeout, so it never traps the screen; at most the draft is offered for discarding.
    */
   canLeave(): Promise<boolean> {
-    if (this.budgetPhase() === 'saving') return Promise.resolve(false);
+    if (this.budgetPhase() === 'saving') {
+      this.budgetNotice.set('leaveBlocked');
+      return Promise.resolve(false);
+    }
     if (this.budgetPhase() === 'confirming') this.cancelBudgetConfirmation();
     if (!this.budgetDirty() && !this.budgetChange()) return Promise.resolve(true);
     if (this.leaveDecision) return Promise.resolve(false);

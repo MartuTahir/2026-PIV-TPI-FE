@@ -12025,6 +12025,7 @@
           "contributionsManaged": "Este curso tiene aportes de docentes, así que su total se maneja desde la gestión de contribuciones y no desde acá. No se guardó ningún cambio.",
           "checkingResult": "Estamos consultando si el cambio se aplicó. No vuelvas a enviarlo.",
           "uncertain": "No se pudo confirmar el resultado. Consultá el presupuesto antes de intentar otro cambio.",
+          "leaveBlocked": "Se está guardando el cambio. Esperá el resultado antes de salir.",
           "differentResult": "El presupuesto actual es distinto del solicitado. Revisalo antes de confirmar otro cambio.",
           "reconciled": "El presupuesto actual coincide con el solicitado.",
           "checkResult": "Consultar resultado",

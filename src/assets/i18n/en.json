@@ -12025,6 +12025,7 @@
           "contributionsManaged": "Teachers contribute to this course, so its total is managed from contributions, not from here. No change was saved.",
           "checkingResult": "We are checking whether the change was applied. Do not send it again.",
           "uncertain": "Could not confirm the result. Check the budget before attempting another change.",
+          "leaveBlocked": "The change is being saved. Wait for the result before leaving.",
           "differentResult": "The current budget differs from the requested amount. Review it before confirming another change.",
           "reconciled": "The current budget matches the requested amount.",
           "checkResult": "Check result",
