@@ -217,6 +217,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCourseRubrics',
     'readCourseGoldenSets',
     'manageOrganizationGitLinkSettings',
+    'manageOrganizationTrustedDevices',
   ],
 };
 
@@ -304,6 +305,32 @@ describe('PermissionsService · settings entry', () => {
   it('keeps the capability scoped to an organization session', () => {
     expect(
       permissionsFor('ADMIN', 'ready', ['backoffice.git.write'], null).can('openSystemSettings'),
+    ).toBe(false);
+  });
+});
+
+describe('PermissionsService · organization trusted-devices setting', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('follows users.organization.write inside an organization', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.organization.write']).can(
+        'manageOrganizationTrustedDevices',
+      ),
+    ).toBe(true);
+  });
+
+  it('stays closed inside an organization without the code', () => {
+    expect(permissionsFor('ADMIN', 'ready', []).can('manageOrganizationTrustedDevices')).toBe(
+      false,
+    );
+  });
+
+  it('stays closed for a platform account, even with the code', () => {
+    expect(
+      permissionsFor('ADMIN', 'ready', ['users.organization.write'], null).can(
+        'manageOrganizationTrustedDevices',
+      ),
     ).toBe(false);
   });
 });
