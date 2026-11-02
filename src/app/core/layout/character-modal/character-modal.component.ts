@@ -58,7 +58,8 @@ import { ProfessorCharacterService } from '../../../features/roadmap/data-access
           [embedded]="true"
           [config]="draft()"
           [showDialogues]="true"
-          [(dialogues)]="draftDialogues"
+          [dialogues]="draftDialogues()"
+          (dialoguesChange)="updateDialogues($event)"
           (configChange)="updateDraft($event)"
         >
           @if (open()) {
@@ -184,6 +185,11 @@ export class CharacterModalComponent {
 
   protected updateDraft(config: AvatarModularConfig): void {
     this.draft.set(sanitizeModularConfig(config));
+    this.applied.set(false);
+  }
+
+  protected updateDialogues(dialogues: string[]): void {
+    this.draftDialogues.set(dialogues);
     this.applied.set(false);
   }
 

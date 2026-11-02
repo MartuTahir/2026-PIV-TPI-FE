@@ -32,9 +32,11 @@ export class ProfessorCharacterService {
 
   getMyCharacter(): Observable<ProfessorCharacter> {
     return this.http
-      .get<ApiResponse<BackendProfessorCharacter>>('/api/roadmap/professors/me/character')
+      .get<ApiResponse<BackendProfessorCharacter> | BackendProfessorCharacter>(
+        '/api/roadmap/professors/me/character',
+      )
       .pipe(
-        map(res => this.adapt(res.data)),
+        map(res => this.adapt(res)),
         tap(char => this.saveToLocal(char)),
         catchError(() => of(this.loadFromLocal())),
       );
@@ -48,12 +50,15 @@ export class ProfessorCharacterService {
     this.saveToLocal(local);
 
     return this.http
-      .put<ApiResponse<BackendProfessorCharacter>>('/api/roadmap/professors/me/character', {
-        avatar,
-        dialogues,
-      })
+      .put<ApiResponse<BackendProfessorCharacter> | BackendProfessorCharacter>(
+        '/api/roadmap/professors/me/character',
+        {
+          avatar,
+          dialogues,
+        },
+      )
       .pipe(
-        map(res => this.adapt(res.data)),
+        map(res => this.adapt(res)),
         tap(char => this.saveToLocal(char)),
         catchError(() => of(local)),
       );
@@ -61,12 +66,20 @@ export class ProfessorCharacterService {
 
   getCourseProfessors(courseId: string): Observable<ProfessorCharacter[]> {
     return this.http
-      .get<ApiResponse<BackendProfessorCharacter[]>>(
+      .get<ApiResponse<BackendProfessorCharacter[]> | BackendProfessorCharacter[]>(
         `/api/roadmap/courses/${courseId}/professors/characters`,
       )
       .pipe(
         map(res => {
-          const list = (res.data || []).map(item => this.adapt(item));
+          const rawList = Array.isArray(res)
+            ? res
+            : res &&
+                typeof res === 'object' &&
+                'data' in res &&
+                Array.isArray((res as { data: unknown }).data)
+              ? (res as { data: unknown[] }).data
+              : [];
+          const list = rawList.map(item => this.adapt(item));
           if (list.length > 0) return list;
           return [this.loadFromLocal()];
         }),
@@ -139,12 +152,21 @@ export class ProfessorCharacterService {
     }
   }
 
-  private adapt(raw: BackendProfessorCharacter): ProfessorCharacter {
+  private adapt(raw: unknown): ProfessorCharacter {
+    const rawObj = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+    const item =
+      rawObj && 'data' in rawObj && rawObj['data']
+        ? (rawObj['data'] as BackendProfessorCharacter)
+        : (raw as BackendProfessorCharacter);
+    const user = this.auth?.currentUser();
+    const parts = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
+    const defaultName = parts.length > 0 ? parts : 'Profesor';
+
     return {
-      professorId: raw.professor_id,
-      professorName: raw.professor_name,
-      avatar: raw.avatar,
-      dialogues: raw.dialogues || [],
+      professorId: item?.professor_id ?? user?.id ?? 'prof-local',
+      professorName: item?.professor_name ?? defaultName,
+      avatar: item?.avatar ?? null,
+      dialogues: Array.isArray(item?.dialogues) ? item.dialogues : [],
     };
   }
 }

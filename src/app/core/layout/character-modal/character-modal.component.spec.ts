@@ -169,10 +169,10 @@ describe('CharacterModalComponent', () => {
     )[1];
     expect(saveBtn?.disabled).toBe(true);
 
-    const draftDialoguesSignal = (
-      component as unknown as { draftDialogues: { set: (d: string[]) => void } }
-    ).draftDialogues;
-    draftDialoguesSignal.set(['Hola clase', 'Recuerden hacer la entrega']);
+    (component as unknown as { updateDialogues: (d: string[]) => void }).updateDialogues([
+      'Hola clase',
+      'Recuerden hacer la entrega',
+    ]);
     fixture.detectChanges();
 
     expect(component.dirty()).toBe(true);
