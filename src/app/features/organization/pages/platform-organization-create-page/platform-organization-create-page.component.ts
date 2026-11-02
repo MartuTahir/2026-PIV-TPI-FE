@@ -78,7 +78,7 @@ export class PlatformOrganizationCreatePageComponent {
    * The picked logo. It is only uploaded when the form is submitted, so replacing or removing it
    * before submitting uploads nothing. If the upload succeeds but the create request fails, the
    * object stays in storage and is reused on retry; it is orphaned only if the user then removes
-   * the logo or leaves (reclaiming unreferenced keys is up to a backend cleanup).
+   * the logo, picks a different file or leaves (reclaiming unreferenced keys is up to a backend cleanup).
    */
   readonly logoFile = signal<File | null>(null);
   /** Local object URL of the picked file, so the preview works before the organization exists. */
@@ -238,6 +238,8 @@ export class PlatformOrganizationCreatePageComponent {
   }
 
   protected removeLogo(): void {
+    // Same guard as selectLogo: a late tap must not change the logo while a submit is using it.
+    if (this.logoUploading() || this.loading()) return;
     this.releasePreview();
     this.logoFile.set(null);
     this.uploadedLogo = null;

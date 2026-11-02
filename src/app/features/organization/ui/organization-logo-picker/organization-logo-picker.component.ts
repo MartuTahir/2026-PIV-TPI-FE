@@ -37,6 +37,8 @@ export class OrganizationLogoPickerComponent {
   readonly logoUrl = input('');
   readonly uploading = input(false);
   readonly disabled = input(false);
+  /** The organization does not exist yet: a finished upload is not yet applied, so it is not announced as "updated". */
+  readonly deferred = input(false);
   /** Translation key of the message to show, or empty. */
   readonly error = input('');
 
@@ -62,7 +64,9 @@ export class OrganizationLogoPickerComponent {
       if (state.uploading) return 'organization.platform.brand.logoUploading';
       if (!previous || this.error()) return '';
       if (previous.source.uploading && state.hasLogo) {
-        return 'organization.platform.brand.logoUpdated';
+        return this.deferred()
+          ? 'organization.platform.brand.logoReady'
+          : 'organization.platform.brand.logoUpdated';
       }
       return previous.source.hasLogo && !state.hasLogo
         ? 'organization.platform.brand.logoRemoved'

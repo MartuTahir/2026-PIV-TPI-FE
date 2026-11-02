@@ -58,8 +58,9 @@ export interface OrganizationLogoUploadUrl {
 }
 
 /**
- * Request body for PUT /platform/organizations/{id}/branding. Empty values clear the field.
- * The logo is not part of it: the field is omitted so the stored logo stays untouched.
+ * Request body for PUT /platform/organizations/{id}/branding. Empty display name or color clear the field.
+ * The logo is not part of it: omitting `logo_url` leaves the stored logo untouched (users-service keeps it),
+ * so the logo changes only through the logo endpoints (upload, confirm, delete).
  */
 export interface UpdatePlatformOrganizationBrandingRequest {
   readonly displayName: string | null;

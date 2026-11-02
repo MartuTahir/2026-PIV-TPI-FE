@@ -32260,6 +32260,7 @@
         "logoErrorUnavailable": "O armazenamento de imagens está indisponível no momento. Tente novamente em alguns minutos.",
         "logoErrorFailed": "Não foi possível atualizar o logo. Tente novamente.",
         "logoUpdated": "O logo foi atualizado.",
+        "logoReady": "O logo está pronto; ele é aplicado quando a organização for criada.",
         "logoRemoved": "O logo foi removido.",
         "logoSavedHint": "O logo é salvo na hora: Cancelar não o reverte.",
         "title": "Identidade visual no login",

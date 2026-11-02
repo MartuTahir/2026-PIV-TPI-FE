@@ -31271,6 +31271,7 @@
         "logoErrorUnavailable": "Image storage is unavailable right now. Try again in a few minutes.",
         "logoErrorFailed": "We could not update the logo. Try again.",
         "logoUpdated": "The logo was updated.",
+        "logoReady": "The logo is ready; it is applied when the organization is created.",
         "logoRemoved": "The logo was removed.",
         "logoSavedHint": "The logo is saved right away: Cancel does not revert it.",
         "title": "Sign-in branding",

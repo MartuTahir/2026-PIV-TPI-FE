@@ -226,7 +226,7 @@ export class PlatformOrganizationDetailPageComponent {
 
   // ---- Edit mode --------------------------------------------------------------------------
   protected startEdit(): void {
-    if (!this.canEdit()) return;
+    if (!this.canEdit() || this.mutationLoading() || this.logoBusy()) return;
     this.editing.set(true);
   }
 

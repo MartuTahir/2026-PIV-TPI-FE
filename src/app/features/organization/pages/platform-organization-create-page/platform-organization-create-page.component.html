@@ -87,6 +87,7 @@
             [logoUrl]="logoPreviewUrl()"
             [uploading]="logoUploading()"
             [disabled]="loading()"
+            [deferred]="true"
             [error]="logoErrorText()"
             (fileSelected)="selectLogo($event)"
             (removed)="removeLogo()"

@@ -86,6 +86,19 @@ describe('OrganizationLogoPickerComponent', () => {
     expect(live()).toContain('El logo quedó actualizado');
   });
 
+  it('announces a ready logo instead of an update while the organization is not created yet', () => {
+    fixture.componentRef.setInput('deferred', true);
+    fixture.componentRef.setInput('uploading', true);
+    fixture.detectChanges();
+    fixture.componentRef.setInput('logoUrl', 'blob:logo');
+    fixture.componentRef.setInput('uploading', false);
+    fixture.detectChanges();
+
+    const live = root().querySelector('[role="status"].tpi-sr-only')?.textContent ?? '';
+    expect(live).toContain('El logo está listo');
+    expect(live).not.toContain('quedó actualizado');
+  });
+
   it('announces a removal, not an update, when the change leaves no logo', () => {
     const live = (): string =>
       root().querySelector('[role="status"].tpi-sr-only')?.textContent ?? '';

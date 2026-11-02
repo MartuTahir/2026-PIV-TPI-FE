@@ -490,6 +490,39 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('ignores a remove tap while the logo is uploading, so the logo is not re-written after it', () => {
+    const pending = new Subject<string>();
+    uploadLogoFile.mockReturnValueOnce(pending);
+    fillForm();
+    pickLogo();
+    submitForm();
+    picker().removed.emit();
+    pending.next('logos/key-3');
+    pending.complete();
+    fixture.detectChanges();
+
+    expect((create.mock.calls[0][0] as CreatePlatformOrganizationRequest).logoKey).toBe(
+      'logos/key-3',
+    );
+    expect(root().querySelector('app-organization-brand-preview img')).not.toBeNull();
+  });
+
+  it('announces a ready logo, not an updated one, when the upload ends before the organization exists', () => {
+    const pending = new Subject<string>();
+    uploadLogoFile.mockReturnValueOnce(pending);
+    create.mockReturnValueOnce(new Subject());
+    fillForm();
+    pickLogo();
+    submitForm();
+    pending.next('logos/key-4');
+    pending.complete();
+    fixture.detectChanges();
+
+    const live = root().querySelector('[role="status"].tpi-sr-only')?.textContent ?? '';
+    expect(live).toContain('El logo está listo');
+    expect(live).not.toContain('quedó actualizado');
+  });
+
   it('removing the logo drops the key and the preview', () => {
     fillForm();
     pickLogo();

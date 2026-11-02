@@ -113,4 +113,22 @@ describe('downscaleLogo', () => {
     expect(result.size).toBeLessThan(500_000);
     vi.unstubAllGlobals();
   });
+
+  it('never rounds the short side of a very elongated image down to 0 px', async () => {
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(bitmap(40_000, 10)));
+    const drawImage = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage,
+    } as Partial<CanvasRenderingContext2D> as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(
+      (cb: BlobCallback, type?: string) => {
+        cb(new Blob(['small'], { type }));
+      },
+    );
+
+    await downscaleLogo(original());
+
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 512, 1);
+    vi.unstubAllGlobals();
+  });
 });

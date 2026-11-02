@@ -397,6 +397,19 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     );
   });
 
+  it('does not enter edit mode while a lifecycle action or a logo change runs', () => {
+    brandPermission.set(true);
+    fixture.detectChanges();
+    fixture.componentInstance.mutationLoading.set(true);
+    internals().startEdit();
+    expect(fixture.componentInstance.editing()).toBe(false);
+
+    fixture.componentInstance.mutationLoading.set(false);
+    fixture.componentInstance.logoUploading.set(true);
+    internals().startEdit();
+    expect(fixture.componentInstance.editing()).toBe(false);
+  });
+
   it('does not upload or remove a logo while a lifecycle action runs', () => {
     brandPermission.set(true);
     resource.value.set({ ...activeOrganization, logoUrl: '/logo/1' });

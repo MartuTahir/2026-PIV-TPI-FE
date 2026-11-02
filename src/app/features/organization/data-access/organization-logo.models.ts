@@ -55,8 +55,9 @@ export async function downscaleLogo(file: File): Promise<File> {
   }
   try {
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
+    // At least 1 px: a very elongated image (40000x10) would round its short side to 0.
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
     const context = canvas.getContext('2d');
     if (!context) return file;
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
