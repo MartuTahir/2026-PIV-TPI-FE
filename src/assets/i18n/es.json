@@ -15344,6 +15344,7 @@
         "otherLives": "Otro movimiento de vidas",
         "coins": {
           "CHALLENGE_CREDIT": "Desafío resuelto",
+          "CHEST_REWARD_CREDIT": "Premio de cofre",
           "DIRECT_PURCHASE_DEBIT": "Compra en Mercado",
           "AUCTION_WIN_DEBIT": "Subasta ganada en Mercado",
           "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",

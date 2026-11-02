@@ -160,6 +160,7 @@ export function customWindow(
  */
 export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'], string>> = {
   CHALLENGE_CREDIT: 'accounting.movements.kinds.coins.CHALLENGE_CREDIT',
+  CHEST_REWARD_CREDIT: 'accounting.movements.kinds.coins.CHEST_REWARD_CREDIT',
   DIRECT_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.DIRECT_PURCHASE_DEBIT',
   AUCTION_WIN_DEBIT: 'accounting.movements.kinds.coins.AUCTION_WIN_DEBIT',
   COLLECTIVE_PURCHASE_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_PURCHASE_DEBIT',

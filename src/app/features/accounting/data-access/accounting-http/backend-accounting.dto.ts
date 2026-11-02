@@ -87,9 +87,13 @@ export interface BackendHistoryPage<T> {
   totalPages: number;
 }
 
-/** Kinds of coins movement (`CoinMovementType`). */
+/**
+ * Kinds of coins movement (`CoinMovementType`). `CHEST_REWARD_CREDIT` credits the coins prize of a
+ * chest (DEC-034); its name is provisional until Accounting confirms it.
+ */
 export type BackendCoinMovementType =
   | 'CHALLENGE_CREDIT'
+  | 'CHEST_REWARD_CREDIT'
   | 'DIRECT_PURCHASE_DEBIT'
   | 'AUCTION_WIN_DEBIT'
   | 'COLLECTIVE_PURCHASE_DEBIT'

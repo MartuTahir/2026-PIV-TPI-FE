@@ -15344,6 +15344,7 @@
         "otherLives": "Other lives movement",
         "coins": {
           "CHALLENGE_CREDIT": "Challenge completed",
+          "CHEST_REWARD_CREDIT": "Chest prize",
           "DIRECT_PURCHASE_DEBIT": "Purchase in Market",
           "AUCTION_WIN_DEBIT": "Auction won in Market",
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",

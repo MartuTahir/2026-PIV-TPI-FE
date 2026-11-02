@@ -239,6 +239,14 @@ describe('movement origin and state', () => {
     expect(forfeited.title).toBe('Monedas perdidas en una meta colectiva');
   });
 
+  it('names the coins prize of a chest and counts it as gained (DEC-034)', () => {
+    const [prize] = rowOf([coin('c', 150, at, null, 'CHEST_REWARD_CREDIT')]);
+
+    expect(prize.title).toBe('Premio de cofre');
+    expect(prize.reversal).toBe(false);
+    expect(summarizeMovements([prize]).coinsGained).toBe(150);
+  });
+
   it('names a movement type the front does not know yet, instead of showing its key', () => {
     const unknown = (type: string): BackendCoinsMovement['movementType'] =>
       type as BackendCoinsMovement['movementType'];

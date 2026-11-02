@@ -15380,6 +15380,7 @@
         "otherLives": "Outro movimento de vidas",
         "coins": {
           "CHALLENGE_CREDIT": "Desafio resolvido",
+          "CHEST_REWARD_CREDIT": "Prêmio de baú",
           "DIRECT_PURCHASE_DEBIT": "Compra no Mercado",
           "AUCTION_WIN_DEBIT": "Leilão ganho no Mercado",
           "COLLECTIVE_PURCHASE_DEBIT": "Contribuição para um objetivo coletivo",
