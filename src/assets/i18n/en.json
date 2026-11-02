@@ -13517,6 +13517,7 @@
         "globalNote": "Platform-wide settings. Each course can use its own keys from its settings.",
         "add": "Add provider",
         "insideService": "inside llm-service",
+        "notConfigured": "not configured",
         "noun": "providers",
         "loadError": "The providers could not be loaded",
         "protocolsLoadFailedTitle": "Could not load available providers",
@@ -13544,7 +13545,8 @@
           "openai-compatible": "Groq, OpenAI, OpenRouter, DeepSeek, Mistral, Ollama… Asks for the base URL and the key.",
           "anthropic": "Claude models. Fixed URL: api.anthropic.com",
           "gemini": "Google AI Studio. Fixed URL: generativelanguage.googleapis.com",
-          "onnx-local": "Runs inside llm-service, no key. Installed by default."
+          "onnx-local": "Runs inside llm-service, no key. Installed by default.",
+          "onnx-toxicity": "Own toxicity classifier, runs outside llm-service. For chat moderation."
         },
         "presets": {
           "groq": "Fast inference. OpenAI compatible.",
