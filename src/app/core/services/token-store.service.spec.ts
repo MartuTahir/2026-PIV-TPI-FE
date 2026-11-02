@@ -73,6 +73,48 @@ describe('TokenStoreService', () => {
     expect(postedMessages).toHaveLength(0);
   });
 
+  it('keeps the same legacy session when another tab broadcasts absent organization fields as null', () => {
+    service.setFromMe(meFor());
+    const revision = service.scopeRevision();
+    const tab = service as unknown as {
+      handleRemoteSessionChange(message: {
+        userId: string;
+        organizationId: string | null;
+        organizationSlug: string | null;
+      }): void;
+    };
+
+    for (let notification = 0; notification < 5; notification++) {
+      tab.handleRemoteSessionChange({
+        userId: 'u1',
+        organizationId: null,
+        organizationSlug: null,
+      });
+      expect(service.isAuthenticated()).toBe(true);
+      expect(service.claims()?.sub).toBe('u1');
+      expect(service.scopeRevision()).toBe(revision);
+    }
+  });
+
+  it('keeps an unchanged organization session when another tab announces it', () => {
+    service.setFromMe(meFor({ organizationId: 'org-tup', organizationSlug: 'tup' }));
+    const revision = service.scopeRevision();
+    const tab = service as unknown as {
+      handleRemoteSessionChange(message: {
+        userId: string;
+        organizationId: string | null;
+        organizationSlug: string | null;
+      }): void;
+    };
+    tab.handleRemoteSessionChange({
+      userId: 'u1',
+      organizationId: 'org-tup',
+      organizationSlug: 'tup',
+    });
+    expect(service.isAuthenticated()).toBe(true);
+    expect(service.scopeRevision()).toBe(revision);
+  });
+
   it('closes its channel when the injector is destroyed, so it ignores later logouts', () => {
     const channel = (service as unknown as { channel: BroadcastChannel | null }).channel;
     if (!channel) return;

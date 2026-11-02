@@ -5,17 +5,12 @@ import {
   Observable,
   concat,
   defer,
-  exhaustMap,
   forkJoin,
   ignoreElements,
   map,
   of,
-  reduce,
   switchMap,
-  take,
-  takeWhile,
   tap,
-  timeout,
   timer,
   catchError,
 } from 'rxjs';
@@ -32,18 +27,7 @@ import {
 } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { AccountingService } from '../../../accounting/data-access/accounting.service';
 import { MotorAttemptResult } from '../../practical-review/data-access/attempt-feedback.models';
-
-/** How often the settlement asks Motor and Accounting again while it waits for them. */
-export const SETTLEMENT_RETRY_MS = 1000;
-
-/** How long one read (a Motor call, or the coins and lives calls together) may take before it fails. */
-export const SETTLEMENT_READ_TIMEOUT_MS = 4000;
-
-/** How long each wait lasts at most: first for the correction, then for its movements. */
-export const SETTLEMENT_WINDOW_MS = 15_000;
-
-/** Asks made in one wait: one at once and then one per retry, all inside the window. */
-export const SETTLEMENT_ASKS = SETTLEMENT_WINDOW_MS / SETTLEMENT_RETRY_MS + 1;
+import { pollUntil } from '../../data-access/settlement-polling';
 
 /** How long the reward animation plays before the account is read again. */
 export const REWARD_ANIMATION_MS = 2000;
@@ -56,6 +40,27 @@ export const MOTOR_STATUS_COMPLETED = 'COMPLETED';
 
 /** Motor status of an attempt waiting for a professor's manual correction. */
 export const MOTOR_STATUS_PENDING_MANUAL = 'PENDING_MANUAL';
+
+/** Motor verdict of an attempt the student passed. */
+export const MOTOR_VERDICT_PASSED = 'PASSED';
+
+/** Motor verdict of an attempt the student did not pass. */
+export const MOTOR_VERDICT_FAILED = 'FAILED';
+
+/** What Motor says about the attempt: passed, failed, or nothing the screen can trust yet. */
+export type AttemptVerdict = 'passed' | 'failed' | 'unknown';
+
+/**
+ * Reads Motor's verdict without guessing: an empty or unexpected value is unknown, not failed.
+ * @param verdict the verdict field of the attempt in Motor
+ * @returns the verdict the screen can tell the student
+ */
+export const verdictOf = (verdict: string | null | undefined): AttemptVerdict =>
+  verdict === MOTOR_VERDICT_PASSED
+    ? 'passed'
+    : verdict === MOTOR_VERDICT_FAILED
+      ? 'failed'
+      : 'unknown';
 
 /**
  * Entries of the own movements read for the settlement. The attempt's entries are the newest, so
@@ -74,11 +79,17 @@ export interface AttemptSettlementSettled {
   xp?: number;
   /** Whether an entry is a reversal from a grade change ("Ajuste por cambio de nota"). */
   adjusted: boolean;
+  /** Whether Motor's verdict is PASSED; unknown counts as not passed, for the coins. */
+  passed: boolean;
+  /** Motor's verdict, with "unknown" apart from "failed". */
+  verdict: AttemptVerdict;
 }
 
 /** The attempt ended with no change in the account. */
 export interface AttemptSettlementNothing {
   kind: 'nothing';
+  /** Motor's verdict: it does not depend on the ledger. */
+  verdict: AttemptVerdict;
 }
 
 /** A professor corrects the attempt by hand: nothing to show yet. */
@@ -89,6 +100,8 @@ export interface AttemptSettlementPendingManual {
 /** Motor or Accounting did not answer in time. */
 export interface AttemptSettlementTimeout {
   kind: 'timeout';
+  /** Motor's verdict when it answered and only Accounting did not; absent when Motor did not. */
+  verdict?: AttemptVerdict;
 }
 
 /** The final answer of the settlement. */
@@ -142,34 +155,6 @@ export function summarizeMovements(
   };
 }
 
-/**
- * Asks `read` every {@link SETTLEMENT_RETRY_MS} until `isDone` accepts an answer, at most
- * {@link SETTLEMENT_ASKS} times. Emits nothing but the last answer: the accepted one, or the
- * last one read when the window ends (`undefined` when no ask answered). A request that does not answer
- * within {@link SETTLEMENT_READ_TIMEOUT_MS} is cancelled and counts as a failed ask: `exhaustMap` would
- * otherwise wait for it and the window announced to the student would stretch for as long as Motor or
- * Accounting hang.
- * @param read   one request; `undefined` when it failed
- * @param isDone whether an answer is the final one
- * @returns the final answer, or the last one read
- */
-export function pollUntil<T>(
-  read: Observable<T | undefined>,
-  isDone: (value: T) => boolean,
-): Observable<T | undefined> {
-  return timer(0, SETTLEMENT_RETRY_MS).pipe(
-    take(SETTLEMENT_ASKS),
-    exhaustMap(() =>
-      read.pipe(
-        timeout(SETTLEMENT_READ_TIMEOUT_MS),
-        catchError(() => of(undefined)),
-      ),
-    ),
-    takeWhile(value => value === undefined || !isDone(value), true),
-    reduce<T | undefined, T | undefined>((_last, value) => value, undefined),
-  );
-}
-
 /** Context of a settlement call: the screen explains a delay itself, so no global toast. */
 function quietContext(): HttpContext {
   return new HttpContext().set(SKIP_ERROR_TOAST, true);
@@ -217,7 +202,7 @@ export class AttemptSettlementService {
           }
           return concat(
             of<AttemptSettlementStep>({ kind: 'settling' }),
-            this.settleMovements(courseId, attemptId, result.experience),
+            this.settleMovements(courseId, attemptId, result.experience, verdictOf(result.verdict)),
           );
         }),
       ),
@@ -229,13 +214,14 @@ export class AttemptSettlementService {
     courseId: string,
     attemptId: string,
     experience: number | null | undefined,
+    verdict: AttemptVerdict,
   ): Observable<AttemptSettlement> {
     return pollUntil(
       this.readMovements(courseId, attemptId),
       movements => movements.count > 0,
     ).pipe(
       switchMap(movements => {
-        const outcome = this.outcomeOf(movements, experience);
+        const outcome = this.outcomeOf(movements, experience, verdict);
         // Only a real change reads the account again, after the animation has played.
         return outcome.kind === 'settled'
           ? concat(
@@ -254,15 +240,16 @@ export class AttemptSettlementService {
   private outcomeOf(
     movements: AttemptMovements | undefined,
     experience: number | null | undefined,
+    verdict: AttemptVerdict,
   ): AttemptSettlement {
-    if (!movements) return { kind: 'timeout' };
+    if (!movements) return { kind: 'timeout', verdict };
     const xp = typeof experience === 'number' ? experience : undefined;
     // Experience alone is a change too: Motor reports it even when there are no coins or lives to move.
     const changed = movements.coins !== 0 || movements.lives !== 0 || (xp ?? 0) > 0;
     if (!changed) {
       // Entries of the attempt that net to nothing are a definitive "nothing". An empty ledger is not
       // an answer: the window ended before Accounting recorded anything, so the grade stays unconfirmed.
-      return movements.count === 0 ? { kind: 'timeout' } : { kind: 'nothing' };
+      return movements.count === 0 ? { kind: 'timeout', verdict } : { kind: 'nothing', verdict };
     }
     return {
       kind: 'settled',
@@ -270,6 +257,8 @@ export class AttemptSettlementService {
       lives: movements.lives,
       xp,
       adjusted: movements.adjusted,
+      passed: verdict === 'passed',
+      verdict,
     };
   }
 

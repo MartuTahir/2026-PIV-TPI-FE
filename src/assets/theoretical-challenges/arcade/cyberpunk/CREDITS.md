@@ -22,5 +22,10 @@ Arte de la escena del mundo Ciudad cyberpunk.
   `plank.png` (rejilla de metal del puente); `bottle.png` (ampolla de líquido cian); `anchor.png`
   (proyector de holograma); `box.png` (caja de carga); `barrel.png` (tambor de neón);
   `platform-*.png` (plataforma de metal con neón); `ladder.png` (escalera de metal);
-  `sign-board.png` y `sign-ribbon.png` (tablero y cinta del cartel final); `finale.png` (puerta de
-  ascensor de neón); `pit-surface.png` (vacío con luces de la ciudad que parpadean, 4 cuadros).
+  `sign-board.png` y `sign-ribbon.png` (tablero y cinta del cartel final); `pit-surface.png`
+  (vacío con luces de la ciudad que parpadean, 4 cuadros).
+- **La terminal de entrega del final** (`finale.png`, apagada; `finale-lit.png`, encendida con el
+  holograma y el tilde; `packet.png`, el paquete de datos que entra por la ranura) la generó ChatGPT
+  (imagen generada por IA) a partir de un borrador del equipo; se recortó, se bajó a la grilla del
+  juego (1 px de arte = 1 px del fondo de 224 px) y se redujo la paleta a 40 colores. Los originales
+  de 1254 px y el ascensor anterior están en `C:\Users\msi\arcade-assets\originals\` (fuera del repo).

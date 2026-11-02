@@ -100,12 +100,38 @@ describe('AccountingService', () => {
     expect(service.userAccounting.value()).toBeUndefined();
   });
 
+  it('reads the balances again on refresh, so a screen mounted after playing shows the new lives', async () => {
+    const getMyCohorts = vi.fn(() => of([cohort('c-1', 'MSI')]));
+    const service = await load(getMyCohorts);
+    expect(getMyCohorts).toHaveBeenCalledTimes(1);
+
+    service.refresh();
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(getMyCohorts).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not ask again on refresh while nothing is loaded', async () => {
+    currentUser.set(null);
+    const getMyCohorts = vi.fn(() => of([cohort('c-1', 'MSI')]));
+    const service = await load(getMyCohorts);
+
+    service.refresh();
+    TestBed.tick();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(getMyCohorts).not.toHaveBeenCalled();
+  });
+
   it('reads the balance of every active cohort', async () => {
     const service = await load(() => of([cohort('c-1', 'MSI')]));
 
     expect(service.userAccounting.value()).toEqual({
       userId: 's-1',
-      courses: [{ courseId: 'c-1', courseName: 'MSI', coins: 70, lives: 2, maxLives: 3 }],
+      courses: [
+        { courseId: 'c-1', courseName: 'MSI', coins: 70, lives: 2, maxLives: 3, reservedLives: 0 },
+      ],
     });
   });
 

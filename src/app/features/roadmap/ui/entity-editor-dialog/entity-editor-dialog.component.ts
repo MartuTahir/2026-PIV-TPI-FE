@@ -148,6 +148,7 @@ import {
 } from '../requirements-rule-panel/requirements-rule-panel.component';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
+import type { RoadmapIconKey } from '../icon-3d/icon-3d-geometries';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -1147,8 +1148,11 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The node editor is split in tabs; the other kinds keep their short form in one column. */
   readonly showTabs = computed(() => this.kind() === 'node');
 
-  /** A node that was never saved has no history, so the tab does not exist for it. */
-  readonly showHistory = computed(() => this.kind() === 'node' && !this.isNew() && !!this.nodeId());
+  /**
+   * TODO: remove the node history (tab, panel, log load) for good. It is hidden on every screen
+   * for now (PR #2058 review); a node never saved has no history either way.
+   */
+  readonly showHistory = computed(() => false);
 
   /**
    * Tabs of the node editor. Rules only exist once the node has something it can require; the
@@ -2218,9 +2222,17 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Whether the node is an exam right now (backend `EXAM`, the `boss` type in the front). */
   readonly isExamChosen = computed(() => this.isExam());
 
-  /** Icon the header tile and the picker show: the chosen one, or the type's own. */
-  readonly effectiveIconKey = computed<IconKey>(
-    () => this.iconKey() ?? defaultIconKeyOf(this.nodeType()),
+  /**
+   * Whether the icon is decided by the node itself. A recovery node always wears the heart: it
+   * gives a life back, so the teacher cannot dress the one node with a fixed meaning.
+   */
+  readonly iconLocked = computed(
+    () => this.kind() === 'node' && (this.recoveryOnly() || this.livesPolicy() === 'RECOVERY'),
+  );
+
+  /** Icon the header tile and the picker show: the chosen one, the type's own, or the heart. */
+  readonly effectiveIconKey = computed<RoadmapIconKey>(() =>
+    this.iconLocked() ? 'recovery-heart' : (this.iconKey() ?? defaultIconKeyOf(this.nodeType())),
   );
 
   /** Whether the node options section is open; closed by default, its summary says the state. */
@@ -2298,6 +2310,8 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Stores the icon the picker reports, ignoring a value the catalogue does not know. */
   setIconKey(value: string): void {
+    // A recovery node keeps the heart whatever the control says.
+    if (this.iconLocked()) return;
     if ((ICON_KEYS as readonly string[]).includes(value)) this.iconKey.set(value as IconKey);
   }
 
@@ -2332,7 +2346,7 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   /** Configuration groups the teacher opened; more than one can stay open at a time. */
-  readonly openConfigGroups = signal<readonly OverrideGroup[]>(['timeLimit']);
+  readonly openConfigGroups = signal<readonly OverrideGroup[]>([]);
 
   isGroupOpen(group: OverrideGroup): boolean {
     return this.openConfigGroups().includes(group);
@@ -2347,6 +2361,9 @@ export class EntityEditorDialogComponent implements OnInit {
   /** One line the closed group shows, so its state is read without opening it. */
   summaryOf(group: OverrideGroup): string {
     this.i18n.lang();
+    // A closed group still has to say why it blocks saving: its field error lives inside.
+    const error = this.groupError(group);
+    if (error) return error;
     const inherited = this.inherited();
     switch (group) {
       case 'timeLimit':
@@ -2407,6 +2424,21 @@ export class EntityEditorDialogComponent implements OnInit {
               count: this.itemEffects().length,
               total: ITEM_EFFECTS.length,
             });
+    }
+  }
+
+  /**
+   * Validation error of a closed configuration group, so its summary says why saving is blocked
+   * instead of leaving a disabled save with the message hidden inside the disclosure.
+   */
+  private groupError(group: OverrideGroup): string {
+    switch (group) {
+      case 'timeLimit':
+        return this.timeLimitError();
+      case 'retries':
+        return this.retriesError();
+      default:
+        return '';
     }
   }
 

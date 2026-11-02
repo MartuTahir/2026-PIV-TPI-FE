@@ -76,6 +76,9 @@ interface CurrentUser {
 const APPEARANCE_STORAGE_KEY = 'generic-ui-appearance';
 const NO_REFRESH_RESPONSE = Symbol('no-refresh-response');
 
+/** The login, 2FA and Google screens tell a failed sign-in, the read of the claims included. */
+const QUIET = { quiet: true };
+
 /** Coordinates authentication commands and the cookie-backed user session. */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -127,7 +130,7 @@ export class AuthService {
       )
       .pipe(
         switchMap(response =>
-          isLoginChallenge(response) ? of(response) : this.adoptSession(response),
+          isLoginChallenge(response) ? of(response) : this.adoptSession(response, QUIET),
         ),
       );
   }
@@ -143,16 +146,22 @@ export class AuthService {
         isPlatformNamespace(this.router) ? body : this.withOrganizationSlug(body),
         { context: skipErrorToast() },
       )
-      .pipe(switchMap(session => this.adoptSession(session)));
+      .pipe(switchMap(session => this.adoptSession(session, QUIET)));
   }
 
   /**
    * Loads the claims of a session the server just issued in the HttpOnly cookies.
    * Used when a flow other than the login code opens that same session.
+   *
+   * @param options `quiet` when the caller tells a failed read of the claims itself; otherwise the
+   *   global toast tells it
    */
-  adoptSession(session: SessionResponse): Observable<SessionResponse> {
+  adoptSession(
+    session: SessionResponse,
+    options: { quiet?: boolean } = {},
+  ): Observable<SessionResponse> {
     this.scheduleSilentRefresh(session.expiresIn);
-    return this.populateClaims(session);
+    return this.populateClaims(session, options);
   }
 
   /**
@@ -166,7 +175,7 @@ export class AuthService {
       .post<LoginResponse>(url, { credential }, { context: skipErrorToast() })
       .pipe(
         switchMap(response =>
-          isLoginChallenge(response) ? of(response) : this.adoptSession(response),
+          isLoginChallenge(response) ? of(response) : this.adoptSession(response, QUIET),
         ),
       );
   }
@@ -197,7 +206,12 @@ export class AuthService {
       options.namespace ?? this.sessionNamespace(),
     ).pipe(
       tap(session => this.scheduleSilentRefresh(session.expiresIn)),
-      switchMap(session => this.populateClaims(session)),
+      // The claims read that ends the refresh is as quiet as the refresh itself.
+      switchMap(session =>
+        this.populateClaims(session, {
+          quiet: (options.silent ?? false) || (options.quiet ?? false),
+        }),
+      ),
       finalize(() => {
         this.refreshInFlight$ = null;
       }),
@@ -228,11 +242,19 @@ export class AuthService {
     );
   }
 
-  /** Loads account claims after a session is established. */
-  private populateClaims(session: SessionResponse): Observable<SessionResponse> {
+  /**
+   * Loads account claims after a session is established.
+   *
+   * @param options `quiet` when the request that opened the session was quiet: its caller tells a
+   *   failed sign-in, the read of the claims that ends it included
+   */
+  private populateClaims(
+    session: SessionResponse,
+    options: { quiet?: boolean } = {},
+  ): Observable<SessionResponse> {
     this.tokenStore.markSessionEstablished();
     this.sessionNotice.lossReason.set(null);
-    return this.me().pipe(
+    return this.me({ silent: options.quiet ?? false }).pipe(
       switchMap(me => {
         // The backend refuses tokens to a suspended account, but `GET /me` skips the account gate:
         // a suspension landing right after the token is never stored as a session.
@@ -289,7 +311,7 @@ export class AuthService {
 
   logout(): Observable<void> {
     // The warning below replaces the generic error toast, so the interceptor stays quiet.
-    const context = new HttpContext().set(SKIP_ERROR_TOAST, true);
+    const context = skipErrorToast();
     return this.http.post<void>(API.logout, {}, { context }).pipe(
       catchError((error: unknown) => {
         // A 401 means the session was already gone: there is nothing left to revoke.
@@ -511,7 +533,7 @@ export class AuthService {
   /** The onboarding page explains a failed step itself. */
   patchOnboarding(body: OnboardingRequest): Observable<void> {
     return this.http.patch<void>(API.onboarding, body, {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 
@@ -526,7 +548,7 @@ export class AuthService {
   me(options: { silent?: boolean } = {}): Observable<MeResponse> {
     if (!options.silent) return this.http.get<MeResponse>(API.me);
     return this.http.get<MeResponse>(API.me, {
-      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+      context: skipErrorToast(),
     });
   }
 
@@ -536,7 +558,7 @@ export class AuthService {
       enabled()
         ? {
             url: API.me,
-            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            context: skipErrorToast(),
           }
         : undefined,
     );

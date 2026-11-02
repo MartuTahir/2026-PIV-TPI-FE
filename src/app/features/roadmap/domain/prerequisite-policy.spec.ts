@@ -55,6 +55,23 @@ describe('prerequisitePolicy', () => {
     expect(validate(nodeRef('owner'), nodeRef('optional')).reasons).toEqual(['optional']);
   });
 
+  it('rejects a life-recovery node as a prerequisite', () => {
+    const validate = prerequisitePolicy(
+      [
+        unit('u', [
+          activity('owner'),
+          activity('recovery', {
+            type: 'practical-challenge',
+            livesPolicy: 'RECOVERY',
+          }),
+        ]),
+      ],
+      [],
+    );
+
+    expect(validate(nodeRef('owner'), nodeRef('recovery')).reasons).toEqual(['recovery']);
+  });
+
   it('reports missing references and self-links without relying on a UI filter', () => {
     const validate = prerequisitePolicy([unit('u', [activity('a')])], []);
     expect(validate(nodeRef('a'), nodeRef('gone')).reasons).toEqual(['missing']);

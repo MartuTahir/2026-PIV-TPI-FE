@@ -1,6 +1,23 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { RedirectFunction, Router, Routes } from '@angular/router';
 import { I18nPort } from '../../core/i18n';
+import { organizationSlugFromUrl } from '../../core/organization/organization-slug.util';
+
+/**
+ * The old alerts screen is gone; its address and the console's root land on the alerts screen, inside
+ * the organization the person was in. An absolute `/admin/alerts` would drop the `/o/<slug>` prefix.
+ * A role that cannot open that screen is sent to its dashboard by the screen's own guard.
+ */
+const redirectToAlerts: RedirectFunction = route => {
+  const router = inject(Router);
+  const navigation = router.currentNavigation();
+  const attempted = navigation?.finalUrl ?? navigation?.initialUrl;
+  const slug = attempted ? organizationSlugFromUrl(router.serializeUrl(attempted)) : null;
+  return router.createUrlTree(slug ? ['/o', slug, 'admin', 'alerts'] : ['/admin', 'alerts'], {
+    queryParams: route.queryParams,
+    fragment: route.fragment ?? undefined,
+  });
+};
 
 /**
  * AI-governance console (G02 HU2/6, T06).
@@ -12,21 +29,10 @@ import { I18nPort } from '../../core/i18n';
  * coordinating the removal with the backend team.
  */
 export const IA_GOVERNANCE_ROUTES: Routes = [
-  // The console is for the professor as well as the ADMIN, so it hangs from no Backoffice group.
-  // Its first crumb is the alerts list, which the calibration screen (the deep link target) has as
-  // its way back; the list itself is titled the same, so the top bar does not repeat it.
   {
     path: '',
-    title: () => inject(I18nPort).t('breadcrumb.iaAlerts'),
+    title: () => inject(I18nPort).t('breadcrumb.iaCalibration'),
     children: [
-      {
-        path: 'alerts',
-        title: () => inject(I18nPort).t('breadcrumb.iaAlerts'),
-        loadComponent: () =>
-          import('./pages/governance-alerts-page/governance-alerts-page.component').then(
-            m => m.GovernanceAlertsPageComponent,
-          ),
-      },
       {
         path: 'calibration/:courseId',
         title: () => inject(I18nPort).t('breadcrumb.iaCalibration'),
@@ -35,7 +41,8 @@ export const IA_GOVERNANCE_ROUTES: Routes = [
             m => m.CourseCalibrationPageComponent,
           ),
       },
-      { path: '', redirectTo: 'alerts', pathMatch: 'full' },
+      { path: 'alerts', redirectTo: redirectToAlerts, pathMatch: 'full' },
+      { path: '', redirectTo: redirectToAlerts, pathMatch: 'full' },
     ],
   },
 ];

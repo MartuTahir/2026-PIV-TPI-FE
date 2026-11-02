@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -666,6 +667,9 @@ export class CourseListPageComponent {
   });
 
   constructor() {
+    // Coming back from a course or from the world, this screen is mounted again but the shared
+    // balances are not: without this, the lives it shows are the ones read before playing.
+    afterNextRender(() => this.studentStatsService.refresh());
     effect(() => {
       this.search();
       this.sort();

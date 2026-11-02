@@ -106,6 +106,7 @@ function formatDate(value: string, locale: string): string {
 export interface CourseStatsSource {
   readonly lives: number;
   readonly maxLives: number;
+  readonly reservedLives?: number;
   readonly coins: number;
   readonly xp?: number | null;
   readonly level?: number;
@@ -153,6 +154,9 @@ export function toStudentCourse(
     ? {
         lives: accounting.lives,
         maxLives: accounting.maxLives,
+        ...(accounting.reservedLives === undefined
+          ? {}
+          : { reservedLives: accounting.reservedLives }),
         coins: accounting.coins,
         xp: accounting.xp ?? null,
         ...(accounting.level !== undefined ? { level: accounting.level } : {}),
