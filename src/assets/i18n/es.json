@@ -14524,7 +14524,7 @@
         "organizationLogo": {
           "label": "Logotipo de la organización",
           "menu": "Cambiar logotipo",
-          "hint": "SVG, PNG o WebP, hasta 512 KB. Se muestra en la barra lateral y en la barra superior.",
+          "hint": "SVG, PNG o WebP, hasta 512 KB. Se muestra en la navegación principal y en el inicio de sesión.",
           "upload": "Subir logotipo",
           "change": "Cambiar logotipo",
           "remove": "Quitar logotipo",

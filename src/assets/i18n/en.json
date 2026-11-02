@@ -14524,7 +14524,7 @@
         "organizationLogo": {
           "label": "Organization logo",
           "menu": "Change logo",
-          "hint": "SVG, PNG or WebP, up to 512 KB. It shows in the sidebar and the top bar.",
+          "hint": "SVG, PNG or WebP, up to 512 KB. Shown in the main navigation and on the sign-in screen.",
           "upload": "Upload logo",
           "change": "Change logo",
           "remove": "Remove logo",
