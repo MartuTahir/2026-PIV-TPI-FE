@@ -16,5 +16,8 @@ describe('NodeConnectionsComponent', () => {
     expect(host.textContent).toContain('Necesita');
     expect(host.textContent).toContain('Desbloquea');
     expect(host.querySelector('.connections-toggle')).toBeNull();
+    fixture.componentRef.setInput('minimumXp', 150);
+    fixture.detectChanges();
+    expect(host.querySelector('.xp-pill')?.textContent?.trim()).toBe('150 XP');
   });
 });

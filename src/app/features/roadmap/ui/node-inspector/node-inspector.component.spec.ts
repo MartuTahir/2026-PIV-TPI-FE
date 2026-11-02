@@ -29,7 +29,9 @@ describe('NodeInspectorComponent', () => {
     expect(element.textContent).toContain('Reintentos permitidos');
     expect(element.textContent).toContain('2');
     expect(element.querySelector('input, select')).toBeNull();
-    expect(element.querySelector('button[genericIconButton]')).not.toBeNull();
+    const back = element.querySelector('button[genericIconButton]');
+    expect(back?.getAttribute('aria-label')).toBeTruthy();
+    expect(back?.querySelector('generic-icon')?.getAttribute('name')).toBe('arrow-left');
   });
 
   it('formats window bounds in the active locale and falls back for invalid dates', async () => {

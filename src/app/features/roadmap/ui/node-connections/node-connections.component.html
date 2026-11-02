@@ -10,7 +10,7 @@
         <p class="empty">{{ 'graphEditor.connections.empty' | t }}</p>
       }
       @if (group.key === 'in' && minimumXp() !== undefined) {
-        <p class="xp-pill">{{ minimumXp() }} XP</p>
+        <p class="xp-pill">{{ 'requirementsPicker.xpValue' | t: { xp: minimumXp() ?? 0 } }}</p>
       }
       <ul class="connection-list">
         @for (row of group.rows; track row.relation.key) {

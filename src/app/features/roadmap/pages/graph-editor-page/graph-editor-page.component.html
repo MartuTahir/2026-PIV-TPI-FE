@@ -539,7 +539,7 @@
               [attr.aria-label]="'graphEditor.edge.back' | t"
               (click)="onSelectUnit(unit.id)"
             >
-              ←
+              <generic-icon name="arrow-left" aria-hidden="true" />
             </button>
             <generic-card [topAccent]="selectedSectionAccent()">
               <div class="inspector-hero">
@@ -601,7 +601,12 @@
                   }}
                 </h4>
                 @if (index === 0 && selectedSectionDetails()?.rule?.minXp !== undefined) {
-                  <p class="inspector-xp">{{ selectedSectionDetails()?.rule?.minXp }} XP</p>
+                  <p class="inspector-xp">
+                    {{
+                      'requirementsPicker.xpValue'
+                        | t: { xp: selectedSectionDetails()?.rule?.minXp ?? 0 }
+                    }}
+                  </p>
                 }
                 @if (
                   !list.length &&
@@ -850,6 +855,7 @@
     >
       {{ 'common.actions.cancel' | t }}
     </generic-button>
+    <!-- ui-review: one primary per modal footer -->
     <generic-button
       variant="primary"
       [disabled]="

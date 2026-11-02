@@ -82,6 +82,7 @@
               </span>
               <span class="row-icon" aria-hidden="true">{{ item.icon }}</span>
               <span class="row-text">
+                <!-- ui-review: full name of a truncated label -->
                 <span class="row-name" [attr.title]="item.name">{{ item.name }}</span>
                 @if (!item.eligible && !item.picked) {
                   <span class="row-sub is-refused">{{ item.short }}</span>
@@ -153,6 +154,7 @@
                         }
                       </span>
                       <span class="row-text">
+                        <!-- ui-review: full name of a truncated label -->
                         <span class="content-name" [attr.title]="node.name">{{ node.name }}</span>
                         @if (!node.eligible && !node.picked) {
                           <span class="row-sub is-refused">{{ node.short }}</span>
@@ -160,14 +162,18 @@
                       </span>
                       <span class="content-type">{{ node.type }}</span>
                       @if (node.requires > 0) {
-                        <span
-                          class="content-lock"
-                          [attr.title]="
-                            'requirementsPicker.card.requires' | t: { n: node.requires }
-                          "
+                        <generic-tooltip
+                          [text]="'requirementsPicker.card.requires' | t: { n: node.requires }"
                         >
-                          {{ node.requires }}
-                        </span>
+                          <span
+                            class="content-lock"
+                            [attr.aria-label]="
+                              'requirementsPicker.card.requires' | t: { n: node.requires }
+                            "
+                          >
+                            {{ node.requires }}
+                          </span>
+                        </generic-tooltip>
                       }
                     </button>
                     @if (!node.eligible && node.full) {
