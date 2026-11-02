@@ -1220,7 +1220,8 @@ export class AttemptPageComponent {
     );
   });
   readonly itemRecapItems = computed(() => {
-    const result = this.itemSummary()?.result;
+    const summary = this.itemSummary();
+    const result = summary?.result;
     if (!result) return [];
     const inventory = this.myItems.value()?.items ?? [];
     const xpBonus =
@@ -1228,13 +1229,18 @@ export class AttemptPageComponent {
         ?.bonusXp ?? null;
     return (result.reservedItems ?? []).map(item => {
       const used = itemWasUsed(result, item);
+      const pending =
+        !!summary.itemsPending && !(result.consumedItemIds ?? []).includes(item.itemInstanceId);
       const inventoryItem = inventory.find(entry => entry.itemInstanceId === item.itemInstanceId);
       return {
         id: item.itemInstanceId,
         effect: item.itemEffect,
         kind: RECAP_ITEM_KINDS[item.itemEffect] ?? 'chest',
         used,
-        remainingUses: inventoryItem?.remainingUses ?? (used && this.myItems.hasValue() ? 0 : null),
+        pending,
+        remainingUses: pending
+          ? null
+          : (inventoryItem?.remainingUses ?? (used && this.myItems.hasValue() ? 0 : null)),
         maxCharges: inventoryItem?.maxCharges ?? null,
         bonusXp: item.itemEffect === 'BOOST_XP' ? xpBonus : null,
       };

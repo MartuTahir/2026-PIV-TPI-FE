@@ -34,6 +34,11 @@ export interface AttemptFeedbackSummary {
   summaryItems: AttemptFeedbackItem[];
   /** Grading and item-consumption result included by Motor in summary responses. */
   result?: AttemptFeedbackResult | null;
+  /**
+   * Set by the front, never by Motor: the wait ended before Accounting settled the attempt, so a
+   * reserved item outside the consumed list may still be spent. The recap shows it as pending.
+   */
+  itemsPending?: boolean;
 }
 
 export interface AttemptFeedbackResult {
@@ -124,7 +129,8 @@ export class NodeFeedbackService {
    * first and records which reserved items were spent only when Accounting settles it, a few
    * seconds later: read before that, a spent shield looks unused. So while a reserved item is not
    * in the consumed list, this waits for the attempt's settlement (or the end of the window) and
-   * reads the summary again. Quiet: the screen handles a failure itself.
+   * reads the summary again. When the window ends unsettled and an item is still unaccounted for,
+   * the summary comes with `itemsPending`. Quiet: the screen handles a failure itself.
    */
   settledSummary(attemptId: string): Observable<AttemptFeedbackSummary> {
     return this.summary(attemptId, { quiet: true }).pipe(
@@ -132,7 +138,15 @@ export class NodeFeedbackService {
         itemOutcomeKnown(summary)
           ? of(summary)
           : pollUntil(this.accountingSettled(attemptId), settled => settled).pipe(
-              switchMap(() => this.summary(attemptId, { quiet: true })),
+              switchMap(settled =>
+                this.summary(attemptId, { quiet: true }).pipe(
+                  map(next =>
+                    settled === true || itemOutcomeKnown(next)
+                      ? next
+                      : { ...next, itemsPending: true },
+                  ),
+                ),
+              ),
             ),
       ),
     );

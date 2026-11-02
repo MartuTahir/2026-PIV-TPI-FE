@@ -8,7 +8,11 @@
   <div class="recap-body">
     <ul class="item-recap">
       @for (item of items(); track item.id) {
-        <li [class.item-recap-used]="item.used" [class.item-recap-kept]="!item.used">
+        <li
+          [class.item-recap-used]="item.used"
+          [class.item-recap-kept]="!item.used && !item.pending"
+          [class.item-recap-pending]="item.pending"
+        >
           <span
             class="item-recap-visual"
             [class.item-recap-visual-used]="item.used"
@@ -31,10 +35,17 @@
           <div class="item-recap-copy">
             <strong>{{ itemNameKey(item.effect) | t }}</strong>
             <span class="item-recap-status">
-              <span class="item-recap-mark" aria-hidden="true">{{ item.used ? '✓' : '◇' }}</span>
-              {{ itemStatusKey(item.effect, item.used) | t }}
+              @if (item.pending) {
+                <span class="item-recap-mark item-recap-mark-pending" aria-hidden="true">…</span>
+                {{ 'challengeItemRecap.itemPending' | t }}
+              } @else {
+                <span class="item-recap-mark" aria-hidden="true">{{ item.used ? '✓' : '◇' }}</span>
+                {{ itemStatusKey(item.effect, item.used) | t }}
+              }
             </span>
-            @if (item.effect === 'BOOST_XP' && item.used && item.bonusXp !== null) {
+            @if (item.pending) {
+              <span>{{ 'challengeItemRecap.itemPendingHint' | t }}</span>
+            } @else if (item.effect === 'BOOST_XP' && item.used && item.bonusXp !== null) {
               <span>{{ 'challengeItemRecap.xpBonus' | t: { xp: item.bonusXp } }}</span>
             } @else if (item.effect === 'BOOST_COINS' && item.used) {
               <span>{{ 'challengeItemRecap.coinsBoostApplied' | t }}</span>

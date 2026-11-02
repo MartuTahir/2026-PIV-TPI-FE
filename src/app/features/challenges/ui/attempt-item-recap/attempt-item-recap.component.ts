@@ -10,6 +10,8 @@ export interface AttemptItemRecapItem {
   effect: string;
   kind: 'shield' | 'xp-boost' | 'coins-boost' | 'chest';
   used: boolean;
+  /** Accounting had not settled the attempt yet: whether the item was spent is still unknown. */
+  pending: boolean;
   remainingUses: number | null;
   maxCharges: number | null;
   bonusXp: number | null;

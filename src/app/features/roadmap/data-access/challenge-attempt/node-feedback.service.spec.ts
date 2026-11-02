@@ -7,6 +7,10 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
+  SETTLEMENT_ASKS,
+  SETTLEMENT_RETRY_MS,
+} from '../../../challenges/theoretical-challenges/data-access/attempt-settlement.service';
+import {
   NodeFeedbackService,
   itemWasUsed,
   type AttemptFeedbackSummary,
@@ -145,6 +149,24 @@ describe('NodeFeedbackService', () => {
       http.expectOne(ATTEMPTS_URL).flush(ownAttempts(true));
       http.expectOne(SUMMARY_URL).flush(shieldSummary(true));
       expect(result?.result?.consumedItemIds).toEqual(['shield-1']);
+      expect(result?.itemsPending).toBeUndefined();
+    });
+
+    it('marks the items as pending when the window ends before Accounting settles the attempt', async () => {
+      vi.useFakeTimers();
+      let result: AttemptFeedbackSummary | undefined;
+      service.settledSummary('attempt-1').subscribe(value => (result = value));
+      http.expectOne(SUMMARY_URL).flush(shieldSummary(false));
+
+      for (let ask = 0; ask < SETTLEMENT_ASKS; ask++) {
+        await vi.advanceTimersByTimeAsync(ask === 0 ? 0 : SETTLEMENT_RETRY_MS);
+        http.expectOne(ATTEMPTS_URL).flush(ownAttempts(false));
+      }
+      expect(result).toBeUndefined();
+
+      http.expectOne(SUMMARY_URL).flush(shieldSummary(false));
+      expect(result?.itemsPending).toBe(true);
+      expect(result?.result?.consumedItemIds ?? []).toEqual([]);
     });
   });
 

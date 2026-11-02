@@ -336,7 +336,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private auth = inject(AuthService);
   /** The charges left of the items an attempt entered with: read only once a recap shows them. */
   private readonly myItems = this.accounting.myItemsResource(() =>
-    this.auth.roles() === 'student' && this.feedback()?.summary?.result?.reservedItems?.length
+    this.auth.roles() === 'student' && this.feedback()?.recapSummary?.result?.reservedItems?.length
       ? this.aid()
       : undefined,
   );
@@ -1000,24 +1000,31 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     step: 'items' | 'summary';
     counted?: NodeCountedAttempt;
     summary?: AttemptFeedbackSummary;
+    /** The attempt just finished, for its item recap: the counted one may be an older attempt. */
+    recapSummary?: AttemptFeedbackSummary;
   } | null>(null);
   protected readonly feedbackItems = computed(() => {
     const fb = this.feedback();
-    const result = fb?.summary?.result;
+    const result = fb?.recapSummary?.result;
     if (fb?.status !== 'ready' || !result) return [];
+    const itemsPending = !!fb.recapSummary?.itemsPending;
     const inventory = this.myItems.value()?.items ?? [];
     const xpBonus =
       result.experienceBreakdown?.modifiers?.find(modifier => modifier.type === 'ITEM_XP_BOOST')
         ?.bonusXp ?? null;
     return (result.reservedItems ?? []).map(item => {
       const used = itemWasUsed(result, item);
+      const pending = itemsPending && !(result.consumedItemIds ?? []).includes(item.itemInstanceId);
       const inventoryItem = inventory.find(entry => entry.itemInstanceId === item.itemInstanceId);
       return {
         id: item.itemInstanceId,
         effect: item.itemEffect,
         kind: FEEDBACK_ITEM_ICONS[item.itemEffect] ?? 'chest',
         used,
-        remainingUses: inventoryItem?.remainingUses ?? (used && this.myItems.hasValue() ? 0 : null),
+        pending,
+        remainingUses: pending
+          ? null
+          : (inventoryItem?.remainingUses ?? (used && this.myItems.hasValue() ? 0 : null)),
         maxCharges: inventoryItem?.maxCharges ?? null,
         bonusXp: item.itemEffect === 'BOOST_XP' ? xpBonus : null,
       };
@@ -1427,7 +1434,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           const tower = this.layout?.modules.find(
             module => module.moduleId === savedPos.challengeNodeId,
           );
-          if (tower) void this.viewFeedback(tower, true);
+          if (tower) void this.viewFeedback(tower, savedPos.challengeAttemptId);
         }
       },
       (e: unknown) => {
@@ -2168,6 +2175,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // Until the student comes back we do not know the lives; this is the one that may be spent.
       this.livesNotice.markAttemptOpened(courseId, unitId, lives);
     };
+    // The recap back from a practical shows this attempt's items, not the counted attempt's.
+    const opened = (attemptId: string): void => {
+      if (pose && activity.type === 'practical-challenge') {
+        saveReturnPosition(courseId, unitId, {
+          ...pose,
+          challengeNodeId: t.moduleId,
+          challengeAttemptId: attemptId,
+        });
+      }
+    };
     const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
       this.challengeAttempts.open({
         courseId,
@@ -2178,6 +2195,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         livesPolicy: activity.livesPolicy,
         ...(activity.type === 'boss' ? { isExam: true } : {}),
         entering,
+        opened,
       });
     };
     if (activity.type === 'theoretical-challenge' || activity.type === 'practical-challenge') {
@@ -2227,10 +2245,12 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   }
 
   /**
-   * Reads a completed practical result without ever creating or opening an attempt. Both reads are
+   * Reads a completed practical result without ever creating or opening an attempt. Every read is
    * quiet: the panel shows a failure as its own error.
+   * @param recapAttemptId the attempt just finished, back from it: its items are recapped first.
+   *   It is not the counted attempt, which follows the challenge's rule and may be an older one.
    */
-  async viewFeedback(tower: ModulePlaced, showItemRecap = false): Promise<void> {
+  async viewFeedback(tower: ModulePlaced, recapAttemptId?: string): Promise<void> {
     const activity = this.activityOf(tower.moduleId);
     if (activity?.type !== 'practical-challenge' || !activity.challengeId) return;
     this.audio.playClick();
@@ -2247,13 +2267,24 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }
       this.countedAttempts.update(current => new Map(current).set(tower.moduleId, counted));
       // Right after the attempt, its items may still be settling: the recap waits for them.
-      const summary = await firstValueFrom(
-        showItemRecap
-          ? this.nodeFeedback.settledSummary(counted.countedAttemptId)
-          : this.nodeFeedback.summary(counted.countedAttemptId, { quiet: true }),
-      );
-      this.feedback.set({ tower, status: 'ready', step: 'summary', counted, summary });
-      if (showItemRecap && this.feedbackItems().length > 0) {
+      const recapSummary = recapAttemptId
+        ? await firstValueFrom(this.nodeFeedback.settledSummary(recapAttemptId))
+        : undefined;
+      const summary =
+        recapSummary && recapAttemptId === counted.countedAttemptId
+          ? recapSummary
+          : await firstValueFrom(
+              this.nodeFeedback.summary(counted.countedAttemptId, { quiet: true }),
+            );
+      this.feedback.set({
+        tower,
+        status: 'ready',
+        step: 'summary',
+        counted,
+        summary,
+        recapSummary,
+      });
+      if (recapSummary && this.feedbackItems().length > 0) {
         this.feedback.update(current => (current ? { ...current, step: 'items' } : current));
       }
     } catch {

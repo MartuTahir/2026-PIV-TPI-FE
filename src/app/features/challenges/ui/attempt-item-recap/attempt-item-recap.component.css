@@ -157,6 +157,10 @@
   font-weight: 700;
 }
 
+.item-recap-mark-pending {
+  color: var(--tpi-warning);
+}
+
 /* Only a fade: the stage fills the page's height, so moving it would overflow the page for a moment. */
 @keyframes recap-stage-enter {
   0% {

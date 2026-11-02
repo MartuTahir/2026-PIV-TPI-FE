@@ -5,6 +5,8 @@ export interface ReturnPosition {
   camYaw?: number;
   /** Challenge node to show the item-use recap for after returning from its attempt. */
   challengeNodeId?: string;
+  /** The attempt opened at that node, whose items the recap shows (not the counted one). */
+  challengeAttemptId?: string;
 }
 
 const RETURN_POS_PREFIX = 'educa_return_pos';
@@ -66,6 +68,9 @@ export function consumeReturnPosition(
         rotY: parsed.rotY,
         ...(typeof parsed.challengeNodeId === 'string'
           ? { challengeNodeId: parsed.challengeNodeId }
+          : {}),
+        ...(typeof parsed.challengeAttemptId === 'string'
+          ? { challengeAttemptId: parsed.challengeAttemptId }
           : {}),
         camYaw:
           typeof parsed.camYaw === 'number' && Number.isFinite(parsed.camYaw)

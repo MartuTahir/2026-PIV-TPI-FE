@@ -22876,6 +22876,8 @@
     },
     "itemUsed": "Used during the challenge.",
     "itemKept": "Unused and its charges remain.",
+    "itemPending": "Whether it was used is still being recorded.",
+    "itemPendingHint": "Check your inventory in a few minutes.",
     "itemStatus": {
       "ABSORB_FAILURE": {
         "used": "The shield absorbed a failure.",

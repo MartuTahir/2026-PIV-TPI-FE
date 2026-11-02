@@ -22877,6 +22877,8 @@
     },
     "itemUsed": "Foi usado durante o desafio.",
     "itemKept": "Não foi usado e mantém suas cargas.",
+    "itemPending": "Ainda está sendo registrado se foi usado.",
+    "itemPendingHint": "Confira seu inventário em alguns minutos.",
     "itemStatus": {
       "ABSORB_FAILURE": {
         "used": "O escudo absorveu uma falha.",
