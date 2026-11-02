@@ -157,20 +157,34 @@
                 </a>
               </li>
             }
-            @if (isStudent()) {
+            @if (viewsGitCredentials()) {
               <li>
                 <a
                   class="menu-item"
-                  [routerLink]="scopePath('/harbor')"
-                  [queryParams]="{ editor: true }"
+                  [routerLink]="scopePath('/profile/git-credentials')"
                   (click)="closeMenu()"
                 >
-                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
-                    <use href="#nav-shirt" />
-                  </svg>
-                  {{ 'navbar.account.character' | t }}
+                  <generic-icon name="terminal" [size]="18" />
+                  {{ 'navbar.account.gitCredentials' | t }}
                 </a>
               </li>
+            }
+            @if (isStudent()) {
+              @if (canOpenHarbor()) {
+                <li>
+                  <a
+                    class="menu-item"
+                    [routerLink]="scopePath('/harbor')"
+                    [queryParams]="{ editor: true }"
+                    (click)="closeMenu()"
+                  >
+                    <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                      <use href="#nav-shirt" />
+                    </svg>
+                    {{ 'navbar.account.character' | t }}
+                  </a>
+                </li>
+              }
               <li>
                 <a
                   class="menu-item"

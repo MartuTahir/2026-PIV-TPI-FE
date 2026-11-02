@@ -66,6 +66,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'managePersonalAiKeys',
     'authorChallenges',
     'manageChallengeGitAuthorizations',
+    'viewPersonalGitCredentials',
     'manageChallengeVariants',
     'readChallengeVariants',
     'recalculateGrades',
@@ -160,6 +161,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageAlertThresholds',
     'viewPlatformKpis',
     'viewPlatformOverview',
+    'viewAcademicSummary',
     'useReportBuilder',
     'saveReportTemplates',
     'viewAiProviders',
@@ -172,6 +174,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageAiProviders',
     'manageAiModels',
     'manageAiFunds',
+    'manageCourseAiBudget',
     'startInstitutionalCalibration',
     'manageBadges',
     'readGoalContributors',
@@ -360,6 +363,30 @@ describe('PermissionsService · resource-level rules', () => {
         'manageChallengeGitAuthorizations',
       ),
     ).toBe(false);
+  });
+
+  it('reads personal Git credentials only with its exact read code', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.git-authorization.read']).can(
+        'viewPersonalGitCredentials',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.git-authorization.write']).can(
+        'viewPersonalGitCredentials',
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps personal Git credentials closed to students, platform sessions and a denying snapshot', () => {
+    expect(permissionsFor('STUDENT').can('viewPersonalGitCredentials')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('PROFESSOR', 'error', [], null).can('viewPersonalGitCredentials')).toBe(
+      false,
+    );
+    TestBed.resetTestingModule();
+    expect(permissionsFor('PROFESSOR', 'ready', []).can('viewPersonalGitCredentials')).toBe(false);
   });
 
   it('opens the question generator to a professor holding the generation write permission', () => {
@@ -749,6 +776,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewAiProviders', 'llm.provider.read'],
     ['viewAiModels', 'llm.catalog.read'],
     ['viewAiConsumption', 'llm.consumption.read'],
+    // llm-service checks the course budget code alone for a person, not the ADMIN role.
+    ['manageCourseAiBudget', 'llm.budget-admin.write'],
     ['viewAiCalibration', 'llm.calibrations.read'],
     ['viewCourseCalibration', 'llm.calibrations.read'],
     ['readCourseRubrics', 'llm.rubric.read'],
@@ -815,6 +844,21 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
       TestBed.resetTestingModule();
     }
     expect(permissionsFor('PROFESSOR', 'ready', codes).can('createCourseRubric')).toBe(true);
+  });
+
+  it('requires both overview and reports permissions to view academic summary', () => {
+    const codes = ['backoffice.overview.read', 'backoffice.reports.read'];
+    for (const missing of codes) {
+      expect(
+        permissionsFor(
+          'ADMIN',
+          'ready',
+          codes.filter(code => code !== missing),
+        ).can('viewAcademicSummary'),
+      ).toBe(false);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('ADMIN', 'ready', codes).can('viewAcademicSummary')).toBe(true);
   });
 
   it('follows the challenge-pool code once the snapshot is ready', () => {

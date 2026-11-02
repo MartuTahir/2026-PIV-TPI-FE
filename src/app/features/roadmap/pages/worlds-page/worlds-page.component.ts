@@ -20,7 +20,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, catchError, map, of } from 'rxjs';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -35,15 +35,17 @@ import {
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
+import { SectionsService } from '../../../courses/data-access/sections.service';
+import { unitDescriptionOf } from '../../domain/unit-description';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
-import type { Biome, Section } from '../../domain/world-gen/world-types';
+import type { Section } from '../../domain/world-gen/world-types';
 import {
   UnlockCelebrationRunner,
   type UnlockSnapshot,
   type UnlockTarget,
 } from '../../domain/unlock-celebration';
-import { VisitService } from '../../data-access/roadmap/visit.service';
+import { RoadmapRoleService } from '../../data-access/session/roadmap-role.service';
 import { zonesComplete, zonesOf } from '../../data-access/roadmap/roadmap.models';
 import { archipelagoSectionsOf, isContentStretch } from '../../domain/world-gen/from-nodes';
 import {
@@ -247,15 +249,12 @@ function supportsWebgl(): boolean {
               @if (hoveredSection(); as hu) {
                 <app-island-hover-card
                   [section]="hu"
-                  [emoji]="biomeEmoji(hu.biome)"
-                  [complete]="complete(hu.id)"
-                  [visited]="visitedOf(hu.id)"
-                  [total]="attachmentsOf(hu.id)"
                   [x]="hoverPosClamped().x"
                   [y]="hoverPosClamped().y"
                   [above]="!hoverPosClamped().flipY"
                   [orderLabel]="routeOrderLabel(hu.id)"
-                  [lockMessage]="lockMessage(hu.id)"
+                  [complete]="complete(hu.id)"
+                  [locked]="lockMessage(hu.id) !== null"
                 />
               }
             </div>
@@ -321,14 +320,14 @@ function supportsWebgl(): boolean {
         @if (chosen(); as u) {
           <app-island-dock-card
             [section]="u"
-            [emoji]="biomeEmoji(u.biome)"
             [complete]="complete(u.id)"
             [visited]="visitedOf(u.id)"
+            [passed]="passedOf(u.id)"
             [total]="attachmentsOf(u.id)"
+            [showStars]="showStars()"
             [label]="enterLabel(u.id)"
             [orderLabel]="routeOrderLabel(u.id)"
             [lockedMessage]="lockMessage(u.id)"
-            [nextStep]="nextStep(u.id)"
             (enter)="enter()"
           />
         }
@@ -482,6 +481,23 @@ export class WorldsPageComponent implements OnDestroy {
         }
       : null;
   });
+  /**
+   * Descriptions of the units by the id of their Courses section: the roadmap stores none, Courses
+   * does (the teacher writes them there). Read quietly: without them the cards simply have none.
+   */
+  private readonly coursesSections = inject(SectionsService);
+  private readonly unitDescriptions = rxResource({
+    params: () => this.course()?.id,
+    stream: ({ params }) =>
+      this.coursesSections.getAllActiveSections(params).pipe(
+        map(
+          sections =>
+            new Map(sections.map(section => [section.id, section.description ?? ''] as const)),
+        ),
+        catchError(() => of(new Map<string, string>())),
+      ),
+  });
+
   /** Returns to the course that opened this archipelago; standalone entry points fall back to the catalog. */
   protected readonly fromHarbor = computed(
     () =>
@@ -497,8 +513,8 @@ export class WorldsPageComponent implements OnDestroy {
     }
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
+  private readonly roles = inject(RoadmapRoleService);
   private readonly breadcrumbs = inject(BreadcrumbService);
-  private readonly visits = inject(VisitService);
   private readonly logger = inject(LoggerService);
   protected readonly archipelago3d = inject(Archipelago3dService);
   private readonly syncChannel = inject(SyncChannelService);
@@ -581,9 +597,17 @@ export class WorldsPageComponent implements OnDestroy {
   };
 
   protected readonly chosenId = signal<string | null>(null);
-  protected readonly chosen = computed(
-    () => this.course()?.sections.find(x => x.id === this.chosenId()) ?? null,
-  );
+  protected readonly chosen = computed(() => {
+    const unit = this.course()?.sections.find(x => x.id === this.chosenId());
+    if (!unit) return null;
+    // the card shows the description from Courses, in a bubble over the title
+    const description = unitDescriptionOf(
+      unit.id,
+      this.store.roadmap()?.sections ?? [],
+      this.unitDescriptions.value(),
+    );
+    return description ? { ...unit, description } : unit;
+  });
 
   protected readonly hoveredId = signal<string | null>(null);
   protected readonly hoverPos = signal<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -660,7 +684,7 @@ export class WorldsPageComponent implements OnDestroy {
       cachedName !== null
         ? of(cachedName)
         : inject(CoursesService)
-            .getCohortById(id)
+            .getCohortById(id, { quiet: true })
             .pipe(
               map(cohort => cohortDisplayName(cohort)),
               catchError(() => of(null)),
@@ -944,7 +968,11 @@ export class WorldsPageComponent implements OnDestroy {
           onHover: (id, x, y) => {
             this.hoveredId.set(id);
             if (id && x !== undefined && y !== undefined) {
-              this.hoverPos.set({ x, y });
+              // A shift of a pixel or two is not worth moving the label for.
+              const last = this.hoverPos();
+              if (Math.abs(last.x - x) > 2 || Math.abs(last.y - y) > 2) {
+                this.hoverPos.set({ x, y });
+              }
             }
           },
         },
@@ -1154,14 +1182,6 @@ export class WorldsPageComponent implements OnDestroy {
     return roadmap && progress ? unitOverviewsOf(roadmap.sections, roadmap, progress) : [];
   });
 
-  /** What the student has to do to open the unit, or null when it is open or complete. */
-  protected nextStep(sectionId: string): string | null {
-    this.i18n.lang();
-    const unit = this.unitOrder().find(candidate => candidate.id === sectionId);
-    if (!unit?.nextStep) return null;
-    return this.i18n.t(unit.nextStep.key, unit.nextStep.params);
-  }
-
   /**
    * Stops of the route the map draws, in the order the course list edits, with the first unit as
    * the start and the last one as the goal. It feeds both the 3D path and the DOM one.
@@ -1207,19 +1227,6 @@ export class WorldsPageComponent implements OnDestroy {
     return this.attachmentIds(sectionId).length;
   }
 
-  protected biomeEmoji(biome: Biome | undefined): string {
-    if (biome === 'desert') return '🏜️';
-    if (biome === 'snow') return '❄️';
-    if (biome === 'lava') return '🌋';
-    if (biome === 'space') return '🚀';
-    if (biome === 'japan') return '⛩️';
-    if (biome === 'zombie') return '🧟';
-    if (biome === 'cyberpunk') return '🌃';
-    if (biome === 'cemetery') return '🪦';
-    if (biome === 'pirate') return '🏝️';
-    return '🌿';
-  }
-
   /** Islands as the 3D engine draws them, with the student's current progress. */
   private sections3d(): ArchipelagoSection[] {
     // The engine draws the units in array order and numbers them with `order`, so the path
@@ -1237,7 +1244,8 @@ export class WorldsPageComponent implements OnDestroy {
         visited: this.visitedOf(u.id),
         complete: this.complete(u.id),
         locked: this.isLocked(u.id),
-        order: u.order ?? index + 1,
+        // the place on the route, so a gap in the stored order never shows as a number
+        order: index + 1,
       }));
     const zones = sections
       .filter(section => section.parentId)
@@ -1261,14 +1269,30 @@ export class WorldsPageComponent implements OnDestroy {
   }
 
   /**
-   * Chests read in the section: the backend's completed nodes (HU-06, on any device) plus what
-   * this browser marked before the reading reached the backend.
+   * Chests read in the section: only the backend's completed nodes (HU-06, on any device). A mark
+   * this browser kept is not a reading the backend has, so it does not count.
    */
   protected visitedOf(sectionId: string): number {
+    if (!this.course()) return 0;
+    const done = this.store.completedNodeIds();
+    return this.attachmentIds(sectionId).filter(id => done.has(id)).length;
+  }
+
+  /** Towers of the section whose challenge the student passed (backend's plus this browser's). */
+  protected passedOf(sectionId: string): number {
     const a = this.course();
     if (!a) return 0;
-    const done = new Set([...this.visits.list(a.id), ...this.store.completedNodeIds()]);
-    return this.attachmentIds(sectionId).filter(id => done.has(id)).length;
+    const passed = this.store.completedNodeIds();
+    const towers =
+      this.section(sectionId)
+        ?.modules.map(m => m.id)
+        .filter(id => !isContentStretch(id)) ?? [];
+    return towers.filter(id => passed.has(id)).length;
+  }
+
+  /** The stars are the student's progress: a teacher does not see them on the cards. */
+  protected showStars(): boolean {
+    return this.roles.role() === 'STUDENT';
   }
 
   protected enterLabel(_sectionId: string): string {
@@ -1294,11 +1318,10 @@ export class WorldsPageComponent implements OnDestroy {
     if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0 && !hasZones)) {
       return false;
     }
-    const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
-    const done = new Set([...passed, ...this.visits.list(a.id)]);
+    const done = this.store.completedNodeIds();
     return (
       this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&
-      towers.every(id => passed.has(id)) &&
+      towers.every(id => done.has(id)) &&
       (!nodes || zonesComplete(nodes, done))
     );
   }

@@ -2,7 +2,7 @@ import type { SpringPage } from '../pagination';
 
 export type Role = 'STUDENT' | 'PROFESSOR' | 'GESTOR' | 'ADMIN';
 export type AccountStatus =
-  'PENDING_EMAIL' | 'PENDING_COURSE' | 'ACTIVE' | 'DEACTIVATED' | (string & {});
+  'PENDING_EMAIL' | 'PENDING_COURSE' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED' | (string & {});
 
 /**
  * Estado de sesión derivado de GET /api/users/me, no de un JWT decodificado.
