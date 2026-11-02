@@ -998,11 +998,21 @@ export class LearningMapCanvasComponent {
     ...this.portNodes().values(),
   ]);
 
+  /** Routing only depends on which label-visibility band contains the current zoom. */
+  private readonly labelZoom = computed(() => {
+    const zoom = this.zoom();
+    return zoom >= LABELS_ALL_FROM
+      ? LABELS_ALL_FROM
+      : zoom >= LABELS_NONE_BELOW
+        ? LABELS_NONE_BELOW
+        : 0;
+  });
+
   protected readonly drawn = computed<DrawnRelation[]>(() => {
     const layout = this.layout();
     const units = this.unitOfNode();
     const focus = this.focus();
-    const zoom = this.zoom();
+    const zoom = this.labelZoom();
     const groups = new Map<
       string,
       {
