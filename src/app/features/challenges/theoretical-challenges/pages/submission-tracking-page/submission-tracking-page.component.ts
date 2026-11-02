@@ -168,22 +168,26 @@ export class TheoreticalSubmissionTrackingPageComponent extends SubmissionTracki
   });
 
   /**
-   * The manual correction queue of this course, for who may correct. When the pending answers of this
-   * challenge are known, the queue opens on its content; otherwise (still loading, failed, or nothing
-   * pending) it opens plain. The read never blocks the page.
+   * The grading of this challenge in this course, for who may correct. It is offered only once the
+   * pending answers of the challenge are known and there is at least one: the grading page needs its
+   * content, and without it the page would send the professor back to the gradebook.
    */
   readonly correctionsTarget = computed(() => {
     const cohortId = this.context()?.cohortId;
-    if (!cohortId || !this.sessionPermissions.can('correctTheoreticalAnswers')) return null;
-    const groups = this.correctionService.pendingByContent;
     const challengeId = this.challengeId();
+    if (!cohortId || !challengeId || !this.sessionPermissions.can('correctTheoreticalAnswers')) {
+      return null;
+    }
+    const groups = this.correctionService.pendingByContent;
     const group = groups.hasValue()
-      ? (groups.value() ?? []).find(item => !!challengeId && item.challengeId === challengeId)
+      ? (groups.value() ?? []).find(item => item.challengeId === challengeId && item.pending > 0)
       : undefined;
-    return {
-      commands: ['/courses', cohortId, 'grades', 'corrections'],
-      queryParams: group ? { content: group.contentId } : null,
-    };
+    return group
+      ? {
+          commands: ['/courses', cohortId, 'grades', 'corrections'],
+          queryParams: { content: group.contentId },
+        }
+      : null;
   });
 
   /** Only a delivered attempt has a view to open: the others answer 404. */

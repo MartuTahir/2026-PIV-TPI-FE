@@ -237,12 +237,20 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
     );
   });
 
-  it('abre la cola de correcciones sin contenido mientras no se conocen los pendientes del desafío', () => {
+  it('no ofrece Corregir pendientes mientras no se conocen los pendientes del desafío', () => {
     const host = render().nativeElement as HTMLElement;
 
-    expect(
-      host.querySelector('a[href^="/courses/cohort-1/grades/corrections"]')?.getAttribute('href'),
-    ).toBe('/courses/cohort-1/grades/corrections');
+    expect(host.querySelector('a[href^="/courses/cohort-1/grades/corrections"]')).toBeNull();
+  });
+
+  it('no ofrece Corregir pendientes si el desafío no tiene respuestas pendientes', () => {
+    pendingGroups.set([
+      { contentId: 'content-1', challengeId: 'challenge-1', pending: 0 },
+      { contentId: 'content-9', challengeId: 'other', pending: 4 },
+    ]);
+    const host = render().nativeElement as HTMLElement;
+
+    expect(host.querySelector('a[href^="/courses/cohort-1/grades/corrections"]')).toBeNull();
   });
 
   it('no ofrece Corregir pendientes a quien no puede corregir', () => {
