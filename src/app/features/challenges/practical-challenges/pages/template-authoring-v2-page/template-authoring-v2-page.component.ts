@@ -205,6 +205,7 @@ import {
 } from '../../ui/authoring-copilot/practical-authoring-acceptance';
 import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
+import { EDITED_CHALLENGE_PARAM } from '../../../../courses/ui/edited-challenge-notice/edited-challenge-notice.component';
 import { RetestNoticeComponent } from '../../retest/ui/retest-notice/retest-notice.component';
 import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
 import { AutoGradingPageComponent } from '../../auto-grading/pages/auto-grading-page/auto-grading-page.component';
@@ -1242,11 +1243,9 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               [retryingId]="variants.retryingId()"
               [actionError]="variants.actionError()"
               [focusRowId]="variants.focusRowId()"
-              [canRecalculate]="variantsRecalculateAllowed()"
               (addRequested)="variants.createVariant($event)"
               (retryRequested)="variants.retryVariant($event)"
               (reloadRequested)="variants.reload()"
-              (recalculateRequested)="openGradeRecalculation($event)"
             />
           </section>
         }
@@ -1666,16 +1665,6 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       supportsVariants: this.challengeType() !== ChallengeType.SokobanCodeGates,
     }),
   );
-  /** Recalculating grades needs the capability and the cohort write role, like adding a variant. */
-  readonly variantsRecalculateAllowed = computed(
-    () => this.permissions.can('recalculateGrades') && this.calibrationCanWrite(),
-  );
-
-  /** Opens the grade recalculation screen of a row of the pool (the base or one of its variants). */
-  openGradeRecalculation(rowId: string): void {
-    void this.router.navigate(['/challenges/practical/recalculation', rowId]);
-  }
-
   /** Course of the challenge's calibration: the course it was opened from, else its own cohort. */
   readonly calibrationCourseId = computed(() => {
     const fromUrl = this.authoringContext().courseCohortId;
@@ -4035,9 +4024,21 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const state = this.backState();
     void this.runUnguarded(() =>
       target instanceof UrlTree
-        ? this.router.navigateByUrl(target, { state })
+        ? this.router.navigateByUrl(this.markEdited(target), { state })
         : this.router.navigate(target, { state }),
     );
+  }
+
+  /**
+   * The course address the editor leaves to, with this challenge marked as the one just edited: the course then
+   * tells the teacher, if some attempts were graded with an older version, that they can recalculate them.
+   */
+  private markEdited(target: UrlTree): UrlTree {
+    const id = this.challengeId();
+    if (!id) return target;
+    const marked = this.router.parseUrl(this.router.serializeUrl(target));
+    marked.queryParams = { ...marked.queryParams, [EDITED_CHALLENGE_PARAM]: id };
+    return marked;
   }
 
   /**

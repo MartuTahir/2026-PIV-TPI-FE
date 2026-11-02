@@ -20378,6 +20378,13 @@
         "submitted": "Submitted",
         "inProgress": "In progress"
       }
+    },
+    "editedChallenge": {
+      "title": "The challenge changed",
+      "bodyOne": "1 submitted attempt was graded with an earlier version of the challenge. You can recalculate its grade; nothing changes until you confirm.",
+      "bodyMany": "{{ count }} submitted attempts were graded with an earlier version of the challenge. You can recalculate their grades; nothing changes until you confirm.",
+      "action": "Review and recalculate",
+      "dismiss": "Not now"
     }
   },
   "attemptLaunch": {
@@ -25589,18 +25596,21 @@
         "failed": "We could not save your decision. Try again.",
         "recalculateAgain": "Recalculate again"
       },
-      "open": "Recalculate grades",
-      "openAria": "Recalculate the grades of {{ label }}",
-      "intro": {
-        "title": "How it works",
-        "body": "When the grading plan changes, graded submissions may need a new grade. Here you see what would change before you confirm. Nothing changes until you confirm."
-      },
-      "steps": {
-        "version": "You review the active plan version.",
-        "preview": "You see which submissions would change.",
-        "confirm": "You write the reason and confirm once.",
-        "result": "You review the result and decide the conflicts."
+      "whatHappens": {
+        "title": "What happens when you recalculate",
+        "summary": "How each submission ends and what you can decide.",
+        "APPLIED": "The grade changes: it is updated with the active version of the plan.",
+        "UNCHANGED": "The new grade is the same: nothing is touched.",
+        "CONFLICT": "There was a manual grade after the correction: it is not overwritten, you choose which one stays.",
+        "SKIPPED": "It cannot be calculated with this version: it is skipped and the reason is shown.",
+        "reason": "The reason you write is saved with the recalculation. You confirm only once."
       }
+    },
+    "failure": {
+      "withCode": "The repository of this variant could not be created (code {{ code }}).",
+      "withoutCode": "The repository of this variant could not be created and the service gave no reason.",
+      "retryable": "You can retry the creation.",
+      "final": "It cannot be retried from here: contact support."
     }
   },
   "challengeProvisioning": {

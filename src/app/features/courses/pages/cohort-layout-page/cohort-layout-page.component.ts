@@ -35,6 +35,7 @@ import {
 } from '../../data-access/professor-assignment.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
+import { EditedChallengeNoticeComponent } from '../../ui/edited-challenge-notice/edited-challenge-notice.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
 /**
@@ -66,6 +67,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     RouterOutlet,
     CohortProfessorHeaderComponent,
     CohortProfessorNavComponent,
+    EditedChallengeNoticeComponent,
     ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
@@ -134,6 +136,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
+            <app-edited-challenge-notice [canWrite]="canWrite()" />
             <router-outlet />
           </div>
         </main>

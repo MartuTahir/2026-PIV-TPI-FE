@@ -20378,6 +20378,13 @@
         "submitted": "Entregado",
         "inProgress": "En curso"
       }
+    },
+    "editedChallenge": {
+      "title": "El desafío cambió",
+      "bodyOne": "1 intento entregado se corrigió con una versión anterior del desafío. Podés recalcular su nota; nada cambia hasta que confirmes.",
+      "bodyMany": "{{ count }} intentos entregados se corrigieron con una versión anterior del desafío. Podés recalcular sus notas; nada cambia hasta que confirmes.",
+      "action": "Revisar y recalcular",
+      "dismiss": "Ahora no"
     }
   },
   "attemptLaunch": {
@@ -25589,18 +25596,21 @@
         "failed": "No pudimos guardar tu decisión. Probá de nuevo.",
         "recalculateAgain": "Recalcular de nuevo"
       },
-      "open": "Recalcular notas",
-      "openAria": "Recalcular las notas de {{ label }}",
-      "intro": {
-        "title": "Cómo funciona",
-        "body": "Cuando cambia el plan de corrección, las entregas ya corregidas pueden necesitar una nota nueva. Acá ves qué cambiaría antes de confirmar. Nada cambia hasta que confirmes."
-      },
-      "steps": {
-        "version": "Revisás la versión activa del plan.",
-        "preview": "Ves qué entregas cambiarían.",
-        "confirm": "Escribís el motivo y confirmás una sola vez.",
-        "result": "Revisás el resultado y decidís los casos en conflicto."
+      "whatHappens": {
+        "title": "Qué pasa cuando recalcule",
+        "summary": "Cómo termina cada entrega y qué podés decidir.",
+        "APPLIED": "La nota cambia: se actualiza con la versión activa del plan.",
+        "UNCHANGED": "La nota nueva es la misma: no se toca nada.",
+        "CONFLICT": "Había una nota manual posterior a la corrección: no se pisa, vos elegís cuál queda.",
+        "SKIPPED": "No se puede calcular con esta versión: se omite y se indica el motivo.",
+        "reason": "El motivo que escribas queda guardado con el recálculo. Se confirma una sola vez."
       }
+    },
+    "failure": {
+      "withCode": "No se pudo crear el repositorio de esta variante (código {{ code }}).",
+      "withoutCode": "No se pudo crear el repositorio de esta variante y el servicio no informó el motivo.",
+      "retryable": "Podés reintentar la creación.",
+      "final": "No se puede reintentar desde acá: consultá con soporte."
     }
   },
   "challengeProvisioning": {
