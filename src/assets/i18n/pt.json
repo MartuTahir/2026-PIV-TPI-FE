@@ -9418,12 +9418,14 @@
     },
     "sqlName": "Consultas SQL",
     "sqlRole": "Exercício somente de SQL",
-    "sqlRoleWithJava": "Banco de dados do projeto",
-    "sqlExclusive": "Consultas SQL é escolhido sozinho. Desmarque para usar outras tecnologias.",
+    "sqlRoleWithJava": "Persistência",
+    "sqlExclusive": "Um exercício somente de SQL não usa outras tecnologias. Desmarque SQL para escolher outras.",
+    "sqlNeedsJava": "O banco H2 é para apps Java: marque Java primeiro. Para um exercício somente de SQL, desmarque as outras tecnologias.",
     "sqlDescription": "Sozinho, é um exercício de consultas: o aluno escreve SQL sobre as tabelas que você define e a correção compara os resultados. Com Java, é o banco de dados do projeto.",
     "h2Name": "Banco H2 no app",
     "h2Role": "Com Java",
-    "h2Description": "O app Java do aluno usa um banco H2 em memória, carregado com o seu schema.sql e data.sql.",
+    "h2Description": "Banco H2 em memória dentro do app Java, carregado com o seu schema.sql e data.sql.",
+    "h2RemovedWithJava": "O banco H2 foi desmarcado porque requer Java.",
     "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro."
   },
   "webStackSelector": {
