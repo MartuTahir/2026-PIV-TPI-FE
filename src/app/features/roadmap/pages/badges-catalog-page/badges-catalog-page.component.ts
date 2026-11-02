@@ -1032,7 +1032,7 @@ export class BadgesCatalogPageComponent {
   /** How the last creation ended: what was made and what already existed, or the failure. */
   protected readonly suggestedOutcome = signal<{
     tone: 'success' | 'danger';
-    titleKey: string;
+    title: string;
     message: string;
   } | null>(null);
 
@@ -1225,15 +1225,28 @@ export class BadgesCatalogPageComponent {
       .subscribe({
         next: results => {
           const created = results.filter(r => r === 'created').length;
+          const existing = results.length - created;
           this.suggestedRunning.set(false);
           this.suggestedPanelOpen.set(false);
           this.suggestedOutcome.set({
             tone: 'success',
-            titleKey: 'badges.suggested.doneTitle',
-            message: this.i18n.t('badges.suggested.done', {
-              created,
-              existing: results.length - created,
-            }),
+            title: this.i18n.t(
+              created === 0
+                ? 'badges.suggested.doneNone'
+                : created === 1
+                  ? 'badges.suggested.doneOne'
+                  : 'badges.suggested.doneMany',
+              { created },
+            ),
+            message:
+              created === 0 || existing === 0
+                ? ''
+                : this.i18n.t(
+                    existing === 1
+                      ? 'badges.suggested.existingOne'
+                      : 'badges.suggested.existingMany',
+                    { existing },
+                  ),
           });
           this.load();
         },
@@ -1241,7 +1254,7 @@ export class BadgesCatalogPageComponent {
           this.suggestedRunning.set(false);
           this.suggestedOutcome.set({
             tone: 'danger',
-            titleKey: 'badges.suggested.failedTitle',
+            title: this.i18n.t('badges.suggested.failedTitle'),
             message: this.i18n.t(createErrorKey(err)),
           });
           // Some may have been created before the failure: show them.

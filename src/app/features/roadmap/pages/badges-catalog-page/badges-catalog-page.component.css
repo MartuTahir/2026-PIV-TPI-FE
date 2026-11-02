@@ -202,6 +202,15 @@
   margin-bottom: var(--space-4);
 }
 
+.suggested-outcome {
+  display: block;
+  margin-bottom: var(--space-4);
+}
+
+.suggested-outcome-success {
+  max-width: 34rem;
+}
+
 /* Cards of the modal where the teacher picks which suggested badges to create. */
 .catalog-stats {
   display: block;

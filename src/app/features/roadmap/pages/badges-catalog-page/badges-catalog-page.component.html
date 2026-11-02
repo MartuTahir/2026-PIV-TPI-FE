@@ -253,8 +253,19 @@
   }
 
   @if (suggestedOutcome(); as outcome) {
-    <generic-callout role="status" [tone]="outcome.tone" [title]="outcome.titleKey | t">
-      <p>{{ outcome.message }}</p>
+    <generic-callout
+      class="suggested-outcome"
+      [class.suggested-outcome-success]="outcome.tone === 'success'"
+      [tone]="outcome.tone"
+      [density]="'compact'"
+      [title]="outcome.title"
+    >
+      @if (outcome.message) {
+        <span>{{ outcome.message }}</span>
+      }
+      <generic-button action variant="ghost" size="sm" (click)="suggestedOutcome.set(null)">
+        {{ 'badges.suggested.dismiss' | t }}
+      </generic-button>
     </generic-callout>
   }
 

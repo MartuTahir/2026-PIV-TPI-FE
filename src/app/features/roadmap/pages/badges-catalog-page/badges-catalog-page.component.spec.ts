@@ -81,7 +81,7 @@ interface BadgesCatalogInternals {
     }[]
   >;
   suggestedSelectionValid: Signal<boolean>;
-  suggestedOutcome: Signal<{ tone: string; message: string } | null>;
+  suggestedOutcome: Signal<{ tone: string; title: string; message: string } | null>;
   valueHint: Signal<string>;
   nodeId: WritableSignal<string | null>;
   query: WritableSignal<string>;
@@ -1081,7 +1081,8 @@ describe('BadgesCatalogPageComponent', () => {
         'MAX_STREAK:90:badge_streak_flame',
       ]);
       expect(comp.suggestedOutcome()?.tone).toBe('success');
-      expect(comp.suggestedOutcome()?.message).toBe('Insignias creadas: 7. Ya existían: 0.');
+      expect(comp.suggestedOutcome()?.title).toBe('Se crearon 7 insignias');
+      expect(comp.suggestedOutcome()?.message).toBe('');
     });
 
     it('counts a badge whose name already exists as already there and goes on', async () => {
@@ -1096,7 +1097,24 @@ describe('BadgesCatalogPageComponent', () => {
       comp.createSuggested();
 
       expect(badgesDataMock.create).toHaveBeenCalledTimes(7);
-      expect(comp.suggestedOutcome()?.message).toBe('Insignias creadas: 6. Ya existían: 1.');
+      expect(comp.suggestedOutcome()?.title).toBe('Se crearon 6 insignias');
+      expect(comp.suggestedOutcome()?.message).toBe('Una ya existía.');
+    });
+
+    it('shows a compact singular confirmation that can be dismissed', async () => {
+      const comp = await open([NODE_BADGE]);
+
+      comp.openSuggested();
+      comp.pickAllSuggested(false);
+      comp.toggleSuggested('xpBronze', true);
+      comp.createSuggested();
+      harness.detectChanges();
+
+      const notice = harness.routeNativeElement!.querySelector('generic-callout.suggested-outcome');
+      expect(notice?.textContent).toContain('Se creó 1 insignia');
+      expect(notice?.textContent).not.toContain('Ya existían: 0');
+      notice?.querySelector('button')?.click();
+      expect(comp.suggestedOutcome()).toBeNull();
     });
 
     it('stops at the first real failure and reports it', async () => {
@@ -1260,7 +1278,8 @@ describe('BadgesCatalogPageComponent', () => {
 
       const calls = badgesDataMock.create.mock.calls as [string, { valueCriterion: number }][];
       expect(calls.map(([, dto]) => dto.valueCriterion)).toEqual([600, 4200, 2, 30, 60]);
-      expect(comp.suggestedOutcome()?.message).toBe('Insignias creadas: 5. Ya existían: 0.');
+      expect(comp.suggestedOutcome()?.title).toBe('Se crearon 5 insignias');
+      expect(comp.suggestedOutcome()?.message).toBe('');
       expect(comp.suggestedPanelOpen()).toBe(false);
     });
 
