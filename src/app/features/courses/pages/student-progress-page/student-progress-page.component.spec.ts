@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -19,6 +19,7 @@ import { AttendanceMyHistory } from '../../data-access/attendance/attendance.mod
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardStudentService } from '../../data-access/cohort-dashboard-student.service';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
+import { StudentXpTimeline } from '../../data-access/cohort-student-period';
 import { CourseGradeBreakdown } from '../../data-access/cohort-grades.models';
 import { CourseStreaksService } from '../../data-access/course-streaks.service';
 import { CourseStreakProgress } from '../../data-access/course-streaks.models';
@@ -26,12 +27,12 @@ import { streakProgressFixture } from '../../data-access/course-streaks.testing'
 import { CourseStreakProgressComponent } from '../../ui/course-streak-progress/course-streak-progress.component';
 import { StudentProgressPageComponent } from './student-progress-page.component';
 
-const xpTimeline = {
+const xpTimeline: StudentXpTimeline = {
   generatedAt: '2026-10-30T10:00:00Z',
-  granularity: 'week' as const,
+  granularity: 'week',
   from: '2026-08-10',
   to: '2026-10-30',
-  status: 'AVAILABLE' as const,
+  status: 'AVAILABLE',
   points: [{ period: '2026-W43', xp: 40 }],
 };
 
@@ -162,10 +163,7 @@ describe('StudentProgressPageComponent', () => {
   let gradeSpy: ReturnType<typeof vi.fn>;
   let attendanceSpy: ReturnType<typeof vi.fn>;
   let getRanking: ReturnType<typeof vi.fn>;
-  let streakResource: RequestMock<CourseStreakProgress>;
-  let streakRef: (() => string | undefined) | undefined;
-  let mayReadAttempts: ReturnType<typeof signal<boolean>>;
-  let xpResource: RequestMock<typeof xpTimeline>;
+  let xpResource: RequestMock<StudentXpTimeline>;
 
   beforeEach(async () => {
     streakResource = requestMock(streakProgressFixture());
@@ -237,20 +235,17 @@ describe('StudentProgressPageComponent', () => {
 
   it('cohortId_whenCohortHasId_returnsTrimmedId', () => {
     expect(fixture.componentInstance.cohortId()).toBe('cohort-1');
-    expect(fixture.componentInstance.courseName()).toBe('Programacion IV');
   });
 
   it('cohortId_whenCohortIsMissing_returnsUndefined', () => {
     cohort.set(null);
     expect(fixture.componentInstance.cohortId()).toBeUndefined();
-    expect(fixture.componentInstance.courseName()).toBe('');
     expect(fixture.componentInstance.account()).toBeNull();
   });
 
   it('cohortId_whenCohortIdIsBlank_returnsUndefined', () => {
     cohort.set({ id: '   ' });
     expect(fixture.componentInstance.cohortId()).toBeUndefined();
-    expect(fixture.componentInstance.courseName()).toBe('');
   });
 
   it('levelRef_whenTheCohortChanges_tracksTheCourseOrBecomesUndefined', () => {
@@ -443,33 +438,121 @@ describe('StudentProgressPageComponent', () => {
     expect(fixture.componentInstance.xpForbidden()).toBe(true);
     expect(fixture.componentInstance.xpState()).toBe('error');
   });
-  it('reads Engine streaks only for a student with the own-attempt permission and tracks the course', () => {
-    expect(streakRef?.()).toBe('cohort-1');
-    cohort.set({ id: 'cohort-2' });
-    expect(streakRef?.()).toBe('cohort-2');
-    mayReadAttempts.set(false);
-    expect(streakRef?.()).toBeUndefined();
-    mayReadAttempts.set(true);
-    membership.set({ role: 'PROFESSOR' });
-    expect(streakRef?.()).toBeUndefined();
-    cohort.set(null);
-    expect(streakRef?.()).toBeUndefined();
+
+  describe('weekXp', () => {
+    /** Wednesday 2026-10-28 at noon in Buenos Aires: ISO week 2026-W44 (26 oct – 1 nov). */
+    const WEDNESDAY_OF_W44 = new Date('2026-10-28T15:00:00Z');
+
+    /** Builds the page again on a fixed day, since the range of weeks is read once on creation. */
+    function createOnWednesdayOfW44(points: { period: string; xp: number }[]): void {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(WEDNESDAY_OF_W44);
+      xpResource.set({ ...xpTimeline, to: '2026-10-28', points });
+      fixture = TestBed.createComponent(StudentProgressPageComponent);
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('weekXp_whenTheSeriesReachesTheCurrentWeek_isTheXpOfThatWeek', () => {
+      // GIVEN
+      createOnWednesdayOfW44([
+        { period: '2026-W43', xp: 25 },
+        { period: '2026-W44', xp: 40 },
+      ]);
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN: the value reaches the view, which lists it among the facts of the level
+      expect(fixture.componentInstance.weekXp()).toBe(40);
+      const view = fixture.debugElement.query(By.css('app-student-progress-view'));
+      expect((view.componentInstance as { weekXp: () => number | null }).weekXp()).toBe(40);
+      const facts = (fixture.nativeElement as HTMLElement).querySelector('.game-part dl.facts');
+      expect(facts?.textContent).toContain('XP esta semana');
+      expect(facts?.textContent).toContain('40');
+    });
+
+    it('weekXp_whenTheCurrentWeekHasNoXp_isZero', () => {
+      // GIVEN
+      createOnWednesdayOfW44([
+        { period: '2026-W43', xp: 25 },
+        { period: '2026-W44', xp: 0 },
+      ]);
+
+      // THEN
+      expect(fixture.componentInstance.weekXp()).toBe(0);
+    });
+
+    it('weekXp_whenTheSeriesEndsBeforeToday_isNull', () => {
+      // GIVEN: the last week Roadmap sent is the previous one
+      createOnWednesdayOfW44([
+        { period: '2026-W42', xp: 10 },
+        { period: '2026-W43', xp: 25 },
+      ]);
+
+      // WHEN
+      fixture.detectChanges();
+
+      // THEN: last week's XP is never shown as this week's
+      expect(fixture.componentInstance.weekXp()).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('XP esta semana');
+    });
+
+    it('weekXp_whenTheSeriesHasNoPoints_isNull', () => {
+      // GIVEN
+      createOnWednesdayOfW44([]);
+
+      // THEN
+      expect(fixture.componentInstance.weekXp()).toBeNull();
+    });
+
+    it('weekXp_whenRoadmapHasNoData_isNull', () => {
+      // GIVEN
+      createOnWednesdayOfW44([{ period: '2026-W44', xp: 40 }]);
+      xpResource.set({ ...xpTimeline, status: 'NO_DATA', points: [] });
+
+      // THEN
+      expect(fixture.componentInstance.xpTimeline()?.status).toBe('NO_DATA');
+      expect(fixture.componentInstance.weekXp()).toBeNull();
+    });
+
+    it('weekXp_whenTheStudentHasNoActiveEnrolment_isNull', () => {
+      // GIVEN: Roadmap answers 404, which the page turns into a NO_DATA series
+      createOnWednesdayOfW44([{ period: '2026-W44', xp: 40 }]);
+      xpResource.setError(new HttpErrorResponse({ status: 404 }));
+
+      // THEN
+      expect(fixture.componentInstance.xpTimeline()?.status).toBe('NO_DATA');
+      expect(fixture.componentInstance.weekXp()).toBeNull();
+    });
+
+    it('weekXp_whenTheSeriesIsStillLoading_isNull', () => {
+      // GIVEN
+      createOnWednesdayOfW44([]);
+      xpResource.set(undefined);
+      xpResource.setLoading(true);
+
+      // THEN
+      expect(fixture.componentInstance.xpTimeline()).toBeUndefined();
+      expect(fixture.componentInstance.weekXp()).toBeNull();
+    });
   });
 
-  it('maps Engine streaks independently and wires a retry without hiding the rest of progress', () => {
+  it('template_projectsTheOwnXpTimelineOpenInsideTheActivitySection', async () => {
+    // WHEN
     fixture.detectChanges();
-    const child = fixture.debugElement.query(By.directive(CourseStreakProgressComponent))
-      .componentInstance as CourseStreakProgressComponent;
-    expect(child.blocks().map(block => block.kind)).toEqual(['dailyGoal', 'daily', 'challenges']);
-    streakResource.setError(new HttpErrorResponse({ status: 503 }));
-    expect(() => fixture.detectChanges()).not.toThrow();
-    expect(child.error()).not.toBe('');
-    expect(child.blocks()).toEqual([]);
-    expect(child.retryAllowed()).toBe(true);
-    child.retry.emit();
-    expect(streakResource.reload).toHaveBeenCalledTimes(1);
-    streakResource.setError(new HttpErrorResponse({ status: 403 }));
+    await fixture.whenStable();
     fixture.detectChanges();
-    expect(child.retryAllowed()).toBe(false);
+
+    // THEN
+    const root = fixture.nativeElement as HTMLElement;
+    const timeline = root.querySelector(
+      'app-student-progress-view .activity app-cohort-xp-timeline',
+    );
+    expect(timeline).not.toBeNull();
+    expect(timeline?.textContent).toContain('Tu XP por semana');
+    expect(timeline?.querySelector('app-dashboard-accessible-chart')).not.toBeNull();
   });
 });

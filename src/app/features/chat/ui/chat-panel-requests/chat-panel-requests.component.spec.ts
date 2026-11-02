@@ -113,6 +113,27 @@ describe('ChatPanelRequestsComponent', () => {
     expect(declinedRequest).toHaveBeenCalledWith(expect.objectContaining({ requestId: 'r-1' }));
   });
 
+  it('puts decline before accept in every row', () => {
+    for (const row of rows()) {
+      const order = Array.from(row.querySelectorAll('.request-actions button')).map(item =>
+        item.classList.contains('request-decline') ? 'decline' : 'accept',
+      );
+
+      expect(order).toEqual(['decline', 'accept']);
+    }
+  });
+
+  it('names who is being answered in the accessible name of each button', () => {
+    const label = (row: HTMLElement, selector: string): string | null | undefined =>
+      button(row, selector)?.getAttribute('aria-label');
+
+    expect(label(rows()[0], '.request-accept')).toBe('Aceptar invitación de Bruno Díaz');
+    expect(label(rows()[0], '.request-decline')).toBe('Rechazar invitación de Bruno Díaz');
+    expect(label(rows()[1], '.request-accept')).toBe('Aceptar solicitud de Ana Gómez');
+    expect(label(rows()[1], '.request-decline')).toBe('Rechazar solicitud de Ana Gómez');
+    expect(label(rows()[2], '.request-accept')).toBe('Aceptar solicitud de Alguien');
+  });
+
   it('holds the buttons of an answer in flight', () => {
     fixture.componentRef.setInput('pendingIds', new Set(['r-1']));
     fixture.detectChanges();
