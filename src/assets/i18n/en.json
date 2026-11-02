@@ -4369,7 +4369,8 @@
       "photoTitle": "Add your profile photo",
       "photoPick": "Choose a photo from your device",
       "changePhoto": "Change photo",
-      "resendCode": "Resend code"
+      "resendCode": "Resend code",
+      "passwordTooLong": "The password is too long: use up to 72 characters (accented letters count double)."
     },
     "staffInvitation": {
       "title": "Activate your access",
