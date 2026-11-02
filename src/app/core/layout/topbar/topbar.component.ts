@@ -220,6 +220,12 @@ export class TopbarComponent {
     return this.permissions.can('managePersonalAiKeys');
   });
 
+  /** "Mis credenciales de Git": the read capability that also gates the profile route. */
+  protected readonly viewsGitCredentials = computed(() => {
+    this.user();
+    return this.permissions.can('viewPersonalGitCredentials');
+  });
+
   protected readonly legajo = computed(() => this.user()?.legajo ?? null);
 
   protected readonly roleKey = computed(() =>

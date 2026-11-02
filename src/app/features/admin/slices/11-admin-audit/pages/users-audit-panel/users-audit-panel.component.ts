@@ -22,9 +22,11 @@ import {
   GenericComboboxOption,
   GenericInput,
   GenericPagination,
-  GenericSelect,
+  GenericSearchField,
   GenericSelectOption,
   GenericSkeleton,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
@@ -56,8 +58,10 @@ import {
 import {
   UserAuditExportRow,
   toUserAuditExportRow,
+  userAuditActionLabel,
   userAuditActorLabel,
   userAuditKindLabel,
+  userAuditSubjectLabel,
 } from '../../data-access/users-audit.labels';
 import { refreshWhileVisible } from '../../data-access/audit-live-refresh';
 import { UsersAuditService } from '../../data-access/users-audit.service';
@@ -103,8 +107,9 @@ const PEOPLE_SEARCH_MIN_CHARS = 2;
     GenericCombobox,
     GenericInput,
     GenericPagination,
-    GenericSelect,
+    GenericSearchField,
     GenericSkeleton,
+    GenericViewToggle,
     MultiSelectDropdownComponent,
     TPipe,
     UsersAuditDrawerComponent,
@@ -144,12 +149,17 @@ export class UsersAuditPanelComponent {
   private readonly exportTruncated = signal(false);
   private readonly exportError = signal<unknown>(null);
 
+  /** Whether the page shows as a table or as cards. */
+  readonly view = signal<ViewMode>('list');
+
   /** Rows per page the ADMIN picked; users-service pages by number, so changing it starts over. */
   readonly pageSize = signal(USERS_AUDIT_PAGE_SIZE);
   readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
   /** Modules chosen; none means every module. */
   readonly kinds = signal<string[]>([]);
   readonly period = signal(DEFAULT_PERIOD);
+  /** Period the filter falls back to if its dropdown reports no choice. */
+  protected readonly defaultPeriod = DEFAULT_PERIOD;
   /** Days of the custom range (`yyyy-MM-dd`, local), used only when the period is `custom`. */
   readonly customFrom = signal('');
   readonly customTo = signal('');
@@ -264,6 +274,33 @@ export class UsersAuditPanelComponent {
   );
   readonly entries = computed(() => this.loadedPage()?.items ?? []);
   readonly total = computed(() => this.loadedPage()?.total ?? 0);
+
+  /**
+   * Text typed in the search box. users-service has no text search over its audit, so it narrows
+   * the rows of the page on screen only (by who, what, module, record, date and time); a new
+   * session starts without it.
+   */
+  readonly search = linkedSignal({ source: this.scope, computation: () => '' });
+
+  /** The rows of the page whose texts (as the table shows them) contain the search. */
+  readonly visibleEntries = computed<UserAuditEntry[]>(() => {
+    const wanted = this.search().trim().toLocaleLowerCase();
+    if (wanted === '') {
+      return this.entries();
+    }
+    this.i18n.lang();
+    const naming = { names: this.names(), resolving: this.userLookup.pending() };
+    return this.entries().filter(entry =>
+      [
+        userAuditActorLabel(this.i18n, entry, naming),
+        userAuditActionLabel(this.i18n, entry),
+        userAuditKindLabel(this.i18n, entry.entityType),
+        userAuditSubjectLabel(this.i18n, entry),
+        // The date and time as the table shows them, so "14:05" or "31/10" find their rows.
+        this.format.dateTime(entry.changedAt),
+      ].some(text => text.toLocaleLowerCase().includes(wanted)),
+    );
+  });
 
   readonly failure = computed<AuditErrorView | null>(() => {
     const error: unknown = this.auditResource.error();
