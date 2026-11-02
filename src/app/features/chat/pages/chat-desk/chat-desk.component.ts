@@ -351,8 +351,9 @@ export class ChatDeskComponent {
       if (this.isProfessor() || this.isAdmin()) {
         this.adminDirectoryLoading.set(true);
       }
+      // The desk says a failed read of the courses itself (loadError).
       const coursesSub = this.coursesApi
-        .getMyCohorts('ACTIVE')
+        .getMyCohorts('ACTIVE', undefined, { quiet: true })
         .pipe(
           switchMap(cohorts => {
             if (cohorts.length === 0) return of([] as DeskCourse[]);
