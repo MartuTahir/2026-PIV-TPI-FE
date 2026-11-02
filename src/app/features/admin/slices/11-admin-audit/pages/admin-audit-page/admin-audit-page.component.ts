@@ -22,6 +22,8 @@ import {
   GenericTabItem,
   GenericTabs,
   GenericTitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
@@ -113,6 +115,7 @@ export class AuditPdfJobError extends Error {
     GenericPagination,
     GenericTabs,
     GenericTitle,
+    GenericViewToggle,
     ErrorStateComponent,
     AdminAuditExportComponent,
     AdminAuditFiltersComponent,
@@ -221,6 +224,8 @@ export class AdminAuditPageComponent {
    */
   readonly appliedFilters = signal<AuditFilters | null>(null);
   readonly offset = linkedSignal({ source: this.scope, computation: () => 0 });
+  /** Whether the page shows as a table or as cards. */
+  readonly view = signal<ViewMode>('list');
   /** Rows per page the ADMIN picked; the backend pages by offset, so changing it starts over. */
   readonly pageSize = signal(AUDIT_PAGE_SIZE);
   readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
