@@ -2,7 +2,6 @@ import { computed, DestroyRef, effect, inject, Injectable, Injector, signal } fr
 
 import { Observable, finalize, of, shareReplay } from 'rxjs';
 
-import { withSkipErrorToast } from '../http/http-context-tokens';
 import { HttpGenericService } from '../http/http-generic.service';
 import { API } from '../config/api.config';
 import { TokenStoreService } from './token-store.service';
@@ -91,12 +90,12 @@ export class UserCapabilitiesService {
     };
   });
 
+  // The guards read a failed snapshot as a denial and redirect without a word, and `can()` hides
+  // what it guards. error-toast-exempt: the global toast is the one notice of that failure.
   private readonly resource = this.http.resource<UserCapabilities>(
     () => {
       this.refreshGeneration();
-      // Read on every page: a failure leaves the capabilities unknown (state 'error'), and the
-      // screens that need them say so. A toast here would follow the person everywhere.
-      return this.requestedIdentity() ? withSkipErrorToast(API.meCapabilities) : undefined;
+      return this.requestedIdentity() ? API.meCapabilities : undefined;
     },
     { parse: parseUserCapabilities },
   );
