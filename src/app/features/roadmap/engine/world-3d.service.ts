@@ -3587,19 +3587,35 @@ export class World3dService {
     const walkableTiles = [...this.layout.tiles, ...this.layout.roads];
     if (walkableTiles.length === 0) return;
 
+    const decorColliders = (this.layout.decor ?? []).map(d => {
+      const [x, z] = this.ax(d.q, d.r, d.ox, d.oz);
+      return { x, z, r: this.sx * 0.35 };
+    });
+    const obstacles: readonly Collider[] = [...this.colliders, ...decorColliders];
+
+    const isPointFree = (x: number, z: number, margin = this.sx * 0.35): boolean => {
+      return obstacles.every(c => Math.hypot(x - c.x, z - c.z) > c.r + margin);
+    };
+
+    const structureFreeTiles = walkableTiles.filter(t => {
+      const [tx, tz] = this.ax(t.q, t.r);
+      return isPointFree(tx, tz);
+    });
+    const poolOfTiles = structureFreeTiles.length > 0 ? structureFreeTiles : walkableTiles;
+
     const [spawnX, spawnZ] = this.ax(this.layout.spawn.q, this.layout.spawn.r);
-    const farTiles = walkableTiles.filter(t => {
+    const farTiles = poolOfTiles.filter(t => {
       const [tx, tz] = this.ax(t.q, t.r);
       return Math.hypot(tx - spawnX, tz - spawnZ) >= 8.0;
     });
     const candidateTiles =
       farTiles.length > 0
         ? farTiles
-        : walkableTiles.filter(t => {
+        : poolOfTiles.filter(t => {
             const [tx, tz] = this.ax(t.q, t.r);
             return Math.hypot(tx - spawnX, tz - spawnZ) >= 4.0;
           });
-    const pool = candidateTiles.length > 0 ? candidateTiles : walkableTiles;
+    const pool = candidateTiles.length > 0 ? candidateTiles : poolOfTiles;
 
     const clipSets = await Promise.all(
       ADVENTURER_CLIPS.map(url =>
@@ -3649,7 +3665,7 @@ export class World3dService {
         const pickNextTarget = (currentPos: THREE.Vector3): THREE.Vector3 => {
           let closestTile = startTile;
           let minD = Infinity;
-          for (const t of walkableTiles) {
+          for (const t of structureFreeTiles) {
             const [tx, tz] = this.ax(t.q, t.r);
             const d = Math.hypot(tx - currentPos.x, tz - currentPos.z);
             if (d < minD) {
@@ -3663,7 +3679,10 @@ export class World3dService {
             const nq = closestTile.q + dq;
             const nr = closestTile.r + dr;
             if (this.walk.has(`${nq},${nr}`)) {
-              validNeighbors.push({ q: nq, r: nr });
+              const [nx, nz] = this.ax(nq, nr);
+              if (isPointFree(nx, nz)) {
+                validNeighbors.push({ q: nq, r: nr });
+              }
             }
           }
 
@@ -3676,7 +3695,9 @@ export class World3dService {
           const picked =
             candidates.length > 0
               ? candidates[Math.floor(Math.random() * candidates.length)]
-              : walkableTiles[Math.floor(Math.random() * walkableTiles.length)];
+              : structureFreeTiles.length > 0
+                ? structureFreeTiles[Math.floor(Math.random() * structureFreeTiles.length)]
+                : startTile;
 
           lastTileQ = closestTile.q;
           lastTileR = closestTile.r;
@@ -3690,6 +3711,7 @@ export class World3dService {
           clips,
           new THREE.Vector3(startX, 0, startZ),
           pickNextTarget,
+          obstacles,
         );
 
         model.updateMatrixWorld(true);

@@ -101,4 +101,28 @@ describe('ProfessorNpcController', () => {
     expect(root.position.x).toBeGreaterThan(0);
     ctl.dispose();
   });
+
+  it('pushes out of structure colliders and does not penetrate them', () => {
+    const root = createMockGroup();
+    const startPos = new THREE.Vector3(0, 0, 0);
+    const nextTarget = new THREE.Vector3(5, 0, 0);
+    const pickTarget = vi.fn(() => nextTarget);
+    const colliders = [{ x: 1, z: 0, r: 0.8 }];
+
+    const ctl = new ProfessorNpcController(
+      root,
+      createMockClips(),
+      startPos,
+      pickTarget,
+      colliders,
+    );
+
+    for (let i = 0; i < 20; i++) {
+      ctl.update(0.1, new THREE.Vector3(50, 0, 50));
+    }
+
+    const distToObstacle = Math.hypot(root.position.x - 1, root.position.z);
+    expect(distToObstacle).toBeGreaterThanOrEqual(1.1);
+    ctl.dispose();
+  });
 });

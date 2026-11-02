@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Collider } from './character-controller';
 import type { NpcReaction } from './npc-controller';
 import { NPC_GREET_RADIUS } from './npc-controller';
 
@@ -32,12 +33,15 @@ export class ProfessorNpcController {
   private pauseLeft = 0.5;
   private greetDuration = 0;
   private greetCooldown = 0;
+  private readonly prevPos = new THREE.Vector3();
+  private stuckTime = 0;
 
   constructor(
     readonly root: THREE.Group,
     clips: THREE.AnimationClip[],
     startPos: THREE.Vector3,
     private readonly pickNextTarget: (currentPos: THREE.Vector3) => THREE.Vector3,
+    private readonly colliders: readonly Collider[] = [],
   ) {
     this.mixer = new THREE.AnimationMixer(root);
     for (const c of clips) this.clips.set(c.name.split('|').at(-1)!.toLowerCase(), c);
@@ -51,6 +55,7 @@ export class ProfessorNpcController {
     alias('yes', 'interact');
 
     this.root.position.copy(startPos);
+    this.prevPos.copy(startPos);
     this.target = this.pickNextTarget(startPos);
 
     this.mixer.addEventListener('finished', () => {
@@ -146,6 +151,30 @@ export class ProfessorNpcController {
     const step = Math.min(d, WALK_SPEED * dt);
     p.x += (dx / d) * step;
     p.z += (dz / d) * step;
+
+    // Obstacle push-out so it cannot penetrate structures
+    for (const c of this.colliders) {
+      const ox = p.x - c.x;
+      const oz = p.z - c.z;
+      const dist = Math.hypot(ox, oz);
+      const min = c.r + 0.35;
+      if (dist > 0.001 && dist < min) {
+        p.x = c.x + (ox / dist) * min;
+        p.z = c.z + (oz / dist) * min;
+      }
+    }
+
+    if (Math.hypot(p.x - this.prevPos.x, p.z - this.prevPos.z) < 0.002) {
+      this.stuckTime += dt;
+      if (this.stuckTime > 1.2) {
+        this.stuckTime = 0;
+        this.target = this.pickNextTarget(p);
+      }
+    } else {
+      this.stuckTime = 0;
+    }
+    this.prevPos.copy(p);
+
     this.turnTo(Math.atan2(dx, dz), dt);
     this.loop('walk');
   }
