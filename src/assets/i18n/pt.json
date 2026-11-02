@@ -27124,6 +27124,7 @@
     "pendingChange": "{{ count }} alteração pendente de salvamento.",
     "pendingChanges": "{{ count }} alterações pendentes de salvamento.",
     "unchanged": "Sem alterações",
+    "statementNotPublished": "O enunciado não está publicado: salve o conteúdo para gerá-lo a partir do README",
     "cancel": "Cancelar",
     "saving": "Salvando…",
     "save": "Salvar alterações",
