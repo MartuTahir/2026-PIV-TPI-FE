@@ -15,8 +15,6 @@ import type {
   WorldLayout,
 } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
-import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
-import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import { DungeonShop3dService } from '../../engine/dungeon-shop-3d.service';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -865,7 +863,7 @@ describe('PlayComponent', () => {
     expect(fixture.componentInstance.error()).toBe('');
   });
 
-  it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
+  it('the guide is Archibaldo, the same in every course and biome, also on the pirate island', async () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
@@ -888,15 +886,11 @@ describe('PlayComponent', () => {
       cancelUnlockCelebration: vi.fn(),
       unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
-    const look = { ...DEFAULT_MENTOR_LOOK, hair: 'bald' as const };
-    const mentors = { mentorOf: vi.fn().mockResolvedValue({ name: 'Marta', look }) };
-
     await TestBed.configureTestingModule({
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-        { provide: CourseMentorService, useValue: mentors },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -930,22 +924,20 @@ describe('PlayComponent', () => {
     };
     const librarian = layout.npcs.find(n => n.role === 'librarian')!;
 
-    expect(mentors.mentorOf).toHaveBeenCalledWith(COURSE_SEED_ID);
-    // The 3D engine gets the chosen look, also on the pirate island (no captain any more)
-    expect(layout.mentorLook).toEqual(look);
-    expect(librarian.character.displayName).toBe('Marta');
+    // The guide of the pirate island is Archibaldo too (no captain any more)
+    expect(librarian.character.name).toBe('npc.name.archibaldo');
 
     mockWorld3d.startDialogue.mockReturnValue(librarian);
     callbacks.onNearNpc(librarian);
     fixture.detectChanges();
-    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Marta');
+    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Archibaldo');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
     fixture.detectChanges();
-    expect(el.querySelector('.npc-dialogue-name')?.textContent).toContain('Marta');
+    expect(el.querySelector('.npc-dialogue-name')?.textContent).toContain('Archibaldo');
     el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
     fixture.detectChanges();
-    expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain('Soy Marta');
+    expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain('Soy Archibaldo');
   });
 
   it('space: the librarian talk works with the keyboard only (T-69.1)', async () => {

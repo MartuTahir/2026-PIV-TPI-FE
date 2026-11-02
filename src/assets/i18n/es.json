@@ -22646,7 +22646,7 @@
       "luna": "Doctora Luna",
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
-      "archibaldo": "Hernán",
+      "archibaldo": "Archibaldo",
       "panda": "Maestro Panda"
     },
     "greeting": {
@@ -23743,12 +23743,6 @@
     "noRoadmapDescription": "Todavía no hay un roadmap visible para vos en esta materia.",
     "loadErrorTitle": "No pudimos leer el roadmap de la materia",
     "loadErrorBody": "Los nodos de cada sección no se pueden mostrar ni editar hasta leerlo. Revisá tu conexión y tocá Reintentar.",
-    "guideDiscard": {
-      "title": "¿Descartar los cambios de la guía?",
-      "message": "Cambiaste el nombre o el aspecto de la guía y no los guardaste. Si seguís, se pierden.",
-      "discard": "Descartar cambios",
-      "stay": "Seguir editando"
-    },
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
     "retiredTitle": "Unidades dadas de baja en Materias",
@@ -23758,7 +23752,6 @@
     "understood": "Entendido",
     "editInCourse": "↗ Editar los nodos en la materia",
     "tabNodes": "Grafo",
-    "tabGuide": "Personaje",
     "tabRoadmaps": "Mapas del curso",
     "otherRoadmap": {
       "title": "Estás editando un roadmap que no es el principal",
@@ -24069,25 +24062,22 @@
     "linkedChallengeDraft": "«{{ name }}» quedó en borrador: su nodo sigue oculto hasta que lo publiques."
   },
   "islandCard": {
-    "complete": "✅ Completada",
+    "review": "Repasar isla",
     "completeShort": "✅ Completa",
-    "noDescription": "Sin descripción",
     "towerOne": "torre",
     "towerMany": "torres",
-    "stars": "⭐ {{ visited }}/{{ total }} estrellas",
+    "stars": "{{ visited }}/{{ total }} completados",
     "enterTitle": "Entrar a los desafíos de esta isla [Enter]",
     "docking": "⛵ ATRACANDO EN EL PUERTO...",
-    "hoverCta": "Clic para navegar hacia la isla",
     "towers": "{{ n }} {{ word }}",
     "contents": "{{ n }} {{ word }}",
     "contentOne": "contenido",
     "contentMany": "contenidos",
     "locked": "🔒 Bloqueada",
     "lockedTitle": "Completá las unidades requisito para entrar",
-    "nextStepLabel": "Siguiente paso:",
-    "zoneOf": "🌀 Zona de {{ name }}",
-    "zoneOne": "🌀 {{ n }} zona",
-    "zoneMany": "🌀 {{ n }} zonas"
+    "zoneOf": "Zona de {{ name }}",
+    "zoneOne": "{{ n }} zona",
+    "zoneMany": "{{ n }} zonas"
   },
   "worldsPage": {
     "groupLabel": "Comisión",
@@ -27254,44 +27244,6 @@
     }
   },
   "mentorEditor": {
-    "errorSession": "No pudimos guardar el personaje guía porque tu sesión venció. Volvé a iniciar sesión.",
-    "errorUnavailable": "No pudimos guardar el personaje guía porque el servicio no está disponible por ahora. Esperá unos minutos y volvé a intentar.",
-    "errorValidation": "No pudimos guardar el personaje guía con estos datos. Revisá el nombre y las opciones elegidas.",
-    "errorLimited": "No pudimos guardar el personaje guía porque hubo demasiadas solicitudes. Esperá unos minutos y volvé a intentar.",
-    "errorNetwork": "No pudimos comunicarnos con el servicio para guardar el personaje guía. Revisá tu conexión y volvé a intentar.",
-    "title": "Personaje guía",
-    "intro": "Es quien recibe a tus alumnos en la Biblioteca de cada unidad. Elegí cómo se llama y cómo se ve.",
-    "name": "Nombre",
-    "nameHint": "Hasta {{ max }} caracteres. Vacío: Hernán.",
-    "hairLabel": "Pelo",
-    "hair": {
-      "short": "Corto",
-      "long": "Largo",
-      "bald": "Pelado"
-    },
-    "hairColor": "Color del pelo",
-    "beard": "Con barba",
-    "beardColor": "Color de la barba",
-    "color": {
-      "white": "Blanco",
-      "lightGrey": "Gris claro",
-      "grey": "Gris",
-      "darkGrey": "Gris oscuro",
-      "black": "Negro",
-      "brown": "Castaño",
-      "blond": "Rubio",
-      "red": "Pelirrojo"
-    },
-    "fixed": "La túnica y el libro son siempre los mismos; en cada bioma lleva además un accesorio propio (un mate, un sable y un loro...).",
-    "save": "Guardar",
-    "saving": "Guardando…",
-    "restore": "Volver al {{ name }} original",
-    "saved": "Personaje guía guardado",
-    "errorSave": "No pudimos guardar el personaje guía. Revisá los campos e intentá de nuevo en unos minutos.",
-    "loadErrorTitle": "No pudimos cargar el personaje guía del curso",
-    "loadErrorBody": "Por ahora no podés ver ni cambiar cómo se llama y cómo se ve. Reintentá antes de guardar cambios, así no pisás lo que ya está configurado.",
-    "retry": "Reintentar",
-    "errorForbidden": "Solo el profesor a cargo del curso puede cambiar el personaje guía.",
     "previewAria": "Vista previa de {{ name }}",
     "rotateHint": "Arrastrá para rotar el personaje. También podés usar las flechas izquierda y derecha.",
     "noPreview": "Tu navegador no puede mostrar la vista previa 3D."
