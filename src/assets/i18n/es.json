@@ -7053,6 +7053,8 @@
         "loadingDetail": "Cargando la meta...",
         "loadFailedTitle": "No pudimos cargar las metas",
         "loadFailedDetailTitle": "No pudimos cargar la meta",
+        "reloadFailedTitle": "No pudimos actualizar la meta",
+        "reloadFailedDescription": "Lo que ves puede no estar al día.",
         "loadFailed": "Probá de nuevo en unos segundos.",
         "retry": "Reintentar",
         "notFoundTitle": "No encontramos esta meta",
@@ -7293,6 +7295,7 @@
         "today": "día de hoy",
         "averagePerOrder": "Promedio por pedido",
         "byType": "Unidades por tipo de ítem",
+        "byTypeUnavailable": "No pudimos leer el catálogo, así que no podemos separar las unidades por tipo.",
         "unitsOf": "Unidades de {{ type }}",
         "preset": {
           "week": "Últimos 7 días",
@@ -8328,8 +8331,10 @@
       "invitedTo": "Te invitó a {{ group }}",
       "wantsToWrite": "Quiere enviarte un mensaje",
       "someone": "Alguien",
-      "accept": "Aceptar",
-      "decline": "Rechazar",
+      "acceptInvitationFrom": "Aceptar invitación de {{ name }}",
+      "declineInvitationFrom": "Rechazar invitación de {{ name }}",
+      "acceptRequestFrom": "Aceptar solicitud de {{ name }}",
+      "declineRequestFrom": "Rechazar solicitud de {{ name }}",
       "accepted": "Aceptaste la solicitud",
       "declined": "Rechazaste la solicitud",
       "error": "No se pudo responder la solicitud. Intentá de nuevo.",
@@ -8527,6 +8532,11 @@
       "changeVote": "Cambiar voto",
       "voting": "Guardando…",
       "close": "Cerrar encuesta",
+      "closeConfirm": {
+        "title": "¿Cerrar la encuesta?",
+        "message": "Se termina la votación para todos y no se puede deshacer.",
+        "confirm": "Cerrar encuesta"
+      },
       "createTitle": "Nueva encuesta",
       "question": "Pregunta",
       "questionPlaceholder": "¿Qué querés preguntarle al curso?",
@@ -14701,6 +14711,7 @@
       },
       "retry": "Reintentar",
       "pickCourse": "Elegir otro curso",
+      "identityIncomplete": "No pudimos leer los nombres, legajos o grupos de los alumnos. El ranking está completo, pero algunas filas pueden aparecer sin nombre.",
       "dataStatus": {
         "degraded": "Faltan algunos datos (vidas, nivel o nombres). El orden por XP está al día.",
         "staleToday": "No pudimos actualizar el ranking. Datos guardados: {{ time }}.",
@@ -25239,6 +25250,9 @@
       "deleteTitle": "¿Eliminar este perfil?",
       "deleteMessage": "«{{ name }}» dejará de aparecer en tu biblioteca.",
       "deleteConfirm": "Eliminar perfil",
+      "applyConfirmTitle": "¿Usar esta rúbrica?",
+      "applyConfirmMessage": "«{{ name }}» pasa a ser la rúbrica de este desafío y reemplaza la actual.",
+      "applyConfirm": "Usar rúbrica",
       "deleted": "Perfil «{{ name }}» eliminado de tu biblioteca.",
       "deleteInUse": "No se puede eliminar «{{ name }}» porque todavía lo usa uno de tus desafíos. Elegí otra rúbrica en ese desafío y volvé a intentar.",
       "deleteMissing": "El perfil «{{ name }}» ya no está en tu biblioteca. Actualizamos la lista.",
@@ -27315,6 +27329,8 @@
       "reopen": "Abrir Discord de nuevo",
       "confirm": "Confirmar",
       "invalidBot": "Pegá la URL completa de Discord o el ID del servidor.",
+      "confirming": "Confirmando…",
+      "pasteRequired": "Pegá la URL que te dio Discord antes de confirmar.",
       "invalidUser": "Pegá la URL completa de Discord, con state y code."
     },
     "externalGroups": {
