@@ -3,6 +3,7 @@
   [messagesLabel]="'kit.topbar.messages' | t"
   [unreadLabel]="'kit.topbar.unread' | t"
   class="topbar"
+  [class.with-brand]="showBrand()"
 >
   @if (routePrefix()) {
     <app-organization-brand
@@ -14,21 +15,20 @@
     />
   } @else if (logoEnabled) {
     <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
-  }
-  <!-- On the role's home the trail is empty: the bar shows only the home shortcut. On platform
-       there is no home shortcut, so an empty trail would leave an empty navigation landmark. -->
-  @if (!isPlatform() || breadcrumb.items().length) {
-    <generic-breadcrumb
-      [items]="breadcrumb.items()"
-      [showHome]="!isPlatform()"
-      [homeLabel]="'navbar.breadcrumbHome' | t"
-      [navLabel]="'navbar.breadcrumb' | t"
-      (homeClick)="goHome()"
-      (itemClick)="breadcrumb.go($event)"
-    />
+  } @else if (showBrand()) {
+    <a class="tpi-brand brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">
+      {{ brandName() || ('organization.platform.navigation.brand' | t) }}
+    </a>
   }
 
   <div end class="actions">
+    @if (hasOrganizationContext()) {
+      <app-quick-search
+        class="quick-search"
+        [destinations]="destinations()"
+        [routePrefix]="routePrefix()"
+      />
+    }
     @if (hasOrganizationContext()) {
       @if (hasChat()) {
         <generic-popover
@@ -154,6 +154,18 @@
                 >
                   <generic-icon name="key" [size]="18" />
                   {{ 'navbar.account.aiKeys' | t }}
+                </a>
+              </li>
+            }
+            @if (viewsGitCredentials()) {
+              <li>
+                <a
+                  class="menu-item"
+                  [routerLink]="scopePath('/profile/git-credentials')"
+                  (click)="closeMenu()"
+                >
+                  <generic-icon name="terminal" [size]="18" />
+                  {{ 'navbar.account.gitCredentials' | t }}
                 </a>
               </li>
             }

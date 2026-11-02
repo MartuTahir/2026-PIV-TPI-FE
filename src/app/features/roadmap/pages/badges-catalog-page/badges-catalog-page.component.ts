@@ -77,6 +77,7 @@ import {
   CRITERION_LABEL,
   CRITERION_SPECIFIC_NODE,
   isBadgeEditable,
+  isBuiltDescription,
   CRITERIA_WITH_VALUE,
   BadgeCriterion,
   BadgeCatalog,
@@ -936,7 +937,11 @@ export class BadgesCatalogPageComponent {
     this.cancelForm();
     this.editing.set(badge);
     this.name.set(badge.name);
-    this.description.set(badge.description ?? '');
+    // A description built from the rule is not the teacher's text: left blank, it is built again
+    // on save, so a teacher reading another language is not handed the stored Spanish to keep.
+    const stored = badge.description ?? '';
+    const description = stored !== '' && isBuiltDescription(stored, badge) ? '' : stored;
+    this.description.set(description);
     // The backend stores the icon code in upper case; the picker's keys are lower case. A code
     // that is missing or not in the picker leaves no icon chosen, so saving asks to pick one.
     const icon = badge.code?.toLowerCase();
@@ -947,7 +952,7 @@ export class BadgesCatalogPageComponent {
     );
     this.editBaseline.set({
       name: badge.name,
-      description: badge.description ?? '',
+      description,
       icon: this.iconSel(),
       tier: badge.iconTier ?? null,
       type: badge.type,

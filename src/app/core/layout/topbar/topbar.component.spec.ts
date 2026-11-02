@@ -116,9 +116,6 @@ describe('TopbarComponent', () => {
 
     expect(host().querySelector('app-notification-bell')).toBeNull();
     expect(host().querySelector('.chat-trigger')).toBeNull();
-    // The platform home is Organizations, already the first crumb: no home crumb, and with an
-    // empty trail no empty navigation landmark either.
-    expect(host().querySelector('generic-breadcrumb')).toBeNull();
     expect(createPolling).not.toHaveBeenCalled();
     expect(polling.start).not.toHaveBeenCalled();
 
@@ -180,6 +177,40 @@ describe('TopbarComponent', () => {
       expect(chipPhoto()).toBeNull();
       expect(expired).toBe(1);
     });
+  });
+
+  it('offers "Mis credenciales de Git" right after the AI keys for a professor', () => {
+    trigger().click();
+    fixture.detectChanges();
+
+    const hrefs = Array.from(menu()!.querySelectorAll('a.menu-item')).map(item =>
+      item.getAttribute('href'),
+    );
+    const aiKeys = hrefs.indexOf('/profile/ai-keys');
+    const gitCredentials = hrefs.indexOf('/profile/git-credentials');
+
+    expect(aiKeys).toBeGreaterThanOrEqual(0);
+    expect(gitCredentials).toBe(aiKeys + 1);
+    expect(menu()!.textContent).toContain('navbar.account.gitCredentials');
+  });
+
+  it('hides the Git credentials for a student without the read capability', () => {
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('STUDENT'),
+      organizationId: 'org-tup',
+      organizationSlug: 'tup',
+    });
+    fixture.componentRef.setInput('user', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      role: 'STUDENT',
+    });
+    fixture.detectChanges();
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()!.querySelector('a[href="/profile/git-credentials"]')).toBeNull();
+    expect(menu()!.querySelector('a[href="/profile/ai-keys"]')).toBeNull();
   });
 
   it('offers the light and dark theme in the account menu, with no color blind or dyslexia switch', () => {

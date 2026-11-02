@@ -255,6 +255,14 @@ describe('theoretical challenge authorization', () => {
     }
   });
 
+  it('starts the trail of the generator at its own group, not at the challenges of its URL', () => {
+    const group = ROUTES.find(route =>
+      route.children?.some(child => child.path === 'generator/:cohortId/requests/:requestId'),
+    );
+
+    expect(group?.data?.['breadcrumbRoot']).toBe(true);
+  });
+
   it('sends the crumb of the generator group to the generator of the same course (HU120)', () => {
     const group = ROUTES.find(route =>
       route.children?.some(child => child.path === 'generator/:cohortId/requests/:requestId'),

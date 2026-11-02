@@ -155,20 +155,31 @@ export class AuthService {
   }
 
   /**
-   * Signs in with a Google account that is already linked. No code is sent: the
-   * session is the same one a correct second-factor code opens. The button explains its failure.
+   * Signs in with a Google account that is already linked. Google replaces the password, not the
+   * second factor: like the password step, it answers with a challenge, or with a session when a
+   * trusted-device cookie skipped it (the claims are loaded then). The button explains its failure.
    */
-  loginWithGoogle(credential: string): Observable<SessionResponse> {
+  loginWithGoogle(credential: string): Observable<LoginResponse> {
     const url = isPlatformNamespace(this.router) ? API.platformGoogleLogin : API.googleLogin;
-    return this.http.post<SessionResponse>(url, { credential }, { context: skipErrorToast() }).pipe(
-      tap(session => this.scheduleSilentRefresh(session.expiresIn)),
-      switchMap(session => this.populateClaims(session)),
-    );
+    return this.http
+      .post<LoginResponse>(url, { credential }, { context: skipErrorToast() })
+      .pipe(
+        switchMap(response =>
+          isLoginChallenge(response) ? of(response) : this.adoptSession(response),
+        ),
+      );
   }
 
-  /** Shares one refresh request between concurrent callers in this tab. */
+  /**
+   * Shares one refresh request between concurrent callers in this tab. `quiet` only skips the
+   * error toast, for a screen that shows the failure or goes on without it; `silent` also keeps a
+   * 401 from ending the session.
+   *
+   * Note: concurrent callers share the in-flight request and therefore receive the HttpContext
+   * (e.g. quiet/silent flags) configured by the first caller that initiated the request.
+   */
   refresh(
-    options: { silent?: boolean; boot?: boolean; namespace?: 'platform' } = {},
+    options: { silent?: boolean; boot?: boolean; quiet?: boolean; namespace?: 'platform' } = {},
   ): Observable<SessionResponse> {
     if (this.refreshInFlight$) {
       return this.refreshInFlight$;
@@ -178,7 +189,7 @@ export class AuthService {
     // session warning toast. The interceptor must not add its error toast on top.
     const context = new HttpContext()
       .set(SILENT_AUTH_CHECK, options.silent ?? false)
-      .set(SKIP_ERROR_TOAST, options.silent ?? false)
+      .set(SKIP_ERROR_TOAST, (options.silent ?? false) || (options.quiet ?? false))
       .set(BOOT_SESSION_CHECK, options.boot ?? false);
     this.refreshInFlight$ = this.postRefresh(
       context,
@@ -462,8 +473,11 @@ export class AuthService {
       : body;
   }
 
+  /** The onboarding page explains a failed step itself. */
   patchOnboarding(body: OnboardingRequest): Observable<void> {
-    return this.http.patch<void>(API.onboarding, body);
+    return this.http.patch<void>(API.onboarding, body, {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+    });
   }
 
   /** Updates onboarding claims locally after the server closes the gate. */

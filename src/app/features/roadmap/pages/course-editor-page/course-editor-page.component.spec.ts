@@ -141,7 +141,8 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
 
     const nodes = page.querySelector<HTMLElement>('#course-editor-panel-nodes');
     expect(page.querySelector('app-mentor-editor')).not.toBeNull();
-    expect(mentors.fetch).toHaveBeenCalledWith(COURSE_SEED_ID);
+    // Quiet: the tab shows a failed read in its own callout.
+    expect(mentors.fetch).toHaveBeenCalledWith(COURSE_SEED_ID, { quiet: true });
     expect(page.querySelector<HTMLInputElement>('app-mentor-editor input')?.value).toBe('Marta');
     // Hidden, not destroyed: back on the nodes view the map keeps its zoom and position
     expect(nodes?.hidden).toBe(true);
@@ -201,6 +202,84 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
 
     expect(TestBed.inject(Router).url).toBe(`/teacher/course/${COURSE_SEED_ID}/map?tab=guia`);
     expect(page.querySelector('app-mentor-editor')).not.toBeNull();
+  });
+
+  describe('unsaved guide changes (audit 2026-10-27, theme 05)', () => {
+    /** Opens the guide tab and types a new name without saving it. */
+    async function openDirtyGuide(): Promise<{
+      page: HTMLElement;
+      editor: CourseEditorPageComponent;
+    }> {
+      const page = await open(COURSE_SEED_ID, '?tab=guia');
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      const input = page.querySelector<HTMLInputElement>('app-mentor-editor input')!;
+      input.value = 'Rosa';
+      input.dispatchEvent(new Event('input'));
+      harness.detectChanges();
+      const editor = harness.fixture.debugElement.query(By.directive(CourseEditorPageComponent))
+        .componentInstance as CourseEditorPageComponent;
+      return { page, editor };
+    }
+
+    async function settle(): Promise<void> {
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    }
+
+    it('asks before another tab drops them, and keeps them when the teacher stays', async () => {
+      const { page, editor } = await openDirtyGuide();
+      expect(editor.guideDirty()).toBe(true);
+
+      page.querySelectorAll<HTMLElement>('[role="tab"]')[2].click();
+      await settle();
+
+      expect(editor.confirmGuideDiscard()).toBe(true);
+      expect(TestBed.inject(Router).url).toContain('tab=guia');
+
+      editor.resolveGuideDiscard(false);
+      await settle();
+
+      expect(TestBed.inject(Router).url).toContain('tab=guia');
+      expect(page.querySelector<HTMLInputElement>('app-mentor-editor input')?.value).toBe('Rosa');
+    });
+
+    it('opens the tab that was asked for once the teacher discards them', async () => {
+      const { page, editor } = await openDirtyGuide();
+
+      page.querySelectorAll<HTMLElement>('[role="tab"]')[2].click();
+      await settle();
+      editor.resolveGuideDiscard(true);
+      await settle();
+
+      expect(TestBed.inject(Router).url).toBe(`/teacher/course/${COURSE_SEED_ID}/roadmaps`);
+      expect(editor.guideDirty()).toBe(false);
+    });
+
+    it('asks before leaving the course editor, and lets it go untouched', async () => {
+      const { editor } = await openDirtyGuide();
+
+      const answer = editor.canLeave();
+      expect(editor.confirmGuideDiscard()).toBe(true);
+      editor.resolveGuideDiscard(true);
+
+      await expect(answer).resolves.toBe(true);
+      expect(editor.canLeave()).toBe(true);
+    });
+
+    it('lets a navigation away win over a tab change waiting on the same confirmation', async () => {
+      const { page, editor } = await openDirtyGuide();
+
+      page.querySelectorAll<HTMLElement>('[role="tab"]')[2].click();
+      await settle();
+      const answer = editor.canLeave();
+      editor.resolveGuideDiscard(true);
+      await settle();
+
+      await expect(answer).resolves.toBe(true);
+      // Only the navigation goes on: the tab asked for first is not opened on top of it.
+      expect(TestBed.inject(Router).url).toContain('tab=guia');
+    });
   });
 
   it('saving the guide confirms it with a toast (T-69.2)', async () => {

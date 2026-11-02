@@ -1445,6 +1445,19 @@ describe('ChallengeCreatePageComponent', () => {
     return TestBed.inject(AuthoringParametersService) as unknown as FakeAuthoringParametersService;
   }
 
+  it('says the experience values failed to load and asks the service to read them again', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-challenge-rules-card .xp-unavailable')).toBeNull();
+
+    parameters().failed.set(true);
+    fixture.detectChanges();
+    const notice = root.querySelector('app-challenge-rules-card .xp-unavailable');
+
+    expect(notice).not.toBeNull();
+    notice?.querySelector('button')?.click();
+    expect(parameters().reloads).toBe(1);
+  });
+
   it('accepts retries above three, which PAR-13 now allows', () => {
     parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 5 });
     fillRequired();
@@ -2071,7 +2084,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(bindSpy).toHaveBeenCalled();
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
     });
@@ -2088,7 +2101,7 @@ describe('ChallengeCreatePageComponent', () => {
       });
 
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: `/courses/${COHORT_ID}/general` },
       ]);
     });
@@ -2166,7 +2179,7 @@ describe('ChallengeCreatePageComponent', () => {
       await fixture.whenStable();
 
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
     });
@@ -2233,7 +2246,7 @@ describe('ChallengeCreatePageComponent', () => {
       await fixture.whenStable();
 
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Curso', path: COURSE_RETURN_URL },
       ]);
     });
@@ -2268,7 +2281,7 @@ describe('ChallengeCreatePageComponent', () => {
 
       expect(component.isReadOnly()).toBe(true);
       expect(parentFactory?.()).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: COURSE_RETURN_URL },
       ]);
       expect(component.cancelButtonKey()).toBe('challengeForm.backToCourse');

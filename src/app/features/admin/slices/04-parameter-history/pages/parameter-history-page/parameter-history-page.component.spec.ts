@@ -226,6 +226,16 @@ describe('ParameterHistoryPageComponent', () => {
     expect(resource.reloadCalls).toBe(1);
   });
 
+  it('should explain an empty history with an empty state, not an info callout', async () => {
+    await createFixture({ value: [] });
+
+    const empty = element().querySelector('generic-empty-state');
+
+    expect(empty?.textContent).toContain('Sin historial');
+    expect(empty?.textContent).toContain('No se registran cambios históricos adicionales');
+    expect(element().querySelector('generic-callout')).toBeNull();
+  });
+
   it('should have no back link: the breadcrumb goes up to the catalog', async () => {
     await createFixture({ value: [] });
 

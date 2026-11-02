@@ -485,18 +485,20 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.grades.description',
         },
       },
+      // The integrity tab became the submissions to review: a saved link keeps working.
+      { path: 'integrity', redirectTo: 'review-queue', pathMatch: 'full' },
       {
-        path: 'integrity',
-        title: titleOf('courses.routes.integrity.title'),
+        path: 'review-queue',
+        title: titleOf('courses.routes.reviewQueue.title'),
         canMatch: [permissionGuard('viewAttemptEvidence')],
         canActivate: [cohortProfessorGuard],
         loadComponent: () =>
-          import('./pages/cohort-integrity-page/cohort-integrity-page.component').then(
-            m => m.CohortIntegrityPageComponent,
+          import('./pages/cohort-review-queue-page/cohort-review-queue-page.component').then(
+            m => m.CohortReviewQueuePageComponent,
           ),
         data: {
-          title: 'courses.routes.integrity.title',
-          description: 'courses.routes.integrity.description',
+          title: 'courses.routes.reviewQueue.title',
+          description: 'courses.routes.reviewQueue.description',
         },
       },
       {

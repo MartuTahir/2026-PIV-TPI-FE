@@ -1,8 +1,22 @@
 @if (missing()) {
   <generic-empty-state [title]="'hexWorld.notFound' | t">
-    <a genericButton action variant="primary" size="sm" routerLink="/courses">
-      {{ 'hexWorld.backToClasses' | t }}
-    </a>
+    @if (missingCourseId(); as courseId) {
+      <!-- The unit is not in this course's roadmap: back to its archipelago to pick one. -->
+      <a
+        genericButton
+        action
+        variant="primary"
+        size="sm"
+        [routerLink]="['/roadmap/play', courseId]"
+        [queryParams]="unitQuery()"
+      >
+        {{ 'hexWorld.backToArchipelago' | t }}
+      </a>
+    } @else {
+      <a genericButton action variant="primary" size="sm" routerLink="/courses">
+        {{ 'hexWorld.backToClasses' | t }}
+      </a>
+    }
   </generic-empty-state>
 } @else if (lookupFailed()) {
   <app-error-state
@@ -499,24 +513,8 @@
           {{ 'hexWorld.challengeTitle' | t: { title: challenge()!.title } }}
         </generic-title>
         @if (isStudentSession()) {
-          @if (question(); as q) {
-            <p class="hud-question">{{ q.text }}</p>
-            <div class="hud-options">
-              @for (o of q.options; track o) {
-                <generic-button
-                  variant="secondary"
-                  size="sm"
-                  class="hud-answer"
-                  (click)="answer(o)"
-                >
-                  {{ o }}
-                </generic-button>
-              }
-            </div>
-            @if (wrongMsg()) {
-              <p class="hud-wrong ui-font">{{ wrongMsg() }} {{ 'hexWorld.tryAgain' | t }}</p>
-            }
-          }
+          <!-- Only towers without a challenge of the Motor open this panel for a student. -->
+          <p class="hud-text">{{ 'hexWorld.challengeUnavailable' | t }}</p>
         } @else {
           <!-- Teacher preview: the challenge as the roadmap knows it, read-only. -->
           @if (challengeActivity(); as a) {

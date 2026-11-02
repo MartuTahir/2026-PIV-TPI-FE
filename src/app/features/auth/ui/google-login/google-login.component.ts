@@ -3,13 +3,17 @@ import { ActivatedRoute, Router } from '@angular/router';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import {
+  authScopedPath,
   defaultAuthenticatedPath,
   safeAuthReturnUrl,
 } from '../../../../core/auth/auth-navigation.util';
 import { GoogleButtonComponent } from '../../../../core/google/google-button.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { isLoginChallenge } from '../../../../core/models/auth.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { LoginFlowState } from '../../../../core/services/login-flow-state.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { AuthStageController } from '../auth-stage/auth-stage.controller';
 
 const ERROR_KEYS: Record<string, string> = {
   'google-not-linked': 'auth.google.errors.notLinked',
@@ -21,9 +25,10 @@ const ERROR_KEYS: Record<string, string> = {
 
 /**
  * "Continue with Google". It is its own component and is not part of the
- * password form: it only exchanges Google's token for a session. A Google that
- * is not linked does not create an account; the person is told to link it from
- * the profile. It never opens the code screen.
+ * password form: it exchanges Google's token for the same answer as the password
+ * step. A trusted browser gets its session; any other one continues on the code
+ * screen. A Google that is not linked does not create an account; the person is
+ * told to link it from the profile.
  */
 @Component({
   selector: 'app-google-login',
@@ -50,6 +55,9 @@ export class GoogleLoginComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
+  private readonly loginFlowState = inject(LoginFlowState);
+  /** Present when the page renders inside the auth stage; without it every change is immediate. */
+  private readonly stage = inject(AuthStageController, { optional: true });
 
   protected readonly loading = signal(false);
 
@@ -57,13 +65,37 @@ export class GoogleLoginComponent {
     if (this.loading()) return;
     this.loading.set(true);
     this.auth.loginWithGoogle(credential).subscribe({
-      next: () => {
-        this.loading.set(false);
+      next: response => {
         const target = safeAuthReturnUrl(
           this.router,
           this.route.snapshot.queryParamMap.get('returnUrl'),
         );
-        void this.router.navigateByUrl(target ?? defaultAuthenticatedPath(this.router));
+        if (!isLoginChallenge(response)) {
+          // A trusted-device cookie skipped the second factor: the session is already open.
+          this.loading.set(false);
+          void this.router.navigateByUrl(target ?? defaultAuthenticatedPath(this.router));
+          return;
+        }
+        // Google replaced the password, not the code: it is asked on the same screen as after a password.
+        // No email was typed here, and the code screen reads the masked one the server sent.
+        this.loginFlowState.set({
+          challengeId: response.challengeId,
+          email: '',
+          returnUrl: target,
+          maskedEmail: response.maskedEmail,
+          channel: response.channel,
+          alternateAvailable: response.alternateAvailable,
+          secondFactor: response.secondFactor ?? 'EMAIL',
+          rememberDeviceAllowed: response.rememberDeviceAllowed ?? false,
+        });
+        // Stays loading until the code screen opens, so a second pick can't start another challenge.
+        const goToCode = (): void => {
+          void this.router
+            .navigateByUrl(authScopedPath(this.router, 'verify-code'))
+            .finally(() => this.loading.set(false));
+        };
+        if (this.stage) this.stage.turn(goToCode);
+        else goToCode();
       },
       error: (error: unknown) => this.fail(error),
     });
