@@ -154,7 +154,7 @@ describe('CohortAiCreditsPageComponent', () => {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(7);
+    expect(host.querySelectorAll('app-course-ai-section-nav a').length).toBe(5);
     expect(host.querySelector('app-course-ai-settings')).not.toBeNull();
     expect(host.textContent).toContain('Este curso no tiene IA habilitada');
     expect(http.match(() => true)).toEqual([]);
@@ -284,12 +284,10 @@ describe('CohortAiCreditsPageComponent', () => {
       'Proveedores LLM',
       'Modelos LLM',
       'Calibración',
-      'Rúbrica',
-      'Golden Set',
       'Créditos',
       'Consumo',
     ]);
-    expect(tabs[5].getAttribute('aria-current')).toBe('page');
+    expect(tabs[3].getAttribute('aria-current')).toBe('page');
     // The student name is the only control that opens the detail (no row click).
     const link = [...host.querySelectorAll<HTMLAnchorElement>('a.student-link')].find(anchor =>
       anchor.textContent?.includes('Ana Pérez'),

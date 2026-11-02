@@ -40,7 +40,6 @@
       <app-organization-attention-list
         [groups]="attention().groups"
         [canEditBrand]="canEditBrand()"
-        [canManageDomains]="canManageDomains()"
         [canSuspend]="canSuspend()"
         [busyId]="mutatingId()"
         (reactivate)="reactivateFromList($event)"

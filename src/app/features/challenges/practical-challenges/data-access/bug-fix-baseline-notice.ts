@@ -1,3 +1,4 @@
+import { previewExecutionErrorKey } from './preview-execution-error';
 import { BugFixBaseline, BugFixPreview } from './challenge-authoring.models';
 import { httpStatus } from './attempt-workspace.state';
 import { WorkspaceFileDto } from './practical-challenges.models';
@@ -350,7 +351,9 @@ export function bugFixPreviewNotice(preview: BugFixPreview | null): BugFixBaseli
         key,
         kind: 'error',
         titleKey: `${KEY}.previewFailedTitle`,
-        detailKey: `${KEY}.${EXECUTION_ERRORS[normalizedCode(preview.errorCode) ?? ''] ?? 'previewFailed'}`,
+        detailKey:
+          previewExecutionErrorKey(preview.errorCode) ??
+          `${KEY}.${EXECUTION_ERRORS[normalizedCode(preview.errorCode) ?? ''] ?? 'previewFailed'}`,
         params: {},
       };
   }
