@@ -158,6 +158,16 @@
           </div>
         </div>
       </footer>
+    } @else if (canClone()) {
+      <footer class="tile-foot">
+        <div class="actions">
+          <div class="actions-end">
+            <generic-button variant="ghost" size="sm" type="button" (click)="onCloneCohort()">
+              {{ 'courses.card.clone' | t }}
+            </generic-button>
+          </div>
+        </div>
+      </footer>
     }
   </article>
 }

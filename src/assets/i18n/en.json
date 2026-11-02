@@ -16930,6 +16930,7 @@
       "roadmap": "Adventure Mode",
       "roadmapAria": "Open {{ name }} in Adventure Mode (3D Roadmap)",
       "readOnly": "Read only",
+      "clone": "Clone",
       "periodAria": "Course period",
       "period": "Period",
       "duration": "Duration: {{ value }}",

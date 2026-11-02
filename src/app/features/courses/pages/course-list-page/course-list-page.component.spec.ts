@@ -930,6 +930,19 @@ describe('CourseListPageComponent', () => {
       ]);
     });
 
+    it('opens the creation modal with the course picked as the origin to clone', () => {
+      component.openCreateCohortModal();
+      const origin = component.cloneableCohorts()[0];
+
+      component.openCreateCohortModal(origin);
+
+      expect(component.selectedCohortToClone()?.id).toBe(origin.id);
+      expect(component.isCreateCohortModalOpen()).toBe(true);
+
+      component.openCreateCohortModal();
+      expect(component.selectedCohortToClone()).toBeNull();
+    });
+
     it('explains when clone origins fail to load and retries the list', () => {
       coursesService.cloneOriginsResponse = throwError(
         () => new HttpErrorResponse({ status: 500 }),

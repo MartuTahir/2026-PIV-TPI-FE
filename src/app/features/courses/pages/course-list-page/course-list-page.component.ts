@@ -319,7 +319,9 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
                   [view]="view()"
+                  [canClone]="canCreateCohort()"
                   (viewCohort)="onViewCohort($event)"
+                  (cloneCohort)="openCreateCohortModal($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
                 />
               }
@@ -331,7 +333,9 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
                   [cohort]="cohort"
                   [currentUser]="currentUser()"
                   [view]="view()"
+                  [canClone]="canCreateCohort()"
                   (viewCohort)="onViewCohort($event)"
+                  (cloneCohort)="openCreateCohortModal($event)"
                   (openRoadmap)="onOpenRoadmap($event)"
                 />
               }
@@ -986,11 +990,15 @@ export class CourseListPageComponent {
       });
   }
 
-  openCreateCohortModal(): void {
+  /**
+   * Opens the creation modal. With a course it opens ready to clone that one.
+   * @param originCohort course to clone, when the person asked from its card
+   */
+  openCreateCohortModal(originCohort?: CourseCohortItem): void {
     if (!this.canCreateCohort()) {
       return;
     }
-    this.selectedCohortToClone.set(null);
+    this.selectedCohortToClone.set(originCohort ?? null);
     this.newCourseBaseId.set('');
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);

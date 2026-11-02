@@ -16927,6 +16927,7 @@
       "roadmap": "Modo Aventura",
       "roadmapAria": "Abrir {{ name }} no Modo Aventura (Roadmap 3D)",
       "readOnly": "Somente leitura",
+      "clone": "Clonar",
       "periodAria": "Período do curso",
       "period": "Período",
       "duration": "Duração: {{ value }}",
