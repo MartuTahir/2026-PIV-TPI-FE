@@ -112,6 +112,8 @@ function averageProgress(group: StabilityGroup): number | null {
 const PAGE_SIZE = 5;
 /** While a run is going, the history asks again this often. */
 const REFRESH_MS = 10_000;
+/** How many refreshes a just launched run may take to show up in the history. */
+const MAX_PENDING_POLLS = 6;
 
 /**
  * "Lanzar calibración": pick a published rubric and the test cases prepared for it and measure the
@@ -240,8 +242,7 @@ export class LaunchCalibrationPageComponent {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
           this.page.set(1);
           this.groups.reload();
-          this.pendingRunId.set(run.id);
-          this.openRun(run.id);
+          this.waitForRun(run.id);
         },
         error: (failure: unknown) => {
           const code = calibrationErrorCode(failure);
@@ -345,6 +346,8 @@ export class LaunchCalibrationPageComponent {
   });
   /** A run just launched: the history may not list it yet, so it is not "missing". */
   private readonly pendingRunId = signal<string | null>(null);
+  /** Refreshes of the history spent waiting for `pendingRunId`. */
+  private pendingPolls = 0;
   /** The run of `?run=` does not exist (any more) in this course. */
   readonly runNotFound = computed(
     () =>
@@ -432,9 +435,14 @@ export class LaunchCalibrationPageComponent {
     effect(() => {
       if (this.runNotFound()) untracked(() => this.detailOpen.set(false));
     });
-    // The history lists the launched run: from here on it is an ordinary run.
+    // The history lists the launched run: its drawer opens and it is an ordinary run from here on.
     effect(() => {
-      if (this.selectedGroup()) untracked(() => this.pendingRunId.set(null));
+      if (this.pendingRunId() && this.selectedGroup()) {
+        untracked(() => {
+          this.pendingRunId.set(null);
+          this.detailOpen.set(true);
+        });
+      }
     });
     // The numbers of each run of the open start, once it ends.
     effect(() => {
@@ -465,12 +473,24 @@ export class LaunchCalibrationPageComponent {
     const refresh = interval(REFRESH_MS).subscribe(() => {
       const running =
         !!this.pendingRunId() || this.allGroups().some(group => group.state === 'RUNNING');
+      if (this.pendingRunId() && ++this.pendingPolls > MAX_PENDING_POLLS) {
+        // It never showed up: the history keeps its own refresh and the row appears when it does.
+        this.pendingRunId.set(null);
+      }
       if (running && !this.groups.isLoading()) this.groups.reload();
     });
     this.destroyRef.onDestroy(() => refresh.unsubscribe());
   }
 
+  /** Selects a run that was just launched and opens its drawer once the history lists it. */
+  private waitForRun(id: string): void {
+    this.pendingPolls = 0;
+    this.pendingRunId.set(id);
+    this.selectedId.set(id);
+  }
+
   openRun(id: string): void {
+    this.pendingRunId.set(null);
     this.selectedId.set(id);
     this.detailOpen.set(true);
   }
