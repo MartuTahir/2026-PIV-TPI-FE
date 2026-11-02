@@ -16899,6 +16899,12 @@
         "step2": "Disponibles: lo que todavía puede usar; ya descuenta lo consumido y lo reservado.",
         "step3": "Estado: aparece solo si hay algo que atender. \"Bloqueado\" significa que no puede usar la IA hasta resolverlo; \"Se activa en su primer uso\" no lo frena."
       },
+      "myAiCredits": {
+        "title": "Tus créditos de IA",
+        "step1": "Disponibles: lo que todavía podés usar con la asistencia de IA. Ya descuenta lo que usaste.",
+        "step2": "Asignados: el total que te dio el equipo docente. Consumidos: lo que ya usaste.",
+        "step3": "Los créditos no son plata: son el límite de cuánto podés usar la IA en este curso."
+      },
       "dashboardSummary": {
         "title": "Resumen de la cohorte",
         "step1": "El Resumen junta los números de toda la cohorte en ocho bloques: matrícula, asistencia, avance, XP semanal, comunidad, riesgo académico, uso de IA y encuestas. Con los filtros podés ver la XP y la asistencia de un alumno en el período que elijas; el uso de IA también sigue ese período.",
@@ -17428,6 +17434,7 @@
       "participants": "Participantes",
       "attendance": "Asistencias",
       "wellbeing": "Bienestar",
+      "myAiCredits": "Mis créditos de IA",
       "grades": "Calificaciones",
       "questionBank": "Banco de preguntas",
       "groups": "Grupos",
@@ -31940,6 +31947,46 @@
       "total": "Presupuesto total en Créditos",
       "distributable": "Créditos disponibles para repartir",
       "unconfigured": "El presupuesto del curso todavía no está configurado. Las recargas no están disponibles."
+    }
+  },
+  "myAiCredits": {
+    "title": "Mis créditos de IA",
+    "description": "Cuánto te queda para usar la asistencia con IA en este curso.",
+    "balanceTitle": "Tu saldo",
+    "available": "Disponibles",
+    "availableHint": "Créditos que todavía podés usar.",
+    "allocated": "Asignados",
+    "consumed": "Consumidos",
+    "debt": "Usaste {{ amount }} créditos más de los que tenías asignados. Consultá al equipo docente.",
+    "blocked": {
+      "INSUFFICIENT_BUDGET": "Mientras no tengas créditos, la asistencia con IA no va a responder tus consultas. Pedile a tu equipo docente que te asigne más créditos. Podés seguir resolviendo y entregar normalmente.",
+      "PENDING_COURSE_POOL": "Mientras el curso no tenga presupuesto, la asistencia con IA no va a responder tus consultas. Avisale a tu equipo docente. Podés seguir resolviendo y entregar normalmente."
+    },
+    "updated": "Actualizado: {{ date }}",
+    "history": {
+      "title": "Tus movimientos",
+      "reserved": "Tenés {{ amount }} créditos reservados mientras se responden tus solicitudes de IA. No son un consumo: al terminar cada solicitud se descuenta solo lo usado.",
+      "empty": "Todavía no hay movimientos.",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "unit": "créditos",
+      "filters": "Filtrar movimientos por fecha",
+      "emptyRange": "No hay movimientos en esas fechas.",
+      "kinds": {
+        "allocation": "Asignación del curso",
+        "topUp": "Recarga",
+        "usage": "Uso de asistencia",
+        "refund": "Reintegro de créditos",
+        "extraCharge": "Cobro adicional",
+        "confirmed": "Costo confirmado",
+        "reservation": "Reserva",
+        "other": "Movimiento registrado"
+      },
+      "notes": {
+        "refund": "El uso costó menos de lo estimado",
+        "extraCharge": "El uso costó más de lo estimado",
+        "confirmed": "Sin cambios en tus créditos"
+      }
     }
   },
   "roadmapSetup": {

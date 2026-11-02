@@ -16900,6 +16900,12 @@
         "step2": "Disponíveis: o que ainda pode usar; já desconta o consumido e o reservado.",
         "step3": "Estado: aparece só quando há algo a atender. \"Bloqueado\" significa que não pode usar a IA até resolver; \"Ativa no primeiro uso\" não o impede."
       },
+      "myAiCredits": {
+        "title": "Seus créditos de IA",
+        "step1": "Disponíveis: o que você ainda pode usar com a assistência de IA. O que você usou já está descontado.",
+        "step2": "Atribuídos: o total que a equipe docente te deu. Consumidos: o que você já usou.",
+        "step3": "Os créditos não são dinheiro: são o limite de quanto você pode usar a IA neste curso."
+      },
       "dashboardSummary": {
         "title": "Resumo da coorte",
         "step1": "O resumo reúne os números de toda a coorte em oito blocos: matrículas, presença, progresso, XP semanal, comunidade, risco acadêmico, uso de IA e pesquisas. Com os filtros você pode ver o XP e a presença de um aluno no período que escolher; o uso de IA também segue esse período.",
@@ -17429,6 +17435,7 @@
       "participants": "Participantes",
       "attendance": "Presenças",
       "wellbeing": "Bem-estar",
+      "myAiCredits": "Meus créditos de IA",
       "grades": "Avaliações",
       "questionBank": "Banco de perguntas",
       "groups": "Grupos",
@@ -32073,6 +32080,46 @@
       "total": "Orçamento total em Créditos",
       "distributable": "Créditos disponíveis para distribuir",
       "unconfigured": "O orçamento da turma ainda não está configurado. As recargas estão indisponíveis."
+    }
+  },
+  "myAiCredits": {
+    "title": "Meus créditos de IA",
+    "description": "Quanto você ainda tem para usar a assistência com IA neste curso.",
+    "balanceTitle": "Seu saldo",
+    "available": "Disponíveis",
+    "availableHint": "Créditos que você ainda pode usar.",
+    "allocated": "Atribuídos",
+    "consumed": "Consumidos",
+    "debt": "Você usou {{ amount }} créditos a mais do que tinha atribuídos. Consulte a equipe docente.",
+    "blocked": {
+      "INSUFFICIENT_BUDGET": "Enquanto você não tiver créditos, a assistência com IA não vai responder às suas perguntas. Peça à sua equipe docente que atribua mais créditos. Você pode continuar resolvendo e entregar normalmente.",
+      "PENDING_COURSE_POOL": "Enquanto o curso não tiver orçamento, a assistência com IA não vai responder às suas perguntas. Avise sua equipe docente. Você pode continuar resolvendo e entregar normalmente."
+    },
+    "updated": "Atualizado: {{ date }}",
+    "history": {
+      "title": "Seus movimentos",
+      "reserved": "Você tem {{ amount }} créditos reservados enquanto suas solicitações de IA são respondidas. Não são um consumo: ao terminar cada solicitação, é descontado só o que foi usado.",
+      "empty": "Ainda não há movimentos.",
+      "today": "Hoje",
+      "yesterday": "Ontem",
+      "unit": "créditos",
+      "filters": "Filtrar movimentos por data",
+      "emptyRange": "Não há movimentos nessas datas.",
+      "kinds": {
+        "allocation": "Atribuição do curso",
+        "topUp": "Recarga",
+        "usage": "Uso da assistência",
+        "refund": "Reembolso de créditos",
+        "extraCharge": "Cobrança adicional",
+        "confirmed": "Custo confirmado",
+        "reservation": "Reserva",
+        "other": "Movimento registrado"
+      },
+      "notes": {
+        "refund": "O uso custou menos do que o estimado",
+        "extraCharge": "O uso custou mais do que o estimado",
+        "confirmed": "Sem mudanças nos seus créditos"
+      }
     }
   },
   "roadmapSetup": {

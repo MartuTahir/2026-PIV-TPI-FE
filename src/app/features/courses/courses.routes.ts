@@ -511,6 +511,16 @@ export const COURSES_ROUTES: Routes = [
           ),
       },
       {
+        path: 'my-ai-credits',
+        title: titleOf('myAiCredits.title'),
+        canActivate: [cohortStudentGuard, cohortAiEnabledGuard],
+        loadComponent: () =>
+          import('./pages/my-ai-credits-page/my-ai-credits-page.component').then(
+            m => m.MyAiCreditsPageComponent,
+          ),
+        data: { title: 'myAiCredits.title', description: 'myAiCredits.description' },
+      },
+      {
         path: 'grades',
         title: titleOf('courses.routes.grades.title'),
         canActivate: [cohortProfessorGuard],

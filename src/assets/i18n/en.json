@@ -16899,6 +16899,12 @@
         "step2": "Available: what they can still use; consumed and reserved credits are already deducted.",
         "step3": "Status: shown only when something needs attention. \"Blocked\" means they cannot use AI until it is solved; \"Activates on first use\" does not stop them."
       },
+      "myAiCredits": {
+        "title": "Your AI credits",
+        "step1": "Available: what you can still use with AI assistance. What you used is already deducted.",
+        "step2": "Allocated: the total the teaching team gave you. Consumed: what you already used.",
+        "step3": "Credits are not money: they are the limit of how much you can use AI in this course."
+      },
       "dashboardSummary": {
         "title": "Cohort summary",
         "step1": "The summary gathers the numbers of the whole cohort in eight blocks: enrollment, attendance, progress, weekly XP, community, academic risk, AI usage and surveys. With the filters you can see the XP and the attendance of one student in the period you choose; the AI usage follows that period too.",
@@ -17428,6 +17434,7 @@
       "participants": "Participants",
       "attendance": "Attendance",
       "wellbeing": "Wellbeing",
+      "myAiCredits": "My AI credits",
       "grades": "Grades",
       "questionBank": "Question bank",
       "groups": "Groups",
@@ -31940,6 +31947,46 @@
       "total": "Total budget in Credits",
       "distributable": "Credits available to distribute",
       "unconfigured": "The course budget is not configured yet. Top-ups are unavailable."
+    }
+  },
+  "myAiCredits": {
+    "title": "My AI credits",
+    "description": "How much you have left to use AI assistance in this course.",
+    "balanceTitle": "Your balance",
+    "available": "Available",
+    "availableHint": "Credits you can still use.",
+    "allocated": "Allocated",
+    "consumed": "Consumed",
+    "debt": "You used {{ amount }} credits more than you were allocated. Ask the teaching team.",
+    "blocked": {
+      "INSUFFICIENT_BUDGET": "While you have no credits, the AI assistance will not answer your questions. Ask your teaching team to assign you more credits. You can keep working and submit as usual.",
+      "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
+    },
+    "updated": "Updated: {{ date }}",
+    "history": {
+      "title": "Your movements",
+      "reserved": "You have {{ amount }} credits reserved while your AI requests are answered. They are not a use: when each request ends, only what was used is deducted.",
+      "empty": "There are no movements yet.",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "unit": "credits",
+      "filters": "Filter movements by date",
+      "emptyRange": "There are no movements in those dates.",
+      "kinds": {
+        "allocation": "Course allocation",
+        "topUp": "Top-up",
+        "usage": "Assistance use",
+        "refund": "Credits refunded",
+        "extraCharge": "Extra charge",
+        "confirmed": "Cost confirmed",
+        "reservation": "Reservation",
+        "other": "Recorded movement"
+      },
+      "notes": {
+        "refund": "The use cost less than estimated",
+        "extraCharge": "The use cost more than estimated",
+        "confirmed": "No change to your credits"
+      }
     }
   },
   "roadmapSetup": {

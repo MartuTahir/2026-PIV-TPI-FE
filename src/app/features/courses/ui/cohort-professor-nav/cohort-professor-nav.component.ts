@@ -247,11 +247,23 @@ export class CohortProfessorNavComponent {
   readonly isArchived = input<boolean>(false);
   /** Whether the user can read the summary tab; off until the layout knows the membership. */
   readonly canViewDashboard = input<boolean>(false);
+  /** The student's AI credits: only listed in a course with AI enabled (see navTabs). */
+  private readonly myAiCreditsTab: NavTab = {
+    id: 'my-ai-credits',
+    label: 'courses.nav.myAiCredits',
+    path: 'my-ai-credits',
+    icon: 'star',
+  };
 
   readonly navTabs = computed(() => {
     const hidden = this.hiddenTabs();
     if (this.isStudent()) {
-      return STUDENT_COURSE_TABS.filter(tab => !hidden.includes(tab.id));
+      // The student's AI credits exist only in a course with AI enabled, so the tab joins here and
+      // not in STUDENT_COURSE_TABS, which the quick search offers for every course.
+      const tabs = this.aiEnabled()
+        ? [...STUDENT_COURSE_TABS, this.myAiCreditsTab]
+        : STUDENT_COURSE_TABS;
+      return tabs.filter(tab => !hidden.includes(tab.id));
     }
     return PROFESSOR_COURSE_TABS.filter(
       tab =>
