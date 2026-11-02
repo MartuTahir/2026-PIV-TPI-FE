@@ -1,3 +1,10 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { TestBed } from '@angular/core/testing';
+
+import { SystemSettingsService } from '../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../core/format';
 import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { lastUpdatedLabel } from './catalog-summary.models';
 
@@ -25,6 +32,19 @@ describe('catalog summary labels', () => {
     it('returns an empty label without a valid timestamp', () => {
       expect(lastUpdatedLabel(i18n, format, null, today)).toBe('');
       expect(lastUpdatedLabel(i18n, format, 'ayer', today)).toBe('');
+    });
+
+    it('keeps the written calendar day of a zoneless timestamp with the real formatter', () => {
+      registerLocaleData(localeEsAr, 'es-AR');
+      TestBed.configureTestingModule({
+        providers: [{ provide: SystemSettingsService, useValue: createSystemSettingsStub() }],
+      });
+      const realFormat = TestBed.inject(RegionalFormatService);
+
+      // 22:30 zoneless must not roll over to the 16th in zones behind UTC (e.g. Cordoba).
+      expect(lastUpdatedLabel(i18n, realFormat, '2026-08-15T22:30:00', today)).toBe(
+        'Actualizada el 15/08/2026',
+      );
     });
   });
 });

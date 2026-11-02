@@ -58,6 +58,6 @@ export function lastUpdatedLabel(
     return i18n.t('marketplace.misc.vitrina.updated.daysAgo', { days });
   }
   return i18n.t('marketplace.misc.vitrina.updated.on', {
-    date: format.date(lastUpdatedAt, 'UTC') || `${day}/${month}/${year}`,
+    date: format.date(`${year}-${month}-${day}`, 'UTC') || `${day}/${month}/${year}`,
   });
 }
