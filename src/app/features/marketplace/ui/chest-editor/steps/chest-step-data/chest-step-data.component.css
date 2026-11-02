@@ -12,9 +12,14 @@
 
 .fields-grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
   gap: var(--space-3);
   align-items: start;
+}
+
+/* Room for the slot's caption, which hangs below it. */
+.field-icon {
+  padding-bottom: var(--space-4);
 }
 
 @media (width <= 40rem) {

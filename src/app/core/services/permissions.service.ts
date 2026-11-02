@@ -30,6 +30,11 @@ const RULES = {
    */
   authorChallenges: ['PROFESSOR'],
   /**
+   * Generating a one-use local Git command (`git-local/authorizations`). It has its own
+   * `practical-challenge.git-authorization.write` code: authoring the challenge is not enough.
+   */
+  manageChallengeGitAuthorizations: ['PROFESSOR'],
+  /**
    * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
    * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
    */
@@ -212,6 +217,23 @@ const RULES = {
    * at all (DEC-T07), so the ADMIN role stays on top of the codes.
    */
   manageTerms: ['ADMIN'],
+  /**
+   * Course calibration (Curso → IA → Calibración). llm-service asks the code and, besides, that
+   * the person teaches the course (`requireCourseTeacher` to read, `requireCourseMutation` to
+   * write, never on an archived cohort): the screens also check `canWrite` of the cohort. An ADMIN
+   * enters a cohort as a read-only teacher and its pack has none of the write codes.
+   */
+  viewCourseCalibration: ['PROFESSOR', 'ADMIN'],
+  readCourseRubrics: ['PROFESSOR', 'ADMIN'],
+  readCourseGoldenSets: ['PROFESSOR', 'ADMIN'],
+  /** Writing a rubric of the course: the prompt and the copy-and-paste template. */
+  authorCourseRubric: ['PROFESSOR'],
+  /** Completing authoring also saves golden cases and starts calibration. */
+  createCourseRubric: ['PROFESSOR'],
+  /** Writing the test cases of the course; the confirmation of a rubric asks it as well. */
+  writeCourseGoldenSets: ['PROFESSOR'],
+  /** Platform AI proposals, the confirmation that saves and calibrates, and launching a run. */
+  startCourseCalibration: ['PROFESSOR'],
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
   /** The teacher panel; T02 checks course membership for each request. */
@@ -441,6 +463,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  manageChallengeGitAuthorizations: ['practical-challenge.git-authorization.write'],
   manageChallengeVariants: ['practical-challenge.challenge.write'],
   readChallengeVariants: ['practical-challenge.challenge.read'],
   recalculateGrades: ['practical-challenge.rubric.write'],
@@ -474,6 +497,12 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readCohortRiskSummary: ['backoffice.reports.read'],
   readCohortSurveyKpis: ['backoffice.csat.read'],
   readCohortAiConsumption: ['llm.budget.read'],
+  viewCourseCalibration: ['llm.calibrations.read'],
+  readCourseRubrics: ['llm.rubric.read'],
+  readCourseGoldenSets: ['llm.golden-set.read'],
+  authorCourseRubric: ['llm.rubric.write'],
+  writeCourseGoldenSets: ['llm.golden-set.write'],
+  startCourseCalibration: ['llm.calibration.write'],
   readPlatformAccounts: ['platform.account.read'],
   managePlatformAccounts: ['platform.account.write'],
   readPlatformAccess: ['platform.access.read'],
@@ -566,6 +595,13 @@ export class PermissionsService {
    * (fail closed). A composed capability is true when any of its delegates is.
    */
   can(capability: Capability): boolean {
+    if (capability === 'createCourseRubric') {
+      return (
+        this.can('authorCourseRubric') &&
+        this.can('writeCourseGoldenSets') &&
+        this.can('startCourseCalibration')
+      );
+    }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));
     const permissions = PERMISSION_CODES[capability];

@@ -183,6 +183,7 @@ import { PresenceDotComponent } from '../presence-dot/presence-dot.component';
                 [message]="message"
                 [institutional]="institutional()"
                 [seen]="message.id === seenId()"
+                [reportable]="false"
                 (reply)="reply.emit(message)"
                 (report)="report.emit(message)"
                 (loadAudio)="message.audio && loadAudio.emit(message.audio.attachmentId)"
