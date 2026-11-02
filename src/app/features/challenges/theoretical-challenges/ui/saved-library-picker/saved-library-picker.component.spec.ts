@@ -174,6 +174,22 @@ describe('SavedLibraryPickerComponent (D24 T-R4)', () => {
     expect(text(fixture)).toContain('No hay rúbricas guardadas');
   });
 
+  it('says the library is not available when its route is missing (ROUTE_NOT_FOUND)', async () => {
+    searchCriteria.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 404,
+            error: { status: 404, code: 'ROUTE_NOT_FOUND', params: {}, errors: [] },
+          }),
+      ),
+    );
+    const fixture = await render('criterion');
+
+    expect(text(fixture)).toContain('todavía no está disponible en este servidor');
+    expect(text(fixture)).not.toContain('No sos docente');
+  });
+
   it('says the person is not a professor of the course on a 404, and lets them retry', async () => {
     searchCriteria.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404 })));
     const fixture = await render('criterion');

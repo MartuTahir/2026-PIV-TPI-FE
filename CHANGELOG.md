@@ -18,3 +18,8 @@ uses [Conventional Commits](https://www.conventionalcommits.org/).
 - One-time expiration selection on the challenge clone drawer: 7/15/30/90/180 days, a custom
   date-only date with the browser IANA time zone, or no expiration. Credential `expires_at` is
   nullable; the bootstrap expiry stays finite.
+
+### Fixed
+
+- A staff invitation opened in a browser with the session of another account now warns about it
+  and offers to close it, so the last step no longer lands on that other account.
