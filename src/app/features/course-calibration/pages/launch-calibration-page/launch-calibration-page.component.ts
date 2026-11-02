@@ -176,17 +176,12 @@ export class LaunchCalibrationPageComponent {
 
   // ---- Choosing ---------------------------------------------------------------------------
 
-  // The calibration resources are `SafeResource`s: `value()` is undefined after a failure.
-  private readonly packItems = computed(() =>
-    this.packs.value()?.items ?? [],
-  );
-  private readonly setItems = computed(() => (this.sets.value()?.items ?? []));
-  private readonly activeCalibrationId = computed(() =>
-    this.active.value()?.calibration_run_id ?? null,
+  private readonly activeCalibrationId = computed(
+    () => this.active.value()?.calibration_run_id ?? null,
   );
 
   readonly published = computed(() =>
-    this.packItems().filter(item => item.state === 'PUBLISHED'),
+    (this.packs.value()?.items ?? []).filter(item => item.state === 'PUBLISHED'),
   );
 
   readonly rubricId = linkedSignal(() => {
@@ -195,7 +190,7 @@ export class LaunchCalibrationPageComponent {
     return list.find(item => item.id === wanted)?.id ?? list[0]?.id ?? '';
   });
 
-  readonly cases = computed(() => casesForRubric(this.setItems(), this.rubricId()));
+  readonly cases = computed(() => casesForRubric(this.sets.value()?.items ?? [], this.rubricId()));
   readonly casesId = linkedSignal(() => this.cases()[0]?.id ?? '');
 
   readonly rubricOptions = computed<GenericSelectOption[]>(() => {
@@ -376,7 +371,7 @@ export class LaunchCalibrationPageComponent {
     const group = this.selectedGroup();
     const lead = group ? leadRun(group) : null;
     if (!group || !lead) return null;
-    const pack = this.packItems().find(item => item.id === lead.rubric_version_id);
+    const pack = this.packs.value()?.items.find(item => item.id === lead.rubric_version_id);
     const labels = new Map((pack?.dimensions ?? []).map(item => [item.key, item.label]));
     const named = (metrics: RunMetric[]) =>
       differenceByCriterion(metrics).map(item => ({
@@ -384,7 +379,7 @@ export class LaunchCalibrationPageComponent {
         name: labels.get(item.key) ?? item.key,
       }));
     const all = group.runs.flatMap(run => this.runMetrics().get(run.id) ?? []);
-    const set = this.setItems().find(item => item.id === lead.golden_set_version_id);
+    const set = this.sets.value()?.items.find(item => item.id === lead.golden_set_version_id);
     // "Caso 2" is the second case of the golden set, as the teacher wrote them.
     const caseOrder = [...(set?.cases ?? [])]
       .sort((a, b) => a.order - b.order)
@@ -621,7 +616,7 @@ export class LaunchCalibrationPageComponent {
   protected readonly canChange = AUTHORING_SERVER_SUPPORT.nextVersion;
 
   private rubricLabel(run: Pick<HistoryRun, 'rubric_version_id'>): string {
-    const pack = this.packItems().find(item => item.id === run?.rubric_version_id);
+    const pack = this.packs.value()?.items.find(item => item.id === run?.rubric_version_id);
     return pack
       ? `${pack.name} · v${pack.version}`
       : this.i18n.t('calibrationFlow.history.unknownRubric');
