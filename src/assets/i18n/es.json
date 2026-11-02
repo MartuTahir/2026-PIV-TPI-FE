@@ -19741,7 +19741,7 @@
         "category": {
           "NORMAL": "Normal",
           "RECOVERY": "Recuperación",
-          "LLM": "Con IA"
+          "LLM": "Sin consumo de vida"
         },
         "attemptStatus": {
           "PROVISIONING": "Preparando",
@@ -22949,7 +22949,7 @@
     "livesPolicy": {
       "STANDARD": "Común (exige vidas)",
       "RECOVERY": "Recuperación de vida",
-      "LLM": "LLM (sin vidas)"
+      "LLM": "No consume vida (perfil)"
     },
     "iconKey": {
       "generic_star": "Estrella",
@@ -23430,6 +23430,7 @@
       "aiInherited": "Heredado del desafío",
       "aiOwn": "Solo este nodo · {{ roles }}",
       "aiOwnEmpty": "Solo este nodo · sin asistentes elegidos",
+      "aiCorrectorNoRubric": "Corrector sin rúbrica en el desafío",
       "itemsInherited": "Sin restricción · todos los ítems",
       "itemsOwn": "{{ count }} de {{ total }} permitidos",
       "groups": {
@@ -23461,7 +23462,16 @@
           "description": "Evalúa la entrega y propone una devolución cuando el alumno termina."
         }
       },
-      "rolesPending": "Los asistentes se guardan con el nodo: el desafío los usa cuando el alumno lo abre."
+      "rolesPending": "Los asistentes se guardan con el nodo: el desafío los usa cuando el alumno lo abre.",
+      "correctorRubric": {
+        "trigger": "Corrector sin rúbrica: ver opciones",
+        "missingShort": "Corrector sin rúbrica",
+        "title": "Este desafío todavía no tiene rúbrica",
+        "body": "El corrector con IA necesita una rúbrica aprobada. Podés configurarla en el desafío y volver, o seguir editando el nodo: el intento se abre igual y se corrige sin IA.",
+        "openRubric": "Ir a la rúbrica del desafío",
+        "keepEditing": "Seguir editando",
+        "recheck": "Verificar de nuevo"
+      }
     },
     "prerequisites": {
       "heading": "Prerrequisitos para desbloquear",
@@ -24777,6 +24787,8 @@
     "commandBody": "Cuando tu intento esté listo, acá aparece el comando para abrir la app de evaluación en tu computadora.",
     "commandLoading": "Esperando el comando",
     "failedTitle": "No pudimos abrir el intento",
+    "aiUnavailableTitle": "Este intento abre sin el asistente",
+    "aiUnavailableBody": "El curso o el nodo no habilitan la IA para este desafío, así que el tutor no va a estar disponible durante el intento.",
     "retry": "Reintentar",
     "opening": "Abriendo el desafío…",
     "toCourses": "Ir a mis cursos",

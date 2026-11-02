@@ -19741,7 +19741,7 @@
         "category": {
           "NORMAL": "Regular",
           "RECOVERY": "Recovery",
-          "LLM": "AI assisted"
+          "LLM": "No life consumed"
         },
         "attemptStatus": {
           "PROVISIONING": "Preparing",
@@ -22949,7 +22949,7 @@
     "livesPolicy": {
       "STANDARD": "Standard (requires lives)",
       "RECOVERY": "Life recovery",
-      "LLM": "LLM (no lives)"
+      "LLM": "No life consumed (profile)"
     },
     "iconKey": {
       "generic_star": "Star",
@@ -23430,6 +23430,7 @@
       "aiInherited": "Inherited from the challenge",
       "aiOwn": "This node only · {{ roles }}",
       "aiOwnEmpty": "This node only · no assistant chosen",
+      "aiCorrectorNoRubric": "Corrector without a rubric in the challenge",
       "itemsInherited": "No restriction · every item",
       "itemsOwn": "{{ count }} of {{ total }} allowed",
       "groups": {
@@ -23461,7 +23462,16 @@
           "description": "Grades the submission and drafts feedback when the student finishes."
         }
       },
-      "rolesPending": "The assistants are saved with the node: the challenge uses them when the student opens it."
+      "rolesPending": "The assistants are saved with the node: the challenge uses them when the student opens it.",
+      "correctorRubric": {
+        "trigger": "Corrector without a rubric: see options",
+        "missingShort": "Corrector without a rubric",
+        "title": "This challenge has no rubric yet",
+        "body": "The AI corrector needs an approved rubric. You can set it up on the challenge and come back, or keep editing the node: the attempt still opens and is graded without AI.",
+        "openRubric": "Go to the challenge rubric",
+        "keepEditing": "Keep editing",
+        "recheck": "Check again"
+      }
     },
     "prerequisites": {
       "heading": "Prerequisites to unlock",
@@ -24777,6 +24787,8 @@
     "commandBody": "When your attempt is ready, the command that opens the assessment app on your computer appears here.",
     "commandLoading": "Waiting for the command",
     "failedTitle": "We couldn't open the attempt",
+    "aiUnavailableTitle": "This attempt opens without the assistant",
+    "aiUnavailableBody": "The course or the node does not allow AI for this challenge, so the tutor will not be available during the attempt.",
     "retry": "Try again",
     "opening": "Opening the challenge…",
     "toCourses": "Go to my courses",

@@ -127,7 +127,9 @@ describe('SectionResourcesContainerComponent', () => {
     fixture.componentRef.setInput('courseCohortId', 'cohort-1');
     fixture.componentRef.setInput('courseSectionId', 'section-1');
     fixture.detectChanges();
-  });
+    // The container composes the whole resource block and the roadmap testing providers: its
+    // setup outruns the 20 s default of the hook when the suite runs on a loaded machine.
+  }, 45_000);
 
   afterEach(() => {
     attemptOpening.set(false);

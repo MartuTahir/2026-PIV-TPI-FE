@@ -17304,20 +17304,37 @@
         "viewAttempts": "Histórico de tentativas"
       },
       "table": {
+        "caption": "Seus desafios com tentativas neste curso",
         "challenge": "Desafio",
-        "status": "Status",
-        "score": "Nota",
+        "type": "Tipo",
+        "score": "Nota que conta",
+        "state": "Status",
+        "xp": "XP",
+        "coins": "Moedas",
         "attempts": "Tentativas",
-        "lastSubmission": "Última entrega",
-        "actions": "Ações",
-        "caption": "Desafios do curso com status, nota e tentativas",
-        "ariaLabel": "Tabela de tentativas por desafio",
-        "noSubmission": "Sem entregas",
-        "viewAttempts": "Ver histórico de tentativas de {{ challenge }}"
+        "attemptsOf": "{{ used }} de {{ total }}",
+        "attemptsFact": "Tentativas: {{ attempts }}",
+        "view": "Ver tentativas",
+        "viewAttempts": "Ver as tentativas de {{ title }}"
       },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "desafios",
-      "emptyBody": "Você ainda não fez tentativas neste curso. Você as encontrará aqui depois de iniciar um desafio."
+      "emptyBody": "Você ainda não fez tentativas neste curso. Você as encontrará aqui depois de iniciar um desafio.",
+      "summary": {
+        "xp": "XP ganho",
+        "coins": "Moedas ganhas"
+      },
+      "filters": {
+        "state": "Status",
+        "type": "Tipo"
+      },
+      "drawer": {
+        "subtitle": "Tentativas deste desafio",
+        "close": "Fechar tentativas",
+        "counter": "Desafio {{ index }} de {{ total }}",
+        "previous": "Desafio anterior",
+        "next": "Próximo desafio"
+      }
     },
     "accessDenied": {
       "title": "Acesso negado",
@@ -19678,7 +19695,7 @@
         "category": {
           "NORMAL": "Normal",
           "RECOVERY": "Recuperação",
-          "LLM": "Com IA"
+          "LLM": "Sem consumo de vida"
         },
         "attemptStatus": {
           "PROVISIONING": "Preparando",
@@ -22886,7 +22903,7 @@
     "livesPolicy": {
       "STANDARD": "Comum (requer vidas)",
       "RECOVERY": "Recuperação de vida",
-      "LLM": "LLM (sem vidas)"
+      "LLM": "Não consome vida (perfil)"
     },
     "iconKey": {
       "generic_star": "Estrela",
@@ -23356,6 +23373,7 @@
       "aiInherited": "Herdado do desafio",
       "aiOwn": "Somente este nó · {{ roles }}",
       "aiOwnEmpty": "Somente este nó · nenhum assistente escolhido",
+      "aiCorrectorNoRubric": "Corretor sem rubrica no desafio",
       "itemsInherited": "Sem restrição · todos os itens",
       "itemsOwn": "{{ count }} de {{ total }} permitidos",
       "groups": {
@@ -23387,7 +23405,16 @@
           "description": "Avalia a entrega e propõe um retorno quando o aluno termina."
         }
       },
-      "rolesPending": "Os assistentes são salvos com o nó: o desafio os usa quando o estudante o abre."
+      "rolesPending": "Os assistentes são salvos com o nó: o desafio os usa quando o estudante o abre.",
+      "correctorRubric": {
+        "trigger": "Corretor sem rubrica: ver opções",
+        "missingShort": "Corretor sem rubrica",
+        "title": "Este desafio ainda não tem rubrica",
+        "body": "O corretor com IA precisa de uma rubrica aprovada. Você pode configurá-la no desafio e voltar, ou continuar editando o nó: a tentativa abre do mesmo jeito e é corrigida sem IA.",
+        "openRubric": "Ir para a rubrica do desafio",
+        "keepEditing": "Continuar editando",
+        "recheck": "Verificar novamente"
+      }
     },
     "prerequisites": {
       "heading": "Pré-requisitos para desbloquear",
@@ -24721,6 +24748,8 @@
     "openedLateBody": "Ele foi criado enquanto você saía da tela anterior. Abra-o sempre que quiser continuar com o desafio.",
     "openedLateAction": "Abrir a tentativa",
     "openedLateDismiss": "Fechar aviso",
+    "aiUnavailableTitle": "Esta tentativa abre sem o assistente",
+    "aiUnavailableBody": "O curso ou o nó não habilitam a IA para este desafio, então o tutor não vai estar disponível durante a tentativa.",
     "failures": {
       "session": "Não foi possível preparar a tentativa porque sua sessão expirou. Entre novamente.",
       "forbidden": "Você não tem permissão para abrir este desafio. Retorne ao curso e consulte o professor responsável.",

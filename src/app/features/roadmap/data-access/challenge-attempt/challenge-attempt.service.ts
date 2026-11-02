@@ -125,6 +125,7 @@ interface GateDecision {
   reason: string | null;
   challengeId: string | null;
   attemptType: AttemptKind;
+  aiAllowed: boolean | null;
 }
 
 /** Closes the backend's `GateReason` vocabulary, mapping anything unknown to `unknown`. */
@@ -403,6 +404,8 @@ export class ChallengeAttemptService {
           }
           const challengeId = eligibility?.challengeId ?? command.challengeId;
           if (this.pending) this.pending.challengeId = challengeId;
+          // The preparing screen can say up front that this node opens without the assistant.
+          if (eligibility && practical) this.handoff.describeAi(eligibility.aiAllowed);
           const payload: StartAttemptRequest = {
             courseId: command.courseId,
             nodeId: command.nodeId,
@@ -798,6 +801,7 @@ export class ChallengeAttemptService {
           reason: toGateReason(response.data.reason),
           challengeId: response.data.challengeId ?? null,
           attemptType: response.data.attemptType,
+          aiAllowed: response.data.aiAllowed === true,
         })),
         catchError(() => of(null)),
       );
