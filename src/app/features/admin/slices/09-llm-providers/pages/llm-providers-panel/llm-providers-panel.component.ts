@@ -44,7 +44,12 @@ import {
   toProviderProblem,
   usageLabel,
 } from '../../data-access/llm-provider.models';
-import { FIXED_DESTINATIONS, hostOf } from '../../data-access/llm-provider-presets';
+import {
+  FIXED_DESTINATIONS,
+  TOXICITY_PROTOCOL,
+  hostOf,
+  platformHostOf,
+} from '../../data-access/llm-provider-presets';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import { LLM_PROVIDERS_HELP_TOPICS } from '../../help-topics';
 import {
@@ -337,11 +342,22 @@ export class LlmProvidersPanelComponent {
     return protocol ? needsKey(protocol) : true;
   }
 
-  /** @param card a provider */
-  destination(card: ProviderCard): string {
+  /**
+   * @param card a provider
+   * @param place where it is shown: the card of the toxicity service names only the platform, the
+   *   detail keeps the full host so two services stay apart
+   * @returns where the provider calls; "sin configurar" when a protocol without a fixed
+   *   destination has no base URL, so the admin is never told its data stays inside llm-service
+   */
+  destination(card: ProviderCard, place: 'card' | 'detail'): string {
     const baseUrl = card.configuration['baseUrl'];
     if (baseUrl) {
-      return hostOf(baseUrl);
+      return place === 'card' && card.providerKey === TOXICITY_PROTOCOL
+        ? platformHostOf(baseUrl)
+        : hostOf(baseUrl);
+    }
+    if (!(card.providerKey in FIXED_DESTINATIONS)) {
+      return this.i18n.t('admin.llm.providers.notConfigured');
     }
     const fixed = FIXED_DESTINATIONS[card.providerKey];
     return fixed ? hostOf(fixed) : this.i18n.t('admin.llm.providers.insideService');
