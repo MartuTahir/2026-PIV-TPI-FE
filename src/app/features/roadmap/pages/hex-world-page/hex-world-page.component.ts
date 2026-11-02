@@ -19,7 +19,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { type Observable, Subscription, catchError, firstValueFrom, of, throwError } from 'rxjs';
@@ -109,15 +108,14 @@ import type { View } from '../../engine/camera-controller';
 import { AvatarModularService, type AvatarBuild } from '../../engine/avatar-modular.service';
 import { nextAttemptRisksLife } from '../../data-access/challenge-attempt/challenge-attempt.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
 import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm/challenge-entry-confirm.component';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   NodeFeedbackService,
   itemRecapItems,
   type AttemptFeedbackSummary,
   type NodeCountedAttempt,
 } from '../../../challenges/data-access/node-feedback.service';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
@@ -300,7 +298,8 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private avatarModular = inject(AvatarModularService);
   public theme = inject(ThemeService);
   private challengeAttempts = inject(ChallengeAttemptService);
-  private challenges = inject(ChallengesService);
+  /** Modality of an exam node, which the roadmap types as `boss` and a student may only read here. */
+  private readonly challengeIntro = inject(ChallengeIntroService);
   private readonly nodeFeedback = inject(NodeFeedbackService);
   private readonly accounting = inject(AccountingApiService);
   /** True while the gate and the Motor open an attempt: the tower button waits and says so. */
@@ -2172,20 +2171,16 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       open(activity.type);
       return;
     }
-    // The modality of an exam is only on the Motor, behind a staff permission: a student cannot
-    // read it. Guessing would open a practical exam as theoretical, so the attempt is refused.
-    this.challenges
-      .getChallenge(activity.challengeId!, {
-        context: new HttpContext().set(SKIP_ERROR_TOAST, true),
-      })
-      .subscribe({
-        next: challenge =>
-          open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
-        error: error => {
-          this.logger.warn('Could not read the challenge type; the attempt is not opened', error);
-          this.toastService.error(this.i18n.t('challengePool.modalityUnknown'));
-        },
-      });
+    // The roadmap types an exam node as `boss`, so its modality only lives in the Motor: the
+    // catalog lookup is staff-only and answers 403 to a student, while the introduction is the one
+    // challenge read they may make. Guessing would open a practical exam as theoretical.
+    this.challengeIntro.modality(courseId, activity.challengeId!).subscribe({
+      next: type => open(type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),
+      error: error => {
+        this.logger.warn('Could not read the challenge modality; the attempt is not opened', error);
+        this.toastService.error(this.i18n.t('challengePool.modalityUnknown'));
+      },
+    });
   }
 
   openChallenge(t: ModulePlaced): void {
