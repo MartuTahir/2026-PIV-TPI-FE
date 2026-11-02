@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { of } from 'rxjs';
 
 import { AuthService } from '../../auth/auth.service';
 import { provideSpanishI18n } from '../../i18n/i18n-testing';
@@ -9,6 +10,7 @@ import {
   sanitizeModularConfig,
 } from '../../../features/harbor/data-access/avatar-config';
 import { AvatarModularService } from '../../../features/harbor/data-access/avatar-modular.service';
+import { ProfessorCharacterService } from '../../../features/roadmap/data-access/professor-character/professor-character.service';
 import { CharacterModalComponent } from './character-modal.component';
 
 describe('CharacterModalComponent', () => {
@@ -20,6 +22,26 @@ describe('CharacterModalComponent', () => {
     load: vi.fn(() => Promise.resolve()),
     save: vi.fn((cfg: AvatarModularConfig) => sanitizeModularConfig(cfg)),
     flush: vi.fn(),
+  };
+
+  const mockProfessorService = {
+    getMyCharacter: vi.fn(() =>
+      of({
+        professorId: 'p-1',
+        professorName: 'Profesor Tpi',
+        avatar: null,
+        dialogues: ['Hola, soy Profesor Tpi'],
+      }),
+    ),
+    saveMyCharacter: vi.fn((avatar: AvatarModularConfig, dialogues: string[]) =>
+      of({
+        professorId: 'p-1',
+        professorName: 'Profesor Tpi',
+        avatar,
+        dialogues,
+      }),
+    ),
+    getCourseProfessors: vi.fn(() => of([])),
   };
 
   const mockAuthService = {
@@ -35,12 +57,29 @@ describe('CharacterModalComponent', () => {
     mockAvatarService.save.mockImplementation((cfg: AvatarModularConfig) =>
       sanitizeModularConfig(cfg),
     );
+    mockProfessorService.getMyCharacter.mockReturnValue(
+      of({
+        professorId: 'p-1',
+        professorName: 'Profesor Tpi',
+        avatar: null,
+        dialogues: ['Hola, soy Profesor Tpi'],
+      }),
+    );
+    mockProfessorService.saveMyCharacter.mockImplementation((avatar, dialogues) =>
+      of({
+        professorId: 'p-1',
+        professorName: 'Profesor Tpi',
+        avatar,
+        dialogues,
+      }),
+    );
 
     await TestBed.configureTestingModule({
       imports: [CharacterModalComponent],
       providers: [
         provideSpanishI18n(),
         { provide: AvatarModularService, useValue: mockAvatarService },
+        { provide: ProfessorCharacterService, useValue: mockProfessorService },
         { provide: AuthService, useValue: mockAuthService },
       ],
     }).compileComponents();
@@ -109,11 +148,44 @@ describe('CharacterModalComponent', () => {
 
     expect(mockAvatarService.save).toHaveBeenCalledWith(modifiedConfig);
     expect(mockAvatarService.flush).toHaveBeenCalled();
+    expect(mockProfessorService.saveMyCharacter).toHaveBeenCalledWith(modifiedConfig, [
+      'Hola, soy Profesor Tpi',
+    ]);
     expect(avatarChangedSpy).toHaveBeenCalled();
     expect(component.dirty()).toBe(false);
     expect(root().querySelector('.character-modal-feedback')?.textContent).toContain(
       'Avatar actualizado',
     );
+  });
+
+  it('marks modal dirty when dialogues change and saves dialogues', async () => {
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const saveBtn = root().querySelectorAll<HTMLButtonElement>(
+      '.character-modal-actions button',
+    )[1];
+    expect(saveBtn?.disabled).toBe(true);
+
+    const draftDialoguesSignal = (
+      component as unknown as { draftDialogues: { set: (d: string[]) => void } }
+    ).draftDialogues;
+    draftDialoguesSignal.set(['Hola clase', 'Recuerden hacer la entrega']);
+    fixture.detectChanges();
+
+    expect(component.dirty()).toBe(true);
+    expect(saveBtn?.disabled).toBe(false);
+
+    saveBtn?.click();
+    fixture.detectChanges();
+
+    expect(mockProfessorService.saveMyCharacter).toHaveBeenCalledWith(expect.anything(), [
+      'Hola clase',
+      'Recuerden hacer la entrega',
+    ]);
+    expect(component.dirty()).toBe(false);
   });
 
   it('closes and resets draft on close', async () => {

@@ -20,6 +20,7 @@ import { GenericButton, GenericCard, GenericIcon, GenericIconButton } from '@202
 
 import { TPipe } from '../../../../core/i18n';
 import type { MentorLook } from '../../domain/npc/mentor-look';
+import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import type { NpcCharacter } from '../../domain/npc/npc-dialogue';
 import type { Biome } from '../../domain/world-gen/world-types';
 import { NpcPortraitComponent } from './npc-portrait.component';
@@ -81,6 +82,7 @@ let nextDialogueId = 0;
         class="npc-dialogue-portrait"
         [character]="character()"
         [look]="look()"
+        [avatarConfig]="avatarConfig()"
         [biome]="biome()"
         [fallbackEmoji]="avatar()"
       />
@@ -136,6 +138,8 @@ export class NpcDialogueComponent {
   readonly character = input<NpcCharacter | null>(null);
   /** Course mentor look when talking to the librarian. */
   readonly look = input<MentorLook | null>(null);
+  /** Custom modular avatar configuration (e.g. for course professors). */
+  readonly avatarConfig = input<AvatarModularConfig | null>(null);
   /** Biome of the active world (snow, meadow, pirate, etc.) */
   readonly biome = input<Biome | null>(null);
   /** Emoji next to the speaker's name (alien, astronaut, robot...). */

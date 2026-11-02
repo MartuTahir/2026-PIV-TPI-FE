@@ -6540,7 +6540,10 @@
       "minHintShortOne": "Mínimo: 1 moeda",
       "bidActiveShort": "Total: {{ total }} moedas",
       "bidActiveShortOne": "Total: 1 moeda",
-      "listColumns": { "item": "Item", "status": "Seu status" },
+      "listColumns": {
+        "item": "Item",
+        "status": "Seu status"
+      },
       "minHintOne": "Oferta mínima: 1 moeda",
       "bidActiveOne": "Total do lance: 1 moeda",
       "raiseActiveOne": "Será descontada 1 moeda adicional",
@@ -18510,14 +18513,16 @@
           "body": "Corpo",
           "back": "Costas",
           "hands": "Mãos",
-          "pet": "Animal de estimação"
+          "pet": "Animal de estimação",
+          "dialogue": "Diálogo"
         },
         "categoryHint": {
           "head": "Rosto, cabelo, barba e acessórios",
           "body": "Armadura, classe, calças e botas",
           "back": "Mochila, capa e guitarra",
           "hands": "Armas, periféricos e acessórios em mãos",
-          "pet": "Companheiros voadores e terrestres"
+          "pet": "Companheiros voadores e terrestres",
+          "dialogue": "Frases que seu personagem diz ao interagir com os alunos"
         },
         "subtab": {
           "headStyle": "Rosto / Classe",
@@ -18714,7 +18719,13 @@
           "skeletonRogue": "Esqueleto ladino",
           "skeletonMinion": "Esqueleto minion",
           "mannequin": "Manequim"
-        }
+        },
+        "dialogueTitle": "Frases do seu personagem",
+        "dialogueSubtitle": "Configure até 3 frases. Quando os alunos falarem com seu personagem no mapa, uma será dita ao acaso.",
+        "dialogueLabel1": "Diálogo 1 (padrão)",
+        "dialogueLabel2": "Diálogo 2 (opcional)",
+        "dialogueLabel3": "Diálogo 3 (opcional)",
+        "dialoguePlaceholder": "Escreva uma frase aqui (máximo 200 caracteres)..."
       },
       "backToCourse": "Voltar ao curso",
       "sceneAria": "Cenário 3D interativo do cais",

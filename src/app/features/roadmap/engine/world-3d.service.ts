@@ -28,11 +28,14 @@ import {
 import { CameraController } from './camera-controller';
 import { CharacterController, type Collider } from './character-controller';
 import { NpcController, type NpcReaction } from './npc-controller';
+import { ProfessorNpcController } from './professor-npc-controller';
+import type { ProfessorCharacter } from '../data-access/professor-character/professor-character.service';
 import { fitSpaceAnnex } from './space-annex-fit';
 import { fitDesertBuilding, isDesertBuilding } from './desert-buildings';
 import { fitLavaBuilding, isLavaBuilding } from './lava-buildings';
 import { fitSnowBuilding, isSnowBuilding } from './snow-buildings';
 import type { AvatarBuild } from './avatar-modular.service';
+import { sanitizeModularConfig } from '../../harbor/data-access/avatar-config';
 import { yawMovement, type View } from './camera-controller';
 import { TabletopBuilder, ArcadeBuilder } from './tabletop-props';
 import {
@@ -770,13 +773,23 @@ export class World3dService {
   private lastPrint: { x: number; z: number } | null = null;
   private printSide = 1;
   /** Talking characters; `top` is the height of their head (for the highlight arrow). */
-  private npcs: { ctl: NpcController; spot: NpcSpot; top: number }[] = [];
+  private npcs: { ctl: NpcController | ProfessorNpcController; spot: NpcSpot; top: number }[] = [];
+  private professorNpcs: {
+    ctl: ProfessorNpcController;
+    spot: NpcSpot;
+    top: number;
+    root: THREE.Group;
+  }[] = [];
   /** Character within talking range (outside a conversation), and the one being talked to. */
-  private nearNpc: { ctl: NpcController; spot: NpcSpot } | null = null;
+  private nearNpc: { ctl: NpcController | ProfessorNpcController; spot: NpcSpot } | null = null;
   /** Arrow bobbing over a character the student is told to talk to, until `until` (clock time). */
-  private npcArrow: { mesh: THREE.Mesh; npc: NpcController; top: number; until: number } | null =
-    null;
-  private talkingNpc: NpcController | null = null;
+  private npcArrow: {
+    mesh: THREE.Mesh;
+    npc: NpcController | ProfessorNpcController;
+    top: number;
+    until: number;
+  } | null = null;
+  private talkingNpc: NpcController | ProfessorNpcController | null = null;
   private stars: THREE.Points | null = null;
   /** Cemetery: mist banks low over the ground (sprites drifting around their base point). */
   private mist: { s: THREE.Sprite; bx: number; bz: number; seed: number }[] = [];
@@ -3548,6 +3561,134 @@ export class World3dService {
     this.talkingNpc?.react(reaction);
   }
 
+  /** Despawns any wandering course professors. */
+  despawnProfessors(): void {
+    for (const p of this.professorNpcs) {
+      p.ctl.dispose();
+      this.scene?.remove(p.root);
+      const idx = this.npcs.findIndex(n => n.ctl === p.ctl);
+      if (idx !== -1) this.npcs.splice(idx, 1);
+    }
+    this.professorNpcs = [];
+  }
+
+  /**
+   * Spawns assigned course professors as autonomous wandering NPCs on walkable hexes.
+   */
+  async spawnProfessors(professors: ProfessorCharacter[]): Promise<void> {
+    this.despawnProfessors();
+    if (!this.scene || !this.layout || professors.length === 0) return;
+
+    const walkableTiles = [...this.layout.tiles, ...this.layout.roads];
+    if (walkableTiles.length === 0) return;
+
+    const clipSets = await Promise.all(
+      ADVENTURER_CLIPS.map(url =>
+        this.assets.loadClips(url).catch(() => [] as THREE.AnimationClip[]),
+      ),
+    );
+    const clips = clipSets.flat();
+
+    const hexDirs: [number, number][] = [
+      [1, 0],
+      [1, -1],
+      [0, -1],
+      [-1, 0],
+      [-1, 1],
+      [0, 1],
+    ];
+
+    for (let i = 0; i < professors.length; i++) {
+      const prof = professors[i];
+      try {
+        const tileIdx = Math.floor(((i + 1) * walkableTiles.length) / (professors.length + 1));
+        const startTile = walkableTiles[tileIdx] ?? walkableTiles[0];
+        const [startX, startZ] = this.ax(startTile.q, startTile.r);
+
+        const config = prof.avatar
+          ? sanitizeModularConfig(prof.avatar)
+          : sanitizeModularConfig(null);
+        const build = await this.avatarModular.buildAvatar(config);
+        const model = build.group;
+        model.updateMatrixWorld(true);
+
+        const h =
+          build.baseHeight > 0
+            ? build.baseHeight
+            : new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3()).y || 1;
+        model.scale.setScalar((this.sx / h) * 0.5625 * 1.1);
+        model.position.set(startX, 0, startZ);
+
+        const pickNextTarget = (currentPos: THREE.Vector3): THREE.Vector3 => {
+          let closestTile = startTile;
+          let minD = Infinity;
+          for (const t of walkableTiles) {
+            const [tx, tz] = this.ax(t.q, t.r);
+            const d = Math.hypot(tx - currentPos.x, tz - currentPos.z);
+            if (d < minD) {
+              minD = d;
+              closestTile = t;
+            }
+          }
+
+          const validNeighbors: { q: number; r: number }[] = [];
+          for (const [dq, dr] of hexDirs) {
+            const nq = closestTile.q + dq;
+            const nr = closestTile.r + dr;
+            if (this.walk.has(`${nq},${nr}`)) {
+              validNeighbors.push({ q: nq, r: nr });
+            }
+          }
+
+          const picked =
+            validNeighbors.length > 0
+              ? validNeighbors[Math.floor(Math.random() * validNeighbors.length)]
+              : walkableTiles[Math.floor(Math.random() * walkableTiles.length)];
+
+          const [nx, nz] = this.ax(picked.q, picked.r);
+          return new THREE.Vector3(nx, 0, nz);
+        };
+
+        const ctl = new ProfessorNpcController(
+          model,
+          clips,
+          new THREE.Vector3(startX, 0, startZ),
+          pickNextTarget,
+        );
+
+        model.updateMatrixWorld(true);
+        const top = new THREE.Box3().setFromObject(model, true).max.y;
+
+        const spot: NpcSpot = {
+          q: startTile.q,
+          r: startTile.r,
+          patrolTo: { q: startTile.q, r: startTile.r },
+          model: '',
+          role: 'professor',
+          moduleId: prof.professorId,
+          character: {
+            name: 'professor',
+            displayName: `Prof. ${prof.professorName}`,
+            kind: 'adventurer',
+            file: '',
+            emoji: '🎓',
+            // i18n-exempt: default greeting fallback
+            greeting: '¡Hola!',
+          },
+          professor: prof,
+          dialogues: prof.dialogues,
+        };
+
+        const npcEntry = { ctl, spot, top, root: model };
+        this.npcs.push(npcEntry);
+        this.professorNpcs.push(npcEntry);
+        this.scene.add(model);
+      } catch (err) {
+        this.logger.warn('Could not spawn professor NPC:', prof.professorName, err);
+      }
+    }
+  }
+
   /**
    * The course's guide (T-69.2), assembled like the student's avatar (same modular service and rig
    * clips): the teacher's look in the mage's robe, an open book in the left hand and the biome's
@@ -4051,7 +4192,7 @@ export class World3dService {
       // Talking characters: walk/greet on their own; "near" is the closest visible one in range,
       // and only counts outside a conversation (fogged ones are hidden and cannot be talked to)
       if (this.npcs.length) {
-        let closest: { ctl: NpcController; spot: NpcSpot } | null = null;
+        let closest: { ctl: NpcController | ProfessorNpcController; spot: NpcSpot } | null = null;
         let cd = NPC_TALK_RADIUS;
         for (const npc of this.npcs) {
           npc.ctl.update(dt, char.position);
@@ -6463,6 +6604,7 @@ export class World3dService {
       this.rippleMat = null;
     }
     this.waterCoastData = [];
+    this.despawnProfessors();
     for (const npc of this.npcs) npc.ctl.dispose();
     this.npcs = [];
     if (this.npcArrow) {

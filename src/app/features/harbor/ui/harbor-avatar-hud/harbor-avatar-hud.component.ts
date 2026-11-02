@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  model,
+  output,
+  signal,
+} from '@angular/core';
 
 import { GenericButton } from '@2026-p4-fe/ui';
 
@@ -28,8 +36,8 @@ import { HudCategoryRailComponent } from '../hud-category-rail/hud-category-rail
 import { HudOptionCarouselComponent } from '../hud-option-carousel/hud-option-carousel.component';
 import { HudTrayHeadComponent } from '../hud-tray-head/hud-tray-head.component';
 
-/** Editor section; the service-wide `HudCategory` also admits `general` (full view). */
-type EditorCategory = Exclude<HudCategory, 'general'>;
+/** Editor section; admits 3D camera categories plus teacher 'dialogue'. */
+type EditorCategory = Exclude<HudCategory, 'general'> | 'dialogue';
 
 interface CategoryDef {
   id: EditorCategory;
@@ -70,7 +78,7 @@ interface SubtabDef {
   labelKey: string;
 }
 
-const HUD_SUBTABS: Record<EditorCategory, SubtabDef[]> = {
+const HUD_SUBTABS: Record<Exclude<EditorCategory, 'dialogue'>, SubtabDef[]> = {
   head: [
     { key: 'headStyle', labelKey: 'courses.harbor.hud.subtab.headStyle' },
     { key: 'hairStyle', labelKey: 'courses.harbor.hud.subtab.hairStyle' },
@@ -187,28 +195,60 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
     <div class="hud-editor-options" [class.embedded]="embedded()">
       <app-hud-category-rail
         [inline]="embedded()"
-        [categories]="categories"
+        [categories]="categories()"
         [current]="currentCat()"
         [ariaLabel]="'courses.harbor.hud.sectionsAria' | t"
         (selected)="selectCategory($event)"
       />
-      <section class="hud-tray">
-        <app-hud-tray-head
-          [compact]="embedded()"
-          [subtabs]="currentSubtabs()"
-          [current]="currentSubtab()"
-          [groupLabel]="categoryKey(currentCat()) | t"
-          [palette]="activeColorPalette()"
-          (subtabSelected)="selectSubtab($event)"
-          (colorPicked)="setColor($event.prop, $event.val)"
-        />
-        <app-hud-option-carousel
-          [compact]="embedded()"
-          [options]="currentOptions()"
-          [selectedValue]="selectedOption()"
-          [announcement]="announcementKey()"
-          (optionSelected)="selectOption($event)"
-        />
+      <section class="hud-tray" [class.is-dialogue]="currentCat() === 'dialogue'">
+        @if (currentCat() === 'dialogue') {
+          <div class="hud-dialogue-panel">
+            <header class="hud-dialogue-header">
+              <h3 class="hud-dialogue-title">{{ 'courses.harbor.hud.dialogueTitle' | t }}</h3>
+              <p class="hud-dialogue-subtitle">{{ 'courses.harbor.hud.dialogueSubtitle' | t }}</p>
+            </header>
+            <div class="hud-dialogue-list">
+              @for (idx of [0, 1, 2]; track idx) {
+                <div class="hud-dialogue-field">
+                  <div class="hud-dialogue-field-header">
+                    <label [for]="'prof-dialogue-' + idx" class="hud-dialogue-label">
+                      {{ dialogueLabelKey(idx) | t }}
+                    </label>
+                    <span class="hud-dialogue-counter">
+                      {{ (dialogues()[idx] ?? '').length }}/200
+                    </span>
+                  </div>
+                  <textarea
+                    [id]="'prof-dialogue-' + idx"
+                    class="hud-dialogue-input"
+                    rows="2"
+                    maxlength="200"
+                    [placeholder]="'courses.harbor.hud.dialoguePlaceholder' | t"
+                    [value]="dialogues()[idx] ?? ''"
+                    (input)="onDialogueChange(idx, $any($event.target).value)"
+                  ></textarea>
+                </div>
+              }
+            </div>
+          </div>
+        } @else {
+          <app-hud-tray-head
+            [compact]="embedded()"
+            [subtabs]="currentSubtabs()"
+            [current]="currentSubtab()"
+            [groupLabel]="categoryKey(currentCat()) | t"
+            [palette]="activeColorPalette()"
+            (subtabSelected)="selectSubtab($event)"
+            (colorPicked)="setColor($event.prop, $event.val)"
+          />
+          <app-hud-option-carousel
+            [compact]="embedded()"
+            [options]="currentOptions()"
+            [selectedValue]="selectedOption()"
+            [announcement]="announcementKey()"
+            (optionSelected)="selectOption($event)"
+          />
+        }
       </section>
     </div>
 
@@ -410,6 +450,73 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
         padding: 0.5rem;
       }
     }
+    .hud-dialogue-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      height: 100%;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+    .hud-dialogue-header {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .hud-dialogue-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #f8fafc;
+      margin: 0;
+    }
+    .hud-dialogue-subtitle {
+      font-size: 0.75rem;
+      color: var(--hud-text-muted, #94a3b8);
+      margin: 0;
+    }
+    .hud-dialogue-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+    .hud-dialogue-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .hud-dialogue-field-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .hud-dialogue-label {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--hud-text-secondary, #cbd5e1);
+    }
+    .hud-dialogue-counter {
+      font-size: 0.7rem;
+      color: var(--hud-text-muted, #94a3b8);
+    }
+    .hud-dialogue-input {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--hud-border, rgba(255, 255, 255, 0.12));
+      border-radius: 6px;
+      padding: 0.5rem 0.65rem;
+      color: var(--hud-text-bright, #f8fafc);
+      font-family: inherit;
+      font-size: 0.85rem;
+      resize: none;
+      box-sizing: border-box;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .hud-dialogue-input:focus {
+      border-color: var(--hud-accent, #fbbf24);
+      box-shadow: 0 0 0 1px var(--hud-accent-glow, rgba(251, 191, 36, 0.35));
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -417,17 +524,33 @@ export class HarborAvatarHudComponent {
   /** Inline mode shares the complete editor without the harbor's floating header and close action. */
   readonly embedded = input(false);
   readonly config = input.required<AvatarModularConfig>();
+  readonly showDialogues = input(false);
+  readonly dialogues = model<string[]>([]);
 
   readonly configChange = output<AvatarModularConfig>();
   readonly ready = output<void>();
   readonly categoryFocus = output<HudCategory>();
 
-  protected readonly categories = CATEGORIES;
+  protected readonly categories = computed<CategoryDef[]>(() => {
+    const list = [...CATEGORIES];
+    if (this.showDialogues()) {
+      list.push({
+        id: 'dialogue',
+        labelKey: 'courses.harbor.hud.category.dialogue',
+        hintKey: 'courses.harbor.hud.categoryHint.dialogue',
+      });
+    }
+    return list;
+  });
   protected readonly currentCat = signal<EditorCategory>('head');
   protected readonly currentSubtab = signal<keyof AvatarModularConfig>('headStyle');
   protected readonly announcementKey = signal<string | null>(null);
 
-  protected readonly currentSubtabs = computed(() => HUD_SUBTABS[this.currentCat()] ?? []);
+  protected readonly currentSubtabs = computed(() =>
+    this.currentCat() === 'dialogue'
+      ? []
+      : (HUD_SUBTABS[this.currentCat() as Exclude<EditorCategory, 'dialogue'>] ?? []),
+  );
 
   protected readonly currentOptions = computed<AvatarOption[]>(() => {
     switch (this.currentSubtab()) {
@@ -509,15 +632,37 @@ export class HarborAvatarHudComponent {
   });
 
   protected categoryKey(cat: EditorCategory): string {
-    return CATEGORIES.find(entry => entry.id === cat)?.labelKey ?? CATEGORIES[0].labelKey;
+    return this.categories().find(entry => entry.id === cat)?.labelKey ?? CATEGORIES[0].labelKey;
   }
 
   protected selectCategory(catId: string): void {
-    const cat = CATEGORIES.find(entry => entry.id === catId) ?? CATEGORIES[0];
+    const cat = this.categories().find(entry => entry.id === catId) ?? this.categories()[0];
     this.currentCat.set(cat.id);
-    const firstSub = HUD_SUBTABS[cat.id][0]?.key ?? 'headStyle';
-    this.currentSubtab.set(firstSub);
-    this.categoryFocus.emit(cat.id);
+    if (cat.id !== 'dialogue') {
+      const firstSub = HUD_SUBTABS[cat.id]?.[0]?.key ?? 'headStyle';
+      this.currentSubtab.set(firstSub);
+      this.categoryFocus.emit(cat.id);
+    }
+  }
+
+  protected dialogueLabelKey(idx: number): string {
+    switch (idx) {
+      case 0:
+        return 'courses.harbor.hud.dialogueLabel1';
+      case 1:
+        return 'courses.harbor.hud.dialogueLabel2';
+      default:
+        return 'courses.harbor.hud.dialogueLabel3';
+    }
+  }
+
+  protected onDialogueChange(idx: number, text: string): void {
+    const list = [...this.dialogues()];
+    while (list.length <= idx) {
+      list.push('');
+    }
+    list[idx] = text.slice(0, 200);
+    this.dialogues.set(list);
   }
 
   protected selectSubtab(sub: string): void {

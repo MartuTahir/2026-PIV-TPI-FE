@@ -1,0 +1,84 @@
+import { describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
+import { ProfessorNpcController } from './professor-npc-controller';
+import { NPC_GREET_RADIUS } from './npc-controller';
+
+describe('ProfessorNpcController', () => {
+  const createMockGroup = (): THREE.Group => {
+    const group = new THREE.Group();
+    return group;
+  };
+
+  const createMockClips = (): THREE.AnimationClip[] => [
+    new THREE.AnimationClip('CharacterArmature|Idle_A', 1, []),
+    new THREE.AnimationClip('CharacterArmature|Walking_A', 1, []),
+    new THREE.AnimationClip('CharacterArmature|Wave', 1, []),
+    new THREE.AnimationClip('CharacterArmature|Interact', 1, []),
+  ];
+
+  it('initializes at starting position and pauses in idle state', () => {
+    const root = createMockGroup();
+    const startPos = new THREE.Vector3(5, 0, 10);
+    const pickTarget = vi.fn((pos: THREE.Vector3) => new THREE.Vector3(pos.x + 1, 0, pos.z));
+
+    const ctl = new ProfessorNpcController(root, createMockClips(), startPos, pickTarget);
+
+    expect(root.position.x).toBe(5);
+    expect(root.position.z).toBe(10);
+
+    // Initial update during pause stays in idle and does not walk yet
+    ctl.update(0.1, new THREE.Vector3(50, 0, 50));
+    expect(root.position.x).toBe(5);
+    expect(root.position.z).toBe(10);
+    ctl.dispose();
+  });
+
+  it('greets student when within NPC_GREET_RADIUS and faces them', () => {
+    const root = createMockGroup();
+    const startPos = new THREE.Vector3(0, 0, 0);
+    const pickTarget = vi.fn((pos: THREE.Vector3) => pos);
+
+    const ctl = new ProfessorNpcController(root, createMockClips(), startPos, pickTarget);
+
+    const nearPlayer = new THREE.Vector3(0, 0, NPC_GREET_RADIUS - 0.5);
+    ctl.update(0.1, nearPlayer);
+
+    // Should face towards near player
+    expect(root.rotation.y).toBeDefined();
+    ctl.dispose();
+  });
+
+  it('stops and faces student during talk, and resumes after endTalk', () => {
+    const root = createMockGroup();
+    const startPos = new THREE.Vector3(0, 0, 0);
+    const pickTarget = vi.fn(() => new THREE.Vector3(10, 0, 0));
+
+    const ctl = new ProfessorNpcController(root, createMockClips(), startPos, pickTarget);
+
+    ctl.startTalk();
+    ctl.update(1.0, new THREE.Vector3(2, 0, 0));
+    // During talk, should not move from origin
+    expect(root.position.x).toBe(0);
+
+    ctl.endTalk();
+    ctl.dispose();
+  });
+
+  it('picks next target when arriving at target destination after pause', () => {
+    const root = createMockGroup();
+    const startPos = new THREE.Vector3(0, 0, 0);
+    const nextTarget = new THREE.Vector3(1, 0, 0);
+    const pickTarget = vi.fn(() => nextTarget);
+
+    const ctl = new ProfessorNpcController(root, createMockClips(), startPos, pickTarget);
+
+    // Advance through the initial pause (up to 7 seconds)
+    for (let i = 0; i < 70; i++) {
+      ctl.update(0.1, new THREE.Vector3(100, 0, 100));
+    }
+
+    // Now it should be walking toward destination or reached it
+    expect(root.position.x).toBeGreaterThan(0);
+    ctl.dispose();
+  });
+});

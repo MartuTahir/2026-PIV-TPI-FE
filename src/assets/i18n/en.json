@@ -6540,7 +6540,10 @@
       "minHintShortOne": "Minimum: 1 coin",
       "bidActiveShort": "Total: {{ total }} coins",
       "bidActiveShortOne": "Total: 1 coin",
-      "listColumns": { "item": "Item", "status": "Your status" },
+      "listColumns": {
+        "item": "Item",
+        "status": "Your status"
+      },
       "minHintOne": "Minimum bid: 1 coin",
       "bidActiveOne": "Total to bid: 1 coin",
       "raiseActiveOne": "1 additional coin will be deducted",
@@ -16618,21 +16621,6 @@
         "viewAttempts": "Attempt history"
       },
       "table": {
-        "challenge": "Challenge",
-        "status": "Status",
-        "score": "Score",
-        "attempts": "Attempts",
-        "lastSubmission": "Last submission",
-        "actions": "Actions",
-        "caption": "Course challenges with their status, grade and attempts",
-        "ariaLabel": "Attempts by challenge table",
-        "noSubmission": "No submissions",
-        "viewAttempts": "View attempt history for {{ challenge }}"
-      },
-      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
-      "noun": "challenges",
-      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",
-      "table": {
         "caption": "Your challenges with attempts in this course",
         "challenge": "Challenge",
         "type": "Type",
@@ -16646,6 +16634,9 @@
         "view": "View attempts",
         "viewAttempts": "View the attempts of {{ title }}"
       },
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "challenges",
+      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",
       "summary": {
         "xp": "XP earned",
         "coins": "Coins earned"
@@ -18539,14 +18530,16 @@
           "body": "Body",
           "back": "Back",
           "hands": "Hands",
-          "pet": "Pet"
+          "pet": "Pet",
+          "dialogue": "Dialogue"
         },
         "categoryHint": {
           "head": "Face, hair, beard and accessories",
           "body": "Armor, class, pants and boots",
           "back": "Backpack, cape and guitar",
           "hands": "Weapons, peripherals and hand accessories",
-          "pet": "Flying and ground companions"
+          "pet": "Flying and ground companions",
+          "dialogue": "Phrases spoken by your character when interacting with students"
         },
         "subtab": {
           "headStyle": "Face / Class",
@@ -18743,7 +18736,13 @@
           "skeletonRogue": "Skeleton Rogue",
           "skeletonMinion": "Skeleton Minion",
           "mannequin": "Mannequin"
-        }
+        },
+        "dialogueTitle": "Character dialogues",
+        "dialogueSubtitle": "Configure up to 3 phrases. When students talk to your character on the map, one will be chosen at random.",
+        "dialogueLabel1": "Dialogue 1 (default)",
+        "dialogueLabel2": "Dialogue 2 (optional)",
+        "dialogueLabel3": "Dialogue 3 (optional)",
+        "dialoguePlaceholder": "Write a phrase here (max 200 characters)..."
       },
       "backToCourse": "Back to course",
       "sceneAria": "Interactive 3D harbor stage",

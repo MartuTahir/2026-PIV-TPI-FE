@@ -10,6 +10,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { GenericButton, GenericModal } from '@2026-p4-fe/ui';
 import { OverlayFocusDirective } from '../../a11y/overlay-focus.directive';
 import { AuthService } from '../../auth/auth.service';
@@ -22,10 +23,11 @@ import { AvatarModularService } from '../../../features/harbor/data-access/avata
 import { HarborAvatarHudComponent } from '../../../features/harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { DEFAULT_MENTOR_LOOK } from '../../../features/roadmap/domain/npc/mentor-look';
 import { MentorPreviewComponent } from '../../../features/roadmap/ui/mentor-preview/mentor-preview.component';
+import { ProfessorCharacterService } from '../../../features/roadmap/data-access/professor-character/professor-character.service';
 
 /**
  * Rapid-access character editor modal allowing teachers (and authorized users)
- * to customize their avatar look, class, equipment and pets from anywhere.
+ * to customize their avatar look, class, equipment, pets and wandering dialogue from anywhere.
  */
 @Component({
   selector: 'app-character-modal',
@@ -55,6 +57,8 @@ import { MentorPreviewComponent } from '../../../features/roadmap/ui/mentor-prev
           class="character-modal-hud"
           [embedded]="true"
           [config]="draft()"
+          [showDialogues]="true"
+          [(dialogues)]="draftDialogues"
           (configChange)="updateDraft($event)"
         >
           @if (open()) {
@@ -106,6 +110,7 @@ export class CharacterModalComponent {
   readonly avatarChanged = output<void>();
 
   protected readonly avatars = inject(AvatarModularService);
+  protected readonly professorCharacter = inject(ProfessorCharacterService);
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -119,29 +124,62 @@ export class CharacterModalComponent {
     sanitizeModularConfig(this.avatars.read()),
   );
   protected readonly saved = signal<AvatarModularConfig>(this.draft());
+  protected readonly draftDialogues = signal<string[]>([]);
+  protected readonly savedDialogues = signal<string[]>([]);
   protected readonly loaded = signal(false);
   protected readonly applied = signal(false);
 
-  readonly dirty = computed(() => JSON.stringify(this.saved()) !== JSON.stringify(this.draft()));
+  readonly dirty = computed(() => {
+    const avatarChanged = JSON.stringify(this.saved()) !== JSON.stringify(this.draft());
+    const dialoguesChanged =
+      JSON.stringify(this.savedDialogues()) !== JSON.stringify(this.draftDialogues());
+    return avatarChanged || dialoguesChanged;
+  });
 
   constructor() {
     effect(() => {
       if (this.open()) {
         this.applied.set(false);
-        void this.avatars
-          .load()
-          .then(() => {
-            if (this.destroyRef.destroyed) return;
-            const config = sanitizeModularConfig(this.avatars.read());
-            this.saved.set(config);
-            if (!this.dirty()) this.draft.set(config);
-            this.loaded.set(true);
-          })
-          .catch(() => {
-            if (!this.destroyRef.destroyed) this.loaded.set(true);
-          });
+        void this.loadCharacter();
       }
     });
+  }
+
+  private async loadCharacter(): Promise<void> {
+    try {
+      await this.avatars.load();
+      if (this.destroyRef.destroyed) return;
+      const localConfig = sanitizeModularConfig(this.avatars.read());
+      this.saved.set(localConfig);
+      this.draft.set(localConfig);
+
+      // i18n-exempt: default professor dialogue template
+      const defaultFirstLine = this.name() ? `Hola, soy ${this.name()}` : 'Hola, ¿cómo estás?';
+      const profData = await firstValueFrom(this.professorCharacter.getMyCharacter()).catch(
+        () => null,
+      );
+      if (this.destroyRef.destroyed) return;
+
+      if (profData) {
+        if (profData.avatar) {
+          const remoteConfig = sanitizeModularConfig(profData.avatar);
+          this.saved.set(remoteConfig);
+          this.draft.set(remoteConfig);
+        }
+        const dialogues =
+          profData.dialogues && profData.dialogues.length > 0
+            ? profData.dialogues
+            : [defaultFirstLine];
+        this.savedDialogues.set([...dialogues]);
+        this.draftDialogues.set([...dialogues]);
+      } else {
+        this.savedDialogues.set([defaultFirstLine]);
+        this.draftDialogues.set([defaultFirstLine]);
+      }
+      this.loaded.set(true);
+    } catch {
+      if (!this.destroyRef.destroyed) this.loaded.set(true);
+    }
   }
 
   protected updateDraft(config: AvatarModularConfig): void {
@@ -155,8 +193,28 @@ export class CharacterModalComponent {
     this.draft.set(config);
     this.saved.set(config);
     this.avatars.flush();
-    this.applied.set(true);
-    this.avatarChanged.emit();
+
+    const dialoguesToSave = this.draftDialogues()
+      .map(d => d.trim())
+      .filter(Boolean);
+    // i18n-exempt: default professor dialogue template
+    const fallbackDialogues =
+      dialoguesToSave.length > 0
+        ? dialoguesToSave
+        : [this.name() ? `Hola, soy ${this.name()}` : 'Hola'];
+    this.draftDialogues.set(fallbackDialogues);
+    this.savedDialogues.set([...fallbackDialogues]);
+
+    this.professorCharacter.saveMyCharacter(config, fallbackDialogues).subscribe({
+      next: () => {
+        this.applied.set(true);
+        this.avatarChanged.emit();
+      },
+      error: () => {
+        this.applied.set(true);
+        this.avatarChanged.emit();
+      },
+    });
   }
 
   handleOpenChange(isOpen: boolean): void {
@@ -170,6 +228,7 @@ export class CharacterModalComponent {
   close(): void {
     this.open.set(false);
     this.draft.set(this.saved());
+    this.draftDialogues.set([...this.savedDialogues()]);
     this.applied.set(false);
   }
 }

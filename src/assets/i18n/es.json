@@ -6540,7 +6540,10 @@
       "minHintShortOne": "Mínimo: 1 moneda",
       "bidActiveShort": "Total: {{ total }} monedas",
       "bidActiveShortOne": "Total: 1 moneda",
-      "listColumns": { "item": "Ítem", "status": "Tu estado" },
+      "listColumns": {
+        "item": "Ítem",
+        "status": "Tu estado"
+      },
       "minHintOne": "Oferta mínima: 1 moneda",
       "bidActiveOne": "Total a ofertar: 1 moneda",
       "raiseActiveOne": "Se descontará 1 moneda adicional",
@@ -16618,21 +16621,6 @@
         "viewAttempts": "Historial de intentos"
       },
       "table": {
-        "challenge": "Desafío",
-        "status": "Estado",
-        "score": "Nota",
-        "attempts": "Intentos",
-        "lastSubmission": "Última entrega",
-        "actions": "Acciones",
-        "caption": "Desafíos del curso con su estado, calificación e intentos",
-        "ariaLabel": "Tabla de intentos por desafío",
-        "noSubmission": "Sin entregas",
-        "viewAttempts": "Ver historial de intentos de {{ challenge }}"
-      },
-      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
-      "noun": "desafíos",
-      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío.",
-      "table": {
         "caption": "Tus desafíos con intentos en este curso",
         "challenge": "Desafío",
         "type": "Tipo",
@@ -16646,6 +16634,9 @@
         "view": "Ver intentos",
         "viewAttempts": "Ver los intentos de {{ title }}"
       },
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "desafíos",
+      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío.",
       "summary": {
         "xp": "XP ganada",
         "coins": "Monedas ganadas"
@@ -18539,14 +18530,16 @@
           "body": "Cuerpo",
           "back": "Espalda",
           "hands": "Manos",
-          "pet": "Mascota"
+          "pet": "Mascota",
+          "dialogue": "Diálogo"
         },
         "categoryHint": {
           "head": "Rostro, cabello, barba y accesorios",
           "body": "Armadura, clase, pantalones y botas",
           "back": "Mochila, capa y guitarra",
           "hands": "Armas, periféricos y accesorios en mano",
-          "pet": "Compañeros voladores y terrestres"
+          "pet": "Compañeros voladores y terrestres",
+          "dialogue": "Frases que dice tu personaje al interactuar con los alumnos"
         },
         "subtab": {
           "headStyle": "Rostro / Clase",
@@ -18743,7 +18736,13 @@
           "skeletonRogue": "Esqueleto pícaro",
           "skeletonMinion": "Esqueleto minion",
           "mannequin": "Maniquí"
-        }
+        },
+        "dialogueTitle": "Frases de tu personaje",
+        "dialogueSubtitle": "Configurá hasta 3 frases. Cuando los alumnos hablen con tu personaje en el mapa, dirá una de ellas al azar.",
+        "dialogueLabel1": "Diálogo 1 (por defecto)",
+        "dialogueLabel2": "Diálogo 2 (opcional)",
+        "dialogueLabel3": "Diálogo 3 (opcional)",
+        "dialoguePlaceholder": "Escribí una frase aquí (máximo 200 caracteres)..."
       },
       "backToCourse": "Volver al curso",
       "sceneAria": "Escenario 3D interactivo del muelle",

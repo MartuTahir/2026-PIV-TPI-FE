@@ -138,6 +138,11 @@ import {
   NpcDialogueComponent,
   type NpcDialogueFrame,
 } from '../../ui/npc-dialogue/npc-dialogue.component';
+import {
+  ProfessorCharacterService,
+  type ProfessorCharacter,
+} from '../../data-access/professor-character/professor-character.service';
+import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { HexNpcPromptComponent } from '../../ui/hex-npc-prompt/hex-npc-prompt.component';
 import {
   afterReadingLine,
@@ -326,10 +331,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   private auth = inject(AuthService);
   private toastService = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
+  private readonly professorCharacterService = inject(ProfessorCharacterService, {
+    optional: true,
+  });
   private readonly document = inject(DOCUMENT);
   private readonly cv = viewChild.required<ElementRef<HTMLCanvasElement>>('cv');
 
   readonly aid = signal('');
+  protected readonly courseProfessors = signal<ProfessorCharacter[]>([]);
   readonly activeUnitId = signal('');
   readonly title = signal('');
   readonly missing = signal(false);
@@ -504,11 +513,27 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   /** The line the dialogue box shows, with who says it. */
   protected readonly dialogue = computed(
-    (): { character: NpcCharacter; frame: NpcDialogueFrame } | null => {
+    (): {
+      character: NpcCharacter;
+      avatarConfig?: AvatarModularConfig | null;
+      frame: NpcDialogueFrame;
+    } | null => {
       const talk = this.talk();
       if (!talk) return null;
       this.i18n.lang();
       const { npc, step } = talk;
+      if (npc.role === 'professor') {
+        // i18n-exempt: fallback greeting
+        const text = npc.currentLine ?? '¡Hola!';
+        return {
+          character: npc.character,
+          avatarConfig: npc.professor?.avatar ?? null,
+          frame: {
+            text,
+            options: [{ id: 'close', label: this.i18n.t('common.actions.close') || 'Cerrar' }],
+          },
+        };
+      }
       if (npc.role === 'librarian') {
         const lines = librarianTalk(this.i18n, this.libraryContext(npc.character));
         const at = typeof step === 'number' ? step : lines.length - 1;
@@ -1394,7 +1419,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
         }
         this.loading.set(false);
         this.worldReady.set(true);
-        if (isCurrent()) this.stageMusic.select(this.currentBiome());
+        if (isCurrent()) {
+          this.stageMusic.select(this.currentBiome());
+          void this.loadCourseProfessors(id);
+        }
       },
       (e: unknown) => {
         if (!isCurrent()) return;
@@ -2399,6 +2427,15 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     if (this.talk()) return;
     const npc = this.world3d.startDialogue();
     if (!npc) return;
+    if (npc.role === 'professor') {
+      const prof = npc.professor;
+      const rawDialogues = prof?.dialogues?.filter(d => Boolean(d.trim())) ?? [];
+      // i18n-exempt: fallback greeting
+      const defaultDialogue = prof?.professorName ? `Hola, soy ${prof.professorName}` : '¡Hola!';
+      const dialogues = rawDialogues.length > 0 ? rawDialogues : [defaultDialogue];
+      const currentLine = dialogues[Math.floor(Math.random() * dialogues.length)];
+      npc.currentLine = currentLine;
+    }
     this.audio.playClick();
     this.handedAnnex.set(null);
     this.talk.set({ npc, step: 0 });
@@ -2413,6 +2450,10 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   protected onTalkChoice(id: string): void {
     const talk = this.talk();
     if (!talk || talk.step === 'going') return;
+    if (talk.npc.role === 'professor') {
+      this.closeTalk();
+      return;
+    }
     const annexId = annexIdOf(id);
     const annex = annexId && this.layout?.attachments.find(x => x.attachmentId === annexId);
     if (id === 'next' && typeof talk.step === 'number') {
@@ -2455,6 +2496,21 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     clearTimeout(this.departureTimer);
     this.talk.set(null);
     this.world3d.finishDialogue();
+  }
+
+  private async loadCourseProfessors(courseCohortId: string): Promise<void> {
+    if (!courseCohortId || !this.professorCharacterService) return;
+    try {
+      const list = await firstValueFrom(
+        this.professorCharacterService.getCourseProfessors(courseCohortId),
+      );
+      const currentUserId = this.auth.currentUser()?.id;
+      const filtered = (list || []).filter(p => p.professorId !== currentUserId);
+      this.courseProfessors.set(filtered);
+      await this.world3d.spawnProfessors?.(filtered);
+    } catch (err) {
+      this.logger.warn('Could not load course professors for 3D world', err);
+    }
   }
 
   /**

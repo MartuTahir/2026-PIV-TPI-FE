@@ -161,4 +161,34 @@ describe('HarborAvatarHudComponent', () => {
     expect(arrows[0].getAttribute('aria-label')).toContain('anteriores');
     expect(arrows[1].getAttribute('aria-label')).toContain('siguientes');
   });
+
+  it('renders the dialogue tab and inputs when showDialogues is enabled', async () => {
+    fixture.componentRef.setInput('showDialogues', true);
+    fixture.componentRef.setInput('dialogues', ['Hola a todos', 'Bienvenidos']);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(railTabs()).toHaveLength(6);
+    const dialogueTab = railTabs().find(tab => tab.textContent?.includes('Diálogo'));
+    expect(dialogueTab).toBeDefined();
+
+    dialogueTab!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const panel = root().querySelector('.hud-dialogue-panel');
+    expect(panel).not.toBeNull();
+
+    const textareas = [...root().querySelectorAll<HTMLTextAreaElement>('.hud-dialogue-input')];
+    expect(textareas).toHaveLength(3);
+    expect(textareas[0].value).toBe('Hola a todos');
+    expect(textareas[1].value).toBe('Bienvenidos');
+    expect(textareas[2].value).toBe('');
+
+    textareas[0].value = 'Nuevo mensaje';
+    textareas[0].dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.dialogues()[0]).toBe('Nuevo mensaje');
+  });
 });

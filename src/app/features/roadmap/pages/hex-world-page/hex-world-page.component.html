@@ -326,6 +326,7 @@
         [speaker]="talk.character.displayName ?? (talk.character.name | t)"
         [character]="talk.character"
         [look]="currentLayout()?.mentorLook ?? null"
+        [avatarConfig]="talk.avatarConfig ?? null"
         [biome]="currentBiome()"
         [avatar]="talk.character.emoji"
         [frame]="talk.frame"
