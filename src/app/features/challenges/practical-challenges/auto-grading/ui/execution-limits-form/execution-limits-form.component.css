@@ -1,15 +1,16 @@
-/* Profile and target on the first line, time and memory on the next; it wraps when narrow. */
+/* Profile, target, time and memory share one row; it only wraps when the screen is too narrow for all four. */
 .execution-limits-form {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--space-4, 1rem) var(--space-6, 1.5rem);
+  gap: var(--space-4, 1rem) var(--space-4, 1rem);
   width: 100%;
 }
 
-/* The profile select keeps a readable width so the target fits beside it. */
+/* The profile select takes the spare width but can shrink, so the other three fields stay beside it. */
 .execution-limits-form > generic-select {
-  flex: 0 1 24rem;
+  flex: 1 1 12rem;
+  min-width: 10rem;
 }
 
 .execution-limits-form-field {
@@ -26,7 +27,9 @@
 }
 
 .limit-row > generic-input {
-  width: 7rem;
+  flex: 0 1 7rem;
+  min-width: 5rem;
+  max-width: 100%;
 }
 
 .limit-max {

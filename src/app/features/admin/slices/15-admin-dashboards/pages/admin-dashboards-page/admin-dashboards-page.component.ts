@@ -1,5 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, filter, of, switchMap, tap } from 'rxjs';
 
@@ -7,6 +14,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericEmptyState,
   GenericChartPoint,
   GenericInput,
   GenericSkeleton,
@@ -18,24 +26,34 @@ import {
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
+import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import { DashboardAccessibleChartComponent } from '../../../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
 import { AdminDashboardsService } from '../../data-access/admin-dashboards.service';
 import {
   AccountingMetricsData,
   CourseMetricsData,
+  MarketMetricsData,
   UserMetricsData,
 } from '../../data-access/admin-dashboards.models';
 import { ADMIN_DASHBOARDS_HELP_TOPICS } from '../../help-topics';
 
-export type DashboardTab = 'courses' | 'users' | 'accounting';
+export type DashboardTab = 'courses' | 'users' | 'accounting' | 'market';
+
+interface DashboardQueryRange {
+  from: string;
+  to: string;
+  courseId?: string;
+}
 
 @Component({
   selector: 'app-admin-dashboards-page',
   standalone: true,
   imports: [
+    CoursePickerComponent,
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericEmptyState,
     GenericInput,
     GenericSkeleton,
     GenericTabs,
@@ -50,15 +68,26 @@ export type DashboardTab = 'courses' | 'users' | 'accounting';
 })
 export class AdminDashboardsPageComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly dashboardsService = inject(AdminDashboardsService);
   private readonly i18n = inject(I18nPort);
 
   protected readonly help = ADMIN_DASHBOARDS_HELP_TOPICS;
 
   readonly selectedTab = signal<DashboardTab>(this.initialTab());
+  readonly selectedCourseId = signal<string>(this.initialCourseId());
+
+  readonly coursesLoading = signal(true);
+  readonly coursesError = signal<string | null>(null);
 
   readonly usersLoading = signal(true);
   readonly usersError = signal<string | null>(null);
+
+  readonly accountingLoading = signal(true);
+  readonly accountingError = signal<string | null>(null);
+
+  readonly marketLoading = signal(true);
+  readonly marketError = signal<string | null>(null);
 
   readonly coursesState = this.dashboardsService.courseCatalogState;
 
@@ -86,7 +115,11 @@ export class AdminDashboardsPageComponent {
   });
 
   readonly hasCustomFilter = computed<boolean>(() => {
-    return this.fromDate() !== weekAgoIsoDate() || this.toDate() !== todayIsoDate();
+    return (
+      this.fromDate() !== weekAgoIsoDate() ||
+      this.toDate() !== todayIsoDate() ||
+      this.selectedCourseId() !== ''
+    );
   });
 
   private readonly initialCourseMetrics: CourseMetricsData = {
@@ -95,6 +128,9 @@ export class AdminDashboardsPageComponent {
     plannedCourses: 0,
     finishedCourses: 0,
     statusDistribution: [],
+    totalEnrollments: 0,
+    activeEnrollments: 0,
+    totalProfessors: 0,
   };
 
   private readonly initialUserMetrics: UserMetricsData = {
@@ -102,30 +138,72 @@ export class AdminDashboardsPageComponent {
     activeUsers: 0,
     roleDistribution: [],
     statusDistribution: [],
+    activeLast24h: null,
+    activeLast7d: null,
+    activeLast30d: null,
+    twoFactorEnabledPct: null,
+    signups: [],
   };
 
   private readonly initialAccountingMetrics: AccountingMetricsData = {
-    totalCoins: 0,
-    totalLives: 0,
+    totalCoins: null,
+    totalLives: null,
     courseBalances: [],
+    coinsEarned: null,
+    coinsSpent: null,
+    coinsInCirculation: null,
+    coinsReserved: null,
+    avgCoinsPerStudent: null,
+    livesLost: null,
+    studentsWithoutLives: null,
+    cohortsWithAccounts: null,
   };
 
-  private readonly queryRange = computed(() => {
+  private readonly initialMarketMetrics: MarketMetricsData = {
+    coursesWithSales: 0,
+    totalSales: 0,
+    confirmedOrders: 0,
+    failedOrders: 0,
+    grossRevenue: 0,
+    activeOffers: 0,
+    orderStatusDistribution: [],
+  };
+
+  private readonly queryRange = computed<DashboardQueryRange | null>(() => {
     if (this.dateRangeError() !== null) {
       return null;
     }
-    return { from: this.fromDate(), to: this.toDate() };
+    const courseId = this.selectedCourseId();
+    return {
+      from: this.fromDate(),
+      to: this.toDate(),
+      ...(courseId ? { courseId } : {}),
+    };
   });
 
   private readonly queryRange$ = toObservable(this.queryRange);
 
   readonly courseMetrics = toSignal(
     this.queryRange$.pipe(
-      filter((range): range is { from: string; to: string } => range !== null),
+      filter((range): range is DashboardQueryRange => range !== null),
+      tap(() => {
+        this.coursesLoading.set(true);
+        this.coursesError.set(null);
+      }),
       switchMap(range =>
-        this.dashboardsService
-          .getCourseMetrics(range.from, range.to)
-          .pipe(catchError(() => of(this.initialCourseMetrics))),
+        this.dashboardsService.getCourseMetrics(range.from, range.to, range.courseId).pipe(
+          tap({
+            next: () => {
+              this.coursesLoading.set(false);
+              this.coursesError.set(null);
+            },
+            error: () => {
+              this.coursesLoading.set(false);
+              this.coursesError.set(this.i18n.t('admin.courseCatalog.loadError'));
+            },
+          }),
+          catchError(() => of(this.initialCourseMetrics)),
+        ),
       ),
     ),
     {
@@ -135,13 +213,13 @@ export class AdminDashboardsPageComponent {
 
   readonly userMetrics = toSignal(
     this.queryRange$.pipe(
-      filter((range): range is { from: string; to: string } => range !== null),
+      filter((range): range is DashboardQueryRange => range !== null),
       tap(() => {
         this.usersLoading.set(true);
         this.usersError.set(null);
       }),
       switchMap(range =>
-        this.dashboardsService.getUserMetrics(range.from, range.to).pipe(
+        this.dashboardsService.getUserMetrics(range.from, range.to, range.courseId).pipe(
           tap({
             next: () => {
               this.usersLoading.set(false);
@@ -163,11 +241,25 @@ export class AdminDashboardsPageComponent {
 
   readonly accountingMetrics = toSignal(
     this.queryRange$.pipe(
-      filter((range): range is { from: string; to: string } => range !== null),
+      filter((range): range is DashboardQueryRange => range !== null),
+      tap(() => {
+        this.accountingLoading.set(true);
+        this.accountingError.set(null);
+      }),
       switchMap(range =>
-        this.dashboardsService
-          .getAccountingMetrics(range.from, range.to)
-          .pipe(catchError(() => of(this.initialAccountingMetrics))),
+        this.dashboardsService.getAccountingMetrics(range.from, range.to, range.courseId).pipe(
+          tap({
+            next: () => {
+              this.accountingLoading.set(false);
+              this.accountingError.set(null);
+            },
+            error: () => {
+              this.accountingLoading.set(false);
+              this.accountingError.set(this.i18n.t('admin.dashboards.accounting.error'));
+            },
+          }),
+          catchError(() => of(this.initialAccountingMetrics)),
+        ),
       ),
     ),
     {
@@ -175,11 +267,64 @@ export class AdminDashboardsPageComponent {
     },
   );
 
+  readonly marketMetrics = toSignal(
+    this.queryRange$.pipe(
+      filter((range): range is DashboardQueryRange => range !== null),
+      tap(() => {
+        this.marketLoading.set(true);
+        this.marketError.set(null);
+      }),
+      switchMap(range =>
+        this.dashboardsService.getMarketMetrics(range.from, range.to, range.courseId).pipe(
+          tap({
+            next: () => {
+              this.marketLoading.set(false);
+              this.marketError.set(null);
+            },
+            error: () => {
+              this.marketLoading.set(false);
+              this.marketError.set(this.i18n.t('admin.dashboards.market.error'));
+            },
+          }),
+          catchError(() => of(this.initialMarketMetrics)),
+        ),
+      ),
+    ),
+    {
+      initialValue: this.initialMarketMetrics,
+    },
+  );
+
+  /** The accounting tab shows only with a real source: no zeros stand in for missing data. */
   readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'courses', label: this.i18n.t('admin.dashboards.tabs.courses') },
     { id: 'users', label: this.i18n.t('admin.dashboards.tabs.users') },
-    { id: 'accounting', label: this.i18n.t('admin.dashboards.tabs.accounting') },
+    ...(this.dashboardsService.hasAccountingSource
+      ? [{ id: 'accounting', label: this.i18n.t('admin.dashboards.tabs.accounting') }]
+      : []),
+    { id: 'market', label: this.i18n.t('admin.dashboards.tabs.market') },
   ]);
+
+  readonly courseEnrollmentChartPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const total = this.courseMetrics().totalEnrollments;
+    const active = this.courseMetrics().activeEnrollments;
+    const inactive = Math.max(0, total - active);
+    const points: GenericChartPoint[] = [];
+    if (active > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.courses.activeEnrollmentsLabel'),
+        value: active,
+      });
+    }
+    if (inactive > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.courses.inactiveEnrollmentsLabel'),
+        value: inactive,
+      });
+    }
+    return points;
+  });
 
   readonly courseChartPoints = computed<GenericChartPoint[]>(() => {
     this.i18n.lang();
@@ -205,6 +350,119 @@ export class AdminDashboardsPageComponent {
     }));
   });
 
+  readonly activeEnrollmentRate = computed<number | null>(() => {
+    const total = this.courseMetrics().totalEnrollments;
+    if (!total || total <= 0) return null;
+    const active = this.courseMetrics().activeEnrollments;
+    return Math.round((active / total) * 100);
+  });
+
+  readonly avgEnrollmentsPerCourse = computed<number | null>(() => {
+    const courses = this.courseMetrics().activeCourses || this.courseMetrics().totalCourses;
+    if (!courses || courses <= 0) return null;
+    const total = this.courseMetrics().totalEnrollments;
+    return Math.round((total / courses) * 10) / 10;
+  });
+
+  readonly studentsPerProfessor = computed<number | null>(() => {
+    const profs = this.courseMetrics().totalProfessors;
+    if (!profs || profs <= 0) return null;
+    const enrollments = this.courseMetrics().totalEnrollments;
+    return Math.round((enrollments / profs) * 10) / 10;
+  });
+
+  readonly studentsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(r => r.label.toUpperCase() === 'STUDENT');
+    return item ? item.value : 0;
+  });
+
+  readonly professorsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(
+      r => r.label.toUpperCase() === 'PROFESSOR',
+    );
+    return item ? item.value : 0;
+  });
+
+  readonly gestorsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(r => r.label.toUpperCase() === 'GESTOR');
+    return item ? item.value : 0;
+  });
+
+  readonly adminsCount = computed<number>(() => {
+    const item = this.userMetrics().roleDistribution.find(r => r.label.toUpperCase() === 'ADMIN');
+    return item ? item.value : 0;
+  });
+
+  readonly stickinessRatio = computed<number | null>(() => {
+    const last30d = this.userMetrics().activeLast30d;
+    const last24h = this.userMetrics().activeLast24h;
+    if (last30d === null || last24h === null || last30d <= 0) return null;
+    return Math.round((last24h / last30d) * 100);
+  });
+
+  readonly userActivityWindowChartPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    const points: GenericChartPoint[] = [];
+    const h24 = this.userMetrics().activeLast24h;
+    const d7 = this.userMetrics().activeLast7d;
+    const d30 = this.userMetrics().activeLast30d;
+    if (h24 !== null && h24 > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.users.active24hLabel'),
+        value: h24,
+      });
+    }
+    if (d7 !== null && d7 > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.users.active7dLabel'),
+        value: d7,
+      });
+    }
+    if (d30 !== null && d30 > 0) {
+      points.push({
+        label: this.i18n.t('admin.dashboards.users.active30dLabel'),
+        value: d30,
+      });
+    }
+    return points;
+  });
+
+  readonly userSignupChartPoints = computed<GenericChartPoint[]>(() => {
+    const unit = this.i18n.t('admin.dashboards.users.registeredUsersUnit');
+    return this.userMetrics().signups.map(s => ({
+      label: `${s.period} (${s.count} ${unit})`,
+      value: s.count,
+    }));
+  });
+
+  readonly studentsWithoutLivesPct = computed<number | null>(() => {
+    const withoutLives = this.accountingMetrics().studentsWithoutLives;
+    const students = this.studentsCount();
+    if (withoutLives === null || students <= 0) return null;
+    return Math.round((withoutLives / students) * 100);
+  });
+
+  readonly coinsVelocity = computed<number | null>(() => {
+    const spent = this.accountingMetrics().coinsSpent;
+    const earned = this.accountingMetrics().coinsEarned;
+    if (spent === null || earned === null || earned <= 0) return null;
+    return Math.round((spent / earned) * 100);
+  });
+
+  readonly avgTicket = computed<number | null>(() => {
+    const rev = this.marketMetrics().grossRevenue;
+    const sales = this.marketMetrics().totalSales;
+    if (!sales || sales <= 0) return null;
+    return Math.round((rev / sales) * 10) / 10;
+  });
+  readonly orderSuccessRate = computed<number | null>(() => {
+    const confirmed = this.marketMetrics().confirmedOrders;
+    const failed = this.marketMetrics().failedOrders;
+    const total = confirmed + failed;
+    if (total <= 0) return null;
+    return Math.round((confirmed / total) * 100);
+  });
+
   readonly accountingChartPoints = computed<GenericChartPoint[]>(() =>
     this.accountingMetrics().courseBalances.map(item => ({
       label: item.courseName ?? item.courseId,
@@ -212,26 +470,94 @@ export class AdminDashboardsPageComponent {
     })),
   );
 
+  constructor() {
+    // The courses tab says itself when the courses cannot be read: no toast repeats it.
+    this.dashboardsService.explainCourseFailures(inject(DestroyRef));
+  }
+
+  readonly marketChartPoints = computed<GenericChartPoint[]>(() => {
+    this.i18n.lang();
+    return this.marketMetrics().orderStatusDistribution.map(item => ({
+      label: this.translateMarketOrderStatus(item.label),
+      value: item.value,
+    }));
+  });
+
+  /**
+   * A KPI as text: the number, or "not available" when the source did not report it. A missing
+   * figure is never shown as 0, which would read as a measured zero.
+   *
+   * @param value figure reported by the source, or null when it is not available.
+   * @param suffix unit appended to a reported figure (for example `%`).
+   */
+  figure(value: number | null, suffix = ''): string {
+    this.i18n.lang();
+    return value === null ? this.i18n.t('admin.dashboards.unavailable') : `${value}${suffix}`;
+  }
+
   onTabSelected(tabId: string): void {
-    this.selectedTab.set(tabId as DashboardTab);
+    if (this.tabs().some(tab => tab.id === tabId)) {
+      this.selectedTab.set(tabId as DashboardTab);
+    }
+    this.syncQueryParams();
+  }
+
+  /** "Reintentar" of the courses tab. */
+  retryCourses(): void {
+    this.dashboardsService.retryCourses();
   }
 
   private initialTab(): DashboardTab {
     const tab = this.route.snapshot.queryParamMap.get('tab');
-    return tab === 'users' || tab === 'accounting' ? tab : 'courses';
+    if (tab === 'accounting' && this.dashboardsService.hasAccountingSource) {
+      return tab;
+    }
+    return tab === 'users' || tab === 'market' ? tab : 'courses';
+  }
+
+  private initialCourseId(): string {
+    return this.route.snapshot.queryParamMap.get('courseId') ?? '';
+  }
+
+  setCourseId(courseId: string): void {
+    this.selectedCourseId.set(courseId);
+    this.syncQueryParams();
   }
 
   setFromDate(value: string): void {
     this.fromDate.set(value);
+    this.syncQueryParams();
   }
 
   setToDate(value: string): void {
     this.toDate.set(value);
+    this.syncQueryParams();
+  }
+
+  resetFilters(): void {
+    this.fromDate.set(weekAgoIsoDate());
+    this.toDate.set(todayIsoDate());
+    this.selectedCourseId.set('');
+    this.syncQueryParams();
   }
 
   resetDates(): void {
-    this.fromDate.set(weekAgoIsoDate());
-    this.toDate.set(todayIsoDate());
+    this.resetFilters();
+  }
+
+  private syncQueryParams(): void {
+    const queryParams: Record<string, string | null> = {
+      tab: this.selectedTab() === 'courses' ? null : this.selectedTab(),
+      courseId: this.selectedCourseId() || null,
+      from: this.fromDate() !== weekAgoIsoDate() ? this.fromDate() : null,
+      to: this.toDate() !== todayIsoDate() ? this.toDate() : null,
+    };
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   refreshToday(): void {
@@ -277,6 +603,12 @@ export class AdminDashboardsPageComponent {
 
   private translateAccountStatus(status: string): string {
     const key = `admin.dashboards.userStatuses.${status}`;
+    const translated = this.i18n.t(key);
+    return translated !== key ? translated : status;
+  }
+
+  private translateMarketOrderStatus(status: string): string {
+    const key = `admin.dashboards.marketOrderStatuses.${status}`;
     const translated = this.i18n.t(key);
     return translated !== key ? translated : status;
   }

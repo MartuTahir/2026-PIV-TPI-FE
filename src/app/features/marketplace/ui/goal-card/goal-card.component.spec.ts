@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it, beforeEach } from 'vitest';
 
@@ -31,7 +33,12 @@ describe('GoalCardComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [GoalCardComponent],
-      providers: [provideRouter([]), provideSpanishI18n()],
+      providers: [
+        provideRouter([]),
+        provideSpanishI18n(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(GoalCardComponent);

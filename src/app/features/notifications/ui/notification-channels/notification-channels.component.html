@@ -35,9 +35,6 @@
               <span class="status-dot" aria-hidden="true"></span>
               @if (isTelegramLinked()) {
                 {{ 'notifications.personalPreferences.telegram.linked' | t }}
-                @if (telegramChatIdMasked(); as chatId) {
-                  <span class="integration-detail">· {{ chatId }}</span>
-                }
               } @else {
                 {{ 'notifications.personalPreferences.telegram.unlinked' | t }}
               }
@@ -94,75 +91,7 @@
         }
       </article>
 
-      <!-- Discord -->
-      <article class="integration-card" [class.is-linked]="isDiscordLinked()">
-        <div class="integration-main">
-          <span class="integration-icon integration-icon-discord" aria-hidden="true">
-            <app-discord-mark />
-          </span>
-          <div class="integration-info">
-            <p class="integration-eyebrow">
-              {{ 'notifications.personalPreferences.discord.title' | t }}
-            </p>
-            <h3 class="integration-name">{{ 'notifications.channels.discordName' | t }}</h3>
-            <p class="integration-status" [class.is-on]="isDiscordLinked()">
-              <span class="status-dot" aria-hidden="true"></span>
-              @if (isDiscordLinked()) {
-                {{ 'notifications.personalPreferences.discord.linked' | t }}
-              } @else {
-                {{ 'notifications.personalPreferences.discord.unlinked' | t }}
-              }
-            </p>
-          </div>
-        </div>
-        <div class="integration-action">
-          @if (isDiscordLinked()) {
-            <generic-button variant="ghost" size="sm" type="button" (click)="askUnlink('discord')">
-              {{ 'notifications.personalPreferences.discord.unlink' | t }}
-            </generic-button>
-          } @else {
-            <generic-button
-              variant="secondary"
-              size="sm"
-              type="button"
-              [disabled]="isGeneratingDiscordOAuth()"
-              (click)="onLinkDiscord()"
-            >
-              @if (isGeneratingDiscordOAuth()) {
-                {{ 'notifications.personalPreferences.discord.generating' | t }}
-              } @else {
-                {{ 'notifications.personalPreferences.discord.bind' | t }}
-              }
-            </generic-button>
-          }
-        </div>
-        @if (isDiscordDmUnreachable()) {
-          <div class="integration-extra">
-            <generic-callout
-              tone="gold"
-              [title]="'notifications.personalPreferences.discord.dmUnreachableTitle' | t"
-            >
-              <p>{{ 'notifications.personalPreferences.discord.dmUnreachable' | t }}</p>
-              <a
-                genericButton
-                variant="secondary"
-                size="sm"
-                routerLink="/notifications"
-                [queryParams]="{ tab: 'invitations' }"
-              >
-                <generic-icon name="arrow-right" [size]="16" />
-                {{ 'notifications.personalPreferences.discord.goToInvitations' | t }}
-              </a>
-            </generic-callout>
-          </div>
-        }
-      </article>
-
-      <!-- Both chimes live in one card. Each switch still saves on its own. -->
-      <article
-        class="integration-card"
-        [class.is-linked]="isSoundEnabled() || isChatSoundEnabled()"
-      >
+      <article class="integration-card" [class.is-linked]="isSoundEnabled()">
         <div class="integration-main">
           <span class="integration-icon integration-icon-sound" aria-hidden="true">
             <generic-icon name="bell" [size]="24" />
@@ -182,17 +111,6 @@
             "
             [checked]="isSoundEnabled()"
             (checkedChange)="setSoundEnabled($event)"
-          />
-          <generic-switch
-            [label]="'notifications.preferences.chatSound.title' | t"
-            [hint]="
-              (isChatSoundEnabled()
-                ? 'notifications.preferences.chatSound.enabled'
-                : 'notifications.preferences.chatSound.disabled'
-              ) | t
-            "
-            [checked]="isChatSoundEnabled()"
-            (checkedChange)="setChatSoundEnabled($event)"
           />
         </div>
       </article>
@@ -233,9 +151,6 @@
           <span role="columnheader">
             {{ 'notifications.personalPreferences.matrix.telegramHeader' | t }}
           </span>
-          <span role="columnheader">
-            {{ 'notifications.personalPreferences.matrix.discordHeader' | t }}
-          </span>
         </div>
         @for (category of categories(); track category; let index = $index) {
           <div class="prefs-row" role="row">
@@ -249,12 +164,9 @@
                 <span class="category-hint">{{ categoryHint(category) }}</span>
               </span>
             </span>
-            <span class="prefs-cell" role="cell">
-              <generic-switch
-                [label]="'notifications.channels.webShort' | t"
-                [checked]="isWebCategoryEnabled(category)"
-                (checkedChange)="setWebCategory(category, $event)"
-              />
+            <span class="prefs-cell prefs-always" role="cell">
+              <span class="status-dot is-on" aria-hidden="true"></span>
+              {{ 'notifications.personalPreferences.matrix.webAlwaysActive' | t }}
             </span>
             <span class="prefs-cell" role="cell">
               <generic-switch
@@ -264,18 +176,10 @@
                 (checkedChange)="setCategory('telegram', category, $event)"
               />
             </span>
-            <span class="prefs-cell" role="cell">
-              <generic-switch
-                [label]="'notifications.channels.discordShort' | t"
-                [checked]="isSelected('discord', category)"
-                [disabled]="!isDiscordLinked()"
-                (checkedChange)="setCategory('discord', category, $event)"
-              />
-            </span>
           </div>
         }
       </div>
-      @if (!isTelegramLinked() || !isDiscordLinked()) {
+      @if (!isTelegramLinked()) {
         <p class="prefs-note">{{ 'notifications.channels.linkToChoose' | t }}</p>
       }
     </section>
@@ -312,18 +216,6 @@
     }
   </div>
 }
-
-<app-discord-return-drawer
-  [open]="discordReturnOpen()"
-  [busy]="confirmingDiscord()"
-  [expiresAt]="discordOAuth()?.expires_at ?? null"
-  [errorKey]="discordReturnError()"
-  [titleKey]="'notifications.discordReturn.userTitle'"
-  [helpKey]="'notifications.discordReturn.userHelp'"
-  (confirmed)="confirmDiscordReturn($event)"
-  (reopen)="reopenDiscordAuthorize()"
-  (closed)="onDiscordReturnClosed()"
-/>
 
 <app-notification-guide-drawer
   [(open)]="guideOpen"

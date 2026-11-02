@@ -27,6 +27,15 @@ export class CohortFacade {
   /** Active lifecycle status filter tab. */
   readonly selectedTab = signal<CohortStatus | 'ALL'>('ACTIVE');
 
+  /** Free-text search resolved by the server before pagination. */
+  readonly search = signal('');
+
+  /** Short queries leave the listing unfiltered and do not trigger a search request. */
+  private readonly appliedSearch = computed(() => {
+    const query = this.search().trim();
+    return query.length >= 3 ? query : '';
+  });
+
   /** Zero-based pagination page index. */
   readonly page = signal<number>(0);
 
@@ -35,11 +44,14 @@ export class CohortFacade {
 
   /**
    * Reactive HTTP resource querying cohorts for the authenticated professor.
+   * The course list shows the load error itself, so the request skips the global toast.
    */
   readonly cohortsResource = this.coursesService.getMyCohortsResource(
     () => this.selectedTab(),
     () => this.page(),
     () => this.pageSize(),
+    () => this.appliedSearch(),
+    { quiet: true },
   );
 
   /** Overrides for invitation codes updated in the active session (e.g. regenerated). */
@@ -150,10 +162,26 @@ export class CohortFacade {
 
   /**
    * Switches the active lifecycle filter tab and resets page index to 0.
+   * If the tab is already active, forces a reload so stale cached data is refreshed.
    */
   setTab(tab: CohortStatus | 'ALL'): void {
+    const isSameTab = this.selectedTab() === tab;
     this.selectedTab.set(tab);
     this.page.set(0);
+    if (isSameTab) {
+      this.reload();
+    }
+  }
+
+  /**
+   * Resets active lifecycle tab, page index and page size,
+   * then reloads the underlying reactive HTTP resource to guarantee fresh data.
+   */
+  reset(tab: CohortStatus | 'ALL' = 'ACTIVE', pageSize = 10): void {
+    this.selectedTab.set(tab);
+    this.page.set(0);
+    this.pageSize.set(pageSize);
+    this.reload();
   }
 
   /**

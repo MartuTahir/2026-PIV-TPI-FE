@@ -1,18 +1,35 @@
-import { Type } from '@angular/core';
+import { Component, signal, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRouteSnapshot, CanMatchFn, provideRouter, Route, UrlTree } from '@angular/router';
+import {
+  ActivatedRouteSnapshot,
+  CanMatchFn,
+  provideRouter,
+  Route,
+  Router,
+  RouterOutlet,
+  UrlTree,
+} from '@angular/router';
+import { Observable, of } from 'rxjs';
 
 import { spanishI18n } from '../../core/i18n/i18n-testing';
 import { TokenStoreService } from '../../core/services/token-store.service';
+import {
+  CapabilityLoadState,
+  UserCapabilitiesService,
+} from '../../core/services/user-capabilities.service';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
+import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
+import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
 import { cohortProfessorGuard } from './data-access/cohort-professor.guard';
 import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
-import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
+import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
+import { SubjectsPageComponent } from './pages/subjects-page/subjects-page.component';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-history-page/attendance-history-page.component';
 import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
@@ -58,11 +75,27 @@ describe('COURSES_ROUTES', () => {
       'parameters',
     ]) {
       const child = children.find(c => c.path === subroute);
-      expect(child?.canActivate).toEqual(
-        subroute === 'ai-consumption'
-          ? [cohortProfessorGuard, cohortAiEnabledGuard]
-          : [cohortProfessorGuard],
-      );
+      if (subroute === 'attendance' || subroute === 'parameters') {
+        // The second guard is the cohortCapabilityGuard of the tab, built per route.
+        expect(child?.canActivate?.[0]).toBe(cohortProfessorGuard);
+        expect(child?.canActivate?.length).toBe(2);
+        continue;
+      }
+      expect(child?.canActivate).toEqual([cohortProfessorGuard]);
+    }
+  });
+
+  it('sends the old integrity address to the submissions to review', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const old = children.find(child => child.path === 'integrity');
+    expect(old?.redirectTo).toBe('review-queue');
+    expect(old?.pathMatch).toBe('full');
+  });
+
+  it('guards the content tabs with the content permission instead of the membership alone', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const subroute of ['general', 'sections/:sectionId']) {
+      expect(children.find(c => c.path === subroute)?.canActivate?.length).toBe(1);
     }
   });
 
@@ -86,16 +119,16 @@ describe('COURSES_ROUTES', () => {
     }
   });
 
-  it('mounts the community as its own full page, outside the cohort layout', async () => {
-    const childPaths = (routeAt(':cohortId').children ?? []).map(child => child.path);
-    const community = routeAt(':cohortId/community');
+  it('mounts the community as a tab under the guarded cohort layout', async () => {
+    const layout = routeAt(':cohortId');
+    const community = (layout.children ?? []).find(child => child.path === 'community');
     const paths = COURSES_ROUTES.map(route => route.path);
 
-    expect(childPaths).not.toContain('community');
-    expect(community.component).toBeUndefined();
-    expect(community.canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
-    expect(paths.indexOf(':cohortId/community')).toBeLessThan(paths.indexOf(':cohortId'));
-    expect(await community.loadChildren?.()).toBe(COMMUNITY_ROUTES);
+    expect(paths).not.toContain(':cohortId/community');
+    expect(community?.component).toBeUndefined();
+    // Guards come from the layout route: repeating them here would run them twice.
+    expect(community?.canActivate).toBeUndefined();
+    expect(await community?.loadChildren?.()).toBe(COMMUNITY_ROUTES);
   });
 
   it('lazy loads AI consumption inside the professor-only cohort context', async () => {
@@ -255,6 +288,16 @@ describe('COURSES_ROUTES', () => {
     expect(corrections.data?.['showTheoryNav']).toBe(false);
   });
 
+  it('mounts the subjects screen for a GESTOR before the cohort routes take the segment', async () => {
+    const subjects = routeAt('subjects');
+    const index = COURSES_ROUTES.indexOf(subjects);
+
+    expect(index).toBeLessThan(COURSES_ROUTES.indexOf(routeAt(':cohortId')));
+    expect(subjects.canMatch).toEqual([subjectsManagerGuard]);
+    expect(es.t(String(subjects.data?.['title']))).toBe('Materias');
+    expect((await subjects.loadComponent?.()) as Type<unknown>).toBe(SubjectsPageComponent);
+  });
+
   it('keeps the correction queue off a GESTOR token', () => {
     const children = routeAt(':cohortId').children ?? [];
     const corrections = children.find(child => child.path === 'grades/corrections');
@@ -270,6 +313,36 @@ describe('COURSES_ROUTES', () => {
     expect(result).toBeInstanceOf(UrlTree);
     expect((result as UrlTree).toString()).toBe('/dashboard');
   });
+
+  for (const path of ['grades/corrections', 'grades/appeals']) {
+    it(`opens ${path} with the theoretical correction code its backend asks for, not the engine one`, () => {
+      const route = (routeAt(':cohortId').children ?? []).find(child => child.path === path);
+      const grants = new Set<string>();
+      const tokenStore = fakeTokenStore();
+      tokenStore.role.set('PROFESSOR');
+      tokenStore.authenticated.set(true);
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([]),
+          { provide: TokenStoreService, useValue: tokenStore },
+          {
+            provide: UserCapabilitiesService,
+            useValue: {
+              state: signal<CapabilityLoadState>('ready'),
+              has: (permission: string): boolean => grants.has(permission),
+              ensureLoaded: (): Observable<CapabilityLoadState> => of('ready'),
+            },
+          },
+        ],
+      });
+
+      grants.add('engine-challenge.attempt.grade');
+      expect(runCanMatchGuard(route?.canMatch?.[0]) instanceof UrlTree).toBe(true);
+
+      grants.add('theoretical-challenge.correction.write');
+      expect(runCanMatchGuard(route?.canMatch?.[0])).toBe(true);
+    });
+  }
 
   it('mounts the professor appeals next to the correction queue, for the same roles (HU122)', async () => {
     const children = routeAt(':cohortId').children ?? [];
@@ -354,27 +427,46 @@ describe('COURSES_ROUTES', () => {
     expect(editor('')?.canDeactivate).toBeUndefined();
   });
 
-  it('embeds the course market under a professor guard, handing it the cohort id as courseId', () => {
-    const market = (routeAt(':cohortId').children ?? []).find(child => child.path === 'market');
-    const resolveCourseId = market?.resolve?.['courseId'] as (
-      route: ActivatedRouteSnapshot,
-    ) => string;
+  it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
+    // Two routes share the path: the managing one (professor) and the embedded student one, which
+    // the `canMatch` on the catalog capability keeps apart.
+    const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
     const route = {
       pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
     } as unknown as ActivatedRouteSnapshot;
+    const resolveOf = (market: Route | undefined): ((snapshot: ActivatedRouteSnapshot) => string) =>
+      market?.resolve?.['courseId'] as (snapshot: ActivatedRouteSnapshot) => string;
 
-    expect(market?.canActivate).toEqual([cohortProfessorGuard]);
-    expect(resolveCourseId(route)).toBe('c-7');
+    const managing = markets.find(market => market.canActivate?.includes(cohortProfessorGuard));
+    const embedded = markets.find(market => market.data?.['embedded'] === true);
+
+    expect(managing?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(embedded?.canActivate).toEqual([cohortStudentGuard]);
+    expect(resolveOf(managing)(route)).toBe('c-7');
+    expect(resolveOf(embedded)(route)).toBe('c-7');
   });
 
-  it('hangs every calibration screen from Configuración › Calibración, under one professor guard', () => {
-    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
-    const calibration = settings?.children?.find(child => child.path === 'calibration');
+  it('embeds the course market for students under the student guard, except for catalog managers', () => {
+    const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
+    const market = markets.find(child => child.canActivate?.[0] === cohortStudentGuard);
 
-    expect(settings?.canActivate).toEqual([cohortProfessorGuard]);
-    expect(
-      (calibration?.children ?? []).map(child => child.path).filter(path => path !== ''),
-    ).toEqual([
+    expect(markets.length).toBe(2);
+    expect(market?.canActivate).toEqual([cohortStudentGuard]);
+    // The student market is skipped for whoever manages the catalog, who falls through to the other.
+    expect(market?.canMatch?.length).toBe(1);
+    expect(markets[0]?.canActivate).toEqual([cohortStudentGuard]);
+  });
+
+  it('hangs every calibration screen from AI calibration, under one professor guard', () => {
+    const calibration = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/calibration',
+    );
+    const group = calibration?.children?.find(child => child.path === '');
+
+    expect(calibration?.canActivate).toEqual([cohortProfessorGuard]);
+    expect((group?.children ?? []).map(child => child.path).filter(path => path !== '')).toEqual([
+      'create',
+      'launch',
       'history',
       'assignments',
       'skills',
@@ -386,6 +478,76 @@ describe('COURSES_ROUTES', () => {
       'runs/:runId',
       'rubrics/:versionId',
       'golden-sets/:versionId',
+    ]);
+  });
+
+  it('keeps every calibration page and its lazy component', async () => {
+    const calibration = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/calibration',
+    )!;
+    const routes = calibration.children![0].children!;
+    const cases: [string[], string][] = [
+      [[''], 'CalibrationHubPageComponent'],
+      [['create'], 'AuthoringFlowPageComponent'],
+      [['launch'], 'LaunchCalibrationPageComponent'],
+      [['history'], 'CalibrationHistoryPageComponent'],
+      [['assignments'], 'CalibrationAssignmentsPageComponent'],
+      [['skills'], 'SkillCatalogPageComponent'],
+      [['presets'], 'PresetsPageComponent'],
+      [['rubric-packs', ''], 'RubricPacksPageComponent'],
+      [['rubric-packs', ':versionId'], 'RubricPackEditorPageComponent'],
+      [['challenges/:challengeId/rubric-overlay', ''], 'ChallengeRubricOverlaysPageComponent'],
+      [
+        ['challenges/:challengeId/rubric-overlay', ':versionId'],
+        'ChallengeRubricOverlayEditorPageComponent',
+      ],
+      [['shadow-runs'], 'ShadowRunsPageComponent'],
+      [['new'], 'CalibrationWizardPageComponent'],
+      [['runs/:runId'], 'CalibrationRunPageComponent'],
+      [['rubrics/:versionId'], 'RubricEditorPageComponent'],
+      [['golden-sets/:versionId', ''], 'GoldenSetEditorPageComponent'],
+      [['golden-sets/:versionId', 'cases/:caseId'], 'GoldenSetCasePageComponent'],
+    ];
+    for (const [path, name] of cases) {
+      let siblings = routes;
+      let found: Route | undefined;
+      for (const segment of path) {
+        found = siblings.find(route => route.path === segment);
+        expect(found).toBeDefined();
+        siblings = found?.children ?? [];
+      }
+      expect(((await found?.loadComponent?.()) as Type<unknown>)?.name.replace(/^_/, '')).toBe(
+        name,
+      );
+    }
+  });
+
+  it('asks before leaving a calibration editor with unsaved edits, not its lists', () => {
+    const calibration = (routeAt(':cohortId').children ?? []).find(
+      child => child.path === 'ai-consumption/calibration',
+    );
+    const group = calibration?.children?.find(child => child.path === '');
+    const at = (path: string): Route | undefined =>
+      group?.children?.find(child => child.path === path);
+
+    const packs = at('rubric-packs')?.children ?? [];
+    expect(packs.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
+      unsavedChangesGuard,
+    ]);
+    expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
+    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    // Creating a rubric asks before leaving it unfinished; launching has nothing to lose.
+    expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    expect(at('create')?.canActivate?.length).toBe(1);
+    expect(at('launch')?.canDeactivate).toBeUndefined();
+    expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
+    const overlays = at('challenges/:challengeId/rubric-overlay')?.children ?? [];
+    expect(overlays.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
+      unsavedChangesGuard,
+    ]);
+    const goldenSet = at('golden-sets/:versionId')?.children ?? [];
+    expect(goldenSet.find(child => child.path === 'cases/:caseId')?.canDeactivate).toEqual([
+      unsavedChangesGuard,
     ]);
   });
 
@@ -421,10 +583,112 @@ describe('COURSES_ROUTES', () => {
     expect((await loadComponent()) as Type<unknown>).toBe(AccessDeniedPageComponent);
   });
   it('guards professor credit pages including the agreed student detail URL', async () => {
-    for (const path of ['ai-consumption/credits', 'ai-consumption/credits/students/:studentId']) {
+    for (const path of ['ai-consumption/credits/students/:studentId']) {
       const route = (routeAt(':cohortId').children ?? []).find(item => item.path === path);
       expect(route?.canActivate).toEqual([cohortProfessorGuard, cohortAiEnabledGuard]);
       expect(await route?.loadComponent?.()).toBeDefined();
+    }
+  });
+});
+
+@Component({ template: '' })
+class AiRouteStub {}
+
+@Component({ imports: [RouterOutlet], template: '<router-outlet />' })
+class AiRouteShellStub {}
+
+describe('legacy course AI redirects', () => {
+  it('preserves query parameters and leaves calibration detail routes in place', async () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const settings = children.find(route => route.path === 'settings')!;
+    const legacyAi = settings.children!.find(route => route.path === 'ai')!;
+    const calibration = settings.children!.find(route => route.path === 'calibration')!;
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([
+          {
+            path: 'courses/:cohortId',
+            component: AiRouteShellStub,
+            children: [
+              {
+                path: 'settings',
+                children: [legacyAi, calibration],
+              },
+              { path: 'ai-consumption/providers', component: AiRouteStub },
+              { path: 'ai-consumption/models', component: AiRouteStub },
+              {
+                path: 'ai-consumption/calibration',
+                component: AiRouteShellStub,
+                children: [
+                  { path: '', component: AiRouteStub },
+                  { path: 'history', component: AiRouteStub },
+                  { path: 'runs/:runId', component: AiRouteStub },
+                  { path: 'rubric-packs/:versionId', component: AiRouteStub },
+                ],
+              },
+            ],
+          },
+        ]),
+      ],
+    });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl('/courses/c1/settings/ai?source=old#keys');
+    expect(router.url).toBe('/courses/c1/ai-consumption/models?source=old#keys');
+    await router.navigateByUrl('/courses/c1/settings/ai?tab=providers&source=old#keys');
+    expect(router.url).toBe('/courses/c1/ai-consumption/providers?source=old#keys');
+    await router.navigateByUrl('/courses/c1/settings/ai?tab=other&source=old');
+    expect(router.url).toBe('/courses/c1/ai-consumption/models?source=old');
+    await router.navigateByUrl('/courses/c1/settings/calibration?tab=rubric#section');
+    expect(router.url).toBe('/courses/c1/ai-consumption/calibration?tab=rubric#section');
+    await router.navigateByUrl('/courses/c1/settings/calibration/history?x=1');
+    expect(router.url).toBe('/courses/c1/ai-consumption/calibration/history?x=1');
+    await router.navigateByUrl('/courses/c1/settings/calibration/runs/run-123?x=1#detail');
+    expect(router.url).toBe('/courses/c1/ai-consumption/calibration/runs/run-123?x=1#detail');
+    await router.navigateByUrl('/courses/c1/settings/calibration/rubric-packs/version-42?x=2');
+    expect(router.url).toBe('/courses/c1/ai-consumption/calibration/rubric-packs/version-42?x=2');
+  });
+  it('protects every course AI section from losing unsaved settings', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const path of [
+      'ai-consumption',
+      'ai-consumption/credits',
+      'ai-consumption/providers',
+      'ai-consumption/models',
+    ]) {
+      expect(children.find(route => route.path === path)?.canDeactivate).toEqual([
+        courseAiUnsavedChangesGuard,
+      ]);
+    }
+    const calibration = children.find(route => route.path === 'ai-consumption/calibration');
+    expect(
+      calibration?.children?.[0].children?.find(route => route.path === '')?.canDeactivate,
+    ).toEqual([courseAiUnsavedChangesGuard]);
+  });
+  it('keeps the route metadata of the moved screens', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const [path, key] of [
+      ['ai-consumption/providers', 'aiSettings'],
+      ['ai-consumption/models', 'aiSettings'],
+      ['ai-consumption/calibration', 'calibration'],
+    ]) {
+      const data = children.find(route => route.path === path)?.data;
+      expect(data?.['title']).toBe(`courses.routes.${key}.title`);
+      expect(data?.['description']).toBe(`courses.routes.${key}.description`);
+    }
+  });
+  it('guards providers and calibration without requiring enabled AI', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    for (const path of [
+      'ai-consumption/providers',
+      'ai-consumption/models',
+      'ai-consumption/calibration',
+      'ai-consumption/credits',
+      'ai-consumption',
+    ]) {
+      expect(children.find(route => route.path === path)?.canActivate).toEqual([
+        cohortProfessorGuard,
+      ]);
     }
   });
 });

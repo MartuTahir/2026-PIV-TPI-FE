@@ -34,7 +34,7 @@ const card = (id: string, overrides: Partial<FeedCard> = {}): FeedCard => ({
   ...overrides,
 });
 
-const QUERY: FeedQuery = { tab: 'recent', q: '', tag: '', page: 0, size: 20 };
+const QUERY: FeedQuery = { tab: 'recent', q: '', tags: [], page: 0, size: 12 };
 
 describe('CommunityFeedComponent', () => {
   let fixture: ComponentFixture<CommunityFeedComponent>;
@@ -133,13 +133,25 @@ describe('CommunityFeedComponent', () => {
 
   describe('toolbar', () => {
     it('shows the tag filter with a way to clear it', () => {
-      const host = render({ query: { ...QUERY, tag: 'spring' } });
-      const cleared = emitted<void>(next => feed.tagCleared.subscribe(next));
+      const host = render({ query: { ...QUERY, tags: ['spring'] } });
+      const removed = emitted<string>(next => feed.tagRemoved.subscribe(next));
 
       expect(host.querySelector('.active-tag')?.textContent).toContain('spring');
       host.querySelector<HTMLButtonElement>('.active-tag button')?.click();
 
-      expect(cleared).toHaveLength(1);
+      expect(removed).toEqual(['spring']);
+    });
+
+    it('shows one removable tag per active tag and removes only the one pressed', () => {
+      const host = render({ query: { ...QUERY, tags: ['java', 'parcial'] } });
+      const removed = emitted<string>(next => feed.tagRemoved.subscribe(next));
+
+      const tags = host.querySelectorAll('.active-tag');
+      expect(tags).toHaveLength(2);
+      expect(tags[1]?.textContent).toContain('parcial');
+      tags[1]?.querySelector<HTMLButtonElement>('button')?.click();
+
+      expect(removed).toEqual(['parcial']);
     });
 
     it('has no tag filter when none is active', () => {
@@ -242,7 +254,7 @@ describe('CommunityFeedComponent', () => {
 
     it.each([
       ['a search', { q: 'nada' }],
-      ['a tag', { tag: 'cobol' }],
+      ['a tag', { tags: ['cobol'] }],
     ])('filtered out by %s: different words and a way to clear the filters', (_name, filters) => {
       const host = render({ cards: [], total: 0, query: { ...QUERY, ...filters } });
       const clears = emitted<void>(next => feed.clearFilters.subscribe(next));
@@ -282,6 +294,30 @@ describe('CommunityFeedComponent', () => {
       expect(features.map(c => c.id)).toEqual(['p2']);
     });
 
+    it('hands each card the viewer and passes edit and delete requests up with the post id', () => {
+      const viewer = {
+        userId: 'u9',
+        cohortRole: 'STUDENT',
+        isStaff: false,
+        isReadOnly: false,
+        permissions: null,
+      };
+      render({ viewer });
+      const cards = fixture.debugElement
+        .queryAll(By.directive(CommunityPostCardComponent))
+        .map(debug => debug.componentInstance as CommunityPostCardComponent);
+      const edits = emitted<string>(next => feed.editRequested.subscribe(next));
+      const deletes = emitted<string>(next => feed.deleteRequested.subscribe(next));
+
+      expect(cards.map(c => c.viewer())).toEqual([viewer, viewer]);
+
+      cards[0]?.editRequested.emit('p1');
+      cards[1]?.deleteRequested.emit('p2');
+
+      expect(edits).toEqual(['p1']);
+      expect(deletes).toEqual(['p2']);
+    });
+
     it('is a list of cards, each one passing its tag up', () => {
       const host = render();
       const tags = emitted<string>(next => feed.tagSelected.subscribe(next));
@@ -306,20 +342,20 @@ describe('CommunityFeedComponent', () => {
       const host = render({ total: 57, query: { ...QUERY, page: 1 } });
 
       expect(host.querySelector('.results-summary')?.getAttribute('aria-live')).toBe('polite');
-      expect(host.querySelector('.results-summary')?.textContent).toContain('21–22 of 57');
-      expect(host.querySelector('generic-pagination')?.textContent).toContain('21–22 of 57');
+      expect(host.querySelector('.results-summary')?.textContent).toContain('13–14 of 57');
+      expect(host.querySelector('generic-pagination')?.textContent).toContain('13–14 of 57');
     });
   });
 
   describe('pagination', () => {
-    it('pages with the kit pagination, 10, 12 or 20 per page', () => {
+    it('pages with the kit pagination with 12 items and no page size selector', () => {
       render({ total: 57, query: { ...QUERY, page: 1, size: 12 } });
       const pagination = kit(GenericPagination);
 
       expect(pagination.total()).toBe(57);
       expect(pagination.page()).toBe(1);
       expect(pagination.pageSize()).toBe(12);
-      expect(pagination.pageSizeOptions()).toEqual([10, 12, 20]);
+      expect(pagination.pageSizeOptions()).toEqual([]);
       expect(pagination.navLabel()).toBe('common.pagination.nav');
     });
 

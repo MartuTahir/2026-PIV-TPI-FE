@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { GenericButton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { defaultAuthenticatedPath } from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { AuthShell } from '../../ui/auth-shell/auth-shell';
@@ -30,19 +31,24 @@ export class SecondaryEmailPageComponent {
   protected readonly message = signal(
     this.token ? '' : this.i18n.t('auth.secondaryEmailLink.missing'),
   );
+  /** A failure that may pass on its own can be tried again; a dead or missing link cannot. */
+  protected readonly canRetry = signal(false);
 
   confirm(): void {
     if (!this.token || this.status() === 'loading') return;
     this.status.set('loading');
+    this.canRetry.set(false);
     this.authService.confirmSecondaryEmailLink({ token: this.token }).subscribe({
       next: () => {
         this.status.set('success');
         this.message.set(this.i18n.t('auth.secondaryEmailLink.success'));
       },
       error: (error: unknown) => {
+        const deadLink = error instanceof ApiError && error.slug === 'invalid-link';
         this.status.set('error');
+        this.canRetry.set(!deadLink);
         this.message.set(
-          error instanceof ApiError && error.slug === 'invalid-link'
+          deadLink
             ? this.i18n.t('auth.secondaryEmailLink.invalid')
             : this.i18n.t('profile.secondaryEmail.errors.unknown'),
         );
@@ -51,6 +57,6 @@ export class SecondaryEmailPageComponent {
   }
 
   goPlatform(): void {
-    void this.router.navigateByUrl('/');
+    void this.router.navigateByUrl(defaultAuthenticatedPath(this.router));
   }
 }

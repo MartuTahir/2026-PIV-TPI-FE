@@ -2,3 +2,5 @@ export * from './api-base-url.token';
 export * from './http-context-tokens';
 export * from './http-generic.service';
 export * from './user-error-message';
+export * from './safe-resource';
+export * from './presigned-upload';

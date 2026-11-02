@@ -10,9 +10,23 @@ import {
   challengePublicationErrorKey,
 } from './challenge-page-errors';
 
-function problem(status: number, slug: string): ApiError {
+type GitAuthoringErrorKey = (error: unknown) => string | null;
+
+async function gitAuthoringErrorKey(): Promise<GitAuthoringErrorKey> {
+  const module = (await import('./challenge-page-errors')) as unknown as {
+    challengeGitAuthoringErrorKey: GitAuthoringErrorKey;
+  };
+  return module.challengeGitAuthoringErrorKey;
+}
+
+function problem(status: number, slug: string, code?: string): ApiError {
   return new ApiError(
-    { status, type: `/errors/${slug}`, detail: 'SQLException at /api/internal' } as ProblemDetails,
+    {
+      status,
+      type: `/errors/${slug}`,
+      code,
+      detail: 'SQLException at /api/internal',
+    } as ProblemDetails,
     slug as ApiError['slug'],
     'Raw backend detail that must never be displayed',
   );
@@ -90,5 +104,55 @@ describe('challenge page errors', () => {
     expect(challengeMutationErrorKey(problem(401, 'not-authenticated'), 'fallback')).toBe(
       'challengeForm.errors.sessionExpired',
     );
+  });
+
+  it('names the Git authoring refusals by their codes, never by server text', async () => {
+    const challengeGitAuthoringErrorKey = await gitAuthoringErrorKey();
+    expect(
+      challengeGitAuthoringErrorKey(
+        problem(422, 'professor-git-not-configured', 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED'),
+      ),
+    ).toBe('challengeForm.errors.gitNotConfigured');
+    expect(
+      challengeGitAuthoringErrorKey(
+        problem(
+          503,
+          'practical-authoring-eligibility-unavailable',
+          'PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE',
+        ),
+      ),
+    ).toBe('challengeForm.errors.gitEligibilityUnavailable');
+    expect(
+      challengeGitAuthoringErrorKey(
+        new HttpErrorResponse({
+          status: 422,
+          error: { code: 'PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED' },
+        }),
+      ),
+    ).toBe('challengeForm.errors.gitNotConfigured');
+  });
+
+  it('explains missing course Git configuration for both error representations', async () => {
+    const challengeGitAuthoringErrorKey = await gitAuthoringErrorKey();
+    for (const failure of [
+      problem(422, 'course-git-not-configured', 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED'),
+      new HttpErrorResponse({
+        status: 422,
+        error: { code: 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED' },
+      }),
+    ]) {
+      expect(challengeGitAuthoringErrorKey(failure)).toBe(
+        'challengeForm.errors.courseGitNotConfigured',
+      );
+    }
+  });
+
+  it('does not turn another refusal into a Git identity problem', async () => {
+    const challengeGitAuthoringErrorKey = await gitAuthoringErrorKey();
+    expect(challengeGitAuthoringErrorKey(problem(422, 'unknown', 'SOMETHING_ELSE'))).toBeNull();
+    expect(
+      challengeGitAuthoringErrorKey(problem(503, 'identity-unavailable', 'SERVICE_UNAVAILABLE')),
+    ).toBeNull();
+    expect(challengeGitAuthoringErrorKey(new Error('raw detail'))).toBeNull();
   });
 });

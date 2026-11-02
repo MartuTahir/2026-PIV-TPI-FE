@@ -151,7 +151,66 @@ describe('CohortContextFacade', () => {
     expect(facade.isLoading()).toBe(false);
   });
 
+  it('removes the previous cohort and permissions while loading a different cohort', () => {
+    facade.setCohort(mockCohort);
+    facade.setMembership({
+      courseCohortId: mockCohort.id,
+      role: 'PROFESSOR',
+      canRead: true,
+      canWrite: true,
+    });
+    const pending = new Subject<CourseCohortDetail>();
+    coursesService.cohortByIdResponse = pending;
+
+    facade.loadCohort('cohort-next');
+
+    expect(facade.cohort()).toBeNull();
+    expect(facade.membership()).toBeNull();
+    expect(facade.isLoading()).toBe(true);
+    expect(facade.canWrite()).toBe(false);
+
+    pending.error(new Error('network down'));
+    expect(facade.canWrite()).toBe(false);
+    coursesService.cohortByIdResponse = of({ ...mockCohort, id: 'cohort-next' });
+    facade.reload();
+
+    expect(coursesService.lastRequestedId).toBe('cohort-next');
+    expect(facade.cohort()?.id).toBe('cohort-next');
+  });
+
+  it('preserves membership already resolved for the destination cohort', () => {
+    facade.setCohort(mockCohort);
+    const membership: CohortMembershipResponse = {
+      courseCohortId: 'cohort-next',
+      role: 'PROFESSOR_READ_ONLY',
+      canRead: true,
+      canWrite: false,
+    };
+    facade.setMembership(membership);
+    coursesService.cohortByIdResponse = of({ ...mockCohort, id: 'cohort-next' });
+
+    facade.loadCohort('cohort-next');
+
+    expect(facade.membership()).toEqual(membership);
+    expect(facade.canWrite()).toBe(false);
+  });
+
+  it('retries a failed initial load and forgets the retry target on clear', () => {
+    coursesService.cohortByIdResponse = throwError(() => new Error('network down'));
+    facade.loadCohort('cohort-next');
+    coursesService.cohortByIdResponse = of({ ...mockCohort, id: 'cohort-next' });
+
+    facade.reload();
+
+    expect(coursesService.callCount).toBe(2);
+    expect(facade.cohort()?.id).toBe('cohort-next');
+    facade.clear();
+    facade.reload();
+    expect(coursesService.callCount).toBe(2);
+  });
+
   it('evaluates canWrite and roleLabel based on membership', () => {
+    facade.setCohort(mockCohort);
     facade.setMembership({
       courseCohortId: 'cohort-100',
       role: 'GESTOR',
@@ -335,6 +394,67 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
   });
 
+  it('applies the subject the cohort moved to', () => {
+    coursesService.cohortByIdResponse = new Subject<CourseCohortDetail>().asObservable();
+    facade.setCohort(mockCohort);
+
+    facade.applyConfiguration({
+      ...mockCohort,
+      courseBaseId: 'base-eng',
+      courseBaseName: 'Inglés I',
+    });
+
+    expect(facade.cohort()?.courseBaseId).toBe('base-eng');
+    expect(facade.cohort()?.courseBaseName).toBe('Inglés I');
+  });
+
+  it('drops the descriptions of the previous subject and reads the course again', () => {
+    const refreshed = new Subject<CourseCohortDetail>();
+    coursesService.cohortByIdResponse = refreshed.asObservable();
+    facade.setCohort({
+      ...mockCohort,
+      courseBaseShortDescription: 'Programación',
+      courseBaseLongDescription: 'Programación larga',
+    });
+
+    facade.applyConfiguration({
+      ...mockCohort,
+      courseBaseId: 'base-eng',
+      courseBaseName: 'Inglés I',
+    });
+
+    expect(facade.cohort()?.courseBaseShortDescription).toBeUndefined();
+    expect(facade.cohort()?.courseBaseLongDescription).toBeUndefined();
+    expect(coursesService.lastRequestedId).toBe(mockCohort.id);
+
+    refreshed.next({
+      ...mockCohort,
+      courseBaseId: 'base-eng',
+      courseBaseName: 'Inglés I',
+      courseBaseShortDescription: 'Inglés',
+    });
+
+    expect(facade.cohort()?.courseBaseShortDescription).toBe('Inglés');
+  });
+
+  it('does not read the course again when the subject stays the same', () => {
+    facade.setCohort(mockCohort);
+    const calls = coursesService.callCount;
+
+    facade.applyConfiguration({ ...mockCohort, endDate: '2026-12-31' });
+
+    expect(coursesService.callCount).toBe(calls);
+  });
+
+  it('keeps the subject when the saved configuration does not carry it', () => {
+    facade.setCohort(mockCohort);
+
+    facade.applyConfiguration({ ...mockCohort, courseBaseId: '', courseBaseName: '' });
+
+    expect(facade.cohort()?.courseBaseId).toBe(mockCohort.courseBaseId);
+    expect(facade.cohort()?.courseBaseName).toBe(mockCohort.courseBaseName);
+  });
+
   it('ignores a configuration saved for a different cohort', () => {
     facade.setCohort(mockCohort);
 
@@ -421,7 +541,6 @@ describe('CohortContextFacade', () => {
     expect(facade.cohort()?.invitationCode).toBe('NEW-CODE');
     expect(facade.cohort()?.professorRole).toBe('PROFESSOR');
     expect(facade.isRegeneratingCode()).toBe(false);
-    expect(facade.regenerateCodeError()).toBe('');
   });
 
   it('does not merge a code returned after switching to another cohort', () => {
@@ -457,7 +576,7 @@ describe('CohortContextFacade', () => {
     expect(coursesService.regenerateCalls).toBe(0);
   });
 
-  it('shows a translated message, not the backend detail, when regenerating the code fails', () => {
+  it('leaves a failed regeneration to the interceptor toast and keeps the code', () => {
     facade.setCohort(mockCohort);
     coursesService.regenerateResponse = throwError(
       () => new ApiError(problemDetail('El código no se puede regenerar.'), 'validation'),
@@ -465,7 +584,6 @@ describe('CohortContextFacade', () => {
 
     facade.regenerateInvitationCode();
 
-    expect(facade.regenerateCodeError()).toBe('No se pudo regenerar el código de invitación.');
     expect(facade.isRegeneratingCode()).toBe(false);
     expect(facade.cohort()?.invitationCode).toBe('INV-100');
   });
@@ -656,6 +774,47 @@ describe('CohortContextFacade', () => {
       facade.regenerateInvitationCode();
       facade.setInvitationCode('OTRO');
       expect(coursesService.setCodeCalls.length).toBe(1);
+    });
+    it('notifies participant changes by incrementing participantsRefreshTrigger', () => {
+      expect(facade.participantsRefreshTrigger()).toBe(0);
+      facade.notifyParticipantsChanged();
+      expect(facade.participantsRefreshTrigger()).toBe(1);
+    });
+
+    it('silently refreshes without altering isLoading or error on failure', () => {
+      facade.setCohort(mockCohort);
+      coursesService.cohortByIdResponse = throwError(() => new Error('boom'));
+
+      facade.refresh();
+
+      expect(facade.cohort()).toEqual(mockCohort);
+      expect(facade.isLoading()).toBe(false);
+      expect(facade.error()).toBeNull();
+    });
+
+    it('cancels in-flight load on applyConfiguration so stale response does not overwrite', () => {
+      facade.setCohort(mockCohort);
+      const pending = new Subject<CourseCohortDetail>();
+      coursesService.cohortByIdResponse = pending.asObservable();
+
+      facade.refresh();
+
+      const savedCohort: CourseCohortDetail = {
+        ...mockCohort,
+        aiEnabled: true,
+        calibrationStatus: 'APPROVED',
+      };
+      facade.applyConfiguration(savedCohort);
+
+      expect(facade.cohort()?.aiEnabled).toBe(true);
+      expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
+
+      // Old GET response arrives later:
+      pending.next({ ...mockCohort, aiEnabled: false, calibrationStatus: 'PENDING' });
+      pending.complete();
+
+      expect(facade.cohort()?.aiEnabled).toBe(true);
+      expect(facade.cohort()?.calibrationStatus).toBe('APPROVED');
     });
   });
 });

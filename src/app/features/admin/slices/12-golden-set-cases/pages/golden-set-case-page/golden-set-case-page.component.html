@@ -40,7 +40,12 @@
   } @else {
     @if (!editable()) {
       <generic-callout tone="info" [title]="'courses.calibration.caseEditor.readOnlyTitle' | t">
-        {{ 'admin.goldenSetCases.case.readOnlyBody' | t }}
+        {{
+          (!canManage()
+            ? 'admin.goldenSetCases.readOnlyPermission'
+            : 'admin.goldenSetCases.case.readOnlyBody'
+          ) | t
+        }}
       </generic-callout>
     }
 
@@ -215,3 +220,16 @@
     }
   }
 </section>
+
+<!-- Leaving with unsaved changes asks first: `destructive`, so the focus starts on
+     «Seguir editando». -->
+<generic-confirm-modal
+  destructive
+  [open]="confirmingLeave()"
+  [title]="'admin.goldenSetCases.case.leave.title' | t"
+  [message]="'admin.goldenSetCases.case.leave.message' | t"
+  [confirmLabel]="'admin.goldenSetCases.case.leave.confirm' | t"
+  [cancelLabel]="'admin.goldenSetCases.case.leave.stay' | t"
+  (confirmed)="leave()"
+  (cancelled)="stay()"
+/>

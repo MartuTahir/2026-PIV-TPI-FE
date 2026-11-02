@@ -1,7 +1,9 @@
-export type ParameterStatus = 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL' | 'SUSPENDED';
+export type ParameterStatus = 'CONFIRMED' | 'CANDIDATE' | 'EXTERNAL' | 'SUSPENDED' | 'DEPRECATED';
 export type ParameterCategory = 'ECONOMY' | 'EVALUATION' | 'SECURITY' | 'ACADEMIC' | 'OPERATIONS';
 export type ParameterOrigin = 'DECLARED' | 'MANUAL';
 export type ParameterReadiness = 'READY' | 'PLANNED';
+export type ParameterScope = 'PLATFORM' | 'ORGANIZATION';
+export type ParameterClassification = 'COURSE' | 'SYSTEM';
 
 /**
  * A global parameter as returned by `GET /api/backoffice/parameters`
@@ -18,13 +20,44 @@ export interface GlobalParameter {
   valueType?: string;
   consumers?: string[];
   category?: ParameterCategory;
+  parameterType?: ParameterClassification;
   updatedAt?: string;
   sourceTeam?: string;
   dynamic?: boolean;
   origin?: ParameterOrigin;
   readiness?: ParameterReadiness;
+  scope?: ParameterScope;
   drift?: boolean;
   ownerMicroservice?: string;
+}
+
+/** Known system parameter keys from migration seeds (V35). */
+export const SEEDED_SYSTEM_KEYS = new Set<string>([
+  'PAR-06',
+  'PAR-07',
+  'PAR-10',
+  'PAR-11',
+  'PAR-14',
+  'PAR-15',
+  'PAR-16',
+  'PAR-17',
+  'PAR-18',
+  'PAR-22',
+  'PAR-23',
+  'PAR-24',
+  'PAR-26',
+  'PAR-27',
+]);
+
+/**
+ * Determines whether a parameter is classified as SYSTEM.
+ * Defaults to checking `parameterType === 'SYSTEM'` or the seeded system keys set.
+ */
+export function isSystemParameter(param: Pick<GlobalParameter, 'key' | 'parameterType'>): boolean {
+  if (param.parameterType) {
+    return param.parameterType === 'SYSTEM';
+  }
+  return SEEDED_SYSTEM_KEYS.has(param.key);
 }
 
 /**

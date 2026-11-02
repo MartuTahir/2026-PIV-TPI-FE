@@ -230,14 +230,6 @@ interface SelectedCell {
               </div>
             </div>
 
-            <div class="feedback" aria-live="polite">
-              @if (feedback(); as message) {
-                <generic-callout [tone]="feedbackIsError() ? 'danger' : 'success'">
-                  <p>{{ message }}</p>
-                </generic-callout>
-              }
-            </div>
-
             @if (visibleStudents().length === 0) {
               <generic-empty-state
                 [title]="'courses.attendance.history.matrix.search.emptyTitle' | t"
@@ -488,11 +480,6 @@ interface SelectedCell {
       gap: 0.5rem;
     }
 
-    /* The live region takes no room while it has nothing to say. */
-    .feedback:empty {
-      margin-block: -0.5rem;
-    }
-
     .toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -564,8 +551,6 @@ export class AttendanceHistoryPageComponent {
 
   /** The alert list stays closed until the professor asks for it. */
   protected readonly showFlagged = signal(false);
-  protected readonly feedback = signal('');
-  protected readonly feedbackIsError = signal(false);
   protected readonly announcement = signal('');
 
   /** Every class of the cohort: the table scrolls sideways instead of being filtered. */
@@ -735,20 +720,19 @@ export class AttendanceHistoryPageComponent {
     }),
   );
 
-  /** Saves the general note about the absences of a student and reads the history again. */
+  /**
+   * Saves the general note about the absences of a student and reads the history again. Like a
+   * mark of the matrix, a one-off action: a failure is a toast.
+   */
   protected saveStudentObservation(studentId: unknown, observation: string): void {
     const cohortId = this.activeCohortId();
     if (!cohortId) return;
     this.service.saveStudentObservation(cohortId, String(studentId), observation).subscribe({
       next: () => {
-        this.feedback.set('');
         this.toast.success(this.i18n.t('courses.attendance.history.alerts.noteSaved'));
         this.history.reload();
       },
-      error: (error: unknown) => {
-        this.feedbackIsError.set(true);
-        this.feedback.set(attendanceErrorMessage(error, this.i18n));
-      },
+      error: (error: unknown) => this.showError(error),
     });
   }
 
@@ -810,7 +794,6 @@ export class AttendanceHistoryPageComponent {
   }
 
   protected selectCell(studentId: unknown, classId: string): void {
-    this.feedback.set('');
     this.armed.set(this.canWrite());
     this.selected.set({ studentId: String(studentId), classId });
     this.afterSelectionChange();
@@ -917,7 +900,6 @@ export class AttendanceHistoryPageComponent {
       .subscribe({
         next: () => {
           this.pendingSaves--;
-          this.feedback.set('');
           this.toast.success(this.i18n.t('courses.attendance.history.matrix.saved'));
           if (this.pendingSaves === 0) this.history.reload();
         },
@@ -927,8 +909,7 @@ export class AttendanceHistoryPageComponent {
             const { [key]: _undone, ...rest } = all;
             return rest;
           });
-          this.feedbackIsError.set(true);
-          this.feedback.set(attendanceErrorMessage(error, this.i18n));
+          this.showError(error);
         },
       });
   }
@@ -1005,5 +986,13 @@ export class AttendanceHistoryPageComponent {
 
   protected formatNumber(value: number): string {
     return new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 2 }).format(value);
+  }
+
+  /**
+   * A one-off action that failed: one toast with the attendance text of its code. The request
+   * skips the global toast, which would stay silent on a validation or access error.
+   */
+  private showError(error: unknown): void {
+    this.toast.error(attendanceErrorMessage(error, this.i18n));
   }
 }

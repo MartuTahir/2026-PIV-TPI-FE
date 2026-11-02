@@ -23,7 +23,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
-import { LocalDayPipe } from '../../../../core/format';
+import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type {
   CourseCreditStudentQuery,
@@ -49,7 +49,7 @@ import { CourseCreditHistoryComponent } from '../../ui/course-credit-history/cou
 @Component({
   selector: 'app-course-student-ai-credits-page',
   imports: [
-    LocalDayPipe,
+    AppDateTimePipe,
     RouterLink,
     TPipe,
     GenericButton,

@@ -36,6 +36,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
+import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import {
   BaseTemplate,
   BoostConfiguration,
@@ -48,6 +49,17 @@ import {
   TemplateParameter,
 } from '../../data-access/catalog-manage.models';
 import { MAX_ICON_SHAPE, pickableIconVariants } from '../../data-access/item-icon';
+import {
+  DECIMAL_CHAR,
+  DIGIT_CHAR,
+  isBoostMultiplierWithinCap,
+  MARKET_FIELD_LENGTH,
+  MAX_BOOST_DURATION_MINUTES,
+  MAX_BOOST_MULTIPLIER,
+  MAX_ITEM_ATTEMPTS,
+  MAX_ITEM_CHARGES,
+  MAX_ITEM_LIVES,
+} from '../../data-access/market-input-limits';
 import { describeItemType } from '../../data-access/offer-effect.text';
 import {
   isLegacyOfferPrice,
@@ -174,6 +186,7 @@ function cardOf(
   standalone: true,
   imports: [
     TPipe,
+    CodeFieldDirective,
     GenericRadioGroup,
     GenericInput,
     GenericTextarea,
@@ -478,12 +491,15 @@ function cardOf(
                     @case ('SHIELD') {
                       <generic-input
                         [label]="'marketplace.offerForm.chargesTerm' | t"
-                        type="number"
+                        type="text"
+                        inputmode="numeric"
+                        class="tpi-num"
+                        [appCodeField]="digitChar"
+                        [maxlength]="fieldLength.charges"
                         [hint]="'marketplace.offerForm.chargesHint' | t"
                         [required]="true"
                         [value]="charges()"
                         (valueChange)="onIntFieldChange('charges', charges, $event)"
-                        (keydown)="preventIntegerKey($event)"
                         [error]="visibleError('charges', chargesRawError())"
                       />
                       <generic-select
@@ -503,12 +519,15 @@ function cardOf(
                     @case ('LIFE') {
                       <generic-input
                         [label]="'marketplace.offerForm.livesTerm' | t"
-                        type="number"
+                        type="text"
+                        inputmode="numeric"
+                        class="tpi-num"
+                        [appCodeField]="digitChar"
+                        [maxlength]="fieldLength.lives"
                         [hint]="'marketplace.offerForm.livesHint' | t"
                         [required]="true"
                         [value]="livesGranted()"
                         (valueChange)="onIntFieldChange('livesGranted', livesGranted, $event)"
-                        (keydown)="preventIntegerKey($event)"
                         [error]="visibleError('livesGranted', livesGrantedRawError())"
                       />
                     }
@@ -520,16 +539,19 @@ function cardOf(
                             : 'marketplace.offerForm.coinsMultiplierTerm'
                           ) | t
                         "
-                        type="number"
+                        type="text"
+                        inputmode="decimal"
+                        class="tpi-num"
+                        [appCodeField]="decimalChar"
+                        [maxlength]="fieldLength.multiplier"
                         [hint]="
                           itemType() === 'BOOST_XP'
                             ? ('marketplace.offerForm.multiplierHint' | t)
-                            : ''
+                            : ('marketplace.offerForm.coinsMultiplierHint' | t)
                         "
                         [required]="true"
                         [value]="multiplier()"
                         (valueChange)="onDecimalFieldChange('multiplier', multiplier, $event)"
-                        (keydown)="preventDecimalKey($event)"
                         (focusout)="onDecimalFieldBlur(multiplier)"
                         [error]="visibleError('multiplier', multiplierRawError())"
                       />
@@ -545,24 +567,32 @@ function cardOf(
                       @if (boostMode() === 'TTL') {
                         <generic-input
                           [label]="'marketplace.offerForm.durationLabel' | t"
-                          type="number"
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.boostDuration"
+                          [hint]="'marketplace.offerForm.durationHint' | t"
                           [required]="true"
                           [value]="durationMinutes()"
                           (valueChange)="
                             onIntFieldChange('durationMinutes', durationMinutes, $event)
                           "
-                          (keydown)="preventIntegerKey($event)"
                           [error]="visibleError('durationMinutes', durationMinutesRawError())"
                         />
                       }
                       @if (boostMode() === 'PER_EXAM') {
                         <generic-input
                           [label]="'marketplace.offerForm.attemptsLabel' | t"
-                          type="number"
+                          type="text"
+                          inputmode="numeric"
+                          class="tpi-num"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.attempts"
+                          [hint]="'marketplace.offerForm.attemptsHint' | t"
                           [required]="true"
                           [value]="attempts()"
                           (valueChange)="onIntFieldChange('attempts', attempts, $event)"
-                          (keydown)="preventIntegerKey($event)"
                           [error]="visibleError('attempts', attemptsRawError())"
                         />
                         <generic-select
@@ -813,6 +843,9 @@ export class OfferFormComponent {
   readonly customName = signal('');
   /** Native cap on the name field, so typing and paste stop at the backend maximum. */
   protected readonly maxNameLength = MAX_NAME_LENGTH;
+  protected readonly fieldLength = MARKET_FIELD_LENGTH;
+  protected readonly digitChar = DIGIT_CHAR;
+  protected readonly decimalChar = DECIMAL_CHAR;
   readonly customDescription = signal('');
   readonly coinPrice = signal('');
   private readonly coinPriceInput = viewChild<GenericInput>('coinPriceInput');
@@ -1229,9 +1262,9 @@ export class OfferFormComponent {
     if (!raw) return this.i18n.t('marketplace.offerForm.error.chargesRequired');
     const value = Number(raw);
     const min = this.paramFor('charges')?.minValue ?? 1;
-    return Number.isInteger(value) && value >= min
+    return Number.isInteger(value) && value >= min && value <= MAX_ITEM_CHARGES
       ? ''
-      : this.i18n.t('marketplace.offerForm.error.chargesInvalid', { min });
+      : this.i18n.t('marketplace.offerForm.error.chargesInvalid', { min, max: MAX_ITEM_CHARGES });
   });
 
   readonly applicableChallengesRawError = computed(() => {
@@ -1248,6 +1281,11 @@ export class OfferFormComponent {
     const raw = this.multiplier().trim();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.multiplierRequired');
     const value = Number(raw);
+    if (Number.isFinite(value) && !isBoostMultiplierWithinCap(value)) {
+      return this.i18n.t('marketplace.offerForm.error.multiplierMax', {
+        max: MAX_BOOST_MULTIPLIER,
+      });
+    }
     // The template minValue is inclusive (tpi-market: "lowest accepted value", x1.10).
     const min = this.paramFor('multiplier')?.minValue;
     if (min === undefined) {
@@ -1274,9 +1312,11 @@ export class OfferFormComponent {
     const raw = this.durationMinutes().trim();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.durationRequired');
     const value = Number(raw);
-    return Number.isInteger(value) && value > 0
+    return Number.isInteger(value) && value > 0 && value <= MAX_BOOST_DURATION_MINUTES
       ? ''
-      : this.i18n.t('marketplace.offerForm.error.durationInvalid');
+      : this.i18n.t('marketplace.offerForm.error.durationInvalid', {
+          max: MAX_BOOST_DURATION_MINUTES,
+        });
   });
 
   readonly attemptsRawError = computed(() => {
@@ -1285,9 +1325,9 @@ export class OfferFormComponent {
     const raw = this.attempts().trim();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.attemptsRequired');
     const value = Number(raw);
-    return Number.isInteger(value) && value > 0
+    return Number.isInteger(value) && value > 0 && value <= MAX_ITEM_ATTEMPTS
       ? ''
-      : this.i18n.t('marketplace.offerForm.error.attemptsInvalid');
+      : this.i18n.t('marketplace.offerForm.error.attemptsInvalid', { max: MAX_ITEM_ATTEMPTS });
   });
 
   readonly consumptionRuleRawError = computed(() => {
@@ -1302,9 +1342,9 @@ export class OfferFormComponent {
     const raw = this.livesGranted().trim();
     if (!raw) return this.i18n.t('marketplace.offerForm.error.livesRequired');
     const value = Number(raw);
-    return Number.isInteger(value) && value > 0
+    return Number.isInteger(value) && value > 0 && value <= MAX_ITEM_LIVES
       ? ''
-      : this.i18n.t('marketplace.offerForm.error.livesInvalid');
+      : this.i18n.t('marketplace.offerForm.error.livesInvalid', { max: MAX_ITEM_LIVES });
   });
 
   readonly isValid = computed(
@@ -1457,18 +1497,6 @@ export class OfferFormComponent {
   /** On leaving a decimal field, shows it with at least one decimal ("2" → "2.0"). */
   onDecimalFieldBlur(target: WritableSignal<string>): void {
     target.set(withOneDecimal(target()));
-  }
-
-  preventIntegerKey(event: KeyboardEvent): void {
-    if (['-', 'Minus', 'e', 'E', '+', '.'].includes(event.key)) {
-      event.preventDefault();
-    }
-  }
-
-  preventDecimalKey(event: KeyboardEvent): void {
-    if (['-', 'Minus', 'e', 'E', '+'].includes(event.key)) {
-      event.preventDefault();
-    }
   }
 
   /** Keep the previous text when a whole insertion is rejected; never coerce it into another price. */

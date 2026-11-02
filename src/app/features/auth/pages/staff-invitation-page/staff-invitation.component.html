@@ -1,4 +1,12 @@
-<app-auth-shell [title]="shellTitle()" [subtitle]="shellSubtitle()">
+@if (stepperStep(); as current) {
+  <app-auth-steps flow="staff" [current]="current" />
+}
+
+<app-auth-card-head titleId="staff-invitation-title" [title]="shellTitle()">
+  {{ shellSubtitle() }}
+</app-auth-card-head>
+
+<div class="step">
   @if (state() === 'confirm') {
     @if (message()) {
       <generic-callout tone="danger">{{ message() }}</generic-callout>
@@ -7,7 +15,7 @@
       <generic-button
         type="button"
         variant="primary"
-        size="md"
+        size="lg"
         [disabled]="busy()"
         (click)="continueFromLink()"
       >
@@ -20,173 +28,204 @@
       <p>{{ 'auth.staffInvitation.loading' | t }}</p>
     </div>
   } @else if (state() === 'register') {
-    <form [formGroup]="form" (ngSubmit)="submitRegistration()" class="form" novalidate>
-      @if (invitation(); as invite) {
-        <p class="meta">
-          {{ 'auth.staffInvitation.registerTitle' | t: { role: roleName() } }}
-          <br />
-          {{ 'auth.staffInvitation.expires' | t: { date: expiryText(invite.expiresAt) } }}
+    <form
+      [formGroup]="form"
+      (ngSubmit)="registerPhase() === 'data' ? continueToPhoto() : submitRegistration()"
+      class="form"
+      aria-labelledby="staff-invitation-title"
+      novalidate
+    >
+      @if (registerPhase() === 'data') {
+        @if (invitation(); as invite) {
+          <p class="meta meta-row">
+            <generic-badge tone="primary">
+              {{ 'auth.staffInvitation.registerTitle' | t: { role: roleName() } }}
+            </generic-badge>
+            <span>
+              {{ 'auth.staffInvitation.expires' | t: { date: expiryText(invite.expiresAt) } }}
+            </span>
+          </p>
+        }
+
+        <div class="field">
+          <generic-input
+            [label]="'auth.staffInvitation.emailLabel' | t"
+            type="email"
+            [value]="email()"
+            [disabled]="true"
+          />
+          <p class="hint">{{ 'auth.staffInvitation.emailHint' | t }}</p>
+        </div>
+
+        <div class="form-row">
+          <generic-input
+            autocomplete="given-name"
+            [label]="'auth.staffInvitation.firstNames' | t"
+            [required]="true"
+            [maxlength]="namesMaxLength"
+            [value]="form.controls.firstNames.value"
+            (valueChange)="form.controls.firstNames.setValue($event)"
+            (focusout)="form.controls.firstNames.markAsTouched()"
+            [error]="fieldError('firstNames')"
+          />
+          <generic-input
+            autocomplete="family-name"
+            [label]="'auth.staffInvitation.lastNames' | t"
+            [required]="true"
+            [maxlength]="namesMaxLength"
+            [value]="form.controls.lastNames.value"
+            (valueChange)="form.controls.lastNames.setValue($event)"
+            (focusout)="form.controls.lastNames.markAsTouched()"
+            [error]="fieldError('lastNames')"
+          />
+        </div>
+
+        <div class="field">
+          <div class="form-row">
+            <generic-input
+              [revealLabel]="'auth.login.showPassword' | t"
+              [hideLabel]="'auth.login.hidePassword' | t"
+              [label]="'auth.staffInvitation.password' | t"
+              type="password"
+              [revealable]="true"
+              autocomplete="new-password"
+              [required]="true"
+              [value]="form.controls.password.value"
+              (valueChange)="form.controls.password.setValue($event)"
+              (focusout)="form.controls.password.markAsTouched()"
+              [error]="fieldError('password')"
+            />
+            <generic-input
+              [revealLabel]="'auth.login.showPassword' | t"
+              [hideLabel]="'auth.login.hidePassword' | t"
+              [label]="'auth.staffInvitation.confirmPassword' | t"
+              type="password"
+              [revealable]="true"
+              autocomplete="new-password"
+              [required]="true"
+              [value]="form.controls.passwordConfirmation.value"
+              (valueChange)="form.controls.passwordConfirmation.setValue($event)"
+              (focusout)="form.controls.passwordConfirmation.markAsTouched()"
+              [error]="confirmError()"
+            />
+          </div>
+          <app-password-strength
+            [password]="form.controls.password.value"
+            [userInputs]="[form.controls.firstNames.value, form.controls.lastNames.value, email()]"
+          />
+          <p class="hint">{{ 'auth.staffInvitation.passwordHint' | t }}</p>
+        </div>
+
+        <app-terms-acceptance
+          [role]="invitation()?.role ?? 'PROFESSOR'"
+          [checked]="acceptedTerms.value"
+          (checkedChange)="acceptedTerms.setValue($event)"
+          (checkboxBlur)="acceptedTerms.markAsTouched()"
+          (versionResolved)="termsVersion.set($event)"
+          [error]="
+            acceptedTerms.invalid && acceptedTerms.touched
+              ? ('auth.staffInvitation.errors.acceptTerms' | t)
+              : ''
+          "
+        />
+
+        @if (message()) {
+          <generic-callout tone="danger">{{ message() }}</generic-callout>
+        }
+
+        <generic-button type="submit" variant="primary" size="lg" [block]="true">
+          {{ 'auth.staffInvitation.continue' | t }}
+        </generic-button>
+
+        <p class="foot">
+          {{ 'auth.staffInvitation.existingAccount' | t }}
+          <a genericButton variant="link" size="sm" class="link" [routerLink]="loginUrl()">
+            {{ 'auth.staffInvitation.signIn' | t }}
+          </a>
         </p>
-      }
-
-      <div class="field">
-        <generic-input
-          [label]="'auth.staffInvitation.emailLabel' | t"
-          type="email"
-          [value]="email()"
-          [disabled]="true"
-        />
-        <p class="hint">{{ 'auth.staffInvitation.emailHint' | t }}</p>
-      </div>
-
-      <div class="form-row">
-        <generic-input
-          autocomplete="given-name"
-          [label]="'auth.staffInvitation.firstNames' | t"
-          [required]="true"
-          [value]="form.controls.firstNames.value"
-          (valueChange)="form.controls.firstNames.setValue($event)"
-          (focusout)="form.controls.firstNames.markAsTouched()"
-          [error]="fieldError('firstNames')"
-        />
-        <generic-input
-          autocomplete="family-name"
-          [label]="'auth.staffInvitation.lastNames' | t"
-          [required]="true"
-          [value]="form.controls.lastNames.value"
-          (valueChange)="form.controls.lastNames.setValue($event)"
-          (focusout)="form.controls.lastNames.markAsTouched()"
-          [error]="fieldError('lastNames')"
-        />
-      </div>
-
-      <div class="field">
-        <generic-input
-          [revealLabel]="'auth.login.showPassword' | t"
-          [hideLabel]="'auth.login.hidePassword' | t"
-          [label]="'auth.staffInvitation.password' | t"
-          type="password"
-          [revealable]="true"
-          autocomplete="new-password"
-          [required]="true"
-          [value]="form.controls.password.value"
-          (valueChange)="form.controls.password.setValue($event)"
-          (focusout)="form.controls.password.markAsTouched()"
-          [error]="fieldError('password')"
-        />
-        <app-password-strength
-          [password]="form.controls.password.value"
-          [userInputs]="[form.controls.firstNames.value, form.controls.lastNames.value, email()]"
-        />
-        <p class="hint">{{ 'auth.staffInvitation.passwordHint' | t }}</p>
-      </div>
-
-      <generic-input
-        [revealLabel]="'auth.login.showPassword' | t"
-        [hideLabel]="'auth.login.hidePassword' | t"
-        [label]="'auth.staffInvitation.confirmPassword' | t"
-        type="password"
-        [revealable]="true"
-        autocomplete="new-password"
-        [required]="true"
-        [value]="form.controls.passwordConfirmation.value"
-        (valueChange)="form.controls.passwordConfirmation.setValue($event)"
-        (focusout)="form.controls.passwordConfirmation.markAsTouched()"
-        [error]="confirmError()"
-      />
-
-      <fieldset class="photo-field">
-        <legend>{{ 'auth.staffInvitation.photoLegend' | t }}</legend>
-        <div class="photo-row">
+      } @else {
+        <div class="photo">
           <generic-avatar
             [name]="form.controls.firstNames.value + ' ' + form.controls.lastNames.value"
             [src]="photoPreview() ?? undefined"
             size="lg"
             ring="primary"
           />
+          <p class="photo-pick">{{ 'auth.invitationFlow.photoPick' | t }}</p>
+          <p class="hint">{{ 'auth.staffInvitation.photoHint' | t }}</p>
           <div class="photo-actions">
             <generic-import-button
               accept="image/jpeg,image/png,image/webp"
               variant="ghost"
-              size="sm"
-              [disabled]="uploadingPhoto()"
+              [disabled]="uploadingPhoto() || registered()"
               [label]="
                 (uploadingPhoto()
                   ? 'auth.staffInvitation.uploadingPhoto'
-                  : 'auth.staffInvitation.choosePhoto'
+                  : avatarKey()
+                    ? 'auth.invitationFlow.changePhoto'
+                    : 'auth.staffInvitation.choosePhoto'
                 ) | t
               "
               (filesSelected)="onPhotoSelected($event)"
             />
-            @if (avatarKey()) {
-              <generic-button type="button" variant="ghost" size="sm" (click)="removePhoto()">
+            @if (avatarKey() && !registered()) {
+              <generic-button type="button" variant="ghost" (click)="removePhoto()">
                 {{ 'auth.staffInvitation.removePhoto' | t }}
               </generic-button>
             }
           </div>
         </div>
-        <p class="hint">{{ 'auth.staffInvitation.photoHint' | t }}</p>
-        @if (photoError()) {
-          <generic-callout tone="danger">{{ photoError() }}</generic-callout>
-        }
-      </fieldset>
 
-      <app-terms-acceptance
-        [role]="invitation()?.role ?? 'PROFESSOR'"
-        [checked]="acceptedTerms.value"
-        (checkedChange)="acceptedTerms.setValue($event)"
-        (checkboxBlur)="acceptedTerms.markAsTouched()"
-        (versionResolved)="termsVersion.set($event)"
-        [error]="
-          acceptedTerms.invalid && acceptedTerms.touched
-            ? ('auth.staffInvitation.errors.acceptTerms' | t)
-            : ''
-        "
-      />
-
-      @if (message()) {
-        <generic-callout tone="danger">{{ message() }}</generic-callout>
-      }
-
-      <generic-button
-        type="submit"
-        variant="primary"
-        size="md"
-        class="submit"
-        [disabled]="busy() || uploadingPhoto()"
-      >
-        {{ 'auth.staffInvitation.continue' | t }}
-      </generic-button>
-    </form>
-
-    <p class="foot">
-      {{ 'auth.staffInvitation.existingAccount' | t }}
-      <a genericButton variant="link" size="sm" class="link" routerLink="/login">
-        {{ 'auth.staffInvitation.signIn' | t }}
-      </a>
-    </p>
-  } @else if (state() === 'otp') {
-    <form [formGroup]="otpForm" (ngSubmit)="verifyOtp()" class="form" novalidate>
-      <generic-input
-        [label]="'auth.staffInvitation.otp.code' | t"
-        [required]="true"
-        [value]="otpForm.controls.code.value"
-        (valueChange)="otpForm.controls.code.setValue($event)"
-        (focusout)="otpForm.controls.code.markAsTouched()"
-        [error]="
-          otpForm.controls.code.invalid && otpForm.controls.code.touched
-            ? ('auth.staffInvitation.otp.codeError' | t)
-            : ''
-        "
-      />
-      @if (message()) {
-        @if (verificationUncertain()) {
+        @if (message()) {
           <generic-callout tone="danger">{{ message() }}</generic-callout>
-        } @else {
-          <p class="meta" role="status" aria-live="polite">{{ message() }}</p>
         }
+
+        <div class="actions">
+          <generic-button type="button" variant="ghost" size="lg" (click)="backToData()">
+            {{ 'auth.invitationFlow.back' | t }}
+          </generic-button>
+          <div class="actions-end">
+            <generic-button
+              type="button"
+              variant="ghost"
+              size="lg"
+              [disabled]="busy() || uploadingPhoto()"
+              (click)="skipPhoto()"
+            >
+              {{ 'auth.invitationFlow.skip' | t }}
+            </generic-button>
+            <generic-button
+              type="submit"
+              variant="primary"
+              size="lg"
+              [disabled]="busy() || uploadingPhoto()"
+            >
+              {{ 'auth.invitationFlow.finish' | t }}
+            </generic-button>
+          </div>
+        </div>
       }
-      <div class="actions">
+
+      @if (photoError()) {
+        <generic-callout tone="danger">{{ photoError() }}</generic-callout>
+      }
+    </form>
+  } @else if (state() === 'otp') {
+    <form
+      [formGroup]="otpForm"
+      (ngSubmit)="verifyOtp()"
+      class="otp-form"
+      aria-labelledby="staff-invitation-title"
+      novalidate
+    >
+      <generic-otp-input
+        [length]="codeLength"
+        [label]="'auth.staffInvitation.otp.code' | t"
+        [value]="otpForm.controls.code.value"
+        [disabled]="busy()"
+        (valueChange)="otpForm.controls.code.setValue($event)"
+      />
+      <div class="otp-actions">
         <button
           type="button"
           genericButton
@@ -198,35 +237,54 @@
         >
           {{ 'auth.staffInvitation.otp.resend' | t }}
         </button>
-        <generic-button type="submit" variant="primary" size="md" [disabled]="busy()">
-          {{ 'auth.staffInvitation.otp.verify' | t }}
-        </generic-button>
+        @if (message()) {
+          @if (verificationUncertain() || resendFailed()) {
+            <generic-callout tone="danger">{{ message() }}</generic-callout>
+          } @else {
+            <p class="meta" role="status" aria-live="polite">{{ message() }}</p>
+          }
+        }
+        <div class="verify-actions">
+          <generic-button type="button" variant="ghost" size="lg" (click)="backToPhoto()">
+            {{ 'auth.invitationFlow.back' | t }}
+          </generic-button>
+          <generic-button
+            type="submit"
+            variant="primary"
+            size="lg"
+            [block]="true"
+            [disabled]="busy() || otpForm.invalid"
+          >
+            {{ 'auth.staffInvitation.otp.verify' | t }}
+          </generic-button>
+        </div>
       </div>
     </form>
     @if (verificationUncertain()) {
       <p class="foot">
-        <a genericButton variant="secondary" size="sm" routerLink="/login">
+        <a genericButton variant="secondary" size="sm" [routerLink]="loginUrl()">
           {{ 'auth.staffInvitation.signIn' | t }}
         </a>
       </p>
     }
   } @else if (state() === 'signIn') {
-    <div class="actions">
-      <a genericButton variant="primary" size="md" routerLink="/login">
+    <div class="actions actions-center">
+      <a genericButton variant="primary" size="lg" [routerLink]="loginUrl()">
         {{ 'auth.staffInvitation.existing.action' | t }}
       </a>
     </div>
   } @else if (state() === 'login') {
-    <div class="actions">
-      <generic-button variant="primary" size="md" (click)="goToPortal()">
+    <div class="actions actions-center">
+      <generic-button variant="primary" size="lg" (click)="goToPortal()">
         {{ 'auth.staffInvitation.login.action' | t }}
       </generic-button>
     </div>
   } @else {
-    <p class="foot">
-      <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+    <!-- The h1 of the card already names the error, so the state only adds the reason. -->
+    <app-error-state appearance="plain" [description]="message()">
+      <a stateAction genericButton variant="primary" size="lg" [routerLink]="loginUrl()">
         {{ 'auth.staffInvitation.signIn' | t }}
       </a>
-    </p>
+    </app-error-state>
   }
-</app-auth-shell>
+</div>

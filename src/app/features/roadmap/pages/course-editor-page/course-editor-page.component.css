@@ -19,12 +19,6 @@
   vertical-align: middle;
 }
 
-.guide-loading {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-6) 0;
-}
-
 .editor-counts {
   display: flex;
   flex-wrap: wrap;
@@ -49,13 +43,8 @@
   margin-top: var(--space-4);
 }
 
-/* One row: tabs on the left, the links back to the course on the right. The kit tabs stretch to
-   the full width, so a grid (not a wrapping flex row) keeps both on the same line */
+/* The tabs own their row, so it never changes between tabs. */
 .editor-tabbar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
   margin-top: var(--space-4);
 }
 
@@ -64,27 +53,14 @@
   min-width: 0;
 }
 
-.editor-tabbar-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-
-  /* Keep the tabs from resizing when the action appears on one tab only. */
-  width: 16rem;
-  min-width: 16rem;
+/* Pushed to the right of the header; the HUD (students only) keeps its own auto margin. */
+.manage-units {
+  margin-left: auto;
 }
 
-@media (width <= 40rem) {
-  .editor-tabbar {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .editor-tabbar-actions {
-    width: auto;
-    min-width: 0;
-    justify-content: flex-start;
-  }
+/* The learning map needs the height: its own top bar already has «Volver al curso». */
+.is-compact > app-back-link {
+  display: none;
 }
 
 /* The learning map needs the height: tighter spacing above it. */

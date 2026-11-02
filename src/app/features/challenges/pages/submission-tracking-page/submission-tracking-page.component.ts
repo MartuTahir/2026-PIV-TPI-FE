@@ -9,12 +9,13 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { finalize } from 'rxjs';
+import { Subscription, finalize } from 'rxjs';
 
 import {
   GenericBadge,
@@ -35,6 +36,12 @@ import {
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { ToastService } from '../../../../core/services/toast.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { errorCodeMessage, userErrorMessage } from '../../../../core/http/user-error-message';
@@ -43,11 +50,18 @@ import {
   TrackingContext,
   TrackingRow,
   canAnnulAttempt,
+  isVariantAttempt,
   trackingRows,
   trackingState,
   trackingSummary,
 } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
+import {
+  CourseIntegrityRow,
+  similarityPercent,
+} from '../../practical-challenges/evidence/data-access/evidence-integrity';
+import { IntegrityBoardService } from '../../practical-challenges/evidence/data-access/integrity-board.service';
+import { variantLabel } from '../../practical-challenges/data-access/challenge-variants.rules';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -86,12 +100,37 @@ export class SubmissionTrackingPageComponent {
   private readonly router = inject(Router);
   private readonly service = inject(SubmissionTrackingService);
   private readonly regionalFormat = inject(RegionalFormatService);
+  private readonly integrityBoard = inject(IntegrityBoardService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   readonly i18n = inject(I18nPort);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const cohortId = this.context()?.cohortId;
+    if (cohortId) {
+      const cohort = this.snapshot()?.cohort;
+      const courseLabel = cohort ? cohortDisplayName(cohort) : null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(cohortId)}/general`,
+        });
+      }
+      crumbs.push({
+        label: this.i18n.t('courses.routes.grades.title'),
+        path: `/courses/${encodeURIComponent(cohortId)}/grades`,
+      });
+      return crumbs;
+    }
+    return null;
+  });
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
   });
@@ -106,15 +145,13 @@ export class SubmissionTrackingPageComponent {
     const cohortId = this.query().get('cohortId')?.trim();
     return challengeId && cohortId ? { challengeId, cohortId } : undefined;
   });
-  /** Back to the catalog, with the challenge and cohort it was opened from. */
-  readonly backTree = computed(() =>
-    this.router.createUrlTree(['/challenges'], {
-      queryParams: {
-        challenge: this.params().get('challengeId'),
-        cohortId: this.query().get('cohortId'),
-      },
-    }),
-  );
+  /** Back to the grades of the cohort it was opened from, or to the courses without one. */
+  readonly backTree = computed(() => {
+    const cohortId = this.context()?.cohortId;
+    return cohortId
+      ? this.router.createUrlTree(['/courses', cohortId, 'grades'])
+      : this.router.createUrlTree(['/courses']);
+  });
   readonly resource = this.service.resource(this.context);
   readonly snapshot = computed(() =>
     this.resource.hasValue() && !this.resource.isLoading() ? this.resource.value() : undefined,
@@ -158,25 +195,89 @@ export class SubmissionTrackingPageComponent {
         : userErrorMessage(error, this.i18n, this.i18n.t('submissionTracking.loadError')))
     );
   });
+  /** Hook of the theoretical tracking, which extends this page: whether a row opens its delivery. */
+  readonly showsTeacherReview = computed(() => false);
+  /** The variant column appears only when some attempt of the table ran on a variant. */
+  readonly showsVariants = computed(() =>
+    (this.snapshot()?.attempts ?? []).some(attempt => isVariantAttempt(attempt)),
+  );
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    const keys = ['student', 'state', 'started', 'score'];
+    const keys = this.showsVariants()
+      ? ['student', 'variant', 'state', 'started', 'score']
+      : ['student', 'state', 'started', 'score'];
+    // The signals sit next to the attempts for who may read the evidence of a practical challenge.
+    const withSignals = this.showsEvidence() ? [...keys, 'signals', 'similarity'] : keys;
     // Capability-only reviewers need the action column for the evidence hand-off.
-    return (this.canWrite() || this.showsEvidence() ? [...keys, 'action'] : keys).map(key => ({
+    const hasActions = this.canWrite() || this.showsEvidence() || this.showsTeacherReview();
+    return (hasActions ? [...withSignals, 'action'] : withSignals).map(key => ({
       key,
-      header: this.i18n.t('submissionTracking.columns.' + key),
+      header: this.i18n.t(
+        key === 'variant' ? 'challengeVariants.columns.label' : 'submissionTracking.columns.' + key,
+      ),
     }));
   });
+  /** The signals of each attempt of the challenge, by attempt id; empty until they are read. */
+  private readonly board = signal<ReadonlyMap<string, CourseIntegrityRow>>(new Map());
+  /** Whether the signals are being read, were read, or could not be read. */
+  readonly boardState = signal<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+  private boardRead?: Subscription;
   readonly tableRows = computed<GenericTableRow[]>(() => this.rows().map(row => ({ id: row.id })));
   readonly rowMap = computed(() => new Map(this.rows().map(row => [row.id, row])));
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(() => {
       this.context();
       this.selected.set(null);
       this.mutationError.set('');
     });
+    effect(() => {
+      const tracked = this.context();
+      const wanted = this.showsEvidence();
+      untracked(() => this.readBoard(wanted ? tracked : undefined));
+    });
+    this.destroyRef.onDestroy(() => this.boardRead?.unsubscribe());
     afterNextRender(() => this.heading()?.nativeElement.focus());
+  }
+
+  /** Reads the signals of the challenge in the background, so a slow read never holds the table. */
+  private readBoard(tracked: TrackingContext | undefined): void {
+    this.boardRead?.unsubscribe();
+    this.board.set(new Map());
+    if (!tracked) {
+      this.boardState.set('idle');
+      return;
+    }
+    this.boardState.set('loading');
+    this.boardRead = this.integrityBoard.board(tracked.cohortId, tracked.challengeId).subscribe({
+      next: board => {
+        this.board.set(board);
+        this.boardState.set('ready');
+      },
+      error: () => this.boardState.set('failed'),
+    });
+  }
+
+  /** Signals to review of an attempt, a dash while unknown. */
+  signalsLabel(row: TrackingRow): string {
+    const signals = this.signalsOf(row);
+    return signals ? String(signals.priorityCount) : this.pendingLabel(row);
+  }
+
+  /** Highest similarity of an attempt with another submission of the course, a dash when it has none. */
+  similarityLabel(row: TrackingRow): string {
+    const signals = this.signalsOf(row);
+    if (!signals) return this.pendingLabel(row);
+    return signals.maxSimilarity === null ? '—' : `${similarityPercent(signals.maxSimilarity)} %`;
+  }
+
+  private signalsOf(row: TrackingRow): CourseIntegrityRow | undefined {
+    return row.attempt ? this.board().get(row.attempt.attemptId) : undefined;
+  }
+
+  private pendingLabel(row: TrackingRow): string {
+    return row.attempt && this.boardState() === 'loading' ? '…' : '—';
   }
 
   rowFor(row: GenericTableRow): TrackingRow {
@@ -189,6 +290,25 @@ export class SubmissionTrackingPageComponent {
 
   stateLabel(row: TrackingRow): string {
     return this.i18n.t('submissionTracking.states.' + trackingState(row.attempt));
+  }
+
+  /**
+   * Variant the attempt ran on: its number in the pool when the pool can be read, else its id
+   * shortened. An attempt on the base itself is named as the base.
+   */
+  variantText(row: TrackingRow): string {
+    const attempt = row.attempt;
+    if (!attempt) return '—';
+    if (!isVariantAttempt(attempt)) return this.i18n.t('challengeVariants.base');
+    const variantId = attempt.variantId ?? '';
+    const pool = this.snapshot()?.variantPool ?? null;
+    if (pool?.some(item => item.id === variantId)) {
+      const label = variantLabel({ id: variantId, challengeId: attempt.challengeId }, pool);
+      if (label.kind === 'variant') {
+        return this.i18n.t('challengeVariants.variantNumber', { number: label.number });
+      }
+    }
+    return this.i18n.t('challengeVariants.review.variantFallback', { id: variantId.slice(0, 8) });
   }
 
   /** Outlined badges mark closures without an academic result, apart from a failed grade. */
@@ -301,11 +421,14 @@ export class SubmissionTrackingPageComponent {
         error: (error: unknown) => {
           if (!this.sameContext(context)) return;
           this.mutationError.set(
-            this.i18n.t(
-              challengeErrorStatus(error) === 409
-                ? 'submissionTracking.closedError'
-                : 'submissionTracking.annulError',
-            ),
+            errorCodeMessage(error, this.i18n) ??
+              this.i18n.t(
+                challengeErrorStatus(error) === 409
+                  ? 'submissionTracking.closedError'
+                  : challengeErrorStatus(error) === 403
+                    ? 'submissionTracking.forbidden'
+                    : 'submissionTracking.annulError',
+              ),
           );
         },
       });

@@ -13,6 +13,8 @@ export interface BankSelection extends QuizPointsEntry {
   key: string;
   item: TheoryItemBase;
   request?: TheoryItemRequest;
+  /** Question pool: the rule of the saved quiz this question belongs to. The composer only carries it. */
+  drawRule?: number;
 }
 
 /** A question created in this quiz; it reaches the bank when the quiz is saved. */
@@ -100,4 +102,6 @@ export interface QuizQuestionRow {
   locked: boolean;
   /** Created or edited here: saving it writes to the bank. */
   pendingBankWrite: boolean;
+  /** The arcade cannot show it whole (long text or a code block): the student gets the classic view (D-D, 6.3). */
+  classicOnly: boolean;
 }

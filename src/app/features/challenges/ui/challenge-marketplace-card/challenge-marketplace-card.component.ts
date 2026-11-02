@@ -49,6 +49,8 @@ export class ChallengeMarketplaceCardComponent {
   readonly previewRequested = output<MarketplaceChallenge>();
   /** Copy flow phase of this challenge; only its own button reacts to it. */
   readonly copyPhase = input<CopyFlowPhase>('idle');
+  /** Another challenge is being copied: only one copy runs at a time, so this button waits. */
+  readonly copyLocked = input(false);
   /** Requests a copy of this challenge in the page container. */
   readonly copyRequested = output<void>();
   /** Translation key of the challenge type badge. */
@@ -57,6 +59,12 @@ export class ChallengeMarketplaceCardComponent {
       ? 'challengeMarketplace.practical'
       : 'challengeMarketplace.theoretical',
   );
+  /** Asks for the copy unless it cannot start now. */
+  requestCopy(): void {
+    if (this.copying() || this.copyLocked()) return;
+    this.copyRequested.emit();
+  }
+
   /** Whether the copy of this card is in flight, so the button shows progress. */
   readonly copying = computed(() => {
     const phase = this.copyPhase();

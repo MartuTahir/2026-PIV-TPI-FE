@@ -20,6 +20,9 @@ export function backendStudentBadgeToStudentBadge(dto: BackendStudentBadge): Stu
     valueCriterion: dto.criterionValue ?? undefined,
     nodeId: dto.nodeId ?? undefined,
     grantedIn: dto.awardedAt ?? undefined,
+    nodeName: dto.nodeName ?? undefined,
+    unitName: dto.unitName ?? undefined,
+    iconTier: dto.iconTier ?? undefined,
   };
 }
 
@@ -37,6 +40,8 @@ export function backendBadgeToBadgeCatalog(dto: BackendBadgeResponse): BadgeCata
     criterion: dto.criterion ?? undefined,
     valueCriterion: dto.criterionValue ?? undefined,
     nodeId: dto.nodeId ?? undefined,
+    hidden: dto.hidden === true ? true : undefined,
+    iconTier: dto.iconTier ?? undefined,
   };
 }
 
@@ -60,8 +65,9 @@ export function toBackendBadgeRequest(dto: NewBadge): BackendBadgeRequest {
     throw new Error('Criterion could not be determined for badge');
   }
 
-  // The description is built in fixed Spanish and stored as-is by the backend.
-  // Future: have the backend store an i18n key instead, or stop sending it from the front.
+  // The description is built in fixed Spanish and stored as-is by the backend. The screens show a
+  // built one in the active language (isBuiltDescription). Sending it empty instead needs the
+  // backend to confirm that BadgeRequest accepts a blank description.
   // An edit brings the description the teacher wrote (T-30.1); an empty one gets the built one.
   let description = dto.description?.trim() ?? '';
   if (description === '') description = describeBadge(dto);
@@ -72,6 +78,16 @@ export function toBackendBadgeRequest(dto: NewBadge): BackendBadgeRequest {
     criterion,
     criterionValue: dto.valueCriterion ?? null,
     nodeId: dto.nodeId ?? null,
-    iconCode: dto.icon.toUpperCase(),
+    iconCode: toBackendIconCode(dto.icon),
+    iconTier: dto.iconTier ?? null,
   };
+}
+
+/**
+ * The backend keeps the generic icons in upper case (`GENERIC_STAR`) and the art of milestone,
+ * level and streak as the platform seed wrote it, in lower case (`badge_level_up`). Sending the
+ * art in upper case would be rejected as `badge.icon-invalid`.
+ */
+function toBackendIconCode(icon: string): string {
+  return icon.toLowerCase().startsWith('badge_') ? icon.toLowerCase() : icon.toUpperCase();
 }

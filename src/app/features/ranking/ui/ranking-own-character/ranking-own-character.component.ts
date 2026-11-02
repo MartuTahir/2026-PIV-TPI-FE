@@ -80,7 +80,7 @@ export class RankingOwnCharacterComponent {
     // needs the backend, is never asked.
     if (typeof WebGL2RenderingContext === 'undefined') return;
     try {
-      this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      this.renderer = this.createRenderer(canvas);
     } catch {
       return;
     }
@@ -167,6 +167,11 @@ export class RankingOwnCharacterComponent {
       };
       this.frame = requestAnimationFrame(loop);
     });
+  }
+
+  /** Creates the WebGL renderer; a test seam that keeps the real renderer in production. */
+  private createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+    return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   }
 
   /** Points the camera at the whole body (and the pet), feet at the bottom of the canvas. */

@@ -67,6 +67,7 @@ import {
   CourseRubricsService,
   IdempotencyKeys,
   mayRetry,
+  QUIET_WIRE,
 } from '../../../data-access/course-calibration-api';
 import { CalibrationContextPanelComponent } from '../../../ui/calibration-context-panel/calibration-context-panel.component';
 import { CalibrationVerificationPanelComponent } from '../../calibration-verification-panel/calibration-verification-panel.component';
@@ -155,10 +156,12 @@ export class CalibrationRunsTabComponent {
   readonly maxMae = MAX_FINAL_MAE;
   readonly maxError = MAX_INDIVIDUAL_ERROR;
 
-  readonly groups = this.runs.groupsResource(() => this.courseId());
-  readonly active = this.runs.activeResource(() => this.courseId());
-  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId());
-  readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId());
+  // The tab explains every failed read where its data goes, and the groups are polled while one
+  // runs: none of these reads is toasted.
+  readonly groups = this.runs.groupsResource(() => this.courseId(), QUIET_WIRE);
+  readonly active = this.runs.activeResource(() => this.courseId(), QUIET_WIRE);
+  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId(), QUIET_WIRE);
+  readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
 
   /** 404 means "no active calibration": it is a state, not an error. */
   readonly activeMissing = computed(() => isNotFound(this.active.error()));
@@ -443,7 +446,7 @@ export class CalibrationRunsTabComponent {
     }
     const ids = { courseId: this.courseId(), runId: run.id };
     const metrics = runInInjectionContext(this.injector, () =>
-      this.runs.metricsResource(() => ids),
+      this.runs.metricsResource(() => ids, QUIET_WIRE),
     );
     this.metricsByRun.update(byRun => ({ ...byRun, [run.id]: metrics }));
   }
@@ -594,6 +597,11 @@ export class CalibrationRunsTabComponent {
   retryAll(): void {
     this.groups.reload();
     this.active.reload();
+    this.retryReadiness();
+  }
+
+  /** Reads again the versions the readiness checklist depends on. */
+  retryReadiness(): void {
     this.rubrics.reload();
     this.goldenSets.reload();
   }

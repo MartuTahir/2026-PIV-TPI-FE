@@ -86,11 +86,11 @@
       <generic-callout tone="info">
         <span>{{ undoText() }}</span>
         <div action class="test-cards-section-undo-actions">
-          <generic-button variant="secondary" size="sm" (click)="undo()">
-            {{ 'autoGrading.listTools.undo.button' | t }}
-          </generic-button>
           <generic-button variant="ghost" size="sm" (click)="dismissUndo()">
             {{ 'autoGrading.listTools.undo.closeAriaLabel' | t }}
+          </generic-button>
+          <generic-button variant="secondary" size="sm" (click)="undo()">
+            {{ 'autoGrading.listTools.undo.button' | t }}
           </generic-button>
         </div>
       </generic-callout>
@@ -179,7 +179,7 @@
     [methodNounPlural]="methodNounPlural()"
     (created)="onByClassCreated($event)"
   />
-  <app-import-dialog
+  <app-import-drawer
     [(open)]="importOpen"
     [availableClasses]="classMethods()"
     [existingCards]="store.cards()"

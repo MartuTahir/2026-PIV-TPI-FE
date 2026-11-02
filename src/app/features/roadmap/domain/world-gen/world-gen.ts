@@ -1,7 +1,6 @@
 import type { Biome, AttachmentType, ChallengeKind, Section } from './world-types';
 import type { IconKey } from '../../data-access/roadmap/roadmap.models';
 import { LIBRARIAN, type NpcCharacter } from '../npc/npc-dialogue';
-import type { MentorLook } from '../npc/mentor-look';
 export type { Biome } from './world-types';
 
 export const WORLD_BIOMES: readonly Biome[] = [
@@ -64,6 +63,8 @@ import {
 import { CYBER } from './cyberpunk-kit';
 import { JAPAN_KIT } from './japan-kit';
 import { DESERT_KIT } from './desert-kit';
+import { LAVA_KIT } from './lava-kit';
+import { SNOW_KIT } from './snow-kit';
 import { desertExtraDecor } from './desert-decor';
 
 // Space (moon) biome: Quaternius' Ultimate Space Kit (CC0), lowercased into gltf/decoration/space/.
@@ -153,6 +154,18 @@ export interface BiomeBuildings {
 }
 
 export const BIOME_BUILDINGS: Partial<Record<Biome, BiomeBuildings>> = {
+  snow: {
+    tower: { model: SNOW_KIT.tower },
+    annexes: [SNOW_KIT.annex],
+    castle: SNOW_KIT.castle,
+    castleScale: 1,
+  },
+  lava: {
+    tower: { model: LAVA_KIT.tower },
+    annexes: [LAVA_KIT.annex],
+    castle: LAVA_KIT.castle,
+    castleScale: 1,
+  },
   desert: {
     tower: { model: DESERT_KIT.tower },
     annexes: [DESERT_KIT.annex],
@@ -304,34 +317,6 @@ export interface WorldLayout {
   spawn: TileRef;
   boundR: number; // island radius in tiles for clamp
   biome: Biome;
-  /**
-   * Look the teacher chose for the course's guide (T-69.2), the same in every biome (each biome
-   * only adds its accessory). Absent or null: Hernán as he comes.
-   */
-  mentorLook?: MentorLook | null;
-}
-
-/**
- * Applies the course's guide (T-69.2) to a world: the librarian of every biome takes the name the
- * teacher gave it, and the world carries its look for the 3D engine. The shared `LIBRARIAN`
- * character is never changed: the librarian spot gets its own copy.
- * @param layout generated world
- * @param mentor name (null = Hernán) and look (null = Hernán's)
- * @returns the same world with the course's guide
- */
-export function withCourseMentor(
-  layout: WorldLayout,
-  mentor: { name: string | null; look: MentorLook | null },
-): WorldLayout {
-  return {
-    ...layout,
-    mentorLook: mentor.look,
-    npcs: layout.npcs.map(spot =>
-      spot.role === 'librarian' && mentor.name
-        ? { ...spot, character: { ...spot.character, displayName: mentor.name } }
-        : spot,
-    ),
-  };
 }
 
 export function colorFor(color: string | undefined): BuildingColor {
@@ -1395,7 +1380,7 @@ export function genSectionWorld(u: Section, subjectId: string): WorldLayout {
       npcTaken.add(key(at.q, at.r));
       npcTaken.add(key(patrolTo.q, patrolTo.r));
     };
-    // The course's guide (T-69.2) is the same teacher in every biome, Japan included. A crowded
+    // Archibaldo, the guide of every course, is the same in every biome, Japan included. A crowded
     // start used to leave it out: it may now stand right next to a building, and if there is no
     // room to pace at all it stands still on one tile next to the start road.
     const nextToStartRoad = (t: TileRef): boolean =>

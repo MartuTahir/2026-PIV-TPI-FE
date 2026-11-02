@@ -19,14 +19,12 @@ import {
   type ZombieNpc,
 } from './archipelago-3d.models';
 import type { Biome } from '../domain/world-gen/world-gen';
-import { fogPuffsOf } from '../domain/world-gen/fog-spots';
 import {
   atmosphereBlendAt,
   type AtmosphereBlend,
 } from '../../../core/time-of-day/atmosphere-cycle';
 import { TabletopBuilder } from './tabletop-props';
 import {
-  SELECTION_RING_COLOR,
   UNLOCK_PULSE_SECONDS,
   UNLOCK_TRAVEL_SECONDS,
   advanceUnlockRing,
@@ -35,15 +33,21 @@ import {
   projectToCanvas,
   type UnlockRing,
 } from './unlock-ring';
-import { ZONE_ISLAND_RADIUS, buildZoneIsland, zoneDock, zoneIslandSpots } from './zone-island';
+import { ZONE_ISLAND_RADIUS, buildZoneIsland, zoneApproach, zoneIslandSpots } from './zone-island';
+import {
+  nearbyIsland,
+  nearbyPassage,
+  PASSAGE_Z,
+  type PassageDirection,
+} from '../domain/archipelago-navigation';
+import { addSelectionAura, animateSelectionAura, SELECTION_GOLD } from './selection-aura';
 import { seaRoute } from './sea-route';
 import { gerstnerWave, waveHeight } from './archipelago-3d.waves';
 import { ArchipelagoWildlife } from './archipelago-3d.wildlife';
 
 const AUTOPILOT_STALL_SECONDS = 1.2;
 /**
- * Longest trip to an island: past it the boat docks right away so the island always opens. A
- * route around the islands is longer than the straight line, so it has room for it.
+ * Maximum automatic trip duration before returning control to the sailor.
  */
 const AUTOPILOT_MAX_SECONDS = 18;
 /** Water the autopilot keeps from the land: the boat's collider (1.25) plus a margin. */
@@ -62,8 +66,12 @@ export class Archipelago3dService {
   private canvas!: HTMLCanvasElement;
   private scene!: THREE.Scene;
   private camera!: THREE.PerspectiveCamera;
+  /** Where the label of each island hangs, in the world: measured the first time it is needed. */
+  private readonly islandAnchors = new Map<string, THREE.Vector3>();
   private renderer!: THREE.WebGLRenderer;
   private animId = 0;
+  private initFrameId = 0;
+  private initResolve?: () => void;
   private running = false;
   private callbacks?: ArchipelagoCallbacks;
 
@@ -88,19 +96,13 @@ export class Archipelago3dService {
     baseScale: number;
   }[] = [];
 
-  // Route of the units: the number of each island over the path and the fog of the locked ones.
-  // The fog reuses the same puffs the hex world draws over its blocked nodes (`getFogTexture`), so
-  // a locked island reads exactly like a blocked node, and it leaves as soon as the unit unlocks.
+  // Route of the units: the number of each island over the path. The island of a locked unit is
+  // greyed out and a golden padlock floats over it; both go as soon as the unit unlocks (the
+  // islands are rebuilt on every update).
   private orderBadges: THREE.Sprite[] = [];
-  private islandFogPuffs: {
-    sprite: THREE.Sprite;
-    baseX: number;
-    baseY: number;
-    baseZ: number;
-    phase: number;
-    rotSpeed: number;
-    baseScale: number;
-  }[] = [];
+  private islandPadlocks: { group: THREE.Group; baseY: number; phase: number }[] = [];
+  /** Copies of the materials of the greyed islands: the shared ones are never changed. */
+  private dimmedMaterials: THREE.Material[] = [];
 
   // Cached textures and shapes
   private static parchmentTex: THREE.CanvasTexture | null = null;
@@ -114,6 +116,8 @@ export class Archipelago3dService {
   private islandGroups: THREE.Group[] = [];
   private routesGroup!: THREE.Group;
   private currentHoveredId: string | null = null;
+  /** Where the label of the hovered island was last put, in client coordinates. */
+  private hoverLabel = { x: 0, y: 0 };
 
   // Physical island colliders (prevent the boat from crossing land)
   private islandColliders: IslandCollider[] = [];
@@ -125,17 +129,19 @@ export class Archipelago3dService {
   private wildlife: ArchipelagoWildlife | null = null;
   private gltfLoader = new GLTFLoader();
 
-  // Navigable 3D boat and Docking State
+  // Navigable 3D boat and coastal proximity
   private boatGroup!: THREE.Group;
   private boatPlaceholder: THREE.Group | null = null;
   private boatHeading = 0; // radians
   private boatSpeed = 0;
   private boatPos = new THREE.Vector3(0, 0, 0);
-  private autoPilotTarget: Island3dNode | null = null;
   private autoPilotPath: THREE.Vector3[] = [];
   private autoPilotIndex = 0;
-  private currentDockedId: string | null = null;
-  private onDockCallback: (() => void) | null = null;
+  private nearbyId: string | null = null;
+  private passageGroup: THREE.Group | null = null;
+  private passages = { previous: false, next: false };
+  private activePassage: PassageDirection | null = null;
+  private autoPilotDestination: THREE.Vector3 | null = null;
   private isSailing = false;
   // Autopilot watchdog (see updateBoatNavigation): seconds sailing, closest the boat got to the
   // current waypoint, and seconds without getting closer.
@@ -244,9 +250,14 @@ export class Archipelago3dService {
     sections: ArchipelagoSection[],
     callbacks: ArchipelagoCallbacks,
     initialUnitId?: string,
-  ): void {
+  ): Promise<void> {
+    this.initResolve?.();
+    this.initResolve = undefined;
+    cancelAnimationFrame(this.initFrameId);
     this.sceneGen++;
     this.buildGen++;
+    this.running = false;
+    cancelAnimationFrame(this.animId);
     try {
       this.reducedMotion =
         typeof window !== 'undefined' &&
@@ -259,12 +270,14 @@ export class Archipelago3dService {
     this.callbacks = callbacks;
     this.islands = [];
     this.islandGroups = [];
+    this.islandAnchors.clear();
     this.islandColliders = [];
     this.windmills = [];
     this.volcanoLights = [];
     this.fogPuffs = [];
     this.orderBadges = [];
-    this.islandFogPuffs = [];
+    this.islandPadlocks = [];
+    this.dimmedMaterials = [];
     this.wakeParticles = [];
     this.wildlife?.dispose();
     this.wildlife = null;
@@ -283,13 +296,11 @@ export class Archipelago3dService {
     this.snowPoints = undefined;
     this.lavaPoints = undefined;
     this.compassGroup = undefined;
-    this.autoPilotTarget = null;
     this.autoPilotPath = [];
     this.mouseTarget = null;
     this.boatPlaceholder = null;
     this.boatSpeed = 0;
     this.isSailing = false;
-    this.onDockCallback = null;
     this.lastFrameTime = null;
     this.unlockCelebration = null;
     this.unlockCamera = null;
@@ -308,12 +319,7 @@ export class Archipelago3dService {
     this.camera.lookAt(0, 0, 0);
 
     // Renderer with AAA render pipeline: sRGB + ACESFilmicToneMapping + soft shadows
-    this.renderer = new THREE.WebGLRenderer({
-      canvas,
-      antialias: true,
-      powerPreference: 'high-performance',
-      alpha: false,
-    });
+    this.renderer = this.createRenderer(canvas);
     this.renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -340,44 +346,107 @@ export class Archipelago3dService {
     // 6. Nautical destination visual marker (golden beacon pin with crystal)
     this.setupTargetMarker();
 
-    // 7. Construction of mini-islands formed by clusters of HEXAGONS (with a pier)
+    // 7. Construction of mini-islands formed by clusters of HEXAGONS
     this.buildHexClusterIslands(sections);
 
-    // 7.1 Compute the crystalline coastal gradient of the sea basin according to the islands
-    this.updateOceanBaseCoastalColors();
+    // Show the board and islands first. Route markers, shadows, the boat, wildlife and
+    // their shaders are added on a later frame so the first usable map is not held back
+    // by details that can arrive progressively.
+    const renderer = this.renderer;
+    const scene = this.scene;
+    const camera = this.camera;
+    const sceneGen = this.sceneGen;
+    return new Promise<void>((resolve, reject) => {
+      this.initResolve = resolve;
+      this.initFrameId = requestAnimationFrame(() => {
+        if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
+          resolve();
+          return;
+        }
+        try {
+          renderer.render(scene, camera);
+          this.initFrameId = requestAnimationFrame(() => {
+            if (sceneGen !== this.sceneGen || renderer !== this.renderer) {
+              resolve();
+              return;
+            }
+            // The first frame is visible already, but callers may apply progress only once
+            // animation and updateSections are ready, including slow shader compilation.
+            void this.finishInitialization(
+              sections,
+              initialUnitId,
+              renderer,
+              scene,
+              camera,
+              sceneGen,
+            ).then(
+              () => {
+                if (this.initResolve === resolve) this.initResolve = undefined;
+                resolve();
+              },
+              (error: unknown) => {
+                if (this.initResolve === resolve) this.initResolve = undefined;
+                reject(error instanceof Error ? error : new Error(String(error)));
+              },
+            );
+          });
+        } catch (error: unknown) {
+          if (this.initResolve === resolve) this.initResolve = undefined;
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
+      });
+    });
+  }
 
-    // 8. Dotted nautical treasure route
+  /** Creates the GPU renderer for the current canvas. */
+  private createRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
+    return new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false,
+    });
+  }
+
+  /** Adds navigation and decoration after the first board frame is already on screen. */
+  private async finishInitialization(
+    sections: ArchipelagoSection[],
+    initialUnitId: string | undefined,
+    renderer: THREE.WebGLRenderer,
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    sceneGen: number,
+  ): Promise<void> {
     this.routesGroup = new THREE.Group();
     this.scene.add(this.routesGroup);
+    this.updateOceanBaseCoastalColors();
     this.setupTreasureRoutes();
-
-    // 8.1 Route of the units: where it starts and ends, the number of each island and the fog of
-    // the ones whose unit is still locked.
     this.setupRouteEnds();
     this.buildIslandOrderBadges(sections);
-    this.buildIslandFog(sections);
-
-    // 9. Navigable 3D boat (ship-large.glb)
-    this.setupBoat();
-
-    // 10. Procedural marine and aerial fauna
+    this.buildIslandLocks(sections);
+    await this.setupBoat();
+    if (sceneGen !== this.sceneGen || renderer !== this.renderer) return;
     this.setupWildlife();
-
-    // Listeners
     this.setupEvents();
 
-    // Position the little docked boat on the starting island
+    // Position the boat off the starting island coast
     const targetIsland = this.islands.find(isl => isl.id === initialUnitId) ?? this.islands[0];
-
     if (targetIsland) {
-      this.currentDockedId = targetIsland.id;
-      this.boatPos.set(targetIsland.dockX, 0.44, targetIsland.dockZ);
+      this.nearbyId = targetIsland.id;
+      this.boatPos.set(targetIsland.approachX, 0.44, targetIsland.approachZ);
       this.boatGroup.position.copy(this.boatPos);
-      this.boatHeading = targetIsland.dockHeading;
+      this.boatHeading = targetIsland.approachHeading;
       this.boatGroup.rotation.y = this.boatHeading;
       this.isSailing = false;
     }
 
+    // Precompile the remaining programs asynchronously, then start animation. If the
+    // browser lacks KHR_parallel_shader_compile, Three.js still waits without blocking
+    // the already-visible first frame.
+    await renderer.compileAsync(scene, camera).catch(error => {
+      this.logger.warn('Archipelago shader precompilation failed; rendering anyway', error);
+    });
+    if (sceneGen !== this.sceneGen || renderer !== this.renderer) return;
     this.running = true;
     this.ngZone.runOutsideAngular(() => this.loop(0));
   }
@@ -385,10 +454,6 @@ export class Archipelago3dService {
   // -------------------------------------------------------------
   // State Queries for the UI
   // -------------------------------------------------------------
-  isDockedIn(sectionId: string): boolean {
-    return this.currentDockedId === sectionId && !this.isSailing;
-  }
-
   getIsNavigating(): boolean {
     return this.isSailing;
   }
@@ -517,7 +582,8 @@ export class Archipelago3dService {
       if (
         (obj as THREE.Mesh).isMesh ||
         (obj as THREE.Line).isLine ||
-        (obj as THREE.Points).isPoints
+        (obj as THREE.Points).isPoints ||
+        (obj as THREE.Sprite).isSprite
       ) {
         const renderable = obj as THREE.Mesh | THREE.Line | THREE.Points;
         renderable.geometry?.dispose();
@@ -557,6 +623,7 @@ export class Archipelago3dService {
       this.scene?.remove(group);
     }
     this.islandGroups = [];
+    this.islandAnchors.clear();
     this.islands = [];
     this.islandColliders = [];
     this.zonePortalCores = [];
@@ -614,18 +681,25 @@ export class Archipelago3dService {
       }
     }
 
-    // The number badges and the island fog share cached textures (one per number, one puff for the
-    // whole world): dispose only their materials, so the cache stays valid for the next rebuild.
+    // The number badges share cached textures (one per number): dispose only their materials, so
+    // the cache stays valid for the next rebuild.
     for (const badge of this.orderBadges) {
       badge.material.dispose();
       this.scene?.remove(badge);
     }
     this.orderBadges = [];
-    for (const puff of this.islandFogPuffs) {
-      puff.sprite.material.dispose();
-      this.scene?.remove(puff.sprite);
+    for (const lock of this.islandPadlocks) {
+      this.scene?.remove(lock.group);
+      lock.group.traverse(object => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry.dispose();
+        (mesh.material as THREE.Material).dispose();
+      });
     }
-    this.islandFogPuffs = [];
+    this.islandPadlocks = [];
+    for (const material of this.dimmedMaterials) material.dispose();
+    this.dimmedMaterials = [];
 
     this.lanternBuoys = [];
     if (this.questBeaconLight) {
@@ -642,6 +716,13 @@ export class Archipelago3dService {
     if (!this.running || !this.scene) return;
 
     // 1 & 2. Clear existing island groups, routes, buoys, tentacles, wisps, and biome particles
+    this.autoPilotPath = [];
+    this.autoPilotDestination = null;
+    this.mouseTarget = null;
+    this.boatSpeed = 0;
+    this.isSailing = false;
+    this.isPointerDown = false;
+    this.currentHoveredId = null;
     this.clearSectionObjectsAndVfx();
 
     // 3. Rebuild the mini-islands with the new list of sections
@@ -664,37 +745,14 @@ export class Archipelago3dService {
     // 5. Rebuild nautical routes between islands
     this.setupTreasureRoutes();
 
-    // 5.1 Rebuild the route of the units: ends, island numbers and the fog of the locked ones, so
-    // the fog leaves the island the moment its unit unlocks.
+    // 5.1 Rebuild the route of the units: ends, island numbers and the padlock of the locked ones,
+    // so the padlock leaves the island the moment its unit unlocks.
     this.setupRouteEnds();
     this.buildIslandOrderBadges(newSections);
-    this.buildIslandFog(newSections);
+    this.buildIslandLocks(newSections);
 
-    // 6. If the boat was docked at an island that still exists, keep it there;
-    // if it was removed while docked, smoothly transfer it to the first available one.
-    if (this.currentDockedId) {
-      const dockedIsland = this.islands.find(isl => isl.id === this.currentDockedId);
-      if (dockedIsland) {
-        if (!this.isSailing) {
-          this.boatPos.set(dockedIsland.dockX, 0.44, dockedIsland.dockZ);
-          this.boatGroup?.position.copy(this.boatPos);
-          this.boatHeading = dockedIsland.dockHeading;
-          if (this.boatGroup) this.boatGroup.rotation.y = this.boatHeading;
-        }
-      } else {
-        const fallback = this.islands[0];
-        if (fallback) {
-          this.currentDockedId = fallback.id;
-          this.boatPos.set(fallback.dockX, 0.44, fallback.dockZ);
-          this.boatGroup?.position.copy(this.boatPos);
-          this.boatHeading = fallback.dockHeading;
-          if (this.boatGroup) this.boatGroup.rotation.y = this.boatHeading;
-          this.callbacks?.onSelect?.(fallback.id);
-        } else {
-          this.currentDockedId = null;
-        }
-      }
-    }
+    this.nearbyId = null;
+    this.resolveBoatCollisions();
   }
 
   // -------------------------------------------------------------
@@ -1251,8 +1309,9 @@ export class Archipelago3dService {
       group.position.set(pos.x, 0, pos.z);
       group.userData = { sectionId: u.id, index: i };
 
-      // Construction of the hexagon cluster and pier
-      const dockInfo = this.buildHexCluster(group, u, i, pos);
+      // Construction of the hexagon cluster and coast
+      const firstCollider = this.islandColliders.length;
+      const coastInfo = this.buildHexCluster(group, u, i, pos);
 
       this.scene.add(group);
       this.islandGroups.push(group);
@@ -1264,25 +1323,26 @@ export class Archipelago3dService {
         x: pos.x,
         z: pos.z,
         radius: islandRadius,
-        dockX: dockInfo.dockWorldX,
-        dockZ: dockInfo.dockWorldZ,
-        dockHeading: dockInfo.dockHeading,
+        shoreline: this.islandColliders.slice(firstCollider),
+        approachX: coastInfo.approachWorldX,
+        approachZ: coastInfo.approachWorldZ,
+        approachHeading: coastInfo.approachHeading,
         group,
         complete: u.complete,
         locked: u.locked,
-        selectionGroup: dockInfo.selectionGroup,
+        selectionGroup: coastInfo.selectionGroup,
       });
     });
 
     this.buildZoneIslands(allSections.filter(section => section.parentId));
 
-    // Setup active quest beacon over docked island
+    // Setup active selection beacon
     this.setupQuestBeacon();
   }
 
   /**
    * The zones of each unit (HU-58): a small island per zone next to its unit's, with a portal that
-   * opens, locks or shines complete with the student's progress. They are selected and docked at
+   * opens, locks or shines complete with the student's progress. They are selected by proximity
    * like any island.
    */
   private buildZoneIslands(zones: ArchipelagoSection[]): void {
@@ -1299,7 +1359,7 @@ export class Archipelago3dService {
         this.islandGroups.push(built.group);
         this.zonePortalCores.push(built.core);
         this.islandColliders.push({ x: spot.x, z: spot.z, r: ZONE_ISLAND_RADIUS * 0.9 });
-        const dock = zoneDock(spot);
+        const approach = zoneApproach(spot);
         this.islands.push({
           id: zone.id,
           title: zone.title,
@@ -1307,9 +1367,9 @@ export class Archipelago3dService {
           x: spot.x,
           z: spot.z,
           radius: ZONE_ISLAND_RADIUS,
-          dockX: dock.x,
-          dockZ: dock.z,
-          dockHeading: dock.heading,
+          approachX: approach.x,
+          approachZ: approach.z,
+          approachHeading: approach.heading,
           group: built.group,
           complete: zone.complete,
           locked: zone.locked,
@@ -1419,9 +1479,9 @@ export class Archipelago3dService {
     index: number,
     islandPos: THREE.Vector3,
   ): {
-    dockWorldX: number;
-    dockWorldZ: number;
-    dockHeading: number;
+    approachWorldX: number;
+    approachWorldZ: number;
+    approachHeading: number;
     selectionGroup: THREE.Group;
   } {
     const biome: Biome = section.biome ?? 'meadow';
@@ -1756,24 +1816,17 @@ export class Archipelago3dService {
     const channelDist = Math.hypot(channelTargetX, channelTargetZ) || 1;
     const ncdX = channelTargetX / channelDist;
     const ncdZ = channelTargetZ / channelDist;
-    const dockAngle = Math.atan2(ncdX, ncdZ);
+    const coastAngle = Math.atan2(ncdX, ncdZ);
 
     // Calculate exact organic coast radius at the pier's exit angle
     // In shape space (before rotateX(-PI/2)), shape angle is atan2(-Z, X)
-    const dockShapeAngle = Math.atan2(-ncdZ, ncdX);
-    const coastRAtDock = Archipelago3dService.getOrganicRadius(
+    const coastShapeAngle = Math.atan2(-ncdZ, ncdX);
+    const coastRadius = Archipelago3dService.getOrganicRadius(
       biome,
       islandBaseR,
-      dockShapeAngle,
+      coastShapeAngle,
       index,
     );
-
-    // Rustic wooden pier extending from the shore into the water
-    const pierLength = 2.6;
-    const pierStartDist = Math.max(1.8, coastRAtDock - 0.25);
-    const pierStartX = ncdX * pierStartDist;
-    const pierStartZ = ncdZ * pierStartDist;
-    this.buildRusticDockAt(group, pierStartX, pierStartZ, dockAngle);
 
     // Multi-point physical colliders conforming precisely to the organic shoreline
     this.islandColliders.push({ x: islandPos.x, z: islandPos.z, r: 2.6 });
@@ -1805,7 +1858,7 @@ export class Archipelago3dService {
       index,
     );
     const ribbonMat = new THREE.MeshBasicMaterial({
-      color: SELECTION_RING_COLOR,
+      color: SELECTION_GOLD,
       transparent: true,
       opacity: 0.95,
       side: THREE.DoubleSide,
@@ -1823,7 +1876,7 @@ export class Archipelago3dService {
       index,
     );
     const glowMat = new THREE.MeshBasicMaterial({
-      color: SELECTION_RING_COLOR,
+      color: SELECTION_GOLD,
       transparent: true,
       opacity: 0.42,
       side: THREE.DoubleSide,
@@ -1834,16 +1887,19 @@ export class Archipelago3dService {
     glow.position.y = 0.305;
     selectionGroup.add(glow);
 
+    addSelectionAura(selectionGroup, islandBaseR, angle =>
+      Archipelago3dService.getOrganicRadius(biome, islandBaseR, -angle, index),
+    );
     group.add(selectionGroup);
 
-    // Absolute docking coordinates of the little boat in front of the pier
-    const dockWorldX = islandPos.x + ncdX * (pierStartDist + pierLength + 1.2);
-    const dockWorldZ = islandPos.z + ncdZ * (pierStartDist + pierLength + 1.2);
+    // Initial safe coastal approach, facing the island
+    const approachWorldX = islandPos.x + ncdX * (coastRadius * 1.06 + 2.2);
+    const approachWorldZ = islandPos.z + ncdZ * (coastRadius * 1.06 + 2.2);
 
     return {
-      dockWorldX,
-      dockWorldZ,
-      dockHeading: dockAngle + Math.PI,
+      approachWorldX,
+      approachWorldZ,
+      approachHeading: coastAngle + Math.PI,
       selectionGroup,
     };
   }
@@ -2274,7 +2330,7 @@ export class Archipelago3dService {
     }
 
     // Subtle sky-blue beacon light at water level
-    const auraLight = new THREE.PointLight(SELECTION_RING_COLOR, 1.2, 12, 1.8);
+    const auraLight = new THREE.PointLight(SELECTION_GOLD, 1.2, 12, 1.8);
     auraLight.position.set(0, 0.6, 0);
     this.scene.add(auraLight);
     this.questBeaconLight = auraLight;
@@ -2282,7 +2338,7 @@ export class Archipelago3dService {
     this.updateQuestBeaconPosition();
   }
 
-  /** Selection follows the UI independently of docking and unlock celebrations. */
+  /** Selection follows coastal proximity independently of unlock celebrations. */
   setSelectedSection(sectionId: string | null): void {
     this.selectedSectionId = sectionId;
     this.updateQuestBeaconPosition();
@@ -2631,104 +2687,6 @@ export class Archipelago3dService {
   // -------------------------------------------------------------
   // Rustic Wooden Pier attached to the edge of a Hexagon (No X)
   // -------------------------------------------------------------
-  private buildRusticDockAt(
-    group: THREE.Group,
-    startX: number,
-    startZ: number,
-    dockAngle: number,
-  ): void {
-    const dockGroup = new THREE.Group();
-    dockGroup.position.set(startX, 0.62, startZ);
-    dockGroup.rotation.y = dockAngle;
-
-    const woodMat = new THREE.MeshStandardMaterial({
-      color: 0x78350f,
-      roughness: 0.85,
-      flatShading: true,
-    });
-
-    const darkWoodMat = new THREE.MeshStandardMaterial({
-      color: 0x451a03,
-      roughness: 0.9,
-      flatShading: true,
-    });
-
-    // Ramp / connection plank toward the hexagon's terrain
-    const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.16, 1.2), woodMat);
-    ramp.position.set(0, -0.04, -0.4);
-    ramp.rotation.x = -0.12;
-    ramp.receiveShadow = true;
-    dockGroup.add(ramp);
-
-    // Lower main support beams
-    for (const bx of [-0.55, 0.55]) {
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 2.9), darkWoodMat);
-      beam.position.set(bx, -0.12, 1.45);
-      dockGroup.add(beam);
-    }
-
-    // Main deck of wooden planks
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 2.8), woodMat);
-    deck.position.set(0, 0, 1.4);
-    deck.castShadow = true;
-    deck.receiveShadow = true;
-    dockGroup.add(deck);
-
-    // Wooden piles sinking into the seabed under the water
-    for (const sx of [-0.62, 0.62]) {
-      for (const sz of [0.4, 1.5, 2.6]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 1.5, 6), darkWoodMat);
-        post.position.set(sx, -0.55, sz);
-        post.castShadow = true;
-        dockGroup.add(post);
-
-        // Pile head protruding above the pier
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.24, 6), darkWoodMat);
-        cap.position.set(sx, 0.18, sz);
-        dockGroup.add(cap);
-      }
-    }
-
-    // Nautical wooden mooring bollards with rope at the tip of the pier (without the X cross)
-    for (const bx of [-0.48, 0.48]) {
-      const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.42, 6), darkWoodMat);
-      bollard.position.set(bx, 0.28, 2.45);
-      bollard.castShadow = true;
-      dockGroup.add(bollard);
-
-      // Hemp rope coiled on the bollard
-      const rope = new THREE.Mesh(
-        new THREE.TorusGeometry(0.12, 0.035, 6, 12),
-        new THREE.MeshStandardMaterial({ color: 0xd4a373, roughness: 0.95 }),
-      );
-      rope.rotation.x = Math.PI / 2;
-      rope.position.set(bx, 0.2, 2.45);
-      dockGroup.add(rope);
-    }
-
-    // Post with a nautical lantern on the outer corner
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.4, 6), darkWoodMat);
-    pole.position.set(-0.62, 0.7, 2.6);
-    dockGroup.add(pole);
-
-    const lantern = new THREE.Mesh(
-      new THREE.BoxGeometry(0.26, 0.36, 0.26),
-      new THREE.MeshStandardMaterial({
-        color: 0xfef08a,
-        emissive: 0xf59e0b,
-        emissiveIntensity: 0.95,
-        flatShading: true,
-      }),
-    );
-    lantern.position.set(-0.62, 1.35, 2.6);
-    dockGroup.add(lantern);
-
-    group.add(dockGroup);
-  }
-
-  // -------------------------------------------------------------
-  // Kenney-style Prop Helpers (Trees, Palms, Tents)
-  // -------------------------------------------------------------
 
   private addKenneyPine(
     group: THREE.Group,
@@ -2844,8 +2802,8 @@ export class Archipelago3dService {
       const a = units[i];
       const b = units[i + 1];
 
-      const start = new THREE.Vector3(a.dockX, 0.35, a.dockZ);
-      const end = new THREE.Vector3(b.dockX, 0.35, b.dockZ);
+      const start = new THREE.Vector3(a.approachX, 0.35, a.approachZ);
+      const end = new THREE.Vector3(b.approachX, 0.35, b.approachZ);
       const mid = new THREE.Vector3((start.x + end.x) / 2, 0.55, (start.z + end.z) / 2);
 
       const curve = new THREE.CatmullRomCurve3([start, mid, end]);
@@ -2925,13 +2883,15 @@ export class Archipelago3dService {
    * start and gold at the goal, plus a label so the ends never depend on the colour alone.
    */
   private setupRouteEnds(): void {
-    const first = this.islands[0];
-    const last = this.islands[this.islands.length - 1];
+    const units = this.islands.filter(island => !island.parentId);
+    const first = units[0];
+    const last = units[units.length - 1];
     if (!first || !last) return;
-    this.routesGroup.add(this.buildRouteEndMarker(first, 'start', 0));
+    if (!this.passages.previous) this.routesGroup.add(this.buildRouteEndMarker(first, 'start', 0));
     // A course with one unit starts and ends on the same island: the goal moves aside so both
     // markers stay visible.
-    this.routesGroup.add(this.buildRouteEndMarker(last, 'goal', first === last ? 2.6 : 0));
+    if (!this.passages.next)
+      this.routesGroup.add(this.buildRouteEndMarker(last, 'goal', first === last ? 2.6 : 0));
   }
 
   private buildRouteEndMarker(
@@ -2940,8 +2900,9 @@ export class Archipelago3dService {
     offsetX: number,
   ): THREE.Group {
     const group = new THREE.Group();
+    group.name = 'route-end';
     const color = kind === 'start' ? 0x22c55e : 0xfbbf24;
-    group.position.set(island.dockX + offsetX, 0, island.dockZ);
+    group.position.set(island.approachX + offsetX, 0, island.approachZ);
 
     const pole = new THREE.Mesh(
       new THREE.CylinderGeometry(0.07, 0.07, 3.4, 8),
@@ -2991,8 +2952,8 @@ export class Archipelago3dService {
   }
 
   /**
-   * Number of each island over the route. `Section.order` is the position the course list edits,
-   * so the number matches the unit the student sees in the course, not the array index.
+   * Number of each island over the route: its place among the units, which the page numbers from 1
+   * in the order the course list edits, so a deleted or added unit never leaves a gap.
    */
   private buildIslandOrderBadges(sections: ArchipelagoSection[]): void {
     sections.forEach((section, index) => {
@@ -3019,51 +2980,95 @@ export class Archipelago3dService {
   }
 
   /**
-   * Fog over the islands whose unit is still locked, with the same puffs the hex world draws over
-   * its blocked nodes (`fogPuffsOf`): a locked island reads exactly like a blocked node.
-   * `updateSections` rebuilds it, so it leaves the moment the unit unlocks.
+   * What a locked unit looks like on the map: its island greyed out and a golden padlock floating
+   * over it. `updateSections` rebuilds it, so both leave the moment the unit unlocks.
    */
-  private buildIslandFog(sections: ArchipelagoSection[]): void {
-    const texture = Archipelago3dService.getFogTexture();
+  private buildIslandLocks(sections: ArchipelagoSection[]): void {
     sections.forEach((section, index) => {
       if (!section.locked) return;
       const island = this.islands[index];
       if (!island) return;
-      for (const cloud of fogPuffsOf({
-        x: island.x,
-        z: island.z,
-        dense: true,
-        count: 7,
-        seed: index,
-        spread: 5.5,
-        baseY: 1.8,
-        heightStep: 0.4,
-        scale: 3.2,
-        scaleStep: 0.4,
-      })) {
-        const sprite = new THREE.Sprite(
-          new THREE.SpriteMaterial({
-            map: texture,
-            transparent: true,
-            depthWrite: false,
-            opacity: cloud.opacity,
-            rotation: (cloud.phase * 1.618 * Math.PI) % (Math.PI * 2),
-          }),
-        );
-        sprite.position.set(cloud.bx, cloud.by, cloud.bz);
-        sprite.scale.set(cloud.scale, cloud.scale * 0.7, 1);
-        this.scene.add(sprite);
-        this.islandFogPuffs.push({
-          sprite,
-          baseX: cloud.bx,
-          baseY: cloud.by,
-          baseZ: cloud.bz,
-          phase: cloud.phase,
-          rotSpeed: cloud.rotSpeed,
-          baseScale: cloud.scale,
-        });
-      }
+      this.dimIsland(island);
+      const group = Archipelago3dService.buildPadlock();
+      group.position.set(island.x, 5.8, island.z);
+      this.scene.add(group);
+      this.islandPadlocks.push({ group, baseY: 5.8, phase: index * 1.7 });
     });
+  }
+
+  /**
+   * Greys out an island: its meshes get their own copy of the material, which loses most of its
+   * colour and darkness, so the models other islands share are not touched. The ring of the
+   * selection keeps its colour.
+   */
+  private dimIsland(island: Island3dNode): void {
+    const dim = (material: THREE.Material): THREE.Material => {
+      const copy = Archipelago3dService.dimmedMaterial(material);
+      this.dimmedMaterials.push(copy);
+      return copy;
+    };
+    island.group.traverse((object): void => {
+      const mesh = object as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (let up: THREE.Object3D | null = object; up; up = up.parent) {
+        if (up === island.selectionGroup) return;
+      }
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(dim) : dim(mesh.material);
+    });
+  }
+
+  /** A copy of a material that is mostly grey and darker, whatever its colour or texture. */
+  private static dimmedMaterial(material: THREE.Material): THREE.Material {
+    const copy = material.clone();
+    if ((copy as THREE.MeshStandardMaterial).emissive) {
+      (copy as THREE.MeshStandardMaterial).emissive.setScalar(0);
+    }
+    copy.onBeforeCompile = (shader): void => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        float lockedGrey = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        diffuseColor.rgb = mix(vec3(lockedGrey), diffuseColor.rgb, 0.1) * 0.6;`,
+      );
+    };
+    copy.customProgramCacheKey = (): string => 'island-dimmed';
+    copy.needsUpdate = true;
+    return copy;
+  }
+
+  /** The golden padlock that floats over a locked island: a body, a steel shackle and a keyhole. */
+  private static buildPadlock(): THREE.Group {
+    const group = new THREE.Group();
+    const gold = new THREE.MeshStandardMaterial({
+      color: 0xf2b01e,
+      metalness: 0.6,
+      roughness: 0.3,
+      emissive: 0x6a4200,
+      emissiveIntensity: 0.3,
+    });
+    const steel = new THREE.MeshStandardMaterial({
+      color: 0xdfe5ee,
+      metalness: 0.85,
+      roughness: 0.25,
+    });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2a1a05 });
+    const part = (geometry: THREE.BufferGeometry, material: THREE.Material): THREE.Mesh => {
+      const mesh = new THREE.Mesh(geometry, material);
+      group.add(mesh);
+      return mesh;
+    };
+    part(new THREE.BoxGeometry(1.1, 0.9, 0.5), gold);
+    part(new THREE.BoxGeometry(1.2, 0.18, 0.56), gold).position.y = 0.4;
+    part(new THREE.TorusGeometry(0.36, 0.1, 12, 24, Math.PI), steel).position.y = 0.45;
+    for (const x of [-0.36, 0.36]) {
+      part(new THREE.CylinderGeometry(0.1, 0.1, 0.25, 12), steel).position.set(x, 0.4, 0);
+    }
+    const hole = part(new THREE.CylinderGeometry(0.1, 0.1, 0.52, 12), dark);
+    hole.rotation.x = Math.PI / 2;
+    hole.position.y = 0.05;
+    part(new THREE.BoxGeometry(0.1, 0.3, 0.52), dark).position.y = -0.15;
+    group.scale.setScalar(1.25);
+    return group;
   }
 
   /** Round badge with the unit number, cached per number (one texture per island, not per frame). */
@@ -3148,7 +3153,7 @@ export class Archipelago3dService {
     }
   }
 
-  private setupBoat(): void {
+  private async setupBoat(): Promise<void> {
     this.boatGroup = new THREE.Group();
     this.scene.add(this.boatGroup);
 
@@ -3157,7 +3162,7 @@ export class Archipelago3dService {
     this.boatGroup.add(this.boatPlaceholder);
 
     // Load 3D model ship-large.glb (src/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb)
-    void this.loadShipModel();
+    await this.loadShipModel();
   }
 
   private createBoatPlaceholder(): THREE.Group {
@@ -3253,41 +3258,51 @@ export class Archipelago3dService {
   }
 
   private async loadShipModel(): Promise<void> {
+    // A current scene accepts the model even while its shaders are compiling. Generation
+    // and boat identity, rather than animation readiness, discard loads after teardown/reinit.
+    const sceneGen = this.sceneGen;
+    const boatGroup = this.boatGroup;
     try {
-      // Load or reuse the pirate fleet's specific colormap texture
-      let colormapTex = Archipelago3dService.cachedColormapTex;
-      if (!colormapTex) {
-        const textureLoader = new THREE.TextureLoader();
-        colormapTex = await new Promise<THREE.Texture | null>(resolve => {
-          textureLoader.load(
-            '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
-            tex => {
-              tex.colorSpace = THREE.SRGBColorSpace;
-              tex.flipY = false;
-              resolve(tex);
-            },
-            undefined,
-            () => resolve(null),
+      // Load or reuse the pirate fleet's specific colormap texture and 3D ship scene in parallel
+      const [colormapTex, rawScene] = await Promise.all([
+        (async (): Promise<THREE.Texture | null> => {
+          if (Archipelago3dService.cachedColormapTex) {
+            return Archipelago3dService.cachedColormapTex;
+          }
+          const textureLoader = new THREE.TextureLoader();
+          const tex = await new Promise<THREE.Texture | null>(resolve => {
+            textureLoader.load(
+              '/assets/roadmap/world-3d/Assets/Vehicles/Textures/colormap.png',
+              t => {
+                t.colorSpace = THREE.SRGBColorSpace;
+                t.flipY = false;
+                resolve(t);
+              },
+              undefined,
+              () => resolve(null),
+            );
+          });
+          if (tex) {
+            Archipelago3dService.cachedColormapTex = tex;
+          }
+          return tex;
+        })(),
+        (async (): Promise<THREE.Group | null> => {
+          if (Archipelago3dService.cachedShipScene) {
+            return Archipelago3dService.cachedShipScene;
+          }
+          const gltf = await this.loadGltfSafe(
+            '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
+            '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
           );
-        });
-        if (colormapTex) {
-          Archipelago3dService.cachedColormapTex = colormapTex;
-        }
-      }
-
-      // Load or reuse the parsed 3D ship scene
-      let rawScene = Archipelago3dService.cachedShipScene;
-      if (!rawScene) {
-        const gltf = await this.loadGltfSafe(
-          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-          '/assets/roadmap/world-3d/Assets/Vehicles/ship-large.glb',
-        );
-        if (gltf.scene) {
-          Archipelago3dService.cachedShipScene = gltf.scene;
-          rawScene = gltf.scene;
-        }
-      }
-      if (!this.running || !this.scene || !rawScene) return;
+          if (gltf.scene) {
+            Archipelago3dService.cachedShipScene = gltf.scene;
+            return gltf.scene;
+          }
+          return null;
+        })(),
+      ]);
+      if (sceneGen !== this.sceneGen || boatGroup !== this.boatGroup || !rawScene) return;
 
       const shipScene = this.cloneShipScene(rawScene);
 
@@ -3324,7 +3339,7 @@ export class Archipelago3dService {
 
       // Remove and free the procedural placeholder
       if (this.boatPlaceholder) {
-        this.boatGroup.remove(this.boatPlaceholder);
+        boatGroup.remove(this.boatPlaceholder);
         this.boatPlaceholder.traverse(c => {
           if ((c as THREE.Mesh).isMesh) {
             (c as THREE.Mesh).geometry?.dispose();
@@ -3339,7 +3354,7 @@ export class Archipelago3dService {
         this.boatPlaceholder = null;
       }
 
-      this.boatGroup.add(shipScene);
+      boatGroup.add(shipScene);
     } catch (err) {
       this.logger.warn(
         '[Archipelago3D] Could not load ship-large.glb, keeping the procedural boat:',
@@ -3409,15 +3424,11 @@ export class Archipelago3dService {
         f.sprite.material.rotation += f.rotSpeed * animDt;
       }
 
-      // 2.1 Fog over the islands of the locked units: the same drift as the node fog, so a locked
-      // island breathes like a blocked node. Reduced motion keeps it still, never hides it.
-      for (const f of this.islandFogPuffs) {
-        f.sprite.position.x = f.baseX + Math.sin(t * 0.3 + f.phase) * 0.55;
-        f.sprite.position.y = f.baseY + Math.cos(t * 0.45 + f.phase) * 0.18;
-        f.sprite.position.z = f.baseZ + Math.sin(t * 0.25 + f.phase) * 0.35;
-        const s = f.baseScale * (1 + Math.sin(t * 0.5 + f.phase) * 0.05);
-        f.sprite.scale.set(s * 1.35, s * 0.85, 1);
-        f.sprite.material.rotation += f.rotSpeed * animDt;
+      // 2.1 The padlocks of the locked islands: a slow bob and a little sway. Reduced motion keeps
+      // them still, never hides them.
+      for (const lock of this.islandPadlocks) {
+        lock.group.position.y = lock.baseY + Math.sin(t * 2 + lock.phase) * 0.18;
+        lock.group.rotation.y = Math.sin(t * 0.9 + lock.phase) * 0.35;
       }
 
       // 3. Windmill blades
@@ -3628,6 +3639,10 @@ export class Archipelago3dService {
     this.updateBoatNavigation(t, dt);
 
     // 9. V-shaped water wake
+    for (const island of this.islands) {
+      if (island.selectionGroup?.visible)
+        animateSelectionAura(island.selectionGroup, t, this.reducedMotion);
+    }
     this.updateWake(t);
 
     // 10. Unlock celebration ring (gold pulse around a just-unlocked island)
@@ -3635,6 +3650,7 @@ export class Archipelago3dService {
 
     // Keep the scene aligned with the local clock without allocating new Three.js colors per frame.
     this.updateAtmosphereForLocalTime();
+    this.syncHoverLabel();
     this.renderer.render(this.scene, this.camera);
     this.animId = requestAnimationFrame(this.loop);
   };
@@ -3670,7 +3686,7 @@ export class Archipelago3dService {
           this.isSailing = false;
         }
       }
-    } else if (this.autoPilotTarget && this.autoPilotPath.length > 0) {
+    } else if (this.autoPilotDestination && this.autoPilotPath.length > 0) {
       this.isSailing = true;
       const targetWp = this.autoPilotPath[this.autoPilotIndex];
 
@@ -3686,8 +3702,8 @@ export class Archipelago3dService {
         this.boatHeading += diff * this.frameEase(0.12, dt);
 
         const remainingToFinal = Math.hypot(
-          this.autoPilotTarget.dockX - this.boatPos.x,
-          this.autoPilotTarget.dockZ - this.boatPos.z,
+          this.autoPilotDestination.x - this.boatPos.x,
+          this.autoPilotDestination.z - this.boatPos.z,
         );
         const desiredSpeed = Math.min(10.0, Math.max(2.0, remainingToFinal * 0.85));
         this.boatSpeed += (desiredSpeed - this.boatSpeed) * this.frameEase(0.08, dt);
@@ -3695,9 +3711,7 @@ export class Archipelago3dService {
         this.boatPos.x += Math.sin(this.boatHeading) * this.boatSpeed * dt;
         this.boatPos.z += Math.cos(this.boatHeading) * this.boatSpeed * dt;
 
-        // The curve is not collision-aware: an island on the way (or the map edge) can hold the
-        // boat away from a waypoint forever, leaving "Atracando en el puerto..." stuck. When the
-        // boat stops getting closer to the current waypoint, skip the waypoint; past a time limit, just dock.
+        // Stop a stalled trip in the water; opening an island always needs explicit confirmation.
         this.autoPilotElapsed += dt;
         if (distReal < this.autoPilotBestDist - 0.5) {
           this.autoPilotBestDist = distReal;
@@ -3706,9 +3720,12 @@ export class Archipelago3dService {
           this.autoPilotStall += dt;
         }
 
-        if (remainingToFinal < 2.5 || this.autoPilotElapsed > AUTOPILOT_MAX_SECONDS) {
+        if (remainingToFinal < 0.65 || this.autoPilotElapsed > AUTOPILOT_MAX_SECONDS) {
           this.finishAutoPilot();
-        } else if (distReal < 2.5 || this.autoPilotStall > AUTOPILOT_STALL_SECONDS) {
+        } else if (
+          distReal < (this.autoPilotIndex === this.autoPilotPath.length - 1 ? 0.65 : 1.1) ||
+          this.autoPilotStall > AUTOPILOT_STALL_SECONDS
+        ) {
           this.autoPilotStall = 0;
           this.autoPilotBestDist = Infinity; // new waypoint, new best distance
           this.autoPilotIndex++;
@@ -3743,16 +3760,16 @@ export class Archipelago3dService {
     // Physical collision resolution against islands (prevents the boat from penetrating or crossing land)
     this.resolveBoatCollisions();
 
-    // Only auto-dock when navigating manually (mouse or keyboard), never mid-autopilot
-    if (!this.autoPilotTarget) {
-      for (const isl of this.islands) {
-        const distDock = Math.hypot(this.boatPos.x - isl.dockX, this.boatPos.z - isl.dockZ);
-        if (distDock < 3.8 && this.currentDockedId !== isl.id) {
-          this.currentDockedId = isl.id;
-          this.callbacks?.onDock(isl.id);
-          this.updateQuestBeaconPosition();
-        }
-      }
+    const passage = nearbyPassage(this.boatPos, this.passages.previous, this.passages.next);
+    if (passage !== this.activePassage) {
+      this.activePassage = passage;
+      this.ngZone.run(() => this.callbacks?.onPassage?.(passage));
+    }
+    const islandId = passage ? null : nearbyIsland(this.boatPos, this.islands, this.nearbyId);
+    if (islandId !== this.nearbyId) {
+      this.nearbyId = islandId;
+      this.setSelectedSection(islandId);
+      this.ngZone.run(() => this.callbacks?.onNearby(islandId));
     }
 
     const waveH = this.getWaveHeight(this.boatPos.x, this.boatPos.z, t);
@@ -3932,107 +3949,148 @@ export class Archipelago3dService {
   }
 
   // -------------------------------------------------------------
-  // Sail toward an Island and Execute Callback on Docking
+  // Sail toward an island coast or a section passage
   // -------------------------------------------------------------
   sailToward(sectionId: string): void {
-    this.sailYDock(sectionId);
+    const target = this.islands.find(island => island.id === sectionId);
+    if (!target) return;
+    // Sample the collider shoreline and choose the nearest navigable coastal approach.
+    const candidates = Array.from({ length: 32 }, (_, i) => {
+      const angle = (i / 32) * Math.PI * 2;
+      let radius = target.shoreline?.length ? 0 : target.radius + 2;
+      // Intersect this radial ray with the expanded coast colliders. A bounding circle
+      // leaves concave coasts too far away to trigger proximity on arrival.
+      for (const col of target.shoreline ?? []) {
+        const dx = col.x - target.x;
+        const dz = col.z - target.z;
+        const along = dx * Math.cos(angle) + dz * Math.sin(angle);
+        const acrossSquared = Math.max(0, dx * dx + dz * dz - along * along);
+        const expanded = col.r + 2;
+        if (acrossSquared <= expanded * expanded) {
+          radius = Math.max(radius, along + Math.sqrt(expanded * expanded - acrossSquared));
+        }
+      }
+      return new THREE.Vector3(
+        target.x + Math.cos(angle) * radius,
+        0.44,
+        target.z + Math.sin(angle) * radius,
+      );
+    }).filter(
+      point =>
+        Math.abs(point.x) <= 47 &&
+        Math.abs(point.z) <= 32 &&
+        this.islandColliders.every(
+          col => Math.hypot(point.x - col.x, point.z - col.z) >= col.r + AUTOPILOT_CLEARANCE,
+        ) &&
+        nearbyIsland(point, [target], null) === target.id,
+    );
+    candidates.sort(
+      (a, b) => a.distanceToSquared(this.boatPos) - b.distanceToSquared(this.boatPos),
+    );
+    const destination = candidates[0];
+    if (!destination) return;
+    this.navigateTo(destination);
   }
 
-  sailYDock(sectionId: string, onDock?: () => void): void {
-    const target = this.islands.find(isl => isl.id === sectionId);
-    if (!target) {
-      onDock?.();
-      return;
-    }
-
-    // A trip that opens an island when it docks is already under way: a plain "sail toward" (a
-    // click on another island) would drop its callback and leave the UI docking forever.
-    if (this.onDockCallback && !onDock) return;
-
-    if (this.currentDockedId === sectionId && !this.isSailing) {
-      onDock?.();
-      return;
-    }
-
+  private navigateTo(destination: THREE.Vector3): void {
     this.mouseTarget = null;
     this.targetMarker.visible = false;
-    this.autoPilotTarget = target;
-    this.onDockCallback = onDock ?? null;
-    this.isSailing = true;
     this.autoPilotElapsed = 0;
     this.autoPilotBestDist = Infinity;
     this.autoPilotStall = 0;
-
-    const start = new THREE.Vector3(this.boatPos.x, 0.44, this.boatPos.z);
-    const end = new THREE.Vector3(target.dockX, 0.44, target.dockZ);
-
-    // Docked, the bow faces the pier (dockHeading points into the island): leave toward open sea.
-    const origin = this.islands.find(
-      isl => Math.hypot(isl.dockX - start.x, isl.dockZ - start.z) < 3.8,
-    );
-    const exitHeading = origin ? origin.dockHeading - Math.PI : this.boatHeading;
-
-    // Exit vector toward open sea moving away from the origin pier
-    const startExit = new THREE.Vector3(
-      start.x + Math.sin(exitHeading) * 4.2,
-      0.44,
-      start.z + Math.cos(exitHeading) * 4.2,
-    );
-
-    // Approach vector toward the destination pier from open sea
-    const endApproach = new THREE.Vector3(
-      end.x + Math.sin(target.dockHeading - Math.PI) * 4.2,
-      0.44,
-      end.z + Math.cos(target.dockHeading - Math.PI) * 4.2,
-    );
-
-    // Between leaving the origin pier and approaching the target one, a route that goes around
-    // the islands (HU-58): a zone's islet sits behind its unit, so the straight line, or a fixed
-    // channel through the middle, ran the boat into land. The search keeps it inside the sea the
-    // boat can reach (updateBoatNavigation clamps it there).
-    const clampToSea = (p: THREE.Vector3): THREE.Vector3 =>
-      p.set(Math.max(-47, Math.min(47, p.x)), p.y, Math.max(-32, Math.min(32, p.z)));
-    clampToSea(startExit);
-    clampToSea(endApproach);
-    const route = seaRoute(
-      { x: startExit.x, z: startExit.z },
-      { x: endApproach.x, z: endApproach.z },
-      this.islandColliders,
-      { clearance: AUTOPILOT_CLEARANCE, halfX: 47, halfZ: 32 },
-    );
-    const waypoints = [start, ...route.map(p => new THREE.Vector3(p.x, 0.44, p.z)), end];
-    // Straight stretches split every couple of units: the boat eases its heading toward the next
-    // point, so the corners round off by themselves without a curve that could cut into land.
-    this.autoPilotPath = waypoints.flatMap((point, i) => {
-      if (i === 0) return [point];
-      const previous = waypoints[i - 1];
-      const pieces = Math.max(1, Math.ceil(previous.distanceTo(point) / 2));
-      return Array.from({ length: pieces }, (_, k) =>
-        previous.clone().lerp(point, (k + 1) / pieces),
-      );
+    const route = seaRoute(this.boatPos, destination, this.islandColliders, {
+      clearance: AUTOPILOT_CLEARANCE,
+      halfX: 47,
+      halfZ: 32,
     });
-    this.autoPilotIndex = 1;
+    this.autoPilotDestination = destination;
+    this.autoPilotPath = route.map(p => new THREE.Vector3(p.x, 0.44, p.z));
+    this.autoPilotIndex = 0;
+    this.isSailing = true;
   }
 
-  /** Ends the autopilot at the target pier and runs the pending "open the island" callback. */
   private finishAutoPilot(): void {
-    const target = this.autoPilotTarget;
-    this.autoPilotTarget = null;
+    this.autoPilotDestination = null;
     this.autoPilotPath = [];
     this.boatSpeed = 0;
     this.isSailing = false;
-    if (target) {
-      this.currentDockedId = target.id;
-      this.boatPos.set(target.dockX, 0.44, target.dockZ);
-      this.boatHeading = target.dockHeading;
-      this.callbacks?.onDock(target.id);
-      this.updateQuestBeaconPosition();
+  }
+
+  setPassages(previous: boolean, next: boolean): void {
+    if (this.passageGroup) {
+      this.scene.remove(this.passageGroup);
+      this.disposeObjectTree(this.passageGroup);
     }
-    if (this.onDockCallback) {
-      const cb = this.onDockCallback;
-      this.onDockCallback = null;
-      this.ngZone.run(() => cb());
+    this.passages = { previous, next };
+    // Global start/goal flags belong only to the first/last section.
+    if (this.routesGroup) {
+      for (const child of [...this.routesGroup.children]) {
+        if (child.name !== 'route-end') continue;
+        this.routesGroup.remove(child);
+        this.disposeObjectTree(child);
+      }
+      this.setupRouteEnds();
     }
+    this.activePassage = null;
+    const group = new THREE.Group();
+    group.name = 'archipelago-passages';
+    for (const direction of ['previous', 'next'] as const) {
+      if (!this.passages[direction]) continue;
+      const shape = new THREE.Shape();
+      shape.moveTo(-1, 2);
+      shape.lineTo(1, 2);
+      shape.lineTo(1, 0);
+      shape.lineTo(2.5, 0);
+      shape.lineTo(0, -3);
+      shape.lineTo(-2.5, 0);
+      shape.lineTo(-1, 0);
+      shape.closePath();
+      const arrow = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(shape, {
+          depth: 0.45,
+          bevelEnabled: true,
+          bevelThickness: 0.12,
+          bevelSize: 0.12,
+          bevelSegments: 1,
+          steps: 1,
+        }),
+        new THREE.MeshStandardMaterial({
+          color: SELECTION_GOLD,
+          emissive: SELECTION_GOLD,
+          emissiveIntensity: 0.4,
+          metalness: 0.55,
+          roughness: 0.3,
+        }),
+      );
+      arrow.rotation.x = Math.PI / 2;
+      arrow.rotation.z = direction === 'next' ? 0 : Math.PI;
+      arrow.position.set(0, 1.1, direction === 'next' ? -PASSAGE_Z : PASSAGE_Z);
+      arrow.userData['passage'] = direction;
+      group.add(arrow);
+    }
+    this.passageGroup = group;
+    this.scene.add(group);
+  }
+
+  sailToPassage(direction: PassageDirection): void {
+    if (!this.passages[direction]) return;
+    this.navigateTo(new THREE.Vector3(0, 0.44, direction === 'next' ? -PASSAGE_Z : PASSAGE_Z));
+  }
+
+  placeAtPassage(direction: PassageDirection): void {
+    this.autoPilotDestination = null;
+    this.autoPilotPath = [];
+    this.mouseTarget = null;
+    this.boatSpeed = 0;
+    this.keys = { forward: false, backward: false, left: false, right: false };
+    // Outside the activation radius: arriving cannot immediately offer to go back.
+    this.boatPos.set(0, 0.44, direction === 'next' ? -PASSAGE_Z + 7 : PASSAGE_Z - 7);
+    this.boatHeading = direction === 'next' ? 0 : Math.PI;
+    this.resolveBoatCollisions();
+    this.boatGroup.position.copy(this.boatPos);
+    this.nearbyId = null;
+    this.activePassage = null;
+    this.setSelectedSection(null);
   }
 
   /**
@@ -4058,7 +4116,36 @@ export class Archipelago3dService {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     const tag = (e.target as HTMLElement | null)?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (
+      tag === 'INPUT' ||
+      tag === 'TEXTAREA' ||
+      tag === 'SELECT' ||
+      (e.target instanceof Element && e.target.closest('[role="dialog"]'))
+    )
+      return;
+    if (
+      [
+        'w',
+        'W',
+        's',
+        'S',
+        'a',
+        'A',
+        'd',
+        'D',
+        'ArrowUp',
+        'ArrowDown',
+        'ArrowLeft',
+        'ArrowRight',
+      ].includes(e.key)
+    ) {
+      e.preventDefault();
+      if (!e.repeat && (this.autoPilotDestination || this.mouseTarget)) {
+        this.finishAutoPilot();
+        this.mouseTarget = null;
+        this.targetMarker.visible = false;
+      }
+    }
 
     if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') this.keys.forward = true;
     if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') this.keys.backward = true;
@@ -4080,12 +4167,76 @@ export class Archipelago3dService {
     this.raycaster.setFromCamera(this.mouse, this.camera);
   }
 
+  /**
+   * Where the top of an island, in the middle of it, falls on the screen.
+   * @param island the group of the island
+   * @returns the point in client coordinates, or null when the island is behind the camera
+   */
+  private islandTopOnScreen(island: THREE.Object3D): { x: number; y: number } | null {
+    // The anchor is measured once: the box of an island moves a little with everything that bobs
+    // or sways on it, and the label would shake with it.
+    let anchor = this.islandAnchors.get(island.uuid);
+    if (!anchor) {
+      const box = new THREE.Box3().setFromObject(island);
+      if (box.isEmpty()) return null;
+      anchor = new THREE.Vector3(
+        (box.min.x + box.max.x) / 2,
+        box.max.y,
+        (box.min.z + box.max.z) / 2,
+      );
+      this.islandAnchors.set(island.uuid, anchor);
+    }
+    const point = anchor.clone().project(this.camera);
+    if (point.z > 1) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: rect.left + ((point.x + 1) / 2) * rect.width,
+      y: rect.top + ((1 - point.y) / 2) * rect.height,
+    };
+  }
+
+  /** Whether the boat is sailing (or being steered), so the camera is on the move. */
+  private boatIsMoving(): boolean {
+    return Math.abs(this.boatSpeed) > 0.3 || this.mouseTarget !== null;
+  }
+
+  /**
+   * Keeps the label of the island under the cursor on its island while the camera moves: the
+   * pointer events alone only tell it where the island was when the cursor last moved.
+   */
+  private syncHoverLabel(): void {
+    const id = this.currentHoveredId;
+    if (!id) return;
+    // While the boat sails the label goes away: the camera is moving, and it would only shake.
+    if (this.boatIsMoving()) {
+      this.currentHoveredId = null;
+      this.ngZone.run(() => {
+        this.callbacks?.onHover?.(null, 0, 0);
+      });
+      return;
+    }
+    const group = this.islandGroups.find(candidate => candidate.userData['sectionId'] === id);
+    const at = group ? this.islandTopOnScreen(group) : null;
+    if (!at) return;
+    if (Math.abs(at.x - this.hoverLabel.x) < 1 && Math.abs(at.y - this.hoverLabel.y) < 1) return;
+    this.hoverLabel = at;
+    this.ngZone.run(() => {
+      this.callbacks?.onHover?.(id, at.x, at.y);
+    });
+  }
+
   private onPointerDown = (e: PointerEvent): void => {
     this.isPointerDown = true;
     this.updateMouseCoords(e);
-    // Docking to open an island: a click on the sea or on another island would cancel the trip
-    // or drop its callback, and the island would never open.
-    if (this.onDockCallback) return;
+    if (this.passageGroup) {
+      const hits = this.raycaster.intersectObject(this.passageGroup, true);
+      const direction = hits[0]?.object.userData['passage'] as PassageDirection | undefined;
+      if (direction) {
+        this.isPointerDown = false;
+        this.sailToPassage(direction);
+        return;
+      }
+    }
 
     const islandHits = this.raycaster.intersectObjects(this.islandGroups, true);
     if (islandHits.length > 0) {
@@ -4095,9 +4246,9 @@ export class Archipelago3dService {
       }
       if (obj?.userData['sectionId']) {
         const id = obj.userData['sectionId'] as string;
+        this.isPointerDown = false;
         this.ngZone.run(() => {
           this.callbacks?.onSelect(id);
-          this.sailToward(id);
         });
         return;
       }
@@ -4110,7 +4261,7 @@ export class Archipelago3dService {
     if (oceanHits.length > 0) {
       const hit = oceanHits[0].point;
       this.mouseTarget = new THREE.Vector3(hit.x, 0.44, hit.z);
-      this.autoPilotTarget = null;
+      this.autoPilotDestination = null;
       this.autoPilotPath = [];
 
       this.targetMarker.position.set(hit.x, 0.35, hit.z);
@@ -4125,6 +4276,8 @@ export class Archipelago3dService {
       const oceanHits = this.raycaster.intersectObject(this.oceanMesh, false);
       if (oceanHits.length > 0) {
         const hit = oceanHits[0].point;
+        this.autoPilotDestination = null;
+        this.autoPilotPath = [];
         this.mouseTarget = new THREE.Vector3(hit.x, 0.44, hit.z);
         this.targetMarker.position.set(hit.x, 0.35, hit.z);
         this.targetMarker.visible = true;
@@ -4132,6 +4285,9 @@ export class Archipelago3dService {
     } else {
       const hits = this.raycaster.intersectObjects(this.islandGroups, true);
       let hoveredId: string | null = null;
+      // The label sits over the middle of the island, not over the cursor.
+      let labelX = e.clientX;
+      let labelY = e.clientY;
       if (hits.length > 0) {
         let obj: THREE.Object3D | null = hits[0].object;
         while (obj && !obj.userData['sectionId'] && obj.parent) {
@@ -4139,19 +4295,27 @@ export class Archipelago3dService {
         }
         if (obj?.userData['sectionId']) {
           hoveredId = obj.userData['sectionId'] as string;
+          const top = this.islandTopOnScreen(obj);
+          if (top) {
+            labelX = top.x;
+            labelY = top.y;
+          }
         }
       }
+
+      // No label while the boat sails: it comes back when the boat has stopped and the cursor moves.
+      if (this.boatIsMoving()) hoveredId = null;
 
       this.canvas.style.cursor = hoveredId ? 'pointer' : 'crosshair';
 
       if (hoveredId !== this.currentHoveredId) {
         this.currentHoveredId = hoveredId;
         this.ngZone.run(() => {
-          this.callbacks?.onHover?.(hoveredId, e.clientX, e.clientY);
+          this.callbacks?.onHover?.(hoveredId, labelX, labelY);
         });
       } else if (hoveredId) {
         this.ngZone.run(() => {
-          this.callbacks?.onHover?.(hoveredId, e.clientX, e.clientY);
+          this.callbacks?.onHover?.(hoveredId, labelX, labelY);
         });
       }
     }
@@ -4183,7 +4347,10 @@ export class Archipelago3dService {
     this.running = false;
     this.selectedSectionId = null;
     this.sceneGen++;
+    cancelAnimationFrame(this.initFrameId);
     cancelAnimationFrame(this.animId);
+    this.initResolve?.();
+    this.initResolve = undefined;
 
     // The ring goes with the scene; its callbacks never run after a teardown.
     this.unlockCelebration = null;
@@ -4199,6 +4366,11 @@ export class Archipelago3dService {
     }
 
     this.clearSectionObjectsAndVfx();
+    if (this.passageGroup) {
+      this.disposeObjectTree(this.passageGroup);
+      this.scene?.remove(this.passageGroup);
+      this.passageGroup = null;
+    }
 
     if (this.questBeaconLight) {
       this.scene?.remove(this.questBeaconLight);

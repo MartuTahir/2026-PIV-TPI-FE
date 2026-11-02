@@ -91,10 +91,21 @@ import {
         @if (current.phase === 'failed') {
           <generic-callout tone="danger" [title]="'attemptPreparing.failedTitle' | t">
             <p data-testid="preparing-failure">{{ current.failure }}</p>
+            @if (current.gitLinkRequired) {
+              <generic-button
+                action
+                variant="primary"
+                size="sm"
+                (click)="linkGitAccount()"
+                data-testid="preparing-link-git"
+              >
+                {{ 'attemptPreparing.linkGitAccount' | t }}
+              </generic-button>
+            }
             <generic-button
               #retryButton
               action
-              variant="primary"
+              [variant]="current.gitLinkRequired ? 'secondary' : 'primary'"
               size="sm"
               (click)="retry()"
               data-testid="preparing-retry"
@@ -103,6 +114,11 @@ import {
             </generic-button>
           </generic-callout>
         } @else {
+          @if (current.aiAllowed === false) {
+            <generic-callout tone="info" [title]="'attemptPreparing.aiUnavailableTitle' | t">
+              <p>{{ 'attemptPreparing.aiUnavailableBody' | t }}</p>
+            </generic-callout>
+          }
           <app-launch-flow state="preparing" />
         }
 
@@ -230,6 +246,11 @@ export class AttemptPreparingPageComponent {
     });
     // Leaving the page, by any route, tells the starter; the request keeps going.
     inject(DestroyRef).onDestroy(() => this.handoff.leave());
+  }
+
+  /** The Git accounts are linked from the profile, whose OAuth callback comes back to it. */
+  linkGitAccount(): void {
+    void this.router.navigate(['/profile'], { queryParams: { tab: 'account' } });
   }
 
   /** Sends the request again after a refusal. */

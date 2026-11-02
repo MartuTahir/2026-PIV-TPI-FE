@@ -8,10 +8,11 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http/http-context-tokens';
 import { provideFakeI18n } from '../../../core/i18n/i18n-testing';
 import { CommunityFeedStore } from './community-feed.store';
 import { ToastService } from '../../../core/services/toast.service';
-import { CohortMe } from './community.models';
+import { CohortMe, Forum } from './community.models';
 import { CommunityStore } from './community.store';
 import { FeedPage } from './feed.models';
 
@@ -144,7 +145,7 @@ describe('CommunityFeedStore', () => {
       expect(params.get('forum_id')).toBe(FORUM);
       expect(params.get('tab')).toBe('recent');
       expect(params.get('page')).toBe('0');
-      expect(params.get('size')).toBe('20');
+      expect(params.get('size')).toBe('12');
       expect(params.has('q')).toBe(false);
       expect(params.has('tag')).toBe(false);
     });
@@ -173,6 +174,12 @@ describe('CommunityFeedStore', () => {
   });
 
   describe('failure', () => {
+    it('leaves the list failure to the feed', async () => {
+      await createStore();
+
+      expect(feedRequest().request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    });
+
     it('a failed request leaves no cards and no total instead of breaking the page', async () => {
       const store = await createStore();
 
@@ -228,12 +235,69 @@ describe('CommunityFeedStore', () => {
       const store = await createStore('/?page=2');
       feedRequest().flush(page());
 
-      store.setTag('spring');
+      store.addTag('spring');
       await vi.waitFor(() => expect(urlParams().get('tag')).toBe('spring'));
       expect(urlParams().has('page')).toBe(false);
       await nextRequest('tag', 'spring');
 
-      store.clearTag();
+      store.clearTags();
+      await vi.waitFor(() => expect(urlParams().has('tag')).toBe(false));
+      await nextRequest('tag', null);
+    });
+
+    it('addTag appends to the filter from the first page and sends every tag', async () => {
+      const store = await createStore('/?tag=java&page=2');
+      feedRequest().flush(page());
+
+      store.addTag('parcial');
+      await vi.waitFor(() => expect(urlParams().getAll('tag')).toEqual(['java', 'parcial']));
+
+      expect(urlParams().has('page')).toBe(false);
+      await vi.waitFor(() => {
+        TestBed.tick();
+        const open = http.match(request => request.url === FEED_URL);
+        expect(open).toHaveLength(1);
+        expect(open[0]?.request.params.getAll('tag')).toEqual(['java', 'parcial']);
+        open[0]?.flush(page());
+      });
+    });
+
+    it('addTag ignores a tag already on, whatever its case, and the sixth tag', async () => {
+      const store = await createStore('/?tag=java&tag=a&tag=b&tag=c');
+      feedRequest().flush(page());
+
+      store.addTag('JAVA');
+      store.addTag('d');
+      await vi.waitFor(() =>
+        expect(urlParams().getAll('tag')).toEqual(['java', 'a', 'b', 'c', 'd']),
+      );
+      expect(store.isTagLimitReached()).toBe(true);
+      await nextRequest('tag', 'java');
+      store.addTag('e');
+      await Promise.resolve();
+      expect(urlParams().getAll('tag')).toEqual(['java', 'a', 'b', 'c', 'd']);
+    });
+
+    it('toggleTag removes a tag that is on and adds one that is not', async () => {
+      const store = await createStore('/?tag=java&tag=parcial');
+      feedRequest().flush(page());
+
+      store.toggleTag('java');
+      await vi.waitFor(() => expect(urlParams().getAll('tag')).toEqual(['parcial']));
+      await nextRequest('tag', 'parcial');
+      store.toggleTag('spring');
+      await vi.waitFor(() => expect(urlParams().getAll('tag')).toEqual(['parcial', 'spring']));
+      await nextRequest('tag', 'parcial');
+    });
+
+    it('removeTag leaves the other tags and clearTags removes them all', async () => {
+      const store = await createStore('/?tag=java&tag=parcial');
+      feedRequest().flush(page());
+
+      store.removeTag('java');
+      await vi.waitFor(() => expect(urlParams().getAll('tag')).toEqual(['parcial']));
+      await nextRequest('tag', 'parcial');
+      store.clearTags();
       await vi.waitFor(() => expect(urlParams().has('tag')).toBe(false));
       await nextRequest('tag', null);
     });
@@ -307,6 +371,35 @@ describe('CommunityFeedStore', () => {
       request.flush(page());
       await settle();
       expect(store.cards()[0]?.forumTitle).toBe('General');
+    });
+  });
+
+  describe('forum list updates', () => {
+    it('does not ask again when the selected forum is replaced by an updated copy', async () => {
+      const store = await createStore();
+      feedRequest().flush(page());
+      await settle();
+      const community = TestBed.inject(CommunityStore);
+      const archived = { ...community.forums()[0], isArchived: true } as Forum;
+
+      community.upsertForum(archived);
+      await settle();
+      community.replaceForums([{ ...archived }]);
+      await settle();
+
+      http.expectNone(request => request.url === FEED_URL);
+      expect(store.cards()).toHaveLength(1);
+    });
+
+    it('asks once for all forums when the selected forum is removed', async () => {
+      await createStore();
+      feedRequest().flush(page());
+      await settle();
+
+      TestBed.inject(CommunityStore).removeForum(FORUM);
+      await settle();
+
+      expect(feedRequest().request.params.has('forum_id')).toBe(false);
     });
   });
 
@@ -409,6 +502,36 @@ describe('CommunityFeedStore', () => {
       store.vote('p1', 1);
 
       http.expectNone(VOTE_URL);
+    });
+  });
+
+  describe('removePost', () => {
+    async function twoPostStore(): Promise<CommunityFeedStore> {
+      const store = await createStore();
+      const two = page({ total: 2 });
+      two.items.push({ ...two.items[0], id: 'p2', title: 'Segunda publicación del foro' });
+      feedRequest().flush(two);
+      await settle();
+      return store;
+    }
+
+    it('drops the post from the page and from the total, without asking again', async () => {
+      const store = await twoPostStore();
+
+      store.removePost('p1');
+
+      expect(store.cards().map(card => card.id)).toEqual(['p2']);
+      expect(store.total()).toBe(1);
+      http.expectNone(request => request.url === FEED_URL);
+    });
+
+    it('does nothing for a post that is not in the page', async () => {
+      const store = await twoPostStore();
+
+      store.removePost('unknown');
+
+      expect(store.cards().map(card => card.id)).toEqual(['p1', 'p2']);
+      expect(store.total()).toBe(2);
     });
   });
 });

@@ -311,21 +311,6 @@
   text-decoration: underline;
 }
 
-.hud-question {
-  margin-top: var(--space-2);
-  font-family: var(--font-ui);
-  font-size: var(--fs-h1);
-  font-weight: 700;
-  color: var(--accent-gold-fill);
-}
-
-.hud-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
 .hud-wrong {
   margin-top: var(--space-2);
   font-size: var(--fs-micro);
@@ -418,4 +403,56 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* A temporary index anchored below the HUD leaves the island visible while exploring. */
+.node-menu-toggle {
+  position: absolute;
+  top: var(--hex-panel-top);
+  left: var(--space-2);
+  z-index: 5;
+}
+
+.node-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-control);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: var(--fs-small);
+}
+
+.node-menu-surface {
+  --bg-surface: color-mix(in srgb, var(--bg-app) 72%, var(--accent-secondary));
+  --bg-surface-alt: color-mix(in srgb, var(--bg-app) 82%, var(--accent-secondary));
+  --accent-primary: var(--accent-success);
+  --accent-primary-fill: var(--accent-success-fill);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  max-height: min(28rem, 60dvh);
+  overflow-y: auto;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+
+.node-menu-surface .hud-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+}
+
+.node-menu-surface .hud-unit-progress-count {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-small);
+}
+
+@media (width <= 40rem) {
+  .node-menu-surface {
+    max-height: 55dvh;
+  }
 }

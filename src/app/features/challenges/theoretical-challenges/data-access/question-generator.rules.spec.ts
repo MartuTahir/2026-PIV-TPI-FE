@@ -84,10 +84,9 @@ describe('validateGenerationForm (HU85)', () => {
     expect(validateGenerationForm(validForm(), material)).toEqual({});
   });
 
-  /** A form whose questions are all of one type, with the difficulties spread to match. */
+  /** A form whose questions are all of one type. */
   const withTotal = (total: number): Partial<GenerationFormValue> => ({
     typeCount: { ...EMPTY_TYPE_PERCENT, multipleChoice: total },
-    difficultyCount: { easy: 0, medium: total, hard: 0 },
   });
 
   it.each([0, 31])('HU120 - rejects a total of %s questions', total => {
@@ -120,26 +119,6 @@ describe('validateGenerationForm (HU85)', () => {
 
     expect(errors.typeCount).toContain('número entero');
     expect(errors.totalQuestions).toBeUndefined();
-  });
-
-  it('HU120 - asks to spread the whole total among the difficulties', () => {
-    const errors = validateGenerationForm(
-      validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }),
-      material,
-    );
-
-    expect(errors.difficultyCount).toBe(
-      'Repartí las 10 preguntas entre las dificultades: ahora suman 8.',
-    );
-  });
-
-  it('HU120 - asks for whole counts by difficulty', () => {
-    const errors = validateGenerationForm(
-      validForm({ difficultyCount: { easy: 2.5, medium: 5, hard: 2.5 } }),
-      material,
-    );
-
-    expect(errors.difficultyCount).toContain('número entero');
   });
 
   it('CA2 - asks for at least one document', () => {
@@ -200,7 +179,13 @@ describe('toGenerationPayload (HU85)', () => {
       kind: 'THEORY',
       totalQuestions: 10,
       typePercent: { multipleChoice: 50, trueFalse: 20, shortAnswer: 10, openAnswer: 20 },
-      difficultyPercent: { easy: 30, medium: 50, hard: 20 },
+      difficultyPercent: { easy: 50, medium: 40, hard: 10 },
+      distribution: [
+        { type: 'MULTIPLE_CHOICE', easy: 2, medium: 2, hard: 1 },
+        { type: 'TRUE_FALSE', easy: 1, medium: 1, hard: 0 },
+        { type: 'SHORT_ANSWER', easy: 1, medium: 0, hard: 0 },
+        { type: 'OPEN_ANSWER', easy: 1, medium: 1, hard: 0 },
+      ],
       documents: [{ documentId: 'doc-1' }],
     });
   });
@@ -426,7 +411,13 @@ describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', ()
         shortAnswer: 1,
         openAnswer: 1,
       },
-      difficultyCount: { easy: 1, medium: 4, hard: 2 },
+      // The 1/4/2 of the whole request, handed out type by type.
+      typePlans: {
+        MULTIPLE_CHOICE: { mode: 'CUSTOM', custom: { easy: 1, medium: 2, hard: 0 }, choices: [] },
+        TRUE_FALSE: { mode: 'CUSTOM', custom: { easy: 0, medium: 2, hard: 0 }, choices: [] },
+        SHORT_ANSWER: { mode: 'CUSTOM', custom: { easy: 0, medium: 0, hard: 1 }, choices: [] },
+        OPEN_ANSWER: { mode: 'CUSTOM', custom: { easy: 0, medium: 0, hard: 1 }, choices: [] },
+      },
       documents: [
         { documentId: 'doc-1', pageFrom: 2, pageTo: 3 },
         { documentId: 'doc-2', pageFrom: null, pageTo: null },
@@ -519,7 +510,6 @@ describe('toAdjustedForm (HU92 CA4, preload the form from a failed request)', ()
     const adjusted = toAdjustedForm(failed(), material);
 
     expect(adjusted?.value.typeCount).not.toBe(parameters.typePercent);
-    expect(adjusted?.value.difficultyCount).not.toBe(parameters.difficultyPercent);
     expect(adjusted?.value.documents).not.toBe(parameters.documents);
   });
 });
@@ -546,7 +536,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
     );
 
     expect(view.violations).toEqual([
-      'El rango de páginas de un documento no es válido: revisá las páginas de inicio y fin.',
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
     ]);
     expect(view.retryable).toBe(false);
   });
@@ -564,7 +554,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
     ]);
   });
 
-  it('ERR-062 - names each rejected part of the request once, even when several violations repeat it', () => {
+  it('does not infer rejected fields from external free sentences, even when they name familiar rules', () => {
     const view = describeGeneratorError(
       problem(400, {
         error: 'validation_error',
@@ -579,10 +569,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
     );
 
     expect(view.violations).toEqual([
-      'La cantidad de preguntas pedida no está entre las permitidas. Ajustá el número e intentá de nuevo.',
-      'El reparto por tipo de pregunta tiene que sumar 100 %. Ajustá los porcentajes.',
-      'El reparto por dificultad tiene que sumar 100 %. Ajustá los porcentajes.',
-      'Los documentos elegidos no están disponibles o el pedido no los admite. Revisá la selección.',
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
     ]);
   });
 
@@ -591,7 +578,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
       problem(429, { error: 'quota_exceeded', retryAfter: 5400 }),
     );
 
-    expect(view.message).toContain('Podés volver a pedir en 1 h 30 min.');
+    expect(view.message).toContain('Podés volver a intentar en 1 h 30 min.');
   });
 
   it('CA4 - falls back to the Retry-After header', () => {
@@ -619,7 +606,7 @@ describe('describeGeneratorError (HU85, contract section 6)', () => {
   it('decides by status, not by detail', () => {
     expect(
       describeGeneratorError(problem(403, { error: 'forbidden', detail: 'whatever' })).message,
-    ).toContain('No sos profesor de este curso');
+    ).toContain('No tenés permiso para generar preguntas');
   });
 
   it('lets the professor retry when the generator is unavailable', () => {
@@ -648,20 +635,28 @@ describe('describeGeneratorError behind authInterceptor (HU92, the ApiError of a
     );
 
     expect(view.violations).toEqual([
-      'El tema de foco no se puede usar: revisá su largo y que no traiga instrucciones incrustadas.',
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
     ]);
   });
 
   it('says how long to wait after a 429, from retry_after in the body', () => {
     expect(
       describeGeneratorError(apiError(429, { error: 'quota_exceeded', retryAfter: 5400 })).message,
-    ).toContain('Podés volver a pedir en 1 h 30 min.');
+    ).toContain('Podés volver a intentar en 1 h 30 min.');
   });
 
   it('lets the professor retry a 503', () => {
     expect(describeGeneratorError(apiError(503, { error: 'provider_unavailable' })).retryable).toBe(
       true,
     );
+  });
+
+  it('stops indirect cause cycles and still unwraps nested HTTP failures', () => {
+    const first = new Error('first');
+    const second = new Error('second', { cause: first });
+    first.cause = second;
+    expect(httpFailureOf(first)).toBeUndefined();
+    expect(httpFailureOf(new Error('wrapped', { cause: problem(403, {}) }))?.status).toBe(403);
   });
 
   it('reads the status and the body of either shape', () => {

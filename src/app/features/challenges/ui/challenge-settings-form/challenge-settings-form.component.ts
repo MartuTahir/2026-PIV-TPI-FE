@@ -7,10 +7,12 @@ import {
   signal,
   input,
   model,
+  output,
   untracked,
 } from '@angular/core';
 
 import {
+  GenericButtonStyle,
   GenericCard,
   GenericCheckbox,
   GenericInput,
@@ -55,6 +57,19 @@ const INTEGER_RANGES: Record<IntegerField, { min: number; max: number }> = {
 const asText = (value: unknown): string =>
   typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
+/**
+ * Every effect, by its alias. The form offers no list of effects: allowing items allows all of
+ * them, since the engine refuses items without any effect.
+ */
+const ALL_ITEM_EFFECTS: string[] = CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias);
+
+/** Settings fields whose engine refusal is shown on the items switch. */
+const ITEM_FIELDS: ReadonlySet<string> = new Set([
+  'itemsAllowed',
+  'allowedItemEffects',
+  'maxItemsPerAttempt',
+]);
+
 /** Label of the option holding `value`, or an empty text when none does. */
 const optionLabel = (list: GenericSelectOption[], value: string | null): string =>
   list.find(option => String(option.value) === String(value))?.label ?? '';
@@ -65,7 +80,15 @@ const optionLabel = (list: GenericSelectOption[], value: string | null): string 
  */
 @Component({
   selector: 'app-challenge-settings-form',
-  imports: [TPipe, GenericCard, GenericInput, GenericSelect, GenericCheckbox, FieldHelpComponent],
+  imports: [
+    TPipe,
+    GenericButtonStyle,
+    GenericCard,
+    GenericInput,
+    GenericSelect,
+    GenericCheckbox,
+    FieldHelpComponent,
+  ],
   templateUrl: './challenge-settings-form.component.html',
   styleUrl: './challenge-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,6 +96,11 @@ const optionLabel = (list: GenericSelectOption[], value: string | null): string 
 })
 export class ChallengeSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
+
+  /** The base XP could not be loaded, so its field is blocked: the form says so and can retry. */
+  readonly xpUnavailable = input(false);
+  /** Asks the page to read the XP values again. */
+  readonly xpRetry = output<void>();
 
   private readonly xpEdited = signal(false);
   private readonly loadedXpRange = signal<XpRange | null>(null);
@@ -84,6 +112,11 @@ export class ChallengeSettingsFormComponent {
   readonly challengeKey = input<string | number | null>(null);
   /** Values of the basic fields that some options below depend on. */
   readonly context = input<SettingsContext>(EMPTY_SETTINGS_CONTEXT);
+  /**
+   * Settings fields (camelCase, without the `settings.` prefix) the engine refused on the last
+   * save, while they still hold the refused values. The parent owns when they stop applying.
+   */
+  readonly refusedFields = input<readonly string[]>([]);
 
   /** Retries 0 means one attempt: there is no wait, penalty or choice of attempt to configure. */
   readonly singleAttempt = computed(() => allowsSingleAttempt(this.context()));
@@ -197,7 +230,22 @@ export class ChallengeSettingsFormComponent {
         maximum: xpBounds?.max ?? this.xpRange().max,
       });
 
+    // The engine refuses items without any allowed effect.
+    if (settings.itemsAllowed && settings.allowedItemEffects.length === 0) {
+      errors['allowedItemEffects'] = t('challengeSettings.validation.effectsRequired');
+    }
+
     return errors;
+  });
+
+  /** Why the items cannot be saved, shown on their switch: the form's check, then the engine's. */
+  readonly itemsError = computed(() => {
+    this.i18n.lang();
+    const own = this.errors()['allowedItemEffects'];
+    if (own) return own;
+    return this.refusedFields().some(field => ITEM_FIELDS.has(field))
+      ? this.i18n.t('challengeSettings.validation.effectsRefused')
+      : '';
   });
 
   /** Whether any setting would be rejected on save. */
@@ -301,13 +349,14 @@ export class ChallengeSettingsFormComponent {
     this.settings.update(current => {
       switch (field) {
         case 'itemsAllowed':
+          // The engine refuses items without effects: allowing them allows every effect.
           return value
             ? {
                 ...current,
                 itemsAllowed: value,
                 allowedItemEffects: current.allowedItemEffects.length
                   ? current.allowedItemEffects
-                  : CHALLENGE_ITEM_EFFECTS.map(effect => effect.alias),
+                  : [...ALL_ITEM_EFFECTS],
               }
             : { ...current, itemsAllowed: value, allowedItemEffects: [], maxItemsPerAttempt: null };
       }

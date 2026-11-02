@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericCard,
   GenericEmptyState,
   GenericSkeleton,
@@ -29,6 +30,7 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
     RouterLink,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericCard,
     GenericEmptyState,
     GenericSkeleton,
@@ -91,7 +93,19 @@ import { DimensionBreakdownComponent } from '../../../../practical-review/ui/dim
           </generic-empty-state>
         } @else if (attempt(); as data) {
           <strong>{{ data.challengeTitle }}</strong>
-          <p>{{ 'evidencePanel.tabs.info.statementScope' | t }}</p>
+          @if (data.statementFrozen) {
+            <p>{{ 'evidencePanel.tabs.info.statementScopeFrozen' | t }}</p>
+          } @else {
+            <p>{{ 'evidencePanel.tabs.info.statementScope' | t }}</p>
+            @if (data.statementFrozen === false) {
+              <generic-callout
+                tone="warning"
+                [title]="'evidencePanel.tabs.info.statementNotRecorded.title' | t"
+              >
+                {{ 'evidencePanel.tabs.info.statementNotRecorded.body' | t }}
+              </generic-callout>
+            }
+          }
           @if (data.statement) {
             <generic-card padding="md">
               <!-- A long statement scrolls inside its card, so the delivery and the grade stay in reach. -->

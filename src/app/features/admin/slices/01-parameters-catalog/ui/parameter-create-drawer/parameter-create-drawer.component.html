@@ -18,11 +18,11 @@
   <form
     id="param-create-form"
     class="create-form-body"
-    (submit)="$event.preventDefault(); onSubmit()"
+    (submit)="$event.preventDefault(); onFormSubmit()"
   >
-    @if (requestError()) {
+    @if (visibleRequestError(); as errorText) {
       <generic-callout tone="danger" [title]="'admin.backoffice.parameters.create.errorTitle' | t">
-        <p>{{ requestError() }}</p>
+        <p>{{ errorText }}</p>
       </generic-callout>
     }
 
@@ -33,6 +33,7 @@
           <generic-title [level]="3">
             {{ 'admin.backoffice.parameters.create.sourceStepTitle' | t }}
           </generic-title>
+          <p>{{ 'admin.backoffice.parameters.create.selectionHint' | t }}</p>
         </div>
 
         <!-- Owning microservice -->
@@ -46,21 +47,46 @@
           (valueChange)="onOwnerMicroserviceChange($event)"
         />
 
-        <!-- Declared capabilities or manual entry -->
-        <generic-combobox
+        <generic-search-field
           class="field-span-2"
-          [label]="'admin.backoffice.parameters.create.capabilitySelectLabel' | t"
-          [options]="capabilityOptions()"
-          [searchable]="true"
-          [emptyLabel]="'admin.backoffice.parameters.create.capabilitySearchEmpty' | t"
-          [searchPlaceholder]="'admin.backoffice.parameters.create.capabilitySearchPlaceholder' | t"
+          [label]="'admin.backoffice.parameters.create.searchLabel' | t"
+          [placeholder]="'admin.backoffice.parameters.create.capabilitySearchPlaceholder' | t"
+          [clearLabel]="'admin.backoffice.parameters.create.clearSearch' | t"
           [disabled]="submitting()"
-          [value]="selectedCapabilityKey()"
-          (valueChange)="onCapabilityChange($event)"
+          [(value)]="catalogSearch"
         />
-        <p class="field-span-2 empty-caps-hint">
-          {{ 'admin.backoffice.parameters.create.capabilitySelectHint' | t }}
-        </p>
+        @if (visibleCapabilityOptions().length > 0) {
+          <generic-option-cards
+            class="field-span-2"
+            name="parameter-capability"
+            density="compact"
+            [label]="'admin.backoffice.parameters.create.capabilitySelectLabel' | t"
+            [options]="visibleCapabilityOptions()"
+            [value]="selectedCapabilityKey()"
+            (valueChange)="onCapabilityChange($event ?? '')"
+          />
+        } @else if (
+          !capabilitiesLoading() &&
+          !capabilitiesFailed() &&
+          (offeredCapabilities().length > 0 || hasCatalogSearch())
+        ) {
+          <p class="field-span-2 empty-caps-hint" role="status">
+            {{ 'admin.backoffice.parameters.create.capabilitySearchEmpty' | t }}
+          </p>
+        }
+        @if (selectedCapabilityHiddenBySearch(); as isHidden) {
+          @if (isHidden && selectedCapability(); as selected) {
+            <p class="field-span-2 empty-caps-hint" role="status" aria-live="polite">
+              {{
+                'admin.backoffice.parameters.create.selectedCapabilityFiltered'
+                  | t: { name: selected.name }
+              }}
+            </p>
+          }
+        }
+        <span class="selection-announcement" aria-live="polite" aria-atomic="true">
+          {{ selectedCapability()?.description ?? '' }}
+        </span>
 
         @if (!ownerMicroservice()) {
           <p class="field-span-2 empty-caps-hint">
@@ -86,13 +112,38 @@
             </generic-callout>
           </div>
         } @else if (catalogVersion() === null) {
+          <div class="field-span-2" role="status">
+            <p class="empty-caps-hint">
+              {{ 'admin.backoffice.parameters.create.catalogNotReceived' | t }}
+            </p>
+            <generic-button action variant="ghost" size="sm" (click)="retryCapabilities.emit()">
+              {{ 'admin.backoffice.parameters.create.capabilitiesRetry' | t }}
+            </generic-button>
+          </div>
+        } @else if (offeredCapabilities().length === 0) {
           <p class="field-span-2 empty-caps-hint" role="status">
-            {{ 'admin.backoffice.parameters.create.catalogNotReceived' | t }}
+            {{
+              (platformOnlyCapabilities().length > 0
+                ? 'admin.backoffice.parameters.create.platformContextRequired'
+                : 'admin.backoffice.parameters.create.emptyCapabilitiesHint'
+              ) | t
+            }}
           </p>
-        } @else if (capabilityOptions().length === 1) {
-          <p class="field-span-2 empty-caps-hint">
-            {{ 'admin.backoffice.parameters.create.emptyCapabilitiesHint' | t }}
-          </p>
+        }
+        @if (unsupportedCapabilitiesCount() > 0) {
+          <div class="field-span-2">
+            <generic-callout
+              tone="warning"
+              [title]="'admin.backoffice.parameters.create.unsupportedCapabilitiesTitle' | t"
+            >
+              <p>
+                {{
+                  'admin.backoffice.parameters.create.unsupportedCapabilitiesBody'
+                    | t: { count: unsupportedCapabilitiesCount() }
+                }}
+              </p>
+            </generic-callout>
+          </div>
         }
 
         @if (rejectedCapabilities().length > 0) {
@@ -101,215 +152,32 @@
               tone="warning"
               [title]="'admin.backoffice.parameters.create.rejectedCalloutTitle' | t"
             >
-              <ul>
-                @for (rej of rejectedCapabilities(); track rej.param_key) {
-                  <li>
-                    <strong>{{ rej.param_key }}</strong>
-                    : {{ 'admin.backoffice.parameters.create.rejectedReason' | t }}
-                  </li>
-                }
-              </ul>
+              <p>
+                {{
+                  'admin.backoffice.parameters.create.rejectedCapabilitiesBody'
+                    | t: { count: rejectedCapabilities().length }
+                }}
+              </p>
+              <generic-button action variant="ghost" size="sm" (click)="retryCapabilities.emit()">
+                {{ 'admin.backoffice.parameters.create.capabilitiesRetry' | t }}
+              </generic-button>
             </generic-callout>
           </div>
         }
       </div>
     </div>
 
-    <!-- STEP 1: Definición del parámetro -->
+    <!-- STEP 1: Configure the catalog value -->
     <div class="step-pane" [hidden]="currentStep() !== 1">
       <div class="fields-grid">
-        @if (isManualMode()) {
-          <div class="field-span-2 form-step-heading">
-            <generic-title [level]="3">
-              {{ 'admin.backoffice.parameters.create.detailsStepTitle' | t }}
-            </generic-title>
-          </div>
-          <generic-input
-            class="field-span-2"
-            [label]="'admin.backoffice.parameters.create.keyLabel' | t"
-            [hint]="'admin.backoffice.parameters.create.keyHint' | t"
-            [placeholder]="'admin.backoffice.parameters.create.keyPlaceholder' | t"
-            [required]="true"
-            [maxlength]="50"
-            [error]="touched() ? keyError() : ''"
-            [disabled]="submitting()"
-            [(value)]="paramKey"
-          />
-          <generic-input
-            class="field-span-2"
-            [label]="'admin.backoffice.parameters.create.nameLabel' | t"
-            [hint]="'admin.backoffice.parameters.create.nameHint' | t"
-            [placeholder]="'admin.backoffice.parameters.create.namePlaceholder' | t"
-            [required]="true"
-            [maxlength]="100"
-            [error]="touched() ? nameError() : ''"
-            [disabled]="submitting()"
-            [(value)]="name"
-          />
-          <generic-textarea
-            class="field-span-2"
-            [label]="'admin.backoffice.parameters.create.descriptionLabel' | t"
-            [hint]="'admin.backoffice.parameters.create.descriptionHint' | t"
-            [placeholder]="'admin.backoffice.parameters.create.descriptionPlaceholder' | t"
-            [disabled]="submitting()"
-            [(value)]="description"
-          />
-
-          <!-- Classification (parameter_type) -->
-          @if (lockClassification()) {
-            <div class="field-span-2 classification-locked-box">
-              <span class="classification-label">
-                {{ 'admin.backoffice.parameters.create.paramTypeLabel' | t }}
-              </span>
-              <div class="classification-value-row">
-                <generic-badge [tone]="parameterType() === 'COURSE' ? 'primary' : 'secondary'">
-                  {{
-                    (parameterType() === 'COURSE'
-                      ? 'admin.backoffice.parameters.create.paramTypes.course'
-                      : 'admin.backoffice.parameters.create.paramTypes.system'
-                    ) | t
-                  }}
-                </generic-badge>
-                <span class="classification-hint">
-                  {{
-                    (parameterType() === 'COURSE'
-                      ? 'admin.backoffice.parameters.create.lockedCourseHint'
-                      : 'admin.backoffice.parameters.create.lockedSystemHint'
-                    ) | t
-                  }}
-                </span>
-              </div>
-            </div>
-          } @else {
-            <generic-select
-              [label]="'admin.backoffice.parameters.create.paramTypeLabel' | t"
-              [hint]="'admin.backoffice.parameters.create.paramTypeHint' | t"
-              [options]="parameterTypeOptions()"
-              [disabled]="submitting()"
-              [(value)]="parameterType"
-            />
-          }
-
-          <!-- Value type (value_type) -->
-          <generic-select
-            class="field-span-2"
-            [label]="'admin.backoffice.parameters.create.valueTypeLabel' | t"
-            [hint]="'admin.backoffice.parameters.create.valueTypeHint' | t"
-            [options]="valueTypeOptions()"
-            [disabled]="submitting()"
-            [(value)]="valueType"
-          />
-
-          <!-- Validation rules -->
-          <fieldset
-            class="rules-fieldset field-span-2"
-            role="group"
-            aria-labelledby="h-create-parameter-rules"
-          >
-            <div class="title-row">
-              <generic-title id="h-create-parameter-rules" [level]="3">
-                {{ 'admin.backoffice.parameters.create.rulesTitle' | t }}
-              </generic-title>
-              <app-help-hint [topic]="help.validationRules" />
-            </div>
-
-            @if (isNumericType()) {
-              <div class="numeric-rules-grid">
-                <generic-input
-                  [label]="'admin.backoffice.parameters.create.minLabel' | t"
-                  type="number"
-                  [placeholder]="'admin.backoffice.parameters.create.minPlaceholder' | t"
-                  [error]="touched() ? minValError() : ''"
-                  [disabled]="submitting()"
-                  [(value)]="minVal"
-                />
-                <generic-input
-                  [label]="'admin.backoffice.parameters.create.maxLabel' | t"
-                  type="number"
-                  [placeholder]="'admin.backoffice.parameters.create.maxPlaceholder' | t"
-                  [error]="touched() ? maxValError() : ''"
-                  [disabled]="submitting()"
-                  [(value)]="maxVal"
-                />
-              </div>
-              @if (touched() && numericRangeError()) {
-                <p class="rules-range-error" role="alert">{{ numericRangeError() }}</p>
-              }
-            } @else if (isStringType()) {
-              <div class="numeric-rules-grid">
-                <generic-input
-                  [label]="'admin.backoffice.parameters.create.minLengthLabel' | t"
-                  type="number"
-                  [placeholder]="'admin.backoffice.parameters.create.minLengthPlaceholder' | t"
-                  [error]="touched() ? minLengthError() : ''"
-                  [disabled]="submitting()"
-                  [(value)]="minLength"
-                />
-                <generic-input
-                  [label]="'admin.backoffice.parameters.create.maxLengthLabel' | t"
-                  type="number"
-                  [placeholder]="'admin.backoffice.parameters.create.maxLengthPlaceholder' | t"
-                  [error]="touched() ? maxLengthError() : ''"
-                  [disabled]="submitting()"
-                  [(value)]="maxLength"
-                />
-              </div>
-              @if (touched() && lengthRangeError()) {
-                <p class="rules-range-error" role="alert">{{ lengthRangeError() }}</p>
-              }
-              <generic-input
-                [label]="'admin.backoffice.parameters.create.patternLabel' | t"
-                [hint]="'admin.backoffice.parameters.create.patternHint' | t"
-                [placeholder]="'admin.backoffice.parameters.create.patternPlaceholder' | t"
-                [error]="touched() ? patternError() : ''"
-                [disabled]="submitting()"
-                [(value)]="pattern"
-              />
-              <generic-checkbox
-                [label]="'admin.backoffice.parameters.create.allowBlankLabel' | t"
-                [checked]="allowBlank()"
-                [disabled]="submitting()"
-                (checkedChange)="allowBlank.set($event)"
-              />
-              <p class="rules-field-hint">
-                {{ 'admin.backoffice.parameters.create.allowBlankHint' | t }}
-              </p>
-            } @else if (isArrayType()) {
-              <div class="numeric-rules-grid">
-                <generic-input
-                  [label]="'admin.backoffice.parameters.create.minItemsLabel' | t"
-                  type="number"
-                  [placeholder]="'admin.backoffice.parameters.create.minItemsPlaceholder' | t"
-                  [error]="touched() ? minItemsError() : ''"
-                  [disabled]="submitting()"
-                  [(value)]="minItems"
-                />
-                <generic-input
-                  [label]="'admin.backoffice.parameters.create.maxItemsLabel' | t"
-                  type="number"
-                  [placeholder]="'admin.backoffice.parameters.create.maxItemsPlaceholder' | t"
-                  [error]="touched() ? maxItemsError() : ''"
-                  [disabled]="submitting()"
-                  [(value)]="maxItems"
-                />
-              </div>
-              @if (touched() && itemsRangeError()) {
-                <p class="rules-range-error" role="alert">{{ itemsRangeError() }}</p>
-              }
-            } @else if (isObjectType()) {
-              <generic-textarea
-                [label]="'admin.backoffice.parameters.create.jsonRulesLabel' | t"
-                [hint]="'admin.backoffice.parameters.create.jsonRulesHint' | t"
-                [placeholder]="'admin.backoffice.parameters.create.jsonRulesPlaceholder' | t"
-                [error]="touched() ? jsonRulesError() : ''"
-                [disabled]="submitting()"
-                [(value)]="jsonRules"
-              />
-            } @else {
-              <p class="rules-hint">{{ 'admin.backoffice.parameters.create.noRulesHint' | t }}</p>
-            }
-          </fieldset>
-        }
+        <div class="field-span-2 form-step-heading">
+          <generic-title [level]="3">
+            {{ 'admin.backoffice.parameters.create.configureStepTitle' | t }}
+          </generic-title>
+          <p class="step-instruction">
+            {{ 'admin.backoffice.parameters.create.catalogInitialValueHint' | t }}
+          </p>
+        </div>
 
         @if (selectedCapability(); as cap) {
           @if (cap.readiness === 'PLANNED') {
@@ -319,27 +187,20 @@
                 [title]="'admin.backoffice.parameters.create.plannedCalloutTitle' | t"
               >
                 <p>
-                  {{
-                    'admin.backoffice.parameters.create.plannedCalloutMessage'
-                      | t: { micro: ownerMicroservice() }
-                  }}
+                  {{ 'admin.backoffice.parameters.create.plannedCalloutMessage' | t }}
                 </p>
               </generic-callout>
             </div>
           }
-          <div class="field-span-2 form-step-heading">
-            <generic-title [level]="3">
-              {{ 'admin.backoffice.parameters.create.catalogDetailsTitle' | t }}
-            </generic-title>
-            <p>{{ 'admin.backoffice.parameters.create.catalogDetailsHint' | t }}</p>
-          </div>
-          <generic-data-list
-            class="field-span-2"
-            [items]="capabilityDetails()"
-            [columns]="2"
-            [dense]="true"
-          />
-        } @else if (isCatalogMode()) {
+          <section class="field-span-2 selected-setting-explanation">
+            <h4 class="subsection-heading">{{ cap.name }}</h4>
+            <p>
+              {{
+                cap.description || ('admin.backoffice.parameters.create.catalogNoDescription' | t)
+              }}
+            </p>
+          </section>
+        } @else {
           <div class="field-span-2" role="alert">
             <generic-callout
               tone="danger"
@@ -349,77 +210,63 @@
             </generic-callout>
           </div>
         }
-      </div>
-    </div>
 
-    <!-- STEP 2: Valor inicial -->
-    <div class="step-pane" [hidden]="currentStep() !== 2">
-      <div class="fields-grid">
-        <div class="field-span-2 form-step-heading">
-          <generic-title [level]="3">
-            {{ 'admin.backoffice.parameters.create.initialValueStepTitle' | t }}
-          </generic-title>
-          <p class="step-instruction">
-            {{
-              (isCatalogMode()
-                ? 'admin.backoffice.parameters.create.catalogInitialValueHint'
-                : 'admin.backoffice.parameters.create.manualInitialValueHint'
-              ) | t
-            }}
-          </p>
-        </div>
-
-        <!-- Default value (default_value) -->
-        @if (isCatalogMode() && selectedCapability()?.value_type === 'BOOLEAN') {
-          <generic-checkbox
+        @if (selectedCapability()) {
+          <!-- Default value (default_value) -->
+          @if (selectedCapability()?.value_type === 'BOOLEAN') {
+            <generic-switch
+              class="field-span-2"
+              [label]="'admin.backoffice.parameters.create.defaultValueBooleanLabel' | t"
+              [checked]="catalogBooleanValue()"
+              [disabled]="submitting()"
+              (checkedChange)="onBooleanValueChange($event)"
+            />
+            <p class="field-span-2 empty-caps-hint">
+              {{ 'admin.backoffice.parameters.create.defaultValueBooleanHint' | t }}
+            </p>
+          } @else if (isJsonStructureType()) {
+            <generic-textarea
+              class="field-span-2"
+              [label]="'admin.backoffice.parameters.create.defaultValueLabel' | t"
+              [hint]="defaultValueHint()"
+              [required]="true"
+              [error]="touched() ? catalogDefaultError() : ''"
+              [disabled]="submitting()"
+              [value]="defaultValue()"
+              (valueChange)="onDefaultValueChange($event)"
+            />
+          } @else {
+            <generic-input
+              class="field-span-2"
+              [type]="defaultValueInputType()"
+              [label]="'admin.backoffice.parameters.create.defaultValueLabel' | t"
+              [hint]="defaultValueHint()"
+              [required]="!catalogAllowsBlank()"
+              [error]="touched() ? catalogDefaultError() : ''"
+              [disabled]="submitting()"
+              [value]="defaultValue()"
+              (valueChange)="onDefaultValueChange($event)"
+            />
+          }
+        }
+        @if (selectedCapability()) {
+          <generic-disclosure
             class="field-span-2"
-            [label]="'admin.backoffice.parameters.create.defaultValueBooleanLabel' | t"
-            [checked]="catalogBooleanValue()"
-            [disabled]="submitting()"
-            (checkedChange)="catalogBooleanValue.set($event)"
-          />
-          <p class="field-span-2 empty-caps-hint">
-            {{ 'admin.backoffice.parameters.create.defaultValueBooleanHint' | t }}
-          </p>
-        } @else if (valueType() === 'BOOLEAN') {
-          <generic-checkbox
-            class="field-span-2"
-            [label]="'admin.backoffice.parameters.create.defaultValueBooleanLabel' | t"
-            [checked]="defaultValue() === 'true'"
-            [disabled]="submitting()"
-            (checkedChange)="defaultValue.set($event ? 'true' : 'false')"
-          />
-          <p class="field-span-2 empty-caps-hint">
-            {{ 'admin.backoffice.parameters.create.defaultValueBooleanHint' | t }}
-          </p>
-        } @else if (isJsonStructureType()) {
-          <generic-textarea
-            class="field-span-2"
-            [label]="'admin.backoffice.parameters.create.defaultValueLabel' | t"
-            [hint]="defaultValueHint()"
-            [placeholder]="defaultValuePlaceholder()"
-            [required]="true"
-            [error]="touched() ? valueError() : ''"
-            [disabled]="submitting()"
-            [(value)]="defaultValue"
-          />
-        } @else {
-          <generic-input
-            class="field-span-2"
-            [type]="defaultValueInputType()"
-            [label]="'admin.backoffice.parameters.create.defaultValueLabel' | t"
-            [hint]="defaultValueHint()"
-            [placeholder]="defaultValuePlaceholder()"
-            [required]="!isCatalogMode() || !catalogAllowsBlank()"
-            [error]="touched() ? valueError() : ''"
-            [disabled]="submitting()"
-            [(value)]="defaultValue"
-          />
+            [title]="'admin.backoffice.parameters.create.adjustmentInfo' | t"
+          >
+            <generic-data-list
+              class="declared-setting-details"
+              [items]="capabilityDetails()"
+              [columns]="1"
+            />
+          </generic-disclosure>
         }
       </div>
     </div>
+    <generic-button class="form-submit-proxy" type="submit" aria-hidden="true" tabindex="-1">
+      {{ 'admin.backoffice.parameters.create.submit' | t }}
+    </generic-button>
   </form>
-
   <!-- Footer Actions Slot -->
   <div footer class="drawer-actions">
     @if (currentStep() > 0) {
@@ -442,21 +289,20 @@
       </generic-button>
     }
 
-    @if (currentStep() < 2) {
+    @if (currentStep() < 1) {
       <generic-button
         type="button"
         variant="primary"
-        [disabled]="submitting()"
+        [disabled]="submitting() || !isStep0Valid()"
         (click)="nextStep()"
       >
         {{ 'admin.backoffice.parameters.create.next' | t }}
       </generic-button>
     } @else {
       <generic-button
-        type="submit"
-        form="param-create-form"
+        type="button"
         variant="primary"
-        [disabled]="submitting()"
+        [disabled]="submitting() || !isStep0Valid()"
         (click)="onSubmit()"
       >
         {{
@@ -469,3 +315,15 @@
     }
   </div>
 </generic-drawer>
+
+@if (confirmationOpen()) {
+  <generic-confirm-modal
+    [(open)]="confirmationOpen"
+    [title]="'admin.backoffice.parameters.create.confirmTitle' | t"
+    [message]="'admin.backoffice.parameters.create.confirmMessage' | t"
+    [confirmLabel]="'admin.backoffice.parameters.create.submit' | t"
+    [cancelLabel]="'admin.backoffice.parameters.create.cancel' | t"
+    (confirmed)="confirmCreation()"
+    (cancelled)="cancelConfirmation()"
+  />
+}

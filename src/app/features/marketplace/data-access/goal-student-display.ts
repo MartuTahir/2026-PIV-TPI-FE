@@ -1,5 +1,6 @@
 import { GoalMyContribution, GoalStatus, GoalStudentView } from './course-goals-student.models';
 import type { RegionalFormatService } from '../../../core/format';
+import { parseMarketDateTime } from './offer-publication';
 
 /** Tabs of the student goals list (US-9481). */
 export type StudentGoalTab = 'inProgress' | 'finished';
@@ -29,8 +30,8 @@ export function formatGoalDate(
   value: string,
   format: Pick<RegionalFormatService, 'dateTime'>,
 ): string {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : format.dateTime(date);
+  const date = parseMarketDateTime(value);
+  return date ? format.dateTime(date) : value;
 }
 
 /**

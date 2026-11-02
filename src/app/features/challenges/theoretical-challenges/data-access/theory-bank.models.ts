@@ -1,9 +1,11 @@
-import { I18nPort } from '../../../../core/i18n';
+import { I18nParams, I18nPort } from '../../../../core/i18n';
+import { errorBody, errorCode } from '../../../../core/http';
 import { RubricRef } from './open-answer-rubric.models';
 import {
   ApiError,
   errorCodeMessageKey,
   errorStatusMessageKey,
+  fieldErrorMessageKey,
   ProblemDetails,
   resolveErrorMessage,
 } from '../../../../core/models/problem-details.model';
@@ -221,25 +223,48 @@ export interface OrderingCriterion {
 }
 
 /**
- * `OPEN_ANSWER` (HU13): the instructions the student reads. The statement
- * travels apart, in `statement`, as in every other type.
+ * `OPEN_ANSWER` (HU13): the instructions the student reads, when they are written apart from the
+ * statement. Optional: without them the student reads the statement, which travels in `statement`
+ * as in every other type.
  */
 export interface OpenAnswerPayload {
-  instructions: string;
+  instructions?: string;
 }
 
 /**
- * `OPEN_ANSWER` (HU13, D19): how the answer is graded. None of it reaches the student.
+ * One weighted criterion of the rubric of an open question (D24). It never reaches the student.
+ * The back checks the limits; the front only warns before sending.
+ */
+export interface OpenAnswerGradingCriterion {
+  /** `^[\p{Ll}\p{Nd}_]{1,40}$`, unique in the question. Made from the name, kept on rename. */
+  key: string;
+  /** 1 to 100 code points. */
+  name: string;
+  /** 1 to 1000 code points. */
+  description: string;
+  /** More than 0 and up to 100, up to 2 decimals; all the weights of a question add up to 100. */
+  weight: number;
+  /** The saved criterion of the course library it was copied from (T-R4); provenance only. */
+  savedCriterionRef?: RubricRef;
+}
+
+/**
+ * `OPEN_ANSWER` (HU13, D19, D24): how the answer is graded. None of it reaches the student.
  *
  * `rubric` is what the professor reads on the correction queue (HU13) and `gradingInstructions`
  * is what the AI corrector applies (D19): two separate texts, so saving one never overwrites the
  * other. `rubricRef` says which predefined rubric `gradingInstructions` still is; the back needs
- * it complete and it only travels with that text.
+ * it complete and it only travels with that text. With `criteria` (D24), `gradingInstructions`
+ * becomes the general instruction applied on top of them.
  */
 export interface OpenAnswerCriterion {
   rubric?: string;
   gradingInstructions?: string;
   rubricRef?: RubricRef;
+  /** The weighted criteria (D24); left out when there are none, never `[]`. */
+  criteria?: OpenAnswerGradingCriterion[];
+  /** The saved rubric of the course library the criteria were copied from (T-R4); provenance only. */
+  savedRubricRef?: RubricRef;
 }
 
 /** The subtypes a blank of a `CLOZE` question can have in this front (the service accepts more). */
@@ -313,7 +338,7 @@ export const splitClozeText = (text: string): string[] => text.split(CLOZE_BLANK
  * `null_answer`, `_id` and `__init__` stay plain text. Only the editor reads this
  * pattern: the student and the service always get the canonical {@link CLOZE_BLANK}.
  */
-const TYPED_BLANK_PATTERN = /_{3,}|(?<![\p{L}\p{N}_])_{1,2}(?![\p{L}\p{N}_])/gu;
+export const TYPED_BLANK_PATTERN = /_{3,}|(?<![\p{L}\p{N}_])_{1,2}(?![\p{L}\p{N}_])/gu;
 
 /**
  * Number of blanks in a text as the professor typed it: each run of underscores
@@ -625,6 +650,52 @@ export function summarizeImpacts(
 }
 
 /**
+ * Body of `POST /items/impact-preview`: every edit of one save, the same bodies the PUT would send, and the
+ * passing grade when the screen knows it (otherwise left out: the backend then sends no pass changes). They are
+ * simulated together, so a delivery that answers two edited questions is counted once with the grade it ends up
+ * with, not once per edit.
+ */
+export interface EditsImpactRequest {
+  questionEdits: { itemId: number; question: TheoryItemRequest }[];
+  passThreshold?: number;
+}
+
+/**
+ * One delivery whose grade the edit would change (`students` of the impact preview). Only the delivery
+ * id travels to the screen, never the student: the screen shows it shortened.
+ */
+export interface EditImpactStudent {
+  deliveryId: string;
+  /** The grade the delivery has now, on 100 (CI-69). */
+  previousGrade: number;
+  /** The grade after the edit, on 100; null when the delivery gets none. */
+  newGrade: number | null;
+  /**
+   * `READY` (the grade would be set), `INCOMPATIBLE`, `PENDING`, or `MANUAL_TOTAL`: the professor fixed the total
+   * by hand, so the recalculation does not change it and `newGrade` is only what the answers would give.
+   */
+  status: string;
+}
+
+/**
+ * What a recalculating edit would do to the deliveries already graded, from
+ * `POST /items/impact-preview`. Nothing is saved. The pass counts are null when the request did not
+ * send `passThreshold`.
+ */
+export interface EditImpactPreview {
+  increased: number;
+  decreased: number;
+  unchanged: number;
+  passedToFailed: number | null;
+  failedToPassed: number | null;
+  /** TODO-WIRE: the meaning of "incompatible" (deliveries the edit cannot re-grade) is not confirmed by the front. */
+  incompatibleCount: number;
+  /** Deliveries whose total grade the professor fixed by hand: the recalculation leaves them in conflict. */
+  manualTotalCount: number;
+  students: EditImpactStudent[];
+}
+
+/**
  * Map of field keys (e.g. 'statement', 'payload.options', 'criterion.pairs') to their validation message.
  */
 export type FieldErrors = Record<string, string>;
@@ -711,6 +782,28 @@ export const ERROR_CODES: readonly string[] = [
   'item.payload.open_answer.instructions_required',
   'item.criterion.open_answer.must_be_object',
   'item.criterion.open_answer.rubric_must_be_text',
+  'item.criterion.open_answer.criteria_must_be_array',
+  'item.criterion.open_answer.criteria_count',
+  'item.criterion.open_answer.criteria_key_invalid',
+  'item.criterion.open_answer.criteria_key_repeated',
+  'item.criterion.open_answer.criteria_name_required',
+  'item.criterion.open_answer.criteria_name_too_long',
+  'item.criterion.open_answer.criteria_description_required',
+  'item.criterion.open_answer.criteria_description_too_long',
+  'item.criterion.open_answer.criteria_weight_invalid',
+  'item.criterion.open_answer.criteria_weight_scale',
+  'item.criterion.open_answer.criteria_weights_sum',
+  'item.criterion.open_answer.criteria_text_too_long',
+  'item.criterion.open_answer.saved_rubric_ref_invalid',
+  'item.criterion.open_answer.rubric_ref_requires_grading_instructions',
+  'item.criterion.open_answer.saved_criterion_ref_invalid',
+  'library.criterion.version_required',
+  'library.criterion.not_found',
+  'library.criterion.version_not_found',
+  'library.criterion.version_stale',
+  'library.rubric.name_required',
+  'library.rubric.name_too_long',
+  'library.rubric.description_too_long',
   'item.payload.short_answer.must_be_object',
   'item.criterion.short_answer.answers_min_size',
   'item.criterion.short_answer.answers_must_be_text',
@@ -783,6 +876,8 @@ export const ERROR_CODES: readonly string[] = [
   'content.wizard.single_correct',
   'content.wizard.penalty_not_allowed',
   'content.wizard.attempts_in_progress',
+  'content.points.has_attempts',
+  'content.edit.type_change_with_open_attempts',
   'item.category.name.required',
   'item.category.name.too_long',
   'item.category.name_taken',
@@ -802,11 +897,17 @@ const ERROR_CODE_SET: ReadonlySet<string> = new Set(ERROR_CODES);
  * screen. With no translation port the message comes back untouched, so the detection channel
  * (`hasBackendProblem`, `backendProblemValue`) can compare it.
  */
-const translateFieldProblem = (i18n: I18nPort | null, message: string): string => {
+const translateFieldProblem = (
+  i18n: I18nPort | null,
+  message: string,
+  params: I18nParams = {},
+): string => {
   if (!i18n) return message;
-  if (ERROR_CODE_SET.has(message)) return i18n.t(`theoryBank.errors.${message}`);
+  if (ERROR_CODE_SET.has(message)) return i18n.t(`theoryBank.errors.${message}`, params);
+  const validationKey = fieldErrorMessageKey(message);
+  if (i18n.has(validationKey)) return i18n.t(validationKey, params);
   const centralKey = errorCodeMessageKey(message);
-  return i18n.has(centralKey) ? i18n.t(centralKey) : i18n.t('theoryBank.invalidField');
+  return i18n.has(centralKey) ? i18n.t(centralKey, params) : i18n.t('theoryBank.invalidField');
 };
 
 /** Text of an HTTP status, resolved by the shared catalog (`errors.byStatus`, `errors.unexpected`). */
@@ -852,13 +953,17 @@ const translateGeneralProblem = (
  * @param message the raw `message` the backend answered with
  * @returns the translated reasons joined with `; `, or null when no part names a known code
  */
-export function translateProblemCodes(t: TheoryTranslate, message: string): string | null {
+export function translateProblemCodes(
+  t: TheoryTranslate,
+  message: string,
+  params: I18nParams = {},
+): string | null {
   const translated: string[] = [];
   for (const part of message.split(';')) {
     const colonIndex = part.indexOf(':');
     const code = (colonIndex > 0 ? part.slice(colonIndex + 1) : part).trim();
     if (code !== '' && ERROR_CODE_SET.has(code)) {
-      translated.push(t(`theoryBank.errors.${code}`));
+      translated.push(t(`theoryBank.errors.${code}`, params));
     }
   }
   return translated.length > 0 ? translated.join('; ') : null;
@@ -908,6 +1013,31 @@ export interface ParsedBackendError {
 interface RawFieldError {
   field?: unknown;
   code?: unknown;
+  params?: unknown;
+}
+
+/** Only scalar interpolation data is sent to the translation port; rule stays available. */
+function problemParams(value: unknown): I18nParams {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).filter(
+      (entry): entry is [string, string | number] =>
+        typeof entry[1] === 'string' || typeof entry[1] === 'number',
+    ),
+  );
+}
+
+/** Keep distinct problems of the same field, in server order, under its one accessible message. */
+function appendFieldProblem(
+  fields: FieldErrors,
+  parts: Map<string, Set<string>>,
+  field: string,
+  message: string,
+): void {
+  const messages = parts.get(field) ?? new Set<string>();
+  messages.add(message);
+  parts.set(field, messages);
+  fields[field] = [...messages].join('; ');
 }
 
 /**
@@ -929,6 +1059,7 @@ function parsedWith(
 /** Parses the problems of an error; without a translation port the known keys stay as they came. */
 function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendError {
   const fieldErrors: FieldErrors = {};
+  const fieldParts = new Map<string, Set<string>>();
   if (!error || typeof error !== 'object') {
     return { fieldErrors, generalError: statusText(i18n, undefined) };
   }
@@ -938,6 +1069,8 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
     errors?: readonly RawFieldError[];
     message?: string;
     status?: number;
+    code?: string;
+    params?: unknown;
   };
   const status =
     error instanceof ApiError
@@ -948,17 +1081,41 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
 
   const body =
     typeof errObj.error === 'object' && errObj.error !== null
-      ? (errObj.error as { errors?: readonly RawFieldError[]; message?: unknown })
+      ? (errObj.error as {
+          errors?: readonly RawFieldError[];
+          message?: unknown;
+          code?: string;
+          params?: unknown;
+        })
       : null;
+  const top = error instanceof ApiError ? error.problem : (body ?? errObj);
+  const topCode = typeof top.code === 'string' ? top.code : '';
+  const topMessage =
+    i18n && topCode.startsWith('THEORY_') && i18n.has(errorCodeMessageKey(topCode))
+      ? i18n.t(errorCodeMessageKey(topCode), problemParams(top.params))
+      : undefined;
   const structured = error instanceof ApiError ? error.errors : (body?.errors ?? errObj.errors);
-  if (structured?.length) {
-    const generalParts: string[] = [];
-    for (const entry of structured) {
-      const code = typeof entry.code === 'string' ? entry.code : '';
+  if (Array.isArray(structured) && structured.length) {
+    const generalParts: string[] = topMessage ? [topMessage] : [];
+    for (const entry of structured as readonly RawFieldError[]) {
+      if (!entry || typeof entry !== 'object') continue;
+      const params = problemParams(entry.params);
+      const rule = typeof params['rule'] === 'string' ? params['rule'] : '';
+      const code =
+        rule && (!i18n || ERROR_CODE_SET.has(rule))
+          ? rule
+          : typeof entry.code === 'string'
+            ? entry.code
+            : '';
       if (!code) continue;
       const field = typeof entry.field === 'string' ? entry.field.trim() : '';
       if (field) {
-        fieldErrors[field] = translateFieldProblem(i18n, code);
+        appendFieldProblem(
+          fieldErrors,
+          fieldParts,
+          field,
+          translateFieldProblem(i18n, code, params),
+        );
         continue;
       }
       // A code the bank catalog and the shared one do not know would only add a generic status
@@ -973,7 +1130,7 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
     // No entry named a field: fall through and read the top-level message.
   }
 
-  let rawMessage = '';
+  let rawMessage: unknown = '';
   if (error instanceof ApiError) {
     // The interceptor wraps problem responses: the backend text is the problem detail.
     const problem = error.problem as { detail?: unknown; message?: unknown };
@@ -991,23 +1148,23 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
     rawMessage = errObj.message;
   }
 
-  if (!rawMessage) {
-    return parsedWith(fieldErrors, [], statusText(i18n, status));
+  if (typeof rawMessage !== 'string' || !rawMessage) {
+    return parsedWith(fieldErrors, topMessage ? [topMessage] : [], statusText(i18n, status));
   }
 
   const parts = rawMessage
     .split(';')
     .map(p => p.trim())
     .filter(Boolean);
-  const generalParts: string[] = [];
+  const generalParts: string[] = topMessage ? [topMessage] : [];
 
   for (const part of parts) {
     const colonIndex = part.indexOf(':');
     const field = colonIndex > 0 ? part.substring(0, colonIndex).trim() : '';
     if (FIELD_PATH.test(field)) {
       const message = part.substring(colonIndex + 1).trim();
-      fieldErrors[field] = translateFieldProblem(i18n, message);
-    } else {
+      appendFieldProblem(fieldErrors, fieldParts, field, translateFieldProblem(i18n, message));
+    } else if (!topMessage) {
       generalParts.push(translateGeneralProblem(i18n, part, status));
     }
   }
@@ -1023,7 +1180,14 @@ function parseProblems(i18n: I18nPort | null, error: unknown): ParsedBackendErro
  * @returns true when that problem is among the ones the backend sent
  */
 export function hasBackendProblem(error: unknown, field: string, key: string): boolean {
-  return parseProblems(null, error).fieldErrors[field] === key;
+  const domainCodes: Readonly<Record<string, string>> = {
+    [`answers:${FORWARD_ONLY_KEY}`]: 'THEORY_ATTEMPT_FORWARD_ONLY',
+    [`presentation_mode:${WIZARD_ARCADE_KEY}`]: 'THEORY_CONTENT_WIZARD_ARCADE_NOT_ALLOWED',
+    'points:content.points.total_mismatch': 'THEORY_CONTENT_POINTS_TOTAL_MISMATCH',
+  };
+  const expected = domainCodes[`${field}:${key}`];
+  if (expected && errorCode(error) === expected) return true;
+  return (parseProblems(null, error).fieldErrors[field]?.split('; ') ?? []).includes(key);
 }
 
 /**
@@ -1037,5 +1201,10 @@ export function hasBackendProblem(error: unknown, field: string, key: string): b
  * @returns the raw value, or undefined when the backend did not name that field
  */
 export function backendProblemValue(error: unknown, field: string): string | undefined {
-  return parseProblems(null, error).fieldErrors[field];
+  if (field === 'sum' && errorCode(error) === 'THEORY_CONTENT_POINTS_TOTAL_MISMATCH') {
+    // This contract names the received sum `total`, not the required full score.
+    const total = problemParams(errorBody(error)?.['params'])['total'];
+    if (typeof total === 'string' || typeof total === 'number') return String(total);
+  }
+  return parseProblems(null, error).fieldErrors[field]?.split('; ')[0];
 }

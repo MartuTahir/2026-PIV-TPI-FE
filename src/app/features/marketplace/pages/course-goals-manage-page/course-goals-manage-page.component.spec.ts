@@ -39,6 +39,8 @@ describe('CourseGoalsManagePageComponent', () => {
   const readOnlyProfessor = signal(false);
   const courseName = signal<string | null>('Programación IV');
   const contextResolved = signal(true);
+  const contextFailed = signal(false);
+  const retryCourse = vi.fn();
 
   beforeEach(() => {
     vi.stubGlobal('localStorage', memoryStorage());
@@ -46,6 +48,8 @@ describe('CourseGoalsManagePageComponent', () => {
     readOnlyProfessor.set(false);
     courseName.set('Programación IV');
     contextResolved.set(true);
+    contextFailed.set(false);
+    retryCourse.mockClear();
     localStorage.removeItem(VIEW_KEY);
   });
 
@@ -70,6 +74,8 @@ describe('CourseGoalsManagePageComponent', () => {
           name: courseName,
           readOnly: readOnlyProfessor,
           resolved: contextResolved,
+          failed: contextFailed,
+          retry: retryCourse,
         }),
       ],
     }).compileComponents();
@@ -518,6 +524,37 @@ describe('CourseGoalsManagePageComponent', () => {
         page: { size: 12, number: 0, totalElements: 1, totalPages: 1 },
       });
     await settle();
+  });
+
+  it('says why the create and row actions are missing when the course lookup failed, and retries it', async () => {
+    contextFailed.set(true);
+    contextResolved.set(false);
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => isGoalsPageRequest(r))
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    expect(text()).toContain('No pudimos cargar el curso');
+    expect(text()).toContain('Sin eso no sabemos si podés crear metas acá.');
+    buttonNamed('Reintentar', element().querySelector('.course-failed') ?? element())?.click();
+    expect(retryCourse).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no lookup failure while the course answers', async () => {
+    await renderAs('PROFESSOR');
+    http
+      .expectOne(r => isGoalsPageRequest(r))
+      .flush({
+        content: sampleGoals,
+        page: { size: 12, number: 0, totalElements: 2, totalPages: 1 },
+      });
+    await settle();
+
+    expect(element().querySelector('.course-failed')).toBeNull();
   });
 
   it('renders read-only view and disables create/mutations', async () => {

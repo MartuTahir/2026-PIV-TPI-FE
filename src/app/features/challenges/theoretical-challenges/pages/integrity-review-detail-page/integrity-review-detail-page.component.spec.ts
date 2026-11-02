@@ -1,15 +1,90 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { WritableSignal, signal } from '@angular/core';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { IntegrityReviewDetail } from '../../data-access/integrity-review.models';
 import { IntegrityReviewService } from '../../data-access/integrity-review.service';
 import { IntegrityResolution } from '../../data-access/integrity-resolution.models';
-import { IntegrityReviewDetailPageComponent } from './integrity-review-detail-page.component';
+import { ApiError } from '../../../../../core/models/problem-details.model';
+import {
+  IntegrityReviewDetailPageComponent,
+  integrityContactErrorKey,
+  resolutionErrorKey,
+} from './integrity-review-detail-page.component';
+
+describe('integrity rejection selection', () => {
+  const raw = (status: number, body: Record<string, unknown>): HttpErrorResponse =>
+    new HttpErrorResponse({ status, error: { status, ...body } });
+  const wrapped = (status: number, body: Record<string, unknown>): ApiError =>
+    new ApiError(
+      {
+        type: 'about:blank',
+        status,
+        title: '',
+        detail: 'diagnostic',
+        instance: '',
+        requestId: '',
+        params: {},
+        ...body,
+      },
+      null,
+    );
+  it.each([raw, wrapped])(
+    'separates a resolved alert from an unknown conflict in both HTTP representations',
+    make => {
+      const resolved = make(409, { code: 'THEORY_INTEGRITY_FLAG_RESOLVED' });
+      const conflict = make(409, { code: 'CONFLICT', detail: 'la alerta ya fue resuelta' });
+      expect(integrityContactErrorKey(resolved)).toBe('integrityContactUi.resolved');
+      expect(resolutionErrorKey(resolved)).toBe('errors.byCode.THEORY_INTEGRITY_FLAG_RESOLVED');
+      expect(integrityContactErrorKey(conflict)).toBe('integrityContactUi.conflict');
+      expect(resolutionErrorKey(conflict)).toBe('integrityResolution.errors.conflict');
+      expect(integrityContactErrorKey(make(403, {}))).toBe('integrityContactUi.forbidden');
+      expect(resolutionErrorKey(make(403, {}))).toBe('integrityResolution.errors.forbidden');
+      expect(integrityContactErrorKey(make(404, {}))).toBe('integrityContactUi.notAvailable');
+      expect(resolutionErrorKey(make(404, {}))).toBe('integrityResolution.errors.notFound');
+    },
+  );
+  it.each([raw, wrapped])(
+    'uses field rules for validation and does not label every server failure uncertain',
+    make => {
+      expect(
+        integrityContactErrorKey(
+          make(400, {
+            errors: [
+              {
+                field: 'message',
+                code: 'VALIDATION_TOO_LONG',
+                params: { rule: 'integrity.message.too_long', max: 500 },
+              },
+            ],
+          }),
+        ),
+      ).toBe('integrityContactUi.invalid');
+      expect(
+        integrityContactErrorKey(
+          make(400, {
+            errors: [
+              { field: 'message', code: 'UNKNOWN', params: { rule: 'unknown.future_rule' } },
+            ],
+          }),
+        ),
+      ).toBe('integrityContactUi.operationFailed');
+      expect(integrityContactErrorKey(make(500, {}))).toBe('integrityContactUi.operationFailed');
+      expect(integrityContactErrorKey(make(0, {}))).toBe('integrityContactUi.uncertain');
+    },
+  );
+  it('keeps a non-HTTP failure contextual instead of diagnosing a network outage', () => {
+    expect(integrityContactErrorKey(new Error('local error'))).toBe(
+      'integrityContactUi.operationFailed',
+    );
+  });
+});
 
 const RESOLUTION: IntegrityResolution = {
   flagId: 'f-1',
@@ -66,6 +141,12 @@ const buildDetail = (): IntegrityReviewDetail => ({
           clientTs: '2026-10-20T11:00:00Z',
           data: { length: 60, internal: false },
         },
+        {
+          seq: 2,
+          type: 'ANSWER_SNAPSHOT',
+          clientTs: '2026-10-20T11:00:05Z',
+          data: {},
+        },
       ],
       snapshots: [],
     },
@@ -76,6 +157,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
   let fixture: ComponentFixture<IntegrityReviewDetailPageComponent>;
   let detail: WritableSignal<IntegrityReviewDetail | undefined>;
   let reload: ReturnType<typeof vi.fn>;
+  let reloadQueue: ReturnType<typeof vi.fn>;
   let http: HttpTestingController;
 
   const buttonWith = (host: HTMLElement, text: string): HTMLButtonElement | undefined =>
@@ -85,7 +167,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
 
   // The alert section of one flag, found by its label.
   const flagSection = (host: HTMLElement, label: string): HTMLElement =>
-    Array.from(host.querySelectorAll<HTMLElement>('section.flag')).find(
+    Array.from(host.querySelectorAll<HTMLElement>('li.flag')).find(
       section => section.getAttribute('aria-label') === label,
     )!;
 
@@ -99,15 +181,36 @@ describe('IntegrityReviewDetailPageComponent', () => {
     fixture.detectChanges();
   };
 
+  // The course context the page reads to know whether this professor can write in it.
+  const cohort = signal<{ id: string } | null>(null);
+  const canWrite = signal(true);
+  const failed = signal(false);
+  // The query of the link, so a test can say which course (if any) the alert was opened from.
+  let queryMap: BehaviorSubject<ParamMap>;
+
   beforeEach(() => {
+    cohort.set(null);
+    canWrite.set(true);
+    failed.set(false);
+    queryMap = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     detail = signal<IntegrityReviewDetail | undefined>(buildDetail());
     reload = vi.fn();
+    reloadQueue = vi.fn();
     const service = {
+      list: { reload: reloadQueue },
       challengeTitles: signal(new Map([['challenge-1', 'Parcial de Java']])),
+      cohortId: signal(''),
+      titleOf: (id: string | null): string | undefined =>
+        id === 'challenge-1' ? 'Parcial de Java' : undefined,
+      // Like a real resource: reading `value()` in error throws, and `hasValue()` says if it can be read.
       detail: vi.fn(() => ({
-        value: detail,
+        value: (): IntegrityReviewDetail | undefined => {
+          if (failed()) throw new Error('resource in error');
+          return detail();
+        },
+        hasValue: (): boolean => !failed() && detail() !== undefined,
         isLoading: signal(false),
-        error: signal(undefined),
+        error: (): Error | undefined => (failed() ? new Error('boom') : undefined),
         reload,
       })),
     };
@@ -116,11 +219,19 @@ describe('IntegrityReviewDetailPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        { provide: PermissionsService, useValue: { can: (): boolean => true } },
+        { provide: CohortContextFacade, useValue: { cohort, canWrite, loadCohort: vi.fn() } },
         {
           provide: ActivatedRoute,
           useValue: {
             paramMap: of(convertToParamMap({ evaluationId: 'eval-1' })),
-            snapshot: { paramMap: convertToParamMap({ evaluationId: 'eval-1' }) },
+            queryParamMap: queryMap.asObservable(),
+            snapshot: {
+              paramMap: convertToParamMap({ evaluationId: 'eval-1' }),
+              get queryParamMap(): ParamMap {
+                return queryMap.value;
+              },
+            },
           },
         },
         provideHttpClient(),
@@ -138,26 +249,120 @@ describe('IntegrityReviewDetailPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows questions in order, the suspicious badge, and readable event text', () => {
+  it('shows the question under review, the suspicious badge, and readable event text', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text.indexOf('Primera')).toBeLessThan(text.indexOf('Segunda'));
+    expect(text).toContain('Primera');
+    // The second question has nothing recorded: it is only named, without its card.
+    expect(text).not.toContain('Segunda');
     expect(text).toContain('Sospechosa');
     expect(text).toContain('Parcial de Java');
     expect(text).toContain('Pegó 60 caracteres de afuera');
     expect(text).toContain('Ana Pérez');
   });
 
+  it('counts only the open alerts as suspicious and says nothing is done while one is open', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const badge = host.querySelector('.question-title generic-badge');
+    expect(badge?.textContent).toContain('Sospechosa');
+    expect(badge?.textContent).not.toContain('2 alertas');
+    expect(host.querySelector('.all-reviewed')).toBeNull();
+  });
+
+  it('reads a question as reviewed and points back to the queue once every alert is resolved', () => {
+    detail.update(
+      value =>
+        value && {
+          ...value,
+          questions: value.questions.map(question => ({
+            ...question,
+            flags: question.flags.map(flag => ({ ...flag, status: 'DISMISSED' as const })),
+          })),
+        },
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.question-title generic-badge')?.textContent).toContain('Revisada');
+    expect(host.textContent).not.toContain('Sospechosa');
+    // The header says so where the attempt actions were, so the page grows no taller.
+    const reviewed = host.querySelector('app-page .all-reviewed');
+    expect(reviewed?.getAttribute('role')).toBe('status');
+    expect(reviewed?.textContent).toContain('Intento revisado');
+    expect(reviewed?.querySelector('a')?.getAttribute('href')).toBe(
+      '/challenges/theoretical/integrity',
+    );
+  });
+
+  it('keeps the course and the challenge when going back to the queue from a reviewed attempt', () => {
+    queryMap.next(convertToParamMap({ cohortId: 'cohort-1', challengeId: 'challenge-2' }));
+    detail.update(
+      value =>
+        value && {
+          ...value,
+          questions: value.questions.map(question => ({
+            ...question,
+            flags: question.flags.map(flag => ({ ...flag, status: 'DISMISSED' as const })),
+          })),
+        },
+    );
+    fixture.detectChanges();
+
+    const back = (fixture.nativeElement as HTMLElement).querySelector('app-page .all-reviewed a');
+    expect(back?.getAttribute('href')).toBe(
+      '/challenges/theoretical/integrity?cohortId=cohort-1&challengeId=challenge-2',
+    );
+  });
+
+  it('names the questions with nothing recorded in one line instead of a card each', () => {
+    detail.update(
+      value =>
+        value && {
+          ...value,
+          questions: [
+            ...value.questions,
+            {
+              ...value.questions[0],
+              itemVersionId: 999,
+              order: 3,
+              statement: 'Tercera sin actividad',
+              flags: [],
+              events: [],
+              snapshots: [],
+            },
+          ],
+        },
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.textContent).not.toContain('Tercera sin actividad');
+    expect(host.querySelector('.quiet-questions')?.textContent).toContain(
+      'Sin nada registrado para revisar: Pregunta 2, Pregunta 3.',
+    );
+  });
+
+  it('shows the retry state instead of breaking when the detail fails to load', () => {
+    failed.set(true);
+    expect(() => fixture.detectChanges()).not.toThrow();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('No pudimos cargar el detalle de este intento');
+  });
+
   it('shows the unavailable-student label when the name is null', () => {
     detail.update(value => value && { ...value, studentName: null });
     fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Alumno no disponible');
+    // The student shares the subtitle with the challenge and the date.
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-page')?.textContent).toContain(
+      'Alumno: Nombre no disponible',
+    );
   });
 
   it('says the text snapshots are no longer kept when retention cleared them (HU118)', () => {
     detail.update(value => value && { ...value, snapshotsPurgedAt: '2026-10-22T12:00:00Z' });
     fixture.detectChanges();
     const notices = (fixture.nativeElement as HTMLElement).querySelectorAll('.snapshots-purged');
-    expect(notices.length).toBe(2);
+    // Only the question with something recorded has a card to say it in.
+    expect(notices.length).toBe(1);
     expect(notices[0].textContent).toContain('Las fotos del texto ya no se conservan');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Pegó 60 caracteres de afuera',
@@ -170,20 +375,105 @@ describe('IntegrityReviewDetailPageComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.snapshots-purged')).toBeNull();
   });
 
+  it('keeps the decisions out of the course of the link where the professor cannot write', () => {
+    queryMap.next(convertToParamMap({ cohortId: 'cohort-1' }));
+    cohort.set({ id: 'cohort-1' });
+    canWrite.set(false);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(buttonWith(host, 'Descartar')).toBeUndefined();
+  });
+
+  it('does not judge an alert opened without a course by the last course visited', () => {
+    cohort.set({ id: 'cohort-1' });
+    canWrite.set(false);
+    fixture.detectChanges();
+
+    expect(buttonWith(fixture.nativeElement as HTMLElement, 'Descartar')).toBeTruthy();
+  });
+
   it('offers the decisions for an OPEN alert and not for a DISMISSED one (HU116)', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     const open = flagSection(host, 'Pegado desde afuera');
-    expect(buttonWith(open, 'Descartar')).toBeTruthy();
-    expect(buttonWith(open, 'Anular pregunta')).toBeTruthy();
-    expect(buttonWith(open, 'Anular intento')).toBeTruthy();
+    expect(buttonWith(open, 'Descartar')?.getAttribute('aria-label')).toBe(
+      'Descartar: Pegado desde afuera',
+    );
+    expect(buttonWith(open, 'Anular pregunta')).toBeUndefined();
+    expect(buttonWith(open, 'Anular intento')).toBeUndefined();
 
     const dismissed = flagSection(host, 'Salió del examen');
     expect(dismissed.querySelector('app-integrity-flag-actions')).toBeNull();
     expect(dismissed.querySelector('button')).toBeNull();
+    expect(dismissed.textContent).toContain('Descartada');
   });
 
-  it('a confirmed discard sends the PATCH for that alert and reloads the review (HU116)', () => {
+  it('offers each annulment once: per question with an open alert and once for the attempt', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    const voidQuestion = host.querySelectorAll('button[aria-label="Anular pregunta: Pregunta 1"]');
+    expect(voidQuestion.length).toBe(1);
+    expect(host.querySelectorAll('button[aria-label="Anular pregunta: Pregunta 2"]').length).toBe(
+      0,
+    );
+    const voidAttempt = Array.from(host.querySelectorAll('button')).filter(button =>
+      button.textContent?.includes('Anular intento'),
+    );
+    expect(voidAttempt.length).toBe(1);
+  });
+
+  it('voiding a question sends the annulment for its first open alert', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    host
+      .querySelector<HTMLButtonElement>('button[aria-label="Anular pregunta: Pregunta 1"]')!
+      .click();
+    fixture.detectChanges();
+    const dialog = host.querySelector<HTMLElement>('[role="alertdialog"]')!;
+    dialog.querySelector('textarea')!.value = 'Pegó la respuesta completa';
+    dialog.querySelector('textarea')!.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    buttonWith(dialog, 'Confirmar')!.click();
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    const request = http.expectOne(
+      req => req.method === 'PATCH' && req.url.endsWith('/integrity/eval-1/flags/f-1'),
+    );
+    expect(request.request.body).toEqual({
+      action: 'ANNUL_ITEM',
+      reason: 'Pegó la respuesta completa',
+    });
+    request.flush({ ...RESOLUTION, status: 'CONFIRMED' });
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('says what backs each alert and marks its events in the timeline', () => {
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(
+      'Pegó 60 caracteres de afuera ·',
+    );
+    expect(host.querySelector('.events .is-evidence')?.textContent).toContain(
+      'Evidencia de: Pegado desde afuera',
+    );
+  });
+
+  it('never shows a raw translation key and leaves the text snapshots to the playback', () => {
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).not.toContain('integrity.events');
+    expect(text).not.toContain('Se guardó una copia del texto');
+  });
+
+  it('links back to the integrity queue', () => {
+    const back = (fixture.nativeElement as HTMLElement).querySelector('app-back-link a');
+
+    expect(back?.getAttribute('href')).toBe('/challenges/theoretical/integrity');
+  });
+
+  it('a confirmed discard sends the PATCH for that alert and reloads the review and the queue (HU116)', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     discardFirstAlert(host);
@@ -197,6 +487,20 @@ describe('IntegrityReviewDetailPageComponent', () => {
     request.flush(RESOLUTION);
     fixture.detectChanges();
 
+    expect(reload).toHaveBeenCalledTimes(1);
+    // The way back to the queue must not show the attempt with its alert still open.
+    expect(reloadQueue).toHaveBeenCalledTimes(1);
+    http.verify();
+  });
+
+  it('reconciles an uncertain resolution with the server without repeating the write', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    discardFirstAlert(host);
+    http.expectOne(req => req.method === 'PATCH').error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(
+      'No pudimos confirmar la resolución de la alerta.',
+    );
     expect(reload).toHaveBeenCalledTimes(1);
     http.verify();
   });
@@ -214,6 +518,7 @@ describe('IntegrityReviewDetailPageComponent', () => {
       'La alerta no se puede resolver en este estado.',
     );
     expect(reload).not.toHaveBeenCalled();
+    expect(reloadQueue).not.toHaveBeenCalled();
     http.verify();
   });
 
@@ -223,7 +528,19 @@ describe('IntegrityReviewDetailPageComponent', () => {
     discardFirstAlert(host);
     http
       .expectOne(req => req.method === 'PATCH')
-      .flush({ code: 'reason.invalid' }, { status: 400, statusText: 'Bad Request' });
+      .flush(
+        {
+          code: 'BAD_REQUEST',
+          errors: [
+            {
+              field: 'reason',
+              code: 'VALIDATION_REQUIRED',
+              params: { rule: 'integrity.reason.required', min: 10 },
+            },
+          ],
+        },
+        { status: 400, statusText: 'Bad Request' },
+      );
     fixture.detectChanges();
 
     expect(flagSection(host, 'Pegado desde afuera').textContent).toContain(

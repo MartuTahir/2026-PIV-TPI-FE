@@ -1,7 +1,6 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 try {
@@ -21,7 +20,6 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
   let component: NotificationCardComponent;
   let compiled: HTMLElement;
   let mockNotificationsService: {
-    executeAction: ReturnType<typeof vi.fn>;
     markAsRead: ReturnType<typeof vi.fn>;
   };
   let mockToastService: {
@@ -76,7 +74,6 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
     mockNotificationsService = {
-      executeAction: vi.fn().mockReturnValue(of({ success: true, message: 'Acción ejecutada' })),
       markAsRead: vi.fn(),
     };
     mockToastService = {
@@ -318,74 +315,63 @@ describe('NotificationCardComponent (FE-01, FE-02)', () => {
     });
   });
 
-  describe('Actionable Notifications', () => {
-    it('renders the action button when isActionable is true', () => {
+  describe('Legacy actionable notifications', () => {
+    it('renders no direct action button, since the execute-action endpoint is gone', () => {
       fixture.componentRef.setInput('item', actionableItem);
       fixture.detectChanges();
 
-      const actionBtn = compiled.querySelector<HTMLElement>(
-        '.card-footer generic-button[variant="primary"]',
-      );
-      expect(actionBtn).toBeTruthy();
-      expect(actionBtn?.textContent).toContain('Reenviar recordatorio');
+      expect(compiled.querySelector('.card-footer generic-button[variant="primary"]')).toBeNull();
+      expect(compiled.textContent).not.toContain('Reenviar recordatorio');
+    });
+  });
+
+  describe('Multilingual i18n resolution', () => {
+    it('renders translated title and body using notificationType and params', () => {
+      const localizedItem: UserNotificationItem = {
+        id: 'notif-i18n-1',
+        userId: 'student-1',
+        notificationType: 'CHALLENGE_PUBLISHED',
+        params: { title: 'Grafos Avanzados' },
+        textSource: 'SYSTEM',
+        title: 'Desafío en español crudo',
+        body: 'Cuerpo en español sin interpolar',
+        isRead: false,
+        createdAt: '2026-10-30T10:00:00Z',
+        targetUrl: null,
+      };
+
+      fixture.componentRef.setInput('item', localizedItem);
+      fixture.detectChanges();
+
+      const title = compiled.querySelector<HTMLElement>('.card-title');
+      const body = compiled.querySelector<HTMLElement>('.card-body');
+
+      expect(title?.textContent).toContain('Nuevo desafío publicado');
+      expect(body?.textContent).toContain('Se publicó un nuevo desafío: Grafos Avanzados.');
     });
 
-    it('does not render the action button when isActionable is falsy', () => {
-      fixture.componentRef.setInput('item', normalItem);
+    it('falls back to raw title and body when textSource is CUSTOM', () => {
+      const customItem: UserNotificationItem = {
+        id: 'notif-custom-1',
+        userId: 'student-1',
+        notificationType: 'CHALLENGE_COMPLETED',
+        params: { challengeName: 'Binary Trees', xp: 50 },
+        textSource: 'CUSTOM',
+        title: 'Mensaje manual de admin',
+        body: 'Texto personalizado que no debe traducirse',
+        isRead: false,
+        createdAt: '2026-10-30T10:00:00Z',
+        targetUrl: null,
+      };
+
+      fixture.componentRef.setInput('item', customItem);
       fixture.detectChanges();
 
-      const actionBtn = compiled.querySelector<HTMLElement>(
-        '.card-footer generic-button[variant="primary"]',
-      );
-      expect(actionBtn).toBeNull();
-    });
+      const title = compiled.querySelector<HTMLElement>('.card-title');
+      const body = compiled.querySelector<HTMLElement>('.card-body');
 
-    it('executes action on click, calls executeAction, and disables button with executed label', () => {
-      const emitSpy = vi.fn();
-      component.actionSelected.subscribe(emitSpy);
-
-      fixture.componentRef.setInput('item', actionableItem);
-      fixture.detectChanges();
-
-      const actionBtn = compiled.querySelector<HTMLElement>(
-        '.card-footer generic-button[variant="primary"]',
-      );
-      actionBtn?.click();
-      fixture.detectChanges();
-
-      expect(mockNotificationsService.executeAction).toHaveBeenCalledWith('notif-action-1');
-      expect(mockNotificationsService.markAsRead).toHaveBeenCalledWith('notif-action-1');
-      expect(mockToastService.success).toHaveBeenCalledWith('Acción ejecutada');
-      expect(emitSpy).not.toHaveBeenCalled();
-      expect(component.isActionDisabled()).toBe(true);
-      expect(
-        compiled.querySelector('.card-footer generic-button[variant="primary"]')?.textContent,
-      ).toContain('Acción ejecutada');
-    });
-
-    it('shows spinner while executing action', () => {
-      fixture.componentRef.setInput('item', actionableItem);
-      component.executingActionId.set('notif-action-1');
-      fixture.detectChanges();
-
-      const spinner = compiled.querySelector('.card-footer generic-spinner');
-      expect(spinner).toBeTruthy();
-    });
-
-    it('disables the action button and shows executed label when already executed', () => {
-      fixture.componentRef.setInput('item', {
-        ...actionableItem,
-        actionExecutedAt: '2026-10-18T10:05:00Z',
-      });
-      fixture.detectChanges();
-
-      const actionBtn = compiled.querySelector<HTMLButtonElement>(
-        '.card-footer generic-button[variant="primary"] button',
-      );
-      expect(actionBtn?.disabled).toBe(true);
-      expect(
-        compiled.querySelector('.card-footer generic-button[variant="primary"]')?.textContent,
-      ).toContain('Acción ejecutada');
+      expect(title?.textContent).toBe('Mensaje manual de admin');
+      expect(body?.textContent).toBe('Texto personalizado que no debe traducirse');
     });
   });
 });

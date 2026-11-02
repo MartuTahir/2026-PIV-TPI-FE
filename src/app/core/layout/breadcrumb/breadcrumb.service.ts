@@ -14,9 +14,22 @@ import { filter, map } from 'rxjs';
 import type { GenericBreadcrumbItem } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../i18n';
+import {
+  isPlatformRoute,
+  organizationPathPrefix,
+  scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
+} from '../../organization/organization-route.util';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
-import { NAVIGATION_BY_ROLE, isNavItemActive, navigationFor } from '../navigation/navigation';
+import {
+  NAVIGATION_BY_ROLE,
+  isNavItemActive,
+  navigationFor,
+  navigationForRole,
+  platformNavigation,
+  primaryRole,
+} from '../navigation/navigation';
 
 const HOME_PATHS = new Set(Object.values(NAVIGATION_BY_ROLE).map(nav => nav.primary[0]?.path));
 
@@ -32,6 +45,8 @@ interface CrumbSource {
  */
 export type BreadcrumbPath = string | ((route: ActivatedRouteSnapshot) => string);
 
+export type ParentCrumb = PageCrumb | readonly PageCrumb[] | null;
+
 /** A crumb a page adds for data only it knows (a course or section name). */
 export interface PageCrumb {
   readonly label: string;
@@ -40,7 +55,7 @@ export interface PageCrumb {
 }
 
 /**
- * Trail shown in the top bar, so no screen draws its own breadcrumb.
+ * Trail shown under the top bar, so no screen draws its own breadcrumb.
  *
  * Built from the router: the shell section that owns the URL, then every route of the active
  * branch that declares a `title` (resolved at navigation time, so it follows the language on the
@@ -66,26 +81,47 @@ export class BreadcrumbService {
   /** One source per page that adds crumbs, in the order the pages were created (outer first). */
   private readonly sources = signal<readonly CrumbSource[]>([]);
   /** Pages that name their own parent crumb; the last one that answers wins. */
-  private readonly parents = signal<readonly (() => PageCrumb | null)[]>([]);
+  private readonly parents = signal<readonly (() => ParentCrumb)[]>([]);
 
-  private readonly trail = computed<PageCrumb[]>(() => {
+  readonly trail = computed<PageCrumb[]>(() => {
     const url = this.url();
     this.i18n.lang();
     const trail: PageCrumb[] = [];
 
     // The same menu the rail shows, so a section the rail hides is not in the trail either.
-    const menu = navigationFor(this.tokenStore.roles(), capability =>
-      this.permissions.can(capability),
-    );
+    const can = (capability: Parameters<PermissionsService['can']>[0]): boolean =>
+      this.permissions.can(capability);
+    const role = primaryRole(this.tokenStore.roles());
+    const menu = isPlatformRoute(url)
+      ? platformNavigation(can)
+      : role === 'ADMIN' || role === 'GESTOR'
+        ? navigationFor(this.tokenStore.roles(), can)
+        : navigationForRole(role, can);
     const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
+    // The home page itself: the home crumb of the trail would only repeat it.
+    if (
+      section &&
+      HOME_PATHS.has(section.path) &&
+      stripOrganizationRoutePrefix(url) === section.path
+    ) {
+      return [];
+    }
     // The home shortcut already is the role's first destination: do not say it twice.
     const sources = this.sources();
-    if (section && !HOME_PATHS.has(section.path) && !sources.some(s => s.replacesSection))
-      trail.push({ label: this.i18n.t(section.labelKey), path: section.path });
+    const sectionCrumb: PageCrumb | null =
+      section && section.path !== '/platform' && !HOME_PATHS.has(section.path)
+        ? {
+            label: this.i18n.t(section.labelKey),
+            path: scopeOrganizationPath(organizationPathPrefix(url), section.path),
+          }
+        : null;
+    if (sectionCrumb && !sources.some(s => s.replacesSection)) trail.push(sectionCrumb);
 
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
-    trail.push(...this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root)));
+    const root = this.router.routerState.snapshot.root;
+    const routes = this.withPageParent(this.routeCrumbs(root));
+    trail.push(...this.withoutSectionRoute(routes, sectionCrumb));
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
     // A crumb titled like the one before it (a route named like its section) would repeat it.
@@ -134,23 +170,47 @@ export class BreadcrumbService {
    * `parent` answers `null` while it is not known, and the route's own crumb stays. Removed when
    * the caller is destroyed. Call in an injection context.
    */
-  bindParentCrumb(parent: () => PageCrumb | null): void {
+  bindParentCrumb(parent: () => ParentCrumb): void {
     this.parents.update(list => [...list, parent]);
     inject(DestroyRef).onDestroy(() => this.parents.update(list => list.filter(p => p !== parent)));
+  }
+
+  private isCrumbList(crumb: NonNullable<ParentCrumb>): crumb is readonly PageCrumb[] {
+    return Array.isArray(crumb);
+  }
+
+  /**
+   * Leaves out the crumb of the shell section's own route (titled like the section for the browser
+   * tab) and the child routes that inherit that title: the section crumb, or the page crumbs that
+   * replace it, already stand for it, and crumbs a page binds ahead of the routes would otherwise
+   * put it back further down the trail. Matched by path and label, so a later route titled like
+   * the section stays.
+   */
+  private withoutSectionRoute(routeTrail: PageCrumb[], section: PageCrumb | null): PageCrumb[] {
+    if (!section) return routeTrail;
+    const start = routeTrail.findIndex(
+      crumb => crumb.path === section.path && crumb.label === section.label,
+    );
+    if (start < 0) return routeTrail;
+    let end = start + 1;
+    while (routeTrail[end]?.label === section.label) end++;
+    return [...routeTrail.slice(0, start), ...routeTrail.slice(end)];
   }
 
   /** Puts the crumb a page named as its parent in the place of the route crumb above the page. */
   private withPageParent(routeTrail: PageCrumb[]): PageCrumb[] {
     const parent = this.parents()
       .map(answer => answer())
-      .filter((crumb): crumb is PageCrumb => crumb !== null)
+      .filter((crumb): crumb is NonNullable<ParentCrumb> => crumb !== null)
       .at(-1);
     if (!parent || routeTrail.length === 0) return routeTrail;
+    const parentList: readonly PageCrumb[] = this.isCrumbList(parent) ? parent : [parent];
+    if (parentList.length === 0) return routeTrail;
     const above = routeTrail.length - 2;
     // With a crumb above the page the parent takes its place; with none it goes ahead of the page.
     return above >= 0
-      ? routeTrail.map((crumb, index) => (index === above ? parent : crumb))
-      : [parent, ...routeTrail];
+      ? [...routeTrail.slice(0, above), ...parentList, ...routeTrail.slice(above + 1)]
+      : [...parentList, ...routeTrail];
   }
 
   /** Navigates to the ancestor behind a clicked item. */
@@ -162,14 +222,39 @@ export class BreadcrumbService {
     if (path) void this.router.navigateByUrl(path);
   }
 
-  private routeCrumbs(node: ActivatedRouteSnapshot, parent = ''): PageCrumb[] {
+  /**
+   * Whether a route below starts the trail with `data: { breadcrumbRoot: true }`: a screen whose URL
+   * sits in one place and whose hierarchy is another, which it binds with `bindPageCrumbs`.
+   */
+  private trailStartsBelow(node: ActivatedRouteSnapshot): boolean {
+    for (let child = node.firstChild; child; child = child.firstChild) {
+      if (child.routeConfig?.data?.['breadcrumbRoot']) return true;
+    }
+    return false;
+  }
+
+  private routeCrumbs(
+    node: ActivatedRouteSnapshot,
+    parent = '',
+    hiddenTitle?: string,
+  ): PageCrumb[] {
     const path = [parent, ...node.url.map(segment => segment.path)].filter(Boolean).join('/');
     // A grouping route (`path: ''`) has no URL of its own: `data.breadcrumbPath` says where its crumb goes.
     const breadcrumbPath = node.routeConfig?.data?.['breadcrumbPath'] as BreadcrumbPath | undefined;
     const target = typeof breadcrumbPath === 'function' ? breadcrumbPath(node) : breadcrumbPath;
     const title = this.titleOf(node);
-    const own = title ? [{ label: title, path: target ?? `/${path}` }] : [];
-    return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path)] : own;
+    // A group can keep its title (the page title, the tests that every screen has one) and still
+    // stay out of the trail, when the screens below it are reached from somewhere else.
+    const hidden = node.routeConfig?.data?.['breadcrumbHidden'] === true;
+    // A route without a title of its own (a lazy group such as `practical`) inherits the one of the
+    // hidden group above it: that inherited title must stay out of the trail too.
+    const inherited = !node.routeConfig?.title && !!title && title === hiddenTitle;
+    const own =
+      title && !hidden && !inherited && !this.trailStartsBelow(node)
+        ? [{ label: title, path: target ?? `/${path}` }]
+        : [];
+    const nextHidden = hidden ? title : hiddenTitle;
+    return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path, nextHidden)] : own;
   }
 
   /**

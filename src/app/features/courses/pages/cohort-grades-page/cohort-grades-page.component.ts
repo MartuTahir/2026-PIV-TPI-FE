@@ -19,13 +19,11 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
-  GenericMenuItem,
   GenericPagination,
   GenericSelectOption,
   GenericSkeleton,
   GenericStatusIcon,
   GenericTooltip,
-  ToastService,
   ViewMode,
 } from '@2026-p4-fe/ui';
 
@@ -33,6 +31,8 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
+import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -100,6 +100,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
+    ErrorStateComponent,
     CohortGradeBreakdownComponent,
     GenericButton,
     GenericButtonStyle,
@@ -161,7 +162,8 @@ export class CohortGradesPageComponent {
     const cohortId = this.cohortId();
     return cohortId ? { cohortId } : undefined;
   });
-  private readonly groups = this.groupsService.listGroups(() => this.cohortId());
+  /** Only feeds the group filter, which stays empty when the load fails: no global toast. */
+  private readonly groups = this.groupsService.listGroups(() => this.cohortId(), { quiet: true });
 
   readonly search = signal('');
   readonly groupId = signal('');
@@ -211,6 +213,8 @@ export class CohortGradesPageComponent {
   });
 
   /** A chosen challenge narrows the grade detail while student/group filters narrow the roster. */
+  readonly isChallengeFiltered = computed(() => Boolean(this.challengeFilter()));
+
   readonly shownColumns = computed(() => {
     const challengeId = this.challengeFilter();
     return challengeId
@@ -272,20 +276,39 @@ export class CohortGradesPageComponent {
 
   /**
    * TEMPORARY, while the challenges screen is retired: correcting stays reachable from here.
-   * Both destinations are professor-only routes, so the shortcuts follow the same capability.
+   * The submissions of each challenge follow the authoring capability; the queue, the one its route asks for.
    */
   private readonly canCorrect = computed(() => this.permissions.can('authorChallenges'));
 
+  readonly canCorrectTheory = computed(() => this.permissions.can('correctTheoreticalAnswers'));
+
   readonly correctionsLink = computed(() => {
     const cohortId = this.cohortId();
-    return this.canCorrect() && cohortId ? correctionsUrl(cohortId) : null;
+    return this.canCorrectTheory() && cohortId ? correctionsUrl(cohortId) : null;
   });
 
-  readonly submissionItems = computed<GenericMenuItem[]>(() =>
-    this.canCorrect()
-      ? this.columns().map(column => ({ id: column.challengeId, label: column.title }))
-      : [],
-  );
+  /** The submissions to review of the course, for who may read the evidence of the attempts. */
+  readonly reviewQueueLink = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId && this.permissions.can('viewAttemptEvidence')
+      ? '/courses/' + encodeURIComponent(cohortId) + '/review-queue'
+      : null;
+  });
+
+  /**
+   * Recalculating grades is offered for one practical challenge at a time, the one the toolbar filters: it is
+   * the way into the recalculation page that does not depend on having just edited the challenge.
+   */
+  readonly recalculationLink = computed(() => {
+    const challengeId = this.challengeFilter();
+    const column = this.columns().find(candidate => candidate.challengeId === challengeId);
+    return challengeId &&
+      column &&
+      column.contentType !== 'THEORETICAL' &&
+      this.permissions.can('recalculateGrades')
+      ? '/challenges/practical/recalculation/' + encodeURIComponent(challengeId)
+      : null;
+  });
 
   /** How Motor computed the final grade, so the number can be read without guessing. */
   readonly policy = computed<string | null>(() => {
@@ -466,19 +489,7 @@ export class CohortGradesPageComponent {
       new Blob([csv], { type: 'text/csv;charset=utf-8' }),
       this.i18n.t('courses.grades.export.fileName', { id }),
     );
-    this.toast.show(this.i18n.t('courses.grades.export.done', { count: rows.length }), {
-      tone: 'green',
-    });
-  }
-
-  /** Opens the submission tracking of a challenge for this cohort. */
-  openSubmissions(challengeId: string): void {
-    const cohortId = this.cohortId();
-    if (cohortId) {
-      void this.router.navigate(['/challenges', challengeId, 'tracking'], {
-        queryParams: { cohortId },
-      });
-    }
+    this.toast.success(this.i18n.t('courses.grades.export.done', { count: rows.length }));
   }
 
   retry(): void {

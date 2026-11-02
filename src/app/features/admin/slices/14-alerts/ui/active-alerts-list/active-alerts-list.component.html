@@ -70,6 +70,15 @@
         >
           <div class="alert-header">
             <h3 class="indicator-title">{{ getIndicatorLabel(alert) }}</h3>
+            <!-- The same ⋮ the table rows offer: both views carry the same actions (list-views). -->
+            <generic-dropdown
+              iconOnly
+              align="right"
+              [label]="actionsLabel(alert)"
+              [items]="cardActions()"
+              [disabled]="deleting()"
+              (itemSelect)="delete.emit(alert)"
+            />
             <!-- Status and course share one row, so the card spends a single line on them. -->
             <div class="alert-badges">
               <generic-badge class="alert-status-badge" [tone]="statusTone(alert)" size="sm">
@@ -127,6 +136,7 @@
                 variant="primary"
                 size="sm"
                 class="notify-button"
+                [disabled]="deleting()"
                 (click)="notify.emit(alert)"
               >
                 {{ 'admin.alerts.list.notify' | t }}
@@ -146,6 +156,12 @@
     [searchable]="false"
     [pageSize]="rows().length"
     [caption]="'admin.alerts.list.caption' | t"
+    rowKey="id"
+    [actionsHeader]="'admin.alerts.list.columns.actions' | t"
+    actionsMode="menu"
+    actionsLabelKey="name"
+    [actions]="rowActions()"
+    (actionClick)="onRowAction($event.row)"
   >
     <ng-template genericTableCell="status" let-row>
       @if (alertOf(row); as alert) {
@@ -162,6 +178,7 @@
             variant="secondary"
             size="sm"
             class="notify-button"
+            [disabled]="deleting()"
             (click)="notify.emit(alert)"
           >
             {{ 'admin.alerts.list.notify' | t }}

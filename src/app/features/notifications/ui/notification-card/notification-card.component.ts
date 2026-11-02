@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,14 +15,14 @@ import {
   GenericCallout,
   GenericDropdown,
   GenericIcon,
-  GenericSpinner,
   type GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
-import { ToastService } from '../../../../core/services/toast.service';
-import { chatNotificationTitle, visibleNoticeBody } from '../../data-access/chat-bell-title';
-import { isActionExecuted } from '../../data-access/models/notification.model';
+import {
+  resolveNotificationBody,
+  resolveNotificationTitle,
+} from '../../data-access/notification-localization';
 import {
   getAlertTone,
   isRetentionAlert,
@@ -55,7 +54,6 @@ const MENU_OPEN = 'open';
     GenericCallout,
     GenericDropdown,
     GenericIcon,
-    GenericSpinner,
     NotificationIconComponent,
     NotificationMuteComponent,
     TPipe,
@@ -113,32 +111,11 @@ const MENU_OPEN = 'open';
           </div>
         }
 
-        @if (showsAction() || (isUrgent() && item().targetUrl)) {
+        @if (isUrgent() && item().targetUrl) {
           <footer class="card-footer">
-            @if (showsAction()) {
-              <generic-button
-                variant="primary"
-                size="sm"
-                type="button"
-                [disabled]="isActionDisabled()"
-                (click)="onExecuteAction($event)"
-              >
-                @if (executingActionId() === item().id) {
-                  <generic-spinner [label]="'kit.loading' | t" size="sm" />
-                }
-                {{ getActionLabel() }}
-              </generic-button>
-            }
-            @if (isUrgent() && item().targetUrl) {
-              <generic-button
-                variant="ghost"
-                size="sm"
-                type="button"
-                (click)="onActionClick($event)"
-              >
-                {{ 'notifications.card.manageRetention' | t }}
-              </generic-button>
-            }
+            <generic-button variant="ghost" size="sm" type="button" (click)="onActionClick($event)">
+              {{ 'notifications.card.manageRetention' | t }}
+            </generic-button>
           </footer>
         }
       </div>
@@ -322,7 +299,6 @@ const MENU_OPEN = 'open';
 export class NotificationCardComponent {
   private readonly i18n = inject(I18nPort);
   private readonly notificationsService = inject(NotificationsService);
-  private readonly toast = inject(ToastService);
 
   /** Notification data item to render. */
   readonly item = input.required<UserNotificationItem>();
@@ -340,12 +316,6 @@ export class NotificationCardComponent {
   /** Emits when the user navigates or activates the notification. */
   readonly actionSelected = output<UserNotificationItem>();
 
-  /** ID of the notification currently executing an action, or null if none. */
-  readonly executingActionId = signal<string | null>(null);
-
-  /** Tracks local execution state after successful action call. */
-  readonly isActionLocallyExecuted = signal<boolean>(false);
-
   /** Detects mobile screen size for WCAG responsive handling. */
   readonly isMobile = signal<boolean>(
     typeof window !== 'undefined' ? window.innerWidth < 768 : false,
@@ -362,19 +332,12 @@ export class NotificationCardComponent {
   /** The title as a sentence; a title that was only an id still gets a readable label. */
   readonly visibleTitle = computed(() => {
     this.i18n.lang();
-    const title = chatNotificationTitle(
-      this.item().title,
-      this.senderName(),
-      this.item().notificationType,
-      this.i18n,
-    );
+    const title = resolveNotificationTitle(this.item(), this.i18n, this.senderName());
     return title.length > 0 ? title : this.i18n.t('notifications.untitled');
   });
 
   readonly visibleBody = computed(() => {
-    const body = visibleNoticeBody(this.item().body);
-    if (body.length > 0) return body;
-    return this.detail()?.trim() ?? '';
+    return resolveNotificationBody(this.item(), this.i18n, this.detail());
   });
 
   /** How long ago it arrived: "Hace 4 minutos". */
@@ -406,12 +369,36 @@ export class NotificationCardComponent {
 
   /** True if the notification is a final 5-year expiration notice. */
   readonly isFinalExpiration = computed(() => {
-    const text = (this.item().title + ' ' + this.item().body).toLowerCase();
-    // If it's a 90-day preaviso, it is an early warning, not final expiration
-    if (text.includes('preaviso') || text.includes('90 d') || text.includes('90d')) {
+    const type = (this.item().notificationType ?? '').toUpperCase();
+    if (type.includes('PREAVISO') || type.includes('90D') || type.includes('90_D')) {
       return false;
     }
-    return text.includes('vencimiento') || text.includes('5 años') || text.includes('5a');
+    if (
+      type.includes('VENCIMIENTO') ||
+      type.includes('5A') ||
+      type.includes('5Y') ||
+      type.includes('EXPIR')
+    ) {
+      return true;
+    }
+    const text = (this.item().title + ' ' + this.item().body).toLowerCase();
+    // If it's a 90-day preaviso, it is an early warning, not final expiration
+    if (
+      text.includes('preaviso') ||
+      text.includes('90 d') ||
+      text.includes('90d') ||
+      text.includes('90 day')
+    ) {
+      return false;
+    }
+    return (
+      text.includes('vencimiento') ||
+      text.includes('5 años') ||
+      text.includes('5a') ||
+      text.includes('5 years') ||
+      text.includes('5y') ||
+      text.includes('expiration')
+    );
   });
 
   /** Text label for the urgent badge. */
@@ -450,16 +437,6 @@ export class NotificationCardComponent {
     this.handleAction();
   }
 
-  /** The notice has a button of its own: the server marked it, or sent a label. */
-  showsAction(): boolean {
-    const current = this.item();
-    return (
-      current.isActionable === true ||
-      Boolean(current.actionLabel?.trim()) ||
-      Boolean(current.actionType?.trim())
-    );
-  }
-
   /**
    * Keyboard accessibility: Enter or Space triggers the action, except on the menu button.
    */
@@ -490,45 +467,6 @@ export class NotificationCardComponent {
 
   private handleAction(): void {
     this.actionSelected.emit(this.item());
-  }
-
-  isActionDisabled(): boolean {
-    const current = this.item();
-    return (
-      this.executingActionId() === current.id ||
-      isActionExecuted(current) ||
-      this.isActionLocallyExecuted()
-    );
-  }
-
-  getActionLabel(): string {
-    const current = this.item();
-    if (isActionExecuted(current) || this.isActionLocallyExecuted()) {
-      return this.i18n.t('notifications.actionExecuted');
-    }
-    return current.actionLabel ?? this.i18n.t('notifications.executeAction');
-  }
-
-  onExecuteAction(event: MouseEvent): void {
-    event.stopPropagation();
-    const current = this.item();
-    if (this.isActionDisabled()) {
-      return;
-    }
-
-    this.executingActionId.set(current.id);
-    this.notificationsService.executeAction(current.id).subscribe({
-      next: response => {
-        this.executingActionId.set(null);
-        this.isActionLocallyExecuted.set(true);
-        this.toast.success(response.message ?? this.i18n.t('notifications.actionSuccess'));
-        this.notificationsService.markAsRead(current.id);
-      },
-      error: (_err: HttpErrorResponse) => {
-        this.executingActionId.set(null);
-        this.toast.error(this.i18n.t('notifications.actionError'));
-      },
-    });
   }
 }
 

@@ -102,5 +102,5 @@ export function formatDay(
       return format.date(new Date(time));
     }
   }
-  return format.date(dateTime, 'UTC');
+  return format.date(match[0], 'UTC');
 }

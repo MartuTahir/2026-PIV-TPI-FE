@@ -86,6 +86,8 @@ export function roadmapErrorMessage(err: unknown, fallback: string, i18n: I18nPo
     });
   }
   const rawCode = details.backendCode ?? details.code ?? 'unknown';
+  if (rawCode === 'section.too-deep' || rawCode === 'ROADMAP_SECTION_TOO_DEEP')
+    return i18n.t('graphEditor.save.sectionTooDeep');
   if (rawCode === 'courses.not-owned-by-roadmap') return i18n.t('roadmapStore.courseManagement');
   const code = Object.hasOwn(LEGACY_CODES, rawCode) ? LEGACY_CODES[rawCode] : rawCode;
   const problem = toProblemDetails({

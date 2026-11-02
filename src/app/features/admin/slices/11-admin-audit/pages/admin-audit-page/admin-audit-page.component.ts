@@ -7,6 +7,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -15,14 +16,22 @@ import { Observable, filter, last, map, of, switchMap, take, throwError, timeout
 import {
   GenericButton,
   GenericCallout,
+  GenericEmptyState,
   GenericPagination,
   GenericSkeleton,
+  GenericTabItem,
+  GenericTabs,
   GenericTitle,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { SystemSettingsService } from '../../../../../../core/config/system-settings';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
 import { ExportService } from '../../../../../../core/services/export.service';
@@ -35,7 +44,10 @@ import {
   AuditExport,
   AuditExportFormat,
   AUDIT_PAGE_SIZE,
+  AUDIT_PAGE_SIZE_OPTIONS,
   AuditFilters,
+  AuditPage,
+  AuditQuery,
   EMPTY_AUDIT_FILTERS,
   MAX_EXPORT_ROWS,
 } from '../../data-access/admin-audit.models';
@@ -44,17 +56,23 @@ import {
   AUDIT_CSV_COLUMNS,
   MISSING_VALUE,
   personIdsOf,
+  personLabel,
   resourceKeyOf,
   toAuditExportRow,
 } from '../../data-access/audit-entry.view';
 import { AuditErrorView, describeAuditError } from '../../data-access/audit-error';
-import { eventLabelKey } from '../../data-access/audit-event-types';
+import { auditActorLabelKey, eventLabelKey } from '../../data-access/audit-event-types';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { AdminAuditFiltersComponent } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import { AdminAuditTableComponent } from '../../ui/admin-audit-table/admin-audit-table.component';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { AuditChangeDrawerComponent } from '../../ui/audit-change-drawer/audit-change-drawer.component';
+import { refreshWhileVisible } from '../../data-access/audit-live-refresh';
 import { ADMIN_AUDIT_HELP_TOPICS } from '../../help-topics';
+import { UsersAuditPanelComponent } from '../users-audit-panel/users-audit-panel.component';
+
+/** The audit sources the screen shows, one tab each. */
+export type AuditTab = 'parameters' | 'users';
 
 /** Shown when the export stopped at the cap: the file does not hold every match. */
 
@@ -91,14 +109,19 @@ export class AuditPdfJobError extends Error {
   imports: [
     AnnouncePaginationDirective,
     GenericSkeleton,
-    GenericCallout,
     GenericButton,
+    GenericCallout,
+    GenericEmptyState,
     GenericPagination,
+    GenericTabs,
     GenericTitle,
+    GenericViewToggle,
+    ErrorStateComponent,
     AdminAuditExportComponent,
     AdminAuditFiltersComponent,
     AdminAuditTableComponent,
     AuditChangeDrawerComponent,
+    UsersAuditPanelComponent,
     TPipe,
     HelpHintComponent,
   ],
@@ -119,8 +142,71 @@ export class AdminAuditPageComponent {
   private readonly format = inject(RegionalFormatService);
   private readonly systemSettings = inject(SystemSettingsService);
   protected readonly userLookup = inject(UserLookupService);
+  private readonly tokenStore = inject(TokenStoreService);
+  private readonly permissions = inject(PermissionsService);
 
   protected readonly help = ADMIN_AUDIT_HELP_TOPICS;
+
+  /**
+   * The session has no organization (a platform account). The audit is the organization's: the
+   * Backoffice answers it only with an `X-Organization-Id`, so here the page asks nothing and
+   * explains it. Strictly `null`: `undefined` is a session without claims yet, not the platform.
+   */
+  readonly platformScope = computed(() => this.tokenStore.organizationId() === null);
+
+  /**
+   * Changes whenever the session becomes another account or organization. The Backoffice reads the
+   * history of the session's organization, so the rows and the page of the previous one must not
+   * stay on screen: the query and the page start over.
+   */
+  private readonly scope = computed(() => this.tokenStore.scopeRevision());
+
+  /**
+   * Whether the users and access history is offered. It needs `users.audit.read`, apart from the
+   * Backoffice code the route asks: without it users-service would answer 403.
+   */
+  readonly canReadUsersAudit = computed(() => this.permissions.can('readUsersAudit'));
+
+  /**
+   * The tab on screen: the Backoffice parameters, or users and access (users-service). It starts
+   * over on the parameters whenever the users code is lost or granted, so a session that loses
+   * `users.audit.read` with the users tab open is never left on a tab it cannot read.
+   */
+  readonly activeTab = linkedSignal<boolean, AuditTab>({
+    source: this.canReadUsersAudit,
+    computation: () => 'parameters',
+  });
+  /**
+   * Whether the users tab was ever opened: its history is asked for only once it is wanted. It is
+   * forgotten with the users code, so its panel is unmounted and stops asking users-service.
+   */
+  readonly usersTabOpened = linkedSignal<boolean, boolean>({
+    source: this.canReadUsersAudit,
+    computation: () => false,
+  });
+
+  readonly tabs = computed<GenericTabItem[]>(() => {
+    // t() does not read the language signal: reading it here re-labels the tabs on a switch.
+    this.i18n.lang();
+    return [
+      { id: 'parameters', label: this.i18n.t('admin.backoffice.audit.tabs.parameters') },
+      { id: 'users', label: this.i18n.t('admin.backoffice.audit.tabs.users') },
+    ];
+  });
+
+  selectTab(id: string): void {
+    if ((id !== 'parameters' && id !== 'users') || this.platformScope()) {
+      return;
+    }
+    if (id === 'users' && !this.canReadUsersAudit()) {
+      return;
+    }
+    this.closeChange();
+    this.activeTab.set(id);
+    if (id === 'users') {
+      this.usersTabOpened.set(true);
+    }
+  }
 
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   /** The headers of the loaded table, in its order, so the skeleton has its shape. */
@@ -129,28 +215,75 @@ export class AdminAuditPageComponent {
     'admin.backoffice.audit.table.columns.user',
     'admin.backoffice.audit.table.columns.event',
     'admin.backoffice.audit.table.columns.resource',
+    'admin.backoffice.audit.table.columns.resourceKey',
+    'admin.backoffice.audit.table.columns.change',
   ];
   /**
    * Filters of the query, as the filter bar emits them. Null until its first emission, which
    * carries the period it shows: the page asks nothing before, so it never queries twice on start.
    */
   readonly appliedFilters = signal<AuditFilters | null>(null);
-  readonly offset = signal(0);
-  readonly pageSize = AUDIT_PAGE_SIZE;
+  readonly offset = linkedSignal({ source: this.scope, computation: () => 0 });
+  /** Whether the page shows as a table or as cards. */
+  readonly view = signal<ViewMode>('list');
+  /** Rows per page the ADMIN picked; the backend pages by offset, so changing it starts over. */
+  readonly pageSize = signal(AUDIT_PAGE_SIZE);
+  readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
 
-  readonly auditResource = this.service.auditResource(() => {
+  /** What the page asks for; nothing in a platform session or before the filters are known. */
+  private readonly query = computed<AuditQuery | undefined>(() => {
+    // Another session asks again even with the same filters: the history is of its organization.
+    this.scope();
     const filters = this.appliedFilters();
-    return filters ? { filters, offset: this.offset() } : undefined;
+    return filters && !this.platformScope()
+      ? { filters, offset: this.offset(), pageSize: this.pageSize(), sort: this.sort() }
+      : undefined;
   });
 
-  /** Loading: the filters are not known yet, or the page is on its way. */
-  readonly loading = computed(
-    () => this.appliedFilters() === null || this.auditResource.isLoading(),
+  /**
+   * Order the ADMIN picked on a header, as the backend names it (`entity_key,asc`); `undefined`
+   * is the newest first the backend answers by itself. It starts over with the session.
+   */
+  readonly sort = linkedSignal<number, string | undefined>({
+    source: this.scope,
+    computation: () => undefined,
+  });
+
+  /** The PDF is a Backoffice report that does not take the free text, so it is offered without it. */
+  readonly exportFormats = computed<AuditExportFormat[]>(() =>
+    (this.appliedFilters()?.q ?? '') === '' ? ['json', 'csv', 'pdf'] : ['json', 'csv'],
   );
 
-  readonly entries = computed(() => this.auditResource.value()?.items ?? []);
-  readonly total = computed(() => this.auditResource.value()?.total ?? null);
-  readonly nextOffset = computed(() => this.auditResource.value()?.nextOffset ?? null);
+  readonly auditResource = this.service.auditResource(() => this.query());
+
+  /**
+   * The last page read for the query on screen. A failed refresh leaves the resource in error,
+   * where it holds no value; this keeps the records already read so the failure can show inline
+   * above them. A new query drops it: the records of another filter never sit under this one.
+   */
+  private readonly lastPage = linkedSignal<AuditQuery | undefined, AuditPage | undefined>({
+    source: () => this.query(),
+    computation: () => undefined,
+  });
+
+  /**
+   * The page to show. `value()` throws while a resource is in error, so it is only read once
+   * `hasValue()` says so; after a failure the page of the last successful read stays.
+   */
+  private readonly loadedPage = computed<AuditPage | undefined>(() =>
+    this.auditResource.hasValue() ? this.auditResource.value() : this.lastPage(),
+  );
+
+  /** Loading: the filters are not known yet, or the first page is on its way. */
+  readonly loading = computed(
+    () =>
+      this.appliedFilters() === null ||
+      (this.auditResource.isLoading() && this.loadedPage() === undefined),
+  );
+
+  readonly entries = computed(() => this.loadedPage()?.items ?? []);
+  readonly total = computed(() => this.loadedPage()?.total ?? null);
+  readonly nextOffset = computed(() => this.loadedPage()?.nextOffset ?? null);
 
   /** Full name of each account the page has read, by account id: the screen never shows the id. */
   readonly personNames = computed<ReadonlyMap<string, string>>(
@@ -164,8 +297,20 @@ export class AdminAuditPageComponent {
   );
 
   constructor() {
+    // No service pushes audit events: the page asks again by itself, keeping what is on screen.
+    // Only the tab on screen asks: the other one stays mounted, hidden.
+    refreshWhileVisible(
+      () => this.refreshInBackground(),
+      () => this.activeTab() === 'parameters',
+    );
     // The actors (and account-id resources) of the page on screen are asked for by name.
     effect(() => this.userLookup.request(personIdsOf(this.entries())));
+    // Remembers the page of every successful read, for the case where the next refresh fails.
+    effect(() => {
+      if (this.auditResource.hasValue()) {
+        this.lastPage.set(this.auditResource.value());
+      }
+    });
   }
 
   readonly failure = computed<AuditErrorView | null>(() => {
@@ -218,6 +363,27 @@ export class AdminAuditPageComponent {
     return [resourceKeyOf(entry), event, moment].filter(part => part !== '').join(' · ');
   });
 
+  /**
+   * Who made the open change, as the table names them: the platform itself, else the person's
+   * name (never the account id). Empty when the entry records no actor, so the drawer words its
+   * sentence without one instead of naming "—".
+   */
+  readonly openChangeActor = computed(() => {
+    this.i18n.lang();
+    const actorId = this.openChange()?.actorId?.trim() ?? '';
+    if (actorId === '') {
+      return '';
+    }
+    const systemKey = auditActorLabelKey(actorId);
+    if (systemKey) {
+      return this.i18n.t(systemKey);
+    }
+    return personLabel(actorId, this.personNames(), {
+      unnamed: this.i18n.t('admin.backoffice.audit.table.unnamedPerson'),
+      resolving: this.userLookup.pending(),
+    });
+  });
+
   showChange(eventId: string): void {
     this.openChangeId.set(eventId);
   }
@@ -227,7 +393,7 @@ export class AdminAuditPageComponent {
   }
 
   /** Zero-based page of the library paginator, derived from the offset on screen. */
-  readonly pageIndex = computed(() => Math.floor(this.offset() / AUDIT_PAGE_SIZE));
+  readonly pageIndex = computed(() => Math.floor(this.offset() / this.pageSize()));
 
   /**
    * Records the paginator counts. Without a backend total it knows only what was read so far,
@@ -239,7 +405,7 @@ export class AdminAuditPageComponent {
       return total;
     }
     const seen = this.offset() + this.entries().length;
-    return this.nextOffset() === null ? seen : seen + AUDIT_PAGE_SIZE;
+    return this.nextOffset() === null ? seen : seen + this.pageSize();
   });
 
   readonly rangeLabel = computed(() => {
@@ -251,6 +417,9 @@ export class AdminAuditPageComponent {
     const last = this.offset() + count;
     const total = this.total();
     this.i18n.lang();
+    if (total === 1) {
+      return this.i18n.t('admin.backoffice.audit.table.rangeSingle');
+    }
     return total === null
       ? this.i18n.t('admin.backoffice.audit.table.rangeOpen', { from: first, to: last })
       : this.i18n.t('admin.backoffice.audit.table.range', { from: first, to: last, total });
@@ -302,7 +471,34 @@ export class AdminAuditPageComponent {
    */
   goToPage(index: number): void {
     this.closeChange();
-    this.offset.set(Math.max(0, index) * AUDIT_PAGE_SIZE);
+    this.offset.set(Math.max(0, index) * this.pageSize());
+  }
+
+  /** Orders the whole history on the server by a column and goes back to the first page. */
+  setSort(sort: string): void {
+    if (sort === this.sort()) {
+      return;
+    }
+    this.closeChange();
+    this.sort.set(sort);
+    this.offset.set(0);
+  }
+
+  /** Changes the rows per page and goes back to the first page: the old offset has no meaning. */
+  setPageSize(size: number): void {
+    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+      return;
+    }
+    this.closeChange();
+    this.pageSize.set(size);
+    this.offset.set(0);
+  }
+
+  /** Asks for the page on screen again, unless the filters are not known or it is on its way. */
+  private refreshInBackground(): void {
+    if (this.query() !== undefined && !this.auditResource.isLoading()) {
+      this.auditResource.reload();
+    }
   }
 
   retry(): void {
@@ -328,7 +524,7 @@ export class AdminAuditPageComponent {
       return;
     }
     this.service
-      .fetchForExport(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS)
+      .fetchForExport(this.appliedFilters() ?? EMPTY_AUDIT_FILTERS, this.sort())
       .pipe(
         // The CSV names every actor of the export, not only the ones of the page on screen.
         switchMap(result => (format === 'csv' ? this.withNames(result) : of(result))),

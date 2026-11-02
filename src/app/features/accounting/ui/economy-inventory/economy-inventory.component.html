@@ -1,7 +1,8 @@
-<div class="inventory" cdkDropListGroup>
+<div class="inventory" [class.menu-layout]="menuLayout()" cdkDropListGroup>
   <app-inventory-suitcase
     class="suitcase"
     [label]="backpackLabel()"
+    [horizontal]="menuLayout()"
     [backpack]="course().backpack"
     [model]="backpackModel()"
     [stashMove]="stashMove()"
@@ -20,14 +21,46 @@
     (dragStarted)="dragStarted($event)"
     (dragEnded)="dragEnded()"
   />
-
-  <generic-section-card
-    class="catalog"
-    icon="bag"
-    [headingLevel]="2"
-    [title]="'accounting.inventory.filters.title' | t"
-  >
+  @if (menuLayout()) {
+    <section
+      class="catalog catalog-flat"
+      [attr.aria-label]="'accounting.inventory.filters.title' | t"
+    >
+      <header class="catalog-flat-heading">
+        <generic-text size="sm" role="heading" aria-level="2">
+          {{ 'accounting.inventory.filters.title' | t }}
+        </generic-text>
+        <app-help-hint [topic]="help.available" />
+      </header>
+      <ng-container [ngTemplateOutlet]="catalogContent" />
+    </section>
+  } @else {
+    <generic-section-card
+      class="catalog"
+      icon="bag"
+      [headingLevel]="2"
+      [title]="'accounting.inventory.filters.title' | t"
+    >
+      <ng-container [ngTemplateOutlet]="catalogContent" />
+    </generic-section-card>
+    <app-help-hint
+      class="title-hint"
+      appHelpHintBesideTitle="generic-section-card.catalog header h2"
+      [topic]="help.available"
+    />
+    <app-item-ledger
+      class="ledger"
+      [entries]="ledgerEntries()"
+      [courseId]="course().courseId"
+      [loading]="ledgerLoading()"
+      [error]="ledgerError()"
+      (retry)="ledgerRetry.emit()"
+    />
+  }
+  <!-- Share the same live items and interactions between the full catalog and the menu strip. -->
+  <ng-template #catalogContent>
     <app-inventory-filters
+      [compact]="menuLayout()"
       [filters]="filters()"
       [menus]="filterMenus()"
       [sortOptions]="sortOptions()"
@@ -113,13 +146,7 @@
         </div>
       }
     </app-inventory-filters>
-  </generic-section-card>
-  <!-- What each item status means, beside the title of the list (the kit card has no slot there). -->
-  <app-help-hint
-    class="title-hint"
-    appHelpHintBesideTitle="generic-section-card.catalog header h2"
-    [topic]="help.available"
-  />
+  </ng-template>
 
   <ng-template
     cdkConnectedOverlay

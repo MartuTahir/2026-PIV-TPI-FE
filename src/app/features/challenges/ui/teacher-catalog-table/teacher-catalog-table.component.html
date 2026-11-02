@@ -41,6 +41,11 @@
                 {{ 'teacherCatalog.shared' | t }}
               </generic-badge>
             }
+            @if (poolBadge(item); as pool) {
+              <generic-badge class="pool-badge" tone="primary" appearance="soft" size="sm">
+                {{ pool.key | t: { count: pool.count } }}
+              </generic-badge>
+            }
             <span class="fact-note">
               {{ (item.mandatory ? 'teacherCatalog.mandatory' : 'teacherCatalog.optional') | t }}
             </span>
@@ -115,6 +120,11 @@
             @if (item.sharingId) {
               <generic-badge class="shared-badge" tone="secondary" appearance="soft" size="sm">
                 {{ 'teacherCatalog.shared' | t }}
+              </generic-badge>
+            }
+            @if (poolBadge(item); as pool) {
+              <generic-badge class="pool-badge" tone="primary" appearance="soft" size="sm">
+                {{ pool.key | t: { count: pool.count } }}
               </generic-badge>
             }
           </div>

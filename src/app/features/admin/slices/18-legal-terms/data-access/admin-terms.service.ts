@@ -46,13 +46,18 @@ function nextDay(day: string): string {
 export class AdminTermsService {
   private readonly http = inject(HttpGenericService);
 
+  /** The page shows a failed read in its own callout, so no global toast. */
   versionsResource(): HttpResourceRef<AdminTermsVersion[] | undefined> {
-    return this.http.resource<AdminTermsVersion[]>(() => API.adminTermsVersions);
+    return this.http.resource<AdminTermsVersion[]>(() => ({
+      url: API.adminTermsVersions,
+      context: quietContext(),
+    }));
   }
 
   /**
    * The audit log, newest first, one page at a time. Nothing is asked while `query` gives nothing
-   * (the audit is closed), and every filter that is left empty stays out of the request.
+   * (the audit is closed), and every filter that is left empty stays out of the request. The audit
+   * panel shows a failed read in its own callout, so no global toast.
    */
   auditResource(
     query: () => { filters: TermsAuditFilters; page: number; size: number } | undefined,
@@ -65,9 +70,10 @@ export class AdminTermsService {
       if (filters.action) params['action'] = filters.action;
       if (filters.version.trim()) params['version'] = filters.version.trim();
       if (filters.user.trim()) params['user'] = filters.user.trim();
+      if (filters.role) params['role'] = filters.role;
       if (filters.from) params['from'] = `${filters.from}T00:00:00Z`;
       if (filters.to) params['to'] = `${nextDay(filters.to)}T00:00:00Z`;
-      return { url: API.adminTermsAudit, params };
+      return { url: API.adminTermsAudit, params, context: quietContext() };
     });
   }
 
@@ -75,21 +81,24 @@ export class AdminTermsService {
     return this.http.resource<LegalSettings>(() => API.adminLegalSettings);
   }
 
-  /** `201 Created`, body is just `{ id }` (not the full version) - callers reload the list for that. */
+  /**
+   * `201 Created`, body is just `{ id }` (not the full version) - callers reload the list for that.
+   * The editor shows the failure beside the draft, so no global toast.
+   */
   create(body: AdminTermsVersionRequest): Observable<{ id: string }> {
     return this.http.post<{ id: string }, Record<string, unknown>>(
       API.adminTermsVersions,
       toWireBody(body),
-      { context: skipCaseConversion() },
+      { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
-  /** `204 No Content` - no response body. */
+  /** `204 No Content` - no response body. The editor shows the failure, so no global toast. */
   update(id: string, body: AdminTermsVersionRequest): Observable<void> {
     return this.http.patch<void, Record<string, unknown>>(
       API.adminTermsVersion(id),
       toWireBody(body),
-      { context: skipCaseConversion() },
+      { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) },
     );
   }
 

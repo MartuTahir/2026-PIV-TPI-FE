@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { I18nPort } from '../../i18n';
 import { provideFakeI18n } from '../../i18n/i18n-testing';
+import { LoggerService } from '../../logger/logger.service';
 import { LanguageSwitcherComponent } from './language-switcher.component';
 
 describe('LanguageSwitcherComponent', () => {
@@ -31,6 +32,7 @@ describe('LanguageSwitcherComponent', () => {
   });
 
   afterEach(() => {
+    localStorage.clear();
     TestBed.resetTestingModule();
   });
 
@@ -56,5 +58,35 @@ describe('LanguageSwitcherComponent', () => {
 
     expect(i18n.lang()).toBe('en');
     expect(getSelect().value).toBe('en');
+  });
+
+  it('remembers the picked language as the person preference', async () => {
+    // GIVEN
+    const select = vi.spyOn(i18n, 'selectLang');
+
+    // WHEN
+    getSelect().value = 'en';
+    getSelect().dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    // THEN
+    expect(select).toHaveBeenCalledWith('en');
+    expect(localStorage.getItem('tpi.lang')).toBe('en');
+  });
+
+  it('keeps the current language and logs when the picked dictionary fails to load', async () => {
+    // GIVEN
+    const logger = TestBed.inject(LoggerService);
+    const error = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    vi.spyOn(i18n, 'selectLang').mockRejectedValue(new Error('404 en'));
+
+    // WHEN
+    getSelect().value = 'en';
+    getSelect().dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    // THEN: no unhandled rejection, the language stays and the failure is logged
+    expect(i18n.lang()).toBe('es');
+    expect(error).toHaveBeenCalledTimes(1);
   });
 });

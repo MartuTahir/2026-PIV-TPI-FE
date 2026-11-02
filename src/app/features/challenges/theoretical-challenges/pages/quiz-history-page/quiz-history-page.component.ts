@@ -1,0 +1,303 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericCallout,
+  GenericConfirmModal,
+  GenericDisclosure,
+  GenericEmptyState,
+  GenericSpinner,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
+
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { AppDateTimePipe } from '../../../../../core/format';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
+import { ChallengesService } from '../../../data-access/challenges.service';
+import { readChallengeAuthoringContext } from '../../../utils/challenge-authoring-context.util';
+import { CohortParticipant } from '../../../../courses/data-access/cohort-participant.models';
+import { CohortParticipantsService } from '../../../../courses/data-access/cohort-participants.service';
+import { ChallengeHistoryEntry } from '../../data-access/content-catalog.models';
+import { QUIZ_RETURNS, quizReturnUrl } from '../../data-access/quiz-links';
+import { entryDetail } from './quiz-history-detail';
+import { formatCents, gradeScaleOf, toScaleCents } from '../../data-access/grade-scale';
+import { ContentCatalogService } from '../../data-access/content-catalog.service';
+
+/** Questions listed with their points before and after; past this the rest is a count, not more lines. */
+const MAX_POINT_LINES = 5;
+
+/** The roles that can edit a quiz, the only ones a history entry can name. */
+const EDITOR_ROLES: readonly string[] = ['PROFESSOR', 'GESTOR'];
+
+/** A question of a snapshot the backend saved with the entry. */
+interface SnapshotQuestion {
+  itemVersionId: number;
+  order: number;
+  points: number;
+}
+
+function snapshotQuestions(snapshot: unknown): SnapshotQuestion[] {
+  const items = (snapshot as { items?: unknown } | null | undefined)?.items;
+  return Array.isArray(items) ? (items as SnapshotQuestion[]) : [];
+}
+
+/** What the course calls a person: their full name, or the two names it holds apart. */
+function personName(person: CohortParticipant): string {
+  const full = person.fullName?.trim();
+  if (full) return full;
+  return `${person.firstName ?? ''} ${person.lastName ?? ''}`.trim();
+}
+
+@Component({
+  selector: 'app-quiz-history-page',
+  imports: [
+    AppDateTimePipe,
+    RouterLink,
+    GenericButton,
+    GenericButtonStyle,
+    GenericCallout,
+    GenericConfirmModal,
+    GenericDisclosure,
+    GenericEmptyState,
+    GenericSpinner,
+    GenericTitle,
+    TPipe,
+  ],
+  template: `
+    <section class="history-page" [attr.aria-busy]="history.isLoading() || restoring()">
+      <header>
+        <generic-title [level]="1">{{ 'quizHistory.title' | t }}</generic-title>
+      </header>
+      @if (history.isLoading()) {
+        <generic-spinner [label]="'quizHistory.loading' | t" />
+      } @else if (history.error()) {
+        <generic-callout tone="danger" [title]="'quizHistory.loadFailed' | t">
+          <generic-button variant="secondary" (click)="history.reload()">
+            {{ 'quizHistory.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      } @else if (!history.value()?.length) {
+        <generic-empty-state [title]="'quizHistory.empty' | t" />
+      } @else {
+        <ol>
+          @for (entry of history.value() ?? []; track entry.id) {
+            <li>
+              <generic-disclosure
+                [title]="'quizHistory.version' | t: { number: entry.versionNumber }"
+                [summary]="operation(entry.operation)"
+              >
+                <p>{{ actorLine(entry) }}</p>
+                <p>{{ entry.occurredAt | appDateTime }}</p>
+                <p>{{ detail(entry) }}</p>
+                @for (line of pointLines(entry); track $index) {
+                  <p class="point-change">{{ line }}</p>
+                }
+                <a
+                  genericButton
+                  variant="secondary"
+                  [routerLink]="['/challenges/theoretical/quizzes', entry.contentId, 'preview']"
+                  [queryParams]="previewQuery()"
+                >
+                  {{ 'quizHistory.viewVersion' | t }}
+                </a>
+                @if (canRestore() && entry.operation !== 'DEACTIVATE') {
+                  <generic-button variant="primary" (click)="selected.set(entry)">
+                    {{ 'quizHistory.restore' | t }}
+                  </generic-button>
+                }
+              </generic-disclosure>
+            </li>
+          }
+        </ol>
+      }
+      @if (error()) {
+        <generic-callout tone="danger" [title]="'quizHistory.actionFailed' | t">
+          <p>{{ error() }}</p>
+        </generic-callout>
+      }
+      @if (selected(); as entry) {
+        <generic-confirm-modal
+          [open]="true"
+          [title]="'quizHistory.confirmTitle' | t"
+          [message]="'quizHistory.confirmMessage' | t: { number: entry.versionNumber }"
+          [confirmLabel]="'quizHistory.restore' | t"
+          [cancelLabel]="'quizHistory.cancel' | t"
+          (confirmed)="restore(entry)"
+          (cancelled)="selected.set(null)"
+        />
+      }
+    </section>
+  `,
+  styles: [
+    `
+      .history-page {
+        display: grid;
+        gap: var(--page-gap);
+      }
+    `,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class QuizHistoryPageComponent implements OnInit {
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  private readonly participants = inject(CohortParticipantsService);
+  /** What the entry link carried: the preview of a version hands it back to this screen. */
+  private readonly entryContext = readChallengeAuthoringContext(this.route.snapshot.queryParamMap);
+  readonly challengeId = input.required<string>();
+  readonly courseCohortId = input<string>();
+  private readonly catalog = inject(ContentCatalogService);
+  private readonly context = inject(CohortContextFacade);
+  private readonly permissions = inject(PermissionsService);
+  private readonly challenges = inject(ChallengesService);
+  private readonly i18n = inject(I18nPort);
+  readonly history = this.catalog.historyResource(() => this.challengeId());
+  readonly challenge = this.challenges.getChallengeResource(() => this.challengeId());
+  readonly canRestore = computed(
+    () =>
+      !!this.courseCohortId() &&
+      this.context.cohort()?.id === this.courseCohortId() &&
+      (!this.context.membership() ||
+        this.context.membership()?.courseCohortId === this.courseCohortId()) &&
+      this.context.canWrite() &&
+      this.permissions.can('writeTheoreticalQuizzes') &&
+      this.challenge.hasValue() &&
+      this.challenge.value()?.status !== 'ARCHIVED',
+  );
+  /** Who can edit the quiz in the course: the history names them, it only holds their ids. */
+  private readonly editors = EDITOR_ROLES.map(role =>
+    this.participants.getCohortParticipantsResource(
+      () => this.courseCohortId(),
+      () => '',
+      () => role,
+      () => 0,
+      () => 100,
+      { quiet: true },
+    ),
+  );
+  private readonly editorNames = computed(
+    () =>
+      new Map(
+        this.editors
+          .flatMap(editors => (editors.hasValue() ? (editors.value()?.content ?? []) : []))
+          .map((person): [string, string] => [person.userId, personName(person)])
+          .filter(([, name]) => name !== ''),
+      ),
+  );
+  /** The query of the link to a version's preview: where it came from, and which quiz and course. */
+  protected readonly previewQuery = computed(() => ({
+    from: 'history',
+    challengeId: this.challengeId(),
+    ...this.entryContext,
+  }));
+  /** The version number of each content the history knows, to name the one a restore went back to. */
+  private readonly versionOfContent = computed(
+    () =>
+      new Map(
+        (this.history.hasValue() ? (this.history.value() ?? []) : []).map(entry => [
+          entry.contentId,
+          entry.versionNumber,
+        ]),
+      ),
+  );
+  readonly selected = signal<ChallengeHistoryEntry | null>(null);
+  readonly restoring = signal(false);
+  readonly error = signal<string | null>(null);
+
+  constructor() {
+    // The way back is the editor the professor came from, with the course and the way out it had, not
+    // the theory area, which has no screen of its own.
+    inject(BreadcrumbService).bindParentCrumb(() => {
+      this.i18n.lang();
+      return {
+        label: this.i18n.t(QUIZ_RETURNS.editor.labelKey),
+        path: quizReturnUrl(this.router, 'editor', this.challengeId(), this.entryContext),
+      };
+    });
+  }
+
+  ngOnInit(): void {
+    const id = this.courseCohortId();
+    if (id) this.context.loadCohort(id);
+  }
+
+  /** Who changed it: their name and, when they are a teacher or a manager, their role. */
+  actorLine(entry: ChallengeHistoryEntry): string {
+    const actor = this.editorNames().get(entry.actorId) ?? this.i18n.t('quizHistory.actorUnknown');
+    const role = entry.actorRole && EDITOR_ROLES.includes(entry.actorRole) ? entry.actorRole : null;
+    return role
+      ? this.i18n.t('quizHistory.actor', { actor, role: this.i18n.t(`quizHistory.roles.${role}`) })
+      : this.i18n.t('quizHistory.actorNoRole', { actor });
+  }
+
+  /** The questions whose points changed, as the professor reads them: by position, in the quiz scale. */
+  pointLines(entry: ChallengeHistoryEntry): string[] {
+    if (entry.operation !== 'EDIT_POINTS') return [];
+    const before = new Map(
+      snapshotQuestions(entry.detail['before']).map(question => [question.itemVersionId, question]),
+    );
+    const after = entry.detail['after'];
+    const scale = gradeScaleOf((after as { gradeScale?: 10 | 100 } | undefined)?.gradeScale);
+    const show = (points: number): string => formatCents(toScaleCents(points, scale));
+    const changed = snapshotQuestions(after).filter(question => {
+      const was = before.get(question.itemVersionId);
+      return was !== undefined && Number(was.points) !== Number(question.points);
+    });
+    const lines = changed.slice(0, MAX_POINT_LINES).map(question =>
+      this.i18n.t('quizHistory.pointChange', {
+        position: question.order,
+        from: show(before.get(question.itemVersionId)?.points ?? 0),
+        to: show(question.points),
+      }),
+    );
+    return changed.length > MAX_POINT_LINES
+      ? [
+          ...lines,
+          this.i18n.t('quizHistory.pointChangesMore', { count: changed.length - MAX_POINT_LINES }),
+        ]
+      : lines;
+  }
+
+  operation(value: ChallengeHistoryEntry['operation']): string {
+    return this.i18n.t(`quizHistory.operations.${value}`);
+  }
+
+  /** What the entry changed, told in words. */
+  detail(entry: ChallengeHistoryEntry): string {
+    const restored = entry.restoredFromContentId;
+    return entryDetail(
+      entry,
+      restored ? this.versionOfContent().get(restored) : undefined,
+      this.i18n,
+    );
+  }
+
+  restore(entry: ChallengeHistoryEntry): void {
+    this.selected.set(null);
+    if (!this.canRestore() || this.restoring()) return;
+    this.restoring.set(true);
+    this.error.set(null);
+    this.catalog.restore(this.challengeId(), entry.contentId).subscribe({
+      next: () => {
+        this.restoring.set(false);
+        this.history.reload();
+      },
+      error: () => {
+        this.restoring.set(false);
+        this.error.set(this.i18n.t('quizHistory.restoreFailed'));
+      },
+    });
+  }
+}

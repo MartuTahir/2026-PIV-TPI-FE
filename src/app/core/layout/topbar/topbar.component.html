@@ -1,46 +1,66 @@
-<generic-topbar class="topbar">
-  <!-- On the role's home the trail is empty: the bar shows only the home shortcut. -->
-  <generic-breadcrumb
-    [items]="breadcrumb.items()"
-    [showHome]="true"
-    [homeLabel]="'navbar.breadcrumbHome' | t"
-    [navLabel]="'navbar.breadcrumb' | t"
-    (homeClick)="goHome()"
-    (itemClick)="breadcrumb.go($event)"
-  />
+<generic-topbar
+  [notificationsLabel]="'kit.topbar.notifications' | t"
+  [messagesLabel]="'kit.topbar.messages' | t"
+  [unreadLabel]="'kit.topbar.unread' | t"
+  class="topbar"
+  [class.with-brand]="showBrand()"
+>
+  @if (routePrefix()) {
+    <app-organization-brand
+      class="tpi-brand brand"
+      [homePath]="homePath()"
+      [customBrand]="true"
+      [organizationName]="brandName()"
+      [organizationLogoUrl]="brandLogoUrl()"
+    />
+  } @else if (logoEnabled) {
+    <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
+  } @else if (showBrand()) {
+    <a class="tpi-brand brand" [routerLink]="homePath()" [attr.aria-label]="'navbar.home' | t">
+      {{ brandName() || ('organization.platform.navigation.brand' | t) }}
+    </a>
+  }
 
   <div end class="actions">
-    @if (hasChat()) {
-      <generic-popover
-        [triggerLabel]="
-          unreadTotal() > 0
-            ? ('chat.panel.triggerUnread' | t: { count: unreadLabel() })
-            : (chat.labelKey | t)
-        "
-        [panelLabel]="'chat.panel.title' | t"
-        placement="bottom"
-        alignment="end"
-        [width]="384"
-        [closeOnOutsideClick]="!chatExpanded()"
-        [closeOnFocusOut]="!chatExpanded()"
-        [open]="chatPanel.isOpen()"
-        (openChange)="onChatOpenChange($event)"
-      >
-        <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
-          <generic-icon name="chat" [size]="18" />
-          @if (unreadTotal() > 0) {
-            <generic-badge tone="danger" size="sm" appCountBubble corner>
-              {{ unreadLabel() }}
-            </generic-badge>
-          }
-        </span>
-        <div class="chat-panel-host">
-          <app-chat-panel-page (expandedChange)="chatExpanded.set($event)" />
-        </div>
-      </generic-popover>
+    @if (hasOrganizationContext()) {
+      <app-quick-search
+        class="quick-search"
+        [destinations]="destinations()"
+        [routePrefix]="routePrefix()"
+      />
     }
-
-    <app-notification-bell />
+    @if (hasOrganizationContext()) {
+      @if (hasChat()) {
+        <generic-popover
+          [triggerLabel]="
+            unreadTotal() > 0
+              ? ('chat.panel.triggerUnread' | t: { count: unreadLabel() })
+              : (chat.labelKey | t)
+          "
+          [panelLabel]="'chat.panel.title' | t"
+          placement="bottom"
+          alignment="end"
+          [width]="384"
+          [closeOnOutsideClick]="!chatExpanded()"
+          [closeOnFocusOut]="!chatExpanded()"
+          [open]="chatPanel.isOpen()"
+          (openChange)="onChatOpenChange($event)"
+        >
+          <span popoverTrigger class="tpi-btn tpi-btn-ghost tpi-btn-icon chat-trigger">
+            <generic-icon name="chat" [size]="18" />
+            @if (unreadTotal() > 0) {
+              <generic-badge tone="danger" size="sm" appCountBubble corner>
+                {{ unreadLabel() }}
+              </generic-badge>
+            }
+          </span>
+          <div class="chat-panel-host">
+            <app-chat-panel-page (expandedChange)="chatExpanded.set($event)" />
+          </div>
+        </generic-popover>
+      }
+      <app-notification-bell [routePrefix]="routePrefix()" />
+    }
 
     <div class="account" #account>
       <button
@@ -99,7 +119,7 @@
 
           <ul class="menu-group" role="list">
             <li>
-              <a class="menu-item" routerLink="/profile" (click)="closeMenu()">
+              <a class="menu-item" [routerLink]="profilePath()" (click)="closeMenu()">
                 <svg class="tpi-icon" aria-hidden="true" focusable="false">
                   <use href="#nav-user" />
                 </svg>
@@ -109,30 +129,68 @@
                 }
               </a>
             </li>
-            @if (managesAiKeys()) {
+            @if (canEditCharacter()) {
               <li>
-                <a class="menu-item" routerLink="/profile/ai-keys" (click)="closeMenu()">
-                  <generic-icon name="key" [size]="18" />
-                  {{ 'navbar.account.aiKeys' | t }}
-                </a>
-              </li>
-            }
-            @if (isStudent()) {
-              <li>
-                <a
-                  class="menu-item"
-                  [routerLink]="['/harbor']"
-                  [queryParams]="{ editor: true }"
-                  (click)="closeMenu()"
+                <button
+                  type="button"
+                  genericButton
+                  variant="ghost"
+                  class="menu-item character-btn"
+                  (click)="openCharacterModal()"
                 >
                   <svg class="tpi-icon" aria-hidden="true" focusable="false">
                     <use href="#nav-shirt" />
                   </svg>
                   {{ 'navbar.account.character' | t }}
+                </button>
+              </li>
+            }
+            @if (managesAiKeys()) {
+              <li>
+                <a
+                  class="menu-item"
+                  [routerLink]="scopePath('/profile/ai-keys')"
+                  (click)="closeMenu()"
+                >
+                  <generic-icon name="key" [size]="18" />
+                  {{ 'navbar.account.aiKeys' | t }}
                 </a>
               </li>
+            }
+            @if (viewsGitCredentials()) {
               <li>
-                <a class="menu-item" routerLink="/accounting/inventory" (click)="closeMenu()">
+                <a
+                  class="menu-item"
+                  [routerLink]="scopePath('/profile/git-credentials')"
+                  (click)="closeMenu()"
+                >
+                  <generic-icon name="terminal" [size]="18" />
+                  {{ 'navbar.account.gitCredentials' | t }}
+                </a>
+              </li>
+            }
+            @if (isStudent()) {
+              @if (canOpenHarbor()) {
+                <li>
+                  <a
+                    class="menu-item"
+                    [routerLink]="scopePath('/harbor')"
+                    [queryParams]="{ editor: true }"
+                    (click)="closeMenu()"
+                  >
+                    <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                      <use href="#nav-shirt" />
+                    </svg>
+                    {{ 'navbar.account.character' | t }}
+                  </a>
+                </li>
+              }
+              <li>
+                <a
+                  class="menu-item"
+                  [routerLink]="scopePath('/accounting/inventory')"
+                  (click)="closeMenu()"
+                >
                   <svg class="tpi-icon" aria-hidden="true" focusable="false">
                     <use href="#nav-backpack" />
                   </svg>
@@ -174,3 +232,7 @@
   destructive
   (confirmed)="signOut.emit()"
 />
+
+@if (characterModalOpen()) {
+  <app-character-modal [(open)]="characterModalOpen" />
+}

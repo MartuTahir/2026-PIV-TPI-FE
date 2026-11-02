@@ -1,10 +1,13 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { firstValueFrom } from 'rxjs';
+import { vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { ChallengeAuthoringService } from './challenge-authoring.service';
 import { ChallengeType, EvaluationStatus } from './practical-challenges.models';
@@ -37,6 +40,27 @@ describe('practical-challenge wire contract (snake_case)', () => {
 
   afterEach(() => http.verify());
 
+  /** Runs the lazy resource reads, including those scheduled after an async turn. */
+  async function settleResourceReads(): Promise<void> {
+    for (let round = 0; round < 6; round += 1) {
+      TestBed.inject(ApplicationRef).tick();
+      TestBed.tick();
+      await vi.advanceTimersByTimeAsync(0);
+      TestBed.inject(ApplicationRef).tick();
+      TestBed.tick();
+      for (const request of http.match(request => request.method === 'GET')) {
+        const url = request.request.url;
+        if (url.endsWith('/template/files') || url.endsWith('/workspace/files')) {
+          request.flush([]);
+        } else if (url.endsWith('/content/status')) {
+          request.flush({ complete: true, missing: [] });
+        } else {
+          request.flush({ type: 'ALGORITHMS_WITH_AUTOMATIC_TESTS' });
+        }
+      }
+    }
+  }
+
   it('sends the tutor message in snake_case and reads the answer as camelCase', async () => {
     const pending = firstValueFrom(service.sendTutorMessage('How do I start?', 'class A {}'));
 
@@ -58,6 +82,44 @@ describe('practical-challenge wire contract (snake_case)', () => {
       conversationId: 'conv-1',
       createdAt: '2026-01-01T00:00:00Z',
     });
+  });
+
+  it('sends the chosen material as document_ids', async () => {
+    const pending = firstValueFrom(service.sendTutorMessage('Q', undefined, ['doc-1', 'doc-2']));
+
+    const request = http.expectOne('/api/practical-challenge/attempts/intento-1/tutor/messages');
+    expect(request.request.body).toEqual({ content: 'Q', document_ids: ['doc-1', 'doc-2'] });
+    request.flush({ message: 'ok' });
+    await pending;
+  });
+
+  it('omits document_ids when nothing is chosen', async () => {
+    const pending = firstValueFrom(service.sendTutorMessage('Q', undefined, []));
+
+    const request = http.expectOne('/api/practical-challenge/attempts/intento-1/tutor/messages');
+    expect('document_ids' in (request.request.body as object)).toBe(false);
+    request.flush({ message: 'ok' });
+    await pending;
+  });
+
+  it('reads the tutor material list', async () => {
+    const pending = firstValueFrom(service.getTutorMaterials());
+
+    const request = http.expectOne('/api/practical-challenge/attempts/intento-1/tutor/materials');
+    expect(request.request.method).toBe('GET');
+    request.flush({ items: [{ id: 'doc-1', name: 'Unidad 1 - Apunte' }] });
+
+    expect(await pending).toEqual({ items: [{ id: 'doc-1', name: 'Unidad 1 - Apunte' }] });
+  });
+
+  it('maps a failed material list to a WorkspaceWriteError with the status', async () => {
+    const pending = firstValueFrom(service.getTutorMaterials()).catch((error: unknown) => error);
+
+    const request = http.expectOne('/api/practical-challenge/attempts/intento-1/tutor/materials');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush({ title: 'Unavailable' }, { status: 503, statusText: 'Service Unavailable' });
+
+    expect(((await pending) as { status: number }).status).toBe(503);
   });
 
   it('reads the tutor session response as camelCase', async () => {
@@ -128,9 +190,12 @@ describe('practical-challenge wire contract (snake_case)', () => {
 
     authoring.select('challenge-1');
     const synced = firstValueFrom(
-      authoring.syncTemplate([{ path: 'a.java', content: 'x' }], ['old.java']),
+      authoring.syncTemplate([{ path: 'a.java', content: 'x' }], ['old.java'], 'Fix the starter'),
     );
     const syncRequest = http.expectOne(
+      '/api/practical-challenge/challenges/challenge-1/template/sync',
+    );
+    expect(syncRequest.request.urlWithParams).toBe(
       '/api/practical-challenge/challenges/challenge-1/template/sync',
     );
     expect(syncRequest.request.body).toEqual({
@@ -140,7 +205,11 @@ describe('practical-challenge wire contract (snake_case)', () => {
         { ref: 'refs/heads/main', sha: null },
         { ref: 'refs/heads/tests', sha: null },
       ],
+      commit_message: 'Fix the starter',
     });
+    const sentBody = syncRequest.request.body as Record<string, unknown>;
+    expect('commitMessage' in sentBody).toBe(false);
+    expect('message' in sentBody).toBe(false);
     syncRequest.flush({
       commit_sha: 'sha-2',
       branch: 'main',
@@ -151,6 +220,58 @@ describe('practical-challenge wire contract (snake_case)', () => {
       branch: 'main',
       timestamp: '2026-01-01T00:00:00Z',
     });
+  });
+
+  it('resumes a 202 save with the same commit_message and the snake_case operation_id', async () => {
+    vi.useFakeTimers();
+    try {
+      authoring.select('challenge-1');
+      await settleResourceReads();
+      const saved = firstValueFrom(
+        authoring.syncTemplate([{ path: 'a.java', content: 'x' }], ['old.java'], 'Fix the starter'),
+      );
+      const first = http.expectOne('/api/practical-challenge/challenges/challenge-1/template/sync');
+      const firstBody = first.request.body as Record<string, unknown>;
+      expect(firstBody['commit_message']).toBe('Fix the starter');
+      first.flush(
+        { operation_id: 'save-1', validation_id: 'validation-1' },
+        { status: 202, statusText: 'Accepted' },
+      );
+
+      await vi.advanceTimersByTimeAsync(0);
+      http
+        .expectOne(
+          '/api/practical-challenge/challenges/challenge-1/bug-fix-baseline/previews/validation-1',
+        )
+        .flush({ status: 'READY', failingTests: [], passingTests: [] });
+
+      const resumed = http.expectOne(
+        '/api/practical-challenge/challenges/challenge-1/template/sync',
+      );
+      expect(resumed.request.body).toEqual({
+        files: [{ path: 'a.java', content: 'x' }],
+        deleted_paths: ['old.java'],
+        expected_refs: [
+          { ref: 'refs/heads/main', sha: null },
+          { ref: 'refs/heads/tests', sha: null },
+        ],
+        commit_message: 'Fix the starter',
+        operation_id: 'save-1',
+      });
+      resumed.flush({
+        commit_sha: 'sha-3',
+        branch: 'main',
+        timestamp: '2026-01-01T00:00:00Z',
+      });
+
+      expect(await saved).toEqual({
+        commitSha: 'sha-3',
+        branch: 'main',
+        timestamp: '2026-01-01T00:00:00Z',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sends the refactoring preview in snake_case and reads its metrics as camelCase', async () => {
@@ -165,6 +286,7 @@ describe('practical-challenge wire contract (snake_case)', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
       files: [{ path: 'Main.java', content: 'class Main {}' }],
+      test_source: 'draft',
     });
     request.flush({
       preview_id: 'preview-1',

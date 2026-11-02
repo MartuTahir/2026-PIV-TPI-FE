@@ -1,19 +1,24 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericSegmented, GenericSegmentedOption } from '@2026-p4-fe/ui';
+import { ButtonVariant, GenericBadge, GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import { AnswerSubmission, FormQuestion } from '../../data-access/survey.models';
 
+export interface NpsOption {
+  value: string;
+  label: string;
+}
+
 /**
  * Net Promoter Score (NPS) 1 to 10 rating component.
- * Composes GenericSegmented and GenericCard from the UI library,
- * ensuring accessible contrast ratios and theme-consistent typography.
+ * Uses official GenericButtonStyle primitives from @2026-p4-fe/ui arranged in an accessible,
+ * responsive 10-column rating scale that spans the full width of the container.
  */
 @Component({
   selector: 'app-survey-nps',
   standalone: true,
-  imports: [GenericBadge, GenericSegmented, TPipe],
+  imports: [GenericBadge, GenericButtonStyle, TPipe],
   template: `
     <div class="nps-box" [class.is-answered]="isAnswered()">
       <header class="nps-header">
@@ -29,14 +34,25 @@ import { AnswerSubmission, FormQuestion } from '../../data-access/survey.models'
         }
       </header>
 
-      <div class="nps-segmented-container">
-        <generic-segmented
-          class="nps-segmented"
-          [label]="question().questionText"
-          [options]="scoreOptions"
-          [value]="selectedScoreString()"
-          (valueChange)="onScoreChanged($event)"
-        />
+      <div class="nps-scale" role="radiogroup" [attr.aria-label]="question().questionText">
+        @for (opt of scoreOptions; track opt.value) {
+          <button
+            genericButton
+            type="button"
+            role="radio"
+            class="nps-score-btn"
+            [class.is-selected]="selectedScoreString() === opt.value"
+            [attr.aria-checked]="selectedScoreString() === opt.value"
+            [attr.aria-label]="opt.value"
+            [variant]="
+              selectedScoreString() === opt.value ? scoreButtonVariant(opt.value) : 'secondary'
+            "
+            size="md"
+            (click)="onScoreChanged(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        }
       </div>
 
       <footer class="nps-legend">
@@ -54,7 +70,7 @@ export class SurveyNpsComponent {
 
   readonly answerSelected = output<AnswerSubmission>();
 
-  readonly scoreOptions: GenericSegmentedOption[] = [
+  readonly scoreOptions: readonly NpsOption[] = [
     { value: '1', label: '1' },
     { value: '2', label: '2' },
     { value: '3', label: '3' },
@@ -78,9 +94,26 @@ export class SurveyNpsComponent {
 
   scoreBadgeTone(): 'danger' | 'primary' | 'success' {
     const score = this.selectedValue();
-    if (score === null || score === undefined) return 'primary';
-    if (score <= 6) return 'danger';
-    if (score <= 8) return 'primary';
+    if (score === null || score === undefined) {
+      return 'primary';
+    }
+    if (score <= 6) {
+      return 'danger';
+    }
+    if (score <= 8) {
+      return 'primary';
+    }
+    return 'success';
+  }
+
+  scoreButtonVariant(val: string): ButtonVariant {
+    const score = parseInt(val, 10);
+    if (score <= 6) {
+      return 'danger';
+    }
+    if (score <= 8) {
+      return 'primary';
+    }
     return 'success';
   }
 

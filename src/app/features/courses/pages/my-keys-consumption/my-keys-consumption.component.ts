@@ -1,9 +1,9 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/data-access/ai-consumption.service';
 import {
   compareUsd,
@@ -42,10 +42,7 @@ export class MyKeysConsumptionComponent {
   readonly funds = inject(AiConsumptionService).myCredentialsResource();
 
   /** The service has no data for this teacher (404): nothing to show, not an error. */
-  readonly empty = computed(() => {
-    const error: unknown = this.funds.error();
-    return error instanceof HttpErrorResponse && error.status === 404;
-  });
+  readonly empty = computed(() => httpStatusOf(this.funds.error()) === 404);
 
   readonly rows = computed<MyKeyConsumptionRow[]>(() => {
     const locale = this.i18n.locale();

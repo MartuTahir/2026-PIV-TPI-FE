@@ -60,7 +60,7 @@ const EXPLAINED_CODES = [
 ] as const;
 
 /**
- * Calibration with a draft (`/courses/:cohortId/settings/calibration/new`). The teacher picks the
+ * Calibration with a draft (`/courses/:cohortId/ai-consumption/calibration/new`). The teacher picks the
  * course rubric and Golden Set, may attach Markdown skills, sees the institutional limits and
  * starts the run. The draft keeps the choice on the server with its revision as the optimistic
  * lock, and a draft starts one run only. `rubricVersionId` and `goldenSetVersionId` (query) preselect
@@ -160,6 +160,8 @@ export class CalibrationWizardPageComponent {
       (this.rubrics.isLoading() && !this.rubrics.value()) ||
       (this.goldenSets.isLoading() && !this.goldenSets.value()),
   );
+  /** A list of versions could not be read: an empty list then says nothing about the course. */
+  readonly loadFailed = computed(() => !!this.rubrics.error() || !!this.goldenSets.error());
   readonly ready = computed(() => !!this.rubricId() && !!this.goldenSetId());
   /** The versions the draft holds: the later steps show and run them, never unsaved ones. */
   private readonly savedSelection = signal<{ rubric: string; goldenSet: string } | null>(null);
@@ -201,6 +203,12 @@ export class CalibrationWizardPageComponent {
   private readonly runKeys = new IdempotencyKeys();
 
   /** @param index the step the stepper asked for (only unlocked ones emit) */
+  /** Reads again the lists that failed, and only those. */
+  retryLoad(): void {
+    if (this.rubrics.error()) this.rubrics.reload();
+    if (this.goldenSets.error()) this.goldenSets.reload();
+  }
+
   goTo(index: number): void {
     this.error.set(null);
     this.stepIndex.set(index);
@@ -290,7 +298,7 @@ export class CalibrationWizardPageComponent {
         void this.router.navigate([
           '/courses',
           courseId,
-          'settings',
+          'ai-consumption',
           'calibration',
           'runs',
           run.id,

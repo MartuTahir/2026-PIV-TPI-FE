@@ -145,6 +145,14 @@ describe('AttendanceQrPageComponent', () => {
         },
       ],
     });
+    TestBed.inject(CohortContextFacade).setCohort({
+      id: 'cohort-1',
+      courseBaseId: 'base-1',
+      courseBaseName: 'Course',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
+    });
     TestBed.inject(CohortContextFacade).setMembership({
       courseCohortId: 'cohort-1',
       role: 'PROFESSOR',
@@ -523,6 +531,7 @@ describe('AttendanceQrPageComponent', () => {
     await advance(0);
 
     expect(page.marks()['s2'].tagIds).toEqual([]);
+    // The page tells why: the request skips the global toast.
     expect(failed).toHaveBeenCalledTimes(1);
 
     page.onMarkChange({ studentId: 's2', mark: { present: true, tagIds: [], observation: '' } });

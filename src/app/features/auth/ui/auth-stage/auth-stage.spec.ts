@@ -5,7 +5,11 @@ import { provideRouter, Router } from '@angular/router';
 import { AppearanceService, GenericInput, GenericSegmented, ThemeService } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
+import { PublicOrganization } from '../../../../core/organization/organization.models';
 import { AuthStage } from './auth-stage';
 import { AuthStageController } from './auth-stage.controller';
 
@@ -55,7 +59,14 @@ describe('AuthStage', () => {
   async function create(): Promise<void> {
     TestBed.configureTestingModule({
       imports: [AuthStage],
-      providers: [provideRouter([{ path: 'step', component: StepStub }]), provideSpanishI18n()],
+      providers: [
+        provideRouter([{ path: 'step', component: StepStub }]),
+        provideSpanishI18n(),
+        {
+          provide: OrganizationContextService,
+          useValue: { organization: (): null => null },
+        },
+      ],
     });
     fixture = TestBed.createComponent(AuthStage);
     host = fixture.nativeElement as HTMLElement;
@@ -78,6 +89,53 @@ describe('AuthStage', () => {
 
     expect(host.querySelector('section.card #email')).not.toBeNull();
     expect(host.querySelector('app-mascot')).not.toBeNull();
+  });
+
+  it('offers the language switch next to the theme and appearance ones', async () => {
+    await create();
+
+    expect(
+      host.querySelector('app-auth-prefs app-language-switcher generic-select'),
+    ).not.toBeNull();
+  });
+
+  it('shows the organization display name and logo on its sign-in screen', async () => {
+    TestBed.configureTestingModule({
+      imports: [AuthStage],
+      providers: [
+        provideRouter([{ path: 'o/:slug/login', component: StepStub }]),
+        provideSpanishI18n(),
+        {
+          provide: OrganizationContextService,
+          useValue: {
+            organization: (): PublicOrganization => ({
+              slug: 'tup',
+              name: 'TUP',
+              displayName: 'UTN FRC',
+              logoUrl: '/assets/tup-logo.svg',
+              primaryColor: null,
+              accessMethods: ['PASSWORD'],
+              selfRegistration: false,
+            }),
+          },
+        },
+        {
+          provide: SystemSettingsService,
+          useValue: createSystemSettingsStub(),
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(AuthStage);
+    host = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/o/tup/login');
+    fixture.detectChanges();
+
+    expect(host.querySelector('.organization-brand')?.textContent).toContain('UTN FRC');
+    expect(
+      host.querySelector<HTMLImageElement>('.organization-brand img')?.getAttribute('src'),
+    ).toBe('/assets/tup-logo.svg');
+    expect(host.querySelector('.organization-brand a')?.getAttribute('href')).toBe('/o/tup/login');
   });
 
   it('keeps the eyes open while the typed password is hidden', async () => {

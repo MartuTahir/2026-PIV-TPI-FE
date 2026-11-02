@@ -1,5 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
-
 import {
   FALLBACK_DATE_PATTERN,
   FALLBACK_DATE_TIME_PATTERN,
@@ -7,6 +5,7 @@ import {
   RegionalFormatService,
 } from '../../../../../core/format';
 import { I18nPort } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 
 import {
   ArcadeTone,
@@ -238,6 +237,8 @@ const asMaxLives = (value: number | null | undefined): number | null => {
 /** One student of the table, with everything the screen prints already worked out. */
 export interface StudentRowView {
   studentId: string;
+  /** Course of the enrollment: the same for every row of a course, one per row on the platform. */
+  courseId: string;
   /** Name of the account, or a notice that the account is unknown. */
   name: string;
   /** Email of the account; empty when it is unknown or private. The student id is never shown. */
@@ -446,6 +447,7 @@ export function toStudentRows(
       : countedText(student.livesExhausted, 'vez', 'veces');
     return {
       studentId: student.studentId,
+      courseId: student.courseId,
       name: name === '' ? unknownName : name,
       email: identity?.email ?? '',
       hasAccount: identity !== undefined,
@@ -561,17 +563,32 @@ export const STUDENT_TABLE_COLUMNS: GenericTableColumn[] = [
   { key: 'gamification', header: 'Gamificación' },
 ];
 
-/** Returns localized student table columns when an i18n dictionary is active. */
-export function buildStudentTableColumns(i18n?: I18nPort): GenericTableColumn[] {
-  if (!i18n?.has('admin.teacherPanel.columns.challenges')) {
-    return STUDENT_TABLE_COLUMNS;
-  }
+/**
+ * Returns localized student table columns when an i18n dictionary is active.
+ *
+ * @param withCourse adds the course of each row, for the panel of the whole platform
+ * @param withLegajo shows the student file id; the users directory keeps the file id from a
+ *   PROFESSOR, so the column is left out for them instead of a column full of dashes
+ */
+export function buildStudentTableColumns(
+  i18n?: I18nPort,
+  withCourse = false,
+  withLegajo = true,
+): GenericTableColumn[] {
+  const localized = i18n?.has('admin.teacherPanel.columns.challenges') === true;
+  const header = (column: GenericTableColumn): GenericTableColumn =>
+    localized
+      ? { key: column.key, header: i18n.t(`admin.teacherPanel.columns.${column.key}`) }
+      : column;
+  const course: GenericTableColumn = localized
+    ? { key: 'course', header: i18n.t('admin.teacherPanel.columns.course') }
+    : { key: 'course', header: 'Curso' };
+  const base = STUDENT_TABLE_COLUMNS.map(header);
   return [
-    { key: 'legajo', header: i18n.t('admin.teacherPanel.columns.legajo') },
-    { key: 'student', header: i18n.t('admin.teacherPanel.columns.student') },
-    { key: 'challenges', header: i18n.t('admin.teacherPanel.columns.challenges') },
-    { key: 'status', header: i18n.t('admin.teacherPanel.columns.status') },
-    { key: 'gamification', header: i18n.t('admin.teacherPanel.columns.gamification') },
+    ...(withLegajo ? [base[0]] : []),
+    base[1],
+    ...(withCourse ? [course] : []),
+    ...base.slice(2),
   ];
 }
 
@@ -593,12 +610,35 @@ export function buildStudentTableActions(i18n?: I18nPort): GenericTableAction[] 
   ];
 }
 
+/** Separator of the course and the student in the row id of the panel of the whole platform. */
+const ROW_KEY_SEPARATOR = '|';
+
+/**
+ * Id of a row of the panel of the whole platform: the course and the student, because a student
+ * enrolled in two courses has a row in each.
+ */
+export function platformRowKey(courseId: string, studentId: string): string {
+  return `${courseId}${ROW_KEY_SEPARATOR}${studentId}`;
+}
+
+/** The student of a row id, whether it is a plain student id or the key of a platform row. */
+export function studentIdOfRowKey(key: string): string {
+  const at = key.lastIndexOf(ROW_KEY_SEPARATOR);
+  return at < 0 ? key : key.slice(at + 1);
+}
+
 /**
  * Rows of the kit table, in the order given. The id travels in the row so the Detail action can say
  * which student it was asked for; the rest is text: who, attempts passed and failed, and the
  * risk. The reasons, how the risk moved and the last activity live in the detail.
+ *
+ * @param courseName names the course of each row, for the panel of the whole platform: then the
+ *   row id is the course and the student, and the row says its course
  */
-export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] {
+export function toTableRows(
+  rows: readonly StudentRowView[],
+  courseName?: (courseId: string) => string,
+): GenericTableRow[] {
   return rows.map(row => {
     const gamificationSegments: string[] = [];
     if (row.level !== null) {
@@ -614,9 +654,10 @@ export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] 
       gamificationSegments.push(`${row.coins} monedas`);
     }
     return {
-      id: row.studentId,
+      id: courseName ? platformRowKey(row.courseId, row.studentId) : row.studentId,
       legajo: row.legajo,
       student: row.email ? `${row.name} · ${row.email}` : row.name,
+      ...(courseName ? { course: courseName(row.courseId) } : {}),
       challenges: `${row.passed}/${row.attempts} · ${row.passedText} · ${row.failedText}`,
       status: row.riskWords,
       gamification: gamificationSegments.length > 0 ? gamificationSegments.join(' · ') : '—',
@@ -626,7 +667,10 @@ export function toTableRows(rows: readonly StudentRowView[]): GenericTableRow[] 
 
 /** Student ids of the given table rows; a row without a text id is left out. */
 export function rowStudentIds(rows: readonly GenericTableRow[]): string[] {
-  return rows.map(row => row['id']).filter((id): id is string => typeof id === 'string');
+  return rows
+    .map(row => row['id'])
+    .filter((id): id is string => typeof id === 'string')
+    .map(studentIdOfRowKey);
 }
 
 /** True when both lists hold the same ids in the same order. */
@@ -753,7 +797,7 @@ export function describePanelFailure(error: unknown, i18n?: I18nPort): PanelFail
 
 /** Which of the four messages a failed panel request gets. */
 function failureKind(error: unknown): 'forbidden' | 'notFound' | 'badRequest' | 'generic' {
-  const status = error instanceof HttpErrorResponse ? error.status : null;
+  const status = httpStatusOf(error);
   if (status === HTTP_FORBIDDEN) {
     return 'forbidden';
   }
@@ -765,7 +809,7 @@ function failureKind(error: unknown): 'forbidden' | 'notFound' | 'badRequest' | 
 
 /** The Spanish message of a failed panel request, for callers without the port. */
 function panelFailureOf(error: unknown): PanelFailure {
-  const status = error instanceof HttpErrorResponse ? error.status : null;
+  const status = httpStatusOf(error);
   switch (status) {
     case HTTP_FORBIDDEN:
       return {
@@ -775,8 +819,9 @@ function panelFailureOf(error: unknown): PanelFailure {
       };
     case HTTP_NOT_FOUND:
       return {
-        title: 'Curso no encontrado',
-        message: 'No existe un curso con ese identificador. Revisalo e intentá de nuevo.',
+        title: 'No encontramos este curso en el panel',
+        message:
+          'El curso no está disponible en el panel: puede que no exista, que todavía no tenga datos o que no tengas acceso. Revisá el curso elegido.',
         retryable: false,
       };
     case HTTP_BAD_REQUEST:
@@ -800,5 +845,5 @@ function panelFailureOf(error: unknown): PanelFailure {
  * not kept.
  */
 export function isAccessDenied(error: unknown): boolean {
-  return error instanceof HttpErrorResponse && error.status === HTTP_FORBIDDEN;
+  return httpStatusOf(error) === HTTP_FORBIDDEN;
 }

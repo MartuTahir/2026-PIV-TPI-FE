@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout } from '@2026-p4-fe/ui';
+import { GenericItemIcon, GenericButton, GenericCallout } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
@@ -27,7 +27,7 @@ const TONES: Record<ContributionState['phase'], CalloutTone> = {
  */
 @Component({
   selector: 'app-goal-contribution-status',
-  imports: [GenericButton, GenericCallout, TPipe],
+  imports: [GenericItemIcon, GenericButton, GenericCallout, TPipe],
   // Focusable from code: the page moves the focus here when the status replaces the form.
   host: { tabindex: '-1' },
   template: `
@@ -36,7 +36,10 @@ const TONES: Record<ContributionState['phase'], CalloutTone> = {
       @if (s.phase === 'failed') {
         <p>{{ s.message }}</p>
       } @else {
-        <p>{{ bodyKey() | t: { amount: amountText(), requested: requestedText() } }}</p>
+        <p>
+          <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+          {{ bodyKey() | t: { amount: amountText(), requested: requestedText() } }}
+        </p>
         @if (adjusted()) {
           <p>
             {{
@@ -48,6 +51,9 @@ const TONES: Record<ContributionState['phase'], CalloutTone> = {
       }
       @if (s.phase !== 'sending' && s.phase !== 'tracking') {
         <div class="actions">
+          <generic-button variant="ghost" size="sm" (click)="dismiss.emit()">
+            {{ 'marketplace.goals.student.contribute.status.dismiss' | t }}
+          </generic-button>
           @if (s.phase === 'failed' && s.retryable) {
             <generic-button variant="secondary" size="sm" (click)="retry.emit()">
               {{ 'marketplace.goals.student.contribute.status.retry' | t }}
@@ -58,9 +64,6 @@ const TONES: Record<ContributionState['phase'], CalloutTone> = {
               {{ 'marketplace.goals.student.contribute.status.refresh' | t }}
             </generic-button>
           }
-          <generic-button variant="ghost" size="sm" (click)="dismiss.emit()">
-            {{ 'marketplace.goals.student.contribute.status.dismiss' | t }}
-          </generic-button>
         </div>
       }
     </generic-callout>

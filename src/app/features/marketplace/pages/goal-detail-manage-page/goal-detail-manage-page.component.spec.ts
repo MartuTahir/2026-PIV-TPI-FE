@@ -29,12 +29,16 @@ describe('GoalDetailManagePageComponent', () => {
   const readOnlyProfessor = signal(false);
   const courseName = signal<string | null>('Programación IV');
   const contextResolved = signal(true);
+  const contextFailed = signal(false);
+  const retryCourse = vi.fn();
 
   beforeEach(() => {
     courseClosed.set(false);
     readOnlyProfessor.set(false);
     courseName.set('Programación IV');
     contextResolved.set(true);
+    contextFailed.set(false);
+    retryCourse.mockClear();
   });
 
   async function renderAs(role: Role): Promise<void> {
@@ -50,6 +54,8 @@ describe('GoalDetailManagePageComponent', () => {
           name: courseName,
           readOnly: readOnlyProfessor,
           resolved: contextResolved,
+          failed: contextFailed,
+          retry: retryCourse,
         }),
       ],
     }).compileComponents();
@@ -123,6 +129,23 @@ describe('GoalDetailManagePageComponent', () => {
     expect(textOf(fixture)).toContain('Meta no encontrada');
     expect(textOf(fixture)).toContain('La meta solicitada no existe');
     expect(textOf(fixture)).not.toContain('#10');
+  });
+
+  it('says why the goal actions are missing when the course lookup failed, and retries it', async () => {
+    contextFailed.set(true);
+    contextResolved.set(false);
+    await renderAs('PROFESSOR');
+    http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+    http.expectOne(CONTRIBUTORS_URL).flush(sampleContributors);
+    await settle();
+
+    expect(textOf(fixture)).toContain('No pudimos cargar el curso');
+    expect(textOf(fixture)).toContain('Sin eso no sabemos si podés editar metas acá.');
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.course-failed button'),
+    ).find(button => button.textContent?.includes('Reintentar')) as HTMLButtonElement | undefined;
+    retry?.click();
+    expect(retryCourse).toHaveBeenCalledTimes(1);
   });
 
   it('renders forbidden state for a STUDENT and makes no request', async () => {
@@ -414,6 +437,17 @@ describe('GoalDetailManagePageComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('app-goal-contributors-table'),
     ).toBeNull();
+  });
+
+  it('does not ask a GESTOR for the contributors its pack cannot read', async () => {
+    await renderAs('GESTOR');
+
+    http.expectOne(GOAL_DETAIL_URL).flush(sampleGoal);
+    http.expectNone(CONTRIBUTORS_URL);
+    await settle();
+
+    expect(textOf(fixture)).toContain('Meta grupal de escudos');
+    expect(textOf(fixture)).toContain('No podés ver los aportantes de esta meta');
   });
 
   describe('time left (issue #11153)', () => {

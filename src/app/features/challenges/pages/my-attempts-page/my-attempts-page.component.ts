@@ -3,12 +3,10 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  afterNextRender,
   computed,
   inject,
   linkedSignal,
   signal,
-  viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -36,6 +34,9 @@ import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
+import { PageComponent } from '../../../../core/layout/page/page.component';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { RoadmapReturnContext } from '../../data-access/roadmap-return-context';
 
 import {
   ATTEMPT_STATUSES,
@@ -60,6 +61,7 @@ const VIEW_KEY = 'tpi.view.challenges.myAttempts';
 @Component({
   selector: 'app-my-attempts-page',
   imports: [
+    PageComponent,
     AnnouncePaginationDirective,
     RouterLink,
     TPipe,
@@ -79,10 +81,13 @@ const VIEW_KEY = 'tpi.view.challenges.myAttempts';
     HelpHintComponent,
   ],
   templateUrl: './my-attempts-page.component.html',
+  providers: [RoadmapReturnContext],
   styleUrl: './my-attempts-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MyAttemptsPageComponent {
+  readonly roadmapReturn = inject(RoadmapReturnContext);
+  private readonly breadcrumbs = inject(BreadcrumbService);
   protected readonly help = CHALLENGES_HELP_TOPICS;
 
   private readonly route = inject(ActivatedRoute);
@@ -93,9 +98,7 @@ export class MyAttemptsPageComponent {
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,
   });
-  private readonly heading = viewChild.required<unknown, ElementRef<HTMLElement>>('heading', {
-    read: ElementRef,
-  });
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -200,6 +203,7 @@ export class MyAttemptsPageComponent {
         late: detail.late,
         actionUrl: action?.url ?? null,
         actionChallengeId: action?.queryParams?.['challengeId'] ?? null,
+        actionCourseId: action?.queryParams?.['courseId'] ?? null,
         action: action ? this.i18n.t(action.key) : null,
         actionLabel: action
           ? this.i18n.t('myAttempts.actionNamed', {
@@ -213,8 +217,8 @@ export class MyAttemptsPageComponent {
   });
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.roadmapReturn.parents());
     this.destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
-    afterNextRender(() => this.heading().nativeElement.focus());
   }
 
   onSearchChange(value: string): void {
@@ -276,7 +280,9 @@ export class MyAttemptsPageComponent {
         queryParamsHandling: 'merge',
         queryParams: { page: page || null },
       })
-      .then(() => this.heading().nativeElement.focus());
+      .then(() =>
+        this.host.nativeElement.querySelector<HTMLElement>('app-page generic-title')?.focus(),
+      );
   }
 
   setPageSize(size: number): void {

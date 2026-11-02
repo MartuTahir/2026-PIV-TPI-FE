@@ -20,6 +20,10 @@ import { EVIDENCE_TELEMETRY_CONFIG } from '../../data-access/evidence-telemetry-
 import { EvidencePanelPageComponent } from './evidence-panel-page.component';
 import { CohortGradesService } from '../../../../../courses/data-access/cohort-grades.service';
 import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../../core/layout/breadcrumb/breadcrumb.service';
+import {
   CourseGradeBreakdown,
   CourseGradeAttempt,
   GradeBreakdownContext,
@@ -466,7 +470,7 @@ describe('EvidencePanelPageComponent', () => {
     const component = fixture.componentInstance;
     const timeline = root.querySelector('app-evidence-timeline');
     const marks = root.querySelector('app-evidence-review-marks');
-    expect(root.querySelectorAll('[role="tab"]').length).toBe(3);
+    expect(root.querySelectorAll('[role="tab"]').length).toBe(5);
     expect(root.querySelectorAll('[role="tabpanel"]:not([hidden])').length).toBe(1);
     const summaryPanel = root.querySelector('#professor-review-panel-summary');
     expect(summaryPanel?.querySelector('app-evidence-challenge-info')).toBeNull();
@@ -488,7 +492,13 @@ describe('EvidencePanelPageComponent', () => {
     expect(root.querySelector('.stat-band')?.textContent).toContain('Sin señales');
     expect(
       Array.from(root.querySelectorAll('[role="tab"]')).map(tab => tab.textContent?.trim()),
-    ).toEqual(['Explorar proceso', 'Desafío y entrega', 'Mis marcas 0']);
+    ).toEqual([
+      'Explorar proceso',
+      'Desafío y entrega',
+      'Comparación',
+      'Origen y proceso',
+      'Mis marcas 0',
+    ]);
     expect(root.querySelector('#review-mark-form-title')).not.toBeNull();
     expect(root.querySelector('.marks__form')?.closest('generic-disclosure')).toBeNull();
     expect(root.querySelector<HTMLElement>('#professor-review-panel-marks')?.hidden).toBe(true);
@@ -509,11 +519,54 @@ describe('EvidencePanelPageComponent', () => {
     expect(component.activeTab()).toBe('summary');
   });
 
+  it('reads the integrity panels only when their tab is opened', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const component = fixture.componentInstance;
+    for (const selector of ['app-evidence-similarity', 'app-evidence-provenance']) {
+      expect(root.querySelector(selector)).toBeNull();
+    }
+
+    component.openTab('similarity');
+    fixture.detectChanges();
+    expect(
+      root.querySelector('#professor-review-panel-similarity app-evidence-similarity'),
+    ).not.toBeNull();
+    expect(root.querySelector('app-evidence-provenance')).toBeNull();
+
+    component.openTab('origin');
+    fixture.detectChanges();
+    expect(
+      root.querySelector('#professor-review-panel-origin app-evidence-provenance'),
+    ).not.toBeNull();
+  });
+
+  it('does not count technical notes or evidence integrity as signals to review', () => {
+    serviceStub.summaryValue = {
+      ...summary,
+      flags: [
+        { code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: ['skew-1'], detail: {} },
+        { code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: ['skew-2'], detail: {} },
+        { code: 'EGRESS_BLOCKED', severity: 'REVIEW', evidenceEventIds: ['egress'], detail: {} },
+        { code: 'CHAIN_BREAK', severity: 'REVIEW', evidenceEventIds: ['break'], detail: {} },
+      ],
+    };
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.signals().count).toBe(0);
+    expect(component.signalTarget()?.kind).not.toBe('flag');
+  });
+
   it('leads the signal figure to its event in the trail and back, reading no content', () => {
     const eventId = '11111111-1111-4111-8111-111111111111';
     serviceStub.summaryValue = {
       ...summary,
-      flags: [{ code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: [eventId], detail: {} }],
+      flags: [
+        { code: 'CLOCK_SKEW', severity: 'REVIEW', evidenceEventIds: ['skew-event'], detail: {} },
+        { code: 'SUDDEN_COMPLETION', severity: 'REVIEW', evidenceEventIds: [eventId], detail: {} },
+      ],
     };
     fixture.detectChanges();
     const component = fixture.componentInstance;
@@ -613,10 +666,48 @@ describe('EvidencePanelPageComponent', () => {
     expect(component.markFact()).toBeNull();
   });
 
+  it('gives the observation back when the same fact is marked again, and drops it once saved', () => {
+    serviceStub.summaryValue = summary;
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    vi.spyOn(TestBed.inject(ReviewMarksService), 'create').mockReturnValue(of({} as ReviewMark));
+    const fact = { eventId: 'evt-1', type: 'FILE_CHANGED' } as TimelineItem;
+    const other = { eventId: 'evt-2', type: 'FILE_CHANGED' } as TimelineItem;
+
+    component.onMarkRequested(fact);
+    component.closeQuickMark('Pegó la respuesta del tutor sin adaptarla.');
+    component.onMarkRequested(other);
+    expect(component.markDraft()).toBe('');
+    component.closeQuickMark('');
+    component.onMarkRequested(fact);
+    expect(component.markDraft()).toBe('Pegó la respuesta del tutor sin adaptarla.');
+
+    component.saveQuickMark('Pegó la respuesta del tutor sin adaptarla.');
+    component.onMarkRequested(fact);
+    expect(component.markDraft()).toBe('');
+  });
+
   it('counts the marks on the "Mis marcas" tab', () => {
     serviceStub.summaryValue = summary;
     fixture.detectChanges();
     fixture.componentInstance.markCount.set(2);
     expect(fixture.componentInstance.tabs().find(tab => tab.id === 'marks')?.count).toBe(2);
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds breadcrumbs when standalone with cohortId', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      const fixture = TestBed.createComponent(EvidencePanelPageComponent);
+      fixture.componentRef.setInput('intentoId', 'intento-1');
+      fixture.componentRef.setInput('embedded', false);
+      fixture.componentRef.setInput('cohortId', 'cohort-1');
+      fixture.detectChanges();
+
+      expect(bound).toBeDefined();
+    });
   });
 });

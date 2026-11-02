@@ -61,9 +61,21 @@
   border-color: var(--border-highlight);
 }
 
-.tpi-tabs {
-  justify-content: center;
-  margin-bottom: 0;
+.navigation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.navigation-row generic-nav-tabs {
+  flex: 1;
+  min-width: 0;
+}
+
+.purchase-tracking {
+  margin-inline-start: auto;
 }
 
 /* The kit styles the selected tab through aria-selected; a link marks the current page instead. */

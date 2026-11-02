@@ -1,13 +1,26 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpErrorResponse,
+  HttpInterceptorFn,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { catchError, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import {
+  ApiError,
+  ProblemDetails,
+  problemTypeSlug,
+} from '../../../../core/models/problem-details.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
@@ -17,6 +30,9 @@ import { formatAuctionDateTime } from '../../data-access/auction-manage-view';
 import { AuctionDetailManagePageComponent } from './auction-detail-manage-page.component';
 
 const DETAIL_URL = '/api/market/courses/C1/auctions/a1/detail';
+const BIDS_URL = '/api/market/courses/C1/auctions/a1/bids';
+
+const NO_BIDS = { content: [], page: { size: 100, number: 0, total_elements: 0, total_pages: 0 } };
 
 const OPEN_DETAIL = {
   id: 'a1',
@@ -44,13 +60,39 @@ describe('AuctionDetailManagePageComponent', () => {
   let fixture: ComponentFixture<AuctionDetailManagePageComponent>;
   let http: HttpTestingController;
 
-  async function render(readOnly = false): Promise<void> {
+  /** Like the auth interceptor: a problem+json failure reaches the screen as an ApiError. */
+  const asApiError: HttpInterceptorFn = (request, next) =>
+    next(request).pipe(
+      catchError((error: HttpErrorResponse) => {
+        const problem: ProblemDetails = {
+          type: 'https://tpi.utn.frc/errors/auction-not-found',
+          title: 'Not Found',
+          status: error.status,
+          detail: 'detail',
+          instance: request.url,
+          requestId: 'request-1',
+        };
+        return throwError(() => new ApiError(problem, problemTypeSlug(problem)));
+      }),
+    );
+
+  async function render(
+    readOnly = false,
+    bidsOrProblemJson: object | boolean = NO_BIDS,
+  ): Promise<void> {
+    const bids = typeof bidsOrProblemJson === 'object' ? bidsOrProblemJson : NO_BIDS;
+    const problemJson = typeof bidsOrProblemJson === 'boolean' ? bidsOrProblemJson : false;
     await TestBed.configureTestingModule({
       imports: [AuctionDetailManagePageComponent],
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideSystemSettingsTesting(),
+        provideHttpClient(
+          withInterceptors(
+            problemJson ? [asApiError, caseConverterInterceptor] : [caseConverterInterceptor],
+          ),
+        ),
         provideHttpClientTesting(),
         courseMarketContextDouble(signal(false), {
           name: signal('Programación II'),
@@ -65,6 +107,7 @@ describe('AuctionDetailManagePageComponent', () => {
     fixture.componentRef.setInput('auctionId', 'a1');
     fixture.detectChanges();
     TestBed.tick();
+    http.expectOne(request => request.url === BIDS_URL).flush(bids);
   }
 
   async function settle(): Promise<void> {
@@ -95,6 +138,47 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(text()).toContain('Programación II');
   });
 
+  it('lists who bid, how much and when, in the order the backend sends (newest first)', async () => {
+    await render(false, {
+      content: [
+        {
+          bid_id: 2,
+          student_id: 'u-2',
+          display_name: 'Ana Pérez',
+          amount: 300,
+          placed_at: '2026-10-20T10:00:00Z',
+          status: 'ACTIVE',
+        },
+        {
+          bid_id: 1,
+          student_id: 'u-1',
+          display_name: null,
+          amount: 260,
+          placed_at: '2026-10-20T09:00:00Z',
+          status: 'REPLACED',
+        },
+      ],
+      page: { size: 100, number: 0, total_elements: 2, total_pages: 1 },
+    });
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+
+    const rows = Array.from(elementOf(fixture).querySelectorAll('app-auction-bids-table tbody tr'));
+    expect(rows.length).toBe(2);
+    expect(rows[0].textContent).toContain('Ana Pérez');
+    expect(rows[1].textContent).toContain('Alumno sin nombre');
+    expect(rows[0].textContent).toContain('300');
+    expect(rows[0].textContent).toContain('Vigente');
+    expect(rows[1].textContent).toContain('Reemplazada');
+  });
+
+  it('says so when nobody bid yet', async () => {
+    await render();
+    http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
+    await settle();
+    expect(text()).toContain('Todavía nadie pujó en esta subasta.');
+  });
+
   it('shows the state, the lot, the bidding figures and the timeline', async () => {
     await render();
     http.expectOne(DETAIL_URL).flush(OPEN_DETAIL);
@@ -119,10 +203,10 @@ describe('AuctionDetailManagePageComponent', () => {
         `${textOf(row.querySelector('dt')!).trim()} ${textOf(row.querySelector('dd')!).trim()}`,
     );
     expect(timeline).toEqual([
-      `Apertura ${formatAuctionDateTime('2026-10-19T18:00:00')}`,
+      `Apertura ${formatAuctionDateTime('2026-10-19T18:00:00', TestBed.inject(RegionalFormatService))}`,
       'Duración 3 días',
-      `Fase final desde ${formatAuctionDateTime('2026-10-22T17:30:00')}`,
-      `Cierre ${formatAuctionDateTime('2026-10-22T18:00:00')}`,
+      `Fase final desde ${formatAuctionDateTime('2026-10-22T17:30:00', TestBed.inject(RegionalFormatService))}`,
+      `Cierre ${formatAuctionDateTime('2026-10-22T18:00:00', TestBed.inject(RegionalFormatService))}`,
     ]);
     expect(text()).toContain('Resultado al cierre');
   });
@@ -189,6 +273,7 @@ describe('AuctionDetailManagePageComponent', () => {
 
     expect(success).toHaveBeenCalledWith('Subasta cancelada. Se liberaron las monedas reservadas.');
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CANCELLED', version: 5 });
+    http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
     await settle();
     expect(text()).toContain('Nadie recibe el lote y se devolvieron todas las monedas reservadas.');
   });
@@ -246,6 +331,7 @@ describe('AuctionDetailManagePageComponent', () => {
     expect(success).toHaveBeenCalledWith('Subasta cerrada: se está liquidando al ganador.');
     expect(fixture.componentInstance.busy()).toBe(false);
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'EVALUATING_WINNER', version: 5 });
+    http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
     await settle();
     expect(button('Cerrar subasta')).toBeUndefined();
   });
@@ -265,6 +351,7 @@ describe('AuctionDetailManagePageComponent', () => {
 
     expect(success).toHaveBeenCalledWith('Subasta cerrada sin ofertas (desierta).');
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'MARKED_DESERTED', version: 5 });
+    http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
     await settle();
   });
 
@@ -326,6 +413,7 @@ describe('AuctionDetailManagePageComponent', () => {
     http.expectNone('/api/market/courses/C1/auctions/a1/cancel');
     http.expectNone('/api/market/courses/C1/auctions/a1');
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CANCELLED', version: 5 });
+    http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
     await settle();
     expect(button('Cerrar subasta')).toBeUndefined();
   });
@@ -403,6 +491,7 @@ describe('AuctionDetailManagePageComponent', () => {
     request.flush({ id: 'a1', status: 'CANCELLED', mode: 'VISIBLE', version: 10 });
     TestBed.tick();
     http.expectOne(DETAIL_URL).flush({ ...OPEN_DETAIL, status: 'CANCELLED', version: 10 });
+    http.expectOne(request => request.url === BIDS_URL).flush(NO_BIDS);
     await settle();
   });
 
@@ -463,6 +552,15 @@ describe('AuctionDetailManagePageComponent', () => {
     await settle();
 
     expect(text()).toContain('No encontramos esta subasta');
+  });
+
+  it('says the auction does not exist on a problem+json 404, with a way out and no retry', async () => {
+    await render(false, true);
+    http.expectOne(DETAIL_URL).flush({}, { status: 404, statusText: 'Not Found' });
+    await settle();
+
+    expect(text()).toContain('No encontramos esta subasta');
+    expect(text()).not.toContain('Reintentar');
   });
 
   for (const failure of [

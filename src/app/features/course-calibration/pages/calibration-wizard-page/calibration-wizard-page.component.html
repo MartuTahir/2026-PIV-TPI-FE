@@ -12,6 +12,13 @@
     <div class="loading" aria-busy="true">
       <generic-skeleton variant="text" [lines]="3" />
     </div>
+  } @else if (loadFailed()) {
+    <generic-callout tone="danger" [live]="true">
+      {{ 'courses.calibration.wizard.errors.loadFailed' | t }}
+      <generic-button action variant="ghost" size="sm" (click)="retryLoad()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
   } @else {
     @if (wantedMissing()) {
       <generic-callout tone="warning" [live]="true">
@@ -174,7 +181,7 @@
         @if (stale()) {
           <a
             class="link"
-            [routerLink]="['/courses', courseId(), 'settings', 'calibration']"
+            [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration']"
             [queryParams]="{ tab: 'calibration' }"
           >
             {{ 'courses.calibration.wizard.backToCourse' | t }}

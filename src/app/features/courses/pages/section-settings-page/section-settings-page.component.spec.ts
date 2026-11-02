@@ -31,6 +31,7 @@ import {
 import { SectionsService } from '../../data-access/sections.service';
 import { SectionRestrictionEditorComponent } from '../../ui/section-restriction-editor/section-restriction-editor.component';
 import { SectionSettingsPageComponent } from './section-settings-page.component';
+import { ToastService } from '../../../../core/services/toast.service';
 
 const SECTION: SectionResponse = {
   id: 'section-1',
@@ -65,6 +66,7 @@ class SectionsServiceStub {
   readonly reload = vi.fn<() => void>();
   readonly resource = {
     value: this.value,
+    hasValue: () => this.value() !== undefined,
     isLoading: signal(false),
     error: signal<unknown>(undefined),
     reload: this.reload,
@@ -96,12 +98,16 @@ class SectionRestrictionsServiceStub {
   readonly reload = vi.fn<() => void>();
   readonly resource = {
     value: signal<SectionRestrictionConfiguration | undefined>(EMPTY_SECTION_RESTRICTIONS),
+    hasValue: () =>
+      signal<SectionRestrictionConfiguration | undefined>(EMPTY_SECTION_RESTRICTIONS)() !==
+      undefined,
     isLoading: signal(false),
     error: signal<unknown>(undefined),
     reload: this.reload,
   } as unknown as HttpResourceRef<SectionRestrictionConfiguration | undefined>;
   readonly restrictions = vi.fn(() => this.resource);
   readonly sectionListResource = {
+    hasValue: () => true,
     value: signal<CourseSectionPageResponse | undefined>({
       content: [
         {
@@ -160,6 +166,7 @@ class SectionRestrictionsServiceStub {
 
 class CohortGroupsServiceStub {
   readonly groupListResource = {
+    hasValue: () => true,
     value: signal<CohortGroup[] | undefined>([
       {
         id: '11111111-1111-4111-8111-111111111111',
@@ -179,6 +186,7 @@ class CourseContentServiceStub {
   readonly value = vi.fn<() => undefined>(() => undefined);
   readonly resource = {
     value: this.value,
+    hasValue: () => this.value() !== undefined,
     isLoading: signal(false),
     error: this.error,
     reload: vi.fn<() => void>(),
@@ -189,6 +197,13 @@ class CourseContentServiceStub {
   listSectionContents(): HttpResourceRef<undefined> {
     return this.resource;
   }
+}
+
+/** Texts of the toasts on screen. */
+function toastMessages(): string[] {
+  return TestBed.inject(ToastService)
+    .toasts()
+    .map(toast => toast.message);
 }
 
 describe('SectionSettingsPageComponent', () => {
@@ -376,7 +391,7 @@ describe('SectionSettingsPageComponent', () => {
 
     expect(restrictionService.replaceRestrictions).toHaveBeenCalledWith(SECTION.id, configuration);
     expect(fixture.componentInstance.isRestrictionsOpen()).toBe(false);
-    expect(fixture.componentInstance.successMessage()).toContain('restricciones');
+    expect(toastMessages().join(' ')).toContain('restricciones');
   });
 
   it('keeps the persisted prerequisite when the restrictions editor is reopened', () => {

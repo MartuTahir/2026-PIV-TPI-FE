@@ -58,6 +58,6 @@ export function formatCohortPeriod(
 }
 
 function formatCalendarDay(dateStr: string, format: Pick<RegionalFormatService, 'date'>): string {
-  if (!dateStr) return '—';
-  return format.date(dateStr, 'UTC');
+  const day = /^\d{4}-\d{2}-\d{2}(?:T|$)/.test(dateStr ?? '') ? dateStr.slice(0, 10) : null;
+  return day ? format.date(day, 'UTC') : '—';
 }

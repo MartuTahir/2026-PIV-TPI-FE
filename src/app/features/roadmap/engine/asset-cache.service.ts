@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { batchDesertBuilding } from './desert-buildings';
+import { stripSnowBuildingScenery } from './snow-buildings';
 import { AssetLoadCancelledError, isAssetLoadCancelled } from './asset-load-cancelled';
 
 // A page provides one cache alongside its World3dService; never share GPU ownership across worlds.
@@ -89,6 +90,11 @@ export class AssetCacheService {
   }
 
   async loadDesertBuilding(url: string): Promise<THREE.Group> {
+    return this.loadStaticBuilding(url);
+  }
+
+  /** Thematic building GLBs share safe static batching and world-scoped ownership. */
+  async loadStaticBuilding(url: string): Promise<THREE.Group> {
     const normUrl = this.normalizeUrl(url);
     const generation = this.generation;
     const cached = this.buildingCache.get(normUrl);
@@ -103,6 +109,7 @@ export class AssetCacheService {
     let model = this.buildingCache.get(normUrl);
     if (!model) {
       model = gltf.scene.clone(true);
+      stripSnowBuildingScenery(model, normUrl);
       batchDesertBuilding(model);
       this.buildingCache.set(normUrl, model);
     }

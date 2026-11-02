@@ -24,7 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
-import { LocalDayPipe } from '../../../../core/format';
+import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type {
   CourseCreditQuery,
@@ -56,6 +56,7 @@ import { CourseAiConsumptionService } from '../../data-access/course-ai-consumpt
 import { isParticipantActive } from '../../data-access/cohort-groups.models';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
+import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
 
@@ -82,7 +83,7 @@ interface CreditStudent {
 @Component({
   selector: 'app-cohort-ai-credits-page',
   imports: [
-    LocalDayPipe,
+    AppDateTimePipe,
     RouterLink,
     TPipe,
     GenericButton,
@@ -96,6 +97,7 @@ interface CreditStudent {
     ErrorStateComponent,
     CourseTabHeaderComponent,
     CourseAiSectionNavComponent,
+    CourseAiSettingsComponent,
     CreditAmountComponent,
     HelpHintComponent,
     CourseCreditAdministrationComponent,

@@ -30,6 +30,7 @@ import {
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   errorWithinPar14,
@@ -51,13 +52,13 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
   mayRetry,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import {
   CorrectionDraftLeftError,
   GoldenSetCorrectionService,
   PublishUnconfirmedError,
 } from '../../data-access/golden-set-correction';
-import { CorrectionsLeaveConfirmable } from '../../data-access/pending-corrections.guard';
 import {
   ScoreReviewModalComponent,
   ScoreReviewTarget,
@@ -71,7 +72,7 @@ export interface PendingCorrection extends ScoreCorrection {
 }
 
 /**
- * Detail of one calibration run (`/courses/:cohortId/settings/calibration/runs/:runId`).
+ * Detail of one calibration run (`/courses/:cohortId/ai-consumption/calibration/runs/:runId`).
  *
  * Follows the run until it finishes (every 3 s for a minute, then every 10 s), shows its PAR-14
  * numbers and its results case by case. A teacher who can write may correct a human reference
@@ -104,7 +105,7 @@ export interface PendingCorrection extends ScoreCorrection {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable {
+export class CalibrationRunPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly runsApi = inject(CourseCalibrationRunsService);
   private readonly challengeApi = inject(ChallengeCalibrationService);
@@ -123,10 +124,11 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   readonly maxMae = MAX_FINAL_MAE;
   readonly maxError = MAX_INDIVIDUAL_ERROR;
   readonly courseId = computed(() => this.facade.cohort()?.id);
+  /** The page shows a failed read of the run and of its metrics itself. */
   readonly run = this.challengeApi.runResource(() => {
     const courseId = this.courseId();
     return courseId ? { courseId, runId: this.runId() } : undefined;
-  });
+  }, QUIET_WIRE);
 
   readonly current = computed(() => this.run.value());
   /**
@@ -152,7 +154,7 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   readonly metrics = this.runsApi.metricsResource(() => {
     const courseId = this.courseId();
     return courseId && this.hasNumbers() ? { courseId, runId: this.runId() } : undefined;
-  });
+  }, QUIET_WIRE);
   /** The Golden Set the run used: case numbers, conversations and the corrections' base. */
   readonly goldenSet = this.goldenSetsApi.detailResource(() => {
     const courseId = this.courseId();
@@ -197,7 +199,7 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
   );
 
   readonly backHref = computed(
-    () => `/courses/${this.courseId() ?? ''}/settings/calibration/history`,
+    () => `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/history`,
   );
 
   /** The same place as a route, so the link stays in the app and keeps its query (`?tab=`). */
@@ -451,7 +453,7 @@ export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable 
           this.toast.success(
             this.i18n.t('courses.calibration.runDetail.published', { version: version.version }),
           );
-          void this.router.navigate(['/courses', courseId, 'settings', 'calibration'], {
+          void this.router.navigate(['/courses', courseId, 'ai-consumption', 'calibration'], {
             queryParams: { tab: 'calibration' },
           });
         },

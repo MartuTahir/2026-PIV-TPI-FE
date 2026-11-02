@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { AdminTermsService } from './admin-terms.service';
 
@@ -37,6 +38,8 @@ describe('AdminTermsService', () => {
       .subscribe(result => (created = result));
     const req = http.expectOne('/api/users/admin/legal/terms-versions');
     expect(req.request.method).toBe('POST');
+    // The editor shows a failed save itself.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     // Regression: sections/change_summary must bypass the app's case-converter
     // interceptor (STUDENT/PROFESSOR/... are Role enum keys, not camelCase fields -
     // the interceptor's camelToSnake mangles all-caps keys into "_s_t_u_d_e_n_t").
@@ -77,6 +80,7 @@ describe('AdminTermsService', () => {
       .subscribe({ next: () => (completed = true), error: (e: unknown) => (errored = e) });
     const req = http.expectOne('/api/users/admin/legal/terms-versions/d1');
     expect(req.request.method).toBe('PATCH');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(req.request.body).toEqual({
       sections: { STUDENT: { es: 'texto' }, PROFESSOR: {}, GESTOR: {}, ADMIN: {} },
       change_summary: { es: 'resumen' },
@@ -126,18 +130,29 @@ describe('AdminTermsService', () => {
     req.flush({});
   });
 
+  it('reads the versions without a global toast, the page shows a failure itself', () => {
+    const resource = TestBed.runInInjectionContext(() => service.versionsResource());
+    TestBed.tick();
+    const req = http.expectOne('/api/users/admin/legal/terms-versions');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush([]);
+    resource.destroy();
+  });
+
   describe('auditResource', () => {
     const query = (url: string): boolean => url.startsWith('/api/users/admin/legal/terms-audit');
     const ask = (filters: object, page = 0): URLSearchParams => {
       const resource = TestBed.runInInjectionContext(() =>
         service.auditResource(() => ({
-          filters: { action: '', version: '', user: '', from: '', to: '', ...filters },
+          filters: { action: '', version: '', user: '', role: '', from: '', to: '', ...filters },
           page,
           size: 10,
         })),
       );
       TestBed.tick();
       const req = http.expectOne(r => query(r.url));
+      // The audit panel shows a failed read in its own callout.
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       const params = new URLSearchParams(req.request.urlWithParams.split('?')[1] ?? '');
       req.flush({ content: [], page, size: 10, totalElements: 0, totalPages: 0 });
       resource.destroy();
@@ -152,6 +167,7 @@ describe('AdminTermsService', () => {
           action: 'REJECTED',
           version: ' 1.0.4 ',
           user: 'sol',
+          role: 'STUDENT',
           from: '2026-10-01',
           to: '2026-10-31',
         },
@@ -164,6 +180,7 @@ describe('AdminTermsService', () => {
         action: 'REJECTED',
         version: '1.0.4',
         user: 'sol',
+        role: 'STUDENT',
         from: '2026-10-01T00:00:00Z',
         // The last day counts whole: the log is read up to the start of the next one.
         to: '2026-11-01T00:00:00Z',

@@ -20,6 +20,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  authScopedPath,
+  defaultAuthenticatedPath,
+} from '../../../../core/auth/auth-navigation.util';
 import { AlternateCodeRequest } from '../../../../core/models/auth.model';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -123,7 +127,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (!this.loginFlowState.pending()) {
-      void this.router.navigateByUrl('/login');
+      void this.router.navigateByUrl(authScopedPath(this.router, 'login'));
       return;
     }
 
@@ -165,6 +169,10 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
     }
     if (error.slug === 'secondary-not-verified') {
       this.toast.error(this.i18n.t('auth.verify.errors.secondaryNotVerified'));
+      return;
+    }
+    if (error.slug === 'account-suspended') {
+      this.errorMessage.set(this.i18n.t('auth.login.errors.accountSuspended'));
       return;
     }
     if (error.slug === 'too-many-attempts') {
@@ -291,7 +299,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
           this.loading.set(false);
           const notSaved = rememberDevice && session.trustedDevice === false;
           this.rememberNotSaved.set(notSaved);
-          const target = pending.returnUrl ?? '/dashboard';
+          const target = pending.returnUrl ?? defaultAuthenticatedPath(this.router);
           this.loginFlowState.clear();
           clearInterval(this.intervalId);
           this.done.set(true);
@@ -319,6 +327,9 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
                   seconds: error.problem.retryAfterSeconds ?? 60,
                 }),
               );
+            } else if (error.slug === 'account-suspended') {
+              // Suspended between the password and the code: the code can never work.
+              this.errorMessage.set(this.i18n.t('auth.login.errors.accountSuspended'));
             } else {
               this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));
             }
@@ -332,7 +343,7 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
   backToLogin(): void {
     const goBack = (): void => {
       this.loginFlowState.clear();
-      void this.router.navigateByUrl('/login');
+      void this.router.navigateByUrl(authScopedPath(this.router, 'login'));
     };
     if (this.stage) this.stage.turn(goBack);
     else goBack();

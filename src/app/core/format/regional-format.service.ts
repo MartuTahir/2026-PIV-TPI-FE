@@ -7,8 +7,10 @@ import {
   FALLBACK_TIME_PATTERN,
   NumberInput,
   datePartOf,
+  dayKeyOf,
   formatAmount,
   formatInstant,
+  previousDayKey,
   timePartOf,
   withSeconds,
 } from './regional-format';
@@ -70,6 +72,26 @@ export class RegionalFormatService {
       timeZone,
       withSeconds(FALLBACK_TIME_PATTERN),
     );
+  }
+
+  /**
+   * Calendar day of an instant in the SYS-02 zone as `yyyy-MM-dd`: a stable key to group or
+   * compare days, not text for the screen. `''` for an empty or unreadable value.
+   */
+  dayKey(value: DateInput): string {
+    return dayKeyOf(value, this.systemSettings.settings().timeZone);
+  }
+
+  /**
+   * Keys of today and of the day before it in the SYS-02 zone. Yesterday is the previous civil day
+   * of today's date there, never `now` minus 24 hours, so a daylight saving change cannot skip or
+   * repeat a day.
+   *
+   * @param now instant that counts as "now"
+   */
+  todayAndYesterdayKeys(now: Date = new Date()): { today: string; yesterday: string } {
+    const today = this.dayKey(now);
+    return { today, yesterday: previousDayKey(today) };
   }
 
   /**

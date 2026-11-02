@@ -77,7 +77,7 @@
       @if (asOf(); as observed) {
         <p role="status">{{ 'aiCredits.history.loaded' | t: { count: items().length } }}</p>
         <p>
-          {{ 'aiCredits.history.asOf' | t: { date: (observed | localDay: 'UTC') ?? '' } }}
+          {{ 'aiCredits.history.asOf' | t: { date: (observed | localDateTime) ?? '' } }}
         </p>
       }
       @if (nextCursor() !== null && !error()) {

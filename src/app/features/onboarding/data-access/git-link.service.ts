@@ -4,7 +4,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
 /** Where the callback returns after a successful link (§9.4). One-shot flag. */
@@ -47,10 +47,12 @@ export interface GitProviderLinkView {
 export class GitLinkService {
   private readonly http = inject(HttpGenericService);
 
+  /** Both callers (the profile list and the callback's retry) explain a failure themselves. */
   start(provider: string): Observable<GitLinkStartResponse> {
     return this.http.post<GitLinkStartResponse, Record<string, never>>(
       API.gitLinkStart(provider),
       {},
+      { context: skipErrorToast() },
     );
   }
 
@@ -58,11 +60,14 @@ export class GitLinkService {
     return this.http.post<GitLinkResponse, GitLinkCallbackRequest>(
       API.gitLinkCallback(provider),
       body,
+      // Its only caller, the callback page, explains every failure: inline or in the list notice.
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
     );
   }
 
+  /** The profile list explains a failure in its own toast. */
   unlink(provider: string): Observable<void> {
-    return this.http.delete<void>(API.gitLinkByProvider(provider));
+    return this.http.delete<void>(API.gitLinkByProvider(provider), { context: skipErrorToast() });
   }
 
   /** @param options `quiet` skips the interceptor's error toast, for a caller that explains the failure itself. */

@@ -21,7 +21,6 @@ import {
   GenericCallout,
   GenericCard,
   GenericEmptyState,
-  GenericIcon,
   GenericItemIcon,
   GenericConfirmModal,
   GenericProgress,
@@ -68,7 +67,6 @@ const CLOCK_TICK_MS = 30_000;
     GenericCallout,
     GenericCard,
     GenericEmptyState,
-    GenericIcon,
     GenericItemIcon,
     GenericConfirmModal,
     GenericProgress,
@@ -152,6 +150,18 @@ const CLOCK_TICK_MS = 30_000;
 
         @if (courseClosed()) {
           <app-course-closed-notice audience="professor" />
+        } @else if (contextFailed()) {
+          <!-- Without the course the page cannot tell what the user may do, so it offers no action. -->
+          <generic-callout
+            class="course-failed"
+            tone="danger"
+            [title]="'marketplace.manage.cohortFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.goals.manage.cohortFailedEdit' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
         }
 
         @if (goalResource.isLoading() && !goalResource.hasValue()) {
@@ -258,7 +268,7 @@ const CLOCK_TICK_MS = 30_000;
               <div class="progress-header">
                 <div class="amounts">
                   <span class="confirmed">
-                    <generic-icon name="coin" [size]="16" />
+                    <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                     <strong>{{ coins(g.confirmedAmount) }}</strong>
                     <span class="target">/ {{ coins(g.targetAmount) }}</span>
                   </span>
@@ -432,6 +442,12 @@ export class GoalDetailManagePageComponent {
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
   readonly readOnly = computed(() => !this.canMutate());
+  /** The lookup of the course failed: Publish, Edit, Cancel and Discard are missing for that reason. */
+  readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
   readonly courseName = this.context.courseName(() => this.courseId());
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
@@ -446,8 +462,15 @@ export class GoalDetailManagePageComponent {
     return this.goalResource.value();
   });
 
+  /**
+   * The contributor list is per-student data: Market answers it with
+   * `market.goal-contributors.read` (PROFESSOR and ADMIN), which the GESTOR pack does not hold, so
+   * it is not asked for without it.
+   */
+  readonly canReadContributors = computed(() => this.permissions.can('readGoalContributors'));
+
   readonly contributorsResource = this.goalsService.getContributors(
-    () => (this.canEdit() ? this.courseId() : undefined),
+    () => (this.canEdit() && this.canReadContributors() ? this.courseId() : undefined),
     () => this.numericGoalId(),
   );
 
@@ -466,8 +489,8 @@ export class GoalDetailManagePageComponent {
    * the contributors query): that is shown in place of the table, not as a page-wide
    * forbidden state, and retrying would not change the answer.
    */
-  readonly contributorsForbidden = computed(() =>
-    isMarketForbidden(this.contributorsResource.error()),
+  readonly contributorsForbidden = computed(
+    () => !this.canReadContributors() || isMarketForbidden(this.contributorsResource.error()),
   );
 
   readonly forbidden = computed(

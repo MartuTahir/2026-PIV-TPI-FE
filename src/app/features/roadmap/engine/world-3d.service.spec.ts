@@ -7,6 +7,7 @@ import { AvatarModularService } from './avatar-modular.service';
 import { buildProcedural } from './world-3d.procedural';
 import { buildFire, seededRand } from './zombie-props';
 import { ZOMBIE_CAMPFIRE, ZOMBIE_WRECK } from '../domain/world-gen/zombie-assets';
+import { CharacterController } from './character-controller';
 import { World3dService } from './world-3d.service';
 
 interface Disposable {
@@ -50,6 +51,45 @@ describe('World3dService zombie biome teardown', () => {
   const assets = { load: vi.fn(), loadClips: vi.fn(), dispose: vi.fn() };
   let world: World3dService;
   let internals: ZombieInternals;
+
+  it('retains the input block for controllers created during initial load and reload', () => {
+    const state = world as unknown as {
+      createCharacterController(): CharacterController;
+      charController: CharacterController | null;
+    };
+    const setBlocked = vi.spyOn(CharacterController.prototype, 'setInputBlocked');
+    world.setControlsBlocked(true);
+    const initial = state.createCharacterController();
+    expect(setBlocked).toHaveBeenLastCalledWith(true);
+    const initialBlock = vi.spyOn(initial, 'setInputBlocked');
+    state.charController = initial;
+    world.setControlsBlocked(false);
+    expect(initialBlock).toHaveBeenCalledWith(false);
+    world.setControlsBlocked(true);
+    state.charController = null;
+    state.createCharacterController();
+    expect(setBlocked).toHaveBeenLastCalledWith(true);
+    setBlocked.mockRestore();
+  });
+
+  it('focuses a node location without unlocking it or starting a challenge', () => {
+    const point = new THREE.Vector3(3, 0, 8);
+    const camera = { focusOn: vi.fn() };
+    const target = world as unknown as {
+      nodeRingPoint: (id: string) => THREE.Vector3 | null;
+      camController: typeof camera;
+      reducedMotion: boolean;
+      isDestroyed: boolean;
+      focusNode: (id: string) => boolean;
+    };
+    target.nodeRingPoint = vi.fn().mockReturnValue(point);
+    target.camController = camera;
+    target.isDestroyed = false;
+    target.reducedMotion = true;
+    expect(target.focusNode('locked')).toBe(true);
+    expect(camera.focusOn).toHaveBeenCalledWith(point, { duration: 0, hold: 2 });
+    expect(target.nodeRingPoint).toHaveBeenCalledWith('locked');
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -177,6 +217,52 @@ describe('World3dService zombie biome teardown', () => {
       await Promise.resolve();
 
       expect(logger.error).toHaveBeenCalledWith('Zombie skyline could not be built', boom);
+    });
+
+    it('restores the tabletop environment and room lighting on FX OFF and apocalyptic skyline on FX ON', () => {
+      const state = world as unknown as {
+        biome: string;
+        environmentGroup: THREE.Group | null;
+        applyZombieEffectsState(on: boolean): void;
+      };
+      state.biome = 'zombie';
+      state.environmentGroup = new THREE.Group();
+      internals.scene.add(state.environmentGroup);
+
+      internals.applyZombieBackdrop();
+      expect(state.environmentGroup.visible).toBe(false);
+      expect(internals.zombieSkyline?.visible).toBe(true);
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
+
+      world.setEffectsEnabled(false);
+      expect(state.environmentGroup.visible).toBe(true);
+      expect(internals.zombieSkyline?.visible).toBe(false);
+
+      world.setEffectsEnabled(true);
+      expect(state.environmentGroup.visible).toBe(false);
+      expect(internals.zombieSkyline?.visible).toBe(true);
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
+    });
+
+    it('defers building storm sky and ruined skyline when FX is OFF until FX is enabled', () => {
+      const state = world as unknown as {
+        biome: string;
+        environmentGroup: THREE.Group | null;
+      };
+      state.biome = 'zombie';
+      state.environmentGroup = new THREE.Group();
+      internals.scene.add(state.environmentGroup);
+      world.setEffectsEnabled(false);
+
+      internals.applyZombieBackdrop();
+      expect(state.environmentGroup.visible).toBe(true);
+      expect(internals.zombieSkyline).toBeNull();
+
+      world.setEffectsEnabled(true);
+      expect(state.environmentGroup.visible).toBe(false);
+      expect(internals.zombieSkyline).not.toBeNull();
+      expect(internals.zombieSkyline?.visible).toBe(true);
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
     });
   });
 
@@ -466,6 +552,32 @@ describe('World3dService zombie biome teardown', () => {
       expect(internals.zombieSkyline).toBeNull();
       expect(root.parent).toBeNull();
       expect(assets.dispose).toHaveBeenCalled();
+    });
+    it('does not let a delayed room texture overwrite the active zombie sky when FX is ON', () => {
+      const state = world as unknown as {
+        biome: string;
+        effectsOn: boolean;
+        loadBackground(theme: string): void;
+      };
+      state.biome = 'zombie';
+      internals.applyZombieBackdrop();
+      world.setEffectsEnabled(true);
+
+      let finishLoad: Parameters<THREE.TextureLoader['load']>[1];
+      vi.spyOn(THREE.TextureLoader.prototype, 'load').mockImplementation((_url, onLoad) => {
+        finishLoad = onLoad;
+        return new THREE.Texture();
+      });
+
+      state.loadBackground('tabletop');
+      const loadedTexture = new THREE.Texture(document.createElement('img'));
+      expect(finishLoad).toBeDefined();
+      finishLoad!(loadedTexture);
+
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
+
+      world.setEffectsEnabled(false);
+      expect(internals.scene.background).toBe(loadedTexture);
     });
   });
 });

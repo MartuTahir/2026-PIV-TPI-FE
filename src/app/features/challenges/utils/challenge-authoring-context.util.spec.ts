@@ -65,6 +65,30 @@ describe('readChallengeAuthoringContext', () => {
     expect(readChallengeAuthoringContext(convertToParamMap({ nodeUnitId: '../x?y' }))).toEqual({});
   });
 
+  it('reads the «Contenido» step waiting on the return page, only with a way back', () => {
+    expect(
+      readChallengeAuthoringContext(
+        convertToParamMap({ returnTo: 'content', returnUrl: '/courses/12/general' }),
+      ),
+    ).toEqual({ returnTo: 'content', returnUrl: '/courses/12/general' });
+    expect(readChallengeAuthoringContext(convertToParamMap({ returnTo: 'content' }))).toEqual({});
+    expect(
+      readChallengeAuthoringContext(
+        convertToParamMap({ returnTo: 'review', returnUrl: '/courses/12/general' }),
+      ),
+    ).toEqual({ returnUrl: '/courses/12/general' });
+  });
+
+  it('keeps a trimmed challenge title only within the form length limit', () => {
+    expect(readChallengeAuthoringContext(convertToParamMap({ title: '  Shared node  ' }))).toEqual({
+      title: 'Shared node',
+    });
+    expect(readChallengeAuthoringContext(convertToParamMap({ title: '   ' }))).toEqual({});
+    expect(readChallengeAuthoringContext(convertToParamMap({ title: 'x'.repeat(101) }))).toEqual(
+      {},
+    );
+  });
+
   it('never returns the modality, which travels outside this context', () => {
     const context = readChallengeAuthoringContext(
       convertToParamMap({ origin: 'course', type: 'THEORETICAL' }),
@@ -191,5 +215,31 @@ describe('nodeHandBackState', () => {
     expect(
       nodeHandBackState({ nodeUnitId: 'u1', returnUrl: '/courses/1' }, undefined),
     ).toBeUndefined();
+  });
+
+  it('carries the node already created for the challenge and whether it shows once published', () => {
+    const context = readChallengeAuthoringContext(
+      convertToParamMap({
+        nodeUnitId: 'u1',
+        nodeId: 'node-1',
+        publishVisible: 'false',
+        returnUrl: '/courses/1',
+      }),
+    );
+
+    expect(nodeHandBackState(context, 'c1')).toEqual({
+      createdChallengeForNode: {
+        nodeUnitId: 'u1',
+        challengeId: 'c1',
+        nodeId: 'node-1',
+        publishVisible: false,
+      },
+    });
+  });
+
+  it('ignores a node id or a visibility the URL does not write as expected', () => {
+    expect(
+      readChallengeAuthoringContext(convertToParamMap({ nodeId: 'a b', publishVisible: 'yes' })),
+    ).toEqual({});
   });
 });

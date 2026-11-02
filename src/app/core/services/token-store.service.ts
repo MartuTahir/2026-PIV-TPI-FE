@@ -1,9 +1,12 @@
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+
 import { MeResponse, Role, SessionClaims } from '../models/auth.model';
+import { organizationLoginTree } from '../organization/organization-route.util';
 
 const BROADCAST_CHANNEL_NAME = 'fu-auth';
 const SESSION_CLEARED = 'session-cleared';
+const SESSION_CHANGED = 'session-changed';
 /**
  * Browser-local hint about whether the HttpOnly session cookies are worth trying at boot. It is not
  * a credential and carries no data: '1' = a session was established here, '0' = the server said
@@ -28,7 +31,17 @@ function claimsFromMe(me: MeResponse): SessionClaims {
     est: me.accountStatus,
     pwd: me.mustChangePassword,
     onb: me.firstLogin,
-    termsReacceptanceRequired: me.termsReacceptanceRequired ?? false,
+    organizationId: me.organizationId,
+    organizationSlug: me.organizationSlug ?? null,
+    // An account that never accepted any version (the bootstrap and recovered ADMIN, DEC-T08) has
+    // `termsVersion: null`. The backend blocks it on every route but the terms one, while it
+    // reports no re-acceptance: without this it would reach the onboarding first, whose last
+    // step is refused (terms-pending) and has to be done twice. With no active version there is
+    // nothing to accept, so the flag stays down instead of trapping the account on the terms page.
+    // The claim also covers a first acceptance: read it as "owes the terms", not only "re-accept".
+    termsReacceptanceRequired:
+      (me.termsReacceptanceRequired ?? false) ||
+      (me.termsVersion === null && me.currentTermsVersion != null),
     newerTermsAvailable: me.newerTermsAvailable ?? false,
     termsEnforcementDate: me.currentTermsEnforcementDate ?? null,
     gitLinkRequired: me.gitLinkRequired ?? true,
@@ -61,15 +74,19 @@ function claimsFromMe(me: MeResponse): SessionClaims {
  */
 @Injectable({ providedIn: 'root' })
 export class TokenStoreService {
-  private readonly router = inject(Router);
+  private readonly router = inject(Router, { optional: true });
   private readonly channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(BROADCAST_CHANNEL_NAME) : null;
 
   private readonly _claims = signal<SessionClaims | null>(null);
   private readonly _authenticated = signal(false);
+  private readonly _scopeRevision = signal(0);
+  private remoteSessionCleanup: (() => void) | null = null;
+  private lastOrganizationSlug: string | null = null;
 
   readonly claims = this._claims.asReadonly();
   readonly isAuthenticated = this._authenticated.asReadonly();
+  readonly scopeRevision = this._scopeRevision.asReadonly();
 
   readonly roles = computed<Role[]>(() => this._claims()?.roles ?? []);
   readonly isAdmin = computed(() => this.roles().includes('ADMIN'));
@@ -78,6 +95,8 @@ export class TokenStoreService {
   readonly onboardingPending = computed(() => this._claims()?.onb ?? false);
   readonly gitLinkRequired = computed(() => this._claims()?.gitLinkRequired ?? true);
   readonly userId = computed(() => this._claims()?.sub ?? null);
+  readonly organizationId = computed(() => this._claims()?.organizationId);
+  readonly organizationSlug = computed(() => this._claims()?.organizationSlug ?? null);
   readonly termsReacceptanceRequired = computed(
     () => this._claims()?.termsReacceptanceRequired ?? false,
   );
@@ -94,10 +113,16 @@ export class TokenStoreService {
   constructor() {
     this.channel?.addEventListener('message', (event: MessageEvent) => {
       if (event.data === SESSION_CLEARED) this.clearRemote();
+      if (this.isSessionChangedMessage(event.data)) this.handleRemoteSessionChange(event.data);
     });
     // The root injector lives as long as the tab, so this only matters for injectors that are
     // destroyed (TestBed): a leaked channel keeps receiving the logouts of unrelated instances.
     inject(DestroyRef).onDestroy(() => this.channel?.close());
+  }
+
+  /** Registers auth-layer cleanup for remote session changes, including timers. */
+  registerRemoteSessionCleanup(cleanup: () => void): void {
+    this.remoteSessionCleanup = cleanup;
   }
 
   /** Single place where role arithmetic happens — see PermissionsService. */
@@ -107,9 +132,29 @@ export class TokenStoreService {
 
   /** After login, refresh, or the app bootstrap: populates the session from /me. */
   setFromMe(me: MeResponse): void {
-    this._claims.set(claimsFromMe(me));
+    const claims = claimsFromMe(me);
+    if (this.identityKey(this._claims()) !== this.identityKey(claims)) {
+      this._scopeRevision.update(revision => revision + 1);
+    }
+    this._claims.set(claims);
     this._authenticated.set(true);
+    this.lastOrganizationSlug = claims.organizationSlug ?? null;
+    this.channel?.postMessage({
+      type: SESSION_CHANGED,
+      userId: me.id,
+      organizationId: me.organizationId ?? null,
+      organizationSlug: me.organizationSlug ?? null,
+    });
     this.writeSessionHint(true);
+  }
+
+  /**
+   * The organization slug of the last session this tab held, which survives clear(). A second
+   * 401 that lands after the first one cleared the session still needs it to find the login of
+   * that organization, instead of falling to the platform login on a URL with no slug.
+   */
+  rememberedOrganizationSlug(): string | null {
+    return this.lastOrganizationSlug;
   }
 
   /**
@@ -164,6 +209,9 @@ export class TokenStoreService {
    * the other tabs, and clearRemote() is what does it for them.
    */
   clear(options: { broadcast?: boolean; keepHint?: boolean } = {}): void {
+    if (this._claims() || this._authenticated()) {
+      this._scopeRevision.update(revision => revision + 1);
+    }
     this._claims.set(null);
     this._authenticated.set(false);
     if (!options.keepHint) this.writeSessionHint(false);
@@ -175,18 +223,61 @@ export class TokenStoreService {
   /** Reacts to another tab's notification: clears local state and, unlike
    * clear(), navigates — there was no request here that already sent it. */
   private clearRemote(): void {
-    this._claims.set(null);
-    this._authenticated.set(false);
-    this.writeSessionHint(false);
-    if (!this.router.url.startsWith('/login')) {
-      void this.router.navigate(['/login'], { queryParams: { reason: 'session-closed' } });
+    const currentUrl = this.router?.url ?? '';
+    const slug = this.organizationSlug();
+    if (this.remoteSessionCleanup) this.remoteSessionCleanup();
+    else this.clear({ broadcast: false });
+    if (this.router && !currentUrl.includes('/login')) {
+      void this.router.navigateByUrl(
+        organizationLoginTree(this.router, currentUrl, slug, 'session-closed'),
+      );
     }
+  }
+
+  private isSessionChangedMessage(value: unknown): value is {
+    type: typeof SESSION_CHANGED;
+    userId: string;
+    organizationId: string | null;
+    organizationSlug: string | null;
+  } {
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      (value as Record<string, unknown>)['type'] === SESSION_CHANGED &&
+      typeof (value as Record<string, unknown>)['userId'] === 'string'
+    );
+  }
+
+  private handleRemoteSessionChange(message: {
+    userId: string;
+    organizationId: string | null;
+    organizationSlug: string | null;
+  }): void {
+    const current = this._claims();
+    if (!current && !this._authenticated()) return;
+    if (
+      current?.sub === message.userId &&
+      current.organizationId === message.organizationId &&
+      current.organizationSlug === message.organizationSlug
+    ) {
+      return;
+    }
+    if (current || this._authenticated()) {
+      this._scopeRevision.update(revision => revision + 1);
+      this._claims.set(null);
+      this._authenticated.set(false);
+    }
+    if (typeof location !== 'undefined') location.reload();
+  }
+
+  private identityKey(claims: SessionClaims | null): string | null {
+    return claims ? `${claims.organizationId ?? 'platform'}:${claims.sub}` : null;
   }
 
   private writeSessionHint(signedIn: boolean): void {
     try {
       // eslint-disable-next-line no-restricted-syntax -- FORBIDDEN #10 reviewed exception (AGENTS.md): data-less flag, no token/role/claim
-      localStorage.setItem('fu-session-hint', signedIn ? '1' : '0');
+      localStorage.setItem(SESSION_HINT_KEY, signedIn ? '1' : '0');
     } catch {
       /* storage blocked: the boot falls back to asking the server */
     }

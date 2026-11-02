@@ -1,6 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -18,6 +20,10 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  authScopedPath,
+  defaultAuthenticatedPath,
+} from '../../../../core/auth/auth-navigation.util';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LanguageSwitcherComponent } from '../../../../core/layout/language-switcher/language-switcher.component';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -55,6 +61,7 @@ const OWN_CLICK = 'button, a, input, select, textarea, app-language-switcher';
   host: { '(click)': 'openFromCard($event)', '(keydown)': 'openFromKey($event)' },
 })
 export class AcceptTermsPageComponent {
+  private readonly injector = inject(Injector);
   private readonly authService = inject(AuthService);
   private readonly tokenStore = inject(TokenStoreService);
   private readonly termsService = inject(TermsService);
@@ -122,7 +129,7 @@ export class AcceptTermsPageComponent {
           termsReacceptanceRequired: false,
           newerTermsAvailable: false,
         });
-        void this.router.navigateByUrl('/dashboard');
+        void this.router.navigateByUrl(defaultAuthenticatedPath(this.router));
       },
       error: () => {
         this.busy.set(false);
@@ -131,11 +138,27 @@ export class AcceptTermsPageComponent {
     });
   }
 
+  /**
+   * "No acepto" from inside the drawer: closed first, so the confirmation is not left behind it.
+   * The drawer hands the focus back to its trigger while it closes; opening the confirmation after
+   * that render keeps the focus the alertdialog sets on its own (cancel) instead of losing it.
+   */
+  protected askToReject(): void {
+    const terms = this.terms();
+    if (!terms) {
+      this.rejectConfirmOpen.set(true);
+      return;
+    }
+    terms.close();
+    afterNextRender(() => this.rejectConfirmOpen.set(true), { injector: this.injector });
+  }
+
   /** "No acepto" (DEC-T03): ending the session; the same gate repeats on the next login. */
   protected reject(): void {
     if (this.busy()) return;
     this.terms()?.close();
     this.busy.set(true);
+    const loginUrl = authScopedPath(this.router, 'login');
     // The trace is best effort: a failure to leave it never keeps the person from leaving.
     this.termsService
       .rejectTerms()
@@ -144,8 +167,8 @@ export class AcceptTermsPageComponent {
         switchMap(() => this.authService.logout()),
       )
       .subscribe({
-        next: () => void this.router.navigateByUrl('/login'),
-        error: () => void this.router.navigateByUrl('/login'),
+        next: () => void this.router.navigateByUrl(loginUrl),
+        error: () => void this.router.navigateByUrl(loginUrl),
       });
   }
 }

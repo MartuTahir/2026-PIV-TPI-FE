@@ -1,15 +1,28 @@
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import type { HttpInterceptorFn } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, inject, signal } from '@angular/core';
+import type { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { EMPTY, firstValueFrom, Observable } from 'rxjs';
+
 import { AppearanceService } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 import { API } from '../config/api.config';
 import { provideFakeI18n } from '../i18n/i18n-testing';
-import { BOOT_SESSION_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
+import { authInterceptor } from '../interceptors/auth.interceptor';
+import {
+  BOOT_SESSION_CHECK,
+  SILENT_AUTH_CHECK,
+  SKIP_ERROR_TOAST,
+} from '../interceptors/auth.interceptor';
 import { MeResponse, Role } from '../models/auth.model';
+import { ApiError } from '../models/problem-details.model';
+import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
+import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { ToastService } from '../services/toast.service';
 import { AuthService } from './auth.service';
 import { SessionNoticeService } from './session-notice.service';
@@ -66,7 +79,21 @@ describe('AuthService role appearance', () => {
     localStorage.clear();
     document.documentElement.removeAttribute('data-appearance');
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
   });
@@ -96,7 +123,21 @@ describe('AuthService role appearance', () => {
     loadUser('ADMIN');
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
 
@@ -122,7 +163,21 @@ describe('AuthService profile photo', () => {
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            sessionEstablished: (): void => undefined,
+            clearSession: (): void => undefined,
+          },
+        },
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { clearCurrentAccount: (): void => undefined },
+        },
+      ],
     });
     httpMock = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);
@@ -173,6 +228,14 @@ describe('AuthService profile photo', () => {
     httpMock.expectOne(API.me).flush(null, { status: 500, statusText: 'Server Error' });
 
     expect(auth.currentUser()?.avatarUrl).toBe('https://files.example/ana-1.png');
+  });
+
+  it('refreshes the photo in the background, without an error toast', () => {
+    auth.refreshAvatarUrl();
+    const request = httpMock.expectOne(API.me);
+
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 500, statusText: 'Server Error' });
   });
 });
 
@@ -353,6 +416,38 @@ describe('AuthService.restoreSessionOnBoot', () => {
     refresh.flush({}, unauthorized);
   });
 
+  it('keeps the boot and the scheduled checks off the error toast: they explain their failure', () => {
+    auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+    const me = httpMock.expectOne(API.me);
+    expect(me.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    me.flush({}, { status: 503, statusText: 'Unavailable' });
+    const refresh = httpMock.expectOne(API.refresh);
+    expect(refresh.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    refresh.flush({}, { status: 503, statusText: 'Unavailable' });
+
+    auth.refresh({ silent: true }).subscribe({ error: () => undefined });
+    const scheduled = httpMock.expectOne(API.refresh);
+    expect(scheduled.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    scheduled.flush({}, unauthorized);
+  });
+
+  it('skips only the error toast of a quiet refresh, never the session check', () => {
+    auth.refresh({ quiet: true }).subscribe({ error: () => undefined });
+
+    const req = httpMock.expectOne(API.refresh);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(req.request.context.get(SILENT_AUTH_CHECK)).toBe(false);
+    req.flush({}, { status: 503, statusText: 'Unavailable' });
+  });
+
+  it('confirms the onboarding without the error toast: the page explains a failure', () => {
+    auth.patchOnboarding({ tourOk: true }).subscribe({ error: () => undefined });
+
+    const req = httpMock.expectOne(API.onboarding);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(null);
+  });
+
   it('does not flag the scheduled background refresh as a boot check', () => {
     auth.refresh({ silent: true }).subscribe({ error: () => undefined });
 
@@ -369,6 +464,43 @@ describe('AuthService.restoreSessionOnBoot', () => {
     httpMock.expectOne(API.me).flush(meFor('STUDENT'));
     expect(auth.isAuthenticated()).toBe(true);
   });
+
+  it('completes cleanly when a scope change cancels refresh while the browser lock is held', async () => {
+    const cancelRefreshOnScopeChange: HttpInterceptorFn = (request, next) =>
+      request.url === API.refresh ? EMPTY : next(request);
+    const originalLocks = Object.getOwnPropertyDescriptor(navigator, 'locks');
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: (_name: string, callback: () => Promise<unknown>): Promise<unknown> => callback(),
+      },
+    });
+
+    try {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideHttpClient(withInterceptors([cancelRefreshOnScopeChange])),
+          provideHttpClientTesting(),
+        ],
+      });
+      httpMock = TestBed.inject(HttpTestingController);
+      auth = TestBed.inject(AuthService);
+      const restored = firstValueFrom(auth.restoreSessionOnBoot());
+
+      httpMock.expectOne(API.me).flush({}, unauthorized);
+
+      await expect(restored).resolves.toBeUndefined();
+      httpMock.expectNone(API.refresh);
+      httpMock.verify();
+    } finally {
+      if (originalLocks) {
+        Object.defineProperty(navigator, 'locks', originalLocks);
+      } else {
+        Reflect.deleteProperty(navigator, 'locks');
+      }
+    }
+  });
 });
 
 describe('AuthService session warnings', () => {
@@ -384,9 +516,12 @@ describe('AuthService session warnings', () => {
   let auth: AuthService;
   let warning: ReturnType<typeof vi.spyOn>;
 
-  function setup(i18nProvider = provideFakeI18n(dictionary)): void {
+  function setup(
+    i18nProvider = provideFakeI18n(dictionary),
+    httpProviders: (Provider | EnvironmentProviders)[] = [provideHttpClient()],
+  ): void {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), i18nProvider],
+      providers: [...httpProviders, provideHttpClientTesting(), i18nProvider],
     });
     httpMock = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);
@@ -450,6 +585,18 @@ describe('AuthService session warnings', () => {
       expect(TestBed.inject(SessionNoticeService).lossReason()).toBeNull();
     });
 
+    it('ends the session of an account /me reports as suspended instead of keeping it', () => {
+      localStorage.setItem(HINT_KEY, '1');
+
+      auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+      httpMock.expectOne(API.me).flush({ ...meFor('STUDENT'), accountStatus: 'SUSPENDED' });
+      httpMock.expectNone(API.refresh);
+
+      expect(auth.currentUser()).toBeNull();
+      expect(localStorage.getItem(HINT_KEY)).toBe('0');
+      expect(TestBed.inject(SessionNoticeService).lossReason()).toBe('account-suspended');
+    });
+
     it('forgets the loss once a session is established again', () => {
       localStorage.setItem(HINT_KEY, '1');
       failBootRestore(unauthorized);
@@ -457,6 +604,48 @@ describe('AuthService session warnings', () => {
       armSilentRefresh();
 
       expect(TestBed.inject(SessionNoticeService).lossReason()).toBeNull();
+    });
+  });
+
+  describe('suspended account answered by the refresh at boot', () => {
+    beforeEach(() =>
+      setup(provideFakeI18n(dictionary), [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([authInterceptor])),
+      ]),
+    );
+
+    it('ends the session and explains the suspension, never "could not restore"', () => {
+      localStorage.setItem(HINT_KEY, '1');
+
+      auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+      httpMock.expectOne(API.me).flush({}, unauthorized);
+      httpMock.expectOne(API.refresh).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/account-suspended',
+          status: 403,
+          title: 'Account suspended',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(localStorage.getItem(HINT_KEY)).toBe('0');
+      expect(TestBed.inject(SessionNoticeService).lossReason()).toBe('account-suspended');
+    });
+
+    it('never stores a session whose /me reports a suspension right after the token', () => {
+      let failure: unknown;
+      auth.refresh({ silent: true }).subscribe({
+        error: (error: unknown) => {
+          failure = error;
+        },
+      });
+      httpMock.expectOne(API.refresh).flush({ expiresIn: 600 });
+      httpMock.expectOne(API.me).flush({ ...meFor('STUDENT'), accountStatus: 'SUSPENDED' });
+
+      expect((failure as ApiError).slug).toBe('account-suspended');
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(auth.currentUser()).toBeNull();
     });
   });
 
@@ -515,5 +704,94 @@ describe('AuthService session warnings', () => {
 
       expect(warning).not.toHaveBeenCalled();
     });
+  });
+});
+
+/** Commands whose screen explains every failure itself: the interceptor must not toast them too. */
+describe('AuthService commands with their own error message', () => {
+  let httpMock: HttpTestingController;
+  let auth: AuthService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    httpMock = TestBed.inject(HttpTestingController);
+    auth = TestBed.inject(AuthService);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    TestBed.resetTestingModule();
+  });
+
+  type Command = (service: AuthService) => Observable<unknown>;
+  const commands: [string, string, Command][] = [
+    [
+      'login',
+      API.login,
+      (service): Observable<unknown> => service.login({ email: 'a@b.c', password: 'x' }),
+    ],
+    [
+      'loginWithGoogle',
+      API.googleLogin,
+      (service): Observable<unknown> => service.loginWithGoogle('google-credential'),
+    ],
+    [
+      'verify2fa',
+      API.verify2fa,
+      (service): Observable<unknown> => service.verify2fa({ challengeId: 'c-1', code: '123456' }),
+    ],
+    [
+      'sendAlternateCode',
+      API.alternateCode,
+      (service): Observable<unknown> =>
+        service.sendAlternateCode({ challengeId: 'c-1', channel: 'SECONDARY' }),
+    ],
+    [
+      'requestPasswordReset',
+      API.passwordReset,
+      (service): Observable<unknown> => service.requestPasswordReset({ email: 'a@b.c' }),
+    ],
+    [
+      'requestSecondaryPasswordReset',
+      API.passwordResetSecondary,
+      (service): Observable<unknown> => service.requestSecondaryPasswordReset({ email: 'a@b.c' }),
+    ],
+    [
+      'resendActivation',
+      API.resendActivation,
+      (service): Observable<unknown> => service.resendActivation({ email: 'a@b.c' }),
+    ],
+    [
+      'activate',
+      API.activate,
+      (service): Observable<unknown> => service.activate({ token: 'link-token' }),
+    ],
+    [
+      'confirmPasswordReset',
+      API.passwordResetConfirm,
+      (service): Observable<unknown> =>
+        service.confirmPasswordReset({ token: 'link-token', newPassword: 'N3w-Secret!' }),
+    ],
+    [
+      'changePassword',
+      API.passwordChange,
+      (service): Observable<unknown> =>
+        service.changePassword({ currentPassword: 'Old-Secret1', newPassword: 'N3w-Secret!' }),
+    ],
+    [
+      'confirmSecondaryEmailLink',
+      API.secondaryEmailConfirm,
+      (service): Observable<unknown> => service.confirmSecondaryEmailLink({ token: 'link-token' }),
+    ],
+  ];
+
+  it.each(commands)('%s skips the error toast', (_name, url, call) => {
+    call(auth).subscribe({ error: () => undefined });
+
+    const request = httpMock.expectOne(url);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(null, { status: 500, statusText: 'Server Error' });
   });
 });

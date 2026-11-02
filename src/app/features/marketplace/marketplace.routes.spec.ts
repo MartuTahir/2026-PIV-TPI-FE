@@ -44,6 +44,7 @@ interface TokenStoreStub {
   roles: () => Role[];
   isAdmin: () => boolean;
   hasAnyRole: (allowed: Role[]) => boolean;
+  organizationId: () => string | null;
 }
 
 function stubStore(roles: Role[]): TokenStoreStub {
@@ -52,6 +53,8 @@ function stubStore(roles: Role[]): TokenStoreStub {
     roles: () => roles,
     isAdmin: () => roles.includes('ADMIN'),
     hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
+    // An organization session: a platform one (null) is denied every organization capability.
+    organizationId: () => 'org-1',
   };
 }
 
@@ -68,7 +71,10 @@ function screenPath(router: Router): string {
 /** The real `market` route of the course shell, exactly as COURSES_ROUTES declares it. */
 function courseMarketRoute(): Route {
   const cohortShell = COURSES_ROUTES.find(route => route.path === ':cohortId');
-  const market = cohortShell?.children?.find(route => route.path === 'market');
+  // The student's market comes first; the professor's is the one that lazy-loads MANAGE_COURSE_ROUTES.
+  const market = cohortShell?.children?.find(
+    route => route.path === 'market' && !!route.loadChildren,
+  );
   if (!market) throw new Error('COURSES_ROUTES no longer declares :cohortId/market');
   return market;
 }
@@ -212,7 +218,7 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
   it.each([
     ['/marketplace/manage/c-1/publish', '/courses/c-1/market/publish'],
     ['/marketplace/manage/c-1/edit/o-1', '/courses/c-1/market/edit/o-1'],
-    ['/marketplace/manage/c-1/sales', '/courses/c-1/market/sales'],
+    ['/marketplace/manage/c-1/sales', '/courses/c-1/market/movements'],
     ['/marketplace/manage/c-1/auctions', '/courses/c-1/market/auctions'],
     ['/marketplace/manage/c-1/auctions/new', '/courses/c-1/market/auctions/new'],
     ['/marketplace/manage/c-1/auctions/a-1', '/courses/c-1/market/auctions/a-1'],
@@ -223,7 +229,7 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     ['/marketplace/manage/42/goals/1/edit', '/courses/42/market/goals/1/edit'],
     [
       '/marketplace/manage/c-1/sales?period=30d&tab=items#summary',
-      '/courses/c-1/market/sales?period=30d&tab=items#summary',
+      '/courses/c-1/market/movements?period=30d&tab=items#summary',
     ],
   ])('redirects legacy %s to %s preserving the nested path', async (legacyUrl, redirectedUrl) => {
     const router = setup(['PROFESSOR']);
@@ -360,28 +366,21 @@ describe('MARKETPLACE_ROUTES · picker heading through the real router input bin
   });
 });
 
-describe('MARKETPLACE_ROUTES · course market sections', () => {
-  it('resolves /marketplace/course/:courseId/auctions', async () => {
-    const router = setup(['STUDENT']);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/course/c-1/auctions');
-
-    expect(router.url).toBe('/marketplace/course/c-1/auctions');
-    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
-    expect(matched?.routeConfig?.path).toBe('course/:courseId/auctions');
-  });
-
+describe('MARKETPLACE_ROUTES · legacy student course market', () => {
   it.each([
-    ['/marketplace/course/c-1/goals', 'course/:courseId/goals'],
-    ['/marketplace/course/c-1/goals/42', 'course/:courseId/goals/:goalId'],
-  ])('resolves %s to %s', async (url, expectedPath) => {
-    const router = setup(['STUDENT']);
+    ['/marketplace/course/c-1', '/courses/c-1/market'],
+    ['/marketplace/course/c-1/auctions', '/courses/c-1/market/auctions'],
+    ['/marketplace/course/c-1/goals/g-1', '/courses/c-1/market/goals/g-1'],
+    ['/marketplace/course/c-1/chests', '/courses/c-1/market/chests'],
+    ['/marketplace/course/c-1/orders', '/courses/c-1/market'],
+    ['/marketplace/course/c-1/inventory', '/courses/c-1/market'],
+    ['/marketplace/course/c-1/goals?tab=open#top', '/courses/c-1/market/goals?tab=open#top'],
+  ])('redirects %s to %s inside the course shell', async (legacyUrl, redirectedUrl) => {
+    const router = setup(['PROFESSOR']);
     const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl(url);
+    await harness.navigateByUrl(legacyUrl);
 
-    expect(router.url).toBe(url);
-    const matched = router.routerState.snapshot.root.firstChild?.firstChild;
-    expect(matched?.routeConfig?.path).toBe(expectedPath);
+    expect(router.url).toBe(redirectedUrl);
   });
 });
 
@@ -406,42 +405,6 @@ describe('MARKETPLACE_ROUTES · course-scoped offers and inventory', () => {
       expect(router.url).toBe('/marketplace');
     },
   );
-
-  it.each([['/marketplace/course/c-1/offers/7', 'course/:courseId/offers/:offerId']])(
-    'resolves %s under the course',
-    async (url, path) => {
-      const router = setup(['STUDENT']);
-      const harness = await RouterTestingHarness.create();
-      await harness.navigateByUrl(url);
-
-      expect(router.url).toBe(url);
-      expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(path);
-    },
-  );
-});
-
-describe('course inventory route', () => {
-  it('keeps the per-course item list reachable from the course market', async () => {
-    const router = setup(['STUDENT']);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/course/c-1/inventory');
-    expect(router.url).toBe('/marketplace/course/c-1/inventory');
-    expect(router.routerState.snapshot.root.firstChild?.firstChild?.routeConfig?.path).toBe(
-      'course/:courseId/inventory',
-    );
-  });
-});
-
-describe('personal course purchase history route', () => {
-  it('keeps the selected course in the personal-history route', async () => {
-    const router = setup(['STUDENT']);
-    const harness = await RouterTestingHarness.create();
-    await harness.navigateByUrl('/marketplace/course/course-1/orders');
-    expect(router.url).toBe('/marketplace/course/course-1/orders');
-    expect(router.routerState.snapshot.root.firstChild?.firstChild?.paramMap.get('courseId')).toBe(
-      'course-1',
-    );
-  });
 });
 
 describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
@@ -458,23 +421,36 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
   });
 
   it.each([
-    ['/marketplace/manage/c-1', ['Cursos', 'Mercado']],
-    ['/marketplace/manage/c-1/publish', ['Cursos', 'Mercado', 'Publicar ítem']],
-    ['/marketplace/manage/c-1/goals', ['Cursos', 'Mercado', 'Metas colectivas']],
+    ['/marketplace/manage/c-1', ['Mis cursos', 'Mercado']],
+    ['/marketplace/manage/c-1/publish', ['Mis cursos', 'Mercado', 'Publicar ítem']],
+    ['/marketplace/manage/c-1/goals', ['Mis cursos', 'Mercado', 'Metas colectivas']],
     [
       '/marketplace/manage/c-1/goals/g-1',
-      ['Cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta'],
+      ['Mis cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta'],
     ],
     [
       '/marketplace/manage/c-1/goals/g-1/edit',
-      ['Cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
+      ['Mis cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
     ],
-    ['/marketplace/manage/c-1/sales', ['Cursos', 'Mercado', 'Análisis']],
-    ['/marketplace/manage/c-1/auctions', ['Cursos', 'Mercado', 'Subastas']],
-    ['/marketplace/manage/c-1/auctions/new', ['Cursos', 'Mercado', 'Subastas', 'Nueva subasta']],
+    ['/marketplace/manage/c-1/sales', ['Mis cursos', 'Mercado', 'Movimientos']],
+    ['/marketplace/manage/c-1/auctions', ['Mis cursos', 'Mercado', 'Subastas']],
+    [
+      '/marketplace/manage/c-1/auctions/new',
+      ['Mis cursos', 'Mercado', 'Subastas', 'Nueva subasta'],
+    ],
     [
       '/marketplace/manage/c-1/auctions/a-1/edit',
-      ['Cursos', 'Mercado', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
+      ['Mis cursos', 'Mercado', 'Subastas', 'Detalle de subasta', 'Editar subasta'],
+    ],
+    ['/marketplace/manage/c-1/chests', ['Mis cursos', 'Mercado', 'Cofres']],
+    ['/marketplace/manage/c-1/chests/publish', ['Mis cursos', 'Mercado', 'Cofres', 'Crear cofre']],
+    [
+      '/marketplace/manage/c-1/chests/ch-1',
+      ['Mis cursos', 'Mercado', 'Cofres', 'Detalle del cofre'],
+    ],
+    [
+      '/marketplace/manage/c-1/chests/ch-1/edit',
+      ['Mis cursos', 'Mercado', 'Cofres', 'Detalle del cofre', 'Editar cofre'],
     ],
   ])('shows every level it hangs from after redirecting %s', async (url, expected) => {
     expect(await trailAt(url)).toEqual(expected);

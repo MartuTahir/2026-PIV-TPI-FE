@@ -1,5 +1,6 @@
 import type { GenericMenuItem, ItemKind } from '@2026-p4-fe/ui';
 
+import type { RegionalFormatService } from '../../../core/format';
 import { I18nParams, I18nPort } from '../../../core/i18n';
 import { StatusFamily } from '../../../core/ui/status/status-tone';
 import { ItemType } from './catalog-manage.models';
@@ -13,11 +14,10 @@ import { ItemIcon, itemIconOf } from './item-icon';
 import { parseMarketDateTime } from './offer-publication';
 
 /**
- * Whether tpi-market can open a draft right away (`POST /auctions/{id}/open`). It cannot yet: the
- * lifecycle controller only has schedule and cancel, so every "Open now" entry point stays hidden.
- * TODO(backend): flip to true once the endpoint ships; the service and handlers are in place.
+ * Whether the screens offer to open a draft right away (`POST /auctions/{id}/open`). Turning it
+ * off hides every "Open now" entry point at once, without touching the screens.
  */
-export const AUCTION_OPEN_NOW_AVAILABLE = false;
+export const AUCTION_OPEN_NOW_AVAILABLE = true;
 
 /** The five groups the professor filters auctions by. */
 export type AuctionStatusGroup = 'DRAFT' | 'SCHEDULED' | 'OPEN' | 'ENDED' | 'CANCELLED';
@@ -170,18 +170,16 @@ export function auctionLotSummary(
 }
 
 /**
- * `dd/MM/yyyy HH:mm`, in the browser's local time, of a tpi-market date-time. tpi-market sends
+ * A tpi-market date-time with the system settings (SYS-02 zone, SYS-03 pattern). tpi-market sends
  * them in UTC without offset (`2026-10-28T12:00:00` is 09:00 in Argentina; see
  * `parseMarketDateTime`), so showing the digits as they come would be three hours ahead.
  */
-export function formatAuctionDateTime(iso: string | null | undefined): string {
+export function formatAuctionDateTime(
+  iso: string | null | undefined,
+  format: Pick<RegionalFormatService, 'dateTime'>,
+): string {
   const date = parseMarketDateTime(iso);
-  if (!date) return '';
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return (
-    `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
-    `${pad(date.getHours())}:${pad(date.getMinutes())}`
-  );
+  return date ? format.dateTime(date) : '';
 }
 
 /**
@@ -251,8 +249,22 @@ export interface AuctionCardView {
   readonly version: number | undefined;
 }
 
+/**
+ * Name shown for an auction's lot: its own name, else the item type label, else "unnamed lot".
+ * A blank name (whitespace only) falls back too, and the internal template id is never shown.
+ */
+export function auctionLotName(i18n: I18nPort, lot: AuctionListItem['lot']): string {
+  if (lot?.name?.trim()) return lot.name;
+  const typeLabel = lot?.itemType ? i18n.t(`marketplace.professor.itemType.${lot.itemType}`) : '';
+  return typeLabel || i18n.t('marketplace.professor.auctions.lot.unnamed');
+}
+
 /** Builds the card of one auction; the actions follow its state. */
-export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): AuctionCardView {
+export function toAuctionCardView(
+  i18n: I18nPort,
+  format: Pick<RegionalFormatService, 'dateTime'>,
+  auction: AuctionListItem,
+): AuctionCardView {
   const t = (key: string, params?: I18nParams): string =>
     i18n.t(`marketplace.professor.auctions.${key}`, params);
   const number = new Intl.NumberFormat(i18n.locale());
@@ -277,18 +289,17 @@ export function toAuctionCardView(i18n: I18nPort, auction: AuctionListItem): Auc
       : t('bid.none');
   const timeText =
     group === 'SCHEDULED'
-      ? t('opensAt', { date: formatAuctionDateTime(auction.scheduledStartAt) })
+      ? t('opensAt', { date: formatAuctionDateTime(auction.scheduledStartAt, format) })
       : group === 'DRAFT'
         ? t('notScheduled')
         : group === 'CANCELLED'
           ? t('cancelled')
           : auction.endsAt
-            ? t('closedAt', { date: formatAuctionDateTime(auction.endsAt) })
+            ? t('closedAt', { date: formatAuctionDateTime(auction.endsAt, format) })
             : '';
   return {
     id: auction.id,
-    // An empty name falls back too, not only a missing one.
-    name: auction.lot?.name?.trim() ? auction.lot.name : typeLabel ? typeLabel : t('lot.unnamed'),
+    name: auctionLotName(i18n, auction.lot),
     itemKind: auctionItemKind(itemType),
     itemIcon: itemIconOf(itemType, auction.lot, auction.lot?.configuration),
     typeLabel,

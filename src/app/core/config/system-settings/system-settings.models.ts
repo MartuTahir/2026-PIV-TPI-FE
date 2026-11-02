@@ -140,8 +140,9 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   dateTimeFormat: 'dd/MM/yyyy HH:mm',
   numberLocale: 'es-AR',
   reportLimits: { minDays: 7, defaultDays: 30, maxDays: 180 },
-  institutionalDomains: ['institucion.edu'],
-  institutionalDomain: 'institucion.edu',
+  // No default institution: an organization without domains accepts any email (PAR-26 `[]`).
+  institutionalDomains: [],
+  institutionalDomain: '',
   organizationLogo: null,
   organizationFavicon: null,
 };
@@ -262,7 +263,8 @@ export const isInstitutionalDomain = (value: unknown): value is string => {
  * - string[] (e.g. from JSON deserialized array)
  * - JSON string representation (e.g. '["institucion.edu", "frc.utn.edu.ar"]')
  * - legacy plain string (e.g. "institucion.edu")
- * Returns deduplicated, valid domains or null if none are valid.
+ * Returns deduplicated, valid domains; an empty list is a valid answer (no restriction), and
+ * null only when the value lists entries but none is valid, or is not a list at all.
  */
 export function parseInstitutionalDomains(value: unknown): string[] | null {
   let rawList: unknown[] = [];
@@ -294,7 +296,14 @@ export function parseInstitutionalDomains(value: unknown): string[] | null {
     }
   }
 
-  return validDomains.length > 0 ? validDomains : null;
+  if (validDomains.length > 0) return validDomains;
+  return rawList.length === 0 && isEmptyDomainList(value) ? [] : null;
+}
+
+/** An empty array, or its JSON text: what the backend sends for an organization without domains. */
+function isEmptyDomainList(value: unknown): boolean {
+  if (Array.isArray(value)) return value.length === 0;
+  return typeof value === 'string' && /^\[\s*\]$/.test(value.trim());
 }
 
 /**

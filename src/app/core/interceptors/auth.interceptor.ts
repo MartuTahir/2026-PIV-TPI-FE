@@ -8,8 +8,10 @@ import {
 } from '@angular/common/http';
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, UrlTree } from '@angular/router';
 import { Observable, catchError, switchMap, tap, throwError, timer } from 'rxjs';
+
+import { isPlatformNamespace, gateReturnUrl } from '../auth/auth-navigation.util';
 import { I18nPort } from '../i18n';
 import {
   ApiError,
@@ -24,6 +26,15 @@ import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { AuthService } from '../auth/auth.service';
 import { announceGate } from '../guards/gates.guard';
+import {
+  organizationLoginTree,
+  organizationPathPrefix,
+} from '../organization/organization-route.util';
+import { organizationSlugFromUrl } from '../organization/organization-slug.util';
+import { SKIP_ERROR_TOAST, skipErrorToast } from '../http/http-context-tokens';
+import { SILENT_AUTH_CHECK } from './auth-context.tokens';
+
+export { SILENT_AUTH_CHECK } from './auth-context.tokens';
 
 /** Types the component itself is expected to show inline (form errors, countdowns). */
 const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
@@ -59,6 +70,7 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'provider-invalid-identity',
   'secondary-email-taken',
   'institutional-email',
+  'same-as-main-email',
   'secondary-already-verified',
   'secondary-not-found',
   'pending-mismatch',
@@ -159,7 +171,11 @@ const SIGN_IN_FLOW_PATHS: readonly string[] = [
 ];
 
 function onSignInFlowPage(url: string): boolean {
-  const path = url.split(/[?#]/)[0];
+  const fullPath = url.split(/[?#]/)[0] ?? '';
+  // The same screens live under `/o/<slug>` and `/platform`: compare them without that prefix.
+  const prefix =
+    organizationPathPrefix(fullPath) || (fullPath.startsWith('/platform/') ? '/platform' : '');
+  const path = fullPath.slice(prefix.length);
   return SIGN_IN_FLOW_PATHS.some(base => path === base || path.startsWith(`${base}/`));
 }
 
@@ -176,13 +192,10 @@ function isUnreachable(error: HttpErrorResponse): boolean {
 }
 
 /**
- * For the session check on app boot (AuthService.restoreSession): an
- * anonymous visitor on a public page (login, activation via link) also fires
- * that GET /me, and a 401 there is expected, not a lost-session event.
- * Without this flag, the case below would redirect to /login over the public
- * route the person actually meant to open.
+ * Methods a 503 may resend on its own. A write (POST, PATCH, DELETE, PUT) may already have been
+ * applied behind a Gateway timeout, so resending it could repeat it: its caller decides instead.
  */
-export const SILENT_AUTH_CHECK = new HttpContextToken<boolean>(() => false);
+const RETRYABLE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /**
  * Marks the requests of the session check made at app boot (AuthService.restoreSession). A 401
@@ -195,12 +208,7 @@ export const BOOT_SESSION_CHECK = new HttpContextToken<boolean>(() => false);
 /** Kept here for the callers that already import it; new code imports it from the model. */
 export { httpStatusOf } from '../models/problem-details.model';
 
-/**
- * For optional lookups whose failure the screen already absorbs (for example, resolving
- * author names in the parameter history): the error still reaches the caller, but no
- * global toast is shown for it.
- */
-import { SKIP_ERROR_TOAST, skipErrorToast } from '../http/http-context-tokens';
+/** Context helpers remain re-exported here for existing callers. */
 export { SKIP_ERROR_TOAST, skipErrorToast };
 
 /**
@@ -228,6 +236,9 @@ function readProblemBody(body: unknown): unknown {
  * uncertain state the caller must present, never a silent second POST.
  */
 export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
+
+/** Longest wait the automatic 503 retry will honour, in seconds. */
+export const MAX_RETRY_AFTER_SECONDS = 30;
 
 /**
  * Keeps `Retry-After` available to the authoring flows that read it (the silent
@@ -294,6 +305,38 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     toast.error(i18n?.has(key) ? i18n.t(key) : CONNECTION_MESSAGE);
   };
 
+  const currentUrl = (): string => {
+    const routerUrl = router.url;
+    if (routerUrl && routerUrl !== '/') return routerUrl;
+    if (typeof location === 'undefined') return routerUrl || '/';
+    return `${location.pathname}${location.search}${location.hash}`;
+  };
+
+  const activeOrganizationSlug = (): string | null => {
+    const routeSlug = organizationSlugFromUrl(currentUrl());
+    if (routeSlug) return routeSlug;
+    const sessionSlug = tokenStore.organizationSlug();
+    if (sessionSlug) return sessionSlug;
+    // A 401 that arrives after another one already cleared the session.
+    return tokenStore.rememberedOrganizationSlug();
+  };
+
+  const gateTree = (segment: string): UrlTree => {
+    const url = currentUrl();
+    const parsed = router.parseUrl(url);
+    const slug = activeOrganizationSlug();
+    const base = isPlatformNamespace(router)
+      ? ['/platform', segment]
+      : slug
+        ? ['/o', slug, segment]
+        : [segment];
+    const returnUrl = gateReturnUrl(url);
+    return router.createUrlTree(base, {
+      queryParams: { ...parsed.queryParams, ...(returnUrl ? { returnUrl } : {}) },
+      fragment: parsed.fragment ?? undefined,
+    });
+  };
+
   const handleHttpError = (
     error: unknown,
     currentReq: HttpRequest<unknown>,
@@ -317,7 +360,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     switch (slug) {
       case 'session-closed':
       case 'session-superseded':
-      case 'not-authenticated': {
+      case 'not-authenticated':
+      case 'account-suspended': {
+        // A suspension ends the session like a closed one: straight to the login with its own
+        // notice, never through the account-pending screen. On the login page itself the screen
+        // shows the refusal inline.
+        const url = currentUrl();
+        const organizationSlug = activeOrganizationSlug();
+        const loginTree = organizationLoginTree(router, url, organizationSlug, slug);
         // clearLocalSession and NOT tokenStore.clear(): the silent-refresh
         // timer lives in AuthService and would keep firing POST /refresh
         // with dead tokens. Each of its 401s re-emits SESSION_CLEARED over
@@ -329,44 +379,63 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // leftover call of a session that is already gone: it must not tear the flow down.
         if (!currentReq.context.get(SILENT_AUTH_CHECK) && !onSignInFlowPage(router.url)) {
           authService.clearLocalSession();
-          if (!router.url.startsWith('/login')) {
-            void router.navigate(['/login'], { queryParams: { reason: slug } });
-          }
+          if (!isLoginPath(url)) void router.navigateByUrl(loginTree);
         }
         return throwError(() => apiError);
       }
 
       case 'pending-account':
-        if (router.url !== '/account-pending') {
+        if (!router.url.endsWith('/account-pending')) {
           announceGate('/account-pending', toast, i18n);
-          void router.navigateByUrl('/account-pending');
+          void router.navigateByUrl(
+            activeOrganizationSlug() || isPlatformNamespace(router)
+              ? gateTree('account-pending')
+              : '/account-pending',
+          );
         }
         return throwError(() => apiError);
 
       case 'password-change-required':
-        if (router.url !== '/change-password') {
+        if (!router.url.endsWith('/change-password')) {
           announceGate('/change-password', toast, i18n);
-          void router.navigateByUrl('/change-password');
+          void router.navigateByUrl(
+            activeOrganizationSlug() || isPlatformNamespace(router)
+              ? gateTree('change-password')
+              : '/change-password',
+          );
         }
         return throwError(() => apiError);
 
       case 'onboarding-pending': {
         // The OAuth callback finishes linking and decides where to navigate itself. At boot the
-        // router has not resolved the URL yet (router.url is '/') while the shell's first calls
-        // already fail with this slug, so the browser location is the reliable signal there.
+        // router may not have resolved the URL, so include the browser path from currentUrl().
+        // Platform sessions and all scoped onboarding/terms paths keep their current namespace.
+        const currentPath = currentUrl().split(/[?#]/, 1)[0] ?? '';
         const onLinkCallback =
-          router.url.startsWith('/vinculacion/callback') ||
-          window.location.pathname.startsWith('/vinculacion/callback') ||
-          window.location.pathname.startsWith('/onboarding/github/callback');
-        // The terms come before the onboarding (DEC-T01): a background call refused by the gateway
-        // while the terms are on screen must not take the person away from them.
+          currentPath.endsWith('/vinculacion/callback') ||
+          currentPath.endsWith('/onboarding/github/callback');
         if (
-          !router.url.startsWith('/onboarding') &&
-          router.url !== '/accept-terms' &&
+          !isPlatformNamespace(router) &&
+          !currentPath.includes('/onboarding') &&
+          !currentPath.endsWith('/accept-terms') &&
+          // The session is not loaded yet (a hard reload fires the shell's first calls before
+          // /me answers) or the person is still signing in: whether the terms or the onboarding
+          // come first is not known, so nothing is guessed here. gatesGuard decides once the
+          // claims are in hand.
+          tokenStore.claims() !== null &&
+          !isLoginPath(currentPath) &&
+          !onSignInFlowPage(currentPath) &&
           !onLinkCallback
         ) {
-          announceGate('/onboarding', toast, i18n);
-          void router.navigateByUrl('/onboarding');
+          // The gateway refuses everything while the onboarding is open, terms included, so the
+          // first refused call of an account that also owes the terms lands here: send it to the
+          // terms, which come first, not to the onboarding.
+          const screen = tokenStore.termsReacceptanceRequired() ? 'accept-terms' : 'onboarding';
+          const gate = `/${screen}` as const;
+          announceGate(gate, toast, i18n);
+          void router.navigateByUrl(
+            activeOrganizationSlug() || isPlatformNamespace(router) ? gateTree(screen) : gate,
+          );
         }
         return throwError(() => apiError);
       }
@@ -377,28 +446,40 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
         // The claim is still `false` from the last /me, so gatesGuard would let Back or any
         // link leave /accept-terms and the next request would bounce the user right back.
         tokenStore.patchClaims({ termsReacceptanceRequired: true });
-        if (router.url !== '/accept-terms') {
+        if (!router.url.endsWith('/accept-terms')) {
           announceGate('/accept-terms', toast, i18n);
-          void router.navigateByUrl('/accept-terms');
+          void router.navigateByUrl(
+            activeOrganizationSlug() || isPlatformNamespace(router)
+              ? gateTree('accept-terms')
+              : '/accept-terms',
+          );
         }
         return throwError(() => apiError);
 
       case 'service-unavailable': {
-        if (currentReq.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY)) {
+        if (
+          currentReq.context.get(SKIP_SERVICE_UNAVAILABLE_RETRY) ||
+          currentReq.context.get(RETRIED_503) ||
+          !RETRYABLE_METHODS.has(currentReq.method)
+        ) {
           if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
             toast.error(apiError.message);
           }
           return throwError(() => apiError);
         }
-        if (currentReq.context.get(RETRIED_503)) {
-          if (!currentReq.context.get(SKIP_ERROR_TOAST)) {
-            toast.error(apiError.message);
-          }
-          return throwError(() => apiError);
-        }
-        const rawRetry = error.headers.get('Retry-After');
-        const retryAfterSeconds =
-          rawRetry !== null && !isNaN(Number(rawRetry)) ? Math.max(0, Number(rawRetry)) : 1;
+        // The contract puts the wait in the body (`params.retryAfterSeconds`); the header is the
+        // fallback. The wait is capped: a service asking for an hour is retried after the cap
+        // instead of leaving the request hanging for an hour.
+        const bodyParam = apiError.params['retryAfterSeconds'];
+        const headerRaw = error.headers.get('Retry-After');
+        const bodyRetry = bodyParam === undefined ? Number.NaN : Number(bodyParam);
+        const headerRetry = headerRaw === null ? Number.NaN : Number(headerRaw);
+        const asked = Number.isFinite(bodyRetry)
+          ? Math.max(0, bodyRetry)
+          : Number.isFinite(headerRetry)
+            ? Math.max(0, headerRetry)
+            : 1;
+        const retryAfterSeconds = Math.min(asked, MAX_RETRY_AFTER_SECONDS);
         const retryReq = currentReq.clone({ context: currentReq.context.set(RETRIED_503, true) });
         return timer(retryAfterSeconds * 1000).pipe(
           switchMap(() =>
@@ -424,3 +505,8 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: unknown) => handleHttpError(error, req)),
   );
 };
+
+function isLoginPath(url: string): boolean {
+  const path = url.split(/[?#]/, 1)[0] ?? '';
+  return path.split('/').includes('login');
+}

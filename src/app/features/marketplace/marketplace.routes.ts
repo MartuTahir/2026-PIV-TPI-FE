@@ -5,12 +5,6 @@ import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
 
-import { MarketDashboardPageComponent } from './pages/market-dashboard-page/market-dashboard-page.component';
-import { StudentOrdersPageComponent } from './pages/student-orders-page/student-orders-page.component';
-import { CourseInventoryPageComponent } from './pages/course-inventory-page/course-inventory-page.component';
-import { CatalogPageComponent } from './pages/catalog-page/catalog-page.component';
-import { CourseMarketComingSoonPageComponent } from './pages/course-market-coming-soon-page/course-market-coming-soon-page.component';
-import { OfferDetailPageComponent } from './pages/offer-detail-page/offer-detail-page.component';
 import {
   CatalogManageListPageComponent,
   DEFAULT_HEADING,
@@ -21,18 +15,20 @@ import {
 import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-manage-page.component';
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
-import { SalesSummaryPageComponent } from './pages/sales-summary-page/sales-summary-page.component';
+import { StaffEconomyPageComponent } from '../accounting/pages/staff-economy-page/staff-economy-page.component';
+import { StaffMovementsShellComponent } from '../accounting/pages/staff-movements-shell/staff-movements-shell.component';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page/course-goals-manage-page.component';
 import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
 import { GoalDetailManagePageComponent } from './pages/goal-detail-manage-page/goal-detail-manage-page.component';
 import { EditGoalPageComponent } from './pages/edit-goal-page/edit-goal-page.component';
-import { CourseGoalsStudentPageComponent } from './pages/course-goals-student-page/course-goals-student-page.component';
-import { GoalDetailStudentPageComponent } from './pages/goal-detail-student-page/goal-detail-student-page.component';
-import { CourseAuctionsStudentPageComponent } from './pages/course-auctions-student-page/course-auctions-student-page.component';
 import { AuctionsManagePageComponent } from './pages/auctions-manage-page/auctions-manage-page.component';
 import { AuctionDetailManagePageComponent } from './pages/auction-detail-manage-page/auction-detail-manage-page.component';
 import { AuctionFormPageComponent } from './pages/auction-form-page/auction-form-page.component';
+import { ChestsManagePageComponent } from './pages/chests-manage-page/chests-manage-page.component';
+import { ChestPublishManagePageComponent } from './pages/chest-publish-manage-page/chest-publish-manage-page.component';
+import { ChestEditManagePageComponent } from './pages/chest-edit-manage-page/chest-edit-manage-page.component';
+import { ChestDetailManagePageComponent } from './pages/chest-detail-manage-page/chest-detail-manage-page.component';
 
 /**
  * Lets `/marketplace` fall through to the next route instead of redirecting:
@@ -61,10 +57,21 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
     component: EditOfferPageComponent,
   },
+  // The section was called Análisis: its old links land on the screen that replaced it.
+  { path: 'sales', redirectTo: 'movements', pathMatch: 'full' },
   {
-    path: 'sales',
-    title: () => inject(I18nPort).t('marketplace.professor.nav.analysis'),
-    component: SalesSummaryPageComponent,
+    path: 'movements',
+    title: () => inject(I18nPort).t('marketplace.professor.nav.movements'),
+    component: StaffMovementsShellComponent,
+    children: [
+      { path: '', pathMatch: 'full', component: StaffEconomyPageComponent },
+      {
+        // The ranking as it is, with its own routes: it reads its course from `ranking/:courseId`.
+        path: 'ranking',
+        data: { embedded: true },
+        loadChildren: () => import('../ranking/ranking.routes').then(m => m.RANKING_ROUTES),
+      },
+    ],
   },
   {
     path: 'auctions',
@@ -118,6 +125,37 @@ export const MANAGE_COURSE_ROUTES: Routes = [
       },
     ],
   },
+  {
+    path: 'chests',
+    title: () => inject(I18nPort).t('marketplace.chests.manage.title'),
+    children: [
+      { path: '', pathMatch: 'full', component: ChestsManagePageComponent },
+      {
+        path: 'publish',
+        canDeactivate: [unsavedChangesGuard],
+        title: () => inject(I18nPort).t('marketplace.chests.manage.createTitle'),
+        component: ChestPublishManagePageComponent,
+      },
+      {
+        path: 'new',
+        redirectTo: 'publish',
+        pathMatch: 'full',
+      },
+      {
+        path: ':chestId',
+        title: () => inject(I18nPort).t('marketplace.chests.manage.detail.titleFallback'),
+        children: [
+          { path: '', pathMatch: 'full', component: ChestDetailManagePageComponent },
+          {
+            path: 'edit',
+            canDeactivate: [unsavedChangesGuard],
+            title: () => inject(I18nPort).t('marketplace.chests.manage.editTitle'),
+            component: ChestEditManagePageComponent,
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 /**
@@ -154,34 +192,25 @@ export const MARKETPLACE_ROUTES: Routes = [
       subtitle: STUDENT_SUBTITLE,
     },
   },
-  { path: 'course/:courseId', component: MarketDashboardPageComponent },
-  { path: 'course/:courseId/catalog', component: CatalogPageComponent },
+  // The student's course market lives in the course shell now; old links and bookmarks
+  // (`course/:courseId/**`) land on its equivalent. Orders and the inventory have no
+  // page of their own any more, so they land on the market dashboard.
   {
-    path: 'course/:courseId/offers/:offerId',
-    title: () => inject(I18nPort).t('breadcrumb.offer'),
-    component: OfferDetailPageComponent,
-  },
-  { path: 'course/:courseId/orders', component: StudentOrdersPageComponent },
-  { path: 'course/:courseId/inventory', component: CourseInventoryPageComponent },
-  {
-    path: 'course/:courseId/auctions',
-    title: () => inject(I18nPort).t('marketplace.studentAuctions.title'),
-    component: CourseAuctionsStudentPageComponent,
-  },
-  { path: 'course/:courseId/goals', component: CourseGoalsStudentPageComponent },
-  {
-    path: 'course/:courseId/goals/:goalId',
-    title: () => inject(I18nPort).t('breadcrumb.goal'),
-    component: GoalDetailStudentPageComponent,
-  },
-  {
-    path: 'course/:courseId/chests',
-    component: CourseMarketComingSoonPageComponent,
-    data: {
-      title: 'marketplace.dashboard.teasers.chest',
-      description: 'marketplace.dashboard.chestsDescription',
-      icon: 'clock',
-    },
+    path: 'course',
+    children: [
+      {
+        matcher: manageCourseRedirectMatcher,
+        redirectTo: ({ url, queryParams, fragment }): UrlTree => {
+          const courseId = url[0]?.path;
+          const rest = url.slice(1).map(s => s.path);
+          const target = rest[0] === 'orders' || rest[0] === 'inventory' ? [] : rest;
+          return inject(Router).createUrlTree(['/courses', courseId, 'market', ...target], {
+            queryParams,
+            fragment: fragment ?? undefined,
+          });
+        },
+      },
+    ],
   },
   // Auctions belong to a course (course/:courseId/auctions); the old global
   // path leads to the course picker instead of showing auctions without a course.

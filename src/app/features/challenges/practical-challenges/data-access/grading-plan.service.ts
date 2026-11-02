@@ -130,13 +130,19 @@ function draftEntryOf(raw: unknown): PlanPromptEntry | null {
   return {
     planVersionId: '',
     itemId: text(raw['itemId']),
+    editableInstructions:
+      typeof raw['editableInstructions'] === 'string' ? raw['editableInstructions'] : undefined,
+    defaultInstructions:
+      typeof raw['defaultInstructions'] === 'string' ? raw['defaultInstructions'] : undefined,
     prompt: {
       rubricVersionId: '',
       promptTemplateVersion: '',
       previewSha256: '',
-      systemInstructions: text(raw['systemInstructions']),
-      inputJson: text(raw['inputJson']),
-      outputSchemaJson: text(raw['outputSchemaJson']),
+      // The draft answers only the rules the teacher may write: the contract, the data and the schema
+      // are not part of it.
+      systemInstructions: '',
+      inputJson: '',
+      outputSchemaJson: '',
       approvalStatus: DRAFT_PROMPT_STATUS,
       approvedBy: null,
       approvedAt: null,
@@ -194,14 +200,18 @@ export class GradingPlanService {
   /**
    * Saves the document as the new candidate.
    * @param expectedCandidateVersionId candidate the edit started from, null when there was none
+   * @param approvePrompts also approves the prompts of the AI items in the same request
    */
   save(
     challengeId: string,
     expectedCandidateVersionId: string | null,
     document: GradingPlanDocument,
+    approvePrompts = false,
   ): Observable<GradingPlanState> {
     const path = gradingPlanEndpoint(challengeId);
-    const body: GradingPlanRequest = { expectedCandidateVersionId, document };
+    const body: GradingPlanRequest = approvePrompts
+      ? { expectedCandidateVersionId, document, approvePrompts }
+      : { expectedCandidateVersionId, document };
     return this.http
       .put<GradingPlanState>(path, body, { context: silent() })
       .pipe(this.failWith(`PUT ${path}`));
@@ -240,7 +250,10 @@ export class GradingPlanService {
   prompts(challengeId: string, planVersionId: string): Observable<readonly PlanPromptEntry[]> {
     const path = planPromptsEndpoint(challengeId, planVersionId);
     return this.http
-      .get<unknown>(path, { context: skipCaseConversion().set(SKIP_ERROR_TOAST, true) })
+      .get<unknown>(path, {
+        // SKIP_CASE_CONVERSION: prompt wire keys are snake_case; promptEntryOf maps them and leaves the JSON strings untouched
+        context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
+      })
       .pipe(
         this.failWith(`GET ${path}`),
         map(raw =>

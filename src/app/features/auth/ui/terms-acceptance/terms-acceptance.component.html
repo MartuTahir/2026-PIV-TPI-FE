@@ -1,7 +1,12 @@
 @if (termsResource.isLoading()) {
   <generic-spinner size="sm" [label]="'termsAcceptance.loading' | t" />
 } @else if (termsResource.error()) {
-  <generic-callout tone="danger">{{ 'termsAcceptance.loadError' | t }}</generic-callout>
+  <generic-callout tone="danger">
+    {{ 'termsAcceptance.loadError' | t }}
+    <generic-button action variant="ghost" size="sm" (click)="termsResource.reload()">
+      {{ 'common.actions.retry' | t }}
+    </generic-button>
+  </generic-callout>
 } @else if (termsResource.value(); as doc) {
   @if (showCheckbox()) {
     <!-- The kit's checkbox only takes a plain-text label, so the words that open the terms
@@ -53,7 +58,7 @@
       [closeLabel]="'termsAcceptance.close' | t"
       (closed)="closeTerms()"
     >
-      <div class="terms-text">{{ sectionText() }}</div>
+      <div class="terms-text"><app-legal-text [source]="sectionText()" /></div>
       <div footer class="actions">
         @if (showCheckbox()) {
           <generic-button type="button" variant="ghost" size="sm" (click)="closeTerms()">

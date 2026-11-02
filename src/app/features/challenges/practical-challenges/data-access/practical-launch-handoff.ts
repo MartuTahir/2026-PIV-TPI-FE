@@ -7,6 +7,13 @@ export interface PracticalLaunchProgress {
   readonly phase: 'preparing' | 'failed';
   /** Why it failed, in words for the student; null while preparing. */
   readonly failure: string | null;
+  /** The refusal is fixed by linking a Git account in the profile, not by retrying alone. */
+  readonly gitLinkRequired?: boolean;
+  /**
+   * Whether the node lets this attempt use the assistant, as the gate answered it. Absent while
+   * the gate was not consulted, so the screen says nothing it does not know.
+   */
+  readonly aiAllowed?: boolean;
 }
 
 /** What the starter of the attempt lets the screen do. */
@@ -160,6 +167,15 @@ export class PracticalLaunchHandoff {
   }
 
   /**
+   * The gate said whether the node lets this attempt use the AI assistant. Only the node's
+   * effective permission travels: nothing is decided here.
+   * @param allowed effective node AI permission the gate answered
+   */
+  describeAi(allowed: boolean): void {
+    this.updateProgress(current => ({ ...current, aiAllowed: allowed }));
+  }
+
+  /**
    * The gate named another challenge than the node's own: the screen follows it.
    * @param challengeId challenge the attempt is really being created for
    */
@@ -169,15 +185,21 @@ export class PracticalLaunchHandoff {
 
   /** Goes back to preparing after the student retried. */
   resume(): void {
-    this.updateProgress(current => ({ ...current, phase: 'preparing', failure: null }));
+    this.updateProgress(current => ({
+      ...current,
+      phase: 'preparing',
+      failure: null,
+      gitLinkRequired: false,
+    }));
   }
 
   /**
    * The request was refused.
    * @param failure the reason, in words
+   * @param gitLinkRequired whether the student must link a Git account before trying again
    */
-  fail(failure: string): void {
-    this.updateProgress(current => ({ ...current, phase: 'failed', failure }));
+  fail(failure: string, gitLinkRequired = false): void {
+    this.updateProgress(current => ({ ...current, phase: 'failed', failure, gitLinkRequired }));
   }
 
   /**

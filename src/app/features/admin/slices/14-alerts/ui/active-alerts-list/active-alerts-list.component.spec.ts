@@ -1,3 +1,4 @@
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -197,7 +198,7 @@ describe('ActiveAlertsListComponent', () => {
     // THEN: only the moment it fired takes the strong style
     const triggered = root().querySelectorAll('.timestamps-row .timestamp-triggered');
     expect(triggered.length).toBe(1);
-    expect(triggered[0].textContent).toContain('Disparada:');
+    expect(triggered[0].textContent).toContain('Fecha de Emisión:');
     expect(triggered[0].textContent).not.toContain('Inactiva desde');
   });
 
@@ -341,6 +342,97 @@ describe('ActiveAlertsListComponent', () => {
   });
 
   describe('cards or table', () => {
+    it('disables notification in both views while deletion is pending', () => {
+      render(mockAlerts);
+      const notify = vi.fn();
+      component.notify.subscribe(notify);
+      fixture.componentRef.setInput('deleting', true);
+      for (const mode of ['cards', 'list'] as const) {
+        component.setMode(mode);
+        fixture.detectChanges();
+        const button = root().querySelector<HTMLButtonElement>('.notify-button button');
+        expect(button?.disabled).toBe(true);
+        button?.click();
+      }
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    /** Opens the ⋮ menu of the given card or row and picks "Eliminar". */
+    function pickDelete(menuTrigger: HTMLButtonElement): void {
+      menuTrigger.click();
+      fixture.detectChanges();
+      // The kit menu renders in a CDK overlay, outside the list.
+      Array.from(
+        TestBed.inject(OverlayContainer)
+          .getContainerElement()
+          .querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      )
+        .find(item => item.textContent?.trim() === 'Eliminar')!
+        .click();
+      fixture.detectChanges();
+    }
+
+    it('rowActions_list_offersOnlyDeleteAsADangerAction', () => {
+      // GIVEN
+      render(mockAlerts);
+
+      // WHEN
+      const actions = component.rowActions();
+
+      // THEN
+      expect(actions).toEqual([{ id: 'delete', label: 'Eliminar', danger: true }]);
+      expect(component.columns().some(column => column.key === 'actions')).toBe(false);
+    });
+
+    it('rowMenu_pickDelete_emitsTheAlertOfThatRow', () => {
+      // GIVEN
+      const deleted = vi.fn();
+      component.delete.subscribe(deleted);
+      render(mockAlerts);
+      component.setMode('list');
+      fixture.detectChanges();
+      const menus = root().querySelectorAll<HTMLButtonElement>('tbody tr generic-dropdown button');
+
+      // WHEN
+      pickDelete(menus[1]);
+
+      // THEN
+      expect(menus.length).toBe(2);
+      expect(menus[0].getAttribute('aria-label')).toMatch(/^Acciones: .+ — Programación IV$/);
+      expect(menus[1].getAttribute('aria-label')).toContain('Global');
+      expect(deleted).toHaveBeenCalledWith(mockAlerts[1]);
+      expect(root().querySelector('thead')?.textContent).toContain('Fecha de Emisión');
+      expect(root().querySelector('thead')?.textContent).toContain('Acciones');
+      expect(root().querySelector('.delete-alert-button')).toBeNull();
+    });
+
+    it('cardMenu_pickDelete_emitsTheAlertAndIsOffWhileDeleting', () => {
+      // GIVEN
+      const deleted = vi.fn();
+      component.delete.subscribe(deleted);
+      render(mockAlerts);
+      const menus = root().querySelectorAll<HTMLButtonElement>(
+        '.alert-header generic-dropdown button',
+      );
+
+      // WHEN
+      pickDelete(menus[0]);
+      fixture.componentRef.setInput('deleting', true);
+      fixture.detectChanges();
+
+      // THEN
+      expect(menus.length).toBe(2);
+      // Named like the table's row menu, so both views announce the same thing.
+      expect(menus[0].getAttribute('aria-label')).toMatch(/^Acciones: .+ — Programación IV$/);
+      expect(deleted).toHaveBeenCalledWith(mockAlerts[0]);
+      expect(root().querySelector('.alert-footer generic-dropdown')).toBeNull();
+      // The kit keeps a disabled trigger focusable and announces it with aria-disabled.
+      expect(
+        root()
+          .querySelector<HTMLButtonElement>('.alert-header generic-dropdown button')
+          ?.getAttribute('aria-disabled'),
+      ).toBe('true');
+    });
     it('mode_noSavedChoice_startsWithCards', () => {
       render(mockAlerts);
 

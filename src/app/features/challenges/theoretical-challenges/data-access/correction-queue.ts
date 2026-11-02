@@ -43,9 +43,28 @@ export interface QueueGroup {
 }
 
 /**
- * Groups the queue by content. Each answer keeps the place it had the first
- * time the queue showed it, so a graded answer stays where it was instead of
- * moving to the end. Each answer is identified only by its correctionId (HU56).
+ * Puts the answers to the same question together, so the professor grades a whole
+ * question with one rubric before moving to the next. The service does not send
+ * which question an answer belongs to (HU56), so the statement names it. Stable:
+ * questions keep the order of their first answer, answers keep theirs.
+ * @param answers the answers of one content, in the order the queue first showed them
+ * @returns the same answers, question by question
+ */
+const byQuestion = (answers: readonly QueueAnswer[]): QueueAnswer[] => {
+  const questions = new Map<string, QueueAnswer[]>();
+  for (const answer of answers) {
+    const sameQuestion = questions.get(answer.item.statement) ?? [];
+    sameQuestion.push(answer);
+    questions.set(answer.item.statement, sameQuestion);
+  }
+  return [...questions.values()].flat();
+};
+
+/**
+ * Groups the queue by content, and each content question by question. Each answer
+ * keeps the place it had the first time the queue showed it, so a graded answer
+ * stays where it was instead of moving to the end. Each answer is identified only
+ * by its correctionId (HU56).
  * @param items the pending answers, oldest first
  * @param counts how many answers wait in each content, with its closest deadline
  * @param graded the answers graded in this visit
@@ -86,7 +105,7 @@ export const groupQueue = (
 
   const countOf = new Map(counts.map(count => [count.contentId, count]));
   return contents.map((contentId, index) => {
-    const answers = answersOf.get(contentId) ?? [];
+    const answers = byQuestion(answersOf.get(contentId) ?? []);
     const count = countOf.get(contentId);
     const challengeId =
       answers.find(answer => answer.item.challengeId)?.item.challengeId ??
@@ -103,40 +122,6 @@ export const groupQueue = (
       gradedCount: answers.filter(answer => answer.graded).length,
     };
   });
-};
-
-/** A slot of the answer navigation: a 0-based answer index, or a gap of hidden numbers. */
-export type PageSlot = number | 'gap';
-
-/** Neighbours shown on each side of the current answer. */
-const PAGE_NEIGHBOURS = 1;
-
-/**
- * Which numbers the answer navigation shows, so it never overflows with many
- * answers: the first, the last, the current one and its neighbours, with a
- * gap for each hidden run, e.g. 1 … 4 5 6 … 20 (HU123). A gap of a single
- * number shows that number instead.
- * @param total how many answers the group has
- * @param current the 0-based index of the answer on screen, or -1 for none
- * @returns the slots in order
- */
-export const pageWindow = (total: number, current: number): PageSlot[] => {
-  const shown = new Set<number>([0, total - 1]);
-  for (let index = current - PAGE_NEIGHBOURS; index <= current + PAGE_NEIGHBOURS; index++) {
-    shown.add(index);
-  }
-  const indexes = [...shown].filter(index => index >= 0 && index < total).sort((a, b) => a - b);
-  const slots: PageSlot[] = [];
-  indexes.forEach((index, position) => {
-    const previous = indexes[position - 1];
-    if (previous !== undefined && index - previous === 2) {
-      slots.push(previous + 1);
-    } else if (previous !== undefined && index - previous > 2) {
-      slots.push('gap');
-    }
-    slots.push(index);
-  });
-  return slots;
 };
 
 /**

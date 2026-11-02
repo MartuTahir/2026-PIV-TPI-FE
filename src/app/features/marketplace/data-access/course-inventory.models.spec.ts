@@ -1,5 +1,15 @@
 import { spanishI18n } from '../../../core/i18n/i18n-testing';
-import { formatInstantDay, formatIsoDay } from '../../../core/format';
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { TestBed } from '@angular/core/testing';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { SystemSettingsService } from '../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  createSystemSettingsStub,
+} from '../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../core/format';
 import { BackendInventoryItem } from '../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { formatDay, toCourseInventoryView } from './course-inventory.models';
 
@@ -15,10 +25,18 @@ function item(overrides: Partial<BackendInventoryItem>): BackendInventoryItem {
 }
 
 const i18n = spanishI18n();
-const format = {
-  date: (value: string | Date, timeZone?: string): string =>
-    (timeZone ? formatIsoDay(String(value), 'es-AR') : formatInstantDay(value, 'es-AR')) ?? '',
-};
+let settings: SystemSettingsStub;
+let format: RegionalFormatService;
+
+beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
+beforeEach(() => {
+  settings = createSystemSettingsStub();
+  TestBed.configureTestingModule({
+    providers: [{ provide: SystemSettingsService, useValue: settings }],
+  });
+  format = TestBed.inject(RegionalFormatService);
+});
 
 describe('toCourseInventoryView', () => {
   it('labels the type and status and formats the purchase day', () => {
@@ -81,14 +99,40 @@ describe('toCourseInventoryView', () => {
 });
 
 describe('formatDay', () => {
-  it('shows a zoned timestamp in the local day, not the UTC one', () => {
-    // 01:30 UTC is still the previous day in UTC-3.
+  it('formats a yyyy-MM-dd day as written', () => {
+    expect(formatDay('2026-09-30', format)).toBe('30/09/2026');
+  });
+
+  it('shows a zoned timestamp in the SYS-02 day, not the UTC one', () => {
+    // 01:30 UTC is still the previous day in Cordoba (UTC-3).
     expect(formatDay('2026-10-01T01:30:00Z', format)).toBe('30/09/2026');
     expect(formatDay('2026-09-30T22:30:00-03:00', format)).toBe('30/09/2026');
   });
 
-  it('keeps the written day of a timestamp without a zone', () => {
-    expect(formatDay('2026-09-30T22:30:00', format)).toBe('30/09/2026');
+  it('moves a zoned timestamp to the next day in a zone ahead of UTC', () => {
+    settings.settings.update(current => ({ ...current, timeZone: 'Asia/Tokyo' }));
+
+    // 20:00 UTC is 05:00 of the next day in Tokyo (UTC+9).
+    expect(formatDay('2026-09-30T20:00:00Z', format)).toBe('01/10/2026');
+  });
+
+  it.each(['America/Argentina/Cordoba', 'Asia/Tokyo'])(
+    'keeps the written day of an unzoned datetime at 00:00:00 and 23:59:59 in %s',
+    timeZone => {
+      settings.settings.update(current => ({ ...current, timeZone }));
+
+      expect(formatDay('2026-09-30T00:00:00', format)).toBe('30/09/2026');
+      expect(formatDay('2026-09-30T23:59:59', format)).toBe('30/09/2026');
+    },
+  );
+
+  it('follows a configurable SYS-03 pattern (12h or 24h) for the day', () => {
+    settings.settings.update(current => ({ ...current, dateTimeFormat: 'yyyy-MM-dd hh:mm a' }));
+    expect(formatDay('2026-09-30T23:59:59', format)).toBe('2026-09-30');
+    expect(formatDay('2026-10-01T01:30:00Z', format)).toBe('2026-09-30');
+
+    settings.settings.update(current => ({ ...current, dateTimeFormat: 'MM/dd/yyyy HH:mm' }));
+    expect(formatDay('2026-09-30T00:00:00', format)).toBe('09/30/2026');
   });
 
   it('returns an empty label for missing or malformed values', () => {

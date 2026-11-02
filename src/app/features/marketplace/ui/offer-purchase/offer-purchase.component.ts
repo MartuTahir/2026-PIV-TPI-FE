@@ -38,7 +38,7 @@ const SELF_ACTIVATING =
     <div class="actions">
       <button
         genericButton
-        variant="quiet"
+        variant="ghost"
         size="md"
         type="button"
         aria-keyshortcuts="Escape"
@@ -49,6 +49,7 @@ const SELF_ACTIVATING =
       </button>
       <app-purchase-button
         [label]="label()"
+        [showCoin]="price() !== null"
         [processing]="processing()"
         [disabled]="disabled()"
         keyShortcut="Enter"

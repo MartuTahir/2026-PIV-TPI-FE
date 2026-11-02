@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -16,7 +17,6 @@ import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
-  GenericBreadcrumb,
   GenericButtonStyle,
   GenericConfirmModal,
   GenericIcon,
@@ -24,18 +24,27 @@ import {
   GenericTopbar,
 } from '@2026-p4-fe/ui';
 
+import { environment } from '../../../../environments/environment';
 import { TPipe } from '../../i18n';
 import { Role } from '../../models/auth.model';
-import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
+import {
+  scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
+} from '../../organization/organization-route.util';
 import { NoticeDotComponent } from '../../ui/notice-dot/notice-dot.component';
+import { CountBubbleDirective } from '../../../shared/ui/count-bubble/count-bubble.directive';
 import { NotificationBellComponent } from '../../../features/notifications/ui/notification-bell/notification-bell.component';
 import { ChatPanelStateService } from '../../../features/chat/data-access/chat-panel-state.service';
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
-import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
-import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
+import { CharacterModalComponent } from '../character-modal/character-modal.component';
+import { CHAT_ITEM, NavItem, ROLES_WITH_CHAT } from '../navigation/navigation';
+import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
+import { QuickSearchComponent } from '../quick-search/quick-search.component';
+import { DesktopViewportService } from '../../services/desktop-viewport.service';
 import { PermissionsService } from '../../services/permissions.service';
+import { TokenStoreService } from '../../services/token-store.service';
 
 /** Who is signed in, as the topbar shows it. */
 export interface TopbarUser {
@@ -48,8 +57,8 @@ export interface TopbarUser {
 }
 
 /**
- * Top bar of the shell: the breadcrumb from `BreadcrumbService`, notifications and the
- * account menu with the appearance switches, language and sign out.
+ * Top bar of the shell: the brand when no rail shows it, notifications and the account menu
+ * with the appearance switches, language and sign out.
  */
 @Component({
   selector: 'app-topbar',
@@ -59,15 +68,17 @@ export interface TopbarUser {
     ChatPanelPageComponent,
     CountBubbleDirective,
     GenericBadge,
-    GenericBreadcrumb,
     GenericButtonStyle,
     GenericConfirmModal,
     GenericIcon,
     GenericPopover,
     GenericTopbar,
     AccountPreferencesComponent,
+    CharacterModalComponent,
     NotificationBellComponent,
     NoticeDotComponent,
+    OrganizationBrandComponent,
+    QuickSearchComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,10 +90,19 @@ export interface TopbarUser {
   },
 })
 export class TopbarComponent {
-  protected readonly breadcrumb = inject(BreadcrumbService);
+  /** The organization logo shows in the top bar only when its flag is on (SYS-07). */
+  protected readonly logoEnabled = environment.organizationLogoEnabled;
 
   readonly user = input<TopbarUser | null>(null);
   readonly homePath = input('/dashboard');
+  readonly brandName = input('');
+  readonly brandLogoUrl = input<string | null>(null);
+  readonly routePrefix = input('');
+  readonly isPlatform = input(false);
+  /** No rail on desktop for this session: the bar carries the brand, the way back to the home. */
+  readonly showBrand = input(false);
+  /** Where the "Ir a…" field can go besides the courses. */
+  readonly destinations = input<readonly NavItem[]>([]);
   /** A newer terms version is waiting: dots on the account chip and on "My profile". */
   readonly termsPending = input(false);
   readonly signOut = output<void>();
@@ -93,12 +113,20 @@ export class TopbarComponent {
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
 
   protected readonly chatPanel = inject(ChatPanelStateService);
-  /** Full-screen chat is portaled to the page, so the dropdown must not dismiss under it. */
+  /** Full-screen chat is portaled to the page, so the popover must not dismiss under it. */
   protected readonly chatExpanded = signal(false);
-  private readonly chatPolling = inject(ChatUnreadPollingService);
+  private readonly injector = inject(Injector);
+  private readonly tokenStore = inject(TokenStoreService);
+  private chatPolling: ChatUnreadPollingService | null = null;
   private readonly router = inject(Router);
   private readonly permissions = inject(PermissionsService);
-  protected readonly unreadTotal = this.chatPolling.total;
+  protected readonly hasOrganizationContext = computed(() => {
+    const organizationId = this.tokenStore.organizationId();
+    return organizationId !== null && organizationId !== undefined;
+  });
+  protected readonly unreadTotal = computed(() =>
+    this.hasChat() ? this.getChatPolling().total() : 0,
+  );
   protected readonly unreadLabel = computed(() => {
     const total = this.unreadTotal();
     return total > 99 ? '99+' : String(total);
@@ -113,30 +141,8 @@ export class TopbarComponent {
   protected readonly chat = CHAT_ITEM;
   protected readonly hasChat = computed(() => {
     const role = this.user()?.role;
-    return role !== undefined && ROLES_WITH_CHAT.includes(role);
+    return this.hasOrganizationContext() && role !== undefined && ROLES_WITH_CHAT.includes(role);
   });
-
-  constructor() {
-    // The unread badge needs fresh counts only for the roles that have the chat, and only
-    // those roles may have a chat notification opened in the panel.
-    effect(() => {
-      const hasChat = this.hasChat();
-      this.chatPanel.setAvailable(hasChat);
-      if (hasChat && this.chatPolling.sessionOpen()) {
-        this.chatPolling.start();
-      } else {
-        this.chatPolling.stop();
-      }
-    });
-
-    // The full chat page replaces the floating panel, so the panel gets out of its way.
-    effect(() => {
-      const url = this.currentUrl();
-      if (url === '/chat' || url.startsWith('/chat/') || url.startsWith('/chat?')) {
-        this.chatPanel.close();
-      }
-    });
-  }
 
   protected onChatOpenChange(open: boolean): void {
     if (open) {
@@ -147,7 +153,33 @@ export class TopbarComponent {
     this.chatExpanded.set(false);
   }
 
+  constructor() {
+    // The unread badge needs fresh counts only for the roles that have the chat, and only
+    // those roles may have a chat notification opened in the panel.
+    effect(() => {
+      const hasChat = this.hasChat();
+      this.chatPanel.setAvailable(hasChat);
+      const polling = hasChat ? this.getChatPolling() : this.chatPolling;
+      if (hasChat && polling?.sessionOpen()) {
+        polling.start();
+      } else {
+        polling?.stop();
+      }
+    });
+
+    // The full chat page replaces the floating panel, so the panel gets out of its way.
+    effect(() => {
+      const url = this.currentUrl();
+      const path = stripOrganizationRoutePrefix(url.split(/[?#]/)[0] ?? '/');
+      if (path === '/chat' || path.startsWith('/chat/')) {
+        this.chatPanel.close();
+      }
+    });
+  }
+
   protected readonly menuOpen = signal(false);
+  /** Open while the rapid-access character editor modal is displayed. */
+  protected readonly characterModalOpen = signal(false);
   /** Open while the user confirms signing out from the account menu. */
   protected readonly signOutConfirmOpen = signal(false);
 
@@ -180,6 +212,10 @@ export class TopbarComponent {
   });
 
   protected readonly isStudent = computed(() => this.user()?.role === 'STUDENT');
+  /** Rapid character customization shortcut for teachers. */
+  protected readonly canEditCharacter = computed(() => this.user()?.role === 'PROFESSOR');
+  /** The student edits the character in the harbor, which only opens on a desktop. */
+  protected readonly canOpenHarbor = inject(DesktopViewportService).isDesktop;
 
   /** "Mis keys de IA": only the roles llm-service lets manage personal keys. */
   protected readonly managesAiKeys = computed(() => {
@@ -187,9 +223,39 @@ export class TopbarComponent {
     return this.permissions.can('managePersonalAiKeys');
   });
 
+  /** "Mis credenciales de Git": the read capability that also gates the profile route. */
+  protected readonly viewsGitCredentials = computed(() => {
+    this.user();
+    return this.permissions.can('viewPersonalGitCredentials');
+  });
+
   protected readonly legajo = computed(() => this.user()?.legajo ?? null);
 
-  protected readonly roleKey = computed(() => `navbar.roles.${this.user()?.role ?? 'STUDENT'}`);
+  protected readonly roleKey = computed(() =>
+    this.isPlatform() || this.tokenStore.organizationId() === null
+      ? 'organization.platform.navigation.label'
+      : `navbar.roles.${this.user()?.role ?? 'STUDENT'}`,
+  );
+
+  private getChatPolling(): ChatUnreadPollingService {
+    return (this.chatPolling ??= this.injector.get(ChatUnreadPollingService));
+  }
+
+  protected scopePath(path: string): string {
+    return scopeOrganizationPath(this.routePrefix(), path);
+  }
+
+  /** Platform accounts have no organization prefix; their profile lives beneath `/platform`. */
+  protected readonly profilePath = computed(() =>
+    this.isPlatform() || this.tokenStore.organizationId() === null
+      ? '/platform/profile'
+      : this.scopePath('/profile'),
+  );
+
+  protected openCharacterModal(): void {
+    this.closeMenu();
+    this.characterModalOpen.set(true);
+  }
 
   protected toggleMenu(): void {
     this.menuOpen.update(open => !open);
@@ -204,10 +270,6 @@ export class TopbarComponent {
 
   onDocumentClick(event: Event): void {
     if (!this.account().nativeElement.contains(event.target as Node)) this.closeMenu();
-  }
-
-  protected goHome(): void {
-    void this.router.navigateByUrl(this.homePath());
   }
 
   /** Falls back to the initials, and asks once for a fresh url in case this one expired. */

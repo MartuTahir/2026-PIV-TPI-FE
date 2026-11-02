@@ -5,12 +5,15 @@
 .stage {
   position: relative;
   isolation: isolate;
+
+  /* The grid floor runs past the edges: `hidden` would leave the stage scrollable sideways. */
   overflow: hidden;
+  overflow: clip;
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
   place-items: start center;
-  padding: 72px 16px 56px;
+  padding: 72px 16px 40px;
   background: color-mix(in srgb, var(--accent-primary-fill) 7%, var(--bg-app));
 }
 
@@ -62,6 +65,17 @@
   position: relative;
   width: min(440px, 100%);
   margin-top: clamp(0px, 3vh, 28px);
+}
+
+/* Steps with two columns of fields (the invitation flows) ask for a roomier card.
+   ui-kit#341: 720px only keeps the six-step GenericStepper and its lines inside the card; drop it
+   to 600px once the stepper collapses its labels by container width. */
+.wrap.wide {
+  width: min(720px, 100%);
+
+  /* The fixed card height only applies where the whole card fits: on a shorter screen it would make
+     every step scroll, even the near-empty ones. The staff page reads the same variable. */
+  --invitation-min-height: 0rem;
 }
 
 /* The card and the hanging mascot spin a full turn together between steps. */
@@ -120,6 +134,27 @@ app-mascot {
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
+}
+
+@media (height >= 58rem) {
+  .wrap.wide {
+    --invitation-min-height: 39rem;
+  }
+}
+
+/* Every step of an invitation flow keeps the height of the tallest one, so the card does not jump.
+   Two rows: the empty router-outlet, then the routed page, which takes all the height. */
+.wrap.wide .card {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: var(--invitation-min-height);
+}
+
+.organization-brand {
+  width: 100%;
+  height: 3rem;
+  margin-bottom: var(--space-4);
+  color: var(--tpi-text);
 }
 
 @media (width <= 640px) {

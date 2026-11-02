@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -125,6 +126,18 @@ const LONG_TITLE_LENGTH = 60;
           </generic-button>
         </generic-callout>
       } @else if (goal(); as g) {
+        @if (reloadFailed()) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [title]="'marketplace.goals.student.reloadFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.goals.student.reloadFailedDescription' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="goalResource.reload()">
+              {{ 'marketplace.goals.student.retry' | t }}
+            </generic-button>
+          </generic-callout>
+        }
         @if (outcome(); as o) {
           <generic-callout [tone]="o.tone" [title]="o.titleKey | t">
             <p>{{ o.descriptionKey | t: o.params }}</p>
@@ -213,7 +226,7 @@ const LONG_TITLE_LENGTH = 60;
               </h3>
               <div class="progress-head">
                 <span class="amounts">
-                  <generic-icon name="coin" [size]="16" />
+                  <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
                   {{
                     'marketplace.goals.student.progress'
                       | t: { confirmed: coins(g.confirmedAmount), target: coins(g.targetAmount) }
@@ -346,8 +359,18 @@ export class GoalDetailStudentPageComponent {
   /** A title this long would fill the screen at the page heading size, so it is drawn smaller. */
   readonly longTitle = computed(() => (this.goal()?.title.length ?? 0) > LONG_TITLE_LENGTH);
 
+  /**
+   * The last goal that loaded without error. While a contribution is followed the goal reloads
+   * every few seconds: a failed reload keeps showing this one instead of replacing the page by
+   * an error, which would hide the state of the contribution in flight. Another goal starts clean.
+   */
+  private readonly lastGoal = linkedSignal<readonly unknown[], GoalStudentView | undefined>({
+    source: () => [this.courseId(), this.goalId()],
+    computation: () => undefined,
+  });
+
   readonly goal = computed<GoalStudentView | undefined>(() =>
-    this.goalResource.error() ? undefined : this.goalResource.value(),
+    this.goalResource.error() ? this.lastGoal() : this.goalResource.value(),
   );
 
   readonly notFound = computed(() => {
@@ -356,9 +379,15 @@ export class GoalDetailStudentPageComponent {
     return !this.goalResource.isLoading() && this.goalResource.hasValue() && !this.goal();
   });
 
+  /** A reload failed while a goal is on screen: the figures shown may be out of date. */
+  readonly reloadFailed = computed(
+    () => !!this.goalResource.error() && !!this.goal() && !this.notFound(),
+  );
+
   readonly errorMessage = computed(() => {
     const err = this.goalResource.error();
-    if (!err) return undefined;
+    // With a goal on screen a failed reload is not worth replacing the page for.
+    if (!err || this.goal()) return undefined;
     this.i18n.lang();
     return marketErrorMessage(this.i18n, err, this.i18n.t(`${STUDENT}.loadFailed`));
   });
@@ -405,6 +434,11 @@ export class GoalDetailStudentPageComponent {
   };
 
   constructor() {
+    effect(() => {
+      if (this.goalResource.error() || !this.goalResource.hasValue()) return;
+      const loaded = this.goalResource.value();
+      if (loaded) this.lastGoal.set(loaded);
+    });
     // Every freshly loaded goal tells whether Accounting confirmed or rejected the hold.
     effect(() => this.submission.observe(this.goal()));
     // Another goal in the same page instance starts without the previous result.

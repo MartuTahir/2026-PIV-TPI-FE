@@ -27,7 +27,10 @@ export interface CsvImportRowError {
   rowNumber: number;
   /** Column the problem was found in. */
   field?: string;
-  /** Human readable reason the row was skipped. */
+  /**
+   * Reason the row was skipped, as the backend wrote it (English): never shown. The screens show
+   * the translated text of `csvRowErrorKey` instead.
+   */
   message: string;
 }
 

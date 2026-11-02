@@ -20,6 +20,9 @@
           }
         </p>
         <div class="ready-actions">
+          <generic-button variant="ghost" size="sm" (click)="dismissReady()">
+            {{ 'admin.reportExport.ready.dismiss' | t }}
+          </generic-button>
           <generic-button
             variant="primary"
             size="sm"
@@ -37,9 +40,6 @@
                 : ('admin.reportExport.ready.download' | t)
             }}
           </generic-button>
-          <generic-button variant="ghost" size="sm" (click)="dismissReady()">
-            {{ 'admin.reportExport.ready.dismiss' | t }}
-          </generic-button>
         </div>
       </generic-callout>
     }
@@ -53,16 +53,29 @@
       (valueChange)="onTypeChange($event)"
     />
 
-    <app-course-picker
-      [label]="'admin.reportExport.fields.course' | t"
-      [allowAll]="!courseRequired()"
-      [required]="courseRequired()"
-      [disabled]="platformOnly()"
-      [hint]="platformOnly() ? ('admin.reportExport.platformOnlyHint' | t) : ''"
-      [error]="courseMissing() ? ('admin.reportExport.courseRequired' | t) : ''"
-      [value]="platformOnly() ? '' : courseId()"
-      (valueChange)="onCourseChange($event)"
-    />
+    <!--
+      With a report of the builder the course is the one of that report: shown, never asked. With
+      none there is no course to show, so the field is left out (a locked, empty one says nothing)
+      and the note under the form says why.
+    -->
+    @if (!definitionMissing()) {
+      <app-course-picker
+        [label]="'admin.reportExport.fields.course' | t"
+        [allowAll]="!courseRequired()"
+        [required]="courseRequired()"
+        [disabled]="platformOnly() || definitionRequired()"
+        [hint]="
+          platformOnly()
+            ? ('admin.reportExport.platformOnlyHint' | t)
+            : definitionRequired()
+              ? ('admin.reportExport.dynamic.courseHint' | t)
+              : ''
+        "
+        [error]="courseMissing() ? ('admin.reportExport.courseRequired' | t) : ''"
+        [value]="shownCourseId()"
+        (valueChange)="onCourseChange($event)"
+      />
+    }
 
     @if (formatOptions.length > 1) {
       <generic-select
@@ -81,7 +94,8 @@
         type="submit"
         variant="primary"
         size="md"
-        [disabled]="submitting()"
+        [disabled]="submitting() || definitionMissing()"
+        [ariaDescribedBy]="definitionMissing() ? dynamicNoteId : null"
       >
         {{
           submitting()
@@ -91,6 +105,36 @@
       </generic-button>
     </div>
   </form>
+
+  <!--
+    Under the form, so choosing the report does not push the fields down. The live region is always
+    in the page and its callouts are not live themselves: a region that appears together with its
+    text is often not announced, and this way the change of report (the summary, or the reason the
+    button is off) is read once. The button points at it while it is off.
+  -->
+  <div class="dynamic-note" role="status" [id]="dynamicNoteId">
+    @if (definitionRequired()) {
+      @if (definition()) {
+        <generic-callout
+          tone="info"
+          density="compact"
+          [live]="false"
+          [title]="'admin.reportExport.dynamic.readyTitle' | t"
+        >
+          <p>{{ definitionSummary() }}</p>
+        </generic-callout>
+      } @else {
+        <generic-callout
+          tone="warning"
+          density="compact"
+          [live]="false"
+          [title]="'admin.reportExport.dynamic.missingTitle' | t"
+        >
+          <p>{{ 'admin.reportExport.dynamic.missingBody' | t }}</p>
+        </generic-callout>
+      }
+    }
+  </div>
 
   @if (error(); as message) {
     <generic-callout tone="danger" density="compact" [title]="'admin.reportExport.error.title' | t">
@@ -115,7 +159,7 @@
             <!-- Worker details may contain SQL or internal errors, so only translated copy is shown. -->
             @if (job.status === 'FAILED') {
               <small class="job-detail job-error">
-                {{ 'admin.reportExport.failedDetail' | t }}
+                {{ failureDetail(job) }}
               </small>
             } @else {
               <small role="status" class="job-detail job-note">{{ jobNotice(job) }}</small>

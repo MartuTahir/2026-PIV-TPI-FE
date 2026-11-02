@@ -14,6 +14,7 @@ import { LANGUAGE_REGISTRY } from './language-registry';
 export enum ProgrammingLanguage {
   Java = 'JAVA',
   JavaScript = 'JAVASCRIPT',
+  CSharp = 'CSHARP',
   /** Language of the SQL query challenges, and of nothing else. */
   Sql = 'SQL',
 }
@@ -82,6 +83,28 @@ export interface AttemptDetail {
    */
   readonly resolutionMode?: ResolutionMode;
   readonly creationDatetime: string;
+  /**
+   * True when `statement` is the text the student was given when the attempt started. False for an
+   * attempt that predates the snapshot: `statement` is then the current text and may differ. Absent
+   * while the backend does not send it, which is read as "not recorded".
+   */
+  readonly statementFrozen?: boolean;
+  /** Commit of the challenge when the attempt started; null when it was not recorded. */
+  readonly statementChallengeSha?: string | null;
+  /**
+   * The mandatory condition the attempt is graded under, whatever its score. Present only for bug fixing
+   * and refactoring. Absent for every other type, and for a backend that does not send it yet.
+   */
+  readonly mandatoryCondition?: AttemptMandatoryCondition;
+}
+
+/**
+ * Which mandatory condition an attempt follows and the version of its rule pinned when it started. A bug-fixing
+ * attempt without a version follows the historical rule (only the originally failing tests must pass).
+ */
+export interface AttemptMandatoryCondition {
+  readonly kind: 'BUG_FIXING' | 'REFACTORING';
+  readonly ruleVersion?: number;
 }
 
 /**
@@ -100,6 +123,12 @@ export interface PracticalChallengeDetail {
   readonly versionCommitSha: string;
   /** Frontend enum next to Java (`NONE`, `ANGULAR`, ...); absent means `NONE`. */
   readonly frontendKind?: string;
+  /** Composition version the challenge was published with; absent for a legacy challenge. */
+  readonly compositionVersion?: number | null;
+  /** Function of a standalone JavaScript challenge (`BACKEND` or `FRONTEND`); absent otherwise. */
+  readonly executionFunction?: string | null;
+  /** Application persistence of a Java challenge (`H2`); absent for none. */
+  readonly persistenceKind?: string | null;
 }
 
 /**
@@ -191,6 +220,9 @@ export enum CorrectionReason {
  */
 export interface EvaluationResult {
   readonly attemptId: string;
+  /** Base challenge of the attempt, and the variant it was drawn on (equal when there is no pool). */
+  readonly challengeId?: string | null;
+  readonly variantId?: string | null;
   readonly status: EvaluationStatus;
   readonly verdict: EvaluationVerdict | null;
   readonly quality: number | null;
@@ -206,6 +238,33 @@ export interface EvaluationResult {
 export interface TutorMessageRequest {
   readonly content: string;
   readonly currentCode?: string;
+  /**
+   * Material the student chose for this message (1 to 100 ids). It is not
+   * stored by the backend, so it travels in every message; omitted when the
+   * student chose nothing and the tutor uses all the allowed material.
+   */
+  readonly documentIds?: readonly string[];
+}
+
+/**
+ * Maximum number of material ids the tutor accepts in one message.
+ */
+export const TUTOR_MAX_DOCUMENT_IDS = 100;
+
+/**
+ * One piece of course material the student can restrict the tutor to.
+ */
+export interface TutorMaterial {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * Material the tutor can use for an attempt: the unit of the challenge and
+ * the previous ones, already filtered by the backend.
+ */
+export interface TutorMaterialsResponse {
+  readonly items: readonly TutorMaterial[];
 }
 
 /**
@@ -297,29 +356,15 @@ export const CREATABLE_PRACTICAL_TYPES: readonly ChallengeType[] = [
 ];
 
 /**
- * Workspace types that can only be created in Java: bug fixing and refactoring are validated
- * against Java tests, and the architecture modeling tests are written with ArchUnit, which runs on
- * the JVM only. The backend rejects them in any other language.
+ * Every practical type the challenge form has a flow for, in the order it offers them. Which of them
+ * a language accepts is what the technology catalog publishes for it (`challenge_types`), never a
+ * rule kept here.
  */
-const JAVA_ONLY_TYPES: readonly ChallengeType[] = [
-  ChallengeType.BugFixing,
-  ChallengeType.Refactoring,
-  ChallengeType.ArchitectureAndMicroservicesModeling,
+export const FORM_PRACTICAL_TYPES: readonly ChallengeType[] = [
+  ...CREATABLE_PRACTICAL_TYPES,
+  ChallengeType.BugHunting,
+  ChallengeType.CodeCompletion,
 ];
-
-/**
- * Types the chosen language can create. SQL belongs to the SQL query alone (and the SQL query to
- * SQL alone); bug fixing, refactoring and architecture modeling are Java only; the other languages
- * author algorithms.
- * @param language language code chosen in the form
- * @returns the types the form offers for it
- */
-export const creatableTypesFor = (language: string): readonly ChallengeType[] => {
-  if (language === String(ProgrammingLanguage.Sql)) return [ChallengeType.SqlQuery];
-  return CREATABLE_WORKSPACE_TYPES.filter(
-    type => language === String(ProgrammingLanguage.Java) || !JAVA_ONLY_TYPES.includes(type),
-  );
-};
 
 /**
  * Language a type is written in when it admits a single one.
@@ -349,31 +394,6 @@ export const isCreatableWorkspaceType = (
 export const isSupportedModality = (value: string | null | undefined): value is ChallengeType =>
   typeof value === 'string' &&
   (SUPPORTED_PRACTICAL_MODALITIES as readonly string[]).includes(value);
-
-/**
- * Practical types a professor can create in a language: the workspace ones, then bug hunting and
- * code completion, which are solved in the browser and only offered in Java, the one language
- * practical accepts them in.
- * @param language programming language picked for the challenge
- * @returns the creatable types, algorithms first
- */
-export const creatablePracticalTypes = (language: string): readonly ChallengeType[] =>
-  language === String(ProgrammingLanguage.Java)
-    ? [...creatableTypesFor(language), ChallengeType.BugHunting, ChallengeType.CodeCompletion]
-    : creatableTypesFor(language);
-
-/**
- * Indicates whether a practical type can be created in a language.
- * @param type practical type picked for the challenge
- * @param language programming language picked for the challenge
- * @returns whether the pair can be created
- */
-export const isCreatablePracticalType = (
-  type: string | null | undefined,
-  language: string,
-): type is ChallengeType =>
-  typeof type === 'string' &&
-  (creatablePracticalTypes(language) as readonly string[]).includes(type);
 
 /**
  * End-user labels for every supported programming language.

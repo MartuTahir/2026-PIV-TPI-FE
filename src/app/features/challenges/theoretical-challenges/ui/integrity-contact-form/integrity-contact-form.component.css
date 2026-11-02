@@ -31,6 +31,15 @@
   gap: var(--space-2);
 }
 
+/* The title on the left and its refresh on the right, in one row. */
+.contact-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  flex-wrap: wrap;
+}
+
 .contact-history-title {
   margin: 0;
   font-size: var(--fs-small);
@@ -55,4 +64,9 @@
 .contact-history-date {
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+.contact-history-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

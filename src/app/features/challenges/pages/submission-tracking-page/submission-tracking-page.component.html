@@ -121,6 +121,9 @@
                 </span>
               }
             </ng-template>
+            <ng-template genericTableCell="variant" let-value>
+              <span class="student-detail">{{ variantText(rowFor(value)) }}</span>
+            </ng-template>
             <ng-template genericTableCell="state" let-value>
               <div class="attempt-state">
                 <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
@@ -143,6 +146,12 @@
               @if (row.attempt?.late) {
                 <span class="student-detail">{{ 'submissionTracking.late' | t }}</span>
               }
+            </ng-template>
+            <ng-template genericTableCell="signals" let-value>
+              <span class="numeric">{{ signalsLabel(rowFor(value)) }}</span>
+            </ng-template>
+            <ng-template genericTableCell="similarity" let-value>
+              <span class="numeric">{{ similarityLabel(rowFor(value)) }}</span>
             </ng-template>
             <ng-template genericTableCell="action" let-value>
               <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
@@ -174,6 +183,11 @@
               }
             </ng-template>
           </generic-table>
+          @if (showsEvidence() && boardState() !== 'idle') {
+            <p class="integrity-note" role="note">
+              {{ 'submissionTracking.integrity.' + boardState() | t }}
+            </p>
+          }
         </div>
       } @else {
         <generic-empty-state

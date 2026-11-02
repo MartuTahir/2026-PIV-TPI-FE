@@ -48,6 +48,12 @@ export interface RequirementUnit {
   readonly eligible: boolean;
   /** Why a unit owner cannot require it; empty when eligible or when the owner is a node. */
   readonly reasons: readonly PrerequisiteRejection[];
+  /**
+   * Verdict of requiring this whole unit from the node owner, for a saved rule that already does.
+   * It does not make the unit selectable here (`eligible` stays false): it only lets the save
+   * boundary judge that leaf by the policy instead of calling it unknown.
+   */
+  readonly asNodeRequirement?: PrerequisiteVerdict;
   /** Names of the unit's nodes, only to draw them inside the shape. */
   readonly nodeNames: readonly string[];
   /** What a node rule can require inside this unit: only a node owner has targets. */
@@ -125,6 +131,10 @@ export function requirementCanvasOf(
         order,
         eligible: false,
         reasons: [],
+        asNodeRequirement: validate(
+          { kind: 'node', id: ownerId },
+          { kind: 'section', id: section.id },
+        ),
         nodeNames: nodes.map(node => node.name),
         items: nodes.map(node => {
           const self = node.id === ownerId;
@@ -162,6 +172,14 @@ export function canvasVerdictOf(
     requirementItemsOf(canvas).forEach(item =>
       verdicts.set(item.id, { allowed: item.eligible, reasons: item.reasons }),
     );
+    // A node may also require a whole unit: its leaf is judged by the unit's own verdict.
+    canvas.units.forEach(unit => {
+      if (!verdicts.has(unit.id))
+        verdicts.set(
+          unit.id,
+          unit.asNodeRequirement ?? { allowed: unit.eligible, reasons: unit.reasons },
+        );
+    });
   }
   return id => verdicts.get(id) ?? { allowed: false, reasons: ['missing'] };
 }
@@ -198,6 +216,11 @@ export interface RequirementLeafDraft {
    * knows: {@link draftFromRule} keeps such saved leaves so the screen can show and remove them.
    */
   readonly itemId: string;
+  /**
+   * Kind of element, kept when it is not the owner's own: a unit required by a node must travel
+   * typed, or the backend reads it as a node.
+   */
+  readonly elementType?: 'NODE' | 'SECTION';
 }
 
 /** A group of the draft: its own AND / OR, its own minimum XP and its operands. */
@@ -241,8 +264,11 @@ export function emptyRequirementDraft(): RequirementDraft {
 }
 
 /** A draft leaf requiring the node or unit with this id. */
-export function requirementLeaf(itemId: string): RequirementLeafDraft {
-  return { kind: 'leaf', itemId };
+export function requirementLeaf(
+  itemId: string,
+  elementType?: 'NODE' | 'SECTION',
+): RequirementLeafDraft {
+  return elementType ? { kind: 'leaf', itemId, elementType } : { kind: 'leaf', itemId };
 }
 
 /** Every leaf of the draft, once each, in the order it appears. */
@@ -525,7 +551,11 @@ export function draftToRule(
   const build = (operands: readonly RequirementDraftNode[]): RuleNode[] => {
     const nodes = operands.flatMap<RuleNode>(operand =>
       operand.kind === 'leaf'
-        ? [{ elementId: operand.itemId }]
+        ? [
+            operand.elementType
+              ? { elementId: operand.itemId, elementType: operand.elementType }
+              : { elementId: operand.itemId },
+          ]
         : [
             groupOf(
               operand.op,
@@ -589,7 +619,7 @@ export function draftFromRule(
         if (!allowed.has(operand.elementId) && !invalid.includes(operand.elementId)) {
           invalid.push(operand.elementId);
         }
-        return [requirementLeaf(operand.elementId)];
+        return [requirementLeaf(operand.elementId, operand.elementType)];
       }
       const children = build(operand.operands);
       if (children.length === 0) return [];
@@ -749,7 +779,7 @@ export function applyCandidateBatch(
   const present = new Set(draftLeafIds(draft));
   const added = ids.filter(id => !present.has(id));
   if (added.length === 0) return { ok: true, draft, added };
-  const leaves = added.map(requirementLeaf);
+  const leaves = added.map(id => requirementLeaf(id));
   if (mode === 'active') return { ok: true, draft: appendToGroup(draft, groupId, leaves), added };
   const created = lastGroupId(draft) + 1;
   const group: RequirementGroupDraft = {

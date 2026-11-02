@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { MandatoryConditionsPanelComponent } from '../../ui/mandatory-conditions-panel/mandatory-conditions-panel.component';
 
 import { of, throwError } from 'rxjs';
 import { afterEach, vi } from 'vitest';
@@ -11,7 +12,10 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { GradingPlanTemplatesService } from '../../data-access/grading-plan-templates.service';
-import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
+import {
+  fakeLanguageCatalog,
+  provideFakeLanguageCatalog,
+} from '../../data-access/language-catalog-testing';
 import {
   LlmGradingPrompt,
   PROMPT_APPROVAL_REQUIRED_CODE,
@@ -32,6 +36,7 @@ import {
 import { RubricLibraryService } from '../../data-access/rubric-library.service';
 import {
   TEST_CATALOG,
+  TEST_DOCUMENT,
   TEST_DOCUMENT_WITH_CRITERIA,
   TEST_PRESET,
   validationOf,
@@ -39,6 +44,7 @@ import {
 import { RubricDocument } from '../../data-access/rubric-document.models';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricLibraryPanelComponent } from '../rubric-library-panel/rubric-library-panel.component';
+import { GradingPlanTabComponent } from '../grading-plan-tab/grading-plan-tab.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
 import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
 import { RubricAuthoringTabComponent } from './rubric-authoring-tab.component';
@@ -111,6 +117,7 @@ describe('RubricAuthoringTabComponent', () => {
     document: FakeResource;
     catalog: FakeResource;
     presets: FakeResource;
+    current: FakeResource;
     select: ReturnType<typeof vi.fn>;
     reload: ReturnType<typeof vi.fn>;
     validate: ReturnType<typeof vi.fn>;
@@ -161,6 +168,8 @@ describe('RubricAuthoringTabComponent', () => {
       document: resource(TEST_DOCUMENT_WITH_CRITERIA),
       catalog: resource(TEST_CATALOG),
       presets: resource({ language: 'JAVA', presets: [TEST_PRESET] }),
+      // The rubric in force, without metadata of its own: the language catalog describes it.
+      current: resource({ language: 'JAVA' }),
       select: vi.fn(),
       reload: vi.fn(),
       validate: vi.fn((document: RubricDocument) => of(validationOf(document))),
@@ -229,6 +238,144 @@ describe('RubricAuthoringTabComponent', () => {
 
     expect(host().querySelector('app-rubric-editor')).not.toBeNull();
     expect(fixture.componentInstance.isLoading()).toBe(false);
+  });
+
+  it('shows no editor and a retry when the language catalog failed, instead of assuming Java', () => {
+    const catalog = fakeLanguageCatalog();
+    catalog.languages.set([]);
+    catalog.state.set('error');
+    render();
+
+    expect(host().querySelector('app-rubric-editor')).toBeNull();
+    expect(host().querySelector('app-language-catalog-notice generic-callout')).not.toBeNull();
+    expect(fixture.componentInstance.isLoading()).toBe(false);
+    host()
+      .querySelector<HTMLButtonElement>('app-language-catalog-notice generic-button button')
+      ?.click();
+    expect(catalog.reloads()).toBe(1);
+  });
+
+  it('waits for the language catalog while it loads', () => {
+    const catalog = fakeLanguageCatalog();
+    // Like the real service: no languages until the catalog is ready.
+    catalog.languages.set([]);
+    catalog.state.set('loading');
+    render();
+
+    expect(host().querySelector('app-rubric-editor')).toBeNull();
+    expect(fixture.componentInstance.isLoading()).toBe(true);
+  });
+
+  describe('a challenge whose language the catalog cannot describe', () => {
+    const OFFICIAL_WEIGHTS = { correctness: 50, performance: 20, complexity: 10, style: 20 };
+    const documentOf = (language: string): RubricDocument => ({
+      ...TEST_DOCUMENT,
+      language,
+      base: {
+        ...TEST_DOCUMENT.base,
+        weights: OFFICIAL_WEIGHTS,
+        styleChecks: ['NAMING', 'LONG_METHOD'],
+      },
+    });
+    const unavailable = (code: string): void => {
+      const catalog = fakeLanguageCatalog();
+      catalog.languages.set([]);
+      catalog.unavailable.set([{ code, name: code === 'CSHARP' ? 'C#' : code, reason: 'Down' }]);
+    };
+
+    ['CSHARP', 'TYPESCRIPT', 'JAVA'].forEach(language => {
+      it(`shows the saved ${language} rubric read-only when the catalog does not offer it`, () => {
+        api.document = resource(documentOf(language));
+        api.current = resource({ language });
+        unavailable(language);
+        render();
+
+        expect(host().querySelector('app-rubric-editor')).toBeNull();
+        expect(host().querySelector('app-rubric-library-panel')).toBeNull();
+        const text = host().textContent ?? '';
+        expect(text).toContain('Rendimiento: 20');
+        expect(text).toContain('Estilo: 20');
+        expect(text).toContain('NAMING');
+        expect(text).toContain('LONG_METHOD');
+        expect(fixture.componentInstance.isLoading()).toBe(false);
+      });
+    });
+
+    it('cannot save, and never sends a rewritten correctness-only rubric', () => {
+      api.document = resource(documentOf('CSHARP'));
+      api.current = resource({ language: 'CSHARP' });
+      unavailable('CSHARP');
+      render();
+
+      expect(fixture.componentInstance.canSaveChanges()).toBe(false);
+      fixture.componentInstance.saveChanges();
+
+      expect(api.saveDocument).not.toHaveBeenCalled();
+      expect(api.validate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the official dimensions when the rubric itself describes the language and the catalog is down', () => {
+      api.document = resource(documentOf('CSHARP'));
+      api.current = resource({
+        language: 'CSHARP',
+        applicableDimensions: ['correctness', 'performance', 'complexity', 'style'],
+        availableStyleChecks: ['NAMING', 'LONG_METHOD', 'DUPLICATE_LITERAL'],
+        defaultStyleChecks: ['NAMING'],
+      });
+      const catalog = fakeLanguageCatalog();
+      catalog.languages.set([]);
+      catalog.state.set('error');
+      render();
+      settle();
+
+      expect(editor().builtDocument()?.base.weights).toEqual(OFFICIAL_WEIGHTS);
+      expect(editor().builtDocument()?.base.styleChecks).toEqual(['NAMING', 'LONG_METHOD']);
+      expect(editor().pendingChanges()).toBe(0);
+      // Even a save that goes out carries the official rubric, never a rewritten one.
+      fixture.componentInstance.saveChanges();
+      const sent = api.saveDocument.mock.calls[0][0] as RubricDocument;
+      expect(sent.base.weights).toEqual(OFFICIAL_WEIGHTS);
+      expect(sent.base.styleChecks).toEqual(['NAMING', 'LONG_METHOD']);
+    });
+
+    it('prefers what the rubric reports over the catalog for an existing challenge', () => {
+      api.current = resource({
+        language: 'JAVA',
+        applicableDimensions: ['correctness', 'performance'],
+        availableStyleChecks: [],
+        defaultStyleChecks: [],
+      });
+      render();
+
+      expect(editor().applicable()).not.toContain('style');
+      expect(editor().applicable()).toContain('performance');
+    });
+
+    it('keeps the mounted editor and its unsaved draft when the catalog fails afterwards', () => {
+      const catalog = fakeLanguageCatalog();
+      render();
+      settle();
+      editor().changeArea('correctness', 30);
+      settle();
+      const mounted = editor();
+      const edited = mounted.builtDocument();
+      expect(mounted.pendingChanges()).toBeGreaterThan(0);
+
+      catalog.languages.set([]);
+      catalog.state.set('error');
+      settle();
+
+      expect(editor()).toBe(mounted);
+      expect(mounted.builtDocument()).toEqual(edited);
+      expect(mounted.pendingChanges()).toBeGreaterThan(0);
+      expect(host().querySelector('app-language-catalog-notice')).toBeNull();
+
+      // The retry that follows does not reset it either.
+      catalog.state.set('loading');
+      settle();
+      expect(editor()).toBe(mounted);
+      expect(mounted.builtDocument()).toEqual(edited);
+    });
   });
 
   describe('library', () => {
@@ -499,18 +646,29 @@ describe('RubricAuthoringTabComponent', () => {
       fixture.componentInstance.saveChanges();
 
       expect(fixture.componentInstance.validation().status).toBe('invalid');
-      expect(toast.error.mock.calls.length).toBe(1);
+      // The marks and the summary on the rubric are the one message.
+      expect(toast.error.mock.calls.length).toBe(0);
       expect(fixture.componentInstance.saving()).toBe(false);
     });
 
-    it('reads the stored rubric again and warns when it changed meanwhile', () => {
+    it('lets the teacher choose between the current rubric and the edits when it changed meanwhile', () => {
       edit();
       api.saveDocument.mockReturnValue(throwError(() => new RubricWriteError(409, 'conflict')));
 
       fixture.componentInstance.saveChanges();
+      fixture.detectChanges();
+
+      // The edits are not dropped by reading the rubric again on its own.
+      expect(api.document.reload.mock.calls.length).toBe(0);
+      expect(fixture.componentInstance.conflictNotice()).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+        'La rúbrica cambió mientras la editabas',
+      );
+
+      fixture.componentInstance.loadCurrentRubric();
 
       expect(api.document.reload.mock.calls.length).toBe(1);
-      expect(toast.warning.mock.calls.length).toBe(1);
+      expect(fixture.componentInstance.conflictNotice()).toBe(false);
     });
 
     describe('save errors never show the backend text (UUID-010)', () => {
@@ -611,9 +769,10 @@ describe('RubricAuthoringTabComponent', () => {
           ]),
         );
 
-        expect(toast.error).toHaveBeenCalledWith(
-          'La rúbrica tiene errores. Revisá los avisos marcados y volvé a guardar.',
-        );
+        // The problems are marked on the rubric and summarized there: no toast repeats them.
+        expect(toast.error).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.validation().status).toBe('invalid');
+        expect(fixture.componentInstance.saveFailureInline()).toBe(true);
         expect(shown()).not.toContain('RUBRIC_UNKNOWN_VALUE');
       });
     });
@@ -1197,6 +1356,76 @@ describe('RubricAuthoringTabComponent', () => {
       });
     });
   });
+  describe('mandatory conditions', () => {
+    const panel = (): MandatoryConditionsPanelComponent | null =>
+      (
+        fixture.debugElement.query(By.directive(MandatoryConditionsPanelComponent)) as {
+          componentInstance: MandatoryConditionsPanelComponent;
+        } | null
+      )?.componentInstance ?? null;
+
+    const withType = (type: string | undefined): void => {
+      render();
+      fixture.componentRef.setInput('challengeType', type);
+      fixture.detectChanges();
+    };
+
+    it('shows the panel for bug fixing and keeps every control of the rubric', () => {
+      withType('BUG_FIXING');
+
+      expect(panel()?.kind()).toBe('BUG_FIXING');
+      expect(host().querySelector('app-rubric-editor')).not.toBeNull();
+    });
+
+    it('shows the panel for refactoring', () => {
+      withType('REFACTORING');
+
+      expect(panel()?.kind()).toBe('REFACTORING');
+    });
+
+    it('shows no panel for any other type, nor when the type is unknown', () => {
+      for (const type of ['ALGORITHMS_WITH_AUTOMATIC_TESTS', 'SQL', 'refactoring', undefined]) {
+        withType(type);
+        expect(panel()).toBeNull();
+        expect(host().querySelector('app-mandatory-conditions-panel')).toBeNull();
+      }
+    });
+
+    it('places the panel above the rubric editor', () => {
+      withType('BUG_FIXING');
+
+      const panelNode = host().querySelector('app-mandatory-conditions-panel');
+      const editorNode = host().querySelector('app-rubric-editor');
+      expect(panelNode).not.toBeNull();
+      expect(editorNode).not.toBeNull();
+      expect(
+        panelNode!.compareDocumentPosition(editorNode!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('forwards the reference run and the thresholds the page reports', () => {
+      withType('REFACTORING');
+      fixture.componentRef.setInput('referenceRun', 'stale');
+      fixture.componentRef.setInput('minComplexityImprovementPct', 10);
+      fixture.componentRef.setInput('maxStyleRegressionPct', 0);
+      fixture.detectChanges();
+
+      expect(panel()?.referenceRun()).toBe('stale');
+      expect(panel()?.minComplexityImprovementPct()).toBe(10);
+      expect(panel()?.maxStyleRegressionPct()).toBe(0);
+    });
+
+    it('asks the page to open the policy editor', () => {
+      let opened = 0;
+      withType('REFACTORING');
+      fixture.componentInstance.editPolicy.subscribe(() => (opened += 1));
+
+      host().querySelector<HTMLButtonElement>('app-mandatory-conditions-panel button')!.click();
+
+      expect(opened).toBe(1);
+    });
+  });
+
   describe('evaluation plan layout', () => {
     it('keeps the evaluator switch above the editor, outside its sidebar', () => {
       evaluatorResource = resource({ challengeId: 'challenge-1', evaluator: 'INTERNAL' });
@@ -1279,6 +1508,7 @@ describe('RubricAuthoringTabComponent with the grading plan flag on', () => {
     select: vi.fn((_id?: string) => undefined),
     document: resource(undefined),
     catalog: resource(undefined),
+    current: resource(undefined),
   };
   const llm = { evaluator: vi.fn((_id?: () => unknown) => resource(undefined)) };
   const planApi = {
@@ -1318,6 +1548,35 @@ describe('RubricAuthoringTabComponent with the grading plan flag on', () => {
     expect(legacy.select.mock.calls.every(([id]) => id === undefined)).toBe(true);
     const evaluatorIds = llm.evaluator.mock.calls as unknown as (() => unknown)[][];
     expect(evaluatorIds.every(([id]) => id() === undefined)).toBe(true);
+  });
+
+  it('passes the challenge type to the grading plan', () => {
+    fixture.componentRef.setInput('challengeType', 'REFACTORING');
+    fixture.detectChanges();
+
+    const planTab = fixture.debugElement.query(By.directive(GradingPlanTabComponent))
+      .componentInstance as GradingPlanTabComponent;
+
+    expect(planTab.challengeType()).toBe('REFACTORING');
+  });
+
+  it('shows the mandatory conditions above the plan for the two types that have them', () => {
+    const panelOf = (): MandatoryConditionsPanelComponent | undefined =>
+      fixture.debugElement.query(By.directive(MandatoryConditionsPanelComponent))
+        ?.componentInstance as MandatoryConditionsPanelComponent | undefined;
+
+    for (const type of ['BUG_FIXING', 'REFACTORING'] as const) {
+      fixture.componentRef.setInput('challengeType', type);
+      fixture.detectChanges();
+      expect(panelOf()?.kind()).toBe(type);
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('app-grading-plan-tab'),
+      ).not.toBeNull();
+    }
+
+    fixture.componentRef.setInput('challengeType', 'SQL');
+    fixture.detectChanges();
+    expect(panelOf()).toBeUndefined();
   });
 
   it('keeps the public API the page header uses, answered by the plan', () => {

@@ -56,6 +56,11 @@ describe('AuctionFormPageComponent', () => {
   let http: HttpTestingController;
   let navigate: ReturnType<typeof vi.spyOn>;
 
+  const readOnly = signal(false);
+  const contextFailed = signal(false);
+  const contextResolved = signal(true);
+  const retryCourse = vi.fn();
+
   async function render(auctionId?: string, flushTemplates = true): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [AuctionFormPageComponent],
@@ -64,7 +69,13 @@ describe('AuctionFormPageComponent', () => {
         provideSpanishI18n(),
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
-        courseMarketContextDouble(signal(false), { name: signal('Programación II') }),
+        courseMarketContextDouble(signal(false), {
+          name: signal('Programación II'),
+          readOnly,
+          failed: contextFailed,
+          resolved: contextResolved,
+          retry: retryCourse,
+        }),
       ],
     }).compileComponents();
     TestBed.inject(TokenStoreService).setFromMe(meWithRole('PROFESSOR'));
@@ -88,12 +99,43 @@ describe('AuctionFormPageComponent', () => {
       .componentInstance as AuctionFormComponent;
   }
 
+  beforeEach(() => {
+    readOnly.set(false);
+    contextFailed.set(false);
+    contextResolved.set(true);
+    retryCourse.mockClear();
+  });
+
   afterEach(() => {
     try {
       http.verify();
     } finally {
       TestBed.resetTestingModule();
     }
+  });
+
+  it('tells a read-only professor that they cannot create auctions here, instead of a blank page', async () => {
+    readOnly.set(true);
+    await render();
+    await settle();
+
+    expect(textOf(fixture)).toContain('Solo lectura');
+    expect(textOf(fixture)).toContain('Nueva subasta');
+    expect(fixture.debugElement.query(By.directive(AuctionFormComponent))).toBeNull();
+  });
+
+  it('says the course lookup failed and retries it, instead of a blank page', async () => {
+    contextFailed.set(true);
+    contextResolved.set(false);
+    await render();
+    await settle();
+
+    expect(textOf(fixture)).toContain('No pudimos cargar el curso');
+    const retry = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    ).find(button => button.textContent?.includes('Reintentar'));
+    retry?.click();
+    expect(retryCourse).toHaveBeenCalledTimes(1);
   });
 
   it('heads the form with a way back to Subastas and offers no life template', async () => {
@@ -248,6 +290,38 @@ describe('AuctionFormPageComponent', () => {
     expect(body.version).toBe(3);
     expect(body.base_amount).toBe(50);
     patch.flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 4 });
+    expect(navigate).toHaveBeenCalled();
+  });
+
+  it('opens a saved draft right away after saving its edits, with the new version', async () => {
+    await render('a1');
+    http.expectOne(`${BASE}/a1`).flush({
+      id: 'a1',
+      status: 'DRAFT',
+      mode: 'VISIBLE',
+      version: 3,
+      lot: {
+        template_id: 'shield',
+        item_type: 'SHIELD',
+        name: 'Escudo del final',
+        configuration: { charges: 2 },
+      },
+      duration_minutes: 1440,
+      final_phase_minutes: 30,
+    });
+    await settle();
+
+    form().submitted.emit({ ...form().value(), launch: 'OPEN' });
+    const patch = http.expectOne(`${BASE}/a1`);
+    expect(patch.request.method).toBe('PATCH');
+    expect((patch.request.body as { version: number }).version).toBe(3);
+    http.expectNone(`${BASE}/a1/open`);
+    patch.flush({ id: 'a1', status: 'DRAFT', mode: 'VISIBLE', version: 4 });
+
+    const open = http.expectOne(`${BASE}/a1/open`);
+    expect(open.request.method).toBe('POST');
+    expect(open.request.body).toEqual({ version: 4 });
+    open.flush({ id: 'a1', status: 'OPEN', mode: 'VISIBLE', version: 5 });
     expect(navigate).toHaveBeenCalled();
   });
 

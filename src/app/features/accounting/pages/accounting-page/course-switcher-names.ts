@@ -4,11 +4,10 @@ import type { SwitchableCourse } from '../../../../shared/ui/course-switcher/cou
 import { CourseRef } from '../../data-access/accounting.models';
 
 /**
- * The courses of the switcher, named after their subject. A student can be enrolled in two
- * cohorts of the same subject, which would read alike, so those get their dates too
- * ("Gestión de Desarrollo de Software · 13/10 – 11/12"), with the year when the cohorts of that
- * subject do not all start the same year; a name used once, or a course without dates, stays
- * as it is.
+ * The courses of the switcher, named after their cohort (or their subject, for a cohort without
+ * a name of its own). Two cohorts can still read alike (two unnamed cohorts of one subject), so
+ * those get their dates too ("Gestión de Desarrollo de Software · 13/10/2026 – 11/12/2026"), written
+ * with the date format of SYS-03; a name used once, or a course without dates, stays as it is.
  * @param i18n translation port, read in the active language and locale
  * @param format regional formatter for calendar days
  * @param courses the student's courses, in Course order
@@ -17,7 +16,7 @@ import { CourseRef } from '../../data-access/accounting.models';
 export function courseSwitcherNames(
   i18n: I18nPort,
   format: Pick<RegionalFormatService, 'date'>,
-  courses: readonly CourseRef[],
+  courses: readonly Pick<CourseRef, 'courseId' | 'courseName' | 'startDate' | 'endDate'>[],
 ): SwitchableCourse[] {
   const uses = new Map<string, number>();
   for (const { courseName } of courses) {

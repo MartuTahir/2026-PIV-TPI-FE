@@ -90,6 +90,42 @@ describe('courseSwitcherNames', () => {
     expect(first.name).toBe(`${GESTION} · 01/01/2026 – 31/03/2026`);
   });
 
+  it('adds no dates to two cohorts of one subject that have names of their own', () => {
+    const names = courseSwitcherNames(spanishI18n(), setup(), [
+      course('865d70ba', 'Programacion 5', '2026-10-26', '2027-02-26'),
+      course('42348ac6', 'Arquitectura de sistemas operativos', '2026-10-18', '2027-01-10'),
+    ]);
+
+    expect(names).toEqual([
+      { id: '865d70ba', name: 'Programacion 5' },
+      { id: '42348ac6', name: 'Arquitectura de sistemas operativos' },
+    ]);
+  });
+
+  it('adds no dates to two cohorts of one subject with the same dates and names of their own', () => {
+    const names = courseSwitcherNames(spanishI18n(), setup(), [
+      course('b453bf09', 'ACC 1', '2026-10-31', '2027-02-28'),
+      course('67fdba2e', 'ACC 2', '2026-10-31', '2027-02-28'),
+    ]);
+
+    expect(names).toEqual([
+      { id: 'b453bf09', name: 'ACC 1' },
+      { id: '67fdba2e', name: 'ACC 2' },
+    ]);
+  });
+
+  it('adds the dates to two cohorts given the same name', () => {
+    const names = courseSwitcherNames(spanishI18n(), setup(), [
+      course('a', 'Programacion 5', '2026-10-26', '2027-02-26'),
+      course('b', 'Programacion 5', '2026-10-18', '2027-01-10'),
+    ]);
+
+    expect(names.map(entry => entry.name)).toEqual([
+      'Programacion 5 · 26/10/2026 – 26/02/2027',
+      'Programacion 5 · 18/10/2026 – 10/01/2027',
+    ]);
+  });
+
   it('shows the full year for cohorts that start in different years', () => {
     const names = courseSwitcherNames(spanishI18n(), setup(), [
       course('a', GESTION, '2025-10-13', '2025-12-11'),

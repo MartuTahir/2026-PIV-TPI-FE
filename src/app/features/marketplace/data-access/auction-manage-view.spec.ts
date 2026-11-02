@@ -1,5 +1,14 @@
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
 import { TestBed } from '@angular/core/testing';
+import { beforeAll, beforeEach } from 'vitest';
 
+import { SystemSettingsService } from '../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  createSystemSettingsStub,
+} from '../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../core/format';
 import { I18nPort } from '../../../core/i18n';
 import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
 import { AuctionListItem } from './auction-manage.models';
@@ -7,6 +16,7 @@ import {
   AUCTION_OPEN_NOW_AVAILABLE,
   auctionActionsFor,
   auctionIsOver,
+  auctionLotName,
   auctionLotSummary,
   auctionMenuItems,
   auctionStatusFamily,
@@ -19,16 +29,19 @@ import {
   toAuctionCardView,
 } from './auction-manage-view';
 
-/** `dd/MM/yyyy HH:mm` a person reads, in the runner's zone, for a tpi-market UTC date-time. */
-function localText(utc: string): string {
-  const date = new Date(`${utc}Z`);
-  const pad = (value: number): string => String(value).padStart(2, '0');
-  return (
-    `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ` +
-    `${pad(date.getHours())}:${pad(date.getMinutes())}`
-  );
-}
+let settings: SystemSettingsStub;
+let format: RegionalFormatService;
 
+beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
+/** Real formatter over controlled system settings (SYS-02..04). */
+function configure(): void {
+  settings = createSystemSettingsStub();
+  TestBed.configureTestingModule({
+    providers: [provideSpanishI18n(), { provide: SystemSettingsService, useValue: settings }],
+  });
+  format = TestBed.inject(RegionalFormatService);
+}
 function auction(partial: Partial<AuctionListItem>): AuctionListItem {
   return { id: 'a', status: 'DRAFT', mode: 'VISIBLE', ...partial };
 }
@@ -109,7 +122,7 @@ describe('auction-manage-view', () => {
     let i18n: I18nPort;
 
     beforeEach(() => {
-      TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+      configure();
       i18n = TestBed.inject(I18nPort);
     });
 
@@ -146,32 +159,50 @@ describe('auction-manage-view', () => {
       expect(auctionLotSummary(i18n, undefined)).toBe('');
     });
   });
-  it('writes a tpi-market UTC date-time as day/month/year in the local zone', () => {
-    expect(formatAuctionDateTime('2026-10-28T09:05:00')).toBe(localText('2026-10-28T09:05:00'));
-    expect(formatAuctionDateTime('2026-12-31T23:30:00Z')).toBe(localText('2026-12-31T23:30:00'));
-    // Argentina is UTC-3 all year: 12:00 UTC is 09:00 there.
-    if (new Date(2026, 9, 28).getTimezoneOffset() === 180) {
-      expect(formatAuctionDateTime('2026-10-28T12:00:00')).toBe('28/10/2026 09:00');
-    }
-    expect(formatAuctionDateTime('not a date')).toBe('');
-    expect(formatAuctionDateTime(null)).toBe('');
-  });
+  describe('formatAuctionDateTime', () => {
+    beforeEach(() => configure());
 
+    it('shows a tpi-market UTC date-time in the SYS-02 zone with the SYS-03 pattern', () => {
+      // Cordoba is UTC-3 all year: 12:00 UTC is 09:00 there.
+      expect(formatAuctionDateTime('2026-10-28T12:00:00', format)).toBe('28/10/2026 09:00');
+      expect(formatAuctionDateTime('2026-12-31T23:30:00Z', format)).toBe('31/12/2026 20:30');
+      expect(formatAuctionDateTime('2026-10-28T02:00:00', format)).toBe('27/10/2026 23:00');
+    });
+
+    it('follows a positive zone and a 12h pattern', () => {
+      settings.settings.update(current => ({
+        ...current,
+        timeZone: 'Asia/Tokyo',
+        dateTimeFormat: 'yyyy-MM-dd hh:mm a',
+      }));
+
+      expect(formatAuctionDateTime('2026-10-28T12:00:00', format)).toBe(
+        '2026-10-28 09:00 p.\u202fm.',
+      );
+    });
+
+    it('is empty for a missing or malformed value', () => {
+      expect(formatAuctionDateTime('not a date', format)).toBe('');
+      expect(formatAuctionDateTime(null, format)).toBe('');
+    });
+  });
   describe('with Spanish copy', () => {
     let i18n: I18nPort;
 
     beforeEach(() => {
-      TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+      configure();
       i18n = TestBed.inject(I18nPort);
     });
 
     it('draws the icon frozen in the lot, or the shape of its strength without one', () => {
       const stored = toAuctionCardView(
         i18n,
+        format,
         auction({ lot: { itemType: 'SHIELD', iconShape: 4, iconVariant: 'amber' } }),
       );
       const legacy = toAuctionCardView(
         i18n,
+        format,
         auction({ lot: { itemType: 'SHIELD', configuration: { charges: 2 } } }),
       );
 
@@ -189,14 +220,14 @@ describe('auction-manage-view', () => {
 
     it('offers only the actions each state allows', () => {
       const actions = (status: AuctionListItem['status']): string[] => {
-        const view = toAuctionCardView(i18n, auction({ status }));
+        const view = toAuctionCardView(i18n, format, auction({ status }));
         return (
           ['canOpenNow', 'canSchedule', 'canEdit', 'canDiscard', 'canCancel'] as const
         ).filter(action => view[action]);
       };
-      // "Open now" stays off while tpi-market has no endpoint for it.
-      expect(AUCTION_OPEN_NOW_AVAILABLE).toBe(false);
-      expect(actions('DRAFT')).toEqual(['canSchedule', 'canEdit', 'canDiscard']);
+      // tpi-market opens a draft right away (`POST /{id}/open`), so a draft offers it.
+      expect(AUCTION_OPEN_NOW_AVAILABLE).toBe(true);
+      expect(actions('DRAFT')).toEqual(['canOpenNow', 'canSchedule', 'canEdit', 'canDiscard']);
       expect(actions('SCHEDULED')).toEqual(['canEdit', 'canCancel']);
       expect(actions('OPEN')).toEqual(['canCancel']);
       expect(actions('CLOSED')).toEqual([]);
@@ -205,19 +236,20 @@ describe('auction-manage-view', () => {
 
     it('gives the card and the row the same buttons and menu for each state', () => {
       const of = (status: AuctionListItem['status'], readOnly = false): object =>
-        auctionActionsFor(toAuctionCardView(i18n, auction({ status })), readOnly);
+        auctionActionsFor(toAuctionCardView(i18n, format, auction({ status })), readOnly);
 
-      expect(of('DRAFT')).toEqual({ buttons: ['schedule'], menu: ['edit', 'discard'] });
+      // "Abrir ahora" comes first, before "Programar".
+      expect(of('DRAFT')).toEqual({ buttons: ['openNow', 'schedule'], menu: ['edit', 'discard'] });
       expect(of('SCHEDULED')).toEqual({ buttons: ['detail', 'cancel'], menu: [] });
       expect(of('OPEN')).toEqual({ buttons: ['detail', 'cancel'], menu: [] });
       expect(of('CLOSED')).toEqual({ buttons: ['detail'], menu: [] });
       expect(of('CANCELLED')).toEqual({ buttons: ['detail'], menu: [] });
       // A read-only professor only opens the detail, even of a draft.
       expect(of('DRAFT', true)).toEqual({ buttons: ['detail'], menu: [] });
-      // Once tpi-market can open a draft right away, "Abrir ahora" comes first.
+      // A draft that cannot open now (the flag off) keeps only "Programar".
       expect(
-        auctionActionsFor({ canOpenNow: true, canSchedule: true, canCancel: false }, false),
-      ).toEqual({ buttons: ['openNow', 'schedule'], menu: ['edit', 'discard'] });
+        auctionActionsFor({ canOpenNow: false, canSchedule: true, canCancel: false }, false),
+      ).toEqual({ buttons: ['schedule'], menu: ['edit', 'discard'] });
     });
 
     it('names the menu entries, the discard one as destructive', () => {
@@ -231,6 +263,7 @@ describe('auction-manage-view', () => {
     it('hides the bids of a blind auction until it ends', () => {
       const open = toAuctionCardView(
         i18n,
+        format,
         auction({ status: 'OPEN', mode: 'BLIND', bestBid: 300, endsAt: '2026-10-30T18:00:00' }),
       );
       expect(open.bidAmount).toBeNull();
@@ -240,6 +273,7 @@ describe('auction-manage-view', () => {
 
       const visible = toAuctionCardView(
         i18n,
+        format,
         auction({ status: 'OPEN', mode: 'VISIBLE', bestBid: 300, inFinalPhase: true }),
       );
       expect(visible.bidAmount).toBe(300);
@@ -249,6 +283,7 @@ describe('auction-manage-view', () => {
       // Once it has ended, staff get the winning bid of a blind auction too.
       const ended = toAuctionCardView(
         i18n,
+        format,
         auction({ status: 'CLOSED', mode: 'BLIND', bestBid: 300, endsAt: '2026-10-30T18:00:00' }),
       );
       expect(ended.bidHidden).toBe(false);
@@ -256,11 +291,13 @@ describe('auction-manage-view', () => {
       expect(ended.bidLabel).toBe('Oferta ganadora');
       const settling = toAuctionCardView(
         i18n,
+        format,
         auction({ status: 'EVALUATING_WINNER', mode: 'BLIND', bestBid: 300 }),
       );
       expect(settling.bidAmount).toBe(300);
       const deserted = toAuctionCardView(
         i18n,
+        format,
         auction({ status: 'MARKED_DESERTED', mode: 'BLIND' }),
       );
       expect(deserted.bidAmount).toBeNull();
@@ -271,14 +308,15 @@ describe('auction-manage-view', () => {
     it('labels the winning bid of a closed auction and an auction nobody bid on', () => {
       const closed = toAuctionCardView(
         i18n,
+        format,
         auction({ status: 'CLOSED', bestBid: 500, endsAt: '2026-10-15T18:00:00' }),
       );
       expect(closed.bidLabel).toBe('Oferta ganadora');
       expect(closed.bidAmount).toBe(500);
-      expect(closed.timeText).toBe(`Cerró el ${localText('2026-10-15T18:00:00')}`);
+      expect(closed.timeText).toBe('Cerró el 15/10/2026 15:00');
       expect(closed.endsAt).toBeNull();
 
-      expect(toAuctionCardView(i18n, auction({ status: 'MARKED_DESERTED' })).bidText).toBe(
+      expect(toAuctionCardView(i18n, format, auction({ status: 'MARKED_DESERTED' })).bidText).toBe(
         'Nadie ofertó',
       );
     });
@@ -287,15 +325,18 @@ describe('auction-manage-view', () => {
       expect(
         toAuctionCardView(
           i18n,
+          format,
           auction({ status: 'SCHEDULED', scheduledStartAt: '2026-10-28T09:00:00' }),
         ).timeText,
-      ).toBe(`Abre el ${localText('2026-10-28T09:00:00')}`);
-      expect(toAuctionCardView(i18n, auction({ status: 'DRAFT' })).timeText).toBe('Sin programar');
+      ).toBe('Abre el 28/10/2026 06:00');
+      expect(toAuctionCardView(i18n, format, auction({ status: 'DRAFT' })).timeText).toBe(
+        'Sin programar',
+      );
     });
 
     it('names the lot, then its type, then a generic name', () => {
       const named = (lot: AuctionListItem['lot']): string =>
-        toAuctionCardView(i18n, auction({ lot })).name;
+        toAuctionCardView(i18n, format, auction({ lot })).name;
       expect(named({ templateId: 't', itemType: 'SHIELD', name: 'Escudo del final' })).toBe(
         'Escudo del final',
       );
@@ -303,9 +344,20 @@ describe('auction-manage-view', () => {
       expect(named(undefined)).toBe('Lote sin nombre');
     });
 
+    it('never falls back to the internal template id for the lot name', () => {
+      expect(auctionLotName(i18n, { templateId: 'tpl-123', name: '  ' })).toBe('Lote sin nombre');
+      expect(auctionLotName(i18n, { templateId: 'tpl-123', itemType: 'SHIELD', name: '' })).toBe(
+        'Escudo',
+      );
+      expect(auctionLotName(i18n, { templateId: 'tpl-123', name: 'Escudo del final' })).toBe(
+        'Escudo del final',
+      );
+    });
+
     it('shows the base and the minimum raise only when they apply', () => {
       const visible = toAuctionCardView(
         i18n,
+        format,
         auction({ mode: 'VISIBLE', baseAmount: 1200, minIncrement: 50 }),
       );
       expect(visible.baseAmount).toBe(1200);
@@ -313,7 +365,7 @@ describe('auction-manage-view', () => {
       expect(visible.baseText).toBe('Base: 1.200');
       expect(visible.incrementText).toBe('+50 por puja');
 
-      const blind = toAuctionCardView(i18n, auction({ mode: 'BLIND', minIncrement: 50 }));
+      const blind = toAuctionCardView(i18n, format, auction({ mode: 'BLIND', minIncrement: 50 }));
       expect(blind.baseAmount).toBeNull();
       expect(blind.minIncrement).toBeNull();
       expect(blind.baseText).toBe('Sin base');

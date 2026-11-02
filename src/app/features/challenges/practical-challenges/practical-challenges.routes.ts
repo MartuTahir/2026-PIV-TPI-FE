@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
-import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
+import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../../core/i18n';
 
 import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/practical-attempt-page.component';
@@ -21,7 +21,8 @@ import { AttemptPreparingPageComponent } from './pages/attempt-preparing-page/at
  * (`AttemptWorkspacePageComponent`) is deprecated and no longer routed. The
  * Sokoban "code gates" minigame (`sokoban/:challengeId`) is played by the student
  * on its own lazy loaded screen. The professor authoring routes are lazy loaded,
- * so the authoring pages never add weight to opening an attempt.
+ * so the authoring pages never add weight to opening an attempt. The retest of the submitted attempts after a
+ * challenge edit (`retest/:challengeId`) is a professor page of its own, also lazy loaded.
  *
  * Creating the attempt takes seconds, so the student first lands on `launch/:desafioId`, which
  * needs no attempt id, and is moved to `attempts/:attemptId` (replacing the entry) when it exists.
@@ -80,6 +81,25 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./pages/template-authoring-v2-page/template-authoring-v2-page.component').then(
         m => m.TemplateAuthoringV2PageComponent,
+      ),
+  },
+  {
+    path: 'retest/:challengeId',
+    title: () => inject(I18nPort).t('challengeRetest.routeTitle'),
+    canMatch: [permissionGuard('authorChallenges')],
+    loadComponent: () =>
+      import('./retest/pages/challenge-retest-page/challenge-retest-page.component').then(
+        m => m.ChallengeRetestPageComponent,
+      ),
+  },
+  {
+    // Recalculates the grades of a row (the base or a variant) after its grading plan changed. Lazy, like the editor.
+    path: 'recalculation/:challengeId',
+    title: () => inject(I18nPort).t('challengeVariants.recalculation.routeTitle'),
+    canMatch: [permissionGuard('recalculateGrades')],
+    loadComponent: () =>
+      import('./pages/grading-recalculation-page/grading-recalculation-page.component').then(
+        m => m.GradingRecalculationPageComponent,
       ),
   },
   {

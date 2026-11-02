@@ -230,23 +230,14 @@ export function getParticipantLastConnection(
 
   const candidate =
     raw['lastConnectionDatetime'] ??
-    raw['last_connection_datetime'] ??
     raw['lastAccessAt'] ??
-    raw['last_access_at'] ??
     raw['lastActivityAt'] ??
-    raw['last_activity_at'] ??
     raw['lastLoginAt'] ??
-    raw['last_login_at'] ??
     raw['lastConnection'] ??
-    raw['last_connection'] ??
     user['lastConnectionDatetime'] ??
-    user['last_connection_datetime'] ??
     user['lastAccessAt'] ??
-    user['last_access_at'] ??
     user['lastActivityAt'] ??
-    user['last_activity_at'] ??
     user['lastLoginAt'] ??
-    user['last_login_at'] ??
     null;
 
   const resolved = resolveDateCandidate(candidate);
@@ -258,19 +249,12 @@ export function getParticipantLastConnection(
   if (!isParticipantInactive(participant.status)) {
     const fallback =
       raw['enrolledDatetime'] ??
-      raw['enrolled_datetime'] ??
       raw['enrolledAt'] ??
-      raw['enrolled_at'] ??
       raw['createdDatetime'] ??
-      raw['created_datetime'] ??
       raw['createdAt'] ??
-      raw['created_at'] ??
       raw['joinedAt'] ??
-      raw['joined_at'] ??
       raw['requestSentDatetime'] ??
-      raw['request_sent_datetime'] ??
       user['createdAt'] ??
-      user['created_at'] ??
       user['createdDatetime'] ??
       null;
 
@@ -434,10 +418,10 @@ export function formatRelativeTime(
 /**
  * Maps participant enrollment/assignment status string to accessible GenericBadge tone and the
  * i18n key of its label (an unknown status is returned as is).
- * Acceptance criteria requirement: tone must be 'green' | 'gold' | 'neutral'.
+ * Acceptance criteria requirement: tone must be 'success' | 'gold' | 'neutral'.
  */
 export function getParticipantStatusBadge(status: string | null | undefined): {
-  tone: 'green' | 'gold' | 'neutral';
+  tone: 'success' | 'gold' | 'neutral';
   label: string;
 } {
   const normalized = (status ?? '').trim().toUpperCase();
@@ -446,7 +430,7 @@ export function getParticipantStatusBadge(status: string | null | undefined): {
     case 'VALIDATED':
     case 'CONFIRMED':
     case 'ENROLLED':
-      return { tone: 'green', label: 'courses.participantStatus.active' };
+      return { tone: 'success', label: 'courses.participantStatus.active' };
     case 'PENDING':
     case 'PENDING_REVIEW':
       return { tone: 'gold', label: 'courses.participantStatus.pending' };
@@ -467,16 +451,16 @@ export function getParticipantStatusBadge(status: string | null | undefined): {
  * Maps participant role to the i18n key of its label and badge tone (an unknown role is returned as is).
  */
 export function getParticipantRoleBadge(role: CohortParticipantRole): {
-  tone: 'cyan' | 'neutral';
+  tone: 'primary' | 'neutral';
   label: string;
 } {
   switch (role) {
     case 'PROFESSOR':
-      return { tone: 'cyan', label: 'courses.participantRole.PROFESSOR' };
+      return { tone: 'primary', label: 'courses.participantRole.PROFESSOR' };
     case 'PROFESSOR_READ_ONLY':
-      return { tone: 'cyan', label: 'courses.participantRole.PROFESSOR_READ_ONLY' };
+      return { tone: 'primary', label: 'courses.participantRole.PROFESSOR_READ_ONLY' };
     case 'GESTOR':
-      return { tone: 'cyan', label: 'courses.participantRole.GESTOR' };
+      return { tone: 'primary', label: 'courses.participantRole.GESTOR' };
     case 'STUDENT':
       return { tone: 'neutral', label: 'courses.participantRole.STUDENT' };
     default:

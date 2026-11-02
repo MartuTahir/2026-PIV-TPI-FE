@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   ElementRef,
+  Injector,
   afterNextRender,
   computed,
   effect,
@@ -15,16 +16,40 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import {
+  GenericBadge,
+  GenericButtonStyle,
+  GenericDropdown,
+  GenericIcon,
+  type GenericIconName,
+  type GenericMenuItem,
+  type GenericSegmentedOption,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RoadmapLayoutStore } from '../../data-access/roadmap/roadmap-layout.store';
+import type { EdgeGeometry, LayoutEdgeIdentity } from '../../domain/roadmap-layout.models';
+import {
+  buildCustomEdgeRoute,
+  nearestEdgeAnchor,
+  type EdgeCustomRoute,
+  type EdgeAnchor,
+} from '../../domain/map-layout/edge-custom-route';
 import { DagreLayoutEngine } from '../../domain/map-layout/dagre-layout.engine';
-import { ARROW_GAP, routeEdges, type RoutedEdge } from '../../domain/map-layout/edge-router';
+import { offsetMapRegions, type RegionOffset } from '../../domain/map-layout/manual-map-layout';
+import {
+  ARROW_GAP,
+  routeBoundedEdges,
+  type BoundedEdgeInput,
+  type Point,
+  type RoutedEdge,
+} from '../../domain/map-layout/edge-router';
 import {
   MAP_LAYOUT_ENGINE,
   MAP_METRICS,
   type LayoutResult,
   type MapRect,
+  type NodeShape,
 } from '../../domain/map-layout/map-layout';
 import {
   centreOn,
@@ -35,6 +60,36 @@ import {
   type MapCamera,
 } from '../../domain/map-layout/map-camera';
 import type { RegionAccent } from '../../domain/region-theme';
+import { LearningMapEdgesComponent } from './learning-map-edges.component';
+import { LearningMapToolbarComponent } from './learning-map-toolbar.component';
+import { LearningMapMinimapComponent } from './learning-map-minimap.component';
+
+/** Endpoint of a prerequisite connection on the map. */
+export interface LearningMapEndpoint {
+  readonly id: string;
+  readonly kind: 'node' | 'section';
+}
+
+/** Connection request from a prerequisite endpoint to its dependent endpoint. */
+export interface LearningMapConnectionRequest {
+  readonly sourceId: string;
+  readonly sourceKind: 'node' | 'section';
+  readonly targetId: string;
+  readonly targetKind: 'node' | 'section';
+}
+
+/** Creation request optionally scoped to a section and a prerequisite. */
+export interface LearningMapCreateRequest {
+  readonly sectionId?: string;
+  readonly prerequisiteId?: string;
+  readonly prerequisiteKind?: 'node' | 'section';
+}
+
+/** Validation feedback; reason is a display-ready localized message. */
+export interface LearningMapConnectionValidation {
+  readonly allowed: boolean;
+  readonly reason: string;
+}
 
 /** A learning node drawn as a compact card inside its region. */
 export interface LearningMapNode {
@@ -45,7 +100,7 @@ export interface LearningMapNode {
   /** Translated type, e.g. «Desafío práctico». */
   readonly typeLabel: string;
   /** Decorative glyph of the stored type. */
-  readonly glyph: string;
+  readonly glyph: GenericIconName;
   /** Boss or milestone: kept visible when the region is summarised. */
   readonly landmark: boolean;
   /** Not mandatory for the student: the card says «opcional» and gets the optional style. */
@@ -68,6 +123,8 @@ export interface LearningMapUnit {
   readonly accent: RegionAccent;
   /** Every node of the unit in display order; the region's view decides which ones get a card. */
   readonly nodes: readonly LearningMapNode[];
+  readonly parentId?: string | null;
+  readonly depth?: number;
 }
 
 /** One relation to draw. `requires` points from the prerequisite to the node that needs it. */
@@ -79,6 +136,8 @@ export interface LearningMapRelation {
   readonly key: string;
   /** Where the line starts: the prerequisite of a `requires`, the stored source otherwise. */
   readonly sourceId: string;
+  readonly sourceKind?: 'node' | 'section';
+  readonly targetKind?: 'node' | 'section';
   /** Where the line ends: for a `requires`, the node that needs the prerequisite. */
   readonly targetId: string;
   /**
@@ -131,6 +190,11 @@ export interface LearningMapPendingLink {
 interface RelationDragState {
   /** Card whose handle started the drag. */
   readonly source: string;
+  readonly sourceKind: LearningMapEndpoint['kind'];
+  readonly startClient: { readonly x: number; readonly y: number };
+  readonly moved: boolean;
+  readonly targetKind: LearningMapEndpoint['kind'] | null;
+  readonly reason: string;
   /** Pointer in world coordinates (through the camera). */
   readonly pointer: { readonly x: number; readonly y: number };
   /** Shown card under the pointer, possibly the source itself; `null` over empty space. */
@@ -159,7 +223,7 @@ export type RegionView = 'collapsed' | 'summary' | 'expanded';
 type Emphasis = 'focus' | 'normal' | 'dim';
 
 /** A line the template draws: one relation, or a group of them when an end is hidden. */
-interface DrawnRelation {
+export interface DrawnRelation {
   /** The relation drawn; for a group, the first one with the group's label. */
   readonly relation: LearningMapRelation;
   /** Keys of every relation this line stands for: more than one when grouped. */
@@ -168,6 +232,7 @@ interface DrawnRelation {
   readonly hiddenRegions: readonly string[];
   /** Orthogonal path, label anchor and bus membership from the edge router, in world pixels. */
   readonly route: RoutedEdge;
+  readonly routeInput: BoundedEdgeInput;
   /** How the current selection weighs this line. */
   readonly emphasis: Emphasis;
   /** Whether the label badge is drawn: zoom, emphasis, room on the route and overlaps decide. */
@@ -209,11 +274,25 @@ const LABELS_ALL_FROM = 0.95;
  */
 @Component({
   selector: 'app-learning-map-canvas',
+  providers: [RoadmapLayoutStore],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [GenericButtonStyle, TPipe],
+  imports: [
+    GenericBadge,
+    GenericDropdown,
+    GenericIcon,
+    GenericButtonStyle,
+    TPipe,
+    LearningMapEdgesComponent,
+    LearningMapToolbarComponent,
+    LearningMapMinimapComponent,
+  ],
   templateUrl: './learning-map-canvas.component.html',
-  styleUrl: './learning-map-canvas.component.css',
+  styleUrls: [
+    './learning-map-canvas.component.css',
+    './learning-map-canvas.surface.css',
+    './learning-map-canvas.popover.css',
+  ],
 })
 export class LearningMapCanvasComponent {
   /** Translates the texts built here: announcements, card descriptions, grouped and bus labels. */
@@ -223,6 +302,7 @@ export class LearningMapCanvasComponent {
    * canvas goes away.
    */
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   /** Computes positions; a provided {@link MAP_LAYOUT_ENGINE} swaps dagre out, canvas untouched. */
   private readonly engine =
     inject(MAP_LAYOUT_ENGINE, { optional: true }) ?? new DagreLayoutEngine();
@@ -232,6 +312,73 @@ export class LearningMapCanvasComponent {
    * them from the store with their theme and each card's rule in words (`canvasUnits`).
    */
   readonly units = input.required<readonly LearningMapUnit[]>();
+  /** Manual placement is an editor-only visual preference, not a roadmap mutation. */
+  readonly manualEditing = input(false);
+  readonly manualLayoutKey = input('');
+  readonly roadmapId = input('');
+  private readonly layoutStore = inject(RoadmapLayoutStore);
+  private readonly regionOffsets = this.layoutStore.regionOffsets;
+  private readonly edgeRoutes = this.layoutStore.edgeRoutes;
+  private edgeMove: {
+    pointer: number;
+    item: DrawnRelation;
+    index: number;
+    startX: number;
+    startY: number;
+    points: readonly Point[];
+  } | null = null;
+  protected readonly popover = signal<{
+    kind: 'node' | 'section';
+    id: string;
+    unitId: string;
+  } | null>(null);
+
+  protected openPopover(kind: 'node' | 'section', id: string, unitId: string): void {
+    this.popover.set({ kind, id, unitId });
+    setTimeout(() =>
+      this.viewport().nativeElement.querySelector<HTMLElement>('[data-map-popover]')?.focus(),
+    );
+  }
+
+  protected closePopover(restore = false): void {
+    const current = this.popover();
+    this.popover.set(null);
+    if (restore && current) this.focusEndpoint({ kind: current.kind, id: current.id });
+  }
+
+  protected popoverRect(): MapRect {
+    const current = this.popover();
+    return current?.kind === 'node'
+      ? (this.layout().nodes.get(current.id) ?? this.regionRect(current.unitId))
+      : this.regionRect(current?.id ?? '');
+  }
+
+  private regionMove: {
+    pointer: number;
+    id: string;
+    startX: number;
+    startY: number;
+    offset: RegionOffset;
+    moved: boolean;
+  } | null = null;
+  readonly sectionMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
+  readonly sectionAction = output<{ id: string; action: string }>();
+  readonly nodeMenus = input<ReadonlyMap<string, GenericMenuItem[]>>(new Map());
+  readonly nodeAction = output<{ id: string; action: string }>();
+  readonly nodeShape = input<NodeShape>('card');
+  readonly nodeShapeChange = output<NodeShape>();
+  /** «Tarjetas | Círculos» of the bottom bar. */
+  protected readonly shapeOptions = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [
+      { value: 'card', label: this.i18n.t('graphEditor.nodeShape.card') },
+      { value: 'circle', label: this.i18n.t('graphEditor.nodeShape.circle') },
+    ];
+  });
+
+  protected setShape(value: string): void {
+    if (value === 'card' || value === 'circle') this.nodeShapeChange.emit(value);
+  }
   /** Relations to draw, already filtered by the toolbar and translated by the page. */
   readonly relations = input<readonly LearningMapRelation[]>([]);
   /** Unit prerequisites from the section rules: they only order the regions, never drawn here. */
@@ -241,6 +388,7 @@ export class LearningMapCanvasComponent {
    * summarised region always keeps its card. The page passes `null` while a relation or a unit is
    * selected.
    */
+  readonly batchSelectedKeys = input<readonly string[]>([]);
   readonly selectedId = input<string | null>(null);
   /** Selected relation: only it and its two ends stay at full strength; its label always shows. */
   readonly selectedRelationKey = input<string | null>(null);
@@ -256,6 +404,45 @@ export class LearningMapCanvasComponent {
    * The page passes `isConnectable`; typing and validating happen after `connect`.
    */
   readonly canConnect = input<(from: string, to: string) => boolean>(() => true);
+  /** Validate a prerequisite connection; reason must be localized by the caller. */
+  readonly validateConnection = input<
+    (source: LearningMapEndpoint, target: LearningMapEndpoint) => LearningMapConnectionValidation
+  >(() => ({ allowed: true, reason: '' }));
+  readonly connectRequested = output<LearningMapConnectionRequest>();
+  readonly createRequested = output<LearningMapCreateRequest>();
+  readonly moveRequested = output<{ nodeId: string; targetSectionId: string }>();
+  readonly reorderRequested = output<{ nodeId: string; targetIndex: number }>();
+  readonly validateMove = input<
+    (nodeId: string, sectionId: string) => LearningMapConnectionValidation
+  >(() => ({ allowed: true, reason: '' }));
+  protected readonly nodeMove = signal<{
+    nodeId: string;
+    sectionId: string;
+    pointerId: number;
+    x: number;
+    y: number;
+    /** Where the pointer is now: the card follows it visually while it is held. */
+    px: number;
+    py: number;
+    moved: boolean;
+    targetSectionId: string | null;
+    targetIndex: number;
+    reason: string;
+    valid: boolean;
+  } | null>(null);
+  private suppressNodeClick = false;
+  private longPress: {
+    pointerId: number;
+    x: number;
+    y: number;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
+  private readonly touches = new Map<number, { x: number; y: number }>();
+  private pinch: { distance: number; camera: MapCamera; x: number; y: number } | null = null;
+  readonly initiallyCollapsed = input<readonly string[]>([]);
+  readonly collapseChanged = output<readonly string[]>();
+  protected readonly keyboardSource = signal<LearningMapEndpoint | null>(null);
+  protected readonly keyboardTarget = signal<LearningMapEndpoint | null>(null);
   /**
    * Relations waiting for confirmation, drawn dashed until saved: the pair being typed in the
    * picker and prerequisites that only exist in a rule draft.
@@ -269,12 +456,21 @@ export class LearningMapCanvasComponent {
    * for hidden ends expands their regions instead and emits nothing.
    */
   readonly selectRelation = output<string>();
+  /** Route key of the edge whose handles are shown: group keys never match `selectedRelationKey`. */
+  protected readonly editingEdge = signal<string | null>(null);
+  readonly removeEdgeRequested = output<{
+    ownerId: string;
+    ownerKind: 'node' | 'section';
+    leafId: string;
+    leafKind: 'node' | 'section';
+  }>();
+  protected readonly focusedEdgeKey = signal<string | null>(null);
+  protected readonly edgeConfirmation = signal<string | null>(null);
   /** Id of the unit whose name the teacher pressed in a region header. */
   readonly selectUnit = output<string>();
   /**
-   * Source and target picked in connect mode, by drag or by two activations, with where to open
-   * the quick type picker. Never emitted for a drop on the source, on empty space or on a card
-   * `canConnect` refuses.
+   * Legacy connection event retained for input compatibility; new prerequisite gestures emit
+   * `connectRequested` instead and never open a relation-type picker.
    */
   readonly connect = output<LearningMapConnection>();
   /** «+ Agregar primer nodo» of an empty region, with that unit's id. */
@@ -298,6 +494,7 @@ export class LearningMapCanvasComponent {
 
   /** Views the teacher chose; regions not listed use their default. Presentation only. */
   private readonly views = signal<ReadonlyMap<string, RegionView>>(new Map());
+  protected readonly hoveredRelation = signal<string | null>(null);
   /**
    * Source picked by the first activation in connect mode; cleared by the second one, Escape or a
    * handle drag. Linked to `connectMode`: switching the mode resets it silently, so a source picked
@@ -345,6 +542,23 @@ export class LearningMapCanvasComponent {
     const map = new Map<string, string>();
     for (const unit of this.units()) for (const node of unit.nodes) map.set(node.id, unit.id);
     return map;
+  });
+
+  /** Sections hidden by a collapsed ancestor are not laid out or exposed to hit testing. */
+  protected readonly visibleUnits = computed(() => {
+    const byId = new Map(this.units().map(unit => [unit.id, unit]));
+    return this.units().filter(unit => {
+      const seen = new Set<string>();
+      let parent = unit.parentId;
+      while (parent && !seen.has(parent)) {
+        seen.add(parent);
+        const ancestor = byId.get(parent);
+        if (!ancestor) break;
+        if (this.viewOf(ancestor) === 'collapsed') return false;
+        parent = ancestor.parentId;
+      }
+      return true;
+    });
   });
 
   /** Nodes of each region that its current view shows. */
@@ -396,15 +610,18 @@ export class LearningMapCanvasComponent {
    * One pipeline: inner layout of every region (from its full graph, showing the current view),
    * measured regions packed into the map, then relations routed on the reserved channels.
    */
-  protected readonly layout = computed<LayoutResult>(() => {
+  private readonly automaticLayout = computed<LayoutResult>(() => {
     const visible = this.visibleNodes();
     return this.engine.calculate({
-      regions: this.units().map(unit => ({
+      nodeShape: this.nodeShape(),
+      regions: this.visibleUnits().map(unit => ({
         id: unit.id,
+        parentId: unit.parentId,
+        depth: unit.depth,
         nodeIds: unit.nodes.map(node => node.id),
         shownIds: (visible.get(unit.id) ?? []).map(node => node.id),
         // An empty region is never collapsed: it keeps room for «+ Agregar primer nodo».
-        collapsed: this.viewOf(unit) === 'collapsed' && unit.nodes.length > 0,
+        collapsed: this.viewOf(unit) === 'collapsed',
       })),
       edges: this.relations().map(relation => ({
         id: relation.key,
@@ -417,13 +634,294 @@ export class LearningMapCanvasComponent {
       labelWidth: this.labelWidth(),
     });
   });
+  protected readonly layout = computed(() =>
+    offsetMapRegions(this.automaticLayout(), this.regionOffsets()),
+  );
+
+  private writeRegionOffset(id: string, offset: RegionOffset): void {
+    const next = new Map(this.regionOffsets());
+    next.set(id, offset);
+    this.layoutStore.setOffsets(next);
+  }
+
+  private writeEdgeRoutes(routes: ReadonlyMap<string, EdgeCustomRoute>): void {
+    this.layoutStore.setRoutes(routes);
+  }
+
+  protected resetEdgeRoute(id: string): void {
+    const routes = new Map(this.edgeRoutes());
+    routes.delete(id);
+    this.writeEdgeRoutes(routes);
+  }
+
+  protected resetRegionLayout(): void {
+    void this.layoutStore.reset();
+  }
+
+  private moveRegionBy(id: string, offset: RegionOffset, dx: number, dy: number): void {
+    const region = this.layout().regions.get(id);
+    if (!region) return;
+    const parent = region.parentId ? this.layout().regions.get(region.parentId) : undefined;
+    const minimumX = parent ? parent.x + MAP_METRICS.regionPadding : 0;
+    const minimumY = parent ? parent.y + MAP_METRICS.regionHeader : 0;
+    const maxX = parent ? parent.x + parent.width - region.width : Number.POSITIVE_INFINITY;
+    const maxY = parent ? parent.y + parent.height - region.height : Number.POSITIVE_INFINITY;
+    const nextX = Math.max(minimumX, Math.min(maxX, region.x + dx));
+    const nextY = Math.max(minimumY, Math.min(maxY, region.y + dy));
+    this.writeRegionOffset(id, { x: offset.x + nextX - region.x, y: offset.y + nextY - region.y });
+    this.announcement.set(
+      this.i18n.t('graphEditor.canvas.sectionPosition', {
+        name: this.units().find(unit => unit.id === id)?.name ?? id,
+        x: Math.round(nextX),
+        y: Math.round(nextY),
+      }),
+    );
+  }
+
+  protected selectRegionBackground(event: PointerEvent, id: string): void {
+    if (event.target !== event.currentTarget || event.button !== 0) return;
+    event.stopPropagation();
+    this.startRegionMove(event, id);
+  }
+
+  protected startRegionHeaderMove(event: PointerEvent, id: string): void {
+    if ((event.target as Element).closest('button:not(.region-name), generic-dropdown')) return;
+    this.startRegionMove(event, id);
+  }
+
+  protected startRegionMove(event: PointerEvent, id: string): void {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    const handle = event.currentTarget as HTMLElement;
+    handle.setPointerCapture?.(event.pointerId);
+    this.regionMove = {
+      pointer: event.pointerId,
+      id,
+      startX: event.clientX,
+      startY: event.clientY,
+      offset: this.regionOffsets().get(id) ?? { x: 0, y: 0 },
+      moved: false,
+    };
+  }
+
+  protected continueRegionMove(event: PointerEvent): void {
+    const drag = this.regionMove;
+    if (drag?.pointer !== event.pointerId) return;
+    event.stopPropagation();
+    if (!this.manualEditing()) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 4)
+      return;
+    drag.moved = true;
+    this.closePopover();
+    const current = this.regionOffsets().get(drag.id) ?? { x: 0, y: 0 };
+    const x = drag.offset.x + (event.clientX - drag.startX) / this.zoom();
+    const y = drag.offset.y + (event.clientY - drag.startY) / this.zoom();
+    this.moveRegionBy(drag.id, current, x - current.x, y - current.y);
+  }
+
+  protected finishRegionMove(event: PointerEvent): void {
+    if (this.regionMove?.pointer !== event.pointerId) return;
+    event.stopPropagation();
+    const drag = this.regionMove;
+    this.regionMove = null;
+    if (!drag.moved) this.activateSection(drag.id);
+    else if (this.overlapsUnrelatedRegion(drag.id)) {
+      // Dropped over another section: it goes back to where the drag started.
+      this.writeRegionOffset(drag.id, drag.offset);
+      this.announcement.set(this.i18n.t('graphEditor.canvas.sectionOverlapReverted'));
+    }
+  }
+
+  /** Whether the section covers another one that is neither its ancestor nor its descendant. */
+  private overlapsUnrelatedRegion(id: string): boolean {
+    const regions = this.layout().regions;
+    const region = regions.get(id);
+    if (!region) return false;
+    const related = (a: string, b: string): boolean => {
+      for (let cur = regions.get(a)?.parentId; cur; cur = regions.get(cur)?.parentId)
+        if (cur === b) return true;
+      return false;
+    };
+    for (const [otherId, other] of regions) {
+      if (otherId === id || related(id, otherId) || related(otherId, id)) continue;
+      if (
+        region.x < other.x + other.width &&
+        other.x < region.x + region.width &&
+        region.y < other.y + other.height &&
+        other.y < region.y + region.height
+      )
+        return true;
+    }
+    return false;
+  }
+
+  protected moveRegionWithKey(event: KeyboardEvent, id: string): void {
+    if (!this.manualEditing()) return;
+    const step = event.shiftKey ? 40 : 10;
+    const delta =
+      event.key === 'ArrowLeft'
+        ? [-step, 0]
+        : event.key === 'ArrowRight'
+          ? [step, 0]
+          : event.key === 'ArrowUp'
+            ? [0, -step]
+            : event.key === 'ArrowDown'
+              ? [0, step]
+              : null;
+    if (!delta) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.moveRegionBy(id, this.regionOffsets().get(id) ?? { x: 0, y: 0 }, delta[0], delta[1]);
+  }
+
+  protected startEdgeMove(event: PointerEvent, item: DrawnRelation, index: number): void {
+    if (!this.manualEditing() || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const handle = event.currentTarget as SVGElement;
+    handle.focus();
+    handle.setPointerCapture?.(event.pointerId);
+    this.edgeMove = {
+      pointer: event.pointerId,
+      item,
+      index,
+      startX: event.clientX,
+      startY: event.clientY,
+      points: item.route.points,
+    };
+  }
+
+  protected continueEdgeMove(event: PointerEvent): void {
+    const drag = this.edgeMove;
+    if (drag?.pointer !== event.pointerId) return;
+    event.stopPropagation();
+    const dx = (event.clientX - drag.startX) / this.zoom();
+    const dy = (event.clientY - drag.startY) / this.zoom();
+    if (drag.index < 0) {
+      const endpoint =
+        drag.index === -1 ? drag.item.routeInput.source : drag.item.routeInput.target;
+      const original = drag.index === -1 ? drag.points[0] : drag.points[drag.points.length - 1];
+      this.moveEdgeEndpoint(
+        drag.item,
+        drag.index === -1,
+        nearestEdgeAnchor(endpoint, { x: original.x + dx, y: original.y + dy }),
+      );
+    } else this.moveEdgeSegment(drag.item, drag.index, dx, dy, drag.points);
+  }
+
+  protected finishEdgeMove(event: PointerEvent): void {
+    if (this.edgeMove?.pointer === event.pointerId) {
+      event.stopPropagation();
+      this.edgeMove = null;
+    }
+  }
+
+  protected moveEdgeWithKey(event: KeyboardEvent, item: DrawnRelation, index: number): void {
+    const delta =
+      event.key === 'ArrowLeft'
+        ? [-8, 0]
+        : event.key === 'ArrowRight'
+          ? [8, 0]
+          : event.key === 'ArrowUp'
+            ? [0, -8]
+            : event.key === 'ArrowDown'
+              ? [0, 8]
+              : null;
+    if (!delta) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (index >= 0) this.moveEdgeSegment(item, index, delta[0], delta[1], item.route.points);
+    else {
+      const rect = index === -1 ? item.routeInput.source : item.routeInput.target;
+      const point =
+        index === -1 ? item.route.points[0] : item.route.points[item.route.points.length - 1];
+      this.moveEdgeEndpoint(
+        item,
+        index === -1,
+        nearestEdgeAnchor(rect, {
+          x: point.x + delta[0],
+          y: point.y + delta[1],
+        }),
+      );
+    }
+  }
+
+  private saveEdgeCandidate(item: DrawnRelation, custom: EdgeCustomRoute): boolean {
+    const candidate = custom;
+    const routes = new Map(this.edgeRoutes());
+    routes.set(item.relation.key, candidate);
+    this.writeEdgeRoutes(routes);
+    return true;
+  }
+
+  private moveEdgeSegment(
+    item: DrawnRelation,
+    index: number,
+    dx: number,
+    dy: number,
+    original: readonly Point[],
+  ): void {
+    const a = original[index],
+      b = original[index + 1];
+    if (!a || !b) return;
+    const horizontal = a.y === b.y;
+    const shift = horizontal ? dy : dx;
+    if (!shift) return;
+    const shifted = (p: Point): Point =>
+      horizontal ? { x: p.x, y: p.y + shift } : { x: p.x + shift, y: p.y };
+    const points = original.map(p => ({ ...p }));
+    // Preserve the endpoint's outward run before moving the first or last segment.
+    if (index === 0) {
+      const distance = horizontal ? b.x - a.x : b.y - a.y;
+      const stub = horizontal
+        ? { x: a.x + distance / 3, y: a.y }
+        : { x: a.x, y: a.y + distance / 3 };
+      points.splice(1, 0, stub, shifted(stub));
+    } else points[index] = shifted(a);
+    const endIndex = index + 1 + (index === 0 ? 2 : 0);
+    if (index === original.length - 2) {
+      const distance = horizontal ? a.x - b.x : a.y - b.y;
+      const stub = horizontal
+        ? { x: b.x + distance / 3, y: b.y }
+        : { x: b.x, y: b.y + distance / 3 };
+      points.splice(endIndex, 0, shifted(stub), stub);
+    } else points[endIndex] = shifted(b);
+    const previous = this.edgeRoutes().get(item.relation.key);
+    const custom: EdgeCustomRoute = {
+      sourceAnchor:
+        previous?.sourceAnchor ?? nearestEdgeAnchor(item.routeInput.source, original[0]),
+      targetAnchor:
+        previous?.targetAnchor ??
+        nearestEdgeAnchor(item.routeInput.target, original[original.length - 1]),
+      waypoints: points.slice(1, -1),
+    };
+    this.saveEdgeCandidate(item, custom);
+  }
+
+  private moveEdgeEndpoint(item: DrawnRelation, source: boolean, anchor: EdgeAnchor): void {
+    const previous = this.edgeRoutes().get(item.relation.key);
+    this.saveEdgeCandidate(item, {
+      sourceAnchor: source
+        ? anchor
+        : (previous?.sourceAnchor ??
+          nearestEdgeAnchor(item.routeInput.source, item.route.points[0])),
+      targetAnchor: source
+        ? (previous?.targetAnchor ??
+          nearestEdgeAnchor(
+            item.routeInput.target,
+            item.route.points[item.route.points.length - 1],
+          ))
+        : anchor,
+      waypoints: previous?.waypoints ?? item.route.points.slice(1, -1),
+    });
+  }
 
   /** What the selection brings forward: nodes and relations at full strength. */
   private readonly focus = computed<{
     nodes: ReadonlySet<string>;
     relations: ReadonlySet<string>;
   } | null>(() => {
-    const relationKey = this.selectedRelationKey();
+    const relationKey = this.hoveredRelation() ?? this.selectedRelationKey();
     if (relationKey) {
       const relation = this.relations().find(candidate => candidate.key === relationKey);
       return relation
@@ -449,6 +947,23 @@ export class LearningMapCanvasComponent {
    * others between the same two ends (a card or a region), so a summarised map shows «4 relaciones»
    * instead of a tangle; choosing that line expands the regions involved.
    */
+  private readonly portNodes = computed(
+    () =>
+      new Map(
+        [...this.layout().nodes].map(([id, rect]) => [
+          id,
+          this.nodeShape() === 'circle'
+            ? { x: rect.x + (rect.width - 58) / 2, y: rect.y + 4, width: 58, height: 58 }
+            : rect,
+        ]),
+      ),
+  );
+
+  protected readonly ports = computed<MapRect[]>(() => [
+    ...this.layout().regions.values(),
+    ...this.portNodes().values(),
+  ]);
+
   protected readonly drawn = computed<DrawnRelation[]>(() => {
     const layout = this.layout();
     const units = this.unitOfNode();
@@ -464,17 +979,53 @@ export class LearningMapCanvasComponent {
         targetRegion: string;
       }
     >();
-    for (const relation of this.relations()) {
-      const sourceRegion = units.get(relation.sourceId);
-      const targetRegion = units.get(relation.targetId);
-      if (!sourceRegion || !targetRegion) continue;
-      const sourceShown = layout.nodes.has(relation.sourceId);
-      const targetShown = layout.nodes.has(relation.targetId);
-      // Inside one region a hidden end would point at its own region: the line is left out.
-      if (sourceRegion === targetRegion && (!sourceShown || !targetShown)) continue;
+    const byId = new Map(this.units().map(unit => [unit.id, unit]));
+    const visibleRegion = (id: string): string => {
+      let current = byId.get(id);
+      let visible = id;
+      const seen = new Set<string>();
+      while (current?.parentId && !seen.has(current.parentId)) {
+        seen.add(current.parentId);
+        const parent = byId.get(current.parentId);
+        if (!parent) break;
+        if (this.viewOf(parent) === 'collapsed') visible = parent.id;
+        current = parent;
+      }
+      return visible;
+    };
+    for (const relation of this.relations().filter(item => item.kind === 'requires')) {
+      const sourceOriginal =
+        relation.sourceKind === 'section'
+          ? byId.has(relation.sourceId)
+            ? relation.sourceId
+            : undefined
+          : relation.sourceKind === 'node'
+            ? units.get(relation.sourceId)
+            : (units.get(relation.sourceId) ??
+              (byId.has(relation.sourceId) ? relation.sourceId : undefined));
+      const targetOriginal =
+        relation.targetKind === 'section'
+          ? byId.has(relation.targetId)
+            ? relation.targetId
+            : undefined
+          : relation.targetKind === 'node'
+            ? units.get(relation.targetId)
+            : (units.get(relation.targetId) ??
+              (byId.has(relation.targetId) ? relation.targetId : undefined));
+      if (!sourceOriginal || !targetOriginal) continue;
+      const sourceRegion = visibleRegion(sourceOriginal);
+      const targetRegion = visibleRegion(targetOriginal);
+      const sourceShown =
+        relation.sourceKind !== 'section' &&
+        sourceRegion === sourceOriginal &&
+        layout.nodes.has(relation.sourceId);
+      const targetShown =
+        relation.targetKind !== 'section' &&
+        targetRegion === targetOriginal &&
+        layout.nodes.has(relation.targetId);
       const source = sourceShown ? relation.sourceId : `region:${sourceRegion}`;
       const target = targetShown ? relation.targetId : `region:${targetRegion}`;
-      // Lines between two shown cards keep their own key; the rest group by ends and kind.
+      if (source === target) continue;
       const key =
         sourceShown && targetShown ? relation.key : `${source}->${target}:${relation.kind}`;
       const group = groups.get(key) ?? {
@@ -487,30 +1038,99 @@ export class LearningMapCanvasComponent {
       group.relations.push(relation);
       groups.set(key, group);
     }
-    // Informational relations first, prerequisites on top: those hop over the others.
-    const ordered = [...groups.entries()].sort(([, a], [, b]) =>
-      a.relations[0].kind === b.relations[0].kind ? 0 : a.relations[0].kind === 'info' ? -1 : 1,
-    );
-    const routes = new Map(
-      routeEdges(
-        layout,
-        ordered.map(([key, group]) => ({
+    const ordered = [...groups.entries()];
+    const rectOf = (id: string): MapRect | undefined =>
+      id.startsWith('region:') ? layout.regions.get(id.slice(7)) : this.portNodes().get(id);
+    const ancestorChain = (id: string): string[] => {
+      const result: string[] = [];
+      let current = byId.get(id);
+      while (current && !result.includes(current.id)) {
+        result.push(current.id);
+        current = current.parentId ? byId.get(current.parentId) : undefined;
+      }
+      return result;
+    };
+    const routeInputs = ordered.flatMap(([key, group]) => {
+      const source = rectOf(group.source);
+      const target = rectOf(group.target);
+      if (!source || !target) return [];
+      const common = ancestorChain(group.sourceRegion).find(id =>
+        ancestorChain(group.targetRegion).includes(id),
+      );
+      const frame = (common ? layout.regions.get(common) : undefined) ?? {
+        x: 0,
+        y: 0,
+        width: layout.width,
+        height: layout.height,
+      };
+      const obstacles: MapRect[] = [...layout.nodes].flatMap(([id, rect]) =>
+        id === group.source || id === group.target ? [] : [rect],
+      );
+      const sourceAncestors = new Set(ancestorChain(group.sourceRegion));
+      const targetAncestors = new Set(ancestorChain(group.targetRegion));
+      for (const [id, region] of layout.regions) {
+        if (!sourceAncestors.has(id) && !targetAncestors.has(id)) {
+          obstacles.push(region);
+        } else if (region !== source && region !== target) {
+          obstacles.push({ ...region, height: Math.min(region.height, MAP_METRICS.regionHeader) });
+        }
+      }
+      return [
+        {
           id: key,
-          source: group.source,
-          target: group.target,
-          sourceRegion: group.sourceRegion,
-          targetRegion: group.targetRegion,
-          kind: group.relations[0].kind,
+          source,
+          target,
+          frame,
+          obstacles,
+          crossesRegions: group.sourceRegion !== group.targetRegion,
+        },
+      ];
+    });
+    // Reserve the provisional label boxes when routing other edges; an edge never blocks itself.
+    const initial = routeBoundedEdges(routeInputs);
+    const labels = initial.flatMap(route => {
+      const group = groups.get(route.id);
+      if (!group) return [];
+      const width = labelWidthOf(group.relations[0].label);
+      return route.labelRoom >= width + 8
+        ? [
+            {
+              id: route.id,
+              box: { x: route.label.x - width / 2, y: route.label.y - 9, width, height: 18 },
+            },
+          ]
+        : [];
+    });
+    const routes = new Map(
+      routeBoundedEdges(
+        routeInputs.map(edge => ({
+          ...edge,
+          obstacles: [
+            ...edge.obstacles,
+            ...labels.filter(label => label.id !== edge.id).map(label => label.box),
+          ],
         })),
       ).map(route => [route.id, route]),
     );
+    for (const route of initial) {
+      if (!routes.has(route.id)) routes.set(route.id, route);
+    }
     const placed: MapRect[] = [];
     const labelledBuses = new Set<string>();
     const selectedRelation = this.selectedRelationKey();
     // Bus members are drawn first so the shared run is labelled once, by its first member.
     return ordered.flatMap(([key, group]) => {
-      const route = routes.get(key);
-      if (!route) return [];
+      const automaticRoute = routes.get(key);
+      if (!automaticRoute) return [];
+      const input = routeInputs.find(candidate => candidate.id === key);
+      if (!input) return [];
+      const custom =
+        group.relations.length === 1 && !(automaticRoute.bundle && automaticRoute.bundleSize > 1)
+          ? this.edgeRoutes().get(key)
+          : undefined;
+      const route = custom
+        ? (buildCustomEdgeRoute(input, automaticRoute, custom) ?? automaticRoute)
+        : automaticRoute;
       const first = group.relations[0];
       const members = group.relations.map(relation => relation.key);
       const count = members.length;
@@ -568,7 +1188,7 @@ export class LearningMapCanvasComponent {
           if (route.bundle) labelledBuses.add(route.bundle);
         }
       }
-      return [{ relation, members, hiddenRegions, route, emphasis, showLabel }];
+      return [{ relation, members, hiddenRegions, route, routeInput: input, emphasis, showLabel }];
     });
   });
 
@@ -610,20 +1230,54 @@ export class LearningMapCanvasComponent {
    * reflows the map.
    */
   constructor() {
+    effect(() => {
+      const id = this.roadmapId();
+      const key = this.manualLayoutKey();
+      const canWrite = this.manualEditing();
+      const identities = new Map<string, LayoutEdgeIdentity>();
+      for (const relation of this.relations()) {
+        const separator = relation.key.indexOf(':');
+        if (separator < 0) continue;
+        const kind = relation.key.slice(0, separator);
+        identities.set(relation.key, {
+          key: relation.key,
+          kind,
+          sourceType: relation.sourceKind ?? 'node',
+          sourceId: relation.sourceId,
+          targetType: relation.targetKind ?? 'node',
+          targetId: relation.targetId,
+          relationId: kind === 'REQUIRES' ? null : relation.key.slice(separator + 1),
+        });
+      }
+      untracked(() => this.layoutStore.configure(id, key, canWrite, identities));
+    });
+    effect(() => {
+      const geometries = new Map<string, EdgeGeometry>();
+      for (const item of this.drawn()) {
+        if (item.members.length !== 1) continue;
+        geometries.set(item.relation.key, {
+          points: item.route.points,
+          source: item.routeInput.source,
+          target: item.routeInput.target,
+        });
+      }
+      untracked(() => this.layoutStore.setGeometries(geometries));
+    });
     // Without ResizeObserver (some test environments) the size comes only from the first render.
     const observer =
       typeof ResizeObserver === 'undefined'
         ? null
         : new ResizeObserver(entries => {
             const rect = entries[0]?.contentRect;
-            if (rect) this.viewportSize.set({ width: rect.width, height: rect.height });
+            if (rect) this.resizeViewport(rect.width, rect.height);
           });
     afterNextRender(() => {
       const element = this.viewport().nativeElement;
-      this.viewportSize.set({ width: element.clientWidth, height: element.clientHeight });
+      this.resizeViewport(element.clientWidth, element.clientHeight);
       observer?.observe(element);
     });
     this.destroyRef.onDestroy(() => {
+      this.clearLongPress();
       observer?.disconnect();
       // A drag still in progress would otherwise keep re-arming frames on a destroyed view.
       this.cancelAutoPan();
@@ -652,9 +1306,19 @@ export class LearningMapCanvasComponent {
    * nodes and expanded otherwise.
    */
   protected viewOf(unit: LearningMapUnit): RegionView {
-    return (
-      this.views().get(unit.id) ?? (unit.nodes.length > SUMMARY_THRESHOLD ? 'summary' : 'expanded')
-    );
+    // Sections are always open: a stored or initial 'collapsed' view is ignored.
+    const view = this.views().get(unit.id);
+    return view && view !== 'collapsed' ? view : 'expanded';
+  }
+
+  protected isEmptyRegion(unit: LearningMapUnit): boolean {
+    return unit.nodes.length === 0 && !this.units().some(child => child.parentId === unit.id);
+  }
+
+  protected isEdgeEndpoint(id: string): boolean {
+    const key = this.hoveredRelation() ?? this.selectedRelationKey();
+    const relation = this.relations().find(item => item.key === key);
+    return !!relation && (relation.sourceId === id || relation.targetId === id);
   }
 
   /** The region's rectangle in world pixels; an empty one while the layout does not know it. */
@@ -670,7 +1334,18 @@ export class LearningMapCanvasComponent {
     const region = this.regionRect(unitId);
     const node = this.layout().nodes.get(nodeId);
     return node
-      ? { x: node.x - region.x, y: node.y - region.y, width: node.width, height: node.height }
+      ? {
+          x:
+            node.x -
+            region.x -
+            ((this.visibleUnits().find(unit => unit.id === unitId)?.depth ?? 0) > 0 ? 3 : 1),
+          y:
+            node.y -
+            region.y -
+            ((this.visibleUnits().find(unit => unit.id === unitId)?.depth ?? 0) > 0 ? 1 : 3),
+          width: node.width,
+          height: node.height,
+        }
       : { x: 0, y: 0, width: 0, height: 0 };
   }
 
@@ -687,6 +1362,11 @@ export class LearningMapCanvasComponent {
     const next = new Map(this.views());
     next.set(unit.id, view);
     this.views.set(next);
+    this.collapseChanged.emit(
+      this.units()
+        .filter(item => this.viewOf(item) === 'collapsed')
+        .map(item => item.id),
+    );
     // The map reflows; keep the region the teacher just changed in view.
     this.pendingReveal = unit.id;
     this.announcement.set(
@@ -739,12 +1419,22 @@ export class LearningMapCanvasComponent {
 
   /**
    * A card's click, Enter or Space. Outside connect mode it selects the node. In connect mode the
-   * first activation picks the source and the second emits `connect`; activating the source again
+   * first activation picks the source and the second requests a prerequisite; activating it again
    * cancels instead.
    */
   protected activate(node: LearningMapNode): void {
+    if (this.suppressNodeClick) {
+      this.suppressNodeClick = false;
+      return;
+    }
+    if (this.keyboardSource()) {
+      this.chooseTouchTarget({ id: node.id, kind: 'node' });
+      return;
+    }
     if (!this.connectMode()) {
       this.selectNode.emit(node.id);
+      const unit = this.units().find(item => item.nodes.some(n => n.id === node.id));
+      if (unit) this.openPopover('node', node.id, unit.id);
       return;
     }
     const from = this.connectFrom();
@@ -758,20 +1448,19 @@ export class LearningMapCanvasComponent {
       this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
       return;
     }
-    // Keyboard and clicks: the picker opens next to the target card.
-    const target = this.layout().nodes.get(node.id);
-    const camera = this.camera();
-    this.emitConnect(
-      from,
-      node.id,
-      target ? (target.x + target.width) * camera.zoom + camera.x : 0,
-      target ? (target.y + target.height / 2) * camera.zoom + camera.y : 0,
-    );
+    const source: LearningMapEndpoint = { id: from, kind: 'node' };
+    const target: LearningMapEndpoint = { id: node.id, kind: 'node' };
+    const status = this.connectionStatus(source, target);
+    if (!status.allowed) {
+      this.announcement.set(status.reason || this.i18n.t('graphEditor.connect.invalid'));
+      return;
+    }
+    this.emitConnectionRequest(source, target);
+    this.announcement.set(this.i18n.t('graphEditor.connect.requested'));
   }
 
   // ---------------------------------------------------------------------------------------------
-  // Relation drag (connect mode): a temporary, separate interaction on top of the map. It only
-  // produces source + target; the page types it, and once saved the normal pipeline draws it.
+  // Relation drag: temporary interaction that emits a prerequisite request without persisting it.
   // ---------------------------------------------------------------------------------------------
 
   /**
@@ -805,76 +1494,328 @@ export class LearningMapCanvasComponent {
     return null;
   }
 
-  /** Card state while a relation is dragged: source, valid or invalid target, or nothing. */
-  protected dropState(nodeId: string): 'source' | 'valid' | 'invalid' | null {
-    const drag = this.relationDrag();
-    if (!drag) return null;
-    if (nodeId === drag.source) return 'source';
-    return this.canConnect()(drag.source, nodeId) ? 'valid' : 'invalid';
+  /** Validates identity locally before consulting the caller. */
+  private connectionStatus(
+    source: LearningMapEndpoint,
+    target: LearningMapEndpoint,
+  ): LearningMapConnectionValidation {
+    if (source.id === target.id && source.kind === target.kind) {
+      return { allowed: false, reason: this.i18n.t('graphEditor.connect.sameEndpoint') };
+    }
+    return this.validateConnection()(source, target);
   }
 
-  /**
-   * `pointerdown` on a card's handle in connect mode (primary button only): starts a relation drag
-   * from that card and the auto-pan loop. The pointer is captured on the viewport, so moves and the
-   * release keep arriving there after the pointer leaves the card.
-   */
-  protected startRelationDrag(event: PointerEvent, node: LearningMapNode): void {
-    if (event.button !== 0 || !this.connectMode()) return;
+  /** Find the deepest containing section; only the header is a connection endpoint. */
+  private sectionAt(point: { x: number; y: number }): { id: string; header: boolean } | null {
+    const candidates = [...this.layout().regions.entries()]
+      .filter(
+        ([, box]) =>
+          point.x >= box.x &&
+          point.x <= box.x + box.width &&
+          point.y >= box.y &&
+          point.y <= box.y + box.height,
+      )
+      .sort((a, b) => (b[1].depth ?? 0) - (a[1].depth ?? 0));
+    const found = candidates[0];
+    return found
+      ? { id: found[0], header: point.y <= found[1].y + MAP_METRICS.regionHeader }
+      : null;
+  }
+
+  protected dropState(nodeId: string): 'source' | 'valid' | 'invalid' | null {
+    const drag = this.relationDrag();
+    if (!drag) return this.keyboardDropState({ id: nodeId, kind: 'node' });
+    if (nodeId === drag.source && drag.sourceKind === 'node') return 'source';
+    return this.connectionStatus(
+      { id: drag.source, kind: drag.sourceKind },
+      { id: nodeId, kind: 'node' },
+    ).allowed
+      ? 'valid'
+      : 'invalid';
+  }
+
+  protected keyboardDropState(
+    endpoint: LearningMapEndpoint,
+  ): 'source' | 'valid' | 'invalid' | null {
+    const source = this.keyboardSource();
+    const target = this.keyboardTarget();
+    if (!source || !target) return null;
+    if (source.id === endpoint.id && source.kind === endpoint.kind) return 'source';
+    if (target.id !== endpoint.id || target.kind !== endpoint.kind) return null;
+    return this.connectionStatus(source, endpoint).allowed ? 'valid' : 'invalid';
+  }
+
+  private endpointOf(element: Element | null): LearningMapEndpoint | null {
+    if (!(element instanceof HTMLElement)) return null;
+    if (element.dataset['node']) return { id: element.dataset['node'], kind: 'node' };
+    if (element.dataset['section']) return { id: element.dataset['section'], kind: 'section' };
+    return null;
+  }
+
+  private resizeViewport(width: number, height: number): void {
+    const old = this.viewportSize();
+    const camera = this.camera();
+    const worldX = (old.width / 2 - camera.x) / camera.zoom;
+    const worldY = (old.height / 2 - camera.y) / camera.zoom;
+    this.viewportSize.set({ width, height });
+    if (this.fitted && old.width > 0 && old.height > 0 && width > 0 && height > 0) {
+      this.setCamera(centreOn(camera, worldX, worldY, { width, height }));
+    }
+  }
+
+  /** Opens hidden ancestors, then focuses and centres an endpoint after its layout is rendered. */
+  focusElement(endpoint: LearningMapEndpoint): void {
+    const units = this.units();
+    let unit =
+      endpoint.kind === 'section'
+        ? units.find(item => item.id === endpoint.id)
+        : units.find(item => item.nodes.some(node => node.id === endpoint.id));
+    const seen = new Set<string>();
+    while (unit && !seen.has(unit.id)) {
+      seen.add(unit.id);
+      this.setView(unit, 'expanded');
+      unit = units.find(item => item.id === unit?.parentId);
+    }
+    afterNextRender(
+      () => {
+        this.focusEndpoint(endpoint);
+        const rect =
+          endpoint.kind === 'node'
+            ? this.layout().nodes.get(endpoint.id)
+            : this.layout().regions.get(endpoint.id);
+        if (rect)
+          this.setCamera(
+            centreOn(
+              this.camera(),
+              rect.x + rect.width / 2,
+              rect.y + rect.height / 2,
+              this.viewportSize(),
+            ),
+          );
+      },
+      { injector: this.injector },
+    );
+  }
+
+  private focusEndpoint(endpoint: LearningMapEndpoint): void {
+    const elements = this.endpointElements();
+    const element = elements.find(item => {
+      const candidate = this.endpointOf(item);
+      return candidate?.id === endpoint.id && candidate.kind === endpoint.kind;
+    });
+    element?.focus();
+    const rect =
+      endpoint.kind === 'node'
+        ? this.layout().nodes.get(endpoint.id)
+        : this.layout().regions.get(endpoint.id);
+    if (rect) this.revealRect(rect);
+  }
+
+  private endpointElements(): HTMLButtonElement[] {
+    return Array.from(
+      this.viewport().nativeElement.querySelectorAll<HTMLButtonElement>(
+        'button[data-node], button[data-section]',
+      ),
+    );
+  }
+
+  private chooseKeyboardTarget(element: HTMLButtonElement): void {
+    const source = this.keyboardSource();
+    const target = this.endpointOf(element);
+    if (!source || !target) return;
+    this.keyboardTarget.set(target);
+    this.focusEndpoint(target);
+    const status = this.connectionStatus(source, target);
+    const feedback = status.allowed
+      ? this.i18n.t('graphEditor.connect.valid')
+      : status.reason || this.i18n.t('graphEditor.connect.invalid');
+    this.announcement.set(`${element.textContent?.trim() ?? ''}: ${feedback}`);
+  }
+
+  /** Opens node creation at a section, optionally requiring the given node. */
+  protected requestCreation(sectionId: string, prerequisiteId?: string, event?: Event): void {
+    if (event?.currentTarget instanceof HTMLElement) event.currentTarget.focus();
+    if (!prerequisiteId && this.keyboardSource()) {
+      this.createFromKeyboard(sectionId);
+      return;
+    }
+    this.createRequested.emit({ sectionId, ...(prerequisiteId ? { prerequisiteId } : {}) });
+  }
+
+  /** Start choosing a destination from an external inspector action. */
+  beginConnection(source: LearningMapEndpoint): void {
+    this.connectFrom.set(null);
+    this.keyboardSource.set(source);
+    this.keyboardTarget.set(null);
+    this.announcement.set(this.i18n.t('graphEditor.connect.pickTarget'));
+  }
+
+  protected chooseTouchTarget(endpoint: LearningMapEndpoint): void {
+    const source = this.keyboardSource();
+    if (!source) return;
+    this.keyboardTarget.set(endpoint);
+    const status = this.connectionStatus(source, endpoint);
+    this.announcement.set(
+      status.allowed
+        ? this.i18n.t('graphEditor.connect.valid')
+        : status.reason || this.i18n.t('graphEditor.connect.invalid'),
+    );
+  }
+
+  protected cancelTouchConnection(): void {
+    this.keyboardSource.set(null);
+    this.keyboardTarget.set(null);
+    this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
+  }
+
+  protected confirmTouchTarget(): void {
+    const target = this.keyboardTarget();
+    if (target) this.activatePort(target);
+  }
+
+  protected activateSection(id: string): void {
+    if (this.keyboardSource()) this.chooseTouchTarget({ id, kind: 'section' });
+    else {
+      this.selectUnit.emit(id);
+      this.openPopover('section', id, id);
+    }
+  }
+
+  /** A port click provides a keyboard and single-pointer alternative to dragging. */
+  protected activatePort(endpoint: LearningMapEndpoint): void {
+    const source = this.keyboardSource();
+    if (!source) {
+      this.keyboardSource.set(endpoint);
+      this.announcement.set(this.i18n.t('graphEditor.connect.pickTarget'));
+      return;
+    }
+    const status = this.connectionStatus(source, endpoint);
+    if (!status.allowed) {
+      this.announcement.set(status.reason || this.i18n.t('graphEditor.connect.invalid'));
+      return;
+    }
+    this.keyboardSource.set(null);
+    this.keyboardTarget.set(null);
+    this.emitConnectionRequest(source, endpoint);
+    this.announcement.set(this.i18n.t('graphEditor.connect.requested'));
+  }
+
+  protected createFromKeyboard(sectionId?: string): void {
+    const source = this.keyboardSource();
+    if (!source) return;
+    this.keyboardSource.set(null);
+    this.keyboardTarget.set(null);
+    this.createRequested.emit({
+      ...(sectionId ? { sectionId } : {}),
+      prerequisiteId: source.id,
+      ...(source.kind === 'section' ? { prerequisiteKind: 'section' as const } : {}),
+    });
+    this.announcement.set(this.i18n.t('graphEditor.connect.createRequested'));
+  }
+
+  private emitConnectionRequest(source: LearningMapEndpoint, target: LearningMapEndpoint): void {
+    this.connectRequested.emit({
+      sourceId: source.id,
+      sourceKind: source.kind,
+      targetId: target.id,
+      targetKind: target.kind,
+    });
+  }
+
+  protected startRelationDrag(event: PointerEvent, endpoint: LearningMapEndpoint): void {
+    if (event.button !== 0) return;
     event.preventDefault();
-    // The viewport's own pointerdown would otherwise start a pan under the drag.
     event.stopPropagation();
-    // A drag replaces a source picked by click; both gestures never mix.
+    if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
     this.connectFrom.set(null);
     this.lastClient = { x: event.clientX, y: event.clientY };
     this.relationDrag.set({
-      source: node.id,
+      source: endpoint.id,
+      sourceKind: endpoint.kind,
+      startClient: { x: event.clientX, y: event.clientY },
+      moved: false,
+      targetKind: null,
+      reason: '',
       pointer: this.toWorld(event.clientX, event.clientY),
       target: null,
       valid: false,
       pointerId: event.pointerId,
     });
     this.viewport().nativeElement.setPointerCapture?.(event.pointerId);
-    this.announcement.set(this.i18n.t('graphEditor.canvas.dragStarted', { name: node.name }));
+    this.announcement.set(this.i18n.t('graphEditor.connect.pickTarget'));
     this.scheduleAutoPan();
   }
 
-  /**
-   * Moves the preview's end to a client point and hit-tests the card under it in world
-   * coordinates. Runs on pointer moves, auto-pan frames and wheel zooms during the drag; `valid`
-   * needs a card other than the source that `canConnect` accepts.
-   */
   private updateRelationDrag(clientX: number, clientY: number): void {
     const drag = this.relationDrag();
     if (!drag) return;
     this.lastClient = { x: clientX, y: clientY };
     const pointer = this.toWorld(clientX, clientY);
-    const target = this.nodeAt(pointer);
-    const valid =
-      target !== null && target !== drag.source && this.canConnect()(drag.source, target);
-    this.relationDrag.set({ ...drag, pointer, target, valid });
+    const moved =
+      drag.moved || Math.hypot(clientX - drag.startClient.x, clientY - drag.startClient.y) >= 4;
+    if (moved && !drag.moved) {
+      this.keyboardSource.set(null);
+      this.keyboardTarget.set(null);
+    }
+    const node = this.nodeAt(pointer);
+    const section = node ? null : this.sectionAt(pointer);
+    const target = node ?? (section?.header ? section.id : null);
+    const targetKind = node ? 'node' : section?.header ? 'section' : null;
+    const status =
+      target && targetKind
+        ? this.connectionStatus(
+            { id: drag.source, kind: drag.sourceKind },
+            { id: target, kind: targetKind },
+          )
+        : { allowed: false, reason: '' };
+    if (target !== drag.target || targetKind !== drag.targetKind || status.reason !== drag.reason) {
+      this.announcement.set(
+        target
+          ? status.allowed
+            ? this.i18n.t('graphEditor.connect.valid')
+            : status.reason || this.i18n.t('graphEditor.connect.invalid')
+          : '',
+      );
+    }
+    this.relationDrag.set({
+      ...drag,
+      moved:
+        drag.moved || Math.hypot(clientX - drag.startClient.x, clientY - drag.startClient.y) >= 4,
+      pointer,
+      target,
+      targetKind,
+      valid: status.allowed,
+      reason: status.reason,
+    });
   }
 
-  /**
-   * Release of the dragging pointer. A drop on a valid card emits `connect` anchored at the drop
-   * point; a drop on empty space, on the source or on a refused card only announces the
-   * cancellation.
-   */
   private finishRelationDrag(): void {
     const drag = this.relationDrag();
     this.stopRelationDrag();
     if (!drag) return;
-    if (!drag.target || !drag.valid) {
-      this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
+    if (!drag.moved) {
+      this.activatePort({ id: drag.source, kind: drag.sourceKind });
       return;
     }
-    // The picker opens where the pointer was released, in viewport pixels.
-    const rect = this.viewport().nativeElement.getBoundingClientRect();
-    this.emitConnect(
-      drag.source,
-      drag.target,
-      this.lastClient.x - rect.left,
-      this.lastClient.y - rect.top,
-    );
+    if (drag.target && drag.targetKind) {
+      if (drag.valid) {
+        this.emitConnectionRequest(
+          { id: drag.source, kind: drag.sourceKind },
+          { id: drag.target, kind: drag.targetKind },
+        );
+        this.announcement.set(this.i18n.t('graphEditor.connect.requested'));
+      } else {
+        this.announcement.set(drag.reason || this.i18n.t('graphEditor.connect.invalid'));
+      }
+      return;
+    }
+    const section = this.sectionAt(drag.pointer);
+    this.createRequested.emit({
+      ...(section ? { sectionId: section.id } : {}),
+      prerequisiteId: drag.source,
+      ...(drag.sourceKind === 'section' ? { prerequisiteKind: 'section' as const } : {}),
+    });
+    this.announcement.set(this.i18n.t('graphEditor.connect.createRequested'));
   }
 
   /** Abandons the drag without emitting (Escape, a cancelled pointer) and announces it. */
@@ -901,12 +1842,6 @@ export class LearningMapCanvasComponent {
   private cancelAutoPan(): void {
     if (this.autoPanFrame !== null) cancelAnimationFrame(this.autoPanFrame);
     this.autoPanFrame = null;
-  }
-
-  /** Emits `connect` with the picker anchor and the viewport size the page clamps it to. */
-  private emitConnect(from: string, to: string, x: number, y: number): void {
-    const size = this.viewportSize();
-    this.connect.emit({ from, to, x, y, viewportWidth: size.width, viewportHeight: size.height });
   }
 
   /**
@@ -950,12 +1885,26 @@ export class LearningMapCanvasComponent {
   protected readonly previewPath = computed(() => {
     const drag = this.relationDrag();
     if (!drag) return null;
-    const source = this.layout().nodes.get(drag.source);
+    const source =
+      drag.sourceKind === 'node'
+        ? this.layout().nodes.get(drag.source)
+        : this.layout().regions.get(drag.source);
     if (!source) return null;
-    const start = { x: source.x + source.width, y: source.y + source.height / 2 };
-    const target = drag.valid && drag.target ? this.layout().nodes.get(drag.target) : undefined;
+    const start = {
+      x: source.x + source.width,
+      y: source.y + source.height / 2,
+    };
+    const target =
+      drag.valid && drag.target
+        ? drag.targetKind === 'section'
+          ? this.layout().regions.get(drag.target)
+          : this.layout().nodes.get(drag.target)
+        : undefined;
     const end = target
-      ? { x: target.x - ARROW_GAP, y: target.y + target.height / 2 }
+      ? {
+          x: target.x - ARROW_GAP,
+          y: target.y + target.height / 2,
+        }
       : drag.pointer;
     const middle = (start.x + end.x) / 2;
     return `M ${start.x} ${start.y} C ${middle} ${start.y}, ${middle} ${end.y}, ${end.x} ${end.y}`;
@@ -1014,7 +1963,76 @@ export class LearningMapCanvasComponent {
   }
 
   /** A line that stands for hidden ends expands their regions; any other selects the relation. */
+  /** Focuses a rendered arrow after cancelling or a rejected removal. */
+  focusRelation(key: string): void {
+    this.viewport()
+      .nativeElement.querySelector<SVGElement>(`[data-edge-key="${CSS.escape(key)}"]`)
+      ?.focus();
+  }
+
+  protected onEdgeBlur(event: FocusEvent): void {
+    this.hoveredRelation.set(null);
+    const next = event.relatedTarget;
+    if (next && !(next instanceof Element && next.closest('.edge-actions')))
+      this.focusedEdgeKey.set(null);
+  }
+
+  protected beginEdgeRemoval(item: DrawnRelation): void {
+    this.confirmEdgeRemoval(item);
+  }
+
+  protected cancelEdgeRemoval(): void {
+    const key = this.edgeConfirmation();
+    this.edgeConfirmation.set(null);
+    if (key) afterNextRender(() => this.focusRelation(key), { injector: this.injector });
+  }
+
+  protected confirmEdgeRemoval(item: DrawnRelation): void {
+    if (item.relation.kind !== 'requires' || item.members.length !== 1) return;
+    this.edgeConfirmation.set(null);
+    const relation = item.relation;
+    this.removeEdgeRequested.emit({
+      ownerId: relation.targetId,
+      ownerKind: relation.targetKind ?? 'node',
+      leafId: relation.sourceId,
+      leafKind: relation.sourceKind ?? 'node',
+    });
+  }
+
+  protected onEdgeKeydown(event: KeyboardEvent, item: DrawnRelation): void {
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (
+      this.manualEditing() &&
+      (this.editingEdge() === item.relation.key ||
+        this.selectedRelationKey() === item.relation.key) &&
+      item.members.length === 1 &&
+      !(item.route.bundle && item.route.bundleSize > 1) &&
+      event.key.startsWith('Arrow')
+    ) {
+      this.moveEdgeWithKey(event, item, 0);
+      return;
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.beginEdgeRemoval(item);
+      return;
+    }
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    const arrows = Array.from(
+      this.viewport().nativeElement.querySelectorAll<SVGElement>('[data-edge-key]'),
+    );
+    const current = arrows.indexOf(event.currentTarget as SVGElement);
+    if (current < 0 || !arrows.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    arrows[
+      (current + (event.key === 'ArrowRight' ? 1 : -1) + arrows.length) % arrows.length
+    ].focus();
+  }
+
   protected chooseRelation(item: DrawnRelation): void {
+    this.editingEdge.set(item.relation.key);
     if (item.hiddenRegions.length > 0) {
       const next = new Map(this.views());
       for (const id of item.hiddenRegions) next.set(id, 'expanded');
@@ -1078,7 +2096,93 @@ export class LearningMapCanvasComponent {
    * A cancelled pointer (system gesture, lost window) ends a relation drag without creating it;
    * any other cancelled pointer ends a pan like a release.
    */
+  /** Visual offset of the card being dragged; released, it glides back to its slot. */
+  protected moveShift(nodeId: string): string | null {
+    const drag = this.nodeMove();
+    if (drag?.nodeId !== nodeId || !drag.moved) return null;
+    const zoom = this.zoom();
+    return `translate(${(drag.px - drag.x) / zoom}px, ${(drag.py - drag.y) / zoom}px)`;
+  }
+
+  /** The popover's node menu keeps only what the map has no button for: no ordering here. */
+  protected readonly popoverNodeMenus = computed(() => {
+    const menus = new Map<string, GenericMenuItem[]>();
+    for (const [id, items] of this.nodeMenus())
+      menus.set(
+        id,
+        items.filter(item => !['edit', 'change', 'up', 'down'].includes(item.id)),
+      );
+    return menus;
+  });
+
+  protected popoverNodeAction(id: string, action: 'edit' | 'change'): void {
+    this.closePopover();
+    this.nodeAction.emit({ id, action });
+  }
+
+  protected startNodeMove(event: PointerEvent, nodeId: string, sectionId: string): void {
+    if (event.button !== 0 || this.connectMode() || this.keyboardSource() || this.relationDrag())
+      return;
+    this.nodeMove.set({
+      nodeId,
+      sectionId,
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      px: event.clientX,
+      py: event.clientY,
+      moved: false,
+      targetSectionId: null,
+      targetIndex: -1,
+      reason: '',
+      valid: false,
+    });
+    (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+  }
+
+  private clearLongPress(): void {
+    if (this.longPress) clearTimeout(this.longPress.timer);
+    this.longPress = null;
+  }
+
+  private updateNodeMove(event: PointerEvent): void {
+    const drag = this.nodeMove();
+    if (drag?.pointerId !== event.pointerId) return;
+    const moved = drag.moved || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 4;
+    if (moved) this.closePopover();
+    const point = this.toWorld(event.clientX, event.clientY);
+    const targetSectionId = moved ? (this.sectionAt(point)?.id ?? null) : null;
+    const targetNodeId = this.nodeAt(point);
+    const targetUnit = this.units().find(unit => unit.id === targetSectionId);
+    const nodes = targetUnit?.nodes.filter(node => node.id !== drag.nodeId) ?? [];
+    const index = nodes.findIndex(node => node.id === targetNodeId);
+    const rect = targetNodeId ? this.layout().nodes.get(targetNodeId) : null;
+    const targetIndex =
+      index < 0 ? nodes.length : index + (rect && point.x > rect.x + rect.width / 2 ? 1 : 0);
+    const validation =
+      targetSectionId && targetSectionId !== drag.sectionId
+        ? this.validateMove()(drag.nodeId, targetSectionId)
+        : { allowed: !!targetSectionId, reason: '' };
+    this.nodeMove.set({
+      ...drag,
+      px: event.clientX,
+      py: event.clientY,
+      moved,
+      targetSectionId,
+      targetIndex,
+      reason: validation.reason,
+      valid: validation.allowed,
+    });
+  }
+
   protected onPointerCancel(event: PointerEvent): void {
+    if (this.longPress?.pointerId === event.pointerId) this.clearLongPress();
+    this.touches.delete(event.pointerId);
+    this.pinch = null;
+    if (this.nodeMove()?.pointerId === event.pointerId) {
+      this.nodeMove.set(null);
+      return;
+    }
     if (this.relationDrag()?.pointerId === event.pointerId) {
       this.cancelRelationDrag();
       return;
@@ -1094,6 +2198,26 @@ export class LearningMapCanvasComponent {
    */
   protected onPointerDown(event: PointerEvent): void {
     const target = event.target as Element | null;
+    if (!target?.closest('.region, [data-map-popover], .edge-actions')) this.closePopover();
+    if (!target?.closest('.edge-hit, .route-handle, .port-dot, .edge-actions'))
+      this.editingEdge.set(null);
+    if (event.pointerType === 'touch' && !target?.closest('.zoom-tools, .minimap, [data-handle]')) {
+      this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (this.touches.size === 2 && !this.nodeMove() && !this.relationDrag()) {
+        this.clearLongPress();
+        const [a, b] = [...this.touches.values()];
+        this.pinch = {
+          distance: Math.hypot(a.x - b.x, a.y - b.y),
+          camera: this.camera(),
+          x: (a.x + b.x) / 2,
+          y: (a.y + b.y) / 2,
+        };
+        this.drag = null;
+        this.dragging.set(false);
+        this.viewport().nativeElement.setPointerCapture?.(event.pointerId);
+        return;
+      }
+    }
     if (event.button !== 0 || target?.closest(NO_PAN)) return;
     this.drag = {
       pointer: event.pointerId,
@@ -1111,7 +2235,39 @@ export class LearningMapCanvasComponent {
    * distance from where it went down. Other pointers are ignored.
    */
   protected onPointerMove(event: PointerEvent): void {
+    if (
+      this.longPress?.pointerId === event.pointerId &&
+      Math.hypot(event.clientX - this.longPress.x, event.clientY - this.longPress.y) >= 8
+    )
+      this.clearLongPress();
+    if (this.touches.has(event.pointerId))
+      this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (this.pinch && this.touches.size >= 2) {
+      const [a, b] = [...this.touches.values()];
+      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      const rect = this.viewport().nativeElement.getBoundingClientRect();
+      const { camera, x, y } = this.pinch;
+      if (this.pinch.distance > 0) {
+        const next = zoomAt(
+          camera,
+          (camera.zoom * distance) / this.pinch.distance,
+          x - rect.left,
+          y - rect.top,
+        );
+        this.setCamera({
+          ...next,
+          x: next.x + (a.x + b.x) / 2 - x,
+          y: next.y + (a.y + b.y) / 2 - y,
+        });
+      }
+      return;
+    }
+    if (this.nodeMove()?.pointerId === event.pointerId) {
+      this.updateNodeMove(event);
+      return;
+    }
     if (this.relationDrag()) {
+      if (this.relationDrag()?.pointerId !== event.pointerId) return;
       this.updateRelationDrag(event.clientX, event.clientY);
       return;
     }
@@ -1125,7 +2281,34 @@ export class LearningMapCanvasComponent {
 
   /** The dragging pointer drops the relation, the pan's pointer ends the pan; others do nothing. */
   protected onPointerUp(event: PointerEvent): void {
+    if (this.longPress?.pointerId === event.pointerId) this.clearLongPress();
+    this.touches.delete(event.pointerId);
+    if (this.pinch) {
+      this.pinch = null;
+      this.drag = null;
+      this.dragging.set(false);
+      return;
+    }
+    if (this.nodeMove()?.pointerId === event.pointerId) {
+      this.updateNodeMove(event);
+      const drag = this.nodeMove();
+      this.nodeMove.set(null);
+      if (drag?.moved) {
+        this.suppressNodeClick = true;
+        setTimeout(() => {
+          this.suppressNodeClick = false;
+        }, 0);
+        if (drag.valid && drag.targetSectionId) {
+          if (drag.targetSectionId === drag.sectionId)
+            this.reorderRequested.emit({ nodeId: drag.nodeId, targetIndex: drag.targetIndex });
+          else
+            this.moveRequested.emit({ nodeId: drag.nodeId, targetSectionId: drag.targetSectionId });
+        } else if (drag.reason) this.announcement.set(drag.reason);
+      }
+      return;
+    }
     if (this.relationDrag()?.pointerId === event.pointerId) {
+      this.updateRelationDrag(event.clientX, event.clientY);
       this.finishRelationDrag();
       return;
     }
@@ -1175,9 +2358,32 @@ export class LearningMapCanvasComponent {
    * focused card into view.
    */
   protected onKeydown(event: KeyboardEvent): void {
+    const target = event.target instanceof Element ? event.target : null;
+    if (
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+    )
+      return;
+    if (event.key === 'Escape' && this.popover()) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.closePopover(true);
+      return;
+    }
     if (event.key === 'Escape' && this.relationDrag()) {
       event.preventDefault();
       this.cancelRelationDrag();
+      return;
+    }
+    if (event.key === 'Escape' && this.keyboardSource()) {
+      event.preventDefault();
+      const source = this.keyboardSource();
+      this.keyboardSource.set(null);
+      this.keyboardTarget.set(null);
+      if (source) this.focusEndpoint(source);
+      this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
       return;
     }
     if (event.key === 'Escape' && this.connectFrom()) {
@@ -1185,6 +2391,78 @@ export class LearningMapCanvasComponent {
       this.connectFrom.set(null);
       this.announcement.set(this.i18n.t('graphEditor.graph.cancelled'));
       return;
+    }
+    if (
+      (event.key === 'Delete' || event.key === 'Backspace') &&
+      target === this.viewport().nativeElement
+    ) {
+      const selected = this.drawn().find(item => item.relation.key === this.selectedRelationKey());
+      if (selected?.relation.kind === 'requires') {
+        event.preventDefault();
+        this.beginEdgeRemoval(selected);
+      }
+      return;
+    }
+    const endpoint =
+      this.endpointOf(target) ??
+      this.endpointOf(
+        target?.closest('.card-slot')?.querySelector('[data-node]') ??
+          target?.closest('.region-head')?.querySelector('[data-section]') ??
+          null,
+      );
+    if (
+      event.key.toLowerCase() === 'n' &&
+      endpoint &&
+      !this.keyboardSource() &&
+      !this.relationDrag()
+    ) {
+      const sectionId =
+        endpoint.kind === 'section'
+          ? endpoint.id
+          : this.units().find(unit => unit.nodes.some(node => node.id === endpoint.id))?.id;
+      if (sectionId) {
+        event.preventDefault();
+        this.requestCreation(sectionId, endpoint.kind === 'node' ? endpoint.id : undefined);
+      }
+      return;
+    }
+    if (event.key.toLowerCase() === 'c' && endpoint && !this.keyboardSource()) {
+      event.preventDefault();
+      this.connectFrom.set(null);
+      this.keyboardSource.set(endpoint);
+      this.keyboardTarget.set(null);
+      this.announcement.set(this.i18n.t('graphEditor.connect.pickTarget'));
+      return;
+    }
+    if (this.keyboardSource()) {
+      const elements = this.endpointElements();
+      if (['Tab', 'ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
+        if (!elements.length) return;
+        event.preventDefault();
+        const current = elements.findIndex(element => element === target);
+        const backwards =
+          event.key === 'ArrowLeft' ||
+          event.key === 'ArrowUp' ||
+          (event.key === 'Tab' && event.shiftKey);
+        const next = (current + (backwards ? -1 : 1) + elements.length) % elements.length;
+        this.chooseKeyboardTarget(elements[next]);
+        return;
+      }
+      if (event.key === 'Enter' && endpoint && this.keyboardTarget()) {
+        event.preventDefault();
+        const source = this.keyboardSource();
+        if (!source) return;
+        const status = this.connectionStatus(source, endpoint);
+        if (!status.allowed) {
+          this.announcement.set(status.reason || this.i18n.t('graphEditor.connect.invalid'));
+          return;
+        }
+        this.keyboardSource.set(null);
+        this.keyboardTarget.set(null);
+        this.emitConnectionRequest(source, endpoint);
+        this.announcement.set(this.i18n.t('graphEditor.connect.requested'));
+        return;
+      }
     }
     if (!event.ctrlKey && !event.metaKey && !event.altKey) {
       if (event.key === '+' || event.key === '=') {

@@ -6,6 +6,7 @@
     [description]="'courseAiCredits.description' | t"
   />
   @if (context.cohortId(); as cohort) {
+    <app-course-ai-settings />
     <app-course-ai-section-nav [cohortId]="cohort" active="credits" />
   }
   @if (!context.aiEnabled()) {
@@ -60,9 +61,7 @@
         <h2 id="course-balance-title">{{ 'courseAiCredits.balance.title' | t }}</h2>
         @if (displayed(); as data) {
           <p class="updated">
-            {{
-              'courseAiCredits.summary.updated' | t: { date: (data.asOf | localDay: 'UTC') ?? '' }
-            }}
+            {{ 'courseAiCredits.summary.updated' | t: { date: (data.asOf | appDateTime) ?? '' } }}
           </p>
         }
       </div>
@@ -126,6 +125,7 @@
       [students]="allocationStudents()"
       [canWrite]="context.canWrite()"
       [poolReady]="poolReady()"
+      [poolUnconfigured]="!pool.error() && pool.value()?.configured === false"
       [rosterComplete]="!roster.error() && roster.value()?.complete === true"
       (saved)="refreshAfterWrite()"
     />

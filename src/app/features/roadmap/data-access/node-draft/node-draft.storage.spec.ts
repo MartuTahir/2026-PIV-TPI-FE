@@ -1,5 +1,10 @@
 import { it, vi } from 'vitest';
-import { NODE_DRAFT_KEY, NodeDraftStorage, type NodeDraft } from './node-draft.storage';
+import {
+  NODE_DRAFT_KEY,
+  NodeDraftStorage,
+  type NodeDraft,
+  type NodeWizardDraft,
+} from './node-draft.storage';
 
 const DRAFT: NodeDraft = {
   unitId: 'unit-1',
@@ -32,6 +37,43 @@ describe('NodeDraftStorage', () => {
   });
 
   afterEach(() => sessionStorage.clear());
+
+  it('preserves optional contextual prerequisite fields and accepts old wizard drafts', () => {
+    const wizard = {
+      sectionId: 'unit-1',
+      nodeType: 'theoretical-challenge' as const,
+      position: '__end',
+      name: '',
+      description: '',
+      contentId: '',
+      challengeId: '',
+      difficulty: 'BASIC' as const,
+      isMandatory: true,
+      livesPolicy: 'STANDARD' as const,
+      usesAi: false,
+      available: true,
+      availableFromField: '',
+      availableUntilField: '',
+      allowedRetriesField: '',
+      timeLimitField: '',
+      ruleIds: [],
+      ruleMode: 'AND' as const,
+    };
+    expect(storage.save({ ...DRAFT, wizard })).toBe(true);
+    expect(storage.peek('unit-1')?.wizard).toEqual(wizard);
+    const contextual = {
+      ...wizard,
+      prerequisiteId: 'section-2',
+      prerequisiteKind: 'section' as const,
+    };
+    expect(storage.save({ ...DRAFT, wizard: contextual })).toBe(true);
+    expect(storage.peek('unit-1')?.wizard).toEqual(contextual);
+    sessionStorage.setItem(
+      NODE_DRAFT_KEY,
+      JSON.stringify({ ...DRAFT, wizard: { ...wizard, prerequisiteKind: 'invalid' } }),
+    );
+    expect(storage.peek('unit-1')).toBeNull();
+  });
 
   it('preserves availability, limits, item effects and prerequisites on the authoring roundtrip', () => {
     const draft: NodeDraft = {
@@ -89,10 +131,16 @@ describe('NodeDraftStorage', () => {
     expect(storage.take(DRAFT.unitId)).toBeNull();
   });
 
-  it('says which course section waits for the draft', () => {
+  it('says which sections wait for the draft: its Courses section and its roadmap unit', () => {
     storage.save(DRAFT);
 
-    expect(storage.waitingCourseSectionId()).toBe(DRAFT.courseSectionId);
+    expect(storage.waitingSectionIds()).toEqual(['section-1', 'unit-1']);
+  });
+
+  it('points a unit of its own roadmap, without Courses section, at its roadmap unit', () => {
+    storage.save({ ...DRAFT, courseSectionId: '' });
+
+    expect(storage.waitingSectionIds()).toEqual(['unit-1']);
   });
 
   it('drops a draft whose node type is not one the editor knows', () => {
@@ -107,7 +155,7 @@ describe('NodeDraftStorage', () => {
   it('drops a draft whose difficulty is not one the editor knows', () => {
     sessionStorage.setItem(
       NODE_DRAFT_KEY,
-      JSON.stringify({ ...DRAFT, form: { ...DRAFT.form, difficulty: 'IMPOSSIBLE' } }),
+      JSON.stringify({ ...DRAFT, form: { ...DRAFT.form, difficulty: 'bad key!' } }),
     );
 
     expect(storage.take(DRAFT.unitId)).toBeNull();
@@ -120,5 +168,30 @@ describe('NodeDraftStorage', () => {
     const { usesAi: _dropped, ...withoutAi } = DRAFT.form;
     storage.save({ ...DRAFT, form: withoutAi });
     expect(storage.take(DRAFT.unitId)?.form.usesAi).toBeUndefined();
+  });
+
+  it('accepts a wizard draft whose node inherits the challenge AI setting', () => {
+    const wizard: NodeWizardDraft = {
+      sectionId: 'unit-1',
+      nodeType: 'practical-challenge',
+      position: '__end',
+      name: 'Practice',
+      description: '',
+      contentId: '',
+      challengeId: '',
+      difficulty: 'BASIC',
+      isMandatory: true,
+      livesPolicy: 'STANDARD',
+      usesAi: null,
+      available: true,
+      availableFromField: '',
+      availableUntilField: '',
+      allowedRetriesField: '',
+      timeLimitField: '',
+      ruleIds: [],
+      ruleMode: 'AND',
+    };
+    expect(storage.save({ ...DRAFT, wizard })).toBe(true);
+    expect(storage.peek('unit-1')?.wizard?.usesAi).toBeNull();
   });
 });

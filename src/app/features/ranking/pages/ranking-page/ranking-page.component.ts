@@ -49,9 +49,10 @@ import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { RegionalFormatService } from '../../../../core/format';
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast, valueOr } from '../../../../core/http';
 import { ExportService, type CsvColumn } from '../../../../core/services/export.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -79,8 +80,8 @@ import { anonymousAlias } from '../../domain/anonymous-alias';
 import {
   activeCutoffs,
   censorRow,
-  inRiskRegularity,
-  isCandidatePromotion,
+  consecutiveCourseRows,
+  standingOf,
   positionGap,
   rankBy,
   rankGroups,
@@ -341,12 +342,6 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
   shared: 'ranking.tiebreak.shared',
 };
 
-function standingOf(row: RankingRow | RankingAnonRow): Standing {
-  if (isCandidatePromotion(row)) return 'promo';
-  if (inRiskRegularity(row)) return 'risk';
-  return 'regular';
-}
-
 /**
  * Ranking of the cohort (student and staff views). The adapter already trims the view by role, so
  * this page only lays it out: own-position card (students), zone-separated table and pager. A row
@@ -375,6 +370,7 @@ function standingOf(row: RankingRow | RankingAnonRow): Standing {
     GenericTooltip,
     GenericViewToggle,
     CourseSwitcherComponent,
+    ErrorStateComponent,
     HelpHintComponent,
     OverlayFocusDirective,
     RankingCoursePickerComponent,
@@ -412,6 +408,9 @@ export class RankingPageComponent {
   private readonly photoPending = new Set<string>();
   private ownPhotoRetried = false;
 
+  /** Inside a course section: the course is that one, and no link leads out to `/ranking`. */
+  protected readonly embedded = this.route.snapshot?.data?.['embedded'] === true;
+
   /** Course of the URL (`/ranking/:courseId`); null when the sidebar opened `/ranking` alone. */
   protected readonly courseId = toSignal(this.route.paramMap.pipe(map(p => p.get('courseId'))), {
     initialValue: null,
@@ -439,9 +438,12 @@ export class RankingPageComponent {
     return rankingRoadmapSelection(choices, this.isStudent(), this.selectedRoadmapId());
   });
 
-  /** Courses of the user, read always so the active course name can be displayed. */
+  /**
+   * Courses of the user, read always so the active course name can be displayed. Quiet on
+   * failure: the picker shows its own error state with a retry.
+   */
   protected readonly myCourses = inject(HttpGenericService).resource<CourseCohortPageResponse>(
-    () => MY_COURSES_URL,
+    () => ({ url: MY_COURSES_URL, context: skipErrorToast() }),
   );
 
   /** Whether current logged in user is a student. */
@@ -455,7 +457,7 @@ export class RankingPageComponent {
   /** Courses to pick from, by the name the course shows everywhere else. */
   protected readonly choices = computed(() => {
     const isStudent = this.isStudent();
-    const raw = this.myCourses.value()?.content ?? [];
+    const raw = valueOr(this.myCourses, undefined)?.content ?? [];
     const showArchived = this.queryParams().get('archived') === '1';
     const list = isStudent
       ? raw.filter(c => c.status === 'ACTIVE')
@@ -923,6 +925,11 @@ export class RankingPageComponent {
     return { tone: 'warning', key: 'ranking.page.dataStatus.stale', params: { date, time } };
   });
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');
+  /** Names, file numbers or groups of the staff view could not be read: the table still shows. */
+  protected readonly identityIncomplete = computed(() => {
+    const v = this.view();
+    return v?.role === 'TEACHER' && v.identityIncomplete === true;
+  });
   /** Students in the ranking: those of the picked group, or the enrolled of the course. */
   protected readonly total = computed(() =>
     this.staffGroup() ? this.staffRows().length : (this.view()?.totalEnrolled ?? 0),
@@ -1057,23 +1064,11 @@ export class RankingPageComponent {
    * The zones stay those of the course when staff reorder their own view.
    */
   private withZones(lines: Line[]): Line[] {
-    const cutoffs = this.cutPlaces();
     const total = this.total();
-    return [...lines]
-      .sort((a, b) => a.position - b.position)
-      .map((line, i) => {
-        const place = i + 1;
-        const zone: Zone = !cutoffs
-          ? 'none'
-          : place <= cutoffs.p90
-            ? 'p90'
-            : place >= cutoffs.p10
-              ? 'p10'
-              : 'none';
-        const percentile = total > 0 ? Math.round(((total - place + 1) * 100) / total) : 0;
-        const row = { ...line.row, zone, percentile };
-        return { ...line, coursePlace: place, percentile, standing: standingOf(row), row };
-      });
+    return consecutiveCourseRows(lines, total).map(({ row: line, place, zone, percentile }) => {
+      const row = { ...line.row, zone, percentile };
+      return { ...line, coursePlace: place, percentile, standing: standingOf(row), row };
+    });
   }
 
   /**

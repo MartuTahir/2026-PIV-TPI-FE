@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
@@ -18,11 +19,13 @@ interface LoginChallenge {
   alternateAvailable: boolean;
 }
 
-function apiError(slug: 'invalid-credentials' | 'too-many-attempts'): ApiError {
+function apiError(
+  slug: 'invalid-credentials' | 'too-many-attempts' | 'account-suspended',
+): ApiError {
   const problem: ProblemDetails = {
     type: `https://tpi.utn.frc/errors/${slug}`,
     title: slug,
-    status: slug === 'too-many-attempts' ? 429 : 401,
+    status: slug === 'too-many-attempts' ? 429 : slug === 'account-suspended' ? 403 : 401,
     detail: slug,
     instance: '/auth/login',
     requestId: 'req-1',
@@ -297,6 +300,22 @@ describe('LoginPageComponent', () => {
     expect(login).toHaveBeenCalledOnce();
   });
 
+  it('explains a session ended by a suspension', () => {
+    create({ reason: 'account-suspended' });
+
+    expect(host.textContent).toContain('Tu cuenta fue suspendida');
+  });
+
+  it('refuses a suspended account at the password step without opening the code screen', () => {
+    create();
+    login.mockReturnValue(throwError(() => apiError('account-suspended')));
+    fill('ana@frc.utn.edu.ar', 'Secret123!');
+    submit();
+
+    expect(host.textContent).toContain('Tu cuenta está suspendida');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('does not retry a rejected password without edge spaces', () => {
     create();
     login.mockReturnValue(throwError(() => apiError('invalid-credentials')));
@@ -389,6 +408,29 @@ describe('LoginPageComponent', () => {
     expect(host.textContent).toContain('Demasiados intentos. Probá de nuevo en un rato.');
     expect(host.textContent).not.toContain('El mail o la contraseña no coinciden.');
     expect(loading()).toBe(false);
+  });
+
+  it('says the server could not be reached only when no answer came back', () => {
+    create();
+    login.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
+    fill('ana@frc.utn.edu.ar', 'Secret123!');
+
+    submit();
+
+    expect(host.textContent).toContain('No pudimos conectar con el servidor. Probá de nuevo.');
+  });
+
+  it('tells a server failure without ProblemDetails apart from a connection problem', () => {
+    create();
+    login.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 502, error: '<html>Bad Gateway</html>' })),
+    );
+    fill('ana@frc.utn.edu.ar', 'Secret123!');
+
+    submit();
+
+    expect(host.textContent).toContain('El servicio no está respondiendo bien en este momento.');
+    expect(host.textContent).not.toContain('No pudimos conectar con el servidor.');
   });
 
   it('keeps what the user typed in the field, also when the login fails', () => {

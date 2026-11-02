@@ -100,10 +100,10 @@ describe('Cohort Participant Models & Helpers', () => {
 
   describe('getParticipantStatusBadge', () => {
     it('maps active/validated/confirmed/enrolled to green tone with "Activo" label', () => {
-      expect(statusBadge('ACTIVE')).toEqual({ tone: 'green', label: 'Activo' });
-      expect(statusBadge('VALIDATED')).toEqual({ tone: 'green', label: 'Activo' });
-      expect(statusBadge('CONFIRMED')).toEqual({ tone: 'green', label: 'Activo' });
-      expect(statusBadge('ENROLLED')).toEqual({ tone: 'green', label: 'Activo' });
+      expect(statusBadge('ACTIVE')).toEqual({ tone: 'success', label: 'Activo' });
+      expect(statusBadge('VALIDATED')).toEqual({ tone: 'success', label: 'Activo' });
+      expect(statusBadge('CONFIRMED')).toEqual({ tone: 'success', label: 'Activo' });
+      expect(statusBadge('ENROLLED')).toEqual({ tone: 'success', label: 'Activo' });
     });
 
     it('maps pending/pending_review to gold tone with "Pendiente" label', () => {
@@ -134,12 +134,12 @@ describe('Cohort Participant Models & Helpers', () => {
 
   describe('getParticipantRoleBadge', () => {
     it('returns appropriate tone and label for each role', () => {
-      expect(roleBadge('PROFESSOR')).toEqual({ tone: 'cyan', label: 'Profesor' });
+      expect(roleBadge('PROFESSOR')).toEqual({ tone: 'primary', label: 'Profesor' });
       expect(roleBadge('PROFESSOR_READ_ONLY')).toEqual({
-        tone: 'cyan',
+        tone: 'primary',
         label: 'Profesor de solo lectura',
       });
-      expect(roleBadge('GESTOR')).toEqual({ tone: 'cyan', label: 'Gestor' });
+      expect(roleBadge('GESTOR')).toEqual({ tone: 'primary', label: 'Gestor' });
       expect(roleBadge('STUDENT')).toEqual({ tone: 'neutral', label: 'Estudiante' });
     });
   });
@@ -269,14 +269,14 @@ describe('Cohort Participant Models & Helpers', () => {
       expect(getParticipantLastConnection(p)).toBe('2026-10-10T15:00:00Z');
     });
 
-    it('returns candidate from snake_case or user nested object', () => {
+    it('returns the candidate of the nested user object', () => {
       const raw = {
         id: 'p-1',
         userId: 'u-1',
         email: 'a@utn.edu.ar',
         role: 'STUDENT',
         status: 'ACTIVE',
-        last_connection_datetime: '2026-10-11T09:30:00Z',
+        user: { lastLoginAt: '2026-10-11T09:30:00Z' },
       } as unknown as CohortParticipant;
       expect(getParticipantLastConnection(raw)).toBe('2026-10-11T09:30:00Z');
     });
@@ -301,7 +301,7 @@ describe('Cohort Participant Models & Helpers', () => {
         email: 'c@utn.edu.ar',
         role: 'PROFESSOR',
         status: 'ACTIVE',
-        created_datetime: '2026-09-20T08:00:00Z',
+        createdDatetime: '2026-09-20T08:00:00Z',
       } as unknown as CohortParticipant;
       expect(getParticipantLastConnection(raw)).toBe('2026-09-20T08:00:00Z');
     });

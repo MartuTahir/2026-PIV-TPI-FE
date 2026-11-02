@@ -3,7 +3,6 @@ import { englishI18n } from '../../../../../core/i18n/i18n-testing';
 import { DataFreshness, SourceFreshness } from '../../../data-access/reports.models';
 
 import {
-  FRESHNESS_UNKNOWN_TITLE,
   METRICS_PENDING_TITLE,
   NEVER_PUBLISHED_TEXT,
   STALE_TITLE,
@@ -146,13 +145,16 @@ describe('delayedSourcesSentence', () => {
 });
 
 describe('buildFreshnessNotice', () => {
-  it('explains when the backend reports no freshness', () => {
-    const notice = buildFreshnessNotice(null, []);
+  it('returns null when the backend reports no freshness and no metric is pending', () => {
+    expect(buildFreshnessNotice(null, [])).toBeNull();
+  });
 
-    expect(notice).not.toBeNull();
-    expect(notice?.tone).toBe('info');
-    expect(notice?.title).toBe(FRESHNESS_UNKNOWN_TITLE);
-    expect(notice?.paragraphs[0]).toContain('no informó');
+  it('still warns about pending metrics when the backend reports no freshness', () => {
+    const notice = buildFreshnessNotice(null, ['Tasa de aprobación']);
+
+    expect(notice?.tone).toBe('warning');
+    expect(notice?.title).toBe('Métricas sin datos todavía');
+    expect(notice?.paragraphs.length).toBe(1);
   });
 
   it('returns null when the data is fresh and complete', () => {

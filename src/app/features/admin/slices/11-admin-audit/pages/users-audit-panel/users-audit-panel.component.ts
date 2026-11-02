@@ -1,0 +1,612 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  DestroyRef,
+  Injector,
+  inject,
+  linkedSignal,
+  input,
+  ResourceRef,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { Observable, filter, map, of, switchMap, take, timeout, timer } from 'rxjs';
+
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCombobox,
+  GenericComboboxOption,
+  GenericInput,
+  GenericPagination,
+  GenericSearchField,
+  GenericSelectOption,
+  GenericSkeleton,
+  GenericViewToggle,
+  ViewMode,
+} from '@2026-p4-fe/ui';
+
+import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
+import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
+import type { MultiSelectOption } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
+import { todayIsoDate } from '../../../../utils/date-range.util';
+import { RegionalFormatService } from '../../../../../../core/format';
+import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
+import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { CsvColumn, ExportService } from '../../../../../../core/services/export.service';
+import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import {
+  AUDIT_PAGE_SIZE_OPTIONS,
+  AuditExportFormat,
+  MAX_EXPORT_ROWS,
+} from '../../data-access/admin-audit.models';
+import { MISSING_VALUE } from '../../data-access/audit-entry.view';
+import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
+import { UserLookupService } from '../../../../data-access/user-lookup.service';
+import { AuditErrorView, describeUsersAuditError } from '../../data-access/audit-error';
+import {
+  AuditPerson,
+  ORGANIZATION_AUDIT_KINDS,
+  UserAuditEntry,
+  UserAuditPage,
+  USERS_AUDIT_PAGE_SIZE,
+  UserAuditQuery,
+} from '../../data-access/users-audit.models';
+import {
+  UserAuditExportRow,
+  toUserAuditExportRow,
+  userAuditActionLabel,
+  userAuditActorLabel,
+  userAuditKindLabel,
+  userAuditSubjectLabel,
+} from '../../data-access/users-audit.labels';
+import { refreshWhileVisible } from '../../data-access/audit-live-refresh';
+import { UsersAuditService } from '../../data-access/users-audit.service';
+import { userAuditPersonIds } from '../../data-access/users-audit.view';
+import {
+  DEFAULT_PERIOD,
+  PERIOD_OPTIONS,
+  calculatePeriodBounds,
+  customRangeError,
+  lastWeekRange,
+} from '../../ui/admin-audit-filters/admin-audit-filters.component';
+import {
+  PreviousStateStatus,
+  UsersAuditDrawerComponent,
+} from '../../ui/users-audit-drawer/users-audit-drawer.component';
+import { UsersAuditTableComponent } from '../../ui/users-audit-table/users-audit-table.component';
+
+/** How long a CSV export waits for the names of its accounts before going on with the ones it has. */
+const EXPORT_NAMES_TIMEOUT_MS = 10_000;
+
+/** How long the people search waits after the last key before it asks. */
+export const PEOPLE_SEARCH_DEBOUNCE_MS = 300;
+
+/** Fewest characters the people search asks for: one letter matches half the directory. */
+const PEOPLE_SEARCH_MIN_CHARS = 2;
+
+/**
+ * Users and access tab of the audit screen: the history users-service keeps of accounts, the
+ * whitelist, access requests, staff invitations, service clients, Git links and settings
+ * (`GET /api/users/admin/audit`). users-service orders, filters and counts the whole log, so the
+ * tab pages on the server. The page that hosts it provides the name lookup, so both tabs share the
+ * names already read.
+ */
+@Component({
+  selector: 'app-users-audit-panel',
+  standalone: true,
+  imports: [
+    AdminAuditExportComponent,
+    AnnouncePaginationDirective,
+    ErrorStateComponent,
+    GenericButton,
+    GenericCallout,
+    GenericCombobox,
+    GenericInput,
+    GenericPagination,
+    GenericSearchField,
+    GenericSkeleton,
+    GenericViewToggle,
+    MultiSelectDropdownComponent,
+    TPipe,
+    UsersAuditDrawerComponent,
+    UsersAuditTableComponent,
+  ],
+  templateUrl: './users-audit-panel.component.html',
+  styleUrl: './users-audit-panel.component.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class UsersAuditPanelComponent {
+  private readonly service = inject(UsersAuditService);
+  private readonly i18n = inject(I18nPort);
+  protected readonly userLookup = inject(UserLookupService);
+  private readonly exportService = inject(ExportService);
+  private readonly format = inject(RegionalFormatService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly tokenStore = inject(TokenStoreService);
+
+  /**
+   * Whether the tab is the one on screen. The page keeps this panel mounted while another tab is
+   * shown, so the ten-second refresh asks only while it is active.
+   */
+  readonly active = input(true);
+
+  /**
+   * Changes whenever the session becomes another account or organization. users-service reads the
+   * history of the session's organization, so the rows, the page and the people chosen of the
+   * previous one must not stay on screen: everything keyed on it starts over.
+   */
+  private readonly scope = computed(() => this.tokenStore.scopeRevision());
+
+  /** The users history has no Backoffice PDF report: JSON and CSV, made in the browser. */
+  readonly exportFormats: AuditExportFormat[] = ['json', 'csv'];
+  /** True while the history is being read for an export. */
+  readonly exporting = signal(false);
+  private readonly exportTruncated = signal(false);
+  private readonly exportError = signal<unknown>(null);
+
+  /** Whether the page shows as a table or as cards. */
+  readonly view = signal<ViewMode>('list');
+
+  /** Rows per page the ADMIN picked; users-service pages by number, so changing it starts over. */
+  readonly pageSize = signal(USERS_AUDIT_PAGE_SIZE);
+  readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
+  /** Modules chosen; none means every module. */
+  readonly kinds = signal<string[]>([]);
+  readonly period = signal(DEFAULT_PERIOD);
+  /** Period the filter falls back to if its dropdown reports no choice. */
+  protected readonly defaultPeriod = DEFAULT_PERIOD;
+  /** Days of the custom range (`yyyy-MM-dd`, local), used only when the period is `custom`. */
+  readonly customFrom = signal('');
+  readonly customTo = signal('');
+  readonly page = linkedSignal({ source: this.scope, computation: () => 0 });
+  /** Account id of the responsible person chosen, or '' for anyone. */
+  readonly actorId = linkedSignal({ source: this.scope, computation: () => '' });
+  /** Account id whose own changes are chosen, or '' for any. */
+  readonly accountId = linkedSignal({ source: this.scope, computation: () => '' });
+
+  // users-service has no text search over its audit: the ADMIN finds an active account by name,
+  // email or file number in the directory, and the history is filtered by its id on the server.
+  // TODO(ui-kit): GenericCombobox has no output for the typed text; its public `query` is read.
+  private readonly actorPicker = viewChild('actorPicker', { read: GenericCombobox });
+  private readonly accountPicker = viewChild('accountPicker', { read: GenericCombobox });
+  private readonly actorSearch = this.peopleSearch(() => this.actorPicker());
+  private readonly accountSearch = this.peopleSearch(() => this.accountPicker());
+  /**
+   * The first accounts of the directory, asked once for both pickers: until a text is typed they
+   * list these, so the ADMIN picks a name instead of guessing one.
+   */
+  private readonly directory = rxResource({
+    stream: () => this.service.searchPeople(''),
+  });
+  /** The people chosen, kept so their names stay on screen after a new search. */
+  private readonly actorPerson = linkedSignal<number, AuditPerson | null>({
+    source: this.scope,
+    computation: () => null,
+  });
+  private readonly accountPerson = linkedSignal<number, AuditPerson | null>({
+    source: this.scope,
+    computation: () => null,
+  });
+
+  readonly actorOptions = computed(() =>
+    this.personOptions(
+      this.actorSearch.value() ?? this.directory.value() ?? [],
+      this.actorPerson(),
+    ),
+  );
+  readonly accountOptions = computed(() =>
+    this.personOptions(
+      this.accountSearch.value() ?? this.directory.value() ?? [],
+      this.accountPerson(),
+    ),
+  );
+
+  readonly kindOptions = computed<MultiSelectOption[]>(() => {
+    this.i18n.lang();
+    return ORGANIZATION_AUDIT_KINDS.map(kind => ({
+      value: kind,
+      label: userAuditKindLabel(this.i18n, kind),
+    }));
+  });
+
+  readonly periodOptions = computed<GenericSelectOption[]>(() => {
+    this.i18n.lang();
+    return PERIOD_OPTIONS.map(option => ({
+      value: option.value,
+      label: this.i18n.t(option.labelKey),
+    }));
+  });
+
+  /** i18n key of what is wrong with the custom range, or '' (the same rules as the other tab). */
+  readonly rangeError = computed(() =>
+    this.period() === 'custom'
+      ? customRangeError(this.customFrom(), this.customTo(), todayIsoDate())
+      : '',
+  );
+
+  /** The request of the tab; none while the custom range is invalid, so nothing wrong is asked. */
+  readonly query = computed<UserAuditQuery | undefined>(() => {
+    if (this.rangeError() !== '') {
+      return undefined;
+    }
+    // Another session asks again even with the same filters: the history is of its organization.
+    this.scope();
+    const { from, to } = calculatePeriodBounds(this.period(), this.customFrom(), this.customTo());
+    return {
+      kinds: this.kinds(),
+      from,
+      to,
+      page: this.page(),
+      pageSize: this.pageSize(),
+      actor: this.actorId(),
+      account: this.accountId(),
+    };
+  });
+
+  readonly auditResource = this.service.usersAuditResource(() => this.query());
+
+  /**
+   * The last page read for the query on screen. A failed refresh leaves the resource in error,
+   * where it holds no value; this keeps the rows already read so the failure can show inline above
+   * them. A new query drops it: the rows of another filter must never sit under this one.
+   */
+  private readonly lastPage = linkedSignal<UserAuditQuery | undefined, UserAuditPage | undefined>({
+    source: () => this.query(),
+    computation: () => undefined,
+  });
+
+  /**
+   * The page to show. `value()` throws while a resource is in error, so it is only read once
+   * `hasValue()` says so; after a failure the page of the last successful read stays.
+   */
+  private readonly loadedPage = computed<UserAuditPage | undefined>(() =>
+    this.auditResource.hasValue() ? this.auditResource.value() : this.lastPage(),
+  );
+
+  /** Only the first load shows the skeleton: a refresh keeps the table on screen. */
+  readonly loading = computed(
+    () => this.auditResource.isLoading() && this.loadedPage() === undefined,
+  );
+  readonly entries = computed(() => this.loadedPage()?.items ?? []);
+  readonly total = computed(() => this.loadedPage()?.total ?? 0);
+
+  /**
+   * Text typed in the search box. users-service has no text search over its audit, so it narrows
+   * the rows of the page on screen only (by who, what, module, record, date and time); a new
+   * session starts without it.
+   */
+  readonly search = linkedSignal({ source: this.scope, computation: () => '' });
+
+  /** The rows of the page whose texts (as the table shows them) contain the search. */
+  readonly visibleEntries = computed<UserAuditEntry[]>(() => {
+    const wanted = this.search().trim().toLocaleLowerCase();
+    if (wanted === '') {
+      return this.entries();
+    }
+    this.i18n.lang();
+    const naming = { names: this.names(), resolving: this.userLookup.pending() };
+    return this.entries().filter(entry =>
+      [
+        userAuditActorLabel(this.i18n, entry, naming),
+        userAuditActionLabel(this.i18n, entry),
+        userAuditKindLabel(this.i18n, entry.entityType),
+        userAuditSubjectLabel(this.i18n, entry),
+        // The date and time as the table shows them, so "14:05" or "31/10" find their rows.
+        this.format.dateTime(entry.changedAt),
+      ].some(text => text.toLocaleLowerCase().includes(wanted)),
+    );
+  });
+
+  readonly failure = computed<AuditErrorView | null>(() => {
+    const error: unknown = this.auditResource.error();
+    this.i18n.lang();
+    return error ? describeUsersAuditError(error, this.i18n) : null;
+  });
+
+  /** Full name of each account read so far, by account id. */
+  readonly names = computed<ReadonlyMap<string, string>>(
+    () =>
+      new Map(
+        [...this.userLookup.users()].map(([id, user]) => [
+          id,
+          `${user.firstNames} ${user.lastNames}`.trim(),
+        ]),
+      ),
+  );
+
+  constructor() {
+    // No service pushes audit events: the tab asks again by itself, keeping what is on screen.
+    refreshWhileVisible(
+      () => {
+        if (!this.auditResource.isLoading()) {
+          this.auditResource.reload();
+        }
+      },
+      () => this.active(),
+    );
+    // The actors and the people inside the snapshots of the page on screen are asked by name.
+    effect(() => this.userLookup.request(userAuditPersonIds(this.entries())));
+    // Remembers the page of every successful read, for the case where the next refresh fails.
+    effect(() => {
+      if (this.auditResource.hasValue()) {
+        this.lastPage.set(this.auditResource.value());
+      }
+    });
+  }
+
+  readonly rangeLabel = computed(() => {
+    const count = this.entries().length;
+    if (count === 0) {
+      return '';
+    }
+    const first = this.page() * this.pageSize() + 1;
+    this.i18n.lang();
+    if (this.total() === 1) {
+      return this.i18n.t('admin.backoffice.audit.table.rangeSingle');
+    }
+    return this.i18n.t('admin.backoffice.audit.users.table.range', {
+      from: first,
+      to: first + count - 1,
+      total: this.total(),
+    });
+  });
+
+  /** `rowId` of the entry whose detail is open. */
+  readonly openRowId = signal<string | null>(null);
+  readonly openEntry = computed(
+    () => this.entries().find(entry => entry.rowId === this.openRowId()) ?? null,
+    // A refresh brings new objects for the same rows: the open detail does not read its previous
+    // state again.
+    { equal: (a, b) => a?.rowId === b?.rowId },
+  );
+
+  /** The record's state right before the open entry, read only when a detail is open. */
+  readonly previousResource = rxResource({
+    params: () => this.openEntry() ?? undefined,
+    stream: ({ params }) => this.service.previousState(params),
+  });
+
+  readonly previousStatus = computed<PreviousStateStatus>(() => {
+    if (this.openEntry() === null) {
+      return 'idle';
+    }
+    if (this.previousResource.isLoading()) {
+      return 'loading';
+    }
+    return this.previousResource.error() ? 'failed' : 'loaded';
+  });
+
+  readonly previous = computed(() =>
+    this.previousResource.error() ? null : (this.previousResource.value() ?? null),
+  );
+
+  readonly openActor = computed(() => {
+    this.i18n.lang();
+    const entry = this.openEntry();
+    if (!entry || (!entry.actorUser && !entry.actorService)) {
+      return '';
+    }
+    return userAuditActorLabel(this.i18n, entry, {
+      names: this.names(),
+      resolving: this.userLookup.pending(),
+    });
+  });
+
+  /** A new filter starts from the first page and closes the open detail. */
+  setKinds(kinds: string[]): void {
+    this.kinds.set(kinds);
+    this.restart();
+  }
+
+  /**
+   * A preset drops the days of the custom range, so they are never sent by mistake. The custom
+   * range opens as the last week, like the other tab, so its fields start filled in and valid.
+   */
+  setPeriod(period: string): void {
+    this.period.set(period);
+    if (period !== 'custom') {
+      this.customFrom.set('');
+      this.customTo.set('');
+    } else {
+      const week = lastWeekRange();
+      this.customFrom.update(from => from || week.from);
+      this.customTo.update(to => to || week.to);
+    }
+    this.restart();
+  }
+
+  /** Filters by who wrote the states; '' for anyone. */
+  setActor(id: string): void {
+    this.actorPerson.set(this.findPerson(this.actorSearch.value() ?? this.directory.value(), id));
+    this.actorId.set(id);
+    this.restart();
+  }
+
+  /** Filters by the account whose own changes are wanted; '' for any. */
+  setAccount(id: string): void {
+    this.accountPerson.set(
+      this.findPerson(this.accountSearch.value() ?? this.directory.value(), id),
+    );
+    this.accountId.set(id);
+    this.restart();
+  }
+
+  /** Nothing to export while the first page loads, after a failure or without entries. */
+  readonly exportDisabled = computed(
+    () => this.loading() || this.failure() !== null || this.entries().length === 0,
+  );
+
+  /** Notice that the cap cut the last export short, in the active language. */
+  readonly exportNotice = computed<string | null>(() => {
+    this.i18n.lang();
+    return this.exportTruncated()
+      ? this.i18n.t('admin.backoffice.audit.export.truncated', { max: MAX_EXPORT_ROWS })
+      : null;
+  });
+
+  /** Why the last export failed, if it did. */
+  readonly exportFailure = computed<AuditErrorView | null>(() => {
+    this.i18n.lang();
+    const error = this.exportError();
+    return error ? describeUsersAuditError(error, this.i18n) : null;
+  });
+
+  /**
+   * Downloads every entry that matches the filters on screen (up to {@link MAX_EXPORT_ROWS}), not
+   * only the page, as JSON or CSV. Both hold the rows of the table (its texts, every person named,
+   * no ids): the raw entries carry snapshots and traces that the screen never shows.
+   */
+  exportHistory(format: AuditExportFormat): void {
+    const query = this.query();
+    if (this.exporting() || this.exportDisabled() || query === undefined || format === 'pdf') {
+      return;
+    }
+    this.exporting.set(true);
+    this.exportTruncated.set(false);
+    this.exportError.set(null);
+    this.service
+      .fetchForExport(query)
+      .pipe(
+        // Both files name every actor of the export, not only the ones of the page on screen.
+        switchMap(result => this.withNames(result)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe({
+        next: result => {
+          this.save(result.entries, format);
+          this.exportTruncated.set(result.truncated);
+          this.exporting.set(false);
+        },
+        error: (error: unknown) => {
+          this.exportError.set(error);
+          this.exporting.set(false);
+        },
+      });
+  }
+
+  goToPage(index: number): void {
+    this.openRowId.set(null);
+    this.page.set(Math.max(0, index));
+  }
+
+  /** Changes the rows per page and goes back to the first page: the old page number has no meaning. */
+  setPageSize(size: number): void {
+    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+      return;
+    }
+    this.openRowId.set(null);
+    this.pageSize.set(size);
+    this.page.set(0);
+  }
+
+  showDetail(rowId: string): void {
+    this.openRowId.set(rowId);
+  }
+
+  closeDetail(): void {
+    this.openRowId.set(null);
+  }
+
+  retry(): void {
+    this.auditResource.reload();
+  }
+
+  /** Asks for the names the export mentions and waits for them, up to a limit. */
+  private withNames<T extends { entries: UserAuditEntry[] }>(result: T): Observable<T> {
+    const ids = userAuditPersonIds(result.entries);
+    this.userLookup.request(ids);
+    const answered = computed(() =>
+      ids.every(
+        id =>
+          this.userLookup.users().has(id) ||
+          this.userLookup.unknown().has(id) ||
+          this.userLookup.failed().has(id),
+      ),
+    );
+    if (answered()) {
+      return of(result);
+    }
+    return toObservable(answered, { injector: this.injector }).pipe(
+      filter(Boolean),
+      take(1),
+      timeout({ first: EXPORT_NAMES_TIMEOUT_MS, with: () => of(true) }),
+      map(() => result),
+    );
+  }
+
+  private save(entries: UserAuditEntry[], format: AuditExportFormat): void {
+    const today = new Date();
+    const day = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+      .map(part => String(part).padStart(2, '0'))
+      .join('-');
+    const fileName = `auditoria-usuarios-accesos-${day}`;
+    const naming = { names: this.names(), resolving: false };
+    const rows = entries.map(entry =>
+      toUserAuditExportRow(
+        this.i18n,
+        entry,
+        naming,
+        this.format.dateTime(entry.changedAt) || MISSING_VALUE,
+      ),
+    );
+    if (format === 'json') {
+      this.exportService.exportToJson(rows, fileName);
+      return;
+    }
+    const header = (key: string): string => this.i18n.t(`admin.backoffice.audit.users.${key}`);
+    const columns: CsvColumn<UserAuditExportRow>[] = [
+      { key: 'changedAt', header: header('table.columns.changedAt') },
+      { key: 'actor', header: header('table.columns.actor') },
+      { key: 'action', header: header('table.columns.action') },
+      { key: 'kind', header: header('table.columns.kind') },
+      { key: 'subject', header: header('table.columns.subject') },
+      { key: 'changes', header: header('export.changes') },
+    ];
+    this.exportService.exportToCsv(rows, fileName, columns);
+  }
+
+  private restart(): void {
+    this.openRowId.set(null);
+    this.page.set(0);
+  }
+
+  /** Searches the directory with what is typed in a picker, once the typing stops. */
+  private peopleSearch(
+    picker: () => GenericCombobox | undefined,
+  ): ResourceRef<AuditPerson[] | undefined> {
+    return rxResource({
+      // Only a text long enough asks: before it, the picker lists the shared directory.
+      params: () => {
+        const text = picker()?.query().trim() ?? '';
+        return text.length >= PEOPLE_SEARCH_MIN_CHARS ? text : undefined;
+      },
+      // A newer text cancels the wait, so only the last one is asked for.
+      stream: ({ params }) =>
+        timer(PEOPLE_SEARCH_DEBOUNCE_MS).pipe(switchMap(() => this.service.searchPeople(params))),
+    });
+  }
+
+  /** "Anyone" first, then the person already chosen, then the matches of the last search. */
+  private personOptions(found: AuditPerson[], chosen: AuditPerson | null): GenericComboboxOption[] {
+    this.i18n.lang();
+    const people =
+      chosen && !found.some(person => person.id === chosen.id) ? [chosen, ...found] : found;
+    return [
+      { value: '', label: this.i18n.t('admin.backoffice.audit.users.filters.anyone') },
+      ...people.map(person => ({
+        value: person.id,
+        label: person.name || (person.email ?? person.id),
+        description: [person.email, person.legajo].filter(Boolean).join(' · '),
+      })),
+    ];
+  }
+
+  private findPerson(found: AuditPerson[] | undefined, id: string): AuditPerson | null {
+    return id === '' ? null : (found?.find(person => person.id === id) ?? null);
+  }
+}

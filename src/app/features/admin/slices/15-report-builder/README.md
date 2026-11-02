@@ -40,4 +40,5 @@ means extending `data-access/freshness.ts` and its spec — not touching the scr
 `data-access/freshness.spec.ts` covers every boundary of the pure functions (hours/days
 rounding, broken instants, empty sources, every notice branch). `report-results.component.spec.ts`
 covers the rendering: no callout when everything is fresh, one consolidated callout when stale,
-and separate messages for "no source published", "metrics pending" and "freshness not reported".
+and separate messages for "no source published" and "metrics pending". A run whose freshness was
+not reported shows no freshness notice at all (there is no "not reported" message).

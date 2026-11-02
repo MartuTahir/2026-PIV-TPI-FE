@@ -108,6 +108,8 @@ export class AlertThresholdModalComponent {
   readonly maxValue = signal<number | null>(null);
   readonly minText = signal<string>('');
   readonly maxText = signal<string>('');
+  readonly durationMinutes = signal<number | null>(null);
+  readonly durationText = signal<string>('');
   readonly enabled = signal<boolean>(true);
 
   /** Set on the first edit of a limit, course, or on a save attempt: errors show only after that. */
@@ -126,6 +128,10 @@ export class AlertThresholdModalComponent {
           this.maxValue.set(threshold.maxValue);
           this.minText.set(threshold.minValue != null ? String(threshold.minValue) : '');
           this.maxText.set(threshold.maxValue != null ? String(threshold.maxValue) : '');
+          this.durationMinutes.set(threshold.durationMinutes ?? null);
+          this.durationText.set(
+            threshold.durationMinutes != null ? String(threshold.durationMinutes) : '',
+          );
           this.enabled.set(threshold.enabled);
           this.showErrors.set(false);
         } else {
@@ -142,6 +148,8 @@ export class AlertThresholdModalComponent {
     this.maxValue.set(null);
     this.minText.set('');
     this.maxText.set('');
+    this.durationMinutes.set(null);
+    this.durationText.set('');
     this.enabled.set(true);
     this.showErrors.set(false);
   }
@@ -203,6 +211,23 @@ export class AlertThresholdModalComponent {
     }
     const normalized = trimmed.replace(',', '.');
     this.maxValue.set(Number(normalized));
+  }
+
+  /**
+   * Reads evaluation duration in minutes from its field; an empty field means no duration limit.
+   *
+   * @param value text typed in the field.
+   */
+  onDurationChange(value: string): void {
+    this.showErrors.set(true);
+    this.durationText.set(value);
+    const trimmed = value.trim();
+    if (trimmed === '') {
+      this.durationMinutes.set(null);
+      return;
+    }
+    const parsed = Number(trimmed);
+    this.durationMinutes.set(parsed);
   }
 
   readonly currentUnit = computed(() => ALERT_INDICATOR_UNITS[this.indicator()] ?? null);
@@ -290,6 +315,28 @@ export class AlertThresholdModalComponent {
   });
 
   /**
+   * Error text for the duration minutes input (>= 15 and multiple of 15).
+   *
+   * An empty duration means "no limit": the alert triggers on the first evaluation outside the
+   * range. The payload always carries the field, so on update an empty field sends an explicit
+   * null and the backend clears a stored duration (tpi-backoffice#303).
+   */
+  readonly durationError = computed<string>(() => {
+    this.i18n.lang();
+    const duration = this.durationMinutes();
+    if (duration === null) {
+      return '';
+    }
+    if (!Number.isFinite(duration) || !Number.isInteger(duration)) {
+      return this.t('invalidNumber');
+    }
+    if (duration < 15 || duration % 15 !== 0) {
+      return this.t('durationMinMultiple');
+    }
+    return '';
+  });
+
+  /**
    * Form-level error for issues not bound to an individual input field:
    * duplicate rules across indicator/course, or neither boundary being specified.
    */
@@ -308,7 +355,12 @@ export class AlertThresholdModalComponent {
    * Evaluates field and form-level errors in deterministic order without duplicating rules.
    */
   readonly validationError = computed<string | null>(() => {
-    const first = [this.duplicateError(), this.minError(), this.maxError()].find(Boolean);
+    const first = [
+      this.duplicateError(),
+      this.minError(),
+      this.maxError(),
+      this.durationError(),
+    ].find(Boolean);
     if (first) {
       return first;
     }
@@ -335,6 +387,7 @@ export class AlertThresholdModalComponent {
       courseId: this.courseId().trim() || null,
       minValue: this.minValue(),
       maxValue: this.maxValue(),
+      durationMinutes: this.durationMinutes(),
       enabled: this.enabled(),
     };
 

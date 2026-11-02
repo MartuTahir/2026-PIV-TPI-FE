@@ -21,6 +21,17 @@ import {
   rankingProgress,
   studentProgressView,
 } from '../../data-access/student-progress.view';
+import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
+import { errorStatus } from '../../data-access/http-error.utils';
+import { CohortDashboardStudentService } from '../../data-access/cohort-dashboard-student.service';
+import { RoadmapXpTimeline } from '../../data-access/cohort-progress.models';
+import { studentXpAsSeries } from '../../data-access/cohort-student-period';
+import {
+  dayInStudentZone,
+  lastIsoWeeksRange,
+  parseIsoWeek,
+} from '../../data-access/cohort-xp-weeks';
+import { CohortXpTimelineComponent } from '../../ui/cohort-xp-timeline/cohort-xp-timeline.component';
 import { StudentProgressViewComponent } from '../../ui/student-progress-view/student-progress-view.component';
 
 /**
@@ -29,14 +40,25 @@ import { StudentProgressViewComponent } from '../../ui/student-progress-view/stu
  */
 @Component({
   selector: 'app-student-progress-page',
-  imports: [StudentProgressViewComponent],
+  imports: [CohortXpTimelineComponent, StudentProgressViewComponent],
   template: `
     <app-student-progress-view
       [view]="view()"
-      [courseName]="courseName()"
       [cohortId]="cohortId() ?? ''"
+      [weekXp]="weekXp()"
       (retry)="retry()"
-    />
+    >
+      <app-cohort-xp-timeline
+        progressActivity
+        [state]="xpState()"
+        [timeline]="xpTimeline()"
+        [student]="studentName()"
+        [own]="true"
+        [startOpen]="true"
+        [forbidden]="xpForbidden()"
+        (retry)="xpRead.reload()"
+      />
+    </app-student-progress-view>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -54,9 +76,6 @@ export class StudentProgressPageComponent {
     const id = this.facade.cohort()?.id?.trim();
     return id?.length ? id : undefined;
   });
-
-  /** Course name shown above the sections. */
-  readonly courseName = computed<string>(() => this.facade.cohort()?.courseBaseName?.trim() ?? '');
 
   /** This page belongs to a student member: any other role does not even ask for progress. */
   private readonly isStudentMember = computed(
@@ -101,6 +120,69 @@ export class StudentProgressPageComponent {
     stream: ({ params }) => this.rankingPort.getRanking(params),
   });
 
+  /** Weeks the personal XP series covers. */
+  private readonly xpRange = lastIsoWeeksRange(dayInStudentZone());
+
+  /** Weekly XP of the student (Roadmap). */
+  readonly xpRead = inject(CohortDashboardStudentService).xpTimelineResource(
+    () => {
+      const ref = this.progressRef();
+      return ref ? { cohortId: ref.courseId, studentId: ref.studentId } : undefined;
+    },
+    () => this.xpRange,
+  );
+
+  /** A 4xx other than 403 (a student without an active enrolment) is an empty series, not a failure. */
+  private readonly xpEmpty = computed<boolean>(() => {
+    const status = errorStatus(this.xpRead.error());
+    return status >= 400 && status < 500 && status !== 403;
+  });
+
+  /** The series as the chart takes it; `NO_DATA` when Roadmap has nothing for the student. */
+  readonly xpTimeline = computed<RoadmapXpTimeline | undefined>(() => {
+    const courseId = this.progressRef()?.courseId ?? '';
+    if (this.xpEmpty()) {
+      return {
+        courseId,
+        generatedAt: '',
+        granularity: 'week',
+        ...this.xpRange,
+        status: 'NO_DATA',
+        points: [],
+      };
+    }
+    return this.xpRead.hasValue() ? studentXpAsSeries(this.xpRead.value(), courseId) : undefined;
+  });
+
+  /**
+   * XP of the week that holds today: the last week of the series when it reaches today. `null`
+   * while the series is unknown or Roadmap hides it, so the screen never shows a 0 it did not get.
+   */
+  readonly weekXp = computed<number | null>(() => {
+    const timeline = this.xpTimeline();
+    if (timeline?.status !== 'AVAILABLE') {
+      return null;
+    }
+    const last = timeline.points.at(-1);
+    const week = last ? parseIsoWeek(last.period) : null;
+    const today = this.xpRange.to;
+    const holdsToday = !!week && week.monday <= today && today <= week.sunday;
+    return holdsToday && typeof last?.xpTotal === 'number' ? last.xpTotal : null;
+  });
+
+  /** Roadmap refused the series (403): there is nothing to retry. */
+  readonly xpForbidden = computed<boolean>(() => errorStatus(this.xpRead.error()) === 403);
+
+  readonly xpState = computed<BlockState>(() =>
+    this.xpEmpty() ? 'ready' : blockStateOf(this.xpRead, this.xpRead.hasValue()),
+  );
+
+  /** Name the chart title carries, so the series is never taken for the cohort's. */
+  readonly studentName = computed<string>(() => {
+    const user = this.auth.currentUser();
+    return user ? `${user.firstName} ${user.lastName}`.trim() : '';
+  });
+
   /** State of every section, computed from its own request. */
   readonly states = computed<Record<StudentProgressBlock, ProgressBlockState>>(() => ({
     roadmap: progressBlockStateOf(this.progress, this.progress.hasValue()),
@@ -137,5 +219,6 @@ export class StudentProgressPageComponent {
     this.grade.reload();
     this.attendance.reload();
     this.ranking.reload();
+    this.xpRead.reload();
   }
 }

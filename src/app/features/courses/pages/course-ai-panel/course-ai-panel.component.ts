@@ -19,6 +19,7 @@ import { type GenericSelectOption } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort } from '../../../../core/i18n';
+import { userErrorMessage } from '../../../../core/http';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   DiscoveredModel,
@@ -318,13 +319,6 @@ export class CourseAiPanelComponent {
       });
   }
 
-  /** "Mis keys" changed on the same page: a new key offers its models, a removed one stops. */
-  refreshKeys(): void {
-    this.asked.clear();
-    this.cards.reload();
-    this.activations.reload();
-  }
-
   /** Retry after the cards or the activations failed to load. */
   retry(): void {
     this.assignments.reload();
@@ -459,13 +453,13 @@ export class CourseAiPanelComponent {
   private fail(use: PersonalKeyUse, failure: unknown): void {
     this.setBusy(use, false);
     const problem = toProviderProblem(failure);
+    // A refusal (4xx) keeps its own reason (its code, or its agreed type); only a failure of the
+    // service itself gets the "not available" text.
     this.toast.error(
       this.i18n.t('admin.llm.common.failedTitle'),
-      this.i18n.t(
-        problem.status === 0 || problem.status >= 500
-          ? 'admin.llm.common.unavailable'
-          : 'admin.llm.common.unexpected',
-      ),
+      problem.status === 0 || problem.status >= 500
+        ? this.i18n.t('admin.llm.common.unavailable')
+        : userErrorMessage(failure, this.i18n, this.i18n.t('admin.llm.common.unexpected')),
     );
     this.cards.reload();
   }

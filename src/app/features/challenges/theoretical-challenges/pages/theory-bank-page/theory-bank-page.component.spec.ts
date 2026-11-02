@@ -26,6 +26,7 @@ import { TheoryBankService } from '../../data-access/theory-bank.service';
 import { ItemCategory } from '../../data-access/item-category.models';
 import { ItemCategoryService } from '../../data-access/item-category.service';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { Capability, PermissionsService } from '../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 import { TheoryBankTableComponent } from '../../ui/theory-bank-table/theory-bank-table.component';
@@ -153,6 +154,9 @@ describe('TheoryBankPageComponent', () => {
     aiEnabled: true,
   });
 
+  /** Whether the session holds the capability of the generator, which its route asks for too. */
+  const mayGenerate = signal(true);
+
   const render = (query: Record<string, string> = {}): TheoryBankPageComponent => {
     fixture = TestBed.createComponent(TheoryBankPageComponent);
     for (const [name, value] of Object.entries(query)) {
@@ -173,6 +177,7 @@ describe('TheoryBankPageComponent', () => {
   beforeEach(() => {
     // HU120: every test starts in a course with AI unless it says otherwise.
     courseCohort.set({ id: 'course-1', aiEnabled: true });
+    mayGenerate.set(true);
     selectedType.set(undefined);
     currentPage.set(0);
     value.set(bankPage([]));
@@ -208,6 +213,13 @@ describe('TheoryBankPageComponent', () => {
         { provide: TheoryBankService, useValue: serviceStub },
         { provide: ItemCategoryService, useValue: categoryStub },
         { provide: ToastService, useValue: toastStub },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: Capability): boolean =>
+              capability !== 'generateQuestions' || mayGenerate(),
+          },
+        },
         // HU111: the bank is opened from the tab of a course.
         { provide: ActivatedRoute, useValue: courseRoute('course-1') },
         {
@@ -271,6 +283,16 @@ describe('TheoryBankPageComponent', () => {
 
     it('only offers writing it by hand in a course without AI', () => {
       courseCohort.set({ id: 'course-1', aiEnabled: false });
+      render();
+
+      expect(menu()).toBeNull();
+      expect(newQuestionLink()).not.toBeNull();
+      expect(host().textContent).not.toContain('Generar con IA');
+    });
+
+    it('does not offer the generator to a session its route would turn away', () => {
+      courseCohort.set({ id: 'course-1', aiEnabled: true });
+      mayGenerate.set(false);
       render();
 
       expect(menu()).toBeNull();
@@ -549,7 +571,7 @@ describe('TheoryBankPageComponent', () => {
       expect.anything(),
     );
     expect(toastStub.error).toHaveBeenCalledWith(
-      'Abrí el banco desde un curso para duplicar la pregunta.',
+      'Abrí el banco desde un curso para duplicar esta pregunta.',
     );
   });
 
@@ -687,6 +709,62 @@ describe('TheoryBankPageComponent', () => {
       fixture.detectChanges();
 
       expect(pageText()).not.toContain('Pregunta #4');
+    });
+
+    it('keeps edit and duplicate navigation in the preview footer', () => {
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      const links = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>(
+          '.preview-actions a',
+        ),
+      );
+      expect(links.find(link => link.textContent?.includes('Editar'))?.getAttribute('href')).toBe(
+        TestBed.inject(Router).serializeUrl(
+          TestBed.inject(Router).createUrlTree(page.editLink(question(4))),
+        ),
+      );
+      expect(links.find(link => link.textContent?.includes('Duplicar'))?.getAttribute('href')).toBe(
+        TestBed.inject(Router).serializeUrl(
+          TestBed.inject(Router).createUrlTree(page.newQuestionLink(), {
+            queryParams: { from: 4 },
+          }),
+        ),
+      );
+    });
+
+    it('opens category assignment from the preview footer', () => {
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.preview-actions button',
+        ),
+      ).find(button => button.textContent?.includes('Categorías'));
+      expect(button).toBeDefined();
+      button?.click();
+      expect(page.assigning()?.itemId).toBe(4);
+      expect(page.previewing()).toBeNull();
+    });
+
+    it('asks for confirmation before discarding from the preview footer', () => {
+      const page = render();
+      page.openPreview(question(4));
+      fixture.detectChanges();
+
+      const button = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '.preview-actions button',
+        ),
+      ).find(button => button.textContent?.includes('Dar de baja'));
+      expect(button).toBeDefined();
+      button?.click();
+      expect(page.discarding()?.itemId).toBe(4);
+      expect(deleteItem).not.toHaveBeenCalled();
     });
 
     it('a click on a row opens the panel instead of the editor', () => {
@@ -1066,9 +1144,7 @@ describe('TheoryBankPageComponent', () => {
 
       page.deleteCategory();
 
-      expect(page.categoryStatus()).toBe(
-        'No se pudo eliminar la categoría. Verificá que no esté siendo utilizada o probá de nuevo.',
-      );
+      expect(page.categoryStatus()).toBe('No pudimos eliminar la categoría. Volvé a intentar.');
       expect(page.categoryStatus()).not.toContain('item.category.still_in_use');
     });
 
@@ -1129,9 +1205,7 @@ describe('TheoryBankPageComponent', () => {
 
       page.createCategory('signals');
 
-      expect(page.createError()).toBe(
-        'El nombre ingresado no es válido o ya existe en este curso.',
-      );
+      expect(page.createError()).toBe('No pudimos guardar la categoría. Volvé a intentar.');
     });
   });
 });

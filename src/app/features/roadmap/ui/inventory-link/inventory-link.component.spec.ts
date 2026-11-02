@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { InventoryLinkComponent, STUDENT_INVENTORY_PATH } from './inventory-link.component';
@@ -12,6 +12,7 @@ class InventoryStubPage {}
 
 describe('InventoryLinkComponent', () => {
   let fixture: ComponentFixture<InventoryLinkComponent>;
+  afterEach(() => vi.restoreAllMocks());
 
   async function setUp(language: 'es' | 'en' = 'es'): Promise<void> {
     await TestBed.configureTestingModule({
@@ -44,6 +45,15 @@ describe('InventoryLinkComponent', () => {
       expect(link()?.getAttribute('href')).toBe('/roadmap/student/inventory?course=cohort-7');
     });
 
+    it('keeps the active organization when entering the inventory', () => {
+      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(
+        '/o/tup/roadmap/play/cohort-7',
+      );
+      render('cohort-7');
+
+      expect(link()?.getAttribute('href')).toBe('/o/tup/roadmap/student/inventory?course=cohort-7');
+    });
+
     it('encodes a course id with reserved characters so the page reads it back intact', () => {
       render('2026 P4/1W1');
 
@@ -60,6 +70,28 @@ describe('InventoryLinkComponent', () => {
       fixture.detectChanges();
 
       expect(link()?.getAttribute('href')).toBe('/roadmap/student/inventory?course=cohort-9');
+    });
+
+    it('carries only the explicit roadmap and group selection', () => {
+      render('cohort-7');
+      fixture.componentRef.setInput('worldContext', {
+        roadmap: 'r-2',
+        group: 'g-1',
+        returnTo: 'https://outside.invalid',
+        course: 'wrong',
+      });
+      fixture.detectChanges();
+      const url = TestBed.inject(Router).parseUrl(link()!.getAttribute('href')!);
+      expect(url.queryParams).toEqual({ course: 'cohort-7', roadmap: 'r-2', group: 'g-1' });
+    });
+
+    it('removes an old selection when the consumer returns to the primary roadmap', () => {
+      render('cohort-7');
+      fixture.componentRef.setInput('worldContext', { roadmap: 'r-2', group: 'g-1' });
+      fixture.detectChanges();
+      fixture.componentRef.setInput('worldContext', undefined);
+      fixture.detectChanges();
+      expect(link()?.getAttribute('href')).toBe('/roadmap/student/inventory?course=cohort-7');
     });
 
     it('navigates to the inventory of that course when activated', async () => {

@@ -5,15 +5,21 @@ import { ApiError } from '../../../../core/models/problem-details.model';
 import { TheoryTranslate } from './theory-translate';
 
 import {
+  ChoiceConfig,
   DifficultyPercent,
   FullTypePercent,
+  GENERATED_QUESTION_TYPES,
+  GeneratedQuestionType,
   GenerationDocumentReference,
   GenerationMaterialDocument,
   GenerationRequest,
   GenerationRequestParameters,
   GenerationRequestPayload,
+  GenerationRequestStatus,
+  GenerationTypeDistribution,
   GeneratorProblem,
   OPTIONAL_TYPE_PERCENT_FIELDS,
+  TYPE_PERCENT_FIELD,
   TypePercent,
 } from './question-generator.models';
 
@@ -65,21 +71,68 @@ export type TypeCount = FullTypePercent;
 export type DifficultyCount = DifficultyPercent;
 
 /**
- * Everything the professor fills in before asking for a generation. The professor asks for
- * questions by type and spreads the same total among the difficulties; E1 receives both as
- * splits in percent.
+ * How a type spreads among the difficulties: drawn at random ("Aleatorio"), all in one level, or
+ * as the professor sets it. Media is reached only through the custom split.
+ */
+export type TypeDifficultyMode = 'RANDOM' | 'EASY' | 'HARD' | 'CUSTOM';
+
+/** What the professor chose for one type. */
+export interface TypeDifficultyPlan {
+  mode: TypeDifficultyMode;
+  /** The custom split; its proportions are kept when the type changes its count. */
+  custom: DifficultyCount;
+  /** `MULTIPLE_CHOICE` with a custom split: the shape of each question, in order of difficulty. */
+  choices: ChoiceConfig[];
+  /** `RANDOM`: the draw of the professor; without one the type starts in equal parts. */
+  seed?: number;
+}
+
+/** The plan of each type that has one. */
+export type TypePlans = Partial<Record<GeneratedQuestionType, TypeDifficultyPlan>>;
+
+/** The shape of a multiple choice question nobody customized. */
+export const DEFAULT_CHOICE: ChoiceConfig = { options: 4, correct: 1 };
+/** Fewest options a multiple choice question may ask for. */
+export const MIN_CHOICE_OPTIONS = 2;
+/** Most options a multiple choice question may ask for. */
+export const MAX_CHOICE_OPTIONS = 6;
+
+/**
+ * Everything the professor fills in before asking for a generation: the questions of each type
+ * and how each type spreads among the difficulties. E1 receives the exact counts, and the splits
+ * in percent derived from them.
  */
 export interface GenerationFormValue {
   typeCount: TypeCount;
-  difficultyCount: DifficultyCount;
+  /** How each type spreads among the difficulties; a type left out is spread in equal parts. */
+  typePlans: TypePlans;
   documents: GenerationFormDocument[];
   focusTopic: string;
   instructions: string;
 }
 
+/**
+ * A form that starts: the types it asks for draw their split, unless they already have a plan.
+ * @param value the form
+ * @param random where the numbers come from
+ * @returns the form with those plans
+ */
+export const withDrawnPlans = (
+  value: GenerationFormValue,
+  random: () => number = Math.random,
+): GenerationFormValue => {
+  const typePlans = { ...value.typePlans };
+  for (const type of GENERATED_QUESTION_TYPES) {
+    if (!typePlans[type] && value.typeCount[TYPE_PERCENT_FIELD[type]] > 0) {
+      typePlans[type] = drawnPlan(random);
+    }
+  }
+  return { ...value, typePlans };
+};
+
 /** Field of the form an error message belongs to. */
 export type GenerationFormField =
-  'totalQuestions' | 'typeCount' | 'difficultyCount' | 'documents' | 'focusTopic' | 'instructions';
+  'totalQuestions' | 'typeCount' | 'documents' | 'focusTopic' | 'instructions';
 
 /** Messages of the invalid fields; an empty object means the form can be sent. */
 export type GenerationFormErrors = Partial<Record<GenerationFormField, string>>;
@@ -229,6 +282,149 @@ export const spreadEvenly = <K extends string>(
 export const assignedDifficultyOf = (counts: DifficultyCount): number =>
   countOf(counts.easy) + countOf(counts.medium) + countOf(counts.hard);
 
+/** The modulus and multiplier of the draw (Park-Miller): every value fits a double exactly. */
+const DRAW_MODULUS = 2147483647;
+const DRAW_MULTIPLIER = 16807;
+/** How many draws look for a split different from the one on screen. */
+const MAX_DRAW_ATTEMPTS = 20;
+
+const newDrawSeed = (random: () => number): number => 1 + Math.floor(random() * (DRAW_MODULUS - 1));
+
+/**
+ * A type that starts in the random mode, with a split nothing rules out.
+ * @param random where the numbers come from
+ */
+export const drawnPlan = (random: () => number = Math.random): TypeDifficultyPlan => ({
+  mode: 'RANDOM',
+  custom: { easy: 0, medium: 0, hard: 0 },
+  choices: [],
+  seed: newDrawSeed(random),
+});
+
+/**
+ * Gives each question a level from the numbers of a seed. The same seed keeps the split, so the
+ * request asks for what the screen says, and one more question only adds its own level.
+ * @param seed the draw
+ * @param count the questions of the type
+ */
+const drawnDifficulty = (seed: number, count: number): DifficultyCount => {
+  const split = { easy: 0, medium: 0, hard: 0 };
+  const levels = ['easy', 'medium', 'hard'] as const;
+  let value = seed;
+  for (let question = 0; question < count; question++) {
+    value = (value * DRAW_MULTIPLIER) % DRAW_MODULUS;
+    split[levels[Math.floor((value / DRAW_MODULUS) * levels.length)]]++;
+  }
+  return split;
+};
+
+/**
+ * The questions of each difficulty for a count of a type, as its plan says.
+ * @param plan what the professor chose; none, or no draw yet, spreads the type in equal parts
+ * @param count the questions of the type
+ */
+export const difficultyOfPlan = (
+  plan: TypeDifficultyPlan | undefined,
+  count: number,
+): DifficultyCount => {
+  switch (plan?.mode) {
+    case 'EASY':
+      return { easy: count, medium: 0, hard: 0 };
+    case 'HARD':
+      return { easy: 0, medium: 0, hard: count };
+    case 'CUSTOM':
+      return rescaleDifficulty(plan.custom, count);
+    default:
+      return plan?.seed === undefined
+        ? spreadEvenly(['easy', 'medium', 'hard'] as const, count)
+        : drawnDifficulty(plan.seed, count);
+  }
+};
+
+/**
+ * A new draw for the random mode of a type, which changes its split whenever a few tries can.
+ * @param plan the plan of the type, whose split the draw must change
+ * @param count the questions of the type
+ * @param random where the numbers come from
+ * @returns the seed of the draw
+ */
+export const drawRandomSeed = (
+  plan: TypeDifficultyPlan | undefined,
+  count: number,
+  random: () => number = Math.random,
+): number => {
+  const before = JSON.stringify(
+    plan?.seed === undefined
+      ? difficultyOfPlan(undefined, count)
+      : drawnDifficulty(plan.seed, count),
+  );
+  let seed = 1;
+  for (let attempt = 0; attempt < MAX_DRAW_ATTEMPTS; attempt++) {
+    seed = newDrawSeed(random);
+    if (JSON.stringify(drawnDifficulty(seed, count)) !== before) {
+      break;
+    }
+  }
+  return seed;
+};
+
+/**
+ * The questions of each difficulty of a type of the form.
+ * @param value the form
+ * @param type the question type
+ */
+export const difficultyOfType = (
+  value: Pick<GenerationFormValue, 'typeCount' | 'typePlans'>,
+  type: GeneratedQuestionType,
+): DifficultyCount =>
+  difficultyOfPlan(value.typePlans[type], countOf(value.typeCount[TYPE_PERCENT_FIELD[type]] ?? 0));
+
+/**
+ * The questions of each difficulty of the whole request.
+ * @param value the form
+ */
+export const difficultyTotalsOf = (
+  value: Pick<GenerationFormValue, 'typeCount' | 'typePlans'>,
+): DifficultyCount =>
+  GENERATED_QUESTION_TYPES.reduce(
+    (totals, type) => {
+      const { easy, medium, hard } = difficultyOfType(value, type);
+      return {
+        easy: totals.easy + easy,
+        medium: totals.medium + medium,
+        hard: totals.hard + hard,
+      };
+    },
+    { easy: 0, medium: 0, hard: 0 },
+  );
+
+/**
+ * One shape per question: what is left over is cut, and what is missing takes the usual shape.
+ * @param choices the shapes the professor set
+ * @param count the questions of the type
+ */
+export const choicesOfType = (choices: readonly ChoiceConfig[], count: number): ChoiceConfig[] =>
+  Array.from({ length: count }, (_, index) => choices[index] ?? DEFAULT_CHOICE);
+
+/** The exact questions the form asks for, without the types it does not use. */
+const toDistribution = (value: GenerationFormValue): GenerationTypeDistribution[] =>
+  GENERATED_QUESTION_TYPES.flatMap(type => {
+    const count = countOf(value.typeCount[TYPE_PERCENT_FIELD[type]] ?? 0);
+    if (count === 0) {
+      return [];
+    }
+    const plan = value.typePlans[type];
+    return [
+      {
+        type,
+        ...difficultyOfType(value, type),
+        ...(plan?.mode === 'CUSTOM' && plan.choices.length > 0
+          ? { choices: choicesOfType(plan.choices, count) }
+          : {}),
+      },
+    ];
+  });
+
 /** The questions the form starts with: a mix most professors keep. */
 export const DEFAULT_GENERATION_FORM: GenerationFormValue = {
   typeCount: {
@@ -238,7 +434,7 @@ export const DEFAULT_GENERATION_FORM: GenerationFormValue = {
     shortAnswer: 1,
     openAnswer: 2,
   },
-  difficultyCount: { easy: 3, medium: 5, hard: 2 },
+  typePlans: {},
   documents: [],
   focusTopic: '',
   instructions: '',
@@ -314,17 +510,6 @@ export const validateGenerationForm = (
       max: MAX_QUESTIONS,
     });
   }
-  if (!areWholeCounts(value.difficultyCount)) {
-    errors.difficultyCount = t('theoretical.generator.validation.difficultyWhole');
-  } else {
-    const assigned = assignedDifficultyOf(value.difficultyCount);
-    if (assigned !== total) {
-      errors.difficultyCount = t('theoretical.generator.validation.difficultyCount', {
-        total,
-        assigned,
-      });
-    }
-  }
   const documentError = documentsError(value.documents, material, t);
   if (documentError) {
     errors.documents = documentError;
@@ -363,7 +548,8 @@ export const toGenerationPayload = (value: GenerationFormValue): GenerationReque
     kind: 'THEORY',
     totalQuestions: totalQuestionsOf(value),
     typePercent: toTypePercentPayload(toTypePercent(value.typeCount)),
-    difficultyPercent: toDifficultyPercent(value.difficultyCount),
+    difficultyPercent: toDifficultyPercent(difficultyTotalsOf(value)),
+    distribution: toDistribution(value),
     documents,
   };
   const focusTopic = value.focusTopic.trim();
@@ -491,6 +677,9 @@ export const toRetryPayload = (
       return reference;
     }),
   };
+  if (parameters.distribution) {
+    payload.distribution = parameters.distribution;
+  }
   if (parameters.focusTopic !== undefined) {
     payload.focusTopic = parameters.focusTopic;
   }
@@ -498,6 +687,72 @@ export const toRetryPayload = (
     payload.instructions = parameters.instructions;
   }
   return payload;
+};
+
+/** Where a request stands for the professor: its status, and then the review of its draft. */
+export type GenerationRequestStage = GenerationRequestStatus | 'IN_REVIEW' | 'APPROVED';
+
+/**
+ * Where a request stands. A draft nobody touched yet is still ready for review; a service that
+ * does not send the draft leaves the request at its status.
+ * @param request a request of the list
+ */
+export const requestStageOf = (request: GenerationRequest): GenerationRequestStage => {
+  const { status, draft } = request;
+  if (status !== 'READY' || !draft) {
+    return status;
+  }
+  if (draft.status === 'APPROVED') {
+    return 'APPROVED';
+  }
+  const touched = draft.version > 1 || draft.counts.approved + draft.counts.discarded > 0;
+  return touched ? 'IN_REVIEW' : 'READY';
+};
+
+/** The plan that asks for a row of a distribution: the simplest mode that gives those counts. */
+const planOfRow = ({
+  easy,
+  medium,
+  hard,
+  choices,
+}: GenerationTypeDistribution): TypeDifficultyPlan => {
+  const custom = { easy, medium, hard };
+  const count = easy + medium + hard;
+  const even = spreadEvenly(['easy', 'medium', 'hard'] as const, count);
+  let mode: TypeDifficultyMode = 'CUSTOM';
+  if (!choices?.length) {
+    if (easy === count) {
+      mode = 'EASY';
+    } else if (hard === count) {
+      mode = 'HARD';
+    } else if (easy === even.easy && medium === even.medium && hard === even.hard) {
+      mode = 'RANDOM';
+    }
+  }
+  return { mode, custom, choices: choices ?? [] };
+};
+
+/**
+ * The plans of a request made by percent: its global difficulties, handed out type by type, so
+ * adjusting it asks for the same totals.
+ */
+const plansOfGlobalDifficulty = (typeCount: TypeCount, totals: DifficultyCount): TypePlans => {
+  const left = { ...totals };
+  const plans: TypePlans = {};
+  for (const type of GENERATED_QUESTION_TYPES) {
+    let count = typeCount[TYPE_PERCENT_FIELD[type]];
+    if (count > 0) {
+      const custom = { easy: 0, medium: 0, hard: 0 };
+      for (const level of ['easy', 'medium', 'hard'] as const) {
+        const taken = Math.min(left[level], count);
+        custom[level] = taken;
+        left[level] -= taken;
+        count -= taken;
+      }
+      plans[type] = { mode: 'CUSTOM', custom, choices: [] };
+    }
+  }
+  return plans;
 };
 
 /** Why the professor adjusts a request: the hint shown next to the form depends on it. */
@@ -567,14 +822,27 @@ export const toAdjustedForm = (
       documents.push({ documentId, pageFrom: null, pageTo: null });
     }
   }
+  const { distribution } = parameters;
+  // A request from before the new types returns only four of them: the rest start at 0.
+  const typeCount = distribution?.length
+    ? distribution.reduce(
+        (counts, row) => ({
+          ...counts,
+          [TYPE_PERCENT_FIELD[row.type]]: row.easy + row.medium + row.hard,
+        }),
+        EMPTY_TYPE_PERCENT,
+      )
+    : toTypeCount(request.totalQuestions, { ...EMPTY_TYPE_PERCENT, ...parameters.typePercent });
+  const typePlans: TypePlans = distribution?.length
+    ? Object.fromEntries(distribution.map(row => [row.type, planOfRow(row)]))
+    : plansOfGlobalDifficulty(
+        typeCount,
+        toDifficultyCount(request.totalQuestions, parameters.difficultyPercent),
+      );
   return {
     value: {
-      // A request from before the new types returns only four of them: the rest start at 0.
-      typeCount: toTypeCount(request.totalQuestions, {
-        ...EMPTY_TYPE_PERCENT,
-        ...parameters.typePercent,
-      }),
-      difficultyCount: toDifficultyCount(request.totalQuestions, parameters.difficultyPercent),
+      typeCount,
+      typePlans,
       documents,
       focusTopic: parameters.focusTopic ?? '',
       instructions: parameters.instructions ?? '',
@@ -615,38 +883,14 @@ export interface GeneratorErrorView {
 }
 
 /**
- * How llm-service words each rejected rule of a `400 validation_error`, by the part of the
- * request it names. The service answers with free Spanish sentences built at runtime
- * (`GenerationRequestValidator`), sometimes carrying a document id or name inside, so the
- * rules recognize them by their stable wording instead of showing that text.
- */
-const VIOLATION_PATTERNS: readonly [RegExp, string][] = [
-  [/cantidad de preguntas/i, 'theoretical.generator.violations.totalQuestions'],
-  [/porcentajes por tipo|tipo de evaluaci/i, 'theoretical.generator.violations.typePercent'],
-  [/porcentajes por dificultad/i, 'theoretical.generator.violations.difficultyPercent'],
-  // Before the document one: a page range names the document it belongs to.
-  [/p[aá]gina/i, 'theoretical.generator.violations.pages'],
-  [/documento/i, 'theoretical.generator.violations.documents'],
-  [/tema de foco/i, 'theoretical.generator.violations.focusTopic'],
-  [/indicaciones/i, 'theoretical.generator.violations.instructions'],
-];
-
-/**
- * Explains the violations of a rejected generation in the active language (ERR-062): each one
- * the rules recognize becomes the copy of the part of the request it names, and any other
- * wording becomes the generic invitation to review the form. The raw server text is never
- * listed, as it may carry internal identifiers or the professor's own instructions back at them.
+ * The external service only provides free sentences here. Without field/rule data a rejection
+ * can ask to review the form, but cannot identify a field by guessing from Spanish words.
  * @param violations the raw messages the service answered with
  * @param t translation function, read in the active language
- * @returns one message per rule broken, without repeats
+ * @returns a safe form-level explanation when the response contains violations
  */
 const localizeViolations = (violations: readonly string[], t: TheoryTranslate): string[] => {
-  const keys = violations.map(
-    violation =>
-      VIOLATION_PATTERNS.find(([pattern]) => pattern.test(violation))?.[1] ??
-      'theoretical.generator.violations.generic',
-  );
-  return [...new Set(keys)].map(key => t(key));
+  return violations.length ? [t('theoretical.generator.violations.generic')] : [];
 };
 
 /** The i18n branch with the text of each failure of the generator. */
@@ -668,6 +912,12 @@ export interface HttpFailure {
  * @returns the status and the body, or undefined when the error is not an HTTP failure
  */
 export const httpFailureOf = (error: unknown): HttpFailure | undefined => {
+  const visited = new Set<unknown>();
+  while (error instanceof Error && error.cause) {
+    if (visited.has(error)) return undefined;
+    visited.add(error);
+    error = error.cause;
+  }
   if (error instanceof ApiError) {
     return { status: error.problem.status, problem: error.problem as unknown as GeneratorProblem };
   }
@@ -682,8 +932,9 @@ export const httpFailureOf = (error: unknown): HttpFailure | undefined => {
 };
 
 const retryAfterSeconds = (failure: HttpFailure): number | undefined => {
-  if (typeof failure.problem.retryAfter === 'number') {
-    return failure.problem.retryAfter;
+  const bodyWait = failure.problem.retryAfter;
+  if (typeof bodyWait === 'number' && Number.isFinite(bodyWait) && bodyWait > 0) {
+    return bodyWait;
   }
   const header = Number(failure.headers?.get('Retry-After'));
   return Number.isFinite(header) && header > 0 ? header : undefined;

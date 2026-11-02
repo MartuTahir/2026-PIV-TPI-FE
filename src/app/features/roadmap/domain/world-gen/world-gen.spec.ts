@@ -14,13 +14,11 @@ import {
   LIBRARY_ID,
   NB,
   faceDoor,
-  withCourseMentor,
   WORLD_BIOMES,
 } from './world-gen';
 import { CYBER, cyberFitOf, isCyberModel } from './cyberpunk-kit';
 import { zombieThin } from './zombie-assets';
 import { LIBRARIAN } from '../npc/npc-dialogue';
-import { DEFAULT_MENTOR_LOOK } from '../npc/mentor-look';
 
 const section = (over: Partial<Section> = {}): Section => ({
   id: 'u1',
@@ -831,7 +829,29 @@ describe('world-gen v2 (world per section)', () => {
     expect(desert.attachments.every(a => a.model === western.annexes![0])).toBe(true);
     expect(desert.castle.model).toBe(western.castle);
     expect(desert.attachments.map(x => [x.q, x.r])).toEqual(moon.attachments.map(x => [x.q, x.r]));
-    for (const biome of ['meadow', 'snow', 'lava'] as const) {
+    const lava = genSectionWorld(section({ biome: 'lava' }), 'a1');
+    const lavaDir = '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/lava';
+    expect(towersOf(lava).length).toBeGreaterThan(0);
+    expect(towersOf(lava).every(t => t.model === `${lavaDir}/desafio_lava.glb`)).toBe(true);
+    expect(lava.attachments.length).toBeGreaterThan(0);
+    expect(lava.attachments.every(a => a.model === `${lavaDir}/anexos_lava.glb`)).toBe(true);
+    expect(lava.castle.model).toBe(`${lavaDir}/fortaleza_lava.glb`);
+    expect(lava.attachments.map(x => [x.q, x.r])).toEqual(moon.attachments.map(x => [x.q, x.r]));
+    expect(towersOf(lava).map(x => [x.moduleId, x.q, x.r, x.rotY])).toEqual(
+      towersOf(desert).map(x => [x.moduleId, x.q, x.r, x.rotY]),
+    );
+    const snow = genSectionWorld(section({ biome: 'snow' }), 'a1');
+    const snowDir = '/assets/roadmap/world/Hexagon/Assets/gltf/decoration/snow';
+    expect(towersOf(snow).length).toBeGreaterThan(0);
+    expect(towersOf(snow).every(t => t.model === `${snowDir}/desafio_hielo.glb`)).toBe(true);
+    expect(snow.attachments.length).toBeGreaterThan(0);
+    expect(snow.attachments.every(a => a.model === `${snowDir}/anexo_hielo.glb`)).toBe(true);
+    expect(snow.castle.model).toBe(`${snowDir}/fortaleza_hielo.glb`);
+    expect(snow.attachments.map(x => [x.q, x.r])).toEqual(moon.attachments.map(x => [x.q, x.r]));
+    expect(towersOf(snow).map(x => [x.moduleId, x.q, x.r, x.rotY])).toEqual(
+      towersOf(lava).map(x => [x.moduleId, x.q, x.r, x.rotY]),
+    );
+    for (const biome of ['meadow'] as const) {
       expect(BIOME_BUILDINGS[biome]).toBeUndefined();
       const w = genSectionWorld(section({ biome }), 'a1');
       expect(towersOf(w).every(t => t.model.includes('/buildings/green/building_tower_A_'))).toBe(
@@ -941,46 +961,7 @@ describe('world-gen v2 (world per section)', () => {
   });
 });
 
-describe('withCourseMentor (T-69.2)', () => {
-  const look = { ...DEFAULT_MENTOR_LOOK, beard: false };
-
-  it('names the librarian as the teacher chose and carries the look for the engine', () => {
-    const w = withCourseMentor(genSectionWorld(section(), 'a1'), { name: 'Marta', look });
-    const librarian = w.npcs.find(n => n.role === 'librarian')!;
-    expect(librarian.character.displayName).toBe('Marta');
-    expect(w.mentorLook).toEqual(look);
-  });
-
-  it('never changes the shared LIBRARIAN character', () => {
-    withCourseMentor(genSectionWorld(section(), 'a1'), { name: 'Marta', look: null });
-    expect(LIBRARIAN.displayName).toBeUndefined();
-  });
-
-  it('keeps Hernán as he comes when the course did not change him', () => {
-    const w = withCourseMentor(genSectionWorld(section(), 'a1'), { name: null, look: null });
-    expect(w.npcs.find(n => n.role === 'librarian')!.character.displayName).toBeUndefined();
-    expect(w.mentorLook).toBeNull();
-  });
-
-  it('renames the librarian in space too, where it is the only character', () => {
-    const s = section({ biome: 'space' });
-    const withChallenges = {
-      ...s,
-      modules: s.modules.map((m, i) => ({
-        ...m,
-        challenge: i % 2 === 0 ? ('theoretical' as const) : ('practical' as const),
-      })),
-    };
-    const w = withCourseMentor(genSectionWorld(withChallenges, 'a1'), {
-      name: 'Marta',
-      look: null,
-    });
-    expect(w.npcs.map(n => n.role)).toEqual(['librarian']);
-    expect(w.npcs[0].character.displayName).toBe('Marta');
-  });
-});
-
-describe('the course guide is always placed (T-69.2)', () => {
+describe('Archibaldo, the guide of every course, is always placed', () => {
   // A crowded unit: many nodes and annexes around the start used to leave no room for it
   const crowded = (biome: Section['biome']): Section => {
     const s = section({ biome });

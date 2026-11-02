@@ -2,11 +2,13 @@ import { HttpErrorResponse, HttpResourceRef, provideHttpClient } from '@angular/
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { TeacherPanelResponse } from '../../../../data-access/reports.models';
 import {
@@ -16,7 +18,7 @@ import {
   ManualAlertRequest,
 } from '../../data-access/alerts.models';
 import { AlertsService } from '../../data-access/alerts.service';
-import { AlertsPageComponent } from './alerts-page.component';
+import { ALERTS_POLL_INTERVAL_MS, AlertsPageComponent } from './alerts-page.component';
 import { NewAlertItemKind } from '../../ui/new-item-drawer/new-item-drawer.component';
 
 class AlertsServiceStub {
@@ -91,16 +93,24 @@ class AlertsServiceStub {
 
   updateThreshold = (): Observable<AlertThreshold> => of({} as AlertThreshold);
   deleteThreshold = (): Observable<void> => of(undefined);
+  deleteAlert = (_id: string): Observable<void> => of(undefined);
   notifyAlert = (): Observable<Alert> => of({} as Alert);
 
   /** Students of the course picked in the manual alert drawer. */
   readonly studentsValue = signal<TeacherPanelResponse | undefined>(undefined);
+  readonly studentsError = signal<unknown>(undefined);
   readonly courseStudentsResource = (): HttpResourceRef<TeacherPanelResponse | undefined> =>
     ({
-      value: this.studentsValue,
+      // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+      value: () => {
+        if (this.studentsError()) {
+          throw new Error('ResourceValueError: the students failed to load');
+        }
+        return this.studentsValue();
+      },
       isLoading: signal(false),
-      hasValue: () => this.studentsValue() !== undefined,
-      error: signal(null),
+      hasValue: () => !this.studentsError() && this.studentsValue() !== undefined,
+      error: this.studentsError,
       status: signal('resolved'),
       reload: () => true,
     }) as unknown as HttpResourceRef<TeacherPanelResponse | undefined>;
@@ -172,12 +182,22 @@ class AlertsServiceStub {
 describe('AlertsPageComponent', () => {
   let component: AlertsPageComponent;
   let fixture: ComponentFixture<AlertsPageComponent>;
+  /** Whether the account holds `backoffice.alerts.write`, read when the page is created. */
+  let canManageThresholds: boolean;
 
   beforeEach(async () => {
+    canManageThresholds = true;
     await TestBed.configureTestingModule({
       imports: [AlertsPageComponent],
       providers: [
         { provide: AlertsService, useClass: AlertsServiceStub },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean =>
+              capability === 'manageAlertThresholds' && canManageThresholds,
+          },
+        },
         provideHttpClient(),
         provideHttpClientTesting(),
         provideSpanishI18n(),
@@ -196,6 +216,171 @@ describe('AlertsPageComponent', () => {
     fixture = TestBed.createComponent(AlertsPageComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  describe('without backoffice.alerts.write', () => {
+    let thresholdsEnabled: boolean | undefined;
+
+    beforeEach(() => {
+      canManageThresholds = false;
+      const stub = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+      const original = stub.thresholdsResource;
+      vi.spyOn(stub, 'thresholdsResource').mockImplementation(
+        (_course?: unknown, enabled?: boolean | (() => boolean)) => {
+          thresholdsEnabled = typeof enabled === 'function' ? enabled() : enabled;
+          return original();
+        },
+      );
+      fixture = TestBed.createComponent(AlertsPageComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    });
+
+    it('does not read the thresholds and hides their tab', () => {
+      expect(thresholdsEnabled).toBe(false);
+      expect(component.tabs().map(tab => tab.id)).toEqual(['alerts', 'manual']);
+      expect(component.activeTab()).toBe('alerts');
+    });
+
+    it('cannot switch to the thresholds or open their form', () => {
+      component.selectTab('thresholds');
+      component.openCreateModal();
+
+      expect(component.activeTab()).toBe('alerts');
+      expect(component.isModalOpen()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Nuevo umbral');
+    });
+  });
+
+  it('deletes only after confirmation, blocks duplicates, and refreshes the window and counters', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const response = new Subject<void>();
+    const remove = vi.spyOn(service, 'deleteAlert').mockReturnValue(response);
+    const alert = service.alertsResource().value()?.[0];
+    expect(alert).toBeDefined();
+    component.requestDeleteAlert(alert!);
+    expect(remove).not.toHaveBeenCalled();
+    component.cancelDeleteAlert();
+    component.confirmDeleteAlert();
+    expect(remove).not.toHaveBeenCalled();
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    expect(component.isDeletingAlert()).toBe(true);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(remove).toHaveBeenCalledWith('al-1');
+    const beforeAlerts = service.alertReloads;
+    const beforeSummary = service.summaryReloads;
+    response.next();
+    response.complete();
+    expect(component.isDeletingAlert()).toBe(false);
+    expect(service.alertReloads).toBe(beforeAlerts + 1);
+    expect(service.summaryReloads).toBe(beforeSummary + 1);
+    expect(component.feedbackSuccess()).toBe('Alerta eliminada.');
+  });
+
+  it('keeps the list on a deletion error and allows another attempt', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const remove = vi
+      .spyOn(service, 'deleteAlert')
+      .mockReturnValue(throwError(() => new Error('private server detail')));
+    const alert = service.alertsResource().value()?.[0];
+    const results = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+      'app-active-alerts-list',
+    )!;
+    const focus = vi.spyOn(results, 'focus');
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    expect(component.isDeletingAlert()).toBe(false);
+    expect(focus).toHaveBeenCalled();
+    expect(component.feedbackError()).toBe('No pudimos eliminar la alerta. Intentá de nuevo.');
+    expect(service.alertReloads).toBe(0);
+    component.requestDeleteAlert(alert!);
+    component.confirmDeleteAlert();
+    expect(remove).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes the window and counters when another admin already removed the alert', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 404 })),
+    );
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    const beforeAlerts = service.alertReloads;
+    const beforeSummary = service.summaryReloads;
+    component.confirmDeleteAlert();
+    expect(component.isDeletingAlert()).toBe(false);
+    expect(component.feedbackError()).toBeNull();
+    expect(component.feedbackSuccess()).toBe('Alerta eliminada.');
+    expect(service.alertReloads).toBe(beforeAlerts + 1);
+    expect(service.summaryReloads).toBe(beforeSummary + 1);
+  });
+
+  it('keeps the live announcer mounted, marks the panel busy and blocks notification during deletion', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const pending = new Subject<void>();
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(pending);
+    const root = fixture.nativeElement as HTMLElement;
+    const announcer = root.querySelector('.tpi-sr-only[role="status"]');
+    expect(announcer).not.toBeNull();
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    component.confirmDeleteAlert();
+    component.openNotifyModal(service.alertsResource().value()![0]);
+    fixture.detectChanges();
+    expect(root.querySelector('.tpi-sr-only[role="status"]')).toBe(announcer);
+    expect(announcer?.textContent).toContain('Eliminando');
+    expect(root.querySelector('[role="tabpanel"]')?.getAttribute('aria-busy')).toBe('true');
+    expect(component.isNotifyModalOpen()).toBe(false);
+    pending.next();
+    pending.complete();
+    fixture.detectChanges();
+    expect(announcer?.textContent?.trim()).toBe('');
+  });
+
+  it('clears stale feedback on opening deletion and changing tabs, including a late result', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const pending = new Subject<void>();
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(pending);
+    component.feedbackError.set('Old error');
+    component.feedbackSuccess.set('Old success');
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    expect(component.feedbackError()).toBeNull();
+    expect(component.feedbackSuccess()).toBeNull();
+    component.confirmDeleteAlert();
+    component.feedbackError.set('Old error');
+    component.selectTab('manual');
+    expect(component.feedbackError()).toBeNull();
+    pending.next();
+    pending.complete();
+    expect(component.feedbackSuccess()).toBeNull();
+  });
+
+  it('unsubscribes a pending deletion when the page is destroyed', () => {
+    component.selectTab('alerts');
+    fixture.detectChanges();
+    const service = TestBed.inject(AlertsService) as unknown as AlertsServiceStub;
+    const pending = new Subject<void>();
+    vi.spyOn(service, 'deleteAlert').mockReturnValue(pending);
+    component.requestDeleteAlert(service.alertsResource().value()![0]);
+    component.confirmDeleteAlert();
+    const before = service.alertReloads;
+    expect(pending.observed).toBe(true);
+    fixture.destroy();
+    expect(pending.observed).toBe(false);
+    pending.next();
+    pending.complete();
+    expect(service.alertReloads).toBe(before);
   });
 
   describe('help', () => {
@@ -259,7 +444,8 @@ describe('AlertsPageComponent', () => {
   });
 
   describe('course names', () => {
-    const course = 'CURS-9';
+    // Only a cohort UUID is looked up in T02; a course code keeps the unnamed-course label.
+    const course = '5a1c9e7b-3d2f-4b6a-8c0e-9f4d2b7a1c3e';
     const aThresholdOf = (courseId: string): AlertThreshold => ({
       id: 'th-9',
       indicator: 'INACTIVITY_DAYS',
@@ -369,7 +555,7 @@ describe('AlertsPageComponent', () => {
       const service = stub();
       const before = { alerts: service.alertReloads, thresholds: service.thresholdReloads };
 
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(ALERTS_POLL_INTERVAL_MS);
       polled.detectChanges();
 
       expect(service.alertReloads).toBe(before.alerts);
@@ -399,7 +585,7 @@ describe('AlertsPageComponent', () => {
       service.alertsLoading.set(true);
       const before = service.alertReloads;
 
-      vi.advanceTimersByTime(5000 * 3);
+      vi.advanceTimersByTime(ALERTS_POLL_INTERVAL_MS * 3);
 
       expect(service.alertReloads).toBe(before);
     });
@@ -829,6 +1015,51 @@ describe('AlertsPageComponent', () => {
       expect(component.isManualAlertOpen()).toBe(true);
     });
 
+    it('sendManualAlert_forbiddenAsTheInterceptorHandsIt_saysTheCourseIsNotTheirs', () => {
+      // GIVEN: the interceptor turns the problem+json answer into an ApiError
+      openDrawer();
+      stub().createManualAlert.mockReturnValueOnce(
+        throwError(
+          () =>
+            new ApiError(
+              {
+                type: 'about:blank',
+                title: 'Forbidden',
+                status: 403,
+                detail: 'x',
+                instance: '/x',
+                requestId: 'r1',
+              },
+              null,
+            ),
+        ),
+      );
+
+      // WHEN
+      component.sendManualAlert(request);
+
+      // THEN
+      expect(component.manualAlertError()).toBe('No podés enviar alertas a ese curso.');
+    });
+
+    it('studentsReadFailed_theOpenDrawerOffersARetryInsteadOfThrowing', () => {
+      // GIVEN students were read, then the read of another course failed
+      openDrawer();
+      stub().studentsValue.set({
+        courseId: 'c-1',
+        students: [{ studentId: 'stu-1' }],
+      } as unknown as TeacherPanelResponse);
+      fixture.detectChanges();
+
+      // WHEN: the always-mounted drawer is rendered with the failed read
+      stub().studentsError.set(new HttpErrorResponse({ status: 503 }));
+
+      // THEN it gets no students and its failure flag, instead of a ResourceValueError
+      expect(() => fixture.detectChanges()).not.toThrow();
+      expect(component.manualAlertStudents()).toEqual([]);
+      expect(component.courseStudentsResource.error()).toBeTruthy();
+    });
+
     it('manualAlertStudents_withoutAProfile_areNamedButNeverShownById', () => {
       // GIVEN
       stub().studentsValue.set({
@@ -930,6 +1161,13 @@ describe('AlertsPageComponent in English', () => {
         provideHttpClientTesting(),
         provideEnglishI18n(),
         provideSystemSettingsTesting(),
+        // An ADMIN with backoffice.alerts.write: the thresholds tab is offered.
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: string): boolean => capability === 'manageAlertThresholds',
+          },
+        },
         {
           provide: AdminCourseCatalogService,
           useValue: {

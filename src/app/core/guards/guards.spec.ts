@@ -1,9 +1,20 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { PartialMatchRouteSnapshot, Router, UrlTree, provideRouter } from '@angular/router';
+import {
+  Navigation,
+  PartialMatchRouteSnapshot,
+  Router,
+  UrlTree,
+  provideRouter,
+} from '@angular/router';
+import { EMPTY, Observable, firstValueFrom, of } from 'rxjs';
 import { vi } from 'vitest';
 import { provideFakeI18n } from '../i18n/i18n-testing';
 import { Role } from '../models/auth.model';
+import {
+  CapabilityLoadState,
+  UserCapabilitiesService,
+} from '../services/user-capabilities.service';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
 import { authGuard, guestGuard } from '../auth/auth.guard';
@@ -12,7 +23,7 @@ import { gatesGuard } from './gates.guard';
 import { permissionGuard } from './permission.guard';
 import { safeReturnUrl } from '../utils/safe-return-url';
 
-type AccountStatus = 'PENDING' | 'ACTIVE';
+type AccountStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED';
 
 interface GatesState {
   accountStatus?: AccountStatus | null;
@@ -22,23 +33,58 @@ interface GatesState {
 }
 
 /** Only the slice of TokenStoreService the guards and PermissionsService read. */
-function stubStore(authenticated: boolean, roles: Role[] = [], gates: GatesState = {}) {
+function stubStore(
+  authenticated: boolean,
+  roles: Role[] = [],
+  gates: GatesState = {},
+): Pick<
+  TokenStoreService,
+  | 'isAuthenticated'
+  | 'roles'
+  | 'isAdmin'
+  | 'organizationId'
+  | 'organizationSlug'
+  | 'hasAnyRole'
+  | 'accountStatus'
+  | 'mustChangePassword'
+  | 'onboardingPending'
+  | 'termsReacceptanceRequired'
+  | 'clear'
+> {
+  const authenticatedSignal = signal(authenticated);
+  const rolesSignal = signal(roles);
   return {
-    isAuthenticated: () => authenticated,
-    roles: () => roles,
-    isAdmin: () => roles.includes('ADMIN'),
+    isAuthenticated: authenticatedSignal.asReadonly(),
+    roles: rolesSignal.asReadonly(),
+    isAdmin: signal(roles.includes('ADMIN')).asReadonly(),
+    organizationId: signal<string | null>('org-1').asReadonly(),
+    organizationSlug: signal<string | null>(null).asReadonly(),
     hasAnyRole: (allowed: Role[]) => roles.some(role => allowed.includes(role)),
-    accountStatus: () => gates.accountStatus ?? 'ACTIVE',
-    mustChangePassword: () => gates.mustChangePassword ?? false,
-    onboardingPending: () => gates.onboardingPending ?? false,
-    termsReacceptanceRequired: () => gates.termsReacceptanceRequired ?? false,
+    accountStatus: signal(gates.accountStatus ?? 'ACTIVE').asReadonly(),
+    mustChangePassword: signal(gates.mustChangePassword ?? false).asReadonly(),
+    onboardingPending: signal(gates.onboardingPending ?? false).asReadonly(),
+    termsReacceptanceRequired: signal(gates.termsReacceptanceRequired ?? false).asReadonly(),
+    clear: vi.fn(),
   };
 }
 
-function setup(authenticated: boolean, roles: Role[] = [], gates: GatesState = {}) {
+/** A route with no ancestors, so no `:slug` param is on the way to the guarded page. */
+function routeStub(): never {
+  return { pathFromRoot: [] } as never;
+}
+
+function setup(authenticated: boolean, roles: Role[] = [], gates: GatesState = {}): Router {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
+      {
+        provide: UserCapabilitiesService,
+        useValue: {
+          state: (): CapabilityLoadState => 'error',
+          ensureLoaded: (): Observable<CapabilityLoadState> => of('error'),
+          has: (_permission: string): boolean => false,
+        },
+      },
       { provide: TokenStoreService, useValue: stubStore(authenticated, roles, gates) },
     ],
   });
@@ -82,26 +128,56 @@ describe('authGuard', () => {
   it('lets an authenticated visitor through', () => {
     setup(true);
     const result = TestBed.runInInjectionContext(() =>
-      authGuard({} as never, { url: '/perfil' } as never),
+      authGuard(routeStub(), { url: '/perfil' } as never),
     );
     expect(result).toBe(true);
+  });
+
+  it('sends an anonymous visitor on a link naming no organization to the platform login, never to a default one', () => {
+    setup(false);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => authGuard(routeStub(), { url: '/perfil' } as never)),
+    );
+    expect(tree.toString().startsWith('/platform/login')).toBe(true);
+    expect(tree.toString()).not.toContain('/o/');
+  });
+
+  it('keeps an anonymous visitor of a platform page on the platform login', () => {
+    setup(false);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() =>
+        authGuard(routeStub(), { url: '/platform/organizations' } as never),
+      ),
+    );
+    expect(tree.toString().startsWith('/platform/login')).toBe(true);
   });
 
   it('sends an anonymous visitor to /login carrying where they were headed', () => {
     setup(false);
     const tree = asUrlTree(
-      TestBed.runInInjectionContext(() => authGuard({} as never, { url: '/perfil' } as never)),
+      TestBed.runInInjectionContext(() => authGuard(routeStub(), { url: '/perfil' } as never)),
     );
     expect(tree.toString()).toContain('/login');
     expect(tree.queryParams['returnUrl']).toBe('/perfil');
-    expect(tree.queryParams['reason']).toBe('not-authenticated');
+    expect(tree.queryParams['reason']).toBeUndefined();
+  });
+
+  it('sends an anonymous visitor of an organization page to a login with no banner', () => {
+    setup(false);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() =>
+        authGuard(routeStub(), { url: '/o/tup/dashboard' } as never),
+      ),
+    );
+    expect(tree.toString().startsWith('/o/tup/login')).toBe(true);
+    expect(tree.queryParams['reason']).toBeUndefined();
   });
 
   it('gives the login the reason a session was lost at boot', () => {
     setup(false);
     TestBed.inject(SessionNoticeService).lossReason.set('session-expired');
     const tree = asUrlTree(
-      TestBed.runInInjectionContext(() => authGuard({} as never, { url: '/perfil' } as never)),
+      TestBed.runInInjectionContext(() => authGuard(routeStub(), { url: '/perfil' } as never)),
     );
     expect(tree.queryParams['reason']).toBe('session-expired');
   });
@@ -112,13 +188,13 @@ describe('guestGuard', () => {
 
   it('lets an anonymous visitor reach the auth screens', () => {
     setup(false);
-    expect(TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never))).toBe(true);
+    expect(TestBed.runInInjectionContext(() => guestGuard(routeStub(), {} as never))).toBe(true);
   });
 
   it('bounces an authenticated visitor to /dashboard', () => {
     setup(true);
     const tree = asUrlTree(
-      TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never)),
+      TestBed.runInInjectionContext(() => guestGuard(routeStub(), {} as never)),
     );
     expect(tree.toString()).toBe('/dashboard');
   });
@@ -130,7 +206,7 @@ describe('guestGuard', () => {
     const router = setup(true);
     vi.spyOn(router, 'currentNavigation').mockReturnValue({ previousNavigation: {} } as never);
     const info = vi.spyOn(TestBed.inject(ToastService), 'info');
-    TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never));
+    TestBed.runInInjectionContext(() => guestGuard(routeStub(), {} as never));
     expect(info).toHaveBeenCalledWith('already signed in');
   });
 
@@ -139,7 +215,7 @@ describe('guestGuard', () => {
     const router = setup(true);
     vi.spyOn(router, 'currentNavigation').mockReturnValue({ previousNavigation: {} } as never);
     const info = vi.spyOn(TestBed.inject(ToastService), 'info');
-    TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never));
+    TestBed.runInInjectionContext(() => guestGuard(routeStub(), {} as never));
     expect(info).not.toHaveBeenCalled();
   });
 
@@ -147,7 +223,7 @@ describe('guestGuard', () => {
     TestBed.configureTestingModule({ providers: [provideFakeI18n()] });
     setup(true);
     const info = vi.spyOn(TestBed.inject(ToastService), 'info');
-    TestBed.runInInjectionContext(() => guestGuard({} as never, {} as never));
+    TestBed.runInInjectionContext(() => guestGuard(routeStub(), {} as never));
     expect(info).not.toHaveBeenCalled();
   });
 });
@@ -171,12 +247,32 @@ describe('gatesGuard', () => {
     expect(tree.toString()).toBe('/account-pending');
   });
 
+  it('ends a suspended session and sends it to the login, never to /account-pending', () => {
+    setup(true, ['STUDENT'], { accountStatus: 'SUSPENDED' });
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/login?reason=account-suspended');
+    expect(TestBed.inject(TokenStoreService).clear).toHaveBeenCalledTimes(1);
+  });
+
   it('sends a forced password change to /change-password', () => {
     setup(true, ['STUDENT'], { mustChangePassword: true });
     const tree = asUrlTree(
       TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
     );
     expect(tree.toString()).toBe('/change-password');
+  });
+
+  it('keeps a gate redirect inside the organization from the first navigation', () => {
+    const router = setup(true, ['STUDENT'], { mustChangePassword: true });
+    const target = router.parseUrl('/o/tup/courses?page=2');
+    vi.spyOn(router, 'currentNavigation').mockReturnValue({ initialUrl: target } as Navigation);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+
+    expect(tree.toString()).toBe('/o/tup/change-password');
   });
 
   it('sends pending onboarding to /onboarding', () => {
@@ -292,6 +388,29 @@ describe('permissionGuard', () => {
     expect(tree.toString()).toBe('/dashboard');
   });
 
+  it('redirects instead of throwing when the capability load ends without a value', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: UserCapabilitiesService,
+          useValue: {
+            state: (): CapabilityLoadState => 'loading',
+            ensureLoaded: (): Observable<CapabilityLoadState> => EMPTY,
+            has: (_permission: string): boolean => false,
+          },
+        },
+        { provide: TokenStoreService, useValue: stubStore(true, ['PROFESSOR']) },
+      ],
+    });
+    const result = TestBed.runInInjectionContext(() =>
+      permissionGuard('readOrganizationPacks')({}, [], {} as PartialMatchRouteSnapshot),
+    );
+
+    const tree = asUrlTree(await firstValueFrom(result as Observable<unknown>));
+    expect(tree.toString()).toBe('/dashboard');
+  });
+
   it('lets an ADMIN into user creation (createUsers)', () => {
     setup(true, ['ADMIN']);
     const result = TestBed.runInInjectionContext(() =>
@@ -320,7 +439,8 @@ describe('returnUrl through a real navigation', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
-          { path: 'login', component: Blank },
+          // A visitor with no organization in the URL or the session signs in at the platform login.
+          { path: 'platform/login', component: Blank },
           {
             path: '',
             canActivate: [authGuard],
@@ -344,12 +464,12 @@ describe('returnUrl through a real navigation', () => {
   it('keeps the destination of a plain guarded route', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/perfil');
-    expect(router.url).toBe('/login?returnUrl=%2Fperfil&reason=not-authenticated');
+    expect(router.url).toBe('/platform/login?returnUrl=%2Fperfil');
   });
 
   it('keeps the destination of a ROLE-guarded route for an anonymous visitor', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/admin/users');
-    expect(router.url).toBe('/login?returnUrl=%2Fadmin%2Fusers&reason=not-authenticated');
+    expect(router.url).toBe('/platform/login?returnUrl=%2Fadmin%2Fusers');
   });
 });

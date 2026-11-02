@@ -17,15 +17,15 @@ import {
 } from '@angular/core';
 
 import {
+  AccentService,
   AppearanceService,
-  ThemeService,
-  PaletteService,
   GenericButton,
   GenericCallout,
   GenericStatusLabel,
+  PaletteService,
+  ThemeService,
 } from '@2026-p4-fe/ui';
 
-import { AccentService } from '../../../../../core/accent/accent.service';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
@@ -41,6 +41,7 @@ import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-l
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { mandatoryConditionKind } from '../../data-access/mandatory-conditions';
 import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
@@ -62,6 +63,7 @@ import {
   challengeBriefChips,
 } from '../../ui/launch-hero/launch-hero.component';
 import { WorkspaceChipComponent } from '../../ui/workspace-chip/workspace-chip.component';
+import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
 
 /** Session status tones mapped to the tones of the kit status label. */
 const STATUS_LABEL_TONES = {
@@ -98,6 +100,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
   selector: 'app-attempt-launch-page',
   imports: [
     AttemptLaunchBriefComponent,
+    GradeReviewNoticeComponent,
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
@@ -111,6 +114,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
   ],
   template: `
     <section class="page launch">
+      <tpi-grade-review-notice [attemptId]="attemptId()" />
       <app-launch-hero
         [heading]="title()"
         [titleLoading]="titleLoading()"
@@ -133,6 +137,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           [markdown]="statementIsMarkdown()"
           [loading]="detailLoading()"
           [failed]="detailFailed()"
+          [mandatoryKind]="mandatoryKind()"
         />
 
         @if (firstLanguageDownload()) {
@@ -228,6 +233,12 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           @if (lastSignalText(); as lastSignal) {
             <p class="launch-signal" data-testid="last-signal">
               {{ 'attemptLaunch.lastSignal' | t: { time: lastSignal } }}
+            </p>
+          }
+          <!-- The poll is quiet: when it fails, this sentence says the status may be old. -->
+          @if (statusStale()) {
+            <p class="launch-signal" data-testid="status-stale">
+              {{ 'attemptLaunch.statusStale' | t }}
             </p>
           }
         </div>
@@ -364,6 +375,29 @@ export class AttemptLaunchPageComponent {
         ? previous.value
         : null),
   });
+  /**
+   * Whether the last status read failed, so the status shown is the last one known. It holds
+   * while the next read is in flight, and clears with the first read that answers.
+   */
+  readonly statusStale = linkedSignal<
+    {
+      readonly attemptId: string | undefined;
+      readonly failed: boolean;
+      readonly answered: boolean;
+    },
+    boolean
+  >({
+    source: () => ({
+      attemptId: this.attemptId(),
+      failed: this.statusResource.error() !== undefined,
+      answered: this.statusResource.hasValue(),
+    }),
+    computation: (next, previous) => {
+      if (next.failed) return true;
+      if (next.answered || !previous || previous.source.attemptId !== next.attemptId) return false;
+      return previous.value;
+    },
+  });
   readonly shell = signal<RunCommandShell>('powershell');
   /** Until when the backend asked to wait before another code (rate limit). */
   private readonly waitUntilMs = linkedSignal<string | undefined, number>({
@@ -418,6 +452,8 @@ export class AttemptLaunchPageComponent {
   readonly statementIsMarkdown = computed(() =>
     rendersStatementAsMarkdown(this.challengeDetail()?.type),
   );
+  /** The requirement every new attempt of this challenge is pinned to, from its exact type. */
+  readonly mandatoryKind = computed(() => mandatoryConditionKind(this.challengeDetail()?.type));
   /** Language, difficulty and modality as chips; empty until the challenge is read. */
   readonly languageCatalog = inject(LanguageCatalogService);
   readonly firstLanguageDownload = computed(() => {

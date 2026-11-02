@@ -1,5 +1,6 @@
 /* The suitcase stretches its card to the height the inventory gives it. */
 :host {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
 }
@@ -16,7 +17,8 @@
   flex: 1;
 }
 
-/* The backpack showcase on top, centered, with the slots in use under it. */
+/* The backpack showcase on top, centered, with the slots in use under it (beside it on short
+   desktop windows, see below). */
 .pack-head {
   display: flex;
   flex-direction: column;
@@ -24,7 +26,8 @@
   gap: var(--space-2);
 }
 
-/* Under the backpack: the title, the meter of the slots and, last, how many are in use. */
+/* Under the backpack (or beside it): the title, the meter of the slots and, last, how many are
+   in use. */
 .pack-meta {
   display: flex;
   flex-direction: column;
@@ -192,6 +195,49 @@
   }
 }
 
+/* The full inventory keeps that compact look up to 900px of height, where the page still does not
+   fit otherwise, and puts the title and the slots in use beside the backpack instead of under it:
+   that height goes to the three rows and the status line. The map menu lays its suitcase out in
+   its own grid, so it keeps the block above as it is. */
+@media (width >= 900px) and (height < 900px) {
+  .suitcase-body:not(.horizontal) {
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .suitcase-body:not(.horizontal) .pack-head {
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+
+  /* The title and the meter keep their width: the backpack is the one that gives way, down to
+     its readable floor (the 3D viewer has no content width of its own to stop it). */
+  .suitcase-body:not(.horizontal) .pack-meta {
+    flex-shrink: 0;
+    align-items: flex-start;
+  }
+
+  .suitcase-body:not(.horizontal) .pack-art {
+    min-width: 10rem;
+    width: clamp(10rem, calc(100dvh - 37.5rem), 12rem);
+  }
+
+  /* Beside the backpack, the count needs no room under it. */
+  .suitcase-body:not(.horizontal) .meta {
+    margin-bottom: 0;
+  }
+
+  .suitcase-body:not(.horizontal) .compartment {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  /* TODO(ui-kit): generic-item-slot has a fixed 72px size, drawn a fifth smaller as above. */
+  .suitcase-body:not(.horizontal) .drop {
+    zoom: 0.8;
+  }
+}
+
 @media (width < 620px) {
   .compartment {
     grid-template-columns: minmax(0, 1fr);
@@ -200,4 +246,43 @@
   .slots {
     justify-content: flex-start;
   }
+}
+
+/* Use the menu width, rather than the viewport: the sidebar also occupies space. */
+@container (min-width: 28rem) {
+  .suitcase-body.horizontal {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: center;
+    padding: var(--space-3);
+  }
+
+  .horizontal .pack-head {
+    min-width: 0;
+  }
+
+  .horizontal .compartments {
+    min-width: 0;
+  }
+
+  .horizontal .compartment {
+    padding: var(--space-2);
+    gap: var(--space-2);
+  }
+
+  .horizontal .target {
+    grid-column: 1 / -1;
+  }
+
+  .horizontal .target:empty {
+    display: none;
+  }
+}
+
+/* The menu already provides the surface; avoid a second card around its contents. */
+.suitcase-body.horizontal {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
 }

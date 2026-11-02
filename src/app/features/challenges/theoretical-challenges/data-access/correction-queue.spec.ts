@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { GradedAnswer, groupQueue, nextToGrade, pageWindow } from './correction-queue';
+import { GradedAnswer, groupQueue, nextToGrade } from './correction-queue';
 import { PendingCorrection } from './manual-correction.models';
 
 const item = (
@@ -40,6 +40,26 @@ describe('correction queue (HU123)', () => {
       expect(groups.map(group => group.contentId)).toEqual(['content-1', 'content-2']);
       expect(groups.map(group => group.position)).toEqual([1, 2]);
       expect(groups[0]?.answers.map(answer => answer.item.correctionId)).toEqual(['a', 'c']);
+    });
+
+    it('puts the answers to the same question together, in the order each question first showed up', () => {
+      const asked = (id: string, statement: string): PendingCorrection => ({
+        ...item(id),
+        statement,
+      });
+      const [group] = groupQueue(
+        [
+          asked('a', 'Polimorfismo'),
+          asked('b', 'Herencia'),
+          asked('c', 'Polimorfismo'),
+          asked('d', 'Herencia'),
+        ],
+        [],
+        [],
+        ['a', 'b', 'c', 'd'],
+      );
+
+      expect(group?.answers.map(answer => answer.item.correctionId)).toEqual(['a', 'c', 'b', 'd']);
     });
 
     it('keeps a graded answer in its place instead of moving it to the end', () => {
@@ -107,25 +127,6 @@ describe('correction queue (HU123)', () => {
 
       const [done] = groupQueue([item('a')], [], [], ['a']);
       expect(nextToGrade(done, 'a')).toBeNull();
-    });
-  });
-
-  describe('pageWindow', () => {
-    it('shows every number when they fit', () => {
-      expect(pageWindow(5, 2)).toEqual([0, 1, 2, 3, 4]);
-    });
-
-    it('shows the first, the last and the neighbours of the current one, with gaps between', () => {
-      expect(pageWindow(20, 9)).toEqual([0, 'gap', 8, 9, 10, 'gap', 19]);
-    });
-
-    it('shows a single hidden number instead of a gap', () => {
-      expect(pageWindow(20, 2)).toEqual([0, 1, 2, 3, 'gap', 19]);
-    });
-
-    it('works with no answer on screen and with an empty group', () => {
-      expect(pageWindow(10, -1)).toEqual([0, 'gap', 9]);
-      expect(pageWindow(0, -1)).toEqual([]);
     });
   });
 });

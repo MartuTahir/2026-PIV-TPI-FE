@@ -3,6 +3,9 @@ export interface UnreadCountResponse {
   count: number;
 }
 
+/** Origin of notification text: SYSTEM for template strings, CUSTOM for admin or free-text. */
+export type NotificationTextSource = 'SYSTEM' | 'CUSTOM';
+
 /** One in-app notification addressed to the signed-in user. */
 export interface UserNotification {
   readonly id: string;
@@ -29,28 +32,18 @@ export interface UserNotification {
   readonly actionPayload?: string | Record<string, unknown> | null;
   readonly actionExecutedAt?: string | null;
   readonly isActionExecuted?: boolean;
-}
-
-/** Helper to determine if an actionable notification has already been executed. */
-export function isActionExecuted(notification: UserNotification): boolean {
-  return notification.isActionExecuted === true || notification.actionExecutedAt != null;
-}
-
-/** Response returned by `POST /api/notifications/{id}/execute-action`. */
-export interface ExecuteActionResponse {
-  readonly success: boolean;
-  readonly message: string;
-  readonly notifiedCount?: number;
-  readonly executedAt: string;
-  readonly notification?: UserNotification;
+  readonly textSource?: NotificationTextSource | null;
+  readonly params?: Record<string, unknown> | null;
 }
 
 /** One page of the notification history. */
 export interface UserNotificationsPage {
   items: UserNotification[];
+  notifications?: UserNotification[];
   page: number;
   size: number;
   total: number;
+  totalElements?: number;
   totalPages: number;
   hasNext: boolean;
 }

@@ -14,7 +14,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
-import { LocalDateTimePipe, LocalDayPipe } from '../../../../core/format';
+import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { creditLabelKey } from '../../../../shared/ai-credits/data-access/ai-credit-format';
@@ -32,7 +32,6 @@ import type { ProfessorCreditMovement } from '../../data-access/course-ai-credit
   imports: [
     NgTemplateOutlet,
     LocalDateTimePipe,
-    LocalDayPipe,
     TPipe,
     GenericBadge,
     GenericButton,

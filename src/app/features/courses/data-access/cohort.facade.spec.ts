@@ -33,12 +33,15 @@ class MockCoursesService {
   readonly mockLoading: WritableSignal<boolean> = signal(false);
   readonly mockError: WritableSignal<unknown> = signal(undefined);
   reloadCalled = false;
+  searchSignal?: () => string;
 
   getMyCohortsResource(
     _statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     _pageSignal?: () => number,
     _sizeSignal?: () => number,
+    searchSignal?: () => string,
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    this.searchSignal = searchSignal;
     return {
       value: this.mockData,
       isLoading: this.mockLoading,
@@ -87,6 +90,13 @@ describe('CohortFacade', () => {
     expect(facade.isLoading()).toBe(false);
     expect(facade.error()).toBeUndefined();
     expect(facade.isEmpty()).toBe(false);
+  });
+
+  it('applies server search only from three trimmed characters and clears shorter queries', () => {
+    for (const query of ['', 'a', 'al', ' al ', ' alg ', 'al', '']) {
+      facade.search.set(query);
+      expect(serviceMock.searchSignal?.()).toBe(query.trim().length >= 3 ? query.trim() : '');
+    }
   });
 
   describe('Tab Selection & Empty State Descriptions', () => {
@@ -181,6 +191,27 @@ describe('CohortFacade', () => {
     it('invokes reload on the reactive cohorts resource', () => {
       expect(serviceMock.reloadCalled).toBe(false);
       facade.reload();
+      expect(serviceMock.reloadCalled).toBe(true);
+    });
+
+    it('forces reload when setting the same active tab', () => {
+      expect(facade.selectedTab()).toBe('ACTIVE');
+      serviceMock.reloadCalled = false;
+      facade.setTab('ACTIVE');
+      expect(serviceMock.reloadCalled).toBe(true);
+    });
+
+    it('resets tab, page and pageSize and reloads on reset()', () => {
+      facade.setTab('ARCHIVED');
+      facade.page.set(3);
+      facade.pageSize.set(50);
+      serviceMock.reloadCalled = false;
+
+      facade.reset('ACTIVE', 10);
+
+      expect(facade.selectedTab()).toBe('ACTIVE');
+      expect(facade.page()).toBe(0);
+      expect(facade.pageSize()).toBe(10);
       expect(serviceMock.reloadCalled).toBe(true);
     });
   });

@@ -198,7 +198,7 @@ describe('ChallengeRubricOverlayEditorPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith([
       '/courses',
       'c1',
-      'settings',
+      'ai-consumption',
       'calibration',
       'challenges',
       'ch1',

@@ -57,7 +57,7 @@
   }
 
   <div class="links">
-    <a class="link" routerLink="/forgot-password" (click)="goToForgot($event)">
+    <a class="link" [routerLink]="forgotPasswordUrl" (click)="goToForgot($event)">
       {{ 'auth.login.forgot' | t }}
     </a>
   </div>

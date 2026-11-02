@@ -36,6 +36,12 @@
   display: block;
 }
 
+/* The management entry replaces the shop in the same slot, centred in it. */
+.manage-widget {
+  display: grid;
+  place-items: center;
+}
+
 /* Wide enough for two offer columns beside the sections: the shop on the left, the sections in a
    column on the right (67rem = two 22rem offer cards, the card padding and the side column). */
 @container (width >= 67rem) {
@@ -87,4 +93,11 @@
 
 :host-context(.market-fixed-viewport) .shop-widget app-catalog-page {
   height: 100%;
+}
+
+/* Without the shop slot (no shopping and no management) the teasers share the width evenly. */
+.dashboard.no-shop,
+:host-context(.market-fixed-viewport) .dashboard.no-shop {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  grid-template-rows: none;
 }

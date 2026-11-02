@@ -118,6 +118,9 @@ const COPY_ERROR_REASONS: Readonly<Record<string, string>> = {
 /** Pause between polls of a pending copy operation (G09-HU46, slice F3). */
 export const MARKETPLACE_COPY_POLL_MS = 1500;
 
+/** Consecutive transient failures of a copy before it gives up (about 15 s at the poll pause). */
+export const MARKETPLACE_COPY_MAX_TRANSIENT_FAILURES = 10;
+
 /**
  * Professors' challenge marketplace catalog (G09-HU46, slice F1).
  *
@@ -175,6 +178,17 @@ export class ChallengeMarketplacePageComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly authors = inject(UserLookupService);
   private copyTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Transient failures in a row of the attempt in flight; any answer from the engine resets it. */
+  private transientFailures = 0;
+  /** The attempt in flight, so giving up can keep its key. */
+  private attempt: { challengeId: string; sharingId: string; key: string } | undefined;
+  /**
+   * The attempts that gave up with an ambiguous outcome, by challenge: the engine may have created
+   * the copy. The next try of the same challenge replays its key, so it gets that operation, not a
+   * second draft, even if other challenges were copied in between. An answer from the engine for
+   * the challenge ends its entry.
+   */
+  private readonly abandoned = new Map<string, string>();
 
   /** Copy flow of the challenge being copied; only one attempt runs at a time. */
   readonly copyState = signal<CopyFlowState | undefined>(undefined);
@@ -371,6 +385,12 @@ export class ChallengeMarketplacePageComponent {
     persistViewMode(MARKETPLACE_VIEW_KEY, mode);
   }
 
+  /** A copy is on its way: the others wait, since only one runs at a time. */
+  readonly copyInFlight = computed(() => {
+    const phase = this.copyState()?.phase;
+    return phase === 'requesting' || phase === 'pending';
+  });
+
   /** Copy phase of one challenge; every other card stays idle. */
   phaseFor(challengeId: string): CopyFlowPhase {
     const state = this.copyState();
@@ -378,8 +398,9 @@ export class ChallengeMarketplacePageComponent {
   }
 
   /**
-   * Starts one logical copy attempt. Each click generates a fresh idempotency
-   * key, so a deliberate new attempt never replays an old operation (G09-HU46).
+   * Starts one logical copy attempt. Each click generates a fresh idempotency key, so a deliberate
+   * new attempt never replays an old operation (G09-HU46); the one exception is a challenge whose
+   * last attempt gave up without an answer, which replays its key so it cannot create two drafts.
    */
   copyChallenge(item: MarketplaceChallenge): void {
     const phase = this.copyState()?.phase;
@@ -387,8 +408,12 @@ export class ChallengeMarketplacePageComponent {
       return;
     }
     clearTimeout(this.copyTimer);
+    const replay = this.abandoned.get(item.id);
+    this.transientFailures = 0;
+    const key = replay ?? crypto.randomUUID();
+    this.attempt = { challengeId: item.id, sharingId: item.sharingId, key };
     this.copyState.set({ challengeId: item.id, phase: 'requesting' });
-    this.sendCopyRequest(item.id, item.sharingId, crypto.randomUUID());
+    this.sendCopyRequest(item.id, item.sharingId, key);
   }
 
   /**
@@ -405,7 +430,9 @@ export class ChallengeMarketplacePageComponent {
         next: operation => this.applyOperation(challengeId, operation),
         error: (error: unknown) => {
           if (isTransientCopyError(error)) {
-            this.schedulePostRetry(challengeId, sharingId, idempotencyKey);
+            if (this.countTransientFailure()) {
+              this.schedulePostRetry(challengeId, sharingId, idempotencyKey);
+            }
           } else {
             this.failCopy(challengeId, error);
           }
@@ -426,6 +453,8 @@ export class ChallengeMarketplacePageComponent {
 
   /** Moves the flow to the state the engine reported, polling while pending. */
   private applyOperation(challengeId: string, operation: CopyOperation): void {
+    this.transientFailures = 0;
+    this.abandoned.delete(challengeId);
     if (operation.status === 'COMPLETED') {
       clearTimeout(this.copyTimer);
       this.copyState.set({
@@ -475,7 +504,9 @@ export class ChallengeMarketplacePageComponent {
               return;
             }
             if (isTransientCopyError(error)) {
-              this.schedulePoll(operationId);
+              if (this.countTransientFailure()) {
+                this.schedulePoll(operationId);
+              }
             } else {
               this.failCopy(current.challengeId, error);
             }
@@ -484,9 +515,34 @@ export class ChallengeMarketplacePageComponent {
     }, MARKETPLACE_COPY_POLL_MS);
   }
 
+  /**
+   * Counts one more transient failure in a row.
+   *
+   * @returns true while the attempt may go on; false once it gave up, which ends the flow as
+   *   unavailable and unblocks the other copies. The key is kept for the next try.
+   */
+  private countTransientFailure(): boolean {
+    this.transientFailures++;
+    if (this.transientFailures < MARKETPLACE_COPY_MAX_TRANSIENT_FAILURES) {
+      return true;
+    }
+    clearTimeout(this.copyTimer);
+    const current = this.attempt;
+    if (current) {
+      this.abandoned.set(current.challengeId, current.key);
+      this.copyState.set({
+        challengeId: current.challengeId,
+        phase: 'failed',
+        errorCode: 'COPY_UNAVAILABLE',
+      });
+    }
+    return false;
+  }
+
   /** Ends the flow with a functional reason, never an HTTP-code placeholder. */
   private failCopy(challengeId: string, error: unknown): void {
     clearTimeout(this.copyTimer);
+    this.abandoned.delete(challengeId);
     const status = challengeErrorStatus(error);
     const fallback =
       status === 401 || status === 403

@@ -32,6 +32,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -75,6 +76,9 @@ const VIEW_KEY = 'tpi.view.marketplace.auctions';
 const LIST_SIZE = 100;
 const MODES = ['ALL', 'VISIBLE', 'BLIND'] as const;
 const SORTS = ['schedule', 'updated', 'created'] as const;
+
+/** Status groups only the history of ended and cancelled auctions lists. */
+const HISTORY_GROUPS: ReadonlySet<string> = new Set(['ENDED', 'CANCELLED']);
 type AuctionSort = (typeof SORTS)[number];
 
 /** Server order of the drafts for each order of the page. */
@@ -337,6 +341,10 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
       >
         <div class="schedule-body">
           <p>{{ 'marketplace.professor.auctions.modals.scheduleBody' | t }}</p>
+          @if (scheduleFailure(); as failure) {
+            <!-- The dialog stays open with the chosen date: the failure is told here, not in a toast. -->
+            <generic-callout tone="danger" density="compact">{{ failure }}</generic-callout>
+          }
           <generic-date-time-field
             [required]="true"
             [label]="'marketplace.professor.auctions.modals.scheduleLabel' | t"
@@ -374,6 +382,7 @@ const DRAFT_SORT: Readonly<Record<AuctionSort, AuctionDraftSort>> = {
 })
 export class AuctionsManagePageComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly service = inject(AuctionManageService);
   private readonly permissions = inject(PermissionsService);
   private readonly context = inject(CourseMarketContextService);
@@ -455,16 +464,30 @@ export class AuctionsManagePageComponent {
       : this.auctions().filter(auction => auction.mode === mode);
   });
 
+  /**
+   * Without the history (TODO(backend) in `AuctionManageService.history`) the ended and
+   * cancelled groups would always count 0 and filter to an empty list, as if there were none:
+   * they are left out unless another list brought one, or the person had already chosen it.
+   */
   readonly statusOptions = computed((): GenericFilterChipOption[] => {
     this.i18n.lang();
-    return (['ALL', ...AUCTION_STATUS_GROUPS] as const).map(value => ({
-      value,
-      label: this.i18n.t(`marketplace.professor.auctions.group.${value}`),
-      count:
-        value === 'ALL'
-          ? this.ofMode().length
-          : this.ofMode().filter(auction => auctionStatusGroup(auction.status) === value).length,
-    }));
+    const historyMissing = this.historyUnavailable();
+    return (['ALL', ...AUCTION_STATUS_GROUPS] as const)
+      .map(value => ({
+        value,
+        label: this.i18n.t(`marketplace.professor.auctions.group.${value}`),
+        count:
+          value === 'ALL'
+            ? this.ofMode().length
+            : this.ofMode().filter(auction => auctionStatusGroup(auction.status) === value).length,
+      }))
+      .filter(
+        option =>
+          !historyMissing ||
+          !HISTORY_GROUPS.has(option.value) ||
+          option.count > 0 ||
+          option.value === this.statusFilter(),
+      );
   });
 
   readonly modeOptions = computed((): GenericFilterChipOption[] => {
@@ -509,7 +532,7 @@ export class AuctionsManagePageComponent {
           (status === 'ALL' || auctionStatusGroup(auction.status) === status) &&
           (!query || searchable(auction.lot?.name).includes(query)),
       )
-      .map(auction => toAuctionCardView(this.i18n, auction));
+      .map(auction => toAuctionCardView(this.i18n, this.format, auction));
   });
 
   readonly requestedPage = linkedSignal({
@@ -550,6 +573,8 @@ export class AuctionsManagePageComponent {
   /** Opening typed in the schedule dialog (`yyyy-MM-ddTHH:mm`). */
   readonly scheduleAt = signal('');
   private readonly scheduleTried = signal(false);
+  /** Why the last schedule attempt failed; the dialog stays open with the chosen date. */
+  readonly scheduleFailure = signal<string | null>(null);
 
   readonly scheduleError = computed(() => {
     this.i18n.lang();
@@ -605,6 +630,7 @@ export class AuctionsManagePageComponent {
       case 'schedule':
         this.scheduleAt.set('');
         this.scheduleTried.set(false);
+        this.scheduleFailure.set(null);
         this.scheduleOpen.set(true);
         break;
       case 'cancel':
@@ -652,6 +678,7 @@ export class AuctionsManagePageComponent {
     const at = this.scheduleAt();
     if (!at) return;
     const start = toAuctionStart(at);
+    this.scheduleFailure.set(null);
     this.run(
       (course, auction) =>
         this.versioned(course, auction, version =>
@@ -659,9 +686,10 @@ export class AuctionsManagePageComponent {
         ),
       () =>
         this.i18n.t('marketplace.professor.auctions.toasts.scheduled', {
-          date: formatAuctionDateTime(start),
+          date: formatAuctionDateTime(start, this.format),
         }),
       () => this.scheduleOpen.set(false),
+      message => this.scheduleFailure.set(message),
     );
   }
 
@@ -674,11 +702,16 @@ export class AuctionsManagePageComponent {
     return this.service.versionOf(course, auction.id, auction.version).pipe(switchMap(command));
   }
 
-  /** Sends one command for the target auction, then says what happened and reads every list again. */
+  /**
+   * Sends one command for the target auction, then says what happened and reads every list again.
+   * `done` runs after a success; a failure goes to `failed` when given (a dialog that keeps what was
+   * typed), otherwise `done` runs too and the failure is a toast.
+   */
   private run(
     command: (course: string, auction: AuctionCardView) => Observable<AuctionResponse>,
     success: () => string,
     done: () => void = () => undefined,
+    failed?: (message: string) => void,
   ): void {
     const auction = this.target();
     if (!auction || this.readOnly() || this.busyId() !== null) return;
@@ -693,14 +726,17 @@ export class AuctionsManagePageComponent {
       },
       error: (error: unknown) => {
         this.busyId.set(null);
-        done();
-        this.toast.error(
-          marketErrorMessage(
-            this.i18n,
-            error,
-            this.i18n.t('marketplace.professor.auctions.toasts.error'),
-          ),
+        const message = marketErrorMessage(
+          this.i18n,
+          error,
+          this.i18n.t('marketplace.professor.auctions.toasts.error'),
         );
+        if (failed) {
+          failed(message);
+          return;
+        }
+        done();
+        this.toast.error(message);
       },
     });
   }

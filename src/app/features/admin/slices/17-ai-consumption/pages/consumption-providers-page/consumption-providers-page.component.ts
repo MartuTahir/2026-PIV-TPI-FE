@@ -27,6 +27,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -421,7 +422,11 @@ function sortValue(item: ProviderConsumption, field: string): string | number {
           [empty]="false"
           (retry)="credentials.reload()"
         >
-          <app-key-funds-table [items]="filteredKeys()" (loadRequest)="onKeyLoad($event)" />
+          <app-key-funds-table
+            [items]="filteredKeys()"
+            [editable]="canEditFunds()"
+            (loadRequest)="onKeyLoad($event)"
+          />
         </app-consumption-state>
       </section>
 
@@ -438,6 +443,13 @@ export class ConsumptionProvidersPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly permissions = inject(PermissionsService);
+
+  /**
+   * The global key funds are written with `llm.consumption.write`, a code only the platform pack
+   * holds: an organization ADMIN reads the balances without the load and correct actions.
+   */
+  readonly canEditFunds = computed(() => this.permissions.can('manageAiFunds'));
 
   protected readonly help = AI_CONSUMPTION_HELP_TOPICS;
 

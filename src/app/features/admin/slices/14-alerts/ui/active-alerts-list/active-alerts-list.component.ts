@@ -15,13 +15,16 @@ import {
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericDropdown,
   GenericEmptyState,
   GenericInput,
+  GenericMenuItem,
   GenericPagination,
   GenericSkeleton,
   GenericSegmented,
   GenericSegmentedOption,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -102,6 +105,7 @@ interface AlertFilters {
     GenericBadge,
     GenericButton,
     GenericCard,
+    GenericDropdown,
     GenericEmptyState,
     GenericInput,
     GenericPagination,
@@ -133,6 +137,9 @@ export class ActiveAlertsListComponent {
 
   /** Emitted when a teacher or administrator clicks "Notificar Alumnos" on an alert (HU23 / S3-30). */
   readonly notify = output<Alert>();
+
+  readonly delete = output<Alert>();
+  readonly deleting = input(false);
 
   /** Search over the indicator, the course and the description. */
   readonly searchName = signal('');
@@ -251,11 +258,35 @@ export class ActiveAlertsListComponent {
     ];
   });
 
+  /**
+   * The only row action: deleting, in the kit's ⋮ menu like every table of the platform with a
+   * destructive action (`ui-standardization` tables §4.2). The page asks for confirmation.
+   */
+  readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'delete', label: this.i18n.t('common.actions.delete'), danger: true }];
+  });
+
+  /** The same action in each card's ⋮, off while a deletion is pending. */
+  readonly cardActions = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'delete',
+        label: this.i18n.t('common.actions.delete'),
+        danger: true,
+        disabled: this.deleting(),
+      },
+    ];
+  });
+
   /** Table rows of the page on screen: the same data the cards show. */
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
     return this.visible().map(alert => ({
       id: alert.id,
+      // Not a column: it names the row's ⋮ menu, so two alerts of one indicator stay apart.
+      name: this.alertName(alert),
       indicator: this.getIndicatorLabel(alert),
       course: this.courseLabel(alert),
       status: this.statusLabel(alert),
@@ -270,6 +301,24 @@ export class ActiveAlertsListComponent {
     return this.visible().find(alert => alert.id === row['id']);
   }
 
+  /** A pick in a row's ⋮ menu: the page confirms before deleting. */
+  onRowAction(row: GenericTableRow): void {
+    const alert = this.alertOf(row);
+    if (alert) {
+      this.delete.emit(alert);
+    }
+  }
+
+  /** "Días de inactividad — Programación IV": tells apart two alerts of one indicator. */
+  alertName(alert: Alert): string {
+    return `${this.getIndicatorLabel(alert)} — ${this.courseLabel(alert)}`;
+  }
+
+  /** Name of a card's ⋮, worded like the table's ("Acciones: …") so both views read the same. */
+  actionsLabel(alert: Alert): string {
+    return `${this.i18n.t(`${LIST_KEYS}.columns.actions`)}: ${this.alertName(alert)}`;
+  }
+
   setMode(mode: ViewMode): void {
     this.mode.set(mode);
     try {
@@ -282,6 +331,11 @@ export class ActiveAlertsListComponent {
   /** Return keyboard focus to the results after explicit pagination. */
   changePage(page: number): void {
     this.page.set(page);
+    this.focusResults();
+  }
+
+  /** Keeps keyboard focus in the results when the action's row is removed. */
+  focusResults(): void {
     this.element.nativeElement.focus();
   }
 

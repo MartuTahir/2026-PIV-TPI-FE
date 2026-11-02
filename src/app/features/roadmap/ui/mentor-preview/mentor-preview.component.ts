@@ -14,7 +14,10 @@ import * as THREE from 'three';
 
 import { TPipe } from '../../../../core/i18n';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
-import { mentorAvatarConfig, type MentorLook } from '../../domain/npc/mentor-look';
+import { mentorAvatarConfig } from '../../domain/npc/mentor-look';
+import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
+import { AvatarAnimationsService } from '../../../harbor/data-access/avatar-animations.service';
+import type { AvatarBuild } from '../../engine/avatar-modular.service';
 
 /* ui-review: 3D scene colors (WebGL clear color and lights), not UI theme tokens */
 const SCENE_BACKGROUND = 0x0f172a;
@@ -26,6 +29,10 @@ const COMPANION_HEIGHT = 0.4;
 const COMPANION_GAP = 0.05;
 /* ui-review: 3D camera headroom factor so the waving arm, fox and shadow are never clipped */
 const TRANSPARENT_FRAMING = 1.7;
+/* Profile previews use the available space more closely while keeping the full avatar in frame. */
+const PLAYER_PREVIEW_FRAMING = 1.15;
+const PREVIEW_KEY_ROTATION = 0.18;
+const PREVIEW_DRAG_SENSITIVITY = 0.01;
 
 const normalizeBoneName = (name: string): string => name.replace(/[._]/g, '').toLowerCase();
 
@@ -117,16 +124,29 @@ function aimBone(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vect
 }
 
 /**
- * 3D preview of the course's guide (T-69.2): the same modular avatar the world builds, in the
- * mage's robe, turning slowly (still when the user prefers reduced motion). Rebuilt on every look
- * change. Without WebGL it shows a short note instead. Only presentation.
+ * 3D preview of an avatar: the guide (Archibaldo, the mage the world builds) or the appearance it
+ * is given, turning slowly (still when the user prefers reduced motion). Without WebGL it shows a
+ * short note instead. Only presentation.
  */
 @Component({
   selector: 'app-mentor-preview',
   imports: [TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="preview" [class.transparent]="transparent()" [class.companion]="!!companion()">
+    <div
+      class="preview"
+      [class.transparent]="transparent()"
+      [class.companion]="!!companion()"
+      [class.player-preview]="!!avatarConfig()"
+      [attr.role]="avatarConfig() ? 'group' : null"
+      [attr.tabindex]="avatarConfig() ? 0 : null"
+      [attr.aria-label]="avatarConfig() ? ('mentorEditor.rotateHint' | t) : null"
+      (keydown)="onPreviewKeydown($event)"
+      (pointerdown)="onPointerDown($event)"
+      (pointermove)="onPointerMove($event)"
+      (pointerup)="onPointerEnd($event)"
+      (pointercancel)="onPointerEnd($event)"
+    >
       <canvas
         #canvas
         class="preview-canvas"
@@ -141,21 +161,29 @@ function aimBone(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vect
   styleUrl: './mentor-preview.component.css',
 })
 export class MentorPreviewComponent {
-  /** Look to show. */
-  readonly look = input.required<MentorLook>();
   /** Name of the guide, for the screen reader description. */
   readonly name = input.required<string>();
   /** Renders without the scene background so the guide stands on the page. */
   readonly transparent = input(false);
+  /** Optional full character appearance for compact player-profile previews. */
+  readonly avatarConfig = input<AvatarModularConfig | null>(null);
   /** Faces the camera and waves with the right arm instead of turning slowly. */
   readonly waving = input(false);
   /** Pet id (e.g. 'fox') that stands beside the guide, on the side opposite his waving arm. */
   readonly companion = input<string | null>(null);
+  /** Optional custom framing distance multiplier. */
+  readonly framing = input<number | null>(null);
+  /** Current player yaw is kept outside the rebuilt model so changing cosmetics preserves rotation. */
+  readonly rotationY = signal(0);
 
   protected readonly webgl = signal(true);
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly avatars = inject(AvatarModularService);
+  private readonly animations = inject(AvatarAnimationsService);
+  private avatarBuild: AvatarBuild | null = null;
+  private currentAvatarConfig: AvatarModularConfig | null = null;
+  private mixer: THREE.AnimationMixer | null = null;
 
   private renderer: THREE.WebGLRenderer | null = null;
   private readonly scene = new THREE.Scene();
@@ -173,14 +201,52 @@ export class MentorPreviewComponent {
   private lastTime = 0;
   private observer: ResizeObserver | null = null;
   private guideBox: THREE.Box3 | null = null;
+  private dragPointerId: number | null = null;
+  private previousPointerX: number | null = null;
 
   constructor() {
     afterNextRender(() => this.start());
     effect(() => {
-      const look = this.look();
-      if (this.renderer) void this.show(look);
+      this.avatarConfig();
+      if (this.renderer) void this.show();
     });
     inject(DestroyRef).onDestroy(() => this.stop());
+  }
+
+  /** Rotate with arrow keys so the 3D editor is usable without dragging. */
+  onPreviewKeydown(event: KeyboardEvent): void {
+    if (!this.avatarConfig()) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    this.setPlayerRotation(
+      this.rotationY() +
+        (event.key === 'ArrowRight' ? PREVIEW_KEY_ROTATION : -PREVIEW_KEY_ROTATION),
+    );
+  }
+
+  onPointerDown(event: PointerEvent): void {
+    if (!this.avatarConfig() || !event.isPrimary || event.button !== 0) return;
+    this.dragPointerId = event.pointerId;
+    this.previousPointerX = event.clientX;
+    (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
+  }
+
+  onPointerMove(event: PointerEvent): void {
+    if (event.pointerId !== this.dragPointerId || this.previousPointerX === null) return;
+    const delta = event.clientX - this.previousPointerX;
+    this.previousPointerX = event.clientX;
+    this.setPlayerRotation(this.rotationY() + delta * PREVIEW_DRAG_SENSITIVITY);
+  }
+
+  onPointerEnd(event: PointerEvent): void {
+    if (event.pointerId !== this.dragPointerId) return;
+    this.dragPointerId = null;
+    this.previousPointerX = null;
+  }
+
+  private setPlayerRotation(yaw: number): void {
+    this.rotationY.set(yaw);
+    if (this.guide && this.avatarConfig()) this.guide.rotation.y = yaw;
   }
 
   private start(): void {
@@ -208,42 +274,104 @@ export class MentorPreviewComponent {
     const sun = new THREE.DirectionalLight(0xffffff, 2);
     sun.position.set(-2, 4, 3);
     this.scene.add(sun);
-    void this.show(this.look());
+    void this.show();
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const loop = (): void => {
       if (this.destroyed || !this.renderer) return;
       const now = performance.now() / 1000;
       const dt = Math.min(now - (this.lastTime || now), 0.1);
       this.lastTime = now;
-      this.placeCompanion();
+      if (this.avatarConfig()) {
+        // The assembler's tick positions flying pets and advances their animation/RGB effects.
+        if (!still) {
+          this.avatarBuild?.tick(now, dt);
+          this.mixer?.update(dt);
+        }
+      } else this.placeCompanion();
       // The idle clip advances first; the procedural arm pose is written afterwards.
-      if (!still) (this.pet?.userData['mixer'] as THREE.AnimationMixer | undefined)?.update(dt);
+      if (!still && !this.avatarConfig())
+        (this.pet?.userData['mixer'] as THREE.AnimationMixer | undefined)?.update(dt);
       if (this.waving()) this.animate(now, still);
-      else if (this.guide && !still) this.guide.rotation.y += 0.008;
+      else if (this.guide && !still && !this.avatarConfig()) this.guide.rotation.y += 0.008;
       this.renderer.render(this.scene, this.camera);
       this.frame = requestAnimationFrame(loop);
     };
     loop();
   }
 
-  /** Builds the guide with the look and frames it; a slower build never replaces a newer one. */
-  private async show(look: MentorLook): Promise<void> {
+  /** Builds the guide (or the given appearance) and frames it; a slower build never replaces a newer one. */
+  private async show(): Promise<void> {
     const ticket = ++this.build;
     let group: THREE.Group;
     let built: Awaited<ReturnType<AvatarModularService['buildAvatar']>>;
+    const companion = this.companion();
+    const config =
+      this.avatarConfig() ??
+      (companion ? { ...mentorAvatarConfig(), pet: companion } : mentorAvatarConfig());
     try {
-      const companion = this.companion();
-      const config = companion
-        ? { ...mentorAvatarConfig(look), pet: companion }
-        : mentorAvatarConfig(look);
+      if (this.avatarConfig() && this.avatarBuild?.updateInPlace && this.currentAvatarConfig) {
+        const prevClass =
+          this.currentAvatarConfig.topStyle || this.currentAvatarConfig.characterClass || 'Knight';
+        const nextClass = config.topStyle || config.characterClass || 'Knight';
+
+        if (prevClass === nextClass) {
+          const prevSnapshot = structuredClone(this.currentAvatarConfig);
+          this.currentAvatarConfig = structuredClone(config);
+          const { groundPetChanged } = await this.avatarBuild.updateInPlace(prevSnapshot, config);
+          if (this.destroyed || ticket !== this.build) return;
+
+          this.avatarBuild.tick(0, 0);
+          if (groundPetChanged) {
+            if (this.pet) this.scene.remove(this.pet);
+            this.pet = this.avatarBuild.groundPet;
+            this.petFitted = false;
+            if (this.pet) this.scene.add(this.pet);
+          }
+          return;
+        }
+      }
+
       built = await this.avatars.buildAvatar(config);
       group = built.group;
     } catch {
       return;
     }
-    if (this.destroyed || ticket !== this.build) return;
+    if (this.destroyed || ticket !== this.build) {
+      built.detach();
+      return;
+    }
+    // Player previews use the same rig clip and pet positioning as the harbor, including reduced motion.
+    let mixer: THREE.AnimationMixer | null = null;
+    if (this.avatarConfig()) {
+      try {
+        const clips = await this.animations.loadClips();
+        const idle = clips.find(clip => clip.name.toLowerCase() === 'idle_a');
+        if (idle) {
+          mixer = new THREE.AnimationMixer(built.body);
+          mixer.clipAction(idle).play();
+          mixer.update(0);
+        }
+      } catch {
+        // A missing animation must not prevent changing or saving appearance.
+      }
+    }
+    if (this.destroyed || ticket !== this.build) {
+      mixer?.stopAllAction();
+      mixer?.uncacheRoot(built.body);
+      built.detach();
+      return;
+    }
+    this.releaseAvatar();
+    this.avatarBuild = built;
+    this.currentAvatarConfig = this.avatarConfig() ? structuredClone(config) : null;
+    this.mixer = mixer;
+    if (this.avatarConfig()) built.tick(0, 0);
     if (this.guide) this.scene.remove(this.guide);
-    group.rotation.y = this.waving() ? 0 : (this.guide?.rotation.y ?? 0.4);
+    group.rotation.y = this.avatarConfig()
+      ? this.rotationY()
+      : this.waving()
+        ? 0
+        : (this.guide?.rotation.y ?? 0.4);
     this.rig = {};
     this.rest.clear();
     if (this.waving()) {
@@ -265,18 +393,34 @@ export class MentorPreviewComponent {
     this.pet = built.groundPet;
     this.petFitted = false;
     if (this.pet) this.scene.add(this.pet);
-    const box = new THREE.Box3().setFromObject(group);
+    // Frame the player body only: pet models and flight positions must not change the zoom.
+    const box = new THREE.Box3().setFromObject(this.avatarConfig() ? built.body : group);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
+    // Flying pets must not shift the player away from the center of the preview column.
+    if (this.avatarConfig())
+      center.x = new THREE.Box3().setFromObject(built.body).getCenter(new THREE.Vector3()).x;
+    const framingHeight = this.avatarConfig() && built.baseHeight ? built.baseHeight : size.y;
+    const framingFactor =
+      this.framing() ??
+      (this.avatarConfig()
+        ? PLAYER_PREVIEW_FRAMING
+        : this.transparent()
+          ? TRANSPARENT_FRAMING
+          : 1.25);
     const distance =
-      (size.y / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) *
-      (this.transparent() ? TRANSPARENT_FRAMING : 1.25);
+      (framingHeight / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) * framingFactor;
     // With a companion the pair is centred: the pet stands on the +x side (the guide's left).
     // Looking a bit above the middle puts the feet lower in the frame: less dead space under them.
-    const lookUp = this.transparent() ? 0.15 : 0.05;
-    const shift = this.pet ? size.y * 0.25 : 0;
-    this.camera.position.set(center.x + shift, center.y + size.y * lookUp, center.z + distance);
-    this.camera.lookAt(center.x + shift, center.y + size.y * lookUp, center.z);
+    // Center player previews on the complete body so the camera does not crop the legs.
+    const lookUp = this.avatarConfig() ? 0 : this.transparent() ? 0.15 : 0.05;
+    const shift = this.pet && !this.avatarConfig() ? size.y * 0.25 : 0;
+    const targetY =
+      this.avatarConfig() && built.baseHeight
+        ? box.min.y + built.baseHeight * 0.5
+        : center.y + size.y * lookUp;
+    this.camera.position.set(center.x + shift, targetY, center.z + distance);
+    this.camera.lookAt(center.x + shift, targetY, center.z);
     this.guideBox = box;
     this.clearShadows();
     if (this.transparent()) this.addShadow(center.x, box.min.y, center.z, size.y * 0.3);
@@ -391,8 +535,19 @@ export class MentorPreviewComponent {
     this.destroyed = true;
     cancelAnimationFrame(this.frame);
     this.pet = null;
+    this.releaseAvatar();
     this.clearShadows();
     this.renderer?.dispose();
     this.renderer = null;
+  }
+
+  /** Scene-owned mixers are released; shared cached geometries remain owned by the avatar service. */
+  private releaseAvatar(): void {
+    this.mixer?.stopAllAction();
+    if (this.avatarBuild) this.mixer?.uncacheRoot(this.avatarBuild.body);
+    this.mixer = null;
+    this.avatarBuild?.detach();
+    this.avatarBuild = null;
+    this.currentAvatarConfig = null;
   }
 }

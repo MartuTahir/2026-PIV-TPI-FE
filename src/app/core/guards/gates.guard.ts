@@ -1,5 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, UrlTree } from '@angular/router';
+
+import { authScopedPath } from '../auth/auth-navigation.util';
 import { I18nPort } from '../i18n';
 import { ToastService } from '../services/toast.service';
 import { TokenStoreService } from '../services/token-store.service';
@@ -37,17 +39,28 @@ export function announceGate(path: GatePath, toast: ToastService, i18n: I18nPort
 export const gatesGuard: CanActivateFn = () => {
   const tokenStore = inject(TokenStoreService);
   const router = inject(Router);
+  const navigation = router.currentNavigation();
+  const attemptedUrl = navigation?.finalUrl ?? navigation?.initialUrl;
+  const routeRouter = {
+    url: attemptedUrl ? router.serializeUrl(attemptedUrl) : router.url,
+  };
 
   if (!tokenStore.isAuthenticated()) {
-    return router.createUrlTree(['/login']);
+    return router.parseUrl(authScopedPath(routeRouter, 'login'));
   }
   const toast = inject(ToastService);
   const i18n = inject(I18nPort, { optional: true });
   const redirect = (path: GatePath): UrlTree => {
     announceGate(path, toast, i18n);
-    return router.createUrlTree([path]);
+    return router.parseUrl(authScopedPath(routeRouter, path));
   };
 
+  // AuthService never stores a suspended account; if one slips through, the session ends here and
+  // the login explains it. A suspension is never a pending validation.
+  if (tokenStore.accountStatus() === 'SUSPENDED') {
+    tokenStore.clear();
+    return router.parseUrl(`${authScopedPath(routeRouter, 'login')}?reason=account-suspended`);
+  }
   if (tokenStore.accountStatus() !== 'ACTIVE') {
     return redirect('/account-pending');
   }

@@ -9,13 +9,15 @@
       (valueChange)="search.set($event)"
     />
 
-    <!-- 2. Entity / Theme Select -->
-    <generic-select
-      [label]="'admin.backoffice.audit.filters.entity' | t"
-      [options]="entityOptions()"
-      [value]="entity()"
-      (valueChange)="setEntity($event)"
-    />
+    <!-- 2. Entity / Theme Select: only when there is more than one theme to choose -->
+    @if (showsEntity) {
+      <generic-select
+        [label]="'admin.backoffice.audit.filters.entity' | t"
+        [options]="entityOptions()"
+        [value]="entity()"
+        (valueChange)="setEntity($event)"
+      />
+    }
 
     <!-- 3. Event Type Multi-Select Dropdown -->
     <div class="field-container event-field tpi-field">
@@ -89,12 +91,13 @@
       }
     </div>
 
-    <!-- 3. Period Select -->
-    <generic-select
+    <!-- 3. Period: one choice, drawn like the event type dropdown beside it -->
+    <app-multi-select-dropdown
+      [single]="true"
       [label]="'admin.backoffice.audit.filters.period' | t"
       [options]="periodOptions()"
-      [value]="period()"
-      (valueChange)="setPeriod($event)"
+      [selected]="[period()]"
+      (selectionChange)="setPeriod($event[0] ?? defaultPeriod)"
     />
 
     <!-- 4. Action Buttons -->
@@ -104,10 +107,7 @@
           {{ 'admin.backoffice.audit.filters.clear' | t }}
         </generic-button>
       }
-      <!-- The filters apply as they change; "Actualizar" asks again for what is on screen. -->
-      <generic-button variant="ghost" size="md" (click)="refresh()">
-        {{ 'admin.backoffice.audit.filters.refresh' | t }}
-      </generic-button>
+      <!-- No "Actualizar": the filters apply as they change and the page refreshes by itself. -->
       <ng-content select="[filtersAction]" />
     </div>
   </div>

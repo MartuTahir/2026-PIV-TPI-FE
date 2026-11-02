@@ -41,7 +41,30 @@ export const CRITERIA_WITH_VALUE = new Set<BadgeCriterion>([
   'MIN_XP',
   'LEVEL_REACHED',
   'MAX_STREAK',
+  'ZONE_P90',
 ]);
+
+/** What a badge measures, to browse the catalog by: derived from its criterion, never stored. */
+export type BadgeCategory = 'PROGRESS' | 'PERFORMANCE' | 'NODES';
+
+const PROGRESS_CRITERIA: BadgeCriterion[] = ['MIN_XP', 'LEVEL_REACHED', 'MAX_STREAK', 'ZONE_P90'];
+const PERFORMANCE_CRITERIA: BadgeCriterion[] = [
+  'SECTION_NO_LIVES_LOST',
+  'NODE_NO_RETRIES',
+  'LIFE_RECOVERED',
+];
+
+/**
+ * Category of a badge: progress (what the student gathers), performance (how they play) or nodes
+ * and times (which nodes they finish). A per-node badge, or one without a criterion, is nodes.
+ */
+export function badgeCategory(badge: Pick<BadgeCatalog, 'type' | 'criterion'>): BadgeCategory {
+  const criterion = badge.criterion;
+  if (badge.type === 'PER_NODE' || !criterion) return 'NODES';
+  if (PROGRESS_CRITERIA.includes(criterion)) return 'PROGRESS';
+  if (PERFORMANCE_CRITERIA.includes(criterion)) return 'PERFORMANCE';
+  return 'NODES';
+}
 
 /** The only cross-cutting criterion that actually points to a specific node, not a number. */
 export const CRITERION_SPECIFIC_NODE: BadgeCriterion = 'SPECIFIC_MANDATORY_NODE';
@@ -58,6 +81,26 @@ export function isBadgeEditable(badge: Pick<BadgeCatalog, 'type' | 'criterion'>)
   return badge.type !== 'CROSS_CUTTING' || !!badge.criterion;
 }
 
+/** How many students earned a badge of the course, for the teacher's statistics. */
+export interface BadgeStat {
+  badgeId: string;
+  /** Students who earned it. */
+  earned: number;
+  /** Students with an active enrollment in the course. */
+  totalStudents: number;
+}
+
+/** Metal the teacher paints a badge icon with; the keys the backend accepts. */
+export const BADGE_ICON_TIERS = [
+  'BRONZE',
+  'SILVER',
+  'GOLD',
+  'PLATINUM',
+  'EMERALD',
+  'RUBY',
+] as const;
+export type BadgeIconTier = (typeof BADGE_ICON_TIERS)[number];
+
 export interface BadgeCatalog {
   badgeId: string;
   /** Internal stable key — icon key in `badge-icons.ts` (SYSTEM) or `generic-icons.ts` (TEACHER). */
@@ -72,6 +115,10 @@ export interface BadgeCatalog {
   valueCriterion?: number;
   /** Only TEACHER badges with type PER_NODE, or criterion `SPECIFIC_MANDATORY_NODE`. */
   nodeId?: string;
+  /** Only SYSTEM badges: the teacher turned it off in this course (it is not awarded nor shown). */
+  hidden?: boolean;
+  /** Metal the teacher painted the icon with; without it the icon keeps its own colors. */
+  iconTier?: BadgeIconTier;
 }
 
 /**
@@ -90,6 +137,11 @@ export interface StudentBadge {
   nodeId?: string;
   /** ISO-8601 instant when the badge was awarded; undefined when pending. */
   grantedIn?: string;
+  /** Node and unit it was earned with, as they were named then; kept if the node is deleted. */
+  nodeName?: string;
+  unitName?: string;
+  /** Metal the teacher painted the icon with; without it the icon keeps its own colors. */
+  iconTier?: BadgeIconTier;
 }
 
 export interface StudentBadges {
@@ -104,6 +156,8 @@ export interface NewBadge {
   description?: string;
   /** Code from `generic-icons.ts` — never one of the 15 fixed icons of the catalog. */
   icon: string;
+  /** Metal to paint the icon with; omitted to keep the icon's own colors. */
+  iconTier?: BadgeIconTier;
   type: BadgeType;
   criterion?: BadgeCriterion;
   valueCriterion?: number;
@@ -126,8 +180,29 @@ export function describeBadge(
   if (dto.criterion === CRITERION_SPECIFIC_NODE) {
     return CRITERION_LABEL[dto.criterion];
   }
+  if (dto.criterion === 'ZONE_P90' && dto.valueCriterion != null) {
+    return `Top ${dto.valueCriterion} % del ranking`;
+  }
   if (CRITERIA_WITH_VALUE.has(dto.criterion) && dto.valueCriterion != null) {
     return `${CRITERION_LABEL[dto.criterion]}: ${dto.valueCriterion}`;
   }
   return CRITERION_LABEL[dto.criterion];
+}
+
+/**
+ * Whether a stored description is the one the system built from the rule (and not text the teacher
+ * wrote), so it can be shown in the language of the user. A badge of the elite zone saved before
+ * its description said «Top X % del ranking» has the older «Entrada a zona P90: X».
+ */
+export function isBuiltDescription(
+  stored: string,
+  badge: Pick<NewBadge, 'type' | 'criterion' | 'valueCriterion'>,
+): boolean {
+  if (stored === describeBadge(badge)) return true;
+  return (
+    badge.type !== 'PER_NODE' &&
+    badge.criterion === 'ZONE_P90' &&
+    badge.valueCriterion != null &&
+    stored === `${CRITERION_LABEL.ZONE_P90}: ${badge.valueCriterion}`
+  );
 }

@@ -17,8 +17,10 @@ import { PageComponent } from './page.component';
       [backLabel]="backLabel()"
       [backQueryParams]="backQueryParams()"
       [focusTitle]="focusTitle()"
+      [titleLevel]="titleLevel()"
     >
       <div actions><button type="button" class="test-action">Crear</button></div>
+      <span titleAside class="test-beside">i</span>
       <p class="test-body">Contenido principal</p>
     </app-page>
   `,
@@ -30,6 +32,7 @@ class TestHostComponent {
   readonly backLabel = signal<string | undefined>(undefined);
   readonly backQueryParams = signal<Params | null>(null);
   readonly focusTitle = signal(false);
+  readonly titleLevel = signal<1 | 2>(1);
 }
 
 describe('PageComponent', () => {
@@ -76,6 +79,15 @@ describe('PageComponent', () => {
     const section = element.querySelector('section.page');
     expect(section).not.toBeNull();
     expect(section?.getAttribute('aria-labelledby')).toBe(titles[0].getAttribute('id'));
+  });
+
+  it('renders the title as an h2 and no h1 when the level is lowered', () => {
+    host.titleLevel.set(2);
+    fixture.detectChanges();
+
+    const heading = element.querySelector('generic-title [role="heading"]');
+    expect(heading?.getAttribute('aria-level')).toBe('2');
+    expect(element.querySelectorAll('h1, [aria-level="1"]')).toHaveLength(0);
   });
 
   it('shows no back link on a section home', () => {
@@ -134,6 +146,15 @@ describe('PageComponent', () => {
     const subtitleEl = element.querySelector('generic-subtitle');
     expect(subtitleEl).not.toBeNull();
     expect(subtitleEl?.textContent?.trim()).toBe('Subtítulo explicativo');
+  });
+
+  it('puts what is marked titleAside on the same line as the title, right after it', () => {
+    fixture.detectChanges();
+    const line = element.querySelector('.title-line');
+    const title = element.querySelector('generic-title');
+
+    expect(line?.contains(title)).toBe(true);
+    expect(title?.nextElementSibling?.classList.contains('test-beside')).toBe(true);
   });
 
   it('projects actions and default body content into the page', () => {

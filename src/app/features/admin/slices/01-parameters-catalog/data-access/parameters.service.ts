@@ -5,11 +5,13 @@ import { Observable } from 'rxjs';
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
 import { skipCaseConversion } from '../../../../../core/interceptors/case-converter.interceptor';
+import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 
 import {
   GlobalParameter,
   ParameterOrigin,
   ParameterReadiness,
+  ParameterClassification,
   isDynamicParameterKey,
 } from './global-parameter.model';
 import {
@@ -26,10 +28,15 @@ export const PARAMETERS_ENDPOINT = '/backoffice/parameters';
  * Every field is camelCase except `value_type` and `updated_at`: a new snake_case field of the
  * DTO must be added here and mapped in `toGlobalParameter`, or it is dropped.
  */
-type WireParameter = Omit<GlobalParameter, 'valueType' | 'updatedAt' | 'ownerMicroservice'> & {
+type WireParameter = Omit<
+  GlobalParameter,
+  'valueType' | 'updatedAt' | 'ownerMicroservice' | 'parameterType'
+> & {
   value_type?: string;
   updated_at?: string;
   owner_microservice?: string;
+  parameter_type?: ParameterClassification;
+  parameterType?: ParameterClassification;
   dynamic?: boolean;
   origin?: ParameterOrigin;
   readiness?: ParameterReadiness;
@@ -40,12 +47,16 @@ function toGlobalParameter({
   value_type,
   updated_at,
   owner_microservice,
+  parameter_type,
+  parameterType,
   dynamic,
   ...param
 }: WireParameter): GlobalParameter {
   const computedDynamic = dynamic ?? (isDynamicParameterKey(param.key) ? true : undefined);
+  const resolvedType = parameter_type ?? parameterType;
   return {
     ...param,
+    ...(resolvedType !== undefined ? { parameterType: resolvedType } : {}),
     ...(computedDynamic !== undefined ? { dynamic: computedDynamic } : {}),
     ...(value_type === undefined ? {} : { valueType: value_type }),
     ...(updated_at === undefined ? {} : { updatedAt: updated_at }),
@@ -63,6 +74,7 @@ function toGlobalParameter({
 @Injectable({ providedIn: 'root' })
 export class ParametersService {
   private readonly httpService = inject(HttpGenericService);
+  private readonly scope = inject(OrganizationScopedStorageService).scope;
 
   /**
    * Reactive query for every parameter stored in the Backoffice registry.
@@ -76,7 +88,9 @@ export class ParametersService {
   parametersResource(): HttpResourceRef<GlobalParameter[] | undefined> {
     return this.httpService.resource<GlobalParameter[]>(
       () => ({
-        url: PARAMETERS_ENDPOINT,
+        // The registry is the organization's own: a new scope fetches it again instead of keeping
+        // the previous organization's list.
+        url: this.inScope(PARAMETERS_ENDPOINT),
         context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
       }),
       { parse: raw => (Array.isArray(raw) ? (raw as WireParameter[]).map(toGlobalParameter) : []) },
@@ -97,7 +111,7 @@ export class ParametersService {
         return undefined;
       }
       return {
-        url: `${PARAMETERS_ENDPOINT}/capabilities?owner=${encodeURIComponent(owner)}`,
+        url: this.inScope(`${PARAMETERS_ENDPOINT}/capabilities?owner=${encodeURIComponent(owner)}`),
         context: skipCaseConversion().set(SKIP_ERROR_TOAST, true),
       };
     });
@@ -110,10 +124,20 @@ export class ParametersService {
    * @returns Observable emitting the created definition response.
    */
   createParameter(payload: ParameterDefinitionRequest): Observable<ParameterDefinitionResponse> {
-    return this.httpService.post<ParameterDefinitionRequest, ParameterDefinitionResponse>(
+    return this.httpService.post<ParameterDefinitionResponse, ParameterDefinitionRequest>(
       PARAMETERS_ENDPOINT,
       payload,
       { context: skipCaseConversion() },
     );
+  }
+
+  /**
+   * Reads the active scope so a resource that calls this inside its request refetches when the
+   * organization or account changes. The URL is returned untouched: the organization travels in
+   * the session, never in the query.
+   */
+  private inScope(url: string): string {
+    this.scope();
+    return url;
   }
 }

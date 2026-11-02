@@ -1,9 +1,12 @@
 <section class="parameter-catalog">
-  <!-- The help sits beside the heading, never inside it, so the page keeps its own name. -->
-  <div class="title-row">
-    <generic-title [level]="1">{{ 'admin.backoffice.parameters.catalog.title' | t }}</generic-title>
-    <app-help-hint [topic]="help.catalog" />
-  </div>
+  <generic-title [level]="1">{{ pageTitle() }}</generic-title>
+
+  <generic-tabs
+    idPrefix="parameters-tabs"
+    [tabs]="tabs()"
+    [activeId]="activeTab()"
+    (activeIdChange)="selectTab($event)"
+  />
 
   <header class="page-head">
     <div class="param-filters">
@@ -13,13 +16,29 @@
         [placeholder]="'admin.backoffice.parameters.catalog.search.placeholder' | t"
         [(value)]="searchQuery"
       />
+      <generic-segmented
+        [label]="'admin.backoffice.parameters.catalog.filter.statusLabel' | t"
+        [options]="statusOptions()"
+        [value]="statusFilter()"
+        (valueChange)="setStatusFilter($event)"
+      />
     </div>
 
     <div class="head-actions">
       @if (!isReadOnly()) {
-        <generic-button variant="primary" (click)="openCreateDrawer()">
+        <generic-button
+          variant="primary"
+          [disabled]="activeTab() === 'course'"
+          [attr.title]="
+            activeTab() === 'course'
+              ? ('admin.backoffice.parameters.create.courseDisabledHint' | t)
+              : null
+          "
+          (click)="openCreateDrawer()"
+        >
           + {{ 'admin.backoffice.parameters.create.button' | t }}
         </generic-button>
+        <app-help-hint [topic]="help.catalog" />
       }
 
       @if (exportableRows().length > 0) {
@@ -53,10 +72,9 @@
     } @else {
       <generic-table
         [caption]="'admin.backoffice.parameters.catalog.caption' | t"
-        [columns]="columns"
-        [rows]="rows()"
+        [columns]="columns()"
+        [rows]="pagedRows()"
         [searchable]="false"
-        [pageSize]="pageSize"
         [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"
       >
         <ng-template genericTableCell="key" let-row>
@@ -88,6 +106,11 @@
                 {{ 'admin.backoffice.parameters.catalog.driftBadge' | t }}
               </generic-badge>
             }
+            @if (row['isDeprecated']) {
+              <generic-badge tone="neutral" size="sm">
+                {{ 'admin.backoffice.parameters.catalog.deprecatedBadge' | t }}
+              </generic-badge>
+            }
           </div>
           @if (row.description) {
             <p class="param-desc" [title]="row.description">{{ row.description }}</p>
@@ -104,7 +127,7 @@
             align="right"
             [attr.data-row-key]="row.key"
             [label]="'admin.backoffice.parameters.catalog.rowActionsAria' | t: { key: row.key }"
-            [items]="rowMenuItems()"
+            [items]="rowMenuFor(row)"
             [attr.title]="
               isReadOnly() ? ('admin.backoffice.parameters.catalog.readOnlyHint' | t) : null
             "
@@ -112,6 +135,18 @@
           />
         </ng-template>
       </generic-table>
+
+      <div class="pager-row">
+        <generic-pagination
+          appAnnouncePagination
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          [total]="filteredParameters().length"
+          (pageChange)="onPageChange($event)"
+          (pageSizeChange)="onPageSizeChange($event)"
+        />
+      </div>
     }
   </div>
 
@@ -136,8 +171,8 @@
 
   <app-parameter-create-drawer
     [open]="isCreateDrawerOpen()"
-    defaultClassification="COURSE"
-    [lockClassification]="true"
+    [defaultClassification]="activeTab() === 'system' ? 'SYSTEM' : 'COURSE'"
+    [organizationMode]="organizationMode()"
     [(ownerMicroservice)]="capabilityOwner"
     [capabilities]="capabilities()"
     [catalogVersion]="capabilityCatalogVersion()"
@@ -150,4 +185,49 @@
     (retryCapabilities)="retryCapabilities()"
     (cancelled)="closeCreateDrawer()"
   />
+
+  <generic-confirm-modal
+    destructive
+    [open]="paramToDelete() !== null"
+    [closeOnConfirm]="false"
+    [confirmDisabled]="isDeleting()"
+    [cancelDisabled]="isDeleting()"
+    [title]="deleteModalTitle()"
+    [message]="'admin.backoffice.parameters.delete.modalMessage' | t"
+    [confirmLabel]="'admin.backoffice.parameters.delete.confirmButton' | t"
+    [cancelLabel]="'admin.backoffice.parameters.delete.cancelButton' | t"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  >
+    @if (deleteError(); as err) {
+      <generic-callout tone="danger">
+        <p>{{ err }}</p>
+      </generic-callout>
+    }
+
+    <div class="delete-impact-details">
+      @if (affectedMicroservicesForDelete().length > 0) {
+        <generic-callout
+          tone="warning"
+          [title]="'admin.backoffice.parameters.delete.affectedWarningTitle' | t"
+        >
+          <p>{{ 'admin.backoffice.parameters.delete.affectedWarningBody' | t }}</p>
+          <div class="affected-chips">
+            @for (consumer of affectedMicroservicesForDelete(); track consumer) {
+              <generic-badge tone="secondary" size="sm">
+                {{ consumer }}
+              </generic-badge>
+            }
+          </div>
+          <p class="warning-note">
+            {{ 'admin.backoffice.parameters.delete.affectedWarningNotice' | t }}
+          </p>
+        </generic-callout>
+      } @else {
+        <p class="no-consumers-notice">
+          {{ 'admin.backoffice.parameters.delete.noConsumersNotice' | t }}
+        </p>
+      }
+    </div>
+  </generic-confirm-modal>
 </section>

@@ -33,6 +33,45 @@
   border: 0;
 }
 
-.ai-retry {
+.ai-retry,
+.xp-retry {
   margin-left: var(--space-1);
+}
+
+/* The two AI uses side by side, each a switch as tall as the other controls of the row. */
+.ai-switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+:host .ai-switches generic-switch {
+  width: auto;
+}
+
+/* The time switch is the field's label; hours and minutes share the control's row. */
+:host .field-time .lbl generic-switch {
+  width: auto;
+}
+
+.time-parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+/* No limit: the hours and minutes stay in place, dimmed. */
+.time-parts.is-off {
+  opacity: 0.5;
+}
+
+/* The cap as a warning, or the error when the time adds up to zero. */
+.time-note {
+  margin: 0;
+  color: var(--tpi-warning);
+  font-size: var(--fs-small);
+}
+
+.time-note.is-error {
+  color: var(--tpi-danger);
 }

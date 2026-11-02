@@ -242,6 +242,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
   private readonly ownerKey = computed(() =>
     JSON.stringify([this.courseCohortId(), this.owner(), this.ownerId()]),
   );
+  private readonly leaving = linkedSignal({ source: this.ownerKey, computation: () => false });
 
   /**
    * Where «Volver» goes: the editor that opened the screen, never another site. Read by the back
@@ -291,7 +292,8 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
   constructor() {
     effect(() => {
       const course = this.courseCohortId();
-      if (course) untracked(() => this.store.ensureOpen(course));
+      const roadmap = this.query().get('roadmap');
+      if (course) untracked(() => this.store.open(course, roadmap));
     });
   }
 
@@ -1141,13 +1143,17 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
       if (this.ownerKey() !== ownerKey) return;
       this.leave(true);
     };
-    const onError = (): void => {
+    // The footer says why the save failed, with the reason the store resolves: no toast on top.
+    const onError = (err: unknown): void => {
       this.saving.set(false);
       if (this.ownerKey() !== ownerKey) return;
-      this.saveError.set(this.i18n.t('requirementsPicker.saveError'));
+      this.saveError.set(
+        this.store.failureMessage(err, this.i18n.t('requirementsPicker.saveError')),
+      );
     };
-    if (this.owner() === 'node') this.store.saveRules(id, choice, onOk, onError);
-    else this.store.saveUnitRules(id, choice, onOk, onError);
+    const failure = { inlineError: true };
+    if (this.owner() === 'node') this.store.saveRules(id, choice, onOk, onError, failure);
+    else this.store.saveUnitRules(id, choice, onOk, onError, failure);
   }
 
   /**
@@ -1157,7 +1163,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    */
   leave(saved = false): void {
     // The screen's own way out never asks: it runs after a save or while nothing changed.
-    this.leaving = true;
+    this.leaving.set(true);
     const target = this.returnUrl();
     if (!saved) {
       void this.router.navigateByUrl(target);
@@ -1168,9 +1174,6 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
     tree.queryParams = { ...tree.queryParams, requirementsUpdated: this.ownerId() };
     void this.router.navigateByUrl(tree);
   }
-
-  /** Set by `leave()`, so the screen's own navigation passes the unsaved-changes guard. */
-  private leaving = false;
 
   /** The «¿Salir sin guardar?» confirmation is open. */
   readonly confirmLeave = signal(false);
@@ -1186,7 +1189,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * sidebar, a link): with changes, a destructive confirmation offers to discard or stay.
    */
   canLeave(): boolean | Promise<boolean> {
-    if (this.leaving || !this.dirty()) return true;
+    if (this.leaving() || !this.dirty()) return true;
     this.confirmLeave.set(true);
     return new Promise<boolean>(resolve => {
       this.leaveResolver = resolve;

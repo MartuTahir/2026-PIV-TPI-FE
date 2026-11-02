@@ -9,6 +9,7 @@ import { AuthService } from '../../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../../../core/logger/logger.service';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
   ANTHROPIC_CARD,
@@ -21,8 +22,8 @@ import {
   ProviderCard,
 } from '../../../09-llm-providers/data-access/llm-provider.models';
 import {
-  FakeResource,
-  fakeResource,
+  FakeHttpResource,
+  fakeHttpResource,
 } from '../../../09-llm-providers/data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import {
@@ -55,7 +56,9 @@ describe('LlmFunctionsPanelComponent', () => {
   let models: Record<string, ReturnType<typeof vi.fn>>;
   let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let logger: { warn: ReturnType<typeof vi.fn> };
-  let resources: Record<string, FakeResource<unknown>>;
+  let resources: Record<string, FakeHttpResource<unknown>>;
+  let canWriteCatalog = true;
+  let canReadCalibration = true;
 
   function render(
     scope: LlmScope = GLOBAL_SCOPE,
@@ -63,26 +66,30 @@ describe('LlmFunctionsPanelComponent', () => {
     course: { assignments?: CourseAssignment[]; deployments?: CourseDeployment[] } = {},
   ): HTMLElement {
     resources = {
-      cards: fakeResource<readonly ProviderCard[]>(cards),
-      tutor: fakeResource({
+      cards: fakeHttpResource<readonly ProviderCard[]>(cards),
+      tutor: fakeHttpResource({
         principalModelDeploymentId: 'd1',
         backups: [{ modelDeploymentId: 'd3', priority: 1 }],
       }),
-      moderator: fakeResource({ modelDeploymentId: 'd2' }),
-      practical_grader: fakeResource({ modelDeploymentId: 'd1' }),
-      generator: fakeResource({ modelDeploymentId: 'd1' }),
-      authoring: fakeResource({ modelDeploymentId: 'd3' }),
-      open_answer_grader: fakeResource({ modelDeploymentId: 'd2' }),
-      agent: fakeResource({ modelDeploymentId: 'd1', inheritedFrom: 'TUTOR' }),
-      embedding: fakeResource(undefined),
-      chatModerationChain: fakeResource(undefined),
-      active: fakeResource({ id: 'd3', modelId: 'claude-haiku-5-5', credentialName: 'Anthropic' }),
-      candidate: fakeResource(null),
-      overrides: fakeResource([
+      moderator: fakeHttpResource({ modelDeploymentId: 'd2' }),
+      practical_grader: fakeHttpResource({ modelDeploymentId: 'd1' }),
+      generator: fakeHttpResource({ modelDeploymentId: 'd1' }),
+      authoring: fakeHttpResource({ modelDeploymentId: 'd3' }),
+      open_answer_grader: fakeHttpResource({ modelDeploymentId: 'd2' }),
+      agent: fakeHttpResource({ modelDeploymentId: 'd1', inheritedFrom: 'TUTOR' }),
+      embedding: fakeHttpResource(undefined),
+      chatModerationChain: fakeHttpResource(undefined),
+      active: fakeHttpResource({
+        id: 'd3',
+        modelId: 'claude-haiku-5-5',
+        credentialName: 'Anthropic',
+      }),
+      candidate: fakeHttpResource(null),
+      overrides: fakeHttpResource([
         { function: 'TUTOR', courseCohortId: 'c1', activationState: 'ACTIVE' },
       ]),
-      assignments: fakeResource(course.assignments ?? []),
-      deployments: fakeResource(course.deployments ?? []),
+      assignments: fakeHttpResource(course.assignments ?? []),
+      deployments: fakeHttpResource(course.deployments ?? []),
     };
     providers = {
       cardsResource: vi.fn(() => resources['cards']),
@@ -146,6 +153,13 @@ describe('LlmFunctionsPanelComponent', () => {
         { provide: ToastService, useValue: toast },
         { provide: LoggerService, useValue: logger },
         { provide: AuthService, useValue: { currentUser: signal({ id: 'me' }) } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (flag: string) =>
+              flag === 'viewAiCalibration' ? canReadCalibration : canWriteCatalog,
+          },
+        },
       ],
     });
     fixture = TestBed.createComponent(LlmFunctionsPanelComponent);
@@ -155,6 +169,33 @@ describe('LlmFunctionsPanelComponent', () => {
     TestBed.tick();
     return fixture.nativeElement as HTMLElement;
   }
+
+  it('thePlatformEvaluatorIsReadOnlyWithoutTheCatalogWriteCode', () => {
+    canWriteCatalog = false;
+    render();
+
+    expect(panel.editable('EVALUATOR')).toBe(false);
+    expect(panel.editable('TUTOR')).toBe(true);
+    canWriteCatalog = true;
+  });
+
+  it('readsTheCalibrationTargetOnlyWithTheCalibrationReadCode', () => {
+    render();
+    const when = (models['evaluatorCandidateResource'].mock.calls[0] as [() => boolean])[0];
+    expect(when()).toBe(true);
+
+    canReadCalibration = false;
+    expect(when()).toBe(false);
+    canReadCalibration = true;
+  });
+
+  it('aCourseEvaluatorStaysEditableWithoutTheCatalogWriteCode', () => {
+    canWriteCatalog = false;
+    render(COURSE);
+
+    expect(panel.editable('EVALUATOR')).toBe(true);
+    canWriteCatalog = true;
+  });
 
   function renderCourseWithModel(): void {
     const courseCard: ProviderCard = {
@@ -458,6 +499,34 @@ describe('LlmFunctionsPanelComponent', () => {
     expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
   });
 
+  it('aTutorWithoutModel_isEmpty_andNeverBreaksTheScreenOrDuplicatesTheChatModerator', () => {
+    const host = render();
+    // Like the real httpResource of Angular 22, value() throws while the resource is in error.
+    const failedRead = (name: string): void => {
+      resources[name].error.set(problem(409));
+      (resources[name] as unknown as { value: () => never }).value = (): never => {
+        throw new Error(`ResourceValueError: ${name}`);
+      };
+    };
+    failedRead('tutor');
+    failedRead('active');
+    failedRead('candidate');
+    failedRead('overrides');
+    resources['practical_grader'].isLoading.set(true);
+    resources['practical_grader'].value.set(undefined);
+    fixture.detectChanges();
+    // The practical grader answers later: the chat moderator moves before it.
+    resources['practical_grader'].isLoading.set(false);
+    failedRead('practical_grader');
+
+    expect(() => fixture.detectChanges()).not.toThrow();
+    expect(panel.savedDrafts().TUTOR).toEqual({ principal: null, backups: [] });
+    expect(panel.evaluatorState().activeLabel).toBeNull();
+    expect(panel.overridesOf('TUTOR')).toBe(0);
+    expect(host.querySelectorAll('app-chat-moderation-card').length).toBe(1);
+    expect(host.textContent).not.toContain('No se pudieron cargar los modelos');
+  });
+
   it('aSingleModelReadThatFailsForAnotherReason_failsTheScreenAndRetriesIt', () => {
     const host = render();
     resources['moderator'].error.set(problem(503));
@@ -488,6 +557,65 @@ describe('LlmFunctionsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(panel.failed()).toBe(false);
+  });
+
+  it('aTutorWithoutModelShowsItEmpty_andAnotherTutorFailureFailsTheScreen', () => {
+    const host = render();
+    resources['tutor'].error.set(problem(409));
+    fixture.detectChanges();
+
+    expect(panel.failed()).toBe(false);
+    expect(panel.savedDrafts().TUTOR).toEqual({ principal: null, backups: [] });
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
+
+    resources['tutor'].error.set(problem(500));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No se pudieron cargar los modelos');
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(0);
+    panel.retry();
+    expect(resources['tutor'].reload).toHaveBeenCalled();
+  });
+
+  it('aFailedEvaluatorReadFailsTheScreenInsteadOfShowingNoEvaluator', () => {
+    const host = render();
+    resources['active'].error.set(problem(500));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No se pudieron cargar los modelos');
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(0);
+
+    resources['active'].error.set(undefined);
+    resources['candidate'].error.set(problem(502));
+    fixture.detectChanges();
+
+    expect(panel.failed()).toBe(true);
+    panel.retry();
+    expect(resources['candidate'].reload).toHaveBeenCalled();
+    expect(resources['active'].reload).not.toHaveBeenCalled();
+  });
+
+  it('aFailedOverridesCountIsLeftOut_withoutBreakingTheScreen', () => {
+    const host = render();
+    expect(panel.overridesOf('TUTOR')).toBe(1);
+
+    resources['overrides'].error.set(problem(500));
+    fixture.detectChanges();
+
+    expect(panel.failed()).toBe(false);
+    expect(panel.overridesOf('TUTOR')).toBe(0);
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(9);
+  });
+
+  it('aCourseWhoseModelsCannotBeReadFailsTheScreenAndRetriesThem', () => {
+    const host = render(COURSE);
+    resources['deployments'].error.set(problem(500));
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No se pudieron cargar los modelos');
+    expect(host.querySelectorAll('app-llm-function-card').length).toBe(0);
+    panel.retry();
+    expect(resources['deployments'].reload).toHaveBeenCalled();
   });
 
   it('theChatModeratorHasItsOwnCard_besideTheFunctions', () => {

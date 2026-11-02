@@ -1,39 +1,27 @@
-import { DOCUMENT } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  ElementRef,
-  Renderer2,
-  afterNextRender,
-  afterRenderEffect,
-  computed,
-  effect,
-  inject,
-  input,
-  linkedSignal,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { injectStudentMarketLink } from '../../data-access/student-market-link';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import {
+  GenericIcon,
   GenericBadge,
   GenericButtonStyle,
   GenericCard,
-  GenericIcon,
+  GenericItemIcon,
   GenericProgress,
-  GenericTooltip,
+  ItemKind,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { RegionalFormatService } from '../../../../core/format';
+import { MarketplaceOffer } from '../../data-access/marketplace.models';
+import { itemIconOf } from '../../data-access/item-icon';
+import { formatGoalDate } from '../../data-access/goal-student-display';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalMyContribution, GoalSummary } from '../../data-access/course-goals-student.models';
 import { GOAL_STATUS_TONE } from '../../data-access/goal-manage-display';
 import { goalRemainingMs } from '../../data-access/goal-deadline';
 import { remainingTimeText } from '../../data-access/goal-remaining-time';
-import { formatGoalDate } from '../../data-access/goal-student-display';
 
 /** One tag of the card. */
 interface CardBadge {
@@ -50,72 +38,57 @@ interface CardBadge {
 @Component({
   selector: 'app-goal-student-card',
   imports: [
+    GenericIcon,
     RouterLink,
     GenericBadge,
     GenericButtonStyle,
     GenericCard,
-    GenericIcon,
+    GenericItemIcon,
     GenericProgress,
-    GenericTooltip,
     TPipe,
   ],
   template: `
-    <generic-card class="goal-card" padding="md">
+    <generic-card class="goal-card" padding="none">
       <article class="card-body" [attr.aria-labelledby]="titleId()">
-        <!-- One line of tags: the ones that do not fit go into "…", shown on hover or focus. -->
-        <div #badgeRow class="badges">
-          @for (badge of shownBadges(); track badge.key) {
-            <generic-badge [tone]="badge.tone" [appearance]="badge.appearance">
+        <header class="card-heading">
+          @for (badge of badges().slice(0, 1); track badge.key) {
+            <generic-badge class="status" [tone]="badge.tone" [appearance]="badge.appearance">
               {{ badge.label }}
             </generic-badge>
           }
-          @if (hiddenBadges().length) {
-            <span
-              class="more-tags"
-              (mouseenter)="moreOpen.set(true)"
-              (mouseleave)="moreOpen.set(false)"
-              (focusin)="moreOpen.set(true)"
-              (focusout)="moreOpen.set(false)"
-            >
-              <!-- TODO(ui-kit): GenericTooltip takes only text; replace this trigger and panel once it takes projected content. -->
-              <button
-                type="button"
-                genericButton
-                variant="quiet"
-                size="sm"
-                class="more-trigger"
-                [attr.aria-describedby]="moreId()"
-              >
-                <generic-badge appearance="outline" tone="neutral">
-                  <span aria-hidden="true">…</span>
-                  <span class="tpi-sr-only">
-                    {{ 'marketplace.goals.student.card.moreTags' | t }}
-                  </span>
-                </generic-badge>
-              </button>
-              <span class="more-panel" role="tooltip" [id]="moreId()" [hidden]="!moreOpen()">
-                <span class="more-box">
-                  @for (badge of hiddenBadges(); track badge.key) {
-                    <generic-badge [tone]="badge.tone" [appearance]="badge.appearance">
-                      {{ badge.label }}
-                    </generic-badge>
-                  }
-                </span>
-              </span>
-            </span>
-          }
-        </div>
-
-        <generic-tooltip class="title-tip" [text]="goal().title" position="top">
           <h3 class="goal-title" [id]="titleId()">{{ goal().title }}</h3>
-        </generic-tooltip>
-
+          <div class="badges">
+            @for (badge of badges().slice(1); track badge.key) {
+              <generic-badge [tone]="badge.tone" [appearance]="badge.appearance">
+                {{ badge.label }}
+              </generic-badge>
+            }
+          </div>
+        </header>
+        <div class="reward-preview">
+          <div class="reward-art">
+            <generic-item-icon
+              [kind]="rewardKind()"
+              [tier]="rewardIcon().shape"
+              [variant]="rewardIcon().variant"
+              [size]="48"
+              [label]="rewardName()"
+            />
+          </div>
+          <div class="reward-copy">
+            <p class="reward-label">{{ 'marketplace.goals.student.card.rewardLabel' | t }}</p>
+            <p class="reward-name">{{ rewardName() }}</p>
+            @if (rewardDescription(); as description) {
+              <p class="reward-description">{{ description }}</p>
+            }
+          </div>
+        </div>
         <div class="progress-block">
           <div class="progress-labels">
             <span class="coins-progress">
-              <generic-icon name="coin" [size]="14" />
+              <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
               {{
-                'marketplace.goals.student.progress'
+                'marketplace.goals.student.card.compactProgress'
                   | t
                     : {
                         confirmed: coins(goal().confirmedAmount),
@@ -123,14 +96,20 @@ interface CardBadge {
                       }
               }}
             </span>
-            <span class="percent">{{ goal().progressPercent }}%</span>
+            <span class="percent">{{ goal().progressPercent }} %</span>
           </div>
           <generic-progress
+            tone="gold"
+            size="sm"
             [value]="goal().progressPercent"
             [max]="100"
             [label]="'marketplace.goals.student.progressLabel' | t"
             [valueText]="progressValueText()"
           />
+          <p class="remaining-coins">
+            <generic-item-icon kind="coin" [size]="16" aria-hidden="true" />
+            {{ remainingCoinsLabel() }}
+          </p>
         </div>
 
         <div class="meta-row">
@@ -142,7 +121,7 @@ interface CardBadge {
 
         @if (contributionLabel(); as label) {
           <p class="my-contribution">
-            <generic-icon name="coin" [size]="14" />
+            <generic-item-icon kind="coin" [size]="14" aria-hidden="true" />
             {{ label }}
           </p>
         }
@@ -152,8 +131,8 @@ interface CardBadge {
             class="detail-link"
             genericButton
             variant="secondary"
-            size="sm"
-            [routerLink]="['/marketplace/course', courseId(), 'goals', goal().goalId]"
+            size="md"
+            [routerLink]="marketLink(courseId(), 'goals', goal().goalId)"
             [attr.aria-label]="
               'marketplace.goals.student.card.viewDetailFor' | t: { title: goal().title }
             "
@@ -168,13 +147,13 @@ interface CardBadge {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalStudentCardComponent {
+  readonly marketLink = injectStudentMarketLink();
   private readonly i18n = inject(I18nPort);
   private readonly format = inject(RegionalFormatService);
-  private readonly document = inject(DOCUMENT);
-  private readonly renderer = inject(Renderer2);
 
   readonly courseId = input.required<string>();
   readonly goal = input.required<GoalSummary>();
+  readonly offers = input<readonly MarketplaceOffer[]>([]);
   /**
    * The student's own contribution. tpi-market's list (`GoalSummaryDto`) does not send it
    * yet, so the line stays hidden instead of claiming the student never contributed.
@@ -184,7 +163,7 @@ export class GoalStudentCardComponent {
   readonly titleId = computed(() => `goal-student-card-${this.goal().goalId}`);
   readonly statusTone = computed(() => GOAL_STATUS_TONE[this.goal().status] ?? 'neutral');
 
-  /** The tags of the goal, in the order they are dropped from the end when the line is short. */
+  /** Status first, followed by the secondary benefit and contribution tags. */
   readonly badges = computed<CardBadge[]>(() => {
     this.i18n.lang();
     const g = this.goal();
@@ -211,52 +190,61 @@ export class GoalStudentCardComponent {
     ];
   });
 
-  private readonly badgeRow = viewChild.required<ElementRef<HTMLElement>>('badgeRow');
-  /** Width of the tags line; a new width starts again from every tag shown. */
-  private readonly badgeRowWidth = signal(0);
-  /** How many tags fit on the line; the rest go into "…". */
-  private readonly shownCount = linkedSignal<unknown, number>({
-    source: () => [this.badgeRowWidth(), this.badges()],
-    computation: () => this.badges().length,
+  // Older list responses omit the reward: the card then falls back to the generic chest and name
+  // instead of asking for each goal's detail (one request per card).
+  private readonly rewardItem = computed(() => this.goal().rewardItem ?? undefined);
+  private readonly sourceOffer = computed(() => {
+    const item = this.rewardItem();
+    return this.goal().benefitType === 'ITEM' && item?.sourceOfferId != null
+      ? this.offers().find(offer => offer.id === item.sourceOfferId)
+      : undefined;
   });
-  readonly shownBadges = computed(() => this.badges().slice(0, this.shownCount()));
-  /** The tags left out, shown by "…"; empty when every tag fits. */
-  readonly hiddenBadges = computed(() => this.badges().slice(this.shownCount()));
-  /** Whether the tags left out are on screen: while "…" is hovered or focused. */
-  readonly moreOpen = signal(false);
-  readonly moreId = computed(() => `goal-student-card-more-${this.goal().goalId}`);
-
-  constructor() {
-    const destroyRef = inject(DestroyRef);
-    afterNextRender(() => {
-      if (typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(([entry]) =>
-        this.badgeRowWidth.set(Math.round(entry.contentRect.width)),
-      );
-      observer.observe(this.badgeRow().nativeElement);
-      destroyRef.onDestroy(() => observer.disconnect());
-    });
-    // After each render: while the line runs past the card, one more tag goes into "…".
-    afterRenderEffect(() => {
-      this.badgeRowWidth();
-      const shown = this.shownCount();
-      const row = this.badgeRow().nativeElement;
-      // Keep the status visible: it is the primary state, even on the narrowest cards.
-      if (shown > 1 && row.scrollWidth > row.clientWidth + 1) this.shownCount.set(shown - 1);
-    });
-    effect(onCleanup => {
-      if (!this.moreOpen()) return;
-      const unlisten = this.renderer.listen(this.document, 'keydown', (event: KeyboardEvent) => {
-        if (event.key === 'Escape') this.moreOpen.set(false);
-      });
-      onCleanup(unlisten);
-    });
-  }
+  readonly rewardIcon = computed(() => {
+    const source = this.sourceOffer() ?? this.rewardItem();
+    return itemIconOf(source?.itemType, source, source?.configuration);
+  });
+  readonly rewardName = computed(() => {
+    this.i18n.lang();
+    const g = this.goal();
+    const name = (
+      g.benefitType === 'ITEM'
+        ? (this.sourceOffer()?.name ?? this.rewardItem()?.customName)
+        : g.externalBenefit?.title
+    )?.trim();
+    if (name?.length) return name;
+    return this.i18n.t('marketplace.goals.student.card.rewardFallback');
+  });
+  readonly rewardKind = computed<ItemKind>(() => {
+    const g = this.goal();
+    const type =
+      g.benefitType === 'ITEM' ? (this.sourceOffer() ?? this.rewardItem())?.itemType : undefined;
+    if (type === 'LIFE') return 'heart';
+    if (type === 'SHIELD') return 'shield';
+    if (type === 'BOOST_XP') return 'xp-boost';
+    if (type === 'BOOST_COINS') return 'coins-boost';
+    return g.benefitType === 'EXTERNAL' ? 'trophy' : 'chest';
+  });
+  readonly rewardDescription = computed(() => {
+    const g = this.goal();
+    return (
+      g.benefitType === 'ITEM'
+        ? (this.sourceOffer()?.description ?? this.rewardItem()?.customDescription)
+        : g.externalBenefit?.description
+    )?.trim();
+  });
 
   /** A coin amount grouped by thousands in the active language ("10.000"). */
   coins(amount: number): string {
     return formatCoinAmount(this.i18n, amount);
   }
+
+  readonly remainingCoinsLabel = computed(() => {
+    this.i18n.lang();
+    const goal = this.goal();
+    return this.i18n.t('marketplace.goals.student.card.remainingCoins', {
+      amount: this.coins(Math.max(0, goal.targetAmount - goal.confirmedAmount)),
+    });
+  });
 
   readonly progressValueText = computed(() => {
     this.i18n.lang();

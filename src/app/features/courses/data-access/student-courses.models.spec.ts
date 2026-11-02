@@ -175,12 +175,12 @@ describe('filterStudentCourses', () => {
       course({ id: 'oso', name: 'Oso' }),
     ];
 
-    expect(ids(filterStudentCourses(named, 'all', 'name', '', undefined, 'es-AR'))).toEqual([
+    expect(ids(filterStudentCourses(named, 'all', 'name', undefined, 'es-AR'))).toEqual([
       'nube',
       'nu',
       'oso',
     ]);
-    expect(ids(filterStudentCourses(named, 'all', 'name', '', undefined, 'en'))).toEqual([
+    expect(ids(filterStudentCourses(named, 'all', 'name', undefined, 'en'))).toEqual([
       'nu',
       'nube',
       'oso',
@@ -188,28 +188,24 @@ describe('filterStudentCourses', () => {
   });
 
   it('keeps active courses on the En curso tab', () => {
-    expect(ids(filterStudentCourses(courses, 'active', 'recent', ''))).toEqual(['b', 'a']);
+    expect(ids(filterStudentCourses(courses, 'active', 'recent'))).toEqual(['b', 'a']);
   });
 
   it('keeps inactive courses on the Historial tab', () => {
-    expect(ids(filterStudentCourses(courses, 'history', 'recent', ''))).toEqual(['o']);
+    expect(ids(filterStudentCourses(courses, 'history', 'recent'))).toEqual(['o']);
   });
 
   it('keeps everything on the Todas tab', () => {
-    expect(ids(filterStudentCourses(courses, 'all', 'recent', ''))).toEqual(['b', 'a', 'o']);
-  });
-
-  it('matches the query against the name', () => {
-    expect(ids(filterStudentCourses(courses, 'all', 'recent', '  metodología '))).toEqual(['b']);
+    expect(ids(filterStudentCourses(courses, 'all', 'recent'))).toEqual(['b', 'a', 'o']);
   });
 
   it('sorts by name', () => {
-    expect(ids(filterStudentCourses(courses, 'all', 'name', ''))).toEqual(['o', 'a', 'b']);
+    expect(ids(filterStudentCourses(courses, 'all', 'name'))).toEqual(['o', 'a', 'b']);
   });
 
   it('sorts by recent access timestamp descending', () => {
     const timestamps = { b: 1000, a: 5000, o: 3000 };
-    expect(ids(filterStudentCourses(courses, 'all', 'recent', '', timestamps))).toEqual([
+    expect(ids(filterStudentCourses(courses, 'all', 'recent', timestamps))).toEqual([
       'a',
       'o',
       'b',

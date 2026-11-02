@@ -62,16 +62,18 @@
   border-left-color: var(--tpi-text-secondary);
 }
 
+/* Title and its ⋮ on the first line, the badges below across the whole card. */
 .alert-header {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: var(--space-2);
   min-height: 2.25rem;
 }
 
 /* Status and course side by side; they wrap only when the card is too narrow for both. */
 .alert-badges {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

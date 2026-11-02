@@ -20,37 +20,19 @@
   font-weight: 600;
 }
 
-.locked-box {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2);
-  min-height: 3.25rem;
-  height: auto;
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--urgent) 12%, var(--bg-surface-alt));
-  border: var(--border-width) solid color-mix(in srgb, var(--urgent) 30%, transparent);
-  color: var(--urgent);
-  font-size: var(--fs-small);
-  line-height: 1.25;
-  box-sizing: border-box;
-}
-
-/* ==========================================================================
-   2.5 Detail Modal Presentation
-   ========================================================================== */
+/* 2.5 Detail Modal Presentation */
 .auction-detail-modal {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   color: var(--text-primary);
 }
 
 .detail-header {
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--offer) 12%, var(--bg-surface-alt));
   border: var(--border-width) solid var(--border-subtle);
@@ -58,41 +40,18 @@
 
 .detail-titles {
   display: flex;
+  flex: 1;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-1);
-}
-
-.detail-titles h3.detail-title {
-  margin: 0;
-  font-size: var(--fs-h3);
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.detail-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.detail-section h4 {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  min-width: 0;
 }
 
 .detail-desc {
   margin: 0;
-  padding: var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-alt);
-  border: var(--border-width) solid var(--border-subtle);
-  font-size: var(--fs-body);
-  line-height: 1.4;
-  color: var(--text-primary);
+  font-size: var(--fs-small);
+  line-height: 1.35;
+  color: var(--text-secondary);
 }
 
 .detail-grid {
@@ -106,7 +65,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   background: var(--bg-surface-alt);
   border-radius: var(--radius-control);
   border: var(--border-width) solid var(--border-subtle);
@@ -127,24 +86,49 @@
   line-height: 1.2;
 }
 
+.detail-val {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.detail-mine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--state, var(--text-secondary)) 12%, var(--bg-surface-alt));
+  border-left: 3px solid var(--state, var(--text-secondary));
+  font-size: var(--fs-small);
+  line-height: 1.25;
+}
+
+.detail-mine .state-label {
+  color: var(--state, var(--text-secondary));
+}
+
+.detail-mine b {
+  color: var(--accent-gold);
+}
+
+.detail-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--bg-surface-alt) 70%, transparent);
+  border: var(--border-width) solid var(--border-subtle);
+}
+
 .detail-rule {
   margin: 0;
   font-size: var(--fs-small);
   line-height: 1.35;
   color: var(--text-secondary);
-}
-
-.detail-mine {
-  padding: var(--space-2);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
-  border-left: 3px solid var(--state);
-}
-
-.detail-mine p {
-  margin: 0;
-  font-size: var(--fs-small);
-  line-height: 1.3;
 }
 
 .detail-footer {
@@ -153,194 +137,211 @@
   gap: var(--space-2);
 }
 
-/* ==========================================================================
-   3. List View Row Presentation (.is-row)
-   ========================================================================== */
+/* 3. List view (.is-row): stacked on small screens, one table-like row from 1201px. */
 .auction.is-row {
-  display: grid;
-  grid-template-columns:
-    minmax(10rem, 1.3fr) minmax(11rem, 1.2fr) minmax(7.5rem, 0.9fr)
-    minmax(10rem, 1.4fr) minmax(12.5rem, 1.35fr);
-  align-items: stretch;
+  --bid-control-height: 2.5rem;
+
   gap: var(--space-3);
-  padding: var(--space-1) var(--space-3);
-  height: auto;
-  min-height: 5.25rem;
-  box-sizing: border-box;
+  padding: var(--space-3) var(--space-4);
+  overflow: visible;
 }
 
 .auction.is-row .art {
-  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  height: 100%;
-  min-height: 0;
-  padding: 0;
-  border-bottom: 0;
-  background: transparent;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.auction.is-row .art-frame {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.auction.is-row .title {
+  gap: var(--space-1);
+}
+
+.auction.is-row h3 {
+  font-size: var(--fs-ui);
+}
+
+.auction.is-row .bid-label {
+  display: none;
 }
 
 .auction.is-row .body {
-  display: contents; /* Direct grid placement for all body cells */
+  gap: var(--space-3);
 }
 
 .auction.is-row .figures {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.25rem, 1fr));
-  gap: var(--space-2);
-  height: 100%;
-  margin: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
-.auction.is-row .figure-box {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  height: 100%;
-  min-height: 4.75rem;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-control);
-  background: var(--bg-surface-alt);
-  border: var(--border-width) solid var(--border-subtle);
-  box-sizing: border-box;
-}
-
-.auction.is-row .figure-box dt {
-  margin-bottom: var(--space-1);
-  color: var(--text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.1;
-  text-transform: uppercase;
-  overflow-wrap: break-word;
-}
-
-.auction.is-row .figure-box dd {
-  margin: 0;
-  line-height: 1.2;
-}
-
+.auction.is-row .big,
 .auction.is-row .time {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-1);
-  font-size: var(--fs-small);
-  line-height: 1.25;
-  white-space: normal;
+  font-size: var(--fs-body);
 }
 
+/* Compact status label instead of the card's strip. */
 .auction.is-row .state {
-  display: flex;
   flex-direction: column;
-  justify-content: center;
   align-items: flex-start;
+  justify-content: center;
   gap: var(--space-1);
-  height: 100%;
-  min-height: 4.75rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.auction.is-row .state-label {
+  gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
-  border-left: 3px solid var(--state);
+  border: var(--border-width) solid color-mix(in srgb, var(--state) 35%, transparent);
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--state) 12%, var(--bg-surface-alt));
-  box-sizing: border-box;
 }
 
-.auction.is-row .mode-block {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-1);
-  height: 100%;
-  min-height: 4.75rem;
-  padding: var(--space-1) var(--space-2);
+.auction.is-row .my-amount {
+  color: var(--text-secondary);
+  font-size: var(--fs-micro);
+}
+
+/* Bid zone: control and button on the first line, each help text under its control. */
+.auction.is-row .action {
+  display: grid;
+  grid-template-columns: auto minmax(8.5rem, 1fr);
+  gap: var(--space-1) var(--space-3);
+  padding-top: 0;
+  border-top: 0;
+}
+
+.auction.is-row .stepper {
+  grid-area: 1 / 1;
+  gap: 0;
+  height: var(--bid-control-height);
   border: var(--border-width) solid var(--border-subtle);
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--bg-surface-alt) 70%, transparent);
+  background: var(--bg-surface-alt);
   box-sizing: border-box;
 }
 
-.auction.is-row .action {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+.auction.is-row .stepper:focus-within {
+  border-color: var(--accent-primary);
+}
+
+.auction.is-row .step-btn {
+  flex: none;
+  width: 2.5rem;
   height: 100%;
-  min-height: 4.75rem;
-  margin-top: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+/* Sober appearance: rounded corners on the + and - buttons, also inside the list's grouped control. */
+:host-context([data-appearance='sober']) .auction.is-row .step-btn {
+  border-radius: var(--radius-control);
+}
+
+/* Eight characters hold 999.999 with its separator; the coin and the padding come on top. */
+.auction.is-row .amount-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
   gap: var(--space-1);
+  min-width: 7.5rem;
+  height: 100%;
+  padding-inline: var(--space-2);
+  border-inline: var(--border-width) solid var(--border-subtle);
   box-sizing: border-box;
 }
 
 .auction.is-row .btn-group {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr));
-  gap: var(--space-2);
-  width: 100%;
+  grid-area: 1 / 2;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
 }
 
-.auction.is-row .btn-group.is-single {
-  grid-template-columns: 1fr;
+.auction.is-row .btn-group button {
+  height: var(--bid-control-height);
 }
 
-.auction.is-row generic-button,
-.auction.is-row .btn-group generic-button {
-  width: 100%;
-  min-width: 0;
+.auction.is-row .min-hint,
+.auction.is-row .action-hint {
+  font-size: var(--fs-micro);
+  line-height: 1.25;
 }
 
-.auction.is-row .locked-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  min-height: 4.75rem;
-  padding: var(--space-1) var(--space-2);
-  box-sizing: border-box;
+/* Two lines reserved, so a longer text never misaligns the rows. */
+.auction.is-row .min-hint,
+.auction.is-row .action-footer {
+  align-items: flex-start;
+  min-height: calc(2 * 1.25 * var(--fs-micro));
+}
+
+.auction.is-row .min-hint {
+  grid-area: 2 / 1;
 }
 
 .auction.is-row .action-footer {
-  min-height: 1.125rem;
-  height: auto;
+  grid-area: 2 / 2;
 }
 
-@media (width <= 1280px) {
+@media (width > 1240px) {
   .auction.is-row {
-    grid-template-columns:
-      minmax(9rem, 1.2fr) minmax(10rem, 1.15fr) minmax(7rem, 0.85fr)
-      minmax(9rem, 1.25fr) minmax(11.5rem, 1.3fr);
-    gap: var(--space-2);
+    display: grid;
+    grid-template-columns: var(--auction-row-columns);
+    align-items: center;
+    column-gap: var(--auction-row-gap);
+    padding-inline: var(--auction-row-padding);
+  }
+
+  .auction.is-row .body,
+  .auction.is-row .figures,
+  .auction.is-row .figure-box {
+    display: contents;
+  }
+
+  /* The shared header names the columns; the labels stay for screen readers. */
+  .auction.is-row .figure-box dt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .auction.is-row .figure-box + .figure-box {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .auction.is-row .action {
+    grid-column: 5;
+    grid-row: 1;
+    padding-left: var(--auction-row-gap);
+    border-left: var(--border-width) solid var(--border-subtle);
+  }
+
+  .auction.is-row .final-notice {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }
 
-@media (width <= 1100px) {
-  .auction.is-row {
-    grid-template-columns:
-      minmax(8.5rem, 1.3fr) minmax(9.5rem, 1.2fr) minmax(6.5rem, 0.9fr)
-      minmax(11rem, 1.35fr);
-    gap: var(--space-2);
+@media (width <= 480px) {
+  .auction.is-row .action {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .auction.is-row .mode-block {
-    display: none;
-  }
-}
-
-@media (width <= 900px) {
-  .auction.is-row {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-2);
-    padding: var(--space-3);
-  }
-
-  .auction.is-row .body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .auction.is-row .art {
-    padding-bottom: var(--space-1);
-    border-bottom: var(--border-width) solid var(--border-subtle);
+  .auction.is-row .btn-group,
+  .auction.is-row .min-hint,
+  .auction.is-row .action-footer {
+    grid-area: auto;
   }
 }

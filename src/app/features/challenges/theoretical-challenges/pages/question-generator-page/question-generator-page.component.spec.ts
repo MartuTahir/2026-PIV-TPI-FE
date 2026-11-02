@@ -22,7 +22,12 @@ import {
 } from '../../data-access/question-generator.rules';
 import { QuestionGeneratorService } from '../../data-access/question-generator.service';
 import { GenerationRequestFormComponent } from '../../ui/generation-request-form/generation-request-form.component';
+import { GenericViewToggle } from '@2026-p4-fe/ui';
+
+import { BreadcrumbService } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+
 import { GenerationRequestListComponent } from '../../ui/generation-request-list/generation-request-list.component';
+import { REQUESTS_VIEW_KEY } from './question-generator-page.component';
 import {
   QuestionGeneratorPageComponent,
   generationMood,
@@ -327,17 +332,6 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     expect(requests.reload).toHaveBeenCalled();
   });
 
-  it('HU120 - does not send difficulties that do not add up to the total and says where', () => {
-    const fixture = render();
-
-    fillAndSubmit(fixture, validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }));
-
-    expect(createRequest).not.toHaveBeenCalled();
-    expect(text(fixture)).toContain(
-      'Repartí las 10 preguntas entre las dificultades: ahora suman 8.',
-    );
-  });
-
   it('CA3 - shows the violations of a 400 next to the form and keeps what was filled in', () => {
     createRequest.mockReturnValue(
       throwError(
@@ -358,7 +352,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
     // ERR-062: the server wording never reaches the professor, only our own copy does.
     expect(text(fixture)).toContain(
-      'El tema de foco no se puede usar: revisá su largo y que no traiga instrucciones incrustadas.',
+      'Revisá las instrucciones y los parámetros de generación ingresados.',
     );
     expect(text(fixture)).not.toContain('El tema de foco contiene texto no permitido');
     expect(form(fixture).value()).toEqual(filled);
@@ -378,7 +372,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
 
     fillAndSubmit(fixture);
 
-    expect(text(fixture)).toContain('Podés volver a pedir en 10 min.');
+    expect(text(fixture)).toContain('Podés volver a intentar en 10 min.');
   });
 
   it('CA5 - lists the professor requests of the cohort', () => {
@@ -509,6 +503,55 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     expect(text(fixture)).toContain('No pudimos cargar tus cursos');
   });
 
+  it('says in its trail that it hangs from the bank of the course', () => {
+    render();
+
+    const labels = TestBed.inject(BreadcrumbService)
+      .items()
+      .map(item => item.label);
+
+    expect(labels[0]).toBe('Cursos');
+    expect(labels.at(-1)).toBe('Banco de preguntas');
+    expect(labels).toHaveLength(3);
+  });
+
+  describe('the view of the requests', () => {
+    afterEach(() => localStorage.removeItem(REQUESTS_VIEW_KEY));
+
+    it('starts on the list, shows the grid when asked and remembers it', () => {
+      requests.value.set({ items: [request({ status: 'READY' })] });
+      const fixture = render();
+      const list = historyList(fixture);
+      const toggle = fixture.debugElement.query(By.directive(GenericViewToggle))
+        .componentInstance as GenericViewToggle;
+      expect(list.view()).toBe('list');
+
+      toggle.mode.set('cards');
+      fixture.detectChanges();
+
+      expect(list.view()).toBe('cards');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.requests.cards'),
+      ).not.toBeNull();
+      expect(localStorage.getItem(REQUESTS_VIEW_KEY)).toBe('cards');
+    });
+
+    it('offers no view without requests to show', () => {
+      requests.value.set({ items: [] });
+      const fixture = render();
+      [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+          '[role="tab"]',
+        ),
+      ]
+        .find(candidate => candidate.textContent?.includes('Tus pedidos'))
+        ?.click();
+      fixture.detectChanges();
+
+      expect(fixture.debugElement.query(By.directive(GenericViewToggle))).toBeNull();
+    });
+  });
+
   it('HU86 - a ready request opens its review', () => {
     requests.value.set({ items: [request({ status: 'READY' })] });
     const fixture = render();
@@ -620,6 +663,18 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(text(fixture)).toContain('Reintentar');
     });
 
+    it.each([
+      { status: 403, message: 'No tenés permiso para generar preguntas en este curso.' },
+      { status: 429, message: 'Llegaste al límite de solicitudes.' },
+      { status: 503, message: 'El generador no está disponible ahora.' },
+    ])('explains material loading failures by status ($status)', ({ status, message }) => {
+      material.value.set(undefined);
+      material.error.set(new HttpErrorResponse({ status }));
+      const fixture = render();
+      expect(text(fixture)).toContain(message);
+      expect(text(fixture)).toContain('Reintentar');
+    });
+
     it('is startled when the history cannot be loaded, and keeps the retry', () => {
       requests.value.set(undefined);
       requests.error.set(new Error('down'));
@@ -660,7 +715,6 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
     it.each([
       ['PENDING', '1', 'En cola'],
       ['GENERATING', '2', 'Generando'],
-      ['READY', '3', 'Listo para revisar'],
     ] as const)(
       '%s fills %s of the three steps and is named like the history',
       (status, value, label) => {
@@ -674,6 +728,14 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         expect(bar(fixture)?.getAttribute('aria-label')).toBe('Avance del pedido');
       },
     );
+
+    it('has no bar once the request is ready, when the notice already says so', () => {
+      const fixture = render();
+      fillAndSubmit(fixture);
+      follow(fixture, 'READY');
+
+      expect(bar(fixture)).toBeNull();
+    });
 
     it('has no bar once the request failed', () => {
       const fixture = render();
@@ -831,16 +893,6 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       expect(createRequest).not.toHaveBeenCalled();
       expect(document.activeElement).toBe(
         host(fixture).querySelector('[data-group="documents"] input[type="checkbox"]'),
-      );
-    });
-
-    it('a failing split takes the focus to its first level', async () => {
-      const fixture = render();
-      fillAndSubmit(fixture, validForm({ difficultyCount: { easy: 3, medium: 3, hard: 2 } }));
-      await fixture.whenStable();
-
-      expect(document.activeElement).toBe(
-        host(fixture).querySelector('[data-group="difficulty"] input'),
       );
     });
   });
@@ -1179,7 +1231,7 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       retryButton(fixture)?.click();
       fixture.detectChanges();
 
-      expect(alertText(fixture)).toContain('Podés volver a pedir en 10 min.');
+      expect(alertText(fixture)).toContain('Podés volver a intentar en 10 min.');
       expect(retryButton(fixture)?.disabled).toBe(false);
     });
 
@@ -1397,7 +1449,11 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       // HU120: the 5 questions at 40/30/10/20 % and 20/50/30 %, counted as llm-service does.
       expect(form(fixture).value()).toEqual({
         typeCount: { ...EMPTY_TYPE_PERCENT, multipleChoice: 2, trueFalse: 2, openAnswer: 1 },
-        difficultyCount: { easy: 1, medium: 3, hard: 1 },
+        typePlans: {
+          MULTIPLE_CHOICE: { mode: 'CUSTOM', custom: { easy: 1, medium: 1, hard: 0 }, choices: [] },
+          TRUE_FALSE: { mode: 'CUSTOM', custom: { easy: 0, medium: 2, hard: 0 }, choices: [] },
+          OPEN_ANSWER: { mode: 'CUSTOM', custom: { easy: 0, medium: 0, hard: 1 }, choices: [] },
+        },
         documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
         focusTopic: 'normalización',
         instructions: 'Preguntas cortas, sin código.',
@@ -1517,11 +1573,10 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
       openFailed(fixture);
 
       await adjust(fixture);
-      // HU120: the professor drops a type and spreads the 4 questions left among the levels.
+      // HU120: the professor drops a type; the others keep their difficulties.
       form(fixture).value.update(current => ({
         ...current,
         typeCount: { ...current.typeCount, openAnswer: 0 },
-        difficultyCount: { easy: 1, medium: 2, hard: 1 },
       }));
       form(fixture).submitted.emit();
       fixture.detectChanges();
@@ -1533,7 +1588,11 @@ describe('QuestionGeneratorPageComponent (HU85)', () => {
         kind: 'THEORY',
         totalQuestions: 4,
         typePercent: { multipleChoice: 50, trueFalse: 50, shortAnswer: 0, openAnswer: 0 },
-        difficultyPercent: { easy: 25, medium: 50, hard: 25 },
+        difficultyPercent: { easy: 25, medium: 75, hard: 0 },
+        distribution: [
+          { type: 'MULTIPLE_CHOICE', easy: 1, medium: 1, hard: 0 },
+          { type: 'TRUE_FALSE', easy: 0, medium: 2, hard: 0 },
+        ],
         documents: [{ documentId: 'doc-1', pageFrom: 2, pageTo: 3 }],
         focusTopic: 'normalización',
         instructions: 'Preguntas cortas, sin código.',
