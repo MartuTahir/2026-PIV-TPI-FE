@@ -692,7 +692,8 @@ describe('QuestionEditorPageComponent', () => {
       );
       expect(pageText()).not.toContain('HU10');
       expect(pageText()).not.toContain('inmutable');
-      expect(buttonsWithText('Guardar como v2')).toHaveLength(1);
+      expect(buttonsWithText('Guardar cambios')).toHaveLength(1);
+      expect(pageText()).not.toContain('Guardar como v2');
     });
   });
 
@@ -1954,7 +1955,9 @@ describe('QuestionEditorPageComponent', () => {
       Array.from(host().querySelectorAll<HTMLInputElement>('.criterion-weight input'));
 
     it('changing the weights is a recalculation: it asks with the impact dialog before saving (HU51)', () => {
-      getItem.mockReturnValue(of(CRITERIA_ITEM));
+      // The criteria are shown only when the AI corrects the question: a course with AI, switch on.
+      cohortContext.set({ id: 'course-1', aiEnabled: true });
+      getItem.mockReturnValue(of({ ...CRITERIA_ITEM, aiCorrection: true }));
       previewImpact.mockReturnValue(of(RECALCULATION));
       updateItem.mockReturnValue(of(SAVED));
       render('7');

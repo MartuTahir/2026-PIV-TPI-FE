@@ -441,33 +441,6 @@
         } @else {
           <p class="open-hint">{{ 'theoryForm.openManualHint' | t }}</p>
         }
-        <!--
-          The criterion stays for every question: a new one starts from the default rubric, which
-          is what the AI corrector grades with.
-        -->
-        <app-open-answer-criterion
-          class="open-field"
-          [statement]="statement()"
-          [applyDefault]="item() === null"
-          [(text)]="openGradingInstructions"
-          [(rubricRef)]="openRubricRef"
-          (defaultApplied)="onDefaultCriterion()"
-          [withCriteria]="openCriteria().length > 0"
-          [error]="
-            getFieldError('criterion.grading_instructions') ||
-            getFieldError('criterion.rubric_ref') ||
-            getFieldError('criterion.criteria')
-          "
-        >
-          <!-- D24: weighted criteria, with the course library (T-R4) to load and save them. -->
-          <app-open-answer-criteria-library
-            [(criteria)]="openCriteria"
-            [(generalInstructions)]="openGradingInstructions"
-            [(rubricRef)]="openRubricRef"
-            [(savedRubricRef)]="openSavedRubricRef"
-            [errors]="fieldErrors()"
-          />
-        </app-open-answer-criterion>
         <!-- Only a course with AI has a corrector to ask; a new question starts with it on. -->
         @if (courseHasAi()) {
           <generic-switch
@@ -475,6 +448,36 @@
             [hint]="'theoryForm.aiCorrectionHint' | t"
             [(checked)]="aiCorrection"
           />
+        }
+        <!--
+          The criterion is what the AI corrector grades with, so it is shown only when the AI corrects
+          this question. Hidden, its values stay: turning the AI back on shows them again. A new
+          question starts from the default rubric.
+        -->
+        @if (aiCorrects()) {
+          <app-open-answer-criterion
+            class="open-field"
+            [statement]="statement()"
+            [applyDefault]="item() === null"
+            [(text)]="openGradingInstructions"
+            [(rubricRef)]="openRubricRef"
+            (defaultApplied)="onDefaultCriterion()"
+            [withCriteria]="openCriteria().length > 0"
+            [error]="
+              getFieldError('criterion.grading_instructions') ||
+              getFieldError('criterion.rubric_ref') ||
+              getFieldError('criterion.criteria')
+            "
+          >
+            <!-- D24: weighted criteria, with the course library (T-R4) to load and save them. -->
+            <app-open-answer-criteria-library
+              [(criteria)]="openCriteria"
+              [(generalInstructions)]="openGradingInstructions"
+              [(rubricRef)]="openRubricRef"
+              [(savedRubricRef)]="openSavedRubricRef"
+              [errors]="fieldErrors()"
+            />
+          </app-open-answer-criterion>
         }
       </fieldset>
     }
