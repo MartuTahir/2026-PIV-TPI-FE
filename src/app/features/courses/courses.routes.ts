@@ -1022,6 +1022,8 @@ export const COURSES_ROUTES: Routes = [
         path: 'settings',
         title: () => inject(I18nPort).t('courses.nav.settings'),
         canActivate: [cohortProfessorGuard],
+        // The settings page clones the cohort roadmap, so it needs the roadmap data port.
+        providers: provideRoadmapEditor(),
         children: [
           {
             path: '',
