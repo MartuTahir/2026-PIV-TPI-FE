@@ -458,6 +458,8 @@ const PROFESSOR_PERMISSIONS = [
   'backoffice.reports.read',
   'backoffice.csat.read',
   'llm.budget.read',
+  'engine-challenge.grade-roster.read',
+  'practical-challenge.course-attempt-summary.read',
   'sandbox.grading-profile.read',
   'course.content.read',
   'course.attendances.read',

@@ -417,7 +417,7 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
   }
 
   it('shows the breadcrumb trail for /marketplace/manage', async () => {
-    expect(await trailAt('/marketplace/manage')).toEqual(['Mercado', 'Gestión']);
+    expect(await trailAt('/marketplace/manage')).toEqual(['Gestión']);
   });
 
   it.each([

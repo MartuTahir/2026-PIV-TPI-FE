@@ -33,25 +33,14 @@ describe('shell navigation', () => {
     expect(primaryRole([])).toBe('STUDENT');
   });
 
-  it('gives students the main destinations of the mock', () => {
-    expect(primaryPaths('STUDENT')).toEqual([
-      '/dashboard',
-      '/courses',
-      '/ranking',
-      '/accounting',
-      '/marketplace',
-    ]);
+  it('gives students only the home and their courses', () => {
+    expect(primaryPaths('STUDENT')).toEqual(['/dashboard', '/courses']);
     // Challenges are no longer entered from the rail: students reach them from the roadmap.
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
-  it('gives professors the home first, then course management', () => {
-    expect(primaryPaths('PROFESSOR')).toEqual([
-      '/dashboard',
-      '/courses',
-      '/ranking',
-      '/marketplace',
-    ]);
+  it('gives professors only the home and their courses', () => {
+    expect(primaryPaths('PROFESSOR')).toEqual(['/dashboard', '/courses']);
     expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
 

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ArcadeFinishSignComponent, COIN_COUNT_MS } from './arcade-finish-sign.component';
@@ -14,7 +14,8 @@ describe('ArcadeFinishSignComponent', () => {
     fixture.componentRef.setInput('total', 3);
   });
 
-  it('renders the completed score, optional grade, and emits the detail action once', () => {
+  it.each([false, true])('renders the score and detail action with desert=%s', desert => {
+    fixture.componentRef.setInput('themedActions', desert);
     const detail = vi.fn();
     fixture.componentInstance.detail.subscribe(detail);
     fixture.detectChanges();
@@ -47,17 +48,25 @@ describe('ArcadeFinishSignComponent', () => {
     expect(host.querySelector('.finish-score')).toBeNull();
   });
 
-  it('puts the secondary way out before the main detail action', () => {
-    fixture.detectChanges();
+  it.each([false, true])(
+    'puts the secondary way out before the main detail action (desert=%s)',
+    desert => {
+      fixture.componentRef.setInput('themedActions', desert);
+      fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
-    const buttons = Array.from(host.querySelectorAll('.finish-actions button'));
+      const host = fixture.nativeElement as HTMLElement;
+      const buttons = Array.from(host.querySelectorAll('.finish-actions button'));
 
-    expect(buttons.map(button => button.className.includes('finish-back'))).toEqual([true, false]);
-    expect(buttons[1].classList.contains('finish-detail')).toBe(true);
-  });
+      expect(buttons.map(button => button.className.includes('finish-back'))).toEqual([
+        true,
+        false,
+      ]);
+      expect(buttons[1].classList.contains('finish-detail')).toBe(true);
+    },
+  );
 
-  it('always offers the way out: the roadmap when it can go back, else the home', () => {
+  it.each([false, true])('preserves the home and roadmap actions with desert=%s', desert => {
+    fixture.componentRef.setInput('themedActions', desert);
     const back = vi.fn();
     fixture.componentInstance.back.subscribe(back);
     fixture.detectChanges();
@@ -92,6 +101,7 @@ describe('ArcadeFinishSignComponent', () => {
           coins: 50,
           lives: 0,
           adjusted: false,
+          passed: true,
         });
         fixture.detectChanges();
         TestBed.tick();
@@ -105,6 +115,36 @@ describe('ArcadeFinishSignComponent', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it('shows no coins to a failed or unknown verdict, even with coins in the account', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: 50,
+        lives: 0,
+        adjusted: false,
+        passed: false,
+      });
+      fixture.detectChanges();
+
+      expect(host().querySelector('.reward-chip')).toBeNull();
+      expect(host().querySelector('.finish-reward')).toBeNull();
+    });
+
+    it('keeps the life lost by a failed attempt without a coins chip', () => {
+      fixture.componentRef.setInput('reward', {
+        kind: 'settled',
+        coins: 0,
+        lives: -1,
+        adjusted: false,
+        passed: false,
+      });
+      fixture.detectChanges();
+
+      const chips = host().querySelectorAll('.reward-chip');
+      expect(chips.length).toBe(1);
+      expect(chips[0]?.querySelector('generic-icon')).not.toBeNull();
+      expect(chips[0]?.querySelector('strong')?.textContent?.trim()).toBe('-1');
     });
 
     it('shows nothing about rewards when there are none to tell', () => {
