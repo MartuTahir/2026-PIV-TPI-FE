@@ -15,14 +15,12 @@ describe('shell navigation', () => {
   const primaryPaths = (role: keyof typeof NAVIGATION_BY_ROLE): string[] =>
     NAVIGATION_BY_ROLE[role].primary.map(item => item.path);
 
-  it('offers GoldenSet directly without requiring calibration permission', () => {
+  it('offers one Calibración tab, with the test cases inside it', () => {
     const navigation = backofficeNavigation(capability =>
-      ['viewInstitutionalGoldenSet'].includes(capability),
+      ['viewAiCalibration', 'viewInstitutionalGoldenSet'].includes(capability),
     );
-    expect(navigation.primary.map(item => item.path)).toContain('/admin/llm/golden-set/cases');
-    expect(navigation.primary.map(item => item.path)).not.toContain(
-      '/admin/llm/golden-set/profile',
-    );
+    expect(navigation.primary.map(item => item.path)).toContain('/admin/llm/golden-set');
+    expect(navigation.primary.map(item => item.path)).not.toContain('/admin/llm/golden-set/cases');
   });
 
   it('picks the most privileged role of the session', () => {
@@ -272,7 +270,7 @@ describe('isNavItemActive', () => {
     expect(isNavItemActive(overview, '/admin')).toBe(true);
     expect(isNavItemActive(overview, '/admin/audit')).toBe(false);
     expect(isNavItemActive(overview, '/admin/users/3/role')).toBe(false);
-    expect(isNavItemActive(overview, '/admin/llm/golden-set/runs')).toBe(false);
+    expect(isNavItemActive(overview, '/admin/llm/golden-set/launch')).toBe(false);
   });
 
   it('keeps the overview active on admin screens without a group of their own', () => {

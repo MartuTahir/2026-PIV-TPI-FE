@@ -480,6 +480,14 @@ export class CourseCalibrationRunsService {
     );
   }
 
+  /** The per-case numbers of one run, read once (the 3 runs of a group, side by side). */
+  metrics(courseId: string, runId: string): Observable<RunMetrics> {
+    return this.http.get<RunMetrics>(
+      `${coursePath(courseId)}/calibrations/${encodeURIComponent(runId)}/metrics`,
+      QUIET_WIRE,
+    );
+  }
+
   /** The model is the server's choice (the course evaluator, else the global target). */
   start(
     courseId: string,

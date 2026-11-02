@@ -11115,9 +11115,7 @@
         "showingRange": "Showing {{ from }}–{{ to }} of {{ total }} entries",
         "filterAction": "Entry",
         "allActions": "All",
-
         "filterRole": "Role",
-
         "allRoles": "All",
         "filterVersion": "Version",
         "filterVersionPlaceholder": "E.g. 1.0.4",
@@ -12660,8 +12658,7 @@
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
-        "goldenSetRuns": "Calibration runs",
-        "goldenSetCases": "Institutional golden set",
+        "goldenSetCases": "Test cases",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "New administrator",
@@ -14810,7 +14807,7 @@
     },
     "goldenSetCases": {
       "readOnlyPermission": "Your access allows you to view reference cases, but not create, edit, delete or publish versions.",
-      "title": "Institutional golden set",
+      "title": "Test cases",
       "subtitle": "The cases the platform evaluator is calibrated with: sample conversations with the score a teacher would give in the five institutional dimensions. Every course can copy a published version as its base.",
       "rule": "It is published with 3 to 5 cases, each with its five scores. A published version is not edited: to change it, create the next one.",
       "noun": "golden sets",
@@ -15051,6 +15048,23 @@
         "CONFIRMED": "Confirmed",
         "FAILED": "Failed"
       }
+    },
+    "institutionalCalibration": {
+      "relatedLinks": "Related links",
+      "evaluator": "Evaluator in use:",
+      "noEvaluator": "none yet",
+      "launchIntro": "Pick a template, its test cases and the model to calibrate. The calibration takes a few minutes; if it passes, that model grades the platform.",
+      "model": "Model to calibrate",
+      "noModels": "There are no models with a card",
+      "noRubrics": "There are no published templates yet",
+      "noCases": "There are no published test cases yet",
+      "promoted": "Once it passed, this model became the evaluator of every course without its own calibration.",
+      "promoteFailed": "It passed, but the model could not be activated as the evaluator. Check it in LLM models.",
+      "needsWrite": "You need permission to edit the institutional templates.",
+      "launchReadOnly": "Your role can see the platform calibrations but not launch them.",
+      "partialSave": "If a step failed, the template and the model were already saved for the whole platform.",
+      "relaunchTitle": "Launch this calibration again?",
+      "relaunchBody": "The platform goes back to this run’s template, test cases and model for every course."
     },
     "academicSummary": {
       "title": "Academic summary",
@@ -20353,7 +20367,8 @@
         "previewInvalid": "The calibration state changed. Review the new list and confirm again.",
         "activationConflict": "Someone else just activated a calibration. Review the new list and confirm again.",
         "runNotPassed": "This calibration has not passed, so it cannot be activated.",
-        "recalibrationRequired": "The course configuration changed since it was calibrated. Start a new calibration."
+        "recalibrationRequired": "The course configuration changed since it was calibrated. Start a new calibration.",
+        "previewFailed": "The list of challenges could not be loaded. Try again."
       },
       "rubric": {
         "title": "Course rubrics",
@@ -34754,6 +34769,10 @@
       "external": {
         "title": "With an external AI",
         "intro": "You enter the criteria, copy a text into the AI you use and paste its answer here."
+      },
+      "manual": {
+        "title": "Build by hand",
+        "intro": "You load the criteria and write the levels and the test cases yourself."
       }
     },
     "start": {
@@ -34773,7 +34792,8 @@
       "criteria": "Criteria",
       "request": {
         "ai": "Request to the AI",
-        "external": "Copy and paste"
+        "external": "Copy and paste",
+        "manual": "Build by hand"
       },
       "levels": "Levels",
       "cases": "Test cases"
@@ -34843,7 +34863,8 @@
       },
       "next": {
         "ai": "Create prompt",
-        "external": "Generate text to copy"
+        "external": "Generate text to copy",
+        "manual": "Write the levels"
       }
     },
     "proposal": {
@@ -35058,7 +35079,9 @@
       "blocked": "You tried 3 times in a row without enough information; wait a few minutes.",
       "failed": "Something failed on the server.",
       "uncertain": "We could not confirm whether it was saved. Retry to check.",
-      "nothingSaved": "Nothing was saved: you can retry."
+      "nothingSaved": "Nothing was saved: you can retry.",
+      "nameTaken": "There is already a rubric with that name in the course. Rename it.",
+      "duplicate": "There is already a rubric with these same criteria and levels. Change something or use that one."
     },
     "leave": {
       "title": "Leave without finishing?",
@@ -35099,7 +35122,7 @@
     },
     "newCases": {
       "title": "New test cases",
-      "intro": "For «{{ name }}». Its criteria and levels are used as published; the rubric does not change.",
+      "intro": "New cases for «{{ name }}». The rubric does not change.",
       "count": "How many cases?",
       "whoLabel": "Who writes the conversations?",
       "who": {
@@ -35108,7 +35131,12 @@
         "ai": "Platform AI",
         "aiHint": "It proposes conversations from the levels. You review them."
       },
-      "notYet": "Not available yet: the server does not save new test cases for an existing rubric yet."
+      "notYet": "Not available yet: the server does not save new test cases for an existing rubric yet.",
+      "defaultName": "Cases for {{ name }} · v{{ version }} · {{ date }}",
+      "nameLabel": "Name of the cases",
+      "missing": "{{ n }} details are still missing in the cases.",
+      "noRubric": "The published rubric was not found. Go back to Launch calibration and pick it again.",
+      "nameTaken": "There are already test cases with that name in the course. Rename them."
     },
     "history": {
       "title": "History",
@@ -35165,7 +35193,7 @@
       "explain": {
         "active": "It is the current calibration: the evaluator grades with this rubric.",
         "running": "It is running. When it finishes you will see here how close it is to your scores.",
-        "passed": "The evaluator agreed enough with your scores. Open the whole run to activate it in the course.",
+        "passed": "The evaluator agreed enough with your scores. Activate it in the course so it starts grading.",
         "notPassed": "The evaluator was too far from your scores (more than 5 points on average), so it cannot be activated. See below which criterion was furthest: adjusting its levels or cases usually helps.",
         "serverFailed": "It was not your rubric: the server failed while it ran. You can launch it again as it is.",
         "cancelled": "It was cancelled before finishing. It is not about your rubric; you can launch it again.",
@@ -35179,7 +35207,20 @@
         "serverFailed": "not about your rubric; you can launch it again.",
         "cancelled": "it stopped before finishing; you can launch it again."
       },
-      "notFound": "We could not find that calibration in the course. It may belong to another course or no longer exist."
+      "notFound": "We could not find that calibration in the course. It may belong to another course or no longer exist.",
+      "activate": "Activate in the course",
+      "activateNotStable": "It can be activated once the 3 runs of this calibration finish and agree.",
+      "runsTitle": "The {{ n }} runs",
+      "runLabel": "Run {{ n }} of {{ total }}",
+      "runTitle": "The run",
+      "runSingle": "Single run",
+      "maxError": "Largest single error",
+      "maxErrorAllowed": "Largest single error allowed",
+      "averageDifference": "Average difference of the runs",
+      "attemptDetail": "See rubric: your score, the AI score and the gap",
+      "metricsError": "We couldn't load the case by case scores of this calibration.",
+      "criterion": "Criterion",
+      "onlyByCriterion": "For this run the server only reports the difference per criterion."
     },
     "help": {
       "calibration": {
@@ -35255,6 +35296,16 @@
         "title": "New test cases",
         "step1": "Useful to measure a rubric you already have again with other sample conversations.",
         "step2": "The rubric does not change: only new test cases are created for it."
+      },
+      "maxToPass": {
+        "title": "Maximum to pass",
+        "step1": "The largest average gap accepted between your scores and the AI scores, across every case and criterion.",
+        "step2": "If the run gap is 5 points or less, that part passes."
+      },
+      "maxError": {
+        "title": "Largest single error",
+        "step1": "The largest gap accepted in a single score: one case in one criterion.",
+        "step2": "Even with a good average, if any score is more than 10 points away, the run does not pass."
       }
     }
   },
