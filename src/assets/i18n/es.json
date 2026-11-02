@@ -7053,6 +7053,8 @@
         "loadingDetail": "Cargando la meta...",
         "loadFailedTitle": "No pudimos cargar las metas",
         "loadFailedDetailTitle": "No pudimos cargar la meta",
+        "reloadFailedTitle": "No pudimos actualizar la meta",
+        "reloadFailedDescription": "Lo que ves puede no estar al día.",
         "loadFailed": "Probá de nuevo en unos segundos.",
         "retry": "Reintentar",
         "notFoundTitle": "No encontramos esta meta",
@@ -7220,7 +7222,7 @@
         "store": "Tienda",
         "goals": "Metas colaborativas",
         "auctions": "Subastas",
-        "analysis": "Análisis",
+        "movements": "Movimientos",
         "filters": "Filtros",
         "filtersActive": "Filtros ({{ count }} activos)",
         "filtersDone": "Listo",
@@ -7279,27 +7281,6 @@
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de monedas",
         "LIFE": "Vida extra"
-      },
-      "analysis": {
-        "title": "Análisis de ventas",
-        "subtitle": "El catálogo de hoy y lo que se vendió en el período elegido.",
-        "catalogTitle": "Catálogo",
-        "catalogHint": "Totales desde que abrió la tienda. No cambian con el período.",
-        "catalogFailed": "No pudimos cargar los totales del catálogo.",
-        "periodTitle": "Ventas en el período",
-        "wholeCourse": "Toda la cursada.",
-        "range": "Del {{ from }} al {{ to }}.",
-        "start": "inicio",
-        "today": "día de hoy",
-        "averagePerOrder": "Promedio por pedido",
-        "byType": "Unidades por tipo de ítem",
-        "unitsOf": "Unidades de {{ type }}",
-        "preset": {
-          "week": "Últimos 7 días",
-          "month": "Últimos 30 días",
-          "course": "Toda la cursada",
-          "custom": "Personalizado"
-        }
       },
       "auctions": {
         "title": "Subastas",
@@ -7604,6 +7585,18 @@
         "dayUnit": "d",
         "hourUnit": "h",
         "minuteUnit": "min"
+      },
+      "catalogHelp": {
+        "catalog": {
+          "title": "Catálogo",
+          "step1": "Son las ofertas de la tienda del curso y lo que se vendió.",
+          "step2": "Cuenta desde que se abrió la tienda, sin importar el período elegido."
+        },
+        "catalogSpent": {
+          "title": "Monedas gastadas en la tienda",
+          "step1": "Son las monedas que se gastaron en la tienda del curso.",
+          "step2": "No incluye subastas ni metas colectivas, por eso puede ser menor que Gastadas."
+        }
       }
     },
     "chests": {
@@ -8328,8 +8321,10 @@
       "invitedTo": "Te invitó a {{ group }}",
       "wantsToWrite": "Quiere enviarte un mensaje",
       "someone": "Alguien",
-      "accept": "Aceptar",
-      "decline": "Rechazar",
+      "acceptInvitationFrom": "Aceptar invitación de {{ name }}",
+      "declineInvitationFrom": "Rechazar invitación de {{ name }}",
+      "acceptRequestFrom": "Aceptar solicitud de {{ name }}",
+      "declineRequestFrom": "Rechazar solicitud de {{ name }}",
       "accepted": "Aceptaste la solicitud",
       "declined": "Rechazaste la solicitud",
       "error": "No se pudo responder la solicitud. Intentá de nuevo.",
@@ -8527,6 +8522,11 @@
       "changeVote": "Cambiar voto",
       "voting": "Guardando…",
       "close": "Cerrar encuesta",
+      "closeConfirm": {
+        "title": "¿Cerrar la encuesta?",
+        "message": "Se termina la votación para todos y no se puede deshacer.",
+        "confirm": "Cerrar encuesta"
+      },
       "createTitle": "Nueva encuesta",
       "question": "Pregunta",
       "questionPlaceholder": "¿Qué querés preguntarle al curso?",
@@ -8615,6 +8615,76 @@
       "proposalStale": "La propuesta se pidió con otro enunciado o criterio, así que quedó vieja. Pedí otra o descartala.",
       "catalogFailedTitle": "No pudimos traer las rúbricas predefinidas",
       "catalogFailedBody": "Podés escribir el criterio a mano y guardar la pregunta igual.",
+      "criteria": {
+        "add": "Agregar criterios",
+        "addRow": "Agregar criterio",
+        "legend": "Criterios con peso",
+        "intro": "Repartí la nota en criterios. La IA puntúa cada uno según su peso. El alumno nunca los ve.",
+        "row": "Criterio {{ position }}",
+        "nameLabel": "Nombre del criterio {{ position }}",
+        "namePlaceholder": "Ej.: Explica el concepto",
+        "descriptionLabel": "Qué se espera en el criterio {{ position }}",
+        "descriptionPlaceholder": "Qué tiene que tener la respuesta para cumplirlo",
+        "weightLabel": "Peso del criterio {{ position }}",
+        "remove": "Quitar el criterio {{ position }}",
+        "sum": "Suma: {{ sum }} / 100",
+        "limit": "Llegaste al máximo de {{ max }} criterios.",
+        "total": "Texto total: {{ count }} / {{ max }}",
+        "totalHint": "Suma los nombres, las descripciones y la instrucción general.",
+        "generalLabel": "Instrucción general (opcional)",
+        "generalHint": "La IA la aplica a toda la respuesta, además de los criterios. El alumno nunca la ve."
+      },
+      "library": {
+        "fromLibrary": "De la biblioteca · v{{ version }}",
+        "saveRow": "Guardar el criterio {{ position }} en la biblioteca",
+        "updateRow": "Actualizar el criterio {{ position }} en la biblioteca",
+        "loadRubric": "Cargar una rúbrica guardada",
+        "addCriterion": "Agregar un criterio guardado",
+        "saveRubric": "Guardar como rúbrica",
+        "fromRubric": "Copiados de una rúbrica de la biblioteca (versión {{ version }}). Cambiarlos acá no cambia la biblioteca.",
+        "pickRubricTitle": "Rúbricas guardadas del curso",
+        "pickCriterionTitle": "Criterios guardados del curso",
+        "pickHint": "Se copian a esta pregunta: cambiarlos después no cambia la biblioteca.",
+        "close": "Cerrar",
+        "searchLabel": "Buscar",
+        "searchPlaceholder": "Nombre o descripción",
+        "clearSearch": "Limpiar la búsqueda",
+        "loading": "Buscando en la biblioteca…",
+        "retry": "Reintentar",
+        "searchFailed": "No se pudo buscar en la biblioteca.",
+        "notProfessor": "No sos docente de este curso, así que no podés usar su biblioteca.",
+        "noWrite": "Tenés acceso de solo lectura en este curso: no podés guardar en la biblioteca.",
+        "emptyRubrics": "No hay rúbricas guardadas",
+        "emptyCriteria": "No hay criterios guardados",
+        "emptyHint": "Probá con otra búsqueda, o guardá los de una pregunta para reusarlos.",
+        "criteriaOf": "Criterios de {{ name }}",
+        "criterionWeight": "{{ name }} · {{ weight }} %",
+        "use": "Usar",
+        "useNamed": "Usar «{{ name }}»",
+        "alreadyAdded": "Ya está en esta pregunta",
+        "noun": "resultados",
+        "replaceTitle": "¿Reemplazar los criterios?",
+        "replaceMessage": "La rúbrica «{{ name }}» reemplaza los {{ count }} criterios y la instrucción general de esta pregunta.",
+        "replaceConfirm": "Reemplazar",
+        "cancel": "Cancelar",
+        "loadedRubric": "Se copió la rúbrica «{{ name }}»",
+        "saveTitle": "Guardar como rúbrica del curso",
+        "saveHint": "Cualquier docente del curso la va a poder usar. Los criterios nuevos también se guardan sueltos.",
+        "nameLabel": "Nombre de la rúbrica",
+        "descriptionLabel": "Descripción (opcional)",
+        "save": "Guardar en la biblioteca",
+        "saveNew": "Guardar como nueva",
+        "update": "Actualizar la rúbrica de origen",
+        "saving": "Guardando…",
+        "savedRubric": "Rúbrica «{{ name }}» guardada en la biblioteca",
+        "updatedRubric": "Rúbrica «{{ name }}» actualizada (versión {{ version }})",
+        "savedCriterion": "Criterio «{{ name }}» guardado en la biblioteca",
+        "criterionFailed": "No se pudo guardar el criterio {{ position }}: {{ reason }}",
+        "rubricFailed": "No se pudo guardar la rúbrica",
+        "rowProblem": "Criterio {{ position }}: {{ reason }}",
+        "reload": "Traer la versión actual del criterio {{ position }}",
+        "unlink": "Guardar el criterio {{ position }} como nuevo"
+      },
       "hints": {
         "courseWithoutAi": "Este curso no usa IA, así que el asistente no está disponible.",
         "noCourse": "Abrí la pregunta desde un curso para usar el asistente.",
@@ -9339,12 +9409,14 @@
     },
     "sqlName": "Consultas SQL",
     "sqlRole": "Ejercicio de solo SQL",
-    "sqlRoleWithJava": "Base de datos del proyecto",
-    "sqlExclusive": "Consultas SQL se elige solo. Desmarcala para usar otras tecnologías.",
+    "sqlRoleWithJava": "Persistencia",
+    "sqlExclusive": "Un ejercicio de solo SQL no lleva otras tecnologías. Desmarcá SQL para elegir otras.",
+    "sqlNeedsJava": "La base H2 es de apps Java: marcá Java primero. Para un ejercicio de solo SQL, desmarcá las demás tecnologías.",
     "sqlDescription": "Sola, es un ejercicio de consultas: el alumno escribe SQL sobre las tablas que vos definís y se corrige comparando resultados. Con Java, es la base de datos del proyecto.",
     "h2Name": "Base H2 en la app",
     "h2Role": "Con Java",
-    "h2Description": "La app Java del alumno usa una base H2 en memoria, cargada con tu schema.sql y data.sql.",
+    "h2Description": "Base H2 en memoria dentro de la app Java, cargada con tu schema.sql y data.sql.",
+    "h2RemovedWithJava": "Se desmarcó la base H2 porque requiere Java.",
     "h2NeedsJava": "H2 se usa dentro de una app Java: marcá Java primero.",
     "legend": "Tecnologías",
     "hint": "Elegí con qué trabaja el alumno. Las apagadas no están habilitadas en este entorno.",
@@ -10035,8 +10107,7 @@
           "notification": "Notificación",
           "actions": "Acciones"
         },
-        "delete": "Eliminar alerta",
-        "deleteLabel": "Eliminar alerta de {{ indicator }} — {{ course }}"
+        "delete": "Eliminar alerta"
       },
       "units": {
         "days": "días"
@@ -14420,100 +14491,6 @@
     "enterCta": "Entrar a la tienda",
     "openCta": "Ir al Mercado"
   },
-  "salesSummary": {
-    "open": "Resumen de ventas",
-    "title": "Resumen de ventas",
-    "subtitle": "Monedas gastadas y pedidos del curso en el período elegido.",
-    "loading": "Cargando resumen de ventas...",
-    "period": {
-      "legend": "Período",
-      "from": "Desde",
-      "to": "Hasta",
-      "clear": "Quitar período",
-      "invalid": "La fecha “Desde” no puede ser posterior a “Hasta”."
-    },
-    "error": {
-      "title": "No pudimos cargar el resumen de ventas",
-      "fallback": "No pudimos cargar el resumen de ventas del curso.",
-      "retry": "Reintentar"
-    },
-    "stats": {
-      "totalCoinsSpent": "Monedas gastadas",
-      "confirmedOrders": "Pedidos confirmados",
-      "failedOrders": "Pedidos fallidos"
-    },
-    "offers": {
-      "title": "Ventas por oferta",
-      "offer": "Oferta",
-      "unitsSold": "Unidades vendidas",
-      "coinsSpent": "Monedas gastadas",
-      "empty": "No hubo ventas en este período.",
-      "noMatch": "Ninguna oferta coincide con tu búsqueda.",
-      "search": {
-        "label": "Buscar oferta",
-        "placeholder": "Buscá por nombre de oferta",
-        "clear": "Borrar búsqueda"
-      },
-      "pager": {
-        "noun": "ofertas"
-      },
-      "unnamed": "Oferta sin nombre",
-      "countOne": "1 oferta",
-      "countMany": "{{ count }} ofertas"
-    },
-    "failures": {
-      "title": "Pedidos fallidos por motivo",
-      "reason": "Motivo",
-      "count": "Pedidos",
-      "empty": "No hubo pedidos fallidos en este período.",
-      "reasons": {
-        "INSUFFICIENT_FUNDS": "Saldo insuficiente",
-        "ITEM_PROVISION_FAILED": "No se pudo entregar el ítem",
-        "HOLD_NOT_SETTLED": "No se pudo cobrar la reserva de monedas",
-        "EXPIRED": "El pedido venció",
-        "REJECTED": "La reserva de monedas fue rechazada"
-      }
-    },
-    "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista.",
-    "history": {
-      "title": "Historial de compras",
-      "hint": "Quién compró qué y cuándo. Filtrá por persona o por ítem para ver cuánto gastó y cuántas unidades compró.",
-      "filters": {
-        "student": "Persona",
-        "item": "Ítem",
-        "sort": "Ordenar por",
-        "allStudents": "Todas las personas",
-        "allItems": "Todos los ítems",
-        "clear": "Limpiar filtros",
-        "optionWithCoins": "{{ label }} · {{ coins }} monedas"
-      },
-      "sort": {
-        "newest": "Más recientes primero",
-        "oldest": "Más antiguas primero",
-        "mostCoins": "Más monedas primero",
-        "fewestCoins": "Menos monedas primero"
-      },
-      "totals": {
-        "orders": "Compras",
-        "units": "Unidades",
-        "coins": "Monedas gastadas"
-      },
-      "columns": {
-        "purchasedAt": "Fecha y hora",
-        "student": "Persona",
-        "item": "Ítem",
-        "units": "Unidades",
-        "coins": "Monedas"
-      },
-      "chestItem": "Cofre: {{ name }}",
-      "empty": "Todavía no hay compras en este período.",
-      "noMatch": "Ninguna compra coincide con los filtros.",
-      "error": "No pudimos cargar el historial de compras.",
-      "pager": {
-        "noun": "compras"
-      }
-    }
-  },
   "ranking": {
     "groups": {
       "viewLabel": "Ver",
@@ -14630,6 +14607,7 @@
       },
       "retry": "Reintentar",
       "pickCourse": "Elegir otro curso",
+      "identityIncomplete": "No pudimos leer los nombres, legajos o grupos de los alumnos. El ranking está completo, pero algunas filas pueden aparecer sin nombre.",
       "dataStatus": {
         "degraded": "Faltan algunos datos (vidas, nivel o nombres). El orden por XP está al día.",
         "staleToday": "No pudimos actualizar el ranking. Datos guardados: {{ time }}.",
@@ -15383,7 +15361,8 @@
           "AUCTION_WIN_DEBIT": "Subasta ganada en Mercado",
           "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
           "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
-          "COINS_REVERSAL": "Reversión de un movimiento"
+          "COINS_REVERSAL": "Reversión de un movimiento",
+          "CHEST_REWARD_CREDIT": "Recompensa de un cofre"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciales",
@@ -15473,6 +15452,139 @@
         "useOther": "usos"
       },
       "seeMore": "Ver todos los movimientos de ítems"
+    },
+    "staffEconomy": {
+      "title": "Economía del curso",
+      "subtitle": "Toda la actividad de monedas, vidas e ítems de la cohorte",
+      "screensLabel": "Pantallas de movimientos",
+      "screens": {
+        "economy": "Economía",
+        "ranking": "Ranking"
+      },
+      "period": {
+        "month": "Este mes",
+        "week": "Esta semana",
+        "course": "Toda la cursada",
+        "custom": "Personalizado"
+      },
+      "reload": "Actualizar",
+      "filtersLabel": "Filtros de los movimientos",
+      "searchPlaceholder": "Buscar alumno por nombre o legajo…",
+      "filterLabel": "Tipo",
+      "filter": {
+        "all": "Todos los tipos",
+        "coins": "Monedas (todas)",
+        "challenge": "Desafíos",
+        "purchase": "Compras",
+        "auction": "Subasta",
+        "goal": "Meta colectiva",
+        "lives": "Vidas",
+        "items": "Ítems",
+        "reversal": "Reversiones"
+      },
+      "rosterFailed": "No pudimos cargar el padrón: los nombres de los alumnos y la búsqueda no están disponibles.",
+      "searchCut": "Hay más de 100 alumnos que coinciden: afiná la búsqueda para verlos a todos.",
+      "loadErrorTitle": "No pudimos cargar los movimientos",
+      "unknownStudent": "Alumno",
+      "purchaseTitle": "{{ item }} ×{{ units }}",
+      "revertedMark": "revertido",
+      "tableCaption": "Movimientos del curso",
+      "col": {
+        "date": "Fecha",
+        "student": "Alumno",
+        "type": "Tipo",
+        "detail": "Detalle",
+        "amount": "Monto"
+      },
+      "chip": {
+        "challenge": "Desafío",
+        "adjustment": "Ajuste",
+        "purchase": "Compra",
+        "auction": "Subasta",
+        "goal": "Meta",
+        "chest": "Cofre",
+        "reversal": "Reversión",
+        "life": "Vida",
+        "item": "Ítem",
+        "coins": "Monedas"
+      },
+      "itemTitle": {
+        "ACQUIRED": "{{ item }} recibido",
+        "RESOLVED": "{{ item }} usado en un desafío",
+        "CHARGE_RESTORED": "Carga devuelta: {{ item }}",
+        "RECTIFICATION_SPENT": "Carga de {{ item }} gastada por cambio de nota",
+        "RECTIFICATION_RESTORED": "Carga de {{ item }} devuelta por cambio de nota",
+        "REVOKED": "{{ item }} revocado"
+      },
+      "detail": {
+        "challenge": "Desafío",
+        "outcome": "Resultado",
+        "approved": "Aprobado",
+        "disapproved": "Desaprobado",
+        "charges": "Cargas restantes",
+        "chargesOf": "{{ left }} de {{ max }}",
+        "reason": "Motivo",
+        "requestedBy": "Pedida por",
+        "role": {
+          "PROFESSOR": "Profesor",
+          "ADMIN": "Administrador",
+          "GESTOR": "Gestor"
+        },
+        "balanceAfter": "Saldo después",
+        "livesAfter": "Vidas después",
+        "active": "Vigente"
+      },
+      "linked": {
+        "reversed": "Este movimiento se revirtió.",
+        "reversedAt": "Este movimiento se revirtió el {{ date }}.",
+        "reverts": "Compensa un movimiento anterior.",
+        "revertsAt": "Compensa un movimiento del {{ date }}.",
+        "seeReversal": "Ver la reversión",
+        "seeOriginal": "Ver el movimiento original"
+      },
+      "summary": {
+        "title": "Resumen del período",
+        "failed": "No pudimos cargar estas cifras.",
+        "inCirculation": "En circulación",
+        "earned": "Ganadas",
+        "spent": "Gastadas",
+        "reserved": "Reservadas",
+        "average": "Promedio por alumno",
+        "lost": "Perdidas",
+        "withoutLives": "Alumnos sin vidas",
+        "available": "Disponibles",
+        "equipped": "Equipados",
+        "inUse": "En uso en un desafío",
+        "consumed": "Consumidos",
+        "revoked": "Revocados",
+        "seeCoins": "Ver movimientos de monedas",
+        "seeLives": "Ver movimientos de vidas",
+        "seeItems": "Ver movimientos de ítems",
+        "seeMarket": "Ver compras de Mercado"
+      },
+      "help": {
+        "spent": {
+          "title": "Gastadas",
+          "step1": "Son las monedas que los alumnos gastaron en el período elegido.",
+          "step2": "Suman las compras en la tienda, las subastas ganadas y lo aportado a metas colectivas.",
+          "step3": "Si una compra se revierte, se descuenta de este total."
+        },
+        "reserved": {
+          "title": "Reservadas",
+          "step1": "Son monedas apartadas para una compra o una puja que todavía no se confirmó.",
+          "step2": "No cuentan como gastadas: si la compra no se concreta, vuelven al alumno."
+        },
+        "lost": {
+          "title": "Vidas perdidas",
+          "step1": "Son las vidas que los alumnos perdieron en el período elegido.",
+          "step2": "Si se anula un intento o la nota se corrige a aprobado, esa pérdida se descuenta."
+        },
+        "items": {
+          "title": "Ítems",
+          "step1": "Son los ítems que tienen hoy los alumnos activos, según su estado.",
+          "step2": "No dependen del período elegido: muestran cómo están ahora."
+        }
+      }
     }
   },
   "challengePool": {
@@ -15534,7 +15646,6 @@
     },
     "studentProgress": {
       "title": "Mi progreso",
-      "subtitle": "Tu avance, tu economía y tus resultados en este curso.",
       "errorTitle": "No pudimos cargar esta sección",
       "errorHint": "Probá de nuevo en unos segundos.",
       "retry": "Reintentar",
@@ -15542,12 +15653,10 @@
         "title": "Progreso en el mapa",
         "xp": "XP total",
         "streak": "Racha actual",
-        "bestStreak": "Mejor racha: {{ days }} días",
-        "completed": "Nodos completados",
-        "completion": "Avance del mapa",
         "locked": "{{ count }} nodos bloqueados",
         "empty": "Todavía no hay progreso en el mapa.",
-        "open": "Abrir el mapa"
+        "open": "Abrir el mapa",
+        "nodesOf": "{{ done }} de {{ total }} nodos completados"
       },
       "level": {
         "title": "Nivel y experiencia",
@@ -15560,16 +15669,13 @@
       },
       "account": {
         "title": "Economía del curso",
-        "coins": "Monedas",
-        "lives": "Vidas",
-        "empty": "La cuenta del curso todavía no está disponible."
+        "empty": "La cuenta del curso todavía no está disponible.",
+        "livesOf": "{{ lives }} de {{ max }} vidas",
+        "coinsLabel": "Monedas:",
+        "coinsUnit": "monedas"
       },
       "grade": {
         "title": "Calificación",
-        "threshold": "Aprobación: {{ score }}",
-        "passed": "Aprobados",
-        "failed": "Desaprobados",
-        "pending": "Pendientes",
         "pendingCorrection": "Corrección pendiente",
         "untitled": "Desafío sin título",
         "noChallenges": "Todavía no hay desafíos calificados.",
@@ -15592,27 +15698,33 @@
           "gradedEmpty": "Todavía no hay desafíos corregidos.",
           "ungradedEmpty": "No hay desafíos sin corregir.",
           "close": "Cerrar"
-        }
+        },
+        "current": "Nota actual",
+        "passed": "Aprobados",
+        "failed": "Desaprobados",
+        "pending": "Pendientes",
+        "inCorrection": "En corrección"
       },
       "attendance": {
         "title": "Asistencia",
         "percent": "Asistencia",
-        "classes": "Clases dadas",
-        "absences": "Faltas",
         "flagged": "Alcanzaste el umbral de faltas del curso.",
         "flaggedStaff": "Alcanzó el umbral de faltas del curso.",
         "empty": "Todavía no hay asistencias registradas.",
-        "open": "Ver mi asistencia"
+        "open": "Ver mi asistencia",
+        "absences": "Faltas",
+        "classes": "Clases dadas"
       },
       "ranking": {
         "title": "Ranking",
-        "position": "Posición",
-        "percentile": "Percentil",
         "zoneP90": "Top 10%",
         "zoneP10": "Último 10%",
         "zoneNone": "Sin zona",
         "empty": "El ranking todavía no está disponible.",
-        "open": "Ver ranking"
+        "open": "Ver ranking",
+        "position": "Puesto",
+        "percentile": "Percentil",
+        "ofTotal": "{{ position }} de {{ total }}"
       },
       "agenda": {
         "title": "Próximos desafíos",
@@ -15677,17 +15789,17 @@
           "summary": "{{ level }} · Factores: {{ count }}"
         }
       },
-      "summary": {
-        "roadmap": "XP: {{ xp }} · Nodos: {{ done }} / {{ total }}",
-        "level": "Nivel {{ level }} · XP: {{ current }} / {{ required }}",
-        "levelMax": "Nivel {{ level }} · Nivel máximo",
-        "levelOnly": "Nivel {{ level }}",
-        "account": "Monedas: {{ coins }} · Vidas: {{ lives }} / {{ max }}",
-        "grade": "Nota: {{ score }} · Aprobados: {{ passed }} · Desaprobados: {{ failed }}",
-        "gradeNoScore": "Aprobados: {{ passed }} · Desaprobados: {{ failed }}",
-        "attendance": "Asistencia: {{ percent }}% · Faltas: {{ absences }}",
-        "attendanceNoPercent": "Clases dadas: {{ classes }} · Faltas: {{ absences }}",
-        "ranking": "Posición: {{ position }} / {{ total }} · Percentil: {{ percentile }}"
+      "activity": {
+        "weekXp": "XP esta semana",
+        "day": "día",
+        "days": "días",
+        "bestStreak": "Mejor racha"
+      },
+      "game": {
+        "title": "Tu juego en el curso"
+      },
+      "standing": {
+        "title": "Tu cursada"
       }
     }
   },
@@ -17193,6 +17305,13 @@
         "VIDEO_EXTERNAL": "Video externo",
         "GITHUB_REPO": "Repositorio de GitHub"
       },
+      "youtube": {
+        "switchedTitle": "Detectamos un enlace de YouTube",
+        "switchedBody": "Lo publicamos como Video externo para que el tutor pueda leer la transcripción. El título y el enlace no cambian.",
+        "switchedAdjustedBody": "Lo publicamos como Video externo para que el tutor pueda leer la transcripción. El título no cambia y reescribimos el enlace al formato youtube.com/watch para que el tutor pueda procesarlo.",
+        "notAVideoTitle": "Ese enlace de YouTube no es un video",
+        "notAVideoBody": "Pegá el enlace de un video (youtube.com/watch?v=…, youtu.be/… o un Short). La página principal, un canal o una lista no se pueden indexar."
+      },
       "errors": {
         "emptyFile": "El archivo está vacío.",
         "fileType": "Tipo de archivo no permitido. Podés subir PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown (.md) o imágenes (PNG, JPG, WEBP).",
@@ -17350,6 +17469,8 @@
       "urlLabel": "Dirección web",
       "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
+      "videoTypeOption": "Video externo (YouTube)",
+      "videoTypeHint": "Enlace de YouTube con vista previa y transcripción.",
       "chooseFile": "Elegir archivo",
       "dropOrSelect": "Arrastrá y soltá un archivo aquí, o",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG o WEBP. Máximo 20 MB.",
@@ -20717,6 +20838,7 @@
     "tutorBlocked": "La consulta fue bloqueada por las políticas de moderación.",
     "tutorSessionNotReady": "La sesión del tutor todavía no está disponible para este intento.",
     "tutorConnection": "Revisá tu conexión e intentá enviar la consulta nuevamente.",
+    "tutorInvalidMaterial": "La selección de material no es válida. Revisala y volvé a enviar tu consulta.",
     "resetFailed": "No se pudieron recuperar los archivos originales del desafío.",
     "saveBusy": "Otro guardado está en curso. Esperá unos segundos y volvé a intentar.",
     "saveFailedAction": "No se pudo guardar",
@@ -20821,7 +20943,12 @@
       "hintSubmitted": "El intento entregado queda disponible en modo lectura.",
       "hintLimit": "El límite del tutor fue alcanzado para este intento.",
       "hintSending": "El tutor está procesando tu consulta…",
-      "hintDefault": "También podés enviar con Ctrl + Enter."
+      "hintDefault": "También podés enviar con Ctrl + Enter.",
+      "materialsTitle": "Material del tutor",
+      "materialsHint": "Elegí qué material puede usar el tutor. Tu elección se aplica a cada consulta de este intento.",
+      "materialsLimitHint": "Alcanzaste el límite de {{ max }} materiales. Desmarcá uno para liberar un lugar.",
+      "materialsAll": "Todo el material permitido",
+      "materialsSelected": "Solo el material elegido"
     },
     "resolution": {
       "title": "Espacio de resolución",
@@ -21488,6 +21615,10 @@
       "termsSource": "Por términos clave:",
       "rubricMet": "Cumple la rúbrica",
       "rubricNotMet": "No cumple la rúbrica",
+      "criteria": {
+        "title": "Desglose por criterio",
+        "numbers": "peso {{ weight }} % · logra {{ score }} %"
+      },
       "correct": "Correcta",
       "incorrect": "Incorrecta",
       "points": "sugiere {{ points }} / {{ scale }}",
@@ -22764,9 +22895,9 @@
     "materialSourceNew": "Archivo",
     "materialSourceNewHint": "PDF, presentación, documento o imagen que se sube al curso.",
     "materialSourceLink": "Enlace",
-    "materialSourceLinkHint": "Una página web que el alumno abre en otra pestaña.",
+    "materialSourceLinkHint": "Una página web (que no sea de YouTube) que el alumno abre en otra pestaña.",
     "materialSourceVideo": "Video externo",
-    "materialSourceVideoHint": "Video externo con vista previa.",
+    "materialSourceVideoHint": "Enlace de YouTube con vista previa y transcripción.",
     "singleResourceLimitTitle": "Ya hay contenido vinculado",
     "singleResourceLimit": "Cada contenido teórico admite un solo archivo o recurso. Eliminá el actual antes de agregar otro.",
     "externalResourceSubtitle": "El recurso se publicará en esta sección.",
@@ -23986,6 +24117,19 @@
   },
   "theoryBank": {
     "errors": {
+      "library": {
+        "criterion": {
+          "version_required": "Falta la versión del criterio de la biblioteca",
+          "not_found": "Este criterio ya no está en la biblioteca del curso",
+          "version_not_found": "Esa versión del criterio ya no existe en la biblioteca",
+          "version_stale": "Otro docente cambió este criterio en la biblioteca (va por la versión {{ currentVersion }})"
+        },
+        "rubric": {
+          "name_required": "Poné un nombre a la rúbrica",
+          "name_too_long": "El nombre admite hasta 100 caracteres",
+          "description_too_long": "La descripción admite hasta 1000 caracteres"
+        }
+      },
       "item": {
         "statement": {
           "required": "El enunciado no puede estar vacío"
@@ -24105,7 +24249,22 @@
           },
           "open_answer": {
             "must_be_object": "La rúbrica no es válida",
-            "rubric_must_be_text": "La rúbrica tiene que ser texto"
+            "rubric_must_be_text": "La rúbrica tiene que ser texto",
+            "criteria_must_be_array": "Los criterios no son válidos",
+            "criteria_count": "La rúbrica tiene que tener entre 1 y 10 criterios",
+            "criteria_key_invalid": "La clave del criterio no es válida",
+            "criteria_key_repeated": "Hay dos criterios con la misma clave",
+            "criteria_name_required": "Poné un nombre al criterio",
+            "criteria_name_too_long": "El nombre admite hasta 100 caracteres",
+            "criteria_description_required": "Describí el criterio",
+            "criteria_description_too_long": "La descripción admite hasta 1000 caracteres",
+            "criteria_weight_invalid": "El peso tiene que ser mayor que 0 y hasta 100",
+            "criteria_weight_scale": "El peso admite hasta 2 decimales",
+            "criteria_weights_sum": "Los pesos tienen que sumar 100",
+            "criteria_text_too_long": "Entre criterios e instrucción general se pasan de 4000 caracteres",
+            "saved_rubric_ref_invalid": "La rúbrica guardada no es válida",
+            "rubric_ref_requires_grading_instructions": "La rúbrica predefinida necesita una instrucción para la IA",
+            "saved_criterion_ref_invalid": "El criterio de la biblioteca no es válido"
           },
           "short_answer": {
             "answers_min_size": "Ingresá al menos una respuesta válida.",
@@ -25165,6 +25324,9 @@
       "deleteTitle": "¿Eliminar este perfil?",
       "deleteMessage": "«{{ name }}» dejará de aparecer en tu biblioteca.",
       "deleteConfirm": "Eliminar perfil",
+      "applyConfirmTitle": "¿Usar esta rúbrica?",
+      "applyConfirmMessage": "«{{ name }}» pasa a ser la rúbrica de este desafío y reemplaza la actual.",
+      "applyConfirm": "Usar rúbrica",
       "deleted": "Perfil «{{ name }}» eliminado de tu biblioteca.",
       "deleteInUse": "No se puede eliminar «{{ name }}» porque todavía lo usa uno de tus desafíos. Elegí otra rúbrica en ese desafío y volvé a intentar.",
       "deleteMissing": "El perfil «{{ name }}» ya no está en tu biblioteca. Actualizamos la lista.",
@@ -27241,6 +27403,8 @@
       "reopen": "Abrir Discord de nuevo",
       "confirm": "Confirmar",
       "invalidBot": "Pegá la URL completa de Discord o el ID del servidor.",
+      "confirming": "Confirmando…",
+      "pasteRequired": "Pegá la URL que te dio Discord antes de confirmar.",
       "invalidUser": "Pegá la URL completa de Discord, con state y code."
     },
     "externalGroups": {
@@ -29864,7 +30028,6 @@
     "reviewed": "Revisada",
     "allReviewed": {
       "title": "Intento revisado",
-
       "back": "Volver a la revisión de integridad"
     },
     "flagsExplanation": "Alertas de integridad abiertas en esta respuesta, como texto pegado de afuera o salidas del examen. No cambian la nota: revisalas en Revisión de integridad.",
@@ -30222,6 +30385,14 @@
           "forbidden": {
             "title": "No tenés acceso a la XP semanal",
             "description": "La ven quienes administran el curso y quien lo dicta, si es dueño de la cohorte."
+          },
+          "own": {
+            "title": "Tu XP por semana",
+            "caption": "Tu XP por semana en las últimas {{ weeks }} semanas, hasta el {{ to }}",
+            "period": "Últimas {{ weeks }} semanas, hasta el {{ to }}.",
+            "noData": {
+              "description": "Cuando sumes XP en el curso, la vas a ver acá semana a semana."
+            }
           }
         },
         "error": {
@@ -31490,23 +31661,35 @@
       "emptyDescription": "Cuando se cree una organización, va a aparecer en esta lista.",
       "suspendConfirmDescription": "Se van a revocar las sesiones de esta organización y sus integrantes no podrán ingresar hasta que la reactives.",
       "brand": {
-        "logoUrlPlaceholder": "https://ejemplo.edu.ar/logo.png",
         "previewCaption": "Así se va a ver en el login:",
         "saved": "La marca de la organización quedó actualizada.",
-        "logoUrlHint": "Opcional. Enlace público a la imagen, que debe empezar con https://.",
         "description": "Nombre y logo que ven las personas al ingresar a la organización y en su barra lateral y superior.",
-        "logoUrlInvalid": "Ingresá una URL válida que empiece con https://.",
         "save": "Guardar marca",
         "displayNameHint": "Opcional. Si lo dejás vacío se usa el nombre de la organización.",
-        "logoUrl": "Logo (URL)",
+        "logo": "Logo",
+        "logoChoose": "Elegir logo",
+        "logoReplace": "Reemplazar logo",
+        "logoUploading": "Subiendo logo…",
+        "logoRemove": "Quitar logo",
+        "logoHint": "Opcional. Imagen JPG, PNG o WebP de hasta 20 MB; se reduce antes de subirla.",
+        "logoErrorType": "El logo tiene que ser una imagen JPG, PNG o WebP.",
+        "logoErrorSize": "El logo es demasiado pesado, incluso después de reducirlo. Probá con una imagen más liviana.",
+        "logoErrorSourceSize": "La imagen supera los 20 MB. Elegí una más liviana.",
+        "logoErrorInvalid": "No pudimos aceptar esa imagen. Probá con otra JPG, PNG o WebP de hasta 2 MB.",
+        "logoErrorForbidden": "No tenés permiso para cambiar el logo de esta organización.",
+        "logoErrorUnavailable": "El almacenamiento de imágenes no está disponible por ahora. Probá de nuevo en unos minutos.",
+        "logoErrorFailed": "No pudimos actualizar el logo. Intentá de nuevo.",
+        "logoUpdated": "El logo quedó actualizado.",
+        "logoReady": "El logo está listo; se aplica al crear la organización.",
+        "logoRemoved": "El logo se quitó.",
+        "logoSavedHint": "El logo se guarda al instante: Cancelar no lo revierte.",
         "title": "Marca en el login",
         "displayNameTooLong": "El nombre para mostrar puede tener hasta 160 caracteres.",
         "previewLabel": "Vista previa de la marca",
         "saveError": "No pudimos guardar la marca. Revisá los datos e intentá de nuevo.",
         "saving": "Guardando marca…",
         "displayName": "Nombre para mostrar en el login",
-        "logoUrlTooLong": "La URL puede tener hasta 2048 caracteres.",
-        "logoFailed": "No pudimos cargar la imagen de esa URL. Revisá que el enlace sea público y apunte a una imagen."
+        "logoFailed": "No pudimos cargar la imagen del logo."
       },
       "suspending": "Suspendiendo organización…",
       "navigation": {
@@ -31955,6 +32138,7 @@
         "onlyExceptions": "Solo excepciones",
         "lockedTitle": "Esta cuenta no se puede editar",
         "lockedDescription": "Es la única cuenta superadministradora activa de plataforma: si perdiera un permiso, la plataforma quedaría sin superadministrador.",
+        "packsError": "No pudimos cargar los packs que se pueden agregar. Los que la cuenta ya tiene siguen igual. Reintentá para agregar uno.",
         "removePack": "Quitar pack",
         "removePackAria": "Quitar el pack {{ name }}",
         "removePackTitle": "¿Quitar el pack {{ name }}?",

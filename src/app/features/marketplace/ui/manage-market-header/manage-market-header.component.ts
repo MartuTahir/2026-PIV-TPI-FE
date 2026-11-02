@@ -7,7 +7,7 @@ import { I18nPort, TPipe } from '../../../../core/i18n';
 import { injectManageMarketLink } from '../../data-access/manage-market-link';
 
 /** A section of the professor's course market, under `/courses/:courseId/market`. */
-export type ManageMarketSection = 'store' | 'goals' | 'auctions' | 'chests' | 'analysis';
+export type ManageMarketSection = 'store' | 'goals' | 'auctions' | 'chests' | 'movements';
 
 /** Path segment of each section; the store is the course root. */
 export const MANAGE_MARKET_SECTION_PATHS: Readonly<Record<ManageMarketSection, string>> = {
@@ -15,7 +15,7 @@ export const MANAGE_MARKET_SECTION_PATHS: Readonly<Record<ManageMarketSection, s
   goals: 'goals',
   auctions: 'auctions',
   chests: 'chests',
-  analysis: 'sales',
+  movements: 'movements',
 };
 
 const SECTIONS: readonly ManageMarketSection[] = [
@@ -23,7 +23,7 @@ const SECTIONS: readonly ManageMarketSection[] = [
   'goals',
   'auctions',
   'chests',
-  'analysis',
+  'movements',
 ];
 
 /**

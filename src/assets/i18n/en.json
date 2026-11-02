@@ -7053,6 +7053,8 @@
         "loadingDetail": "Loading the goal...",
         "loadFailedTitle": "We could not load the goals",
         "loadFailedDetailTitle": "We could not load the goal",
+        "reloadFailedTitle": "We could not refresh the goal",
+        "reloadFailedDescription": "What you see may be out of date.",
         "loadFailed": "Try again in a few seconds.",
         "retry": "Retry",
         "notFoundTitle": "We could not find this goal",
@@ -7220,7 +7222,7 @@
         "store": "Store",
         "goals": "Collective goals",
         "auctions": "Auctions",
-        "analysis": "Analysis",
+        "movements": "Movements",
         "filters": "Filters",
         "filtersActive": "Filters ({{ count }} active)",
         "filtersDone": "Done",
@@ -7279,27 +7281,6 @@
         "BOOST_XP": "XP booster",
         "BOOST_COINS": "Coin booster",
         "LIFE": "Extra life"
-      },
-      "analysis": {
-        "title": "Sales analysis",
-        "subtitle": "Today's catalog and what sold in the chosen period.",
-        "catalogTitle": "Catalog",
-        "catalogHint": "Totals since the store opened. They do not change with the period.",
-        "catalogFailed": "We could not load the catalog totals.",
-        "periodTitle": "Sales in the period",
-        "wholeCourse": "The whole course.",
-        "range": "From {{ from }} to {{ to }}.",
-        "start": "the start",
-        "today": "today",
-        "averagePerOrder": "Average per order",
-        "byType": "Units by item type",
-        "unitsOf": "Units of {{ type }}",
-        "preset": {
-          "week": "Last 7 days",
-          "month": "Last 30 days",
-          "course": "Whole course",
-          "custom": "Custom"
-        }
       },
       "auctions": {
         "title": "Auctions",
@@ -7604,6 +7585,18 @@
         "dayUnit": "d",
         "hourUnit": "h",
         "minuteUnit": "min"
+      },
+      "catalogHelp": {
+        "catalog": {
+          "title": "Catalog",
+          "step1": "These are the offers of the course store and what was sold.",
+          "step2": "It counts since the store opened, whatever period is selected."
+        },
+        "catalogSpent": {
+          "title": "Coins spent in the store",
+          "step1": "These are the coins spent in the course store.",
+          "step2": "It does not include auctions or group goals, so it can be lower than Spent."
+        }
       }
     },
     "chests": {
@@ -8328,8 +8321,10 @@
       "invitedTo": "Invited you to {{ group }}",
       "wantsToWrite": "Wants to send you a message",
       "someone": "Someone",
-      "accept": "Accept",
-      "decline": "Decline",
+      "acceptInvitationFrom": "Accept the invitation from {{ name }}",
+      "declineInvitationFrom": "Decline the invitation from {{ name }}",
+      "acceptRequestFrom": "Accept the request from {{ name }}",
+      "declineRequestFrom": "Decline the request from {{ name }}",
       "accepted": "You accepted the request",
       "declined": "You declined the request",
       "error": "The request could not be answered. Try again.",
@@ -8527,6 +8522,11 @@
       "changeVote": "Change vote",
       "voting": "Saving…",
       "close": "Close poll",
+      "closeConfirm": {
+        "title": "Close the poll?",
+        "message": "Voting ends for everyone and this cannot be undone.",
+        "confirm": "Close poll"
+      },
       "createTitle": "New poll",
       "question": "Question",
       "questionPlaceholder": "What do you want to ask the course?",
@@ -8615,6 +8615,76 @@
       "proposalStale": "The proposal was asked with a different statement or criterion, so it is out of date. Ask for another one or discard it.",
       "catalogFailedTitle": "We could not load the predefined rubrics",
       "catalogFailedBody": "You can write the criterion by hand and save the question anyway.",
+      "criteria": {
+        "add": "Add criteria",
+        "addRow": "Add criterion",
+        "legend": "Weighted criteria",
+        "intro": "Split the grade into criteria. The AI scores each one by its weight. The student never sees them.",
+        "row": "Criterion {{ position }}",
+        "nameLabel": "Name of criterion {{ position }}",
+        "namePlaceholder": "E.g.: Explains the concept",
+        "descriptionLabel": "What criterion {{ position }} expects",
+        "descriptionPlaceholder": "What the answer needs to meet it",
+        "weightLabel": "Weight of criterion {{ position }}",
+        "remove": "Remove criterion {{ position }}",
+        "sum": "Sum: {{ sum }} / 100",
+        "limit": "You reached the maximum of {{ max }} criteria.",
+        "total": "Total text: {{ count }} / {{ max }}",
+        "totalHint": "It adds up the names, the descriptions and the general instruction.",
+        "generalLabel": "General instruction (optional)",
+        "generalHint": "The AI applies it to the whole answer, on top of the criteria. The student never sees it."
+      },
+      "library": {
+        "fromLibrary": "From the library · v{{ version }}",
+        "saveRow": "Save criterion {{ position }} in the library",
+        "updateRow": "Update criterion {{ position }} in the library",
+        "loadRubric": "Load a saved rubric",
+        "addCriterion": "Add a saved criterion",
+        "saveRubric": "Save as a rubric",
+        "fromRubric": "Copied from a library rubric (version {{ version }}). Changing them here does not change the library.",
+        "pickRubricTitle": "Saved rubrics of the course",
+        "pickCriterionTitle": "Saved criteria of the course",
+        "pickHint": "They are copied into this question: changing them later does not change the library.",
+        "close": "Close",
+        "searchLabel": "Search",
+        "searchPlaceholder": "Name or description",
+        "clearSearch": "Clear the search",
+        "loading": "Searching the library…",
+        "retry": "Try again",
+        "searchFailed": "The library could not be searched.",
+        "notProfessor": "You are not a professor of this course, so you cannot use its library.",
+        "noWrite": "You have read-only access in this course: you cannot save in the library.",
+        "emptyRubrics": "No saved rubrics",
+        "emptyCriteria": "No saved criteria",
+        "emptyHint": "Try another search, or save the ones of a question to reuse them.",
+        "criteriaOf": "Criteria of {{ name }}",
+        "criterionWeight": "{{ name }} · {{ weight }}%",
+        "use": "Use",
+        "useNamed": "Use “{{ name }}”",
+        "alreadyAdded": "Already in this question",
+        "noun": "results",
+        "replaceTitle": "Replace the criteria?",
+        "replaceMessage": "The rubric “{{ name }}” replaces the {{ count }} criteria and the general instruction of this question.",
+        "replaceConfirm": "Replace",
+        "cancel": "Cancel",
+        "loadedRubric": "The rubric “{{ name }}” was copied",
+        "saveTitle": "Save as a course rubric",
+        "saveHint": "Any professor of the course will be able to use it. New criteria are also saved on their own.",
+        "nameLabel": "Rubric name",
+        "descriptionLabel": "Description (optional)",
+        "save": "Save in the library",
+        "saveNew": "Save as new",
+        "update": "Update the original rubric",
+        "saving": "Saving…",
+        "savedRubric": "Rubric “{{ name }}” saved in the library",
+        "updatedRubric": "Rubric “{{ name }}” updated (version {{ version }})",
+        "savedCriterion": "Criterion “{{ name }}” saved in the library",
+        "criterionFailed": "Criterion {{ position }} could not be saved: {{ reason }}",
+        "rubricFailed": "The rubric could not be saved",
+        "rowProblem": "Criterion {{ position }}: {{ reason }}",
+        "reload": "Bring the current version of criterion {{ position }}",
+        "unlink": "Save criterion {{ position }} as new"
+      },
       "hints": {
         "courseWithoutAi": "This course does not use AI, so the assistant is not available.",
         "noCourse": "Open the question from a course to use the assistant.",
@@ -9339,12 +9409,14 @@
     },
     "sqlName": "SQL queries",
     "sqlRole": "SQL-only exercise",
-    "sqlRoleWithJava": "Project database",
-    "sqlExclusive": "SQL is chosen on its own. Untick it to use other technologies.",
+    "sqlRoleWithJava": "Persistence",
+    "sqlExclusive": "A SQL-only exercise does not use other technologies. Untick SQL to choose others.",
+    "sqlNeedsJava": "The H2 database is for Java apps: select Java first. For a SQL-only exercise, untick the other technologies.",
     "sqlDescription": "On its own, it is a query exercise: the student writes SQL against tables you define, graded by comparing results. With Java, it is the project database.",
     "h2Name": "H2 database in the app",
     "h2Role": "With Java",
-    "h2Description": "The student's Java app uses an in-memory H2 database loaded from your schema.sql and data.sql.",
+    "h2Description": "An in-memory H2 database inside the Java app, loaded from your schema.sql and data.sql.",
+    "h2RemovedWithJava": "The H2 database was unticked because it requires Java.",
     "h2NeedsJava": "H2 runs inside a Java app: select Java first.",
     "legend": "Technologies",
     "hint": "Choose what the student works with. Dimmed options are unavailable in this environment.",
@@ -10035,8 +10107,7 @@
           "notification": "Notice",
           "actions": "Actions"
         },
-        "delete": "Delete alert",
-        "deleteLabel": "Delete {{ indicator }} alert — {{ course }}"
+        "delete": "Delete alert"
       },
       "units": {
         "days": "days"
@@ -14420,100 +14491,6 @@
     "enterCta": "Enter the shop",
     "openCta": "Go to the Market"
   },
-  "salesSummary": {
-    "open": "Sales summary",
-    "title": "Sales summary",
-    "subtitle": "Coins spent and orders for the course in the chosen period.",
-    "loading": "Loading sales summary...",
-    "period": {
-      "legend": "Period",
-      "from": "From",
-      "to": "To",
-      "clear": "Clear period",
-      "invalid": "The “From” date cannot be later than the “To” date."
-    },
-    "error": {
-      "title": "We could not load the sales summary",
-      "fallback": "We could not load the course sales summary.",
-      "retry": "Retry"
-    },
-    "stats": {
-      "totalCoinsSpent": "Coins spent",
-      "confirmedOrders": "Confirmed orders",
-      "failedOrders": "Failed orders"
-    },
-    "offers": {
-      "title": "Sales by offer",
-      "offer": "Offer",
-      "unitsSold": "Units sold",
-      "coinsSpent": "Coins spent",
-      "empty": "There were no sales in this period.",
-      "noMatch": "No offers match your search.",
-      "search": {
-        "label": "Search offers",
-        "placeholder": "Search by offer name",
-        "clear": "Clear search"
-      },
-      "pager": {
-        "noun": "offers"
-      },
-      "unnamed": "Unnamed offer",
-      "countOne": "1 offer",
-      "countMany": "{{ count }} offers"
-    },
-    "failures": {
-      "title": "Failed orders by reason",
-      "reason": "Reason",
-      "count": "Orders",
-      "empty": "There were no failed orders in this period.",
-      "reasons": {
-        "INSUFFICIENT_FUNDS": "Insufficient funds",
-        "ITEM_PROVISION_FAILED": "The item could not be delivered",
-        "HOLD_NOT_SETTLED": "The coin hold could not be settled",
-        "EXPIRED": "The order expired",
-        "REJECTED": "The coin hold was rejected"
-      }
-    },
-    "footnote": "Orders rejected at creation for lack of stock are not recorded, so they do not appear in this list.",
-    "history": {
-      "title": "Purchase history",
-      "hint": "Who bought what and when. Filter by person or by item to see how much they spent and how many units they bought.",
-      "filters": {
-        "student": "Person",
-        "item": "Item",
-        "sort": "Sort by",
-        "allStudents": "Everyone",
-        "allItems": "All items",
-        "clear": "Clear filters",
-        "optionWithCoins": "{{ label }} · {{ coins }} coins"
-      },
-      "sort": {
-        "newest": "Newest first",
-        "oldest": "Oldest first",
-        "mostCoins": "Most coins first",
-        "fewestCoins": "Fewest coins first"
-      },
-      "totals": {
-        "orders": "Purchases",
-        "units": "Units",
-        "coins": "Coins spent"
-      },
-      "columns": {
-        "purchasedAt": "Date and time",
-        "student": "Person",
-        "item": "Item",
-        "units": "Units",
-        "coins": "Coins"
-      },
-      "chestItem": "Chest: {{ name }}",
-      "empty": "No purchases in this period yet.",
-      "noMatch": "No purchase matches the filters.",
-      "error": "We could not load the purchase history.",
-      "pager": {
-        "noun": "purchases"
-      }
-    }
-  },
   "ranking": {
     "groups": {
       "viewLabel": "View",
@@ -14630,6 +14607,7 @@
       },
       "retry": "Retry",
       "pickCourse": "Pick another course",
+      "identityIncomplete": "We could not read the students’ names, file numbers or groups. The ranking is complete, but some rows may show no name.",
       "dataStatus": {
         "degraded": "Some data is missing (lives, level or names). The XP order is up to date.",
         "staleToday": "We couldn't update the ranking. Saved data: {{ time }}.",
@@ -15383,7 +15361,8 @@
           "AUCTION_WIN_DEBIT": "Auction won in Market",
           "COLLECTIVE_PURCHASE_DEBIT": "Collective goal contribution",
           "COLLECTIVE_FORFEIT_DEBIT": "Coins lost in a collective goal",
-          "COINS_REVERSAL": "Reversal of a movement"
+          "COINS_REVERSAL": "Reversal of a movement",
+          "CHEST_REWARD_CREDIT": "Chest reward"
         },
         "lives": {
           "INITIAL_CREDIT": "Starting lives",
@@ -15473,6 +15452,139 @@
         "useOther": "uses"
       },
       "seeMore": "See all item movements"
+    },
+    "staffEconomy": {
+      "title": "Course economy",
+      "subtitle": "All the coin, life and item activity of the cohort",
+      "screensLabel": "Movements screens",
+      "screens": {
+        "economy": "Economy",
+        "ranking": "Ranking"
+      },
+      "period": {
+        "month": "This month",
+        "week": "This week",
+        "course": "Whole course",
+        "custom": "Custom"
+      },
+      "reload": "Refresh",
+      "filtersLabel": "Movement filters",
+      "searchPlaceholder": "Search student by name or file number…",
+      "filterLabel": "Type",
+      "filter": {
+        "all": "All types",
+        "coins": "Coins (all)",
+        "challenge": "Challenges",
+        "purchase": "Purchases",
+        "auction": "Auction",
+        "goal": "Group goal",
+        "lives": "Lives",
+        "items": "Items",
+        "reversal": "Reversals"
+      },
+      "rosterFailed": "We could not load the roster: student names and the search are not available.",
+      "searchCut": "More than 100 students match: narrow the search to see them all.",
+      "loadErrorTitle": "We could not load the movements",
+      "unknownStudent": "Student",
+      "purchaseTitle": "{{ item }} ×{{ units }}",
+      "revertedMark": "reversed",
+      "tableCaption": "Course movements",
+      "col": {
+        "date": "Date",
+        "student": "Student",
+        "type": "Type",
+        "detail": "Detail",
+        "amount": "Amount"
+      },
+      "chip": {
+        "challenge": "Challenge",
+        "adjustment": "Adjustment",
+        "purchase": "Purchase",
+        "auction": "Auction",
+        "goal": "Goal",
+        "chest": "Chest",
+        "reversal": "Reversal",
+        "life": "Life",
+        "item": "Item",
+        "coins": "Coins"
+      },
+      "itemTitle": {
+        "ACQUIRED": "{{ item }} received",
+        "RESOLVED": "{{ item }} used in a challenge",
+        "CHARGE_RESTORED": "Charge returned: {{ item }}",
+        "RECTIFICATION_SPENT": "{{ item }} charge spent by a grade change",
+        "RECTIFICATION_RESTORED": "{{ item }} charge returned by a grade change",
+        "REVOKED": "{{ item }} revoked"
+      },
+      "detail": {
+        "challenge": "Challenge",
+        "outcome": "Result",
+        "approved": "Passed",
+        "disapproved": "Failed",
+        "charges": "Charges left",
+        "chargesOf": "{{ left }} of {{ max }}",
+        "reason": "Reason",
+        "requestedBy": "Requested by",
+        "role": {
+          "PROFESSOR": "Professor",
+          "ADMIN": "Administrator",
+          "GESTOR": "Manager"
+        },
+        "balanceAfter": "Balance after",
+        "livesAfter": "Lives after",
+        "active": "In effect"
+      },
+      "linked": {
+        "reversed": "This movement was reversed.",
+        "reversedAt": "This movement was reversed on {{ date }}.",
+        "reverts": "It offsets an earlier movement.",
+        "revertsAt": "It offsets a movement from {{ date }}.",
+        "seeReversal": "See the reversal",
+        "seeOriginal": "See the original movement"
+      },
+      "summary": {
+        "title": "Period summary",
+        "failed": "We could not load these figures.",
+        "inCirculation": "In circulation",
+        "earned": "Earned",
+        "spent": "Spent",
+        "reserved": "Reserved",
+        "average": "Average per student",
+        "lost": "Lost",
+        "withoutLives": "Students without lives",
+        "available": "Available",
+        "equipped": "Equipped",
+        "inUse": "In use in a challenge",
+        "consumed": "Consumed",
+        "revoked": "Revoked",
+        "seeCoins": "See coin movements",
+        "seeLives": "See life movements",
+        "seeItems": "See item movements",
+        "seeMarket": "See market purchases"
+      },
+      "help": {
+        "spent": {
+          "title": "Spent",
+          "step1": "These are the coins students spent in the selected period.",
+          "step2": "They add up store purchases, won auctions and what was put into group goals.",
+          "step3": "If a purchase is reversed, it is taken off this total."
+        },
+        "reserved": {
+          "title": "Reserved",
+          "step1": "These are coins set aside for a purchase or a bid that is not confirmed yet.",
+          "step2": "They do not count as spent: if the purchase does not go through, they go back to the student."
+        },
+        "lost": {
+          "title": "Lives lost",
+          "step1": "These are the lives students lost in the selected period.",
+          "step2": "If an attempt is annulled or the grade is corrected to passed, that loss is taken off."
+        },
+        "items": {
+          "title": "Items",
+          "step1": "These are the items active students have today, by their state.",
+          "step2": "They do not depend on the selected period: they show how things are now."
+        }
+      }
     }
   },
   "challengePool": {
@@ -15534,7 +15646,6 @@
     },
     "studentProgress": {
       "title": "My progress",
-      "subtitle": "Your progress, economy and results in this course.",
       "errorTitle": "We could not load this section",
       "errorHint": "Try again in a few seconds.",
       "retry": "Retry",
@@ -15542,12 +15653,10 @@
         "title": "Roadmap progress",
         "xp": "Total XP",
         "streak": "Current streak",
-        "bestStreak": "Best streak: {{ days }} days",
-        "completed": "Completed nodes",
-        "completion": "Roadmap completion",
         "locked": "{{ count }} locked nodes",
         "empty": "There is no roadmap progress yet.",
-        "open": "Open the roadmap"
+        "open": "Open the roadmap",
+        "nodesOf": "{{ done }} of {{ total }} nodes completed"
       },
       "level": {
         "title": "Level and experience",
@@ -15560,16 +15669,13 @@
       },
       "account": {
         "title": "Course economy",
-        "coins": "Coins",
-        "lives": "Lives",
-        "empty": "The course account is not available yet."
+        "empty": "The course account is not available yet.",
+        "livesOf": "{{ lives }} of {{ max }} lives",
+        "coinsLabel": "Coins:",
+        "coinsUnit": "coins"
       },
       "grade": {
         "title": "Grade",
-        "threshold": "Passing score: {{ score }}",
-        "passed": "Passed",
-        "failed": "Failed",
-        "pending": "Pending",
         "pendingCorrection": "Pending correction",
         "untitled": "Untitled challenge",
         "noChallenges": "There are no graded challenges yet.",
@@ -15592,27 +15698,33 @@
           "gradedEmpty": "There are no graded challenges yet.",
           "ungradedEmpty": "There are no challenges left to grade.",
           "close": "Close"
-        }
+        },
+        "current": "Current grade",
+        "passed": "Passed",
+        "failed": "Failed",
+        "pending": "Pending",
+        "inCorrection": "Awaiting correction"
       },
       "attendance": {
         "title": "Attendance",
         "percent": "Attendance",
-        "classes": "Classes given",
-        "absences": "Absences",
         "flagged": "You reached the course absence threshold.",
         "flaggedStaff": "The student reached the course absence threshold.",
         "empty": "There is no attendance recorded yet.",
-        "open": "View my attendance"
+        "open": "View my attendance",
+        "absences": "Absences",
+        "classes": "Classes held"
       },
       "ranking": {
         "title": "Ranking",
-        "position": "Position",
-        "percentile": "Percentile",
         "zoneP90": "Top 10%",
         "zoneP10": "Bottom 10%",
         "zoneNone": "No zone",
         "empty": "The ranking is not available yet.",
-        "open": "View ranking"
+        "open": "View ranking",
+        "position": "Place",
+        "percentile": "Percentile",
+        "ofTotal": "{{ position }} of {{ total }}"
       },
       "agenda": {
         "title": "Upcoming challenges",
@@ -15677,17 +15789,17 @@
           "summary": "{{ level }} · Factors: {{ count }}"
         }
       },
-      "summary": {
-        "roadmap": "XP: {{ xp }} · Nodes: {{ done }} / {{ total }}",
-        "level": "Level {{ level }} · XP: {{ current }} / {{ required }}",
-        "levelMax": "Level {{ level }} · Max level",
-        "levelOnly": "Level {{ level }}",
-        "account": "Coins: {{ coins }} · Lives: {{ lives }} / {{ max }}",
-        "grade": "Grade: {{ score }} · Passed: {{ passed }} · Failed: {{ failed }}",
-        "gradeNoScore": "Passed: {{ passed }} · Failed: {{ failed }}",
-        "attendance": "Attendance: {{ percent }}% · Absences: {{ absences }}",
-        "attendanceNoPercent": "Classes given: {{ classes }} · Absences: {{ absences }}",
-        "ranking": "Position: {{ position }} / {{ total }} · Percentile: {{ percentile }}"
+      "activity": {
+        "weekXp": "XP this week",
+        "day": "day",
+        "days": "days",
+        "bestStreak": "Best streak"
+      },
+      "game": {
+        "title": "Your game in this course"
+      },
+      "standing": {
+        "title": "Your coursework"
       }
     }
   },
@@ -17193,6 +17305,13 @@
         "VIDEO_EXTERNAL": "External video",
         "GITHUB_REPO": "GitHub repository"
       },
+      "youtube": {
+        "switchedTitle": "We detected a YouTube link",
+        "switchedBody": "We publish it as External video so the tutor can read the transcript. The title and the link stay the same.",
+        "switchedAdjustedBody": "We publish it as External video so the tutor can read the transcript. The title stays the same, and we rewrote the link in the youtube.com/watch format so the tutor can process it.",
+        "notAVideoTitle": "That YouTube link is not a video",
+        "notAVideoBody": "Paste a video link (youtube.com/watch?v=…, youtu.be/… or a Short). The home page, a channel or a playlist cannot be indexed."
+      },
       "errors": {
         "emptyFile": "The file is empty.",
         "fileType": "File type not allowed. You can upload PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown (.md) or images (PNG, JPG, WEBP).",
@@ -17350,6 +17469,8 @@
       "urlLabel": "Web address",
       "urlPlaceholder": "https://…",
       "type": "Resource type",
+      "videoTypeOption": "External video (YouTube)",
+      "videoTypeHint": "YouTube link with preview and transcript.",
       "chooseFile": "Choose file",
       "dropOrSelect": "Drag and drop a file here, or",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG or WEBP. Up to 20 MB.",
@@ -20717,6 +20838,7 @@
     "tutorBlocked": "The question was blocked by the moderation policies.",
     "tutorSessionNotReady": "The tutor session is not available yet for this attempt.",
     "tutorConnection": "Check your connection and try sending the question again.",
+    "tutorInvalidMaterial": "The material selection is not valid. Review it and send your question again.",
     "resetFailed": "The original files of the challenge could not be retrieved.",
     "saveBusy": "Another save is in progress. Wait a few seconds and try again.",
     "saveFailedAction": "Could not save",
@@ -20821,7 +20943,12 @@
       "hintSubmitted": "The submitted attempt stays available in read-only mode.",
       "hintLimit": "The tutor limit was reached for this attempt.",
       "hintSending": "The tutor is processing your question…",
-      "hintDefault": "You can also send with Ctrl + Enter."
+      "hintDefault": "You can also send with Ctrl + Enter.",
+      "materialsTitle": "Tutor material",
+      "materialsHint": "Choose which material the tutor can use. Your choice applies to every question in this attempt.",
+      "materialsLimitHint": "You reached the limit of {{ max }} materials. Uncheck one to free a slot.",
+      "materialsAll": "All allowed material",
+      "materialsSelected": "Only the chosen material"
     },
     "resolution": {
       "title": "Solution workspace",
@@ -21488,6 +21615,10 @@
       "termsSource": "By key terms:",
       "rubricMet": "Meets the rubric",
       "rubricNotMet": "Does not meet the rubric",
+      "criteria": {
+        "title": "Breakdown by criterion",
+        "numbers": "weight {{ weight }}% · meets {{ score }}%"
+      },
       "correct": "Correct",
       "incorrect": "Incorrect",
       "points": "suggests {{ points }} / {{ scale }}",
@@ -22764,9 +22895,9 @@
     "materialSourceNew": "File",
     "materialSourceNewHint": "A PDF, presentation, document, or image uploaded to the course.",
     "materialSourceLink": "Link",
-    "materialSourceLinkHint": "A web page the student opens in another tab.",
+    "materialSourceLinkHint": "A web page (not from YouTube) that the student opens in another tab.",
     "materialSourceVideo": "External video",
-    "materialSourceVideoHint": "External video with a preview.",
+    "materialSourceVideoHint": "YouTube link with preview and transcript.",
     "singleResourceLimitTitle": "Content is already linked",
     "singleResourceLimit": "Each theoretical content item allows only one file or resource. Remove the current one before adding another.",
     "externalResourceSubtitle": "The resource will be published in this section.",
@@ -23986,6 +24117,19 @@
   },
   "theoryBank": {
     "errors": {
+      "library": {
+        "criterion": {
+          "version_required": "The version of the library criterion is missing",
+          "not_found": "This criterion is no longer in the course library",
+          "version_not_found": "That version of the criterion no longer exists in the library",
+          "version_stale": "Another professor changed this criterion in the library (it is at version {{ currentVersion }})"
+        },
+        "rubric": {
+          "name_required": "Give the rubric a name",
+          "name_too_long": "The name takes up to 100 characters",
+          "description_too_long": "The description takes up to 1000 characters"
+        }
+      },
       "item": {
         "statement": {
           "required": "The statement cannot be empty"
@@ -24105,7 +24249,22 @@
           },
           "open_answer": {
             "must_be_object": "The rubric is not valid",
-            "rubric_must_be_text": "The rubric must be text"
+            "rubric_must_be_text": "The rubric must be text",
+            "criteria_must_be_array": "The criteria are not valid",
+            "criteria_count": "The rubric must have between 1 and 10 criteria",
+            "criteria_key_invalid": "The key of the criterion is not valid",
+            "criteria_key_repeated": "Two criteria have the same key",
+            "criteria_name_required": "Give the criterion a name",
+            "criteria_name_too_long": "The name allows up to 100 characters",
+            "criteria_description_required": "Describe the criterion",
+            "criteria_description_too_long": "The description allows up to 1000 characters",
+            "criteria_weight_invalid": "The weight must be greater than 0 and up to 100",
+            "criteria_weight_scale": "The weight takes up to 2 decimals",
+            "criteria_weights_sum": "The weights must add up to 100",
+            "criteria_text_too_long": "The criteria and the general instruction go over 4000 characters",
+            "saved_rubric_ref_invalid": "The saved rubric is not valid",
+            "rubric_ref_requires_grading_instructions": "The predefined rubric needs an instruction for the AI",
+            "saved_criterion_ref_invalid": "The library criterion is not valid"
           },
           "short_answer": {
             "answers_min_size": "Enter at least one accepted answer.",
@@ -25165,6 +25324,9 @@
       "deleteTitle": "Delete this profile?",
       "deleteMessage": "“{{ name }}” will no longer appear in your library.",
       "deleteConfirm": "Delete profile",
+      "applyConfirmTitle": "Use this rubric?",
+      "applyConfirmMessage": "“{{ name }}” becomes the rubric of this challenge and replaces the current one.",
+      "applyConfirm": "Use rubric",
       "deleted": "Profile “{{ name }}” deleted from your library.",
       "deleteInUse": "“{{ name }}” cannot be deleted because one of your challenges still uses it. Choose another rubric on that challenge and try again.",
       "deleteMissing": "The profile “{{ name }}” is no longer in your library. We refreshed the list.",
@@ -27240,6 +27402,8 @@
       "expiresAt": "The link expires: {{ date }}",
       "reopen": "Open Discord again",
       "confirm": "Confirm",
+      "confirming": "Confirming…",
+      "pasteRequired": "Paste the URL Discord gave you before confirming.",
       "invalidBot": "Paste the full Discord URL or the server ID.",
       "invalidUser": "Paste the full Discord URL, with state and code."
     },
@@ -29864,7 +30028,6 @@
     "reviewed": "Reviewed",
     "allReviewed": {
       "title": "Attempt reviewed",
-
       "back": "Back to the integrity review"
     },
     "flagsExplanation": "Open integrity alerts on this answer, such as text pasted from outside or leaving the exam. They do not change the grade: review them in Integrity review.",
@@ -30222,6 +30385,14 @@
           "forbidden": {
             "title": "You don't have access to the weekly XP",
             "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          },
+          "own": {
+            "title": "Your XP per week",
+            "caption": "Your XP per week over the last {{ weeks }} weeks, up to {{ to }}",
+            "period": "Last {{ weeks }} weeks, up to {{ to }}.",
+            "noData": {
+              "description": "Once you earn XP in this course, you will see it here week by week."
+            }
           }
         },
         "error": {
@@ -31490,23 +31661,35 @@
       "emptyDescription": "New organizations will appear here after they are created.",
       "suspendConfirmDescription": "This revokes the organization’s sessions and prevents its members from signing in until it is reactivated.",
       "brand": {
-        "logoUrlPlaceholder": "https://example.edu/logo.png",
         "previewCaption": "This is how it will look on the sign-in screen:",
         "saved": "The organization branding was updated.",
-        "logoUrlHint": "Optional. Public link to the image; it must start with https://.",
         "description": "Name and logo people see when they enter the organization and in its sidebar and topbar.",
-        "logoUrlInvalid": "Enter a valid URL starting with https://.",
         "save": "Save branding",
         "displayNameHint": "Optional. If left empty, the organization name is used.",
-        "logoUrl": "Logo (URL)",
+        "logo": "Logo",
+        "logoChoose": "Choose logo",
+        "logoReplace": "Replace logo",
+        "logoUploading": "Uploading logo…",
+        "logoRemove": "Remove logo",
+        "logoHint": "Optional. JPG, PNG or WebP image up to 20 MB; it is resized before uploading.",
+        "logoErrorType": "The logo must be a JPG, PNG or WebP image.",
+        "logoErrorSize": "The logo is too large, even after resizing. Try a lighter image.",
+        "logoErrorSourceSize": "The image is over 20 MB. Pick a lighter one.",
+        "logoErrorInvalid": "We could not accept that image. Try another JPG, PNG or WebP up to 2 MB.",
+        "logoErrorForbidden": "You do not have permission to change this organization's logo.",
+        "logoErrorUnavailable": "Image storage is unavailable right now. Try again in a few minutes.",
+        "logoErrorFailed": "We could not update the logo. Try again.",
+        "logoUpdated": "The logo was updated.",
+        "logoReady": "The logo is ready; it is applied when the organization is created.",
+        "logoRemoved": "The logo was removed.",
+        "logoSavedHint": "The logo is saved right away: Cancel does not revert it.",
         "title": "Sign-in branding",
         "displayNameTooLong": "The display name can have up to 160 characters.",
         "previewLabel": "Brand preview",
         "saveError": "We could not save the branding. Check the data and try again.",
         "saving": "Saving branding…",
         "displayName": "Name shown on the sign-in screen",
-        "logoUrlTooLong": "The URL can have up to 2048 characters.",
-        "logoFailed": "We could not load the image from that URL. Check that the link is public and points to an image."
+        "logoFailed": "We could not load the logo image."
       },
       "suspending": "Suspending organization…",
       "navigation": {
@@ -31955,6 +32138,7 @@
         "onlyExceptions": "Exceptions only",
         "lockedTitle": "This account cannot be edited",
         "lockedDescription": "It is the only active platform super administrator account: if it lost a permission, the platform would have no super administrator.",
+        "packsError": "We could not load the packs you can add. The ones the account already has are unchanged. Retry to add one.",
         "removePack": "Remove pack",
         "removePackAria": "Remove the pack {{ name }}",
         "removePackTitle": "Remove the pack {{ name }}?",

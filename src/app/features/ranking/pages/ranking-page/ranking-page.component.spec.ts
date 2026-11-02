@@ -1145,6 +1145,22 @@ describe('RankingPageComponent', () => {
     expect(fail(new Error('boom')).textContent).toContain('Algo salió mal');
   });
 
+  describe('incomplete identities of the staff view', () => {
+    it('warns that names, file numbers or groups are missing, without hiding the table', () => {
+      const el = create({ ...staffOf(1), identityIncomplete: true });
+
+      expect(el.querySelector('generic-callout.identity-notice')?.textContent).toContain(
+        'No pudimos leer los nombres',
+      );
+    });
+
+    it('says nothing when the identities were read', () => {
+      const el = create({ ...staffOf(1), identityIncomplete: false });
+
+      expect(el.querySelector('generic-callout.identity-notice')).toBeNull();
+    });
+  });
+
   describe('data notice (T-45.7)', () => {
     // A fixed instant: the configured zone defines today.
     const NOW = new Date('2026-10-16T15:00:00Z');

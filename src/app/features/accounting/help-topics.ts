@@ -81,3 +81,45 @@ export const ACCOUNTING_HELP_TOPICS: Readonly<
     ],
   },
 };
+
+/**
+ * Help of the economy screen of the teaching staff. Apart from `ACCOUNTING_HELP_TOPICS`: the same
+ * words mean the figures of a whole course here, and what the student has there.
+ */
+export const STAFF_ECONOMY_HELP_TOPICS: Readonly<
+  Record<'spent' | 'reserved' | 'lost' | 'items', HelpTopic>
+> = {
+  spent: {
+    id: 'spent',
+    titleKey: 'accounting.staffEconomy.help.spent.title',
+    stepKeys: [
+      'accounting.staffEconomy.help.spent.step1',
+      'accounting.staffEconomy.help.spent.step2',
+      'accounting.staffEconomy.help.spent.step3',
+    ],
+  },
+  reserved: {
+    id: 'reserved',
+    titleKey: 'accounting.staffEconomy.help.reserved.title',
+    stepKeys: [
+      'accounting.staffEconomy.help.reserved.step1',
+      'accounting.staffEconomy.help.reserved.step2',
+    ],
+  },
+  lost: {
+    id: 'lost',
+    titleKey: 'accounting.staffEconomy.help.lost.title',
+    stepKeys: [
+      'accounting.staffEconomy.help.lost.step1',
+      'accounting.staffEconomy.help.lost.step2',
+    ],
+  },
+  items: {
+    id: 'items',
+    titleKey: 'accounting.staffEconomy.help.items.title',
+    stepKeys: [
+      'accounting.staffEconomy.help.items.step1',
+      'accounting.staffEconomy.help.items.step2',
+    ],
+  },
+};

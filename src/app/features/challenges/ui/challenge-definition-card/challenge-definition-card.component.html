@@ -146,25 +146,9 @@
           [unavailable]="[]"
           (retry)="languageCatalog.reload()"
         />
-        @if (pendingSql()) {
-          <generic-callout
-            role="alert"
-            tone="warning"
-            [title]="'technologySelector.sqlConfirm.title' | t"
-          >
-            <p>{{ 'technologySelector.sqlConfirm.body' | t }}</p>
-            <generic-button
-              action
-              type="button"
-              variant="secondary"
-              size="sm"
-              (click)="confirmSql()"
-            >
-              {{ 'technologySelector.sqlConfirm.confirm' | t }}
-            </generic-button>
-            <generic-button action type="button" variant="ghost" size="sm" (click)="cancelSql()">
-              {{ 'technologySelector.sqlConfirm.cancel' | t }}
-            </generic-button>
+        @if (selection.h2RemovedWithJava()) {
+          <generic-callout tone="info" density="compact" [live]="true">
+            <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
           </generic-callout>
         }
         <ng-content select="[technology-confirmation]" />
