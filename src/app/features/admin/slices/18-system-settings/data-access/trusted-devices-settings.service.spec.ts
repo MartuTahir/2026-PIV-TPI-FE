@@ -71,7 +71,7 @@ describe('TrustedDevicesSettingsService', () => {
     expect(resource.hasValue()).toBe(false);
   });
 
-  it.each([3, 0])('update_%d_putsItInSnakeCaseAndReturnsTheStoredValue', devices => {
+  it.each([3, 0])('update_%d_putsItInSnakeCaseAndReturnsTheSentValue', devices => {
     // GIVEN
     let result: unknown;
 
@@ -85,6 +85,28 @@ describe('TrustedDevicesSettingsService', () => {
     expect(req.request.body).toEqual({ trusted_devices_max: devices });
     expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(result).toEqual({ devices });
+  });
+
+  it.each([
+    ['an empty body (204)', null, 204],
+    ['a body that is not JSON', 'not json at all', 200],
+    ['another shape', { saved: true }, 200],
+    ['a value outside 0..10', { trusted_devices_max: 11 }, 200],
+  ])('update_%s_stillReportsTheSaveAsDone', (_label, body, status) => {
+    // GIVEN
+    let result: unknown;
+    let failure: unknown;
+
+    // WHEN
+    service.update(7).subscribe({
+      next: value => (result = value),
+      error: (error: unknown) => (failure = error),
+    });
+    http.expectOne(URL).flush(body, { status, statusText: 'OK' });
+
+    // THEN
+    expect(failure).toBeUndefined();
+    expect(result).toEqual({ devices: 7 });
   });
 });
 

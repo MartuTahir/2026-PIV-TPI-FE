@@ -55,7 +55,14 @@ export class TrustedDevicesSettingsService {
     );
   }
 
-  /** The settings screen shows a failure next to the field, so there is no global toast. */
+  /**
+   * The settings screen shows a failure next to the field, so there is no global toast.
+   *
+   * Users validates the value before storing it, so a 2xx means the sent number is the stored one.
+   * The body is not read back: an empty or unexpected 2xx must not fail a save that already
+   * happened. No Idempotency-Key: setting a value is idempotent by itself, and the Users settings
+   * routes (this one and the Git link) do not read that header.
+   */
   update(devices: number): Observable<TrustedDevicesSetting> {
     return this.http
       .put<unknown, { trustedDevicesMax: number }>(
@@ -63,6 +70,6 @@ export class TrustedDevicesSettingsService {
         { trustedDevicesMax: devices },
         { context: skipErrorToast() },
       )
-      .pipe(map(toTrustedDevicesSetting));
+      .pipe(map((): TrustedDevicesSetting => ({ devices })));
   }
 }

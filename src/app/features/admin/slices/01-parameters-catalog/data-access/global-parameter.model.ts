@@ -78,10 +78,13 @@ export function isDynamicParameterKey(key: string | null | undefined): boolean {
 
 /**
  * Parameters the catalog does not list because the system settings screen (`/admin/settings`)
- * covers them: PAR-26, institutional email domains, and PAR-27, the platform value of the maximum
- * of trusted devices, which each organization replaces with its own in that screen (Users).
+ * covers them: PAR-26, institutional email domains.
+ *
+ * PAR-27 stays in the catalog: it is the platform default of the maximum of trusted devices, and
+ * the settings screen now edits the organization's own value in Users instead. The catalog is
+ * where anyone who reads the parameters sees that default, read-only outside a platform session.
  */
-export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-26', 'PAR-27'];
+export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-26'];
 
 /**
  * External parameters not seeded by Backoffice, shown with default references

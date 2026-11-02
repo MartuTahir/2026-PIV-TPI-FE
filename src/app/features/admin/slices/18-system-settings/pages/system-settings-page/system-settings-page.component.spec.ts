@@ -1525,6 +1525,26 @@ describe('SystemSettingsPageComponent', () => {
       expect(summary()).not.toContain('Dispositivos de confianza');
     });
 
+    it('is not shown to a Git-only session, which could not confirm turning it off', () => {
+      canManageSystemSettings.set(false);
+      canManageOrganizationGit.set(true);
+      fixture.detectChanges();
+
+      expect(element.querySelector('app-system-settings-form')).not.toBeNull();
+      expect(group()).toBeNull();
+    });
+
+    it('sends no PUT for a draft left behind when the capability is lost', async () => {
+      type(trustedDevicesInput(), '3');
+      expect(element.textContent).toContain('Sin guardar: Dispositivos de confianza.');
+
+      trustedDevicesEnabled.set(false);
+      fixture.detectChanges();
+      await submit();
+
+      expect(trustedUpdate).not.toHaveBeenCalled();
+    });
+
     it('saves it together with the system settings that changed, each with its own PUT', async () => {
       const update = vi.spyOn(settings, 'update');
       choose(selects()[4], 'en-US');
