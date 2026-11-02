@@ -8615,6 +8615,76 @@
       "proposalStale": "La propuesta se pidió con otro enunciado o criterio, así que quedó vieja. Pedí otra o descartala.",
       "catalogFailedTitle": "No pudimos traer las rúbricas predefinidas",
       "catalogFailedBody": "Podés escribir el criterio a mano y guardar la pregunta igual.",
+      "criteria": {
+        "add": "Agregar criterios",
+        "addRow": "Agregar criterio",
+        "legend": "Criterios con peso",
+        "intro": "Repartí la nota en criterios. La IA puntúa cada uno según su peso. El alumno nunca los ve.",
+        "row": "Criterio {{ position }}",
+        "nameLabel": "Nombre del criterio {{ position }}",
+        "namePlaceholder": "Ej.: Explica el concepto",
+        "descriptionLabel": "Qué se espera en el criterio {{ position }}",
+        "descriptionPlaceholder": "Qué tiene que tener la respuesta para cumplirlo",
+        "weightLabel": "Peso del criterio {{ position }}",
+        "remove": "Quitar el criterio {{ position }}",
+        "sum": "Suma: {{ sum }} / 100",
+        "limit": "Llegaste al máximo de {{ max }} criterios.",
+        "total": "Texto total: {{ count }} / {{ max }}",
+        "totalHint": "Suma los nombres, las descripciones y la instrucción general.",
+        "generalLabel": "Instrucción general (opcional)",
+        "generalHint": "La IA la aplica a toda la respuesta, además de los criterios. El alumno nunca la ve."
+      },
+      "library": {
+        "fromLibrary": "De la biblioteca · v{{ version }}",
+        "saveRow": "Guardar el criterio {{ position }} en la biblioteca",
+        "updateRow": "Actualizar el criterio {{ position }} en la biblioteca",
+        "loadRubric": "Cargar una rúbrica guardada",
+        "addCriterion": "Agregar un criterio guardado",
+        "saveRubric": "Guardar como rúbrica",
+        "fromRubric": "Copiados de una rúbrica de la biblioteca (versión {{ version }}). Cambiarlos acá no cambia la biblioteca.",
+        "pickRubricTitle": "Rúbricas guardadas del curso",
+        "pickCriterionTitle": "Criterios guardados del curso",
+        "pickHint": "Se copian a esta pregunta: cambiarlos después no cambia la biblioteca.",
+        "close": "Cerrar",
+        "searchLabel": "Buscar",
+        "searchPlaceholder": "Nombre o descripción",
+        "clearSearch": "Limpiar la búsqueda",
+        "loading": "Buscando en la biblioteca…",
+        "retry": "Reintentar",
+        "searchFailed": "No se pudo buscar en la biblioteca.",
+        "notProfessor": "No sos docente de este curso, así que no podés usar su biblioteca.",
+        "noWrite": "Tenés acceso de solo lectura en este curso: no podés guardar en la biblioteca.",
+        "emptyRubrics": "No hay rúbricas guardadas",
+        "emptyCriteria": "No hay criterios guardados",
+        "emptyHint": "Probá con otra búsqueda, o guardá los de una pregunta para reusarlos.",
+        "criteriaOf": "Criterios de {{ name }}",
+        "criterionWeight": "{{ name }} · {{ weight }} %",
+        "use": "Usar",
+        "useNamed": "Usar «{{ name }}»",
+        "alreadyAdded": "Ya está en esta pregunta",
+        "noun": "resultados",
+        "replaceTitle": "¿Reemplazar los criterios?",
+        "replaceMessage": "La rúbrica «{{ name }}» reemplaza los {{ count }} criterios y la instrucción general de esta pregunta.",
+        "replaceConfirm": "Reemplazar",
+        "cancel": "Cancelar",
+        "loadedRubric": "Se copió la rúbrica «{{ name }}»",
+        "saveTitle": "Guardar como rúbrica del curso",
+        "saveHint": "Cualquier docente del curso la va a poder usar. Los criterios nuevos también se guardan sueltos.",
+        "nameLabel": "Nombre de la rúbrica",
+        "descriptionLabel": "Descripción (opcional)",
+        "save": "Guardar en la biblioteca",
+        "saveNew": "Guardar como nueva",
+        "update": "Actualizar la rúbrica de origen",
+        "saving": "Guardando…",
+        "savedRubric": "Rúbrica «{{ name }}» guardada en la biblioteca",
+        "updatedRubric": "Rúbrica «{{ name }}» actualizada (versión {{ version }})",
+        "savedCriterion": "Criterio «{{ name }}» guardado en la biblioteca",
+        "criterionFailed": "No se pudo guardar el criterio {{ position }}: {{ reason }}",
+        "rubricFailed": "No se pudo guardar la rúbrica",
+        "rowProblem": "Criterio {{ position }}: {{ reason }}",
+        "reload": "Traer la versión actual del criterio {{ position }}",
+        "unlink": "Guardar el criterio {{ position }} como nuevo"
+      },
       "hints": {
         "courseWithoutAi": "Este curso no usa IA, así que el asistente no está disponible.",
         "noCourse": "Abrí la pregunta desde un curso para usar el asistente.",
@@ -21486,6 +21556,10 @@
       "termsSource": "Por términos clave:",
       "rubricMet": "Cumple la rúbrica",
       "rubricNotMet": "No cumple la rúbrica",
+      "criteria": {
+        "title": "Desglose por criterio",
+        "numbers": "peso {{ weight }} % · logra {{ score }} %"
+      },
       "correct": "Correcta",
       "incorrect": "Incorrecta",
       "points": "sugiere {{ points }} / {{ scale }}",
@@ -23984,6 +24058,19 @@
   },
   "theoryBank": {
     "errors": {
+      "library": {
+        "criterion": {
+          "version_required": "Falta la versión del criterio de la biblioteca",
+          "not_found": "Este criterio ya no está en la biblioteca del curso",
+          "version_not_found": "Esa versión del criterio ya no existe en la biblioteca",
+          "version_stale": "Otro docente cambió este criterio en la biblioteca (va por la versión {{ currentVersion }})"
+        },
+        "rubric": {
+          "name_required": "Poné un nombre a la rúbrica",
+          "name_too_long": "El nombre admite hasta 100 caracteres",
+          "description_too_long": "La descripción admite hasta 1000 caracteres"
+        }
+      },
       "item": {
         "statement": {
           "required": "El enunciado no puede estar vacío"
@@ -24103,7 +24190,22 @@
           },
           "open_answer": {
             "must_be_object": "La rúbrica no es válida",
-            "rubric_must_be_text": "La rúbrica tiene que ser texto"
+            "rubric_must_be_text": "La rúbrica tiene que ser texto",
+            "criteria_must_be_array": "Los criterios no son válidos",
+            "criteria_count": "La rúbrica tiene que tener entre 1 y 10 criterios",
+            "criteria_key_invalid": "La clave del criterio no es válida",
+            "criteria_key_repeated": "Hay dos criterios con la misma clave",
+            "criteria_name_required": "Poné un nombre al criterio",
+            "criteria_name_too_long": "El nombre admite hasta 100 caracteres",
+            "criteria_description_required": "Describí el criterio",
+            "criteria_description_too_long": "La descripción admite hasta 1000 caracteres",
+            "criteria_weight_invalid": "El peso tiene que ser mayor que 0 y hasta 100",
+            "criteria_weight_scale": "El peso admite hasta 2 decimales",
+            "criteria_weights_sum": "Los pesos tienen que sumar 100",
+            "criteria_text_too_long": "Entre criterios e instrucción general se pasan de 4000 caracteres",
+            "saved_rubric_ref_invalid": "La rúbrica guardada no es válida",
+            "rubric_ref_requires_grading_instructions": "La rúbrica predefinida necesita una instrucción para la IA",
+            "saved_criterion_ref_invalid": "El criterio de la biblioteca no es válido"
           },
           "short_answer": {
             "answers_min_size": "Ingresá al menos una respuesta válida.",
