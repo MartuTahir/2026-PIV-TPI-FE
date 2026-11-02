@@ -1,6 +1,8 @@
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
+import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -3214,11 +3216,26 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     affectedStudents: 3,
   };
   const getNodeEditLog = vi.fn(() => of([entry]));
+  const request = vi.fn();
 
-  async function open(isNew: boolean): Promise<ComponentFixture<EntityEditorDialogComponent>> {
+  async function open(
+    isNew: boolean,
+    allowed = true,
+  ): Promise<ComponentFixture<EntityEditorDialogComponent>> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n(), { provide: RoadmapDataPort, useValue: { getNodeEditLog } }],
+      providers: [
+        provideSpanishI18n(),
+        { provide: RoadmapDataPort, useValue: { getNodeEditLog } },
+        { provide: TokenStoreService, useValue: { hasAnyRole: (): boolean => allowed } },
+        {
+          provide: ChatPeopleNamesService,
+          useValue: {
+            request,
+            nameOf: (id: string): string | null => (id === 'u-1' ? 'Ana Gómez' : null),
+          },
+        },
+      ],
     });
     const fixture = TestBed.createComponent(EntityEditorDialogComponent);
     fixture.componentRef.setInput('kind', 'node');
@@ -3241,8 +3258,16 @@ describe('EntityEditorDialogComponent (history tab)', () => {
 
     expect(getNodeEditLog).toHaveBeenCalledWith('n-1');
     const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('u-1');
+    expect(request).toHaveBeenCalledWith(['u-1']);
+    expect(text).toContain('Ana Gómez');
+    expect(text).not.toContain('u-1');
     expect(text).toContain('name');
+  });
+
+  it('has no history tab for a user who is neither manager nor admin', async () => {
+    const fixture = await open(false, false);
+
+    expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
   });
 
   it('has no history tab on a new node', async () => {
