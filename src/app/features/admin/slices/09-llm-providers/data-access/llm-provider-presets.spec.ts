@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { displayUrl, hostOf } from './llm-provider-presets';
+import { displayUrl, hostOf, platformHostOf } from './llm-provider-presets';
 
 describe('llm-provider-presets', () => {
   describe('hostOf', () => {
@@ -18,6 +18,37 @@ describe('llm-provider-presets', () => {
       ['localhost:11434', 'localhost:11434'],
     ])('keepsOnlyTheHostOfATextThatIsNotAUrl_%s', (url, host) => {
       expect(hostOf(url)).toBe(host);
+    });
+  });
+
+  describe('platformHostOf', () => {
+    it.each([
+      [
+        'https://tpi-llm-toxicity.orangepebble-8aa71ef1.chilecentral.azurecontainerapps.io',
+        'azurecontainerapps.io',
+      ],
+      ['https://svc.env.chilecentral.azurecontainerapps.io:8443/v1', 'azurecontainerapps.io'],
+      ['https://svc.env.chilecentral.azurecontainerapps.io.', 'azurecontainerapps.io'],
+      ['https://user:pw@svc.env.chilecentral.azurecontainerapps.io', 'azurecontainerapps.io'],
+      ['https://SVC.Env.ChileCentral.AzureContainerApps.io', 'azurecontainerapps.io'],
+    ])('namesOnlyTheHostingPlatformOf_%s', (url, domain) => {
+      expect(platformHostOf(url)).toBe(domain);
+    });
+
+    it.each([
+      ['https://toxicity.utn.edu.ar', 'toxicity.utn.edu.ar'],
+      ['https://svc.example.co.uk/v1', 'svc.example.co.uk'],
+      ['https://svc.example.com.', 'svc.example.com.'],
+      ['https://svc.example.com:8443/v1', 'svc.example.com:8443'],
+      ['https://user:pw@svc.example.com', 'svc.example.com'],
+      ['https://notazurecontainerapps.io', 'notazurecontainerapps.io'],
+      ['http://localhost:11434', 'localhost:11434'],
+      ['https://10.0.0.5', '10.0.0.5'],
+      ['https://10.0.0.5:8443/v1', '10.0.0.5:8443'],
+      ['https://[::1]', '[::1]'],
+      ['https://[::1]:8443', '[::1]:8443'],
+    ])('keepsTheWholeHostOfAnyOtherUrl_%s', (url, host) => {
+      expect(platformHostOf(url)).toBe(host);
     });
   });
 

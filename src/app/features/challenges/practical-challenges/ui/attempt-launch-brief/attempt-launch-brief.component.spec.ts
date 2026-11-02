@@ -92,4 +92,26 @@ describe('AttemptLaunchBriefComponent', () => {
     expect(host().querySelector('[data-testid="deadline"]')).toBeNull();
     expect(host().querySelector('[data-testid="statement"]')).toBeNull();
   });
+
+  describe('mandatory requirement', () => {
+    it('shows the requirement a new attempt will be pinned to for bug fixing and refactoring', () => {
+      for (const kind of ['BUG_FIXING', 'REFACTORING'] as const) {
+        fixture = TestBed.createComponent(AttemptLaunchBriefComponent);
+        fixture.componentRef.setInput('statement', 'Resolvé el ejercicio');
+        fixture.componentRef.setInput('mandatoryKind', kind);
+        fixture.detectChanges();
+
+        expect(host().querySelector('app-attempt-requirement-notice')).not.toBeNull();
+        expect(host().textContent).toContain('Qué tenés que cumplir para aprobar');
+      }
+    });
+
+    it('shows nothing for any other type', () => {
+      fixture.componentRef.setInput('statement', 'Resolvé el ejercicio');
+      fixture.detectChanges();
+
+      expect(host().querySelector('app-attempt-requirement-notice')).toBeNull();
+      expect(host().textContent).not.toContain('Qué tenés que cumplir para aprobar');
+    });
+  });
 });

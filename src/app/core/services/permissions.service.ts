@@ -176,6 +176,8 @@ const RULES = {
    * `GET /reports/platform/overview`, `backoffice.overview.read`, legacy role ADMIN).
    */
   viewPlatformOverview: ['ADMIN'],
+  /** Academic summary across all courses of the organization. */
+  viewAcademicSummary: ['ADMIN'],
   /** The dynamic report builder and its exports. */
   useReportBuilder: ['ADMIN'],
   /**
@@ -617,6 +619,9 @@ export class PermissionsService {
         this.can('writeCourseGoldenSets') &&
         this.can('startCourseCalibration')
       );
+    }
+    if (capability === 'viewAcademicSummary') {
+      return this.can('viewPlatformOverview') && this.can('useReportBuilder');
     }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));

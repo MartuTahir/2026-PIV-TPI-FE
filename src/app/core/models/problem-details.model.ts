@@ -54,6 +54,7 @@ export type ErrorTypeSlug =
   | 'session-closed'
   | 'session-superseded'
   | 'pending-account'
+  | 'account-suspended'
   | 'password-change-required'
   | 'onboarding-pending'
   | 'terms-pending'
@@ -112,6 +113,7 @@ export type ErrorTypeSlug =
   | 'provider-unavailable'
   | 'secondary-email-taken'
   | 'institutional-email'
+  | 'same-as-main-email'
   | 'secondary-already-verified'
   | 'secondary-not-found'
   | 'pending-mismatch'
@@ -239,6 +241,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'session-closed': 'Tu sesión se cerró. Iniciá sesión de nuevo.',
   'session-superseded': 'Iniciaste sesión en otro dispositivo, así que cerramos esta sesión.',
   'pending-account': 'Tu cuenta todavía está pendiente de aprobación.',
+  'account-suspended':
+    'Tu cuenta está suspendida. Contactá a la administración de la plataforma para reactivarla.',
   'password-change-required': 'Tenés que cambiar tu contraseña antes de continuar.',
   'onboarding-pending': 'Completá tu perfil antes de continuar.',
   'terms-pending': 'Tenés que aceptar los términos y condiciones vigentes antes de continuar.',
@@ -310,6 +314,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'secondary-email-taken': 'Ese email de respaldo ya pertenece a otra cuenta. Usá otro.',
   'institutional-email':
     'El email de respaldo tiene que ser personal, no institucional. Ingresá otro.',
+  'same-as-main-email':
+    'El email de respaldo tiene que ser distinto de tu email principal. Ingresá otro.',
   'secondary-already-verified':
     'Ese email de respaldo ya está verificado, no hace falta repetirlo.',
   'secondary-not-found': 'Tu cuenta no tiene un email de respaldo. Agregá uno desde tu perfil.',
