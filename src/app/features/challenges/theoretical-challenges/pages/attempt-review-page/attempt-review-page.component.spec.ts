@@ -683,7 +683,7 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       expect(bound).toBeDefined();
       const crumbs = bound?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
         { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
       ]);
