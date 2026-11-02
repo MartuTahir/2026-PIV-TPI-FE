@@ -37,6 +37,17 @@ export const PROFILE_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/ai-keys-page/ai-keys-page.component').then(m => m.AiKeysPageComponent),
       },
+      {
+        // Personal Git credentials: organization-scoped metadata management. Keys are issued
+        // from the challenge clone drawer, never from this screen.
+        path: 'git-credentials',
+        title: () => inject(I18nPort).t('profile.gitCredentials.title'),
+        canMatch: [permissionGuard('viewPersonalGitCredentials')],
+        loadComponent: () =>
+          import('./pages/git-credentials-page/git-credentials-page.component').then(
+            m => m.GitCredentialsPageComponent,
+          ),
+      },
     ],
   },
   {

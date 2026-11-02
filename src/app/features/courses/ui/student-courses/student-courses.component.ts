@@ -24,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { getCourseAccessTimestamps } from '../../data-access/course-access.util';
@@ -217,6 +218,7 @@ export class StudentCoursesComponent {
   protected readonly help = COURSES_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly desktopViewport = inject(DesktopViewportService);
 
   readonly courses = input.required<readonly StudentCourse[]>();
   readonly enterLabel = input.required<string>();
@@ -232,11 +234,14 @@ export class StudentCoursesComponent {
 
   readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return [
+    const options: GenericSegmentedOption[] = [
       { value: 'cards', label: this.i18n.t('courses.list.view.cards') },
       { value: 'list', label: this.i18n.t('courses.list.view.list') },
-      { value: '3d', label: this.i18n.t('courses.list.view.threeD') },
     ];
+    // The 3D view is the harbor, which only opens on a desktop.
+    return this.desktopViewport.isDesktop()
+      ? [...options, { value: '3d', label: this.i18n.t('courses.list.view.threeD') }]
+      : options;
   });
 
   onViewChange(value: string): void {

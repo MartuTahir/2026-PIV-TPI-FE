@@ -42,6 +42,7 @@ import { CharacterModalComponent } from '../character-modal/character-modal.comp
 import { CHAT_ITEM, NavItem, ROLES_WITH_CHAT } from '../navigation/navigation';
 import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
 import { QuickSearchComponent } from '../quick-search/quick-search.component';
+import { DesktopViewportService } from '../../services/desktop-viewport.service';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 
@@ -213,11 +214,19 @@ export class TopbarComponent {
   protected readonly isStudent = computed(() => this.user()?.role === 'STUDENT');
   /** Rapid character customization shortcut for teachers. */
   protected readonly canEditCharacter = computed(() => this.user()?.role === 'PROFESSOR');
+  /** The student edits the character in the harbor, which only opens on a desktop. */
+  protected readonly canOpenHarbor = inject(DesktopViewportService).isDesktop;
 
   /** "Mis keys de IA": only the roles llm-service lets manage personal keys. */
   protected readonly managesAiKeys = computed(() => {
     this.user();
     return this.permissions.can('managePersonalAiKeys');
+  });
+
+  /** "Mis credenciales de Git": the read capability that also gates the profile route. */
+  protected readonly viewsGitCredentials = computed(() => {
+    this.user();
+    return this.permissions.can('viewPersonalGitCredentials');
   });
 
   protected readonly legajo = computed(() => this.user()?.legajo ?? null);

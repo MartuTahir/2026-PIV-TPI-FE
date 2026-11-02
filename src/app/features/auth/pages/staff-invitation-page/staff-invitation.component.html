@@ -139,7 +139,7 @@
 
         <p class="foot">
           {{ 'auth.staffInvitation.existingAccount' | t }}
-          <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+          <a genericButton variant="link" size="sm" class="link" [routerLink]="loginUrl()">
             {{ 'auth.staffInvitation.signIn' | t }}
           </a>
         </p>
@@ -262,14 +262,14 @@
     </form>
     @if (verificationUncertain()) {
       <p class="foot">
-        <a genericButton variant="secondary" size="sm" routerLink="/login">
+        <a genericButton variant="secondary" size="sm" [routerLink]="loginUrl()">
           {{ 'auth.staffInvitation.signIn' | t }}
         </a>
       </p>
     }
   } @else if (state() === 'signIn') {
     <div class="actions actions-center">
-      <a genericButton variant="primary" size="lg" routerLink="/login">
+      <a genericButton variant="primary" size="lg" [routerLink]="loginUrl()">
         {{ 'auth.staffInvitation.existing.action' | t }}
       </a>
     </div>
@@ -282,7 +282,7 @@
   } @else {
     <!-- The h1 of the card already names the error, so the state only adds the reason. -->
     <app-error-state appearance="plain" [description]="message()">
-      <a stateAction genericButton variant="primary" size="lg" routerLink="/login">
+      <a stateAction genericButton variant="primary" size="lg" [routerLink]="loginUrl()">
         {{ 'auth.staffInvitation.signIn' | t }}
       </a>
     </app-error-state>
