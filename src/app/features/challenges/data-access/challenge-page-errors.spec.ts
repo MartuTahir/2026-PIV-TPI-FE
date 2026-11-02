@@ -132,6 +132,21 @@ describe('challenge page errors', () => {
     ).toBe('challengeForm.errors.gitNotConfigured');
   });
 
+  it('explains missing course Git configuration for both error representations', async () => {
+    const challengeGitAuthoringErrorKey = await gitAuthoringErrorKey();
+    for (const failure of [
+      problem(422, 'course-git-not-configured', 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED'),
+      new HttpErrorResponse({
+        status: 422,
+        error: { code: 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED' },
+      }),
+    ]) {
+      expect(challengeGitAuthoringErrorKey(failure)).toBe(
+        'challengeForm.errors.courseGitNotConfigured',
+      );
+    }
+  });
+
   it('does not turn another refusal into a Git identity problem', async () => {
     const challengeGitAuthoringErrorKey = await gitAuthoringErrorKey();
     expect(challengeGitAuthoringErrorKey(problem(422, 'unknown', 'SOMETHING_ELSE'))).toBeNull();

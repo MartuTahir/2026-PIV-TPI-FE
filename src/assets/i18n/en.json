@@ -101,7 +101,7 @@
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "The question bank exceeds the export limit of {{ max }} questions, so it could not be downloaded. Contact the course administrator to continue.",
       "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
       "FRONTEND_KIND_REQUIRES_JAVA": "The selected frontend can only be used with Java challenges. Choose Java or “No frontend”.",
-      "PRACTICAL_TEST_SOURCE_MISPLACED": "Private tests can only live inside the repository tests folder, not in src/test or test. Move the file to tests/src/test/java/ar/edu/utn/hidden/ and save again.",
+      "PRACTICAL_TEST_SOURCE_MISPLACED": "Some tests are outside the supported folders for the challenge language. Review the test folders for the challenge language and save again.",
       "NOTIFICATIONS_MAIL_NOT_FOUND": "We couldn't find a mail delivery recorded for that event. Check that the event is correct.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "That notification is no longer available. You may have removed it from another device; refresh the list.",
       "NOTIFICATIONS_TRIGGER_NOT_FOUND": "We couldn't find that notification trigger. It may have been removed; refresh the list.",
@@ -1610,7 +1610,8 @@
       "forbidden": "You do not have permission to perform this action on the challenge.",
       "conflict": "The challenge changed while you were editing it. Refresh the page and review the changes before trying again.",
       "gitNotConfigured": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
-      "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept."
+      "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
+      "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again."
     },
     "saveSuccess": "Changes saved successfully.",
     "saveBlocked": "To save, fix the highlighted fields.",
@@ -4049,21 +4050,29 @@
       "showRecommended": "See only the recommended"
     },
     "suggested": {
-      "title": "Your course has no XP, level or streak badges",
-      "description": "Start by creating the suggested badges. You can change or remove them afterwards.",
-      "create": "Create suggested badges",
       "creating": "Creating…",
       "panelTitle": "Suggested badges",
-      "cardPick": "Pick",
-      "cardPicked": "Picked",
-      "panelHelp": "Pick which ones to create in this course. You can edit or remove them later.",
+      "panelHelp": "Choose which badges to create and change their values if you want. You can edit or remove them later.",
+      "allCreated": "All suggested badges are already in this course.",
       "selectAll": "Select all",
       "selectNone": "None",
+      "valueLabel": {
+        "MIN_XP": "XP required",
+        "LEVEL_REACHED": "Level required",
+        "MAX_STREAK": "Streak days"
+      },
+      "valueInvalid": "Enter a whole number between 1 and {{ max }}.",
+      "duplicateValue": "Another badge already has this name or the same criterion and value.",
+      "streakName": "Consistency · {{ value }} days",
       "selected": "{{ count }} of {{ total }} selected",
       "createSelected": "Create {{ count }} badges",
       "exists": "Already exists",
-      "doneTitle": "Suggested badges",
-      "done": "Badges created: {{ created }}. Already there: {{ existing }}.",
+      "doneNone": "The selected badges already existed",
+      "doneOne": "1 badge created",
+      "doneMany": "{{ created }} badges created",
+      "existingOne": "One already existed.",
+      "existingMany": "{{ existing }} already existed.",
+      "dismiss": "Dismiss",
       "failedTitle": "Not all the suggested badges could be created",
       "items": {
         "xpBronze": "XP milestone · Bronze",
@@ -11410,6 +11419,11 @@
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
           "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
         },
+        "creditsCommitments": {
+          "title": "Adjustments and pending commitments",
+          "step1": "These amounts already affect the student assistance pool but do not appear as individual allocations.",
+          "step2": "For example, reservations or consumption differences recorded later."
+        },
         "estimated": {
           "title": "Estimated amounts",
           "step1": "Costs are calculated from consumed tokens and the configured pricing table.",
@@ -11422,9 +11436,9 @@
           "step3": "Debt: what was spent beyond the allocation."
         },
         "creditsCourse": {
-          "title": "Credits of the course students",
-          "step1": "Credits are the students' AI assistance budget: 1 USD equals 100,000 credits.",
-          "step2": "Here you see the student accounts added up, not the available budget of the course. The teaching team sees each student's detail."
+          "title": "Student budget",
+          "step1": "ADMIN authorizes the AI assistance budget for students in each course.",
+          "step2": "Teachers distribute that budget as Credits among the students in the course."
         },
         "creditsUsage": {
           "title": "AI usage",
@@ -11692,6 +11706,7 @@
         "disabledTitle": "Per-user view disabled",
         "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Features and Timeseries.",
         "coursesCaption": "AI usage by course",
+        "coursesNote": "The cost is the real AI usage, estimated with the price table. \"Allocated minus cost\" is not a balance: each course's credits are in Credits.",
         "title": "Usage by course",
         "tabLabel": "Choose which role to see",
         "coursesTab": "Courses",
@@ -11706,9 +11721,9 @@
         "columns": {
           "user": "User",
           "course": "Course",
-          "allocated": "Allocated",
-          "consumed": "Consumed",
-          "remaining": "Remaining",
+          "allocated": "Allocated to students (USD)",
+          "consumed": "Estimated physical cost",
+          "remaining": "Allocated minus cost",
           "calls": "Calls",
           "tokens": "Tokens"
         },
@@ -11912,15 +11927,15 @@
       },
       "credits": {
         "title": "Credits of the course students",
-        "lead": "Credits of the student accounts of a course, added up, and their AI usage.",
+        "lead": "Set the budget that teachers can distribute among the students in this course.",
         "course": {
           "picker": "Course",
           "emptyTitle": "Pick a course",
           "emptyDescription": "The course's credits are shown added up; the teaching team sees each student's detail.",
-          "balanceTitle": "Student credits",
-          "accounts": "Initialized student accounts: {{ count }}",
-          "noAccountsTitle": "No initialized accounts",
-          "noAccounts": "No student of the course has a credit account yet. AI usage may still exist: it is shown below.",
+          "balanceTitle": "Student Credits summary",
+          "accounts": "Credit accounts included: {{ count }}",
+          "noAccountsTitle": "No Credit accounts yet",
+          "noAccounts": "Once there are Credit accounts, their totals will appear here.",
           "usageTitle": "AI usage in the period",
           "physicalCost": "Recorded physical cost",
           "costIncomplete": "(known subtotal · incomplete)",
@@ -11931,12 +11946,13 @@
             "attempts": "Attempts",
             "tokens": "Tokens",
             "cost": "Physical cost"
-          }
+          },
+          "balanceDescription": "Combined totals of all student Credit accounts in the course."
         },
         "period": {
           "title": "Period",
           "default": "No custom dates",
-          "description": "Filters the AI usage; the balance is always the current one.",
+          "description": "Choose dates to view AI usage.",
           "from": "From",
           "to": "To",
           "apply": "Apply",
@@ -11970,7 +11986,8 @@
         "amount": {
           "unknown": "No data",
           "unknownHint": "Not enough information; it does not mean zero.",
-          "exact": "Exact: {{ value }} credits · {{ usd }}"
+          "exact": "Exact: {{ value }} credits · {{ usd }}",
+          "usd": "Equivalent: {{ usd }}"
         },
         "tokens": {
           "title": "Tokens",
@@ -11993,18 +12010,75 @@
           "formula": "Formula",
           "scale": "Precision",
           "scaleValue": "{{ scale }} decimals in exact credits",
-          "roundingMode": {
-            "FLOOR": "Downwards",
-            "DOWN": "Towards zero",
-            "CEILING": "Upwards"
-          },
           "note": "Credits represent the economic budget. A call's tokens and physical cost may differ from the charge posted to the student.",
-          "version": "Version",
-          "roundingOf": {
-            "available": "Rounding of the available",
-            "amounts": "Rounding of the amounts",
-            "debt": "Rounding of the debt"
-          }
+          "version": "Version"
+        },
+        "budget": {
+          "title": "Course student budget",
+          "total": "Authorized budget",
+          "credits": "{{ amount }} Credits",
+          "distributable": "Credits available to allocate",
+          "configure": "Configure budget",
+          "modify": "Change budget",
+          "newTotal": "New total budget in USD",
+          "currentTotal": "Current budget",
+          "course": "Course",
+          "reason": "Reason for the change",
+          "review": "Review change",
+          "checking": "Checking…",
+          "confirm": "Confirm change",
+          "loading": "Loading budget…",
+          "notConfigured": "No budget configured",
+          "notConfiguredDescription": "Set it so the teaching team can share credits among their students.",
+          "notConfiguredNote": "This course has no budget yet.",
+          "totalHint": "It is the course total; it does not add to the current one. 1 USD = 100,000 credits.",
+          "amountPlaceholder": "e.g. 10.00",
+          "zero": "The budget is 0: there are no credits to distribute.",
+          "pool": {
+            "title": "View budget details",
+            "allocated": "Credits allocated to students",
+            "committed": "Adjustments and pending commitments",
+            "available": "Pool accounting balance",
+            "version": "Budget version",
+            "asOf": "Data retrieved on",
+            "exact": "{{ value }} (exact: {{ exact }})",
+            "availableHint": "What remains after allocations and commitments. It may include fractions or be negative; to distribute credits, use Credits available to allocate.",
+            "auditTitle": "Audit details",
+            "auditHint": "The version is a reference number for identifying budget changes. The date shows when these data were retrieved, not when the budget was created."
+          },
+          "negative": "The course budget balance is negative.",
+          "courseUnavailable": "Wait for the course name to load before changing its budget.",
+          "saved": "Budget updated.",
+          "readError": "Could not load the budget",
+          "readFailed": "Could not load the budget. Retry the query before continuing.",
+          "changed": "The budget changed. Review the current value before confirming again.",
+          "unchanged": "The budget already has that value.",
+          "minimum": "The total budget cannot be less than {{ amount }}. Review the amount.",
+          "denied": "You do not have permission to change this budget. Check your session.",
+          "rejected": "Could not save the change. Review the amount and reason before continuing.",
+          "contributionsManaged": "Teachers contribute to this course, so its total is managed from contributions, not from here. No change was saved.",
+          "checkingResult": "We are checking whether the change was applied. Do not send it again.",
+          "uncertain": "Could not confirm the result. Check the budget before attempting another change.",
+          "leaveBlocked": "The change is being saved. Wait for the result before leaving.",
+          "rateLimited": "Too many requests. Wait a moment and try again; nothing was saved.",
+          "notFound": "The course was not found. Pick it again from the list.",
+          "differentResult": "The current budget differs from the requested amount. Review it before confirming another change.",
+          "reconciled": "The current budget matches the requested amount.",
+          "checkResult": "Check result",
+          "discardTitle": "Discard pending changes?",
+          "discardMessage": "The draft will be lost. If a submission was not confirmed, check the budget before changing it again.",
+          "discard": "Discard changes",
+          "keepEditing": "Keep editing",
+          "validation": {
+            "required": "Complete this field.",
+            "blank": "Enter a reason.",
+            "amount": "Enter a valid amount.",
+            "amountLimit": "The amount exceeds the allowed maximum.",
+            "amountDecimals": "Up to four decimal places are allowed.",
+            "amountAmbiguous": "Use 2 or 4 decimal places: 3 read as thousands.",
+            "maxLength": "Use a reason of up to 500 characters."
+          },
+          "distributableHint": "What teachers can distribute among students now."
         }
       }
     },
@@ -13509,6 +13583,7 @@
         "globalNote": "Platform-wide settings. Each course can use its own keys from its settings.",
         "add": "Add provider",
         "insideService": "inside llm-service",
+        "notConfigured": "not configured",
         "noun": "providers",
         "loadError": "The providers could not be loaded",
         "protocolsLoadFailedTitle": "Could not load available providers",
@@ -13536,7 +13611,8 @@
           "openai-compatible": "Groq, OpenAI, OpenRouter, DeepSeek, Mistral, Ollama… Asks for the base URL and the key.",
           "anthropic": "Claude models. Fixed URL: api.anthropic.com",
           "gemini": "Google AI Studio. Fixed URL: generativelanguage.googleapis.com",
-          "onnx-local": "Runs inside llm-service, no key. Installed by default."
+          "onnx-local": "Runs inside llm-service, no key. Installed by default.",
+          "onnx-toxicity": "Own toxicity classifier, runs outside llm-service. For chat moderation."
         },
         "presets": {
           "groq": "Fast inference. OpenAI compatible.",
@@ -19674,7 +19750,7 @@
         "category": {
           "NORMAL": "Regular",
           "RECOVERY": "Recovery",
-          "LLM": "AI assisted"
+          "LLM": "No life consumed"
         },
         "attemptStatus": {
           "PROVISIONING": "Preparing",
@@ -22646,7 +22722,7 @@
       "luna": "Doctor Luna",
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
-      "archibaldo": "Hernán",
+      "archibaldo": "Archibaldo",
       "panda": "Master Panda"
     },
     "greeting": {
@@ -22882,7 +22958,7 @@
     "livesPolicy": {
       "STANDARD": "Standard (requires lives)",
       "RECOVERY": "Life recovery",
-      "LLM": "LLM (no lives)"
+      "LLM": "No life consumed (profile)"
     },
     "iconKey": {
       "generic_star": "Star",
@@ -23335,8 +23411,11 @@
     "minutesPerAttempt": "Minutes per attempt.",
     "header": {
       "breadcrumbRoot": "Course map editor",
-      "breadcrumbNode": "Challenge node",
-      "nodeBadge": "Challenge node",
+      "kind": {
+        "section": "Unit",
+        "module": "Subsection",
+        "attachment": "Attachment"
+      },
       "unsavedBadge": "Unsaved changes"
     },
     "overrides": {
@@ -23363,6 +23442,7 @@
       "aiInherited": "Inherited from the challenge",
       "aiOwn": "This node only · {{ roles }}",
       "aiOwnEmpty": "This node only · no assistant chosen",
+      "aiCorrectorNoRubric": "Corrector without a rubric in the challenge",
       "itemsInherited": "No restriction · every item",
       "itemsOwn": "{{ count }} of {{ total }} allowed",
       "groups": {
@@ -23394,7 +23474,16 @@
           "description": "Grades the submission and drafts feedback when the student finishes."
         }
       },
-      "rolesPending": "The assistants are saved with the node: the challenge uses them when the student opens it."
+      "rolesPending": "The assistants are saved with the node: the challenge uses them when the student opens it.",
+      "correctorRubric": {
+        "trigger": "Corrector without a rubric: see options",
+        "missingShort": "Corrector without a rubric",
+        "title": "This challenge has no rubric yet",
+        "body": "The AI corrector needs an approved rubric. You can set it up on the challenge and come back, or keep editing the node: the attempt still opens and is graded without AI.",
+        "openRubric": "Go to the challenge rubric",
+        "keepEditing": "Keep editing",
+        "recheck": "Check again"
+      }
     },
     "prerequisites": {
       "heading": "Prerequisites to unlock",
@@ -23743,12 +23832,6 @@
     "noRoadmapDescription": "There is no roadmap visible to you in this course yet.",
     "loadErrorTitle": "We could not read the subject's roadmap",
     "loadErrorBody": "The nodes of each section cannot be shown or edited until it is read. Check your connection and select Retry.",
-    "guideDiscard": {
-      "title": "Discard the guide changes?",
-      "message": "You changed the guide's name or look and did not save it. If you go on, the changes are lost.",
-      "discard": "Discard changes",
-      "stay": "Keep editing"
-    },
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
     "retiredTitle": "Units retired in Subjects",
@@ -23758,7 +23841,6 @@
     "understood": "Got it",
     "editInCourse": "↗ Edit the nodes in the subject",
     "tabNodes": "Graph",
-    "tabGuide": "Character",
     "tabRoadmaps": "Course maps",
     "otherRoadmap": {
       "title": "You are editing a roadmap that is not the primary one",
@@ -24069,25 +24151,22 @@
     "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays hidden until you publish it."
   },
   "islandCard": {
-    "complete": "✅ Completed",
+    "review": "Review island",
     "completeShort": "✅ Complete",
-    "noDescription": "No description",
     "towerOne": "tower",
     "towerMany": "towers",
-    "stars": "⭐ {{ visited }}/{{ total }} stars",
+    "stars": "{{ visited }}/{{ total }} completed",
     "enterTitle": "Enter the challenges of this island [Enter]",
     "docking": "⛵ DOCKING AT THE PORT...",
-    "hoverCta": "Click to sail toward the island",
     "towers": "{{ n }} {{ word }}",
     "contents": "{{ n }} {{ word }}",
     "contentOne": "content",
     "contentMany": "contents",
     "locked": "🔒 Locked",
     "lockedTitle": "Complete the required units to enter",
-    "nextStepLabel": "Next step:",
-    "zoneOf": "🌀 Zone of {{ name }}",
-    "zoneOne": "🌀 {{ n }} zone",
-    "zoneMany": "🌀 {{ n }} zones"
+    "zoneOf": "Zone of {{ name }}",
+    "zoneOne": "{{ n }} zone",
+    "zoneMany": "{{ n }} zones"
   },
   "worldsPage": {
     "groupLabel": "Group",
@@ -24720,6 +24799,8 @@
     "commandBody": "When your attempt is ready, the command that opens the assessment app on your computer appears here.",
     "commandLoading": "Waiting for the command",
     "failedTitle": "We couldn't open the attempt",
+    "aiUnavailableTitle": "This attempt opens without the assistant",
+    "aiUnavailableBody": "The course or the node does not allow AI for this challenge, so the tutor will not be available during the attempt.",
     "retry": "Try again",
     "opening": "Opening the challenge…",
     "toCourses": "Go to my courses",
@@ -24740,6 +24821,7 @@
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
       "generic": "There was a problem preparing your attempt. Try again in a few moments.",
       "gitNotConfigured": "You must set up your {{ provider }} account first.",
+      "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again.",
       "preparing": "This challenge is still being prepared. Try again in a minute or two."
     }
   },
@@ -26715,7 +26797,7 @@
         "invalid": "The challenge was not saved: no private test detects the bug in the original code. Correct the private tests and save again. Public tests may pass or fail.",
         "failed": "The challenge was not saved because its validation could not complete. Review compilation or execution errors and save again; retry saving if the service was unavailable.",
         "stale": "The challenge was not saved because the content changed during validation. Review the files and save again to validate them afresh.",
-        "misplaced": "The challenge was not saved because some tests are outside the supported folders. Put public tests in src/test/java and private tests in tests/src/test/java, then save again.",
+        "misplaced": "The challenge was not saved because some tests are outside the supported folders. Review the test folders for the challenge language and save again.",
         "compilationFailed": "The challenge was not saved because the code or tests do not compile. Fix them and save again.",
         "incomplete": "The challenge was not saved because required content is missing. Review the project, private tests and tests/grading.yml before saving again."
       },
@@ -26771,7 +26853,7 @@
       "previewGradingUnavailable": "The grading service is unavailable, so tests/grading.yml could not be validated. Try again when the service is available. Nothing was saved.",
       "previewLocalUnsupported": "Local execution does not support complete drafts with tests/grading.yml. Use an environment connected to Sandbox to preview them. Nothing was saved.",
       "previewCompilationFailed": "The challenge code or tests do not compile. Fix them and test the draft again.",
-      "previewMisplaced": "The draft could not be tested because some tests are outside the supported folders. Put public tests in src/test/java and private tests in tests/src/test/java, then test the draft again.",
+      "previewMisplaced": "The draft could not be tested because some tests are outside the supported folders. Review the test folders for the challenge language and test the draft again.",
       "previewNoPrivateTests": "No private test ran. Check their selection in tests/grading.yml and validate again.",
       "previewFailed": "The test preview could not be run.",
       "markFailing": "✗ Detects the bug",
@@ -27254,44 +27336,6 @@
     }
   },
   "mentorEditor": {
-    "errorSession": "We could not save the course guide because your session expired. Sign in again.",
-    "errorUnavailable": "We could not save the course guide because the service is currently unavailable. Wait a few minutes and try again.",
-    "errorValidation": "We could not save the course guide with these values. Check its name and the selected options.",
-    "errorLimited": "We could not save the course guide because too many requests were made. Wait a few minutes and try again.",
-    "errorNetwork": "We could not reach the service to save the course guide. Check your connection and try again.",
-    "title": "Guide character",
-    "intro": "Welcomes your students at the Library of every unit. Choose its name and its look.",
-    "name": "Name",
-    "nameHint": "Up to {{ max }} characters. Empty: Hernán.",
-    "hairLabel": "Hair",
-    "hair": {
-      "short": "Short",
-      "long": "Long",
-      "bald": "Bald"
-    },
-    "hairColor": "Hair color",
-    "beard": "Beard",
-    "beardColor": "Beard color",
-    "color": {
-      "white": "White",
-      "lightGrey": "Light grey",
-      "grey": "Grey",
-      "darkGrey": "Dark grey",
-      "black": "Black",
-      "brown": "Brown",
-      "blond": "Blond",
-      "red": "Red"
-    },
-    "fixed": "The robe and the book never change; each biome also adds its own accessory (a mate, a cutlass and a parrot...).",
-    "save": "Save",
-    "saving": "Saving…",
-    "restore": "Back to the original {{ name }}",
-    "saved": "Guide character saved",
-    "errorSave": "We could not save the guide character. Check the fields and try again in a few minutes.",
-    "loadErrorTitle": "We could not load the course guide character",
-    "loadErrorBody": "You cannot see or change its name and look for now. Retry before saving changes, so you do not overwrite what is already set.",
-    "retry": "Retry",
-    "errorForbidden": "Only the professor in charge of the course can change the guide character.",
     "previewAria": "Preview of {{ name }}",
     "rotateHint": "Drag to rotate the character. You can also use the left and right arrow keys.",
     "noPreview": "Your browser cannot show the 3D preview."
@@ -33134,9 +33178,8 @@
       "modify": "Modified",
       "delete": "Deleted"
     },
-    "preview": "Preview",
     "previewOf": "View the change to {{ path }}",
-    "includeFile": "Include {{ name }}",
+    "preview": "Preview",
     "previewTitle": "Proposed version",
     "previewHint": "Comparison between your draft and the proposed content. On accept, the change merges with your local edits and stops if they overlap.",
     "backToEditor": "Back to editor",

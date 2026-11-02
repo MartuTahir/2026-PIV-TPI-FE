@@ -39,6 +39,7 @@ import { RubricTemplatesPageComponent } from './slices/21-rubric-templates/pages
 import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
 import { ReportBuilderPageComponent } from './slices/15-report-builder/pages/report-builder-page/report-builder-page.component';
 import { AiConsumptionUsersPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-users-page/ai-consumption-users-page.component';
+import { AiCreditsCoursePageComponent } from './slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component';
 import { TeacherPanelPageComponent } from './slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component';
 import { AiConsumptionSummaryComponent } from './slices/17-ai-consumption/pages/ai-consumption-summary/ai-consumption-summary.component';
 import { AiConsumptionSystemsPageComponent } from './slices/17-ai-consumption/pages/ai-consumption-systems-page/ai-consumption-systems-page.component';
@@ -84,6 +85,7 @@ const REAL_ROUTE_PATHS = [
   'ai-consumption/domains',
   'ai-consumption/providers',
   'ai-consumption/users',
+  'ai-consumption/users/course/:courseId',
   'ai-consumption/systems',
 ];
 
@@ -188,6 +190,7 @@ describe('ADMIN_ROUTES', () => {
     ['reports/teacher', TeacherPanelPageComponent],
     ['reports/teacher/:courseId', TeacherPanelPageComponent],
     ['ai-consumption/users', AiConsumptionUsersPageComponent],
+    ['ai-consumption/users/course/:courseId', AiCreditsCoursePageComponent],
     ['ai-consumption', AiConsumptionSummaryComponent],
     ['ai-consumption/providers', ConsumptionProvidersPageComponent],
     ['ai-consumption/systems', AiConsumptionSystemsPageComponent],
@@ -303,6 +306,7 @@ describe('ADMIN_ROUTES', () => {
       'ai-consumption/domains',
       'ai-consumption/timeseries',
       'ai-consumption/users',
+      'ai-consumption/users/course/:courseId',
       'ai-consumption/systems',
     ];
 
@@ -396,6 +400,22 @@ describe('ADMIN_ROUTES', () => {
         expect((result as UrlTree).toString()).toBe('/dashboard');
       });
     }
+
+    // The course usage detail reads the consumption of llm-service, not the organization reports.
+    it('opens the course usage detail with the consumption code', () => {
+      signInWithPermissions(['ADMIN'], ['llm.consumption.read']);
+
+      expect(runCanMatch('ai-consumption/users/course/:courseId')).toEqual([true]);
+    });
+
+    it('keeps the course usage detail closed to the organization report code alone', () => {
+      signInWithPermissions(['ADMIN'], ['backoffice.org-reports.read']);
+
+      const [result] = runCanMatch('ai-consumption/users/course/:courseId');
+
+      expect(result).toBeInstanceOf(UrlTree);
+      expect((result as UrlTree).toString()).toBe('/dashboard');
+    });
 
     // The audit history is read inside an organization (`backoffice.audit.read`, ADMIN pack).
     for (const path of ['audit']) {

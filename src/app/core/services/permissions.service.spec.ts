@@ -176,6 +176,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageAiProviders',
     'manageAiModels',
     'manageAiFunds',
+    'manageCourseAiBudget',
     'startInstitutionalCalibration',
     'manageBadges',
     'readGoalContributors',
@@ -777,6 +778,8 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewAiProviders', 'llm.provider.read'],
     ['viewAiModels', 'llm.catalog.read'],
     ['viewAiConsumption', 'llm.consumption.read'],
+    // llm-service checks the course budget code alone for a person, not the ADMIN role.
+    ['manageCourseAiBudget', 'llm.budget-admin.write'],
     ['viewAiCalibration', 'llm.calibrations.read'],
     ['viewCourseCalibration', 'llm.calibrations.read'],
     ['readCourseRubrics', 'llm.rubric.read'],

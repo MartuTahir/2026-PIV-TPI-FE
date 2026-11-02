@@ -39,10 +39,6 @@ const row = (over: object = {}): object => ({
   ...over,
 });
 
-const settle = async (): Promise<void> => {
-  await new Promise(resolve => setTimeout(resolve, 20));
-};
-
 describe('ImportDrawerComponent', () => {
   let fixture: ComponentFixture<ImportDrawerComponent>;
   let component: ImportDrawerComponent;
@@ -235,11 +231,13 @@ describe('ImportDrawerComponent', () => {
     Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
 
     host().querySelector('[data-testid="import-dropzone"]')?.dispatchEvent(event);
-    await settle();
-    fixture.detectChanges();
-
     expect(event.defaultPrevented).toBe(true);
-    expect(text()).toContain('1 prueba');
+    // The file is read with FileReader, so the row shows up after a macrotask: wait for it
+    // instead of sleeping a fixed amount that a loaded machine can outrun.
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(text()).toContain('1 prueba');
+    });
   });
 
   it('highlights the drop zone while a file is dragged over it', () => {

@@ -101,7 +101,7 @@
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "No se pudo descargar el banco: supera el máximo de {{ max }} preguntas por exportación. Consultá con quien administra el curso para continuar.",
       "FRONTEND_KIND_UNKNOWN": "El frontend elegido no está disponible. Recargá la página y elegí una opción del listado.",
       "FRONTEND_KIND_REQUIRES_JAVA": "El frontend elegido solo se puede usar con desafíos Java. Elegí Java o «Sin frontend».",
-      "PRACTICAL_TEST_SOURCE_MISPLACED": "Los tests privados solo pueden estar dentro de la carpeta tests del repositorio, no en src/test ni en test. Mové el archivo a tests/src/test/java/ar/edu/utn/hidden/ y volvé a guardar.",
+      "PRACTICAL_TEST_SOURCE_MISPLACED": "Hay tests fuera de las carpetas admitidas para el lenguaje del desafío. Revisá las carpetas de tests del lenguaje y volvé a guardar.",
       "NOTIFICATIONS_MAIL_NOT_FOUND": "No encontramos un envío de mail registrado para ese evento. Revisá que el evento sea correcto.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "Esa notificación ya no está disponible. Es posible que la hayas eliminado desde otro dispositivo; actualizá la lista.",
       "NOTIFICATIONS_TRIGGER_NOT_FOUND": "No encontramos ese disparador de notificaciones. Puede haber sido eliminado; actualizá la lista.",
@@ -1610,7 +1610,8 @@
       "forbidden": "No tienes permisos para realizar esta acción sobre el desafío.",
       "conflict": "El desafío cambió mientras lo editabas. Actualiza la página y revisa los cambios antes de volver a intentarlo.",
       "gitNotConfigured": "Para crear o guardar un práctico necesitás vincular tu cuenta de GitHub y completar tu usuario y correo de autor. Vinculalos desde tu perfil y volvé a intentar.",
-      "gitEligibilityUnavailable": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo."
+      "gitEligibilityUnavailable": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo.",
+      "courseGitNotConfigured": "Este curso no tiene una organización de Git vinculada. Pedile a quien administra el curso que la vincule y volvé a intentar."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
     "saveBlocked": "Para guardar, corregí los campos marcados.",
@@ -4049,21 +4050,29 @@
       "showRecommended": "Ver solo los recomendados"
     },
     "suggested": {
-      "title": "Tu curso no tiene insignias de XP, nivel ni racha",
-      "description": "Empezá creando las insignias sugeridas. Después podés cambiarlas o quitarlas.",
-      "create": "Crear insignias sugeridas",
       "creating": "Creando…",
       "panelTitle": "Insignias sugeridas",
-      "cardPick": "Elegir",
-      "cardPicked": "Elegida",
-      "panelHelp": "Elegí cuáles querés crear en este curso. Después podés editarlas o quitarlas.",
+      "panelHelp": "Elegí cuáles crear y, si querés, cambiá sus valores. También podés editarlas o quitarlas después.",
+      "allCreated": "Todas las insignias sugeridas ya están en el curso.",
       "selectAll": "Elegir todas",
       "selectNone": "Ninguna",
+      "valueLabel": {
+        "MIN_XP": "XP necesarios",
+        "LEVEL_REACHED": "Nivel requerido",
+        "MAX_STREAK": "Días de racha"
+      },
+      "valueInvalid": "Ingresá un número entero entre 1 y {{ max }}.",
+      "duplicateValue": "Ya hay otra insignia con este nombre o con el mismo criterio y valor.",
+      "streakName": "Constancia · {{ value }} días",
       "selected": "{{ count }} de {{ total }} elegidas",
       "createSelected": "Crear {{ count }} insignias",
       "exists": "Ya existe",
-      "doneTitle": "Insignias sugeridas",
-      "done": "Insignias creadas: {{ created }}. Ya existían: {{ existing }}.",
+      "doneNone": "Las insignias elegidas ya existían",
+      "doneOne": "Se creó 1 insignia",
+      "doneMany": "Se crearon {{ created }} insignias",
+      "existingOne": "Una ya existía.",
+      "existingMany": "{{ existing }} ya existían.",
+      "dismiss": "Cerrar",
       "failedTitle": "No se pudieron crear todas las sugeridas",
       "items": {
         "xpBronze": "Hito de XP · Bronce",
@@ -11410,6 +11419,11 @@
           "step2": "Desde y Hasta son días completos en UTC; por defecto, desde hace 7 días hasta hoy. No se cuentan los cursos con la IA desactivada.",
           "step3": "Errores son las llamadas que no terminaron bien; Tasa de error, Errores ÷ Llamadas. Los costos son estimados y pueden diferir de lo que cobra el proveedor."
         },
+        "creditsCommitments": {
+          "title": "Ajustes y compromisos pendientes",
+          "step1": "Son importes que ya afectan a la bolsa de asistencia de estudiantes, pero no aparecen como asignaciones individuales.",
+          "step2": "Por ejemplo, reservas o diferencias de consumo reconocidas posteriormente."
+        },
         "estimated": {
           "title": "Importes estimados",
           "step1": "Los costos se calculan a partir de los tokens consumidos y la tabla de precios configurada.",
@@ -11422,9 +11436,9 @@
           "step3": "Deuda: lo gastado por encima de lo asignado."
         },
         "creditsCourse": {
-          "title": "Créditos de los alumnos del curso",
-          "step1": "Los créditos son el presupuesto de asistencia con IA de los alumnos: 1 USD equivale a 100.000 créditos.",
-          "step2": "Acá ves las cuentas de los alumnos sumadas, no la bolsa disponible del curso. El detalle de cada alumno lo ve el equipo docente."
+          "title": "Presupuesto para estudiantes",
+          "step1": "ADMIN autoriza el presupuesto de asistencia con IA para los estudiantes de cada curso.",
+          "step2": "Los profesores distribuyen ese presupuesto como Créditos entre los alumnos del curso."
         },
         "creditsUsage": {
           "title": "Uso de IA",
@@ -11692,6 +11706,7 @@
         "disabledTitle": "Vista por usuario deshabilitada",
         "disabledDescription": "El servicio la mantiene apagada hasta que se apruebe la decisión de privacidad sobre el consumo por usuario. Mientras tanto, el consumo agregado está en Resumen, Funcionalidades y Evolución.",
         "coursesCaption": "Consumo de IA por curso",
+        "coursesNote": "El costo es el uso real de la IA, estimado con la tabla de precios. «Asignado menos costo» no es un saldo: los créditos de cada curso se consultan en Créditos.",
         "title": "Consumo por curso",
         "tabLabel": "Elegí qué rol ver",
         "coursesTab": "Cursos",
@@ -11706,9 +11721,9 @@
         "columns": {
           "user": "Usuario",
           "course": "Curso",
-          "allocated": "Asignado",
-          "consumed": "Consumido",
-          "remaining": "Restante",
+          "allocated": "Asignado a alumnos (USD)",
+          "consumed": "Costo físico estimado",
+          "remaining": "Asignado menos costo",
           "calls": "Llamadas",
           "tokens": "Tokens"
         },
@@ -11912,15 +11927,15 @@
       },
       "credits": {
         "title": "Créditos de los alumnos del curso",
-        "lead": "Créditos de las cuentas de los alumnos de un curso, sumados, y su uso de IA.",
+        "lead": "Definí el presupuesto que los profesores pueden distribuir entre los estudiantes del curso.",
         "course": {
           "picker": "Curso",
           "emptyTitle": "Elegí un curso",
           "emptyDescription": "Se muestran los créditos del curso sumados; el detalle por alumno lo ve el equipo docente.",
-          "balanceTitle": "Créditos de los alumnos",
-          "accounts": "Cuentas de alumnos inicializadas: {{ count }}",
-          "noAccountsTitle": "Sin cuentas inicializadas",
-          "noAccounts": "Ningún alumno del curso tiene todavía una cuenta de créditos. El uso de IA puede existir igual: se muestra abajo.",
+          "balanceTitle": "Resumen de Créditos de los alumnos",
+          "accounts": "Cuentas de Créditos incluidas: {{ count }}",
+          "noAccountsTitle": "Todavía no hay cuentas de Créditos",
+          "noAccounts": "Cuando haya cuentas de Créditos, verás aquí sus totales.",
           "usageTitle": "Uso de IA en el período",
           "physicalCost": "Costo físico registrado",
           "costIncomplete": "(subtotal conocido · incompleto)",
@@ -11931,12 +11946,13 @@
             "attempts": "Intentos",
             "tokens": "Tokens",
             "cost": "Costo físico"
-          }
+          },
+          "balanceDescription": "Totales de las cuentas de Créditos de todos los alumnos del curso."
         },
         "period": {
           "title": "Período",
           "default": "Sin fechas personalizadas",
-          "description": "Filtra el uso de IA; el saldo siempre es el actual.",
+          "description": "Elegí las fechas para consultar el uso de IA.",
           "from": "Desde",
           "to": "Hasta",
           "apply": "Aplicar",
@@ -11970,7 +11986,8 @@
         "amount": {
           "unknown": "Sin datos",
           "unknownHint": "Sin información suficiente; no significa cero.",
-          "exact": "Exacto: {{ value }} créditos · {{ usd }}"
+          "exact": "Exacto: {{ value }} créditos · {{ usd }}",
+          "usd": "Equivalente: {{ usd }}"
         },
         "tokens": {
           "title": "Tokens",
@@ -11993,18 +12010,75 @@
           "formula": "Fórmula",
           "scale": "Precisión",
           "scaleValue": "{{ scale }} decimales en los créditos exactos",
-          "roundingMode": {
-            "FLOOR": "Hacia abajo",
-            "DOWN": "Hacia cero",
-            "CEILING": "Hacia arriba"
-          },
           "note": "Los créditos representan el presupuesto económico. Los tokens y el costo físico de una llamada pueden diferir del cargo imputado al alumno.",
-          "version": "Versión",
-          "roundingOf": {
-            "available": "Redondeo del disponible",
-            "amounts": "Redondeo de los importes",
-            "debt": "Redondeo de la deuda"
-          }
+          "version": "Versión"
+        },
+        "budget": {
+          "title": "Presupuesto estudiantil del curso",
+          "total": "Presupuesto autorizado",
+          "credits": "{{ amount }} Créditos",
+          "distributable": "Créditos disponibles para asignar",
+          "configure": "Configurar presupuesto",
+          "modify": "Modificar presupuesto",
+          "newTotal": "Nuevo presupuesto total en USD",
+          "currentTotal": "Presupuesto actual",
+          "course": "Curso",
+          "reason": "Motivo del cambio",
+          "review": "Revisar cambio",
+          "checking": "Consultando…",
+          "confirm": "Confirmar cambio",
+          "loading": "Consultando presupuesto…",
+          "notConfigured": "Sin presupuesto configurado",
+          "notConfiguredDescription": "Configuralo para que el equipo docente pueda repartir créditos entre sus alumnos.",
+          "notConfiguredNote": "Este curso todavía no tiene presupuesto.",
+          "totalHint": "Es el total del curso, no se suma al actual. 1 USD = 100.000 créditos.",
+          "amountPlaceholder": "Ej.: 10,00",
+          "zero": "El presupuesto es 0: no hay créditos para distribuir.",
+          "pool": {
+            "title": "Ver detalle del presupuesto",
+            "allocated": "Créditos asignados a alumnos",
+            "committed": "Ajustes y compromisos pendientes",
+            "available": "Saldo contable de la bolsa",
+            "version": "Versión del presupuesto",
+            "asOf": "Datos consultados el",
+            "exact": "{{ value }} (exacto: {{ exact }})",
+            "availableHint": "Es lo que queda después de las asignaciones y los compromisos. Puede incluir fracciones o ser negativo; para repartir, usá los Créditos disponibles para asignar.",
+            "auditTitle": "Datos de auditoría",
+            "auditHint": "La versión es un número de control que permite identificar los cambios del presupuesto. La fecha indica cuándo se consultaron estos datos, no cuándo se creó el presupuesto."
+          },
+          "negative": "El saldo del presupuesto es negativo.",
+          "courseUnavailable": "Esperá a que se cargue el nombre del curso para modificar su presupuesto.",
+          "saved": "Presupuesto actualizado.",
+          "readError": "No se pudo consultar el presupuesto",
+          "readFailed": "No se pudo cargar el presupuesto. Reintentá la consulta antes de continuar.",
+          "changed": "El presupuesto cambió. Revisá el valor actual antes de confirmar nuevamente.",
+          "unchanged": "El presupuesto ya tiene ese valor.",
+          "minimum": "El presupuesto total no puede ser menor que {{ amount }}. Revisá el importe.",
+          "denied": "No tenés permiso para modificar este presupuesto. Revisá tu sesión.",
+          "rejected": "No se pudo guardar el cambio. Revisá el importe y el motivo antes de continuar.",
+          "contributionsManaged": "Este curso tiene aportes de docentes, así que su total se maneja desde la gestión de contribuciones y no desde acá. No se guardó ningún cambio.",
+          "checkingResult": "Estamos consultando si el cambio se aplicó. No vuelvas a enviarlo.",
+          "uncertain": "No se pudo confirmar el resultado. Consultá el presupuesto antes de intentar otro cambio.",
+          "leaveBlocked": "Se está guardando el cambio. Esperá el resultado antes de salir.",
+          "rateLimited": "Hay demasiados pedidos. Esperá un momento y volvé a intentar; no se guardó nada.",
+          "notFound": "No se encontró el curso. Elegilo de nuevo en la lista.",
+          "differentResult": "El presupuesto actual es distinto del solicitado. Revisalo antes de confirmar otro cambio.",
+          "reconciled": "El presupuesto actual coincide con el solicitado.",
+          "checkResult": "Consultar resultado",
+          "discardTitle": "¿Descartar los cambios pendientes?",
+          "discardMessage": "Se perderá el borrador. Si hubo un envío sin confirmar, consultá el presupuesto antes de volver a modificarlo.",
+          "discard": "Descartar cambios",
+          "keepEditing": "Seguir editando",
+          "validation": {
+            "required": "Completá este campo.",
+            "blank": "Ingresá un motivo.",
+            "amount": "Ingresá un importe válido.",
+            "amountLimit": "El importe supera el máximo permitido.",
+            "amountDecimals": "Se permiten hasta cuatro decimales.",
+            "amountAmbiguous": "Usá 2 o 4 decimales: con 3 se confunden con miles.",
+            "maxLength": "Usá un motivo de hasta 500 caracteres."
+          },
+          "distributableHint": "Lo que los profesores pueden repartir ahora entre estudiantes."
         }
       }
     },
@@ -13509,6 +13583,7 @@
         "globalNote": "Configuración global. Cada curso puede usar sus propias claves desde su configuración.",
         "add": "Agregar proveedor",
         "insideService": "dentro de llm-service",
+        "notConfigured": "sin configurar",
         "noun": "proveedores",
         "loadError": "No se pudieron cargar los proveedores",
         "protocolsLoadFailedTitle": "No se pudieron cargar los proveedores disponibles",
@@ -13536,7 +13611,8 @@
           "openai-compatible": "Groq, OpenAI, OpenRouter, DeepSeek, Mistral, Ollama… Pedís la URL base y la clave.",
           "anthropic": "Modelos Claude. URL fija: api.anthropic.com",
           "gemini": "Google AI Studio. URL fija: generativelanguage.googleapis.com",
-          "onnx-local": "Corre dentro de llm-service, sin clave. Viene instalado."
+          "onnx-local": "Corre dentro de llm-service, sin clave. Viene instalado.",
+          "onnx-toxicity": "Clasificador de toxicidad propio, corre fuera de llm-service. Para la moderación del chat."
         },
         "presets": {
           "groq": "Inferencia rápida. Compatible con OpenAI.",
@@ -19674,7 +19750,7 @@
         "category": {
           "NORMAL": "Normal",
           "RECOVERY": "Recuperación",
-          "LLM": "Con IA"
+          "LLM": "Sin consumo de vida"
         },
         "attemptStatus": {
           "PROVISIONING": "Preparando",
@@ -22646,7 +22722,7 @@
       "luna": "Doctora Luna",
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
-      "archibaldo": "Hernán",
+      "archibaldo": "Archibaldo",
       "panda": "Maestro Panda"
     },
     "greeting": {
@@ -22882,7 +22958,7 @@
     "livesPolicy": {
       "STANDARD": "Común (exige vidas)",
       "RECOVERY": "Recuperación de vida",
-      "LLM": "LLM (sin vidas)"
+      "LLM": "No consume vida (perfil)"
     },
     "iconKey": {
       "generic_star": "Estrella",
@@ -23335,8 +23411,11 @@
     "minutesPerAttempt": "Minutos por intento.",
     "header": {
       "breadcrumbRoot": "Editor de recorrido",
-      "breadcrumbNode": "Nodo de desafío",
-      "nodeBadge": "Nodo de desafío",
+      "kind": {
+        "section": "Unidad",
+        "module": "Subsección",
+        "attachment": "Adjunto"
+      },
       "unsavedBadge": "Cambios sin guardar"
     },
     "overrides": {
@@ -23363,6 +23442,7 @@
       "aiInherited": "Heredado del desafío",
       "aiOwn": "Solo este nodo · {{ roles }}",
       "aiOwnEmpty": "Solo este nodo · sin asistentes elegidos",
+      "aiCorrectorNoRubric": "Corrector sin rúbrica en el desafío",
       "itemsInherited": "Sin restricción · todos los ítems",
       "itemsOwn": "{{ count }} de {{ total }} permitidos",
       "groups": {
@@ -23394,7 +23474,16 @@
           "description": "Evalúa la entrega y propone una devolución cuando el alumno termina."
         }
       },
-      "rolesPending": "Los asistentes se guardan con el nodo: el desafío los usa cuando el alumno lo abre."
+      "rolesPending": "Los asistentes se guardan con el nodo: el desafío los usa cuando el alumno lo abre.",
+      "correctorRubric": {
+        "trigger": "Corrector sin rúbrica: ver opciones",
+        "missingShort": "Corrector sin rúbrica",
+        "title": "Este desafío todavía no tiene rúbrica",
+        "body": "El corrector con IA necesita una rúbrica aprobada. Podés configurarla en el desafío y volver, o seguir editando el nodo: el intento se abre igual y se corrige sin IA.",
+        "openRubric": "Ir a la rúbrica del desafío",
+        "keepEditing": "Seguir editando",
+        "recheck": "Verificar de nuevo"
+      }
     },
     "prerequisites": {
       "heading": "Prerrequisitos para desbloquear",
@@ -23743,12 +23832,6 @@
     "noRoadmapDescription": "Todavía no hay un roadmap visible para vos en esta materia.",
     "loadErrorTitle": "No pudimos leer el roadmap de la materia",
     "loadErrorBody": "Los nodos de cada sección no se pueden mostrar ni editar hasta leerlo. Revisá tu conexión y tocá Reintentar.",
-    "guideDiscard": {
-      "title": "¿Descartar los cambios de la guía?",
-      "message": "Cambiaste el nombre o el aspecto de la guía y no los guardaste. Si seguís, se pierden.",
-      "discard": "Descartar cambios",
-      "stay": "Seguir editando"
-    },
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
     "retiredTitle": "Unidades dadas de baja en Materias",
@@ -23758,7 +23841,6 @@
     "understood": "Entendido",
     "editInCourse": "↗ Editar los nodos en la materia",
     "tabNodes": "Grafo",
-    "tabGuide": "Personaje",
     "tabRoadmaps": "Mapas del curso",
     "otherRoadmap": {
       "title": "Estás editando un roadmap que no es el principal",
@@ -24069,25 +24151,22 @@
     "linkedChallengeDraft": "«{{ name }}» quedó en borrador: su nodo sigue oculto hasta que lo publiques."
   },
   "islandCard": {
-    "complete": "✅ Completada",
+    "review": "Repasar isla",
     "completeShort": "✅ Completa",
-    "noDescription": "Sin descripción",
     "towerOne": "torre",
     "towerMany": "torres",
-    "stars": "⭐ {{ visited }}/{{ total }} estrellas",
+    "stars": "{{ visited }}/{{ total }} completados",
     "enterTitle": "Entrar a los desafíos de esta isla [Enter]",
     "docking": "⛵ ATRACANDO EN EL PUERTO...",
-    "hoverCta": "Clic para navegar hacia la isla",
     "towers": "{{ n }} {{ word }}",
     "contents": "{{ n }} {{ word }}",
     "contentOne": "contenido",
     "contentMany": "contenidos",
     "locked": "🔒 Bloqueada",
     "lockedTitle": "Completá las unidades requisito para entrar",
-    "nextStepLabel": "Siguiente paso:",
-    "zoneOf": "🌀 Zona de {{ name }}",
-    "zoneOne": "🌀 {{ n }} zona",
-    "zoneMany": "🌀 {{ n }} zonas"
+    "zoneOf": "Zona de {{ name }}",
+    "zoneOne": "{{ n }} zona",
+    "zoneMany": "{{ n }} zonas"
   },
   "worldsPage": {
     "groupLabel": "Comisión",
@@ -24720,6 +24799,8 @@
     "commandBody": "Cuando tu intento esté listo, acá aparece el comando para abrir la app de evaluación en tu computadora.",
     "commandLoading": "Esperando el comando",
     "failedTitle": "No pudimos abrir el intento",
+    "aiUnavailableTitle": "Este intento abre sin el asistente",
+    "aiUnavailableBody": "El curso o el nodo no habilitan la IA para este desafío, así que el tutor no va a estar disponible durante el intento.",
     "retry": "Reintentar",
     "opening": "Abriendo el desafío…",
     "toCourses": "Ir a mis cursos",
@@ -24740,6 +24821,7 @@
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
       "generic": "Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.",
       "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero.",
+      "courseGitNotConfigured": "Este curso no tiene una organización de Git vinculada. Pedile a quien administra el curso que la vincule y volvé a intentar.",
       "preparing": "Este desafío todavía se está preparando. Probá de nuevo en uno o dos minutos."
     }
   },
@@ -26715,7 +26797,7 @@
         "invalid": "No se guardó el desafío: ningún test privado detecta el bug en el código original. Corregí los tests privados y volvé a guardar. Los tests públicos pueden pasar o fallar.",
         "failed": "No se guardó el desafío porque su validación no pudo completarse. Revisá los errores de compilación o ejecución y volvé a guardar; si fue un problema del servicio, reintentá el guardado.",
         "stale": "No se guardó el desafío porque el contenido cambió durante la validación. Revisá los archivos y volvé a guardar para validarlos nuevamente.",
-        "misplaced": "No se guardó el desafío porque hay tests fuera de las carpetas admitidas. Ubicá los públicos en src/test/java y los privados en tests/src/test/java, y volvé a guardar.",
+        "misplaced": "No se guardó el desafío porque hay tests fuera de las carpetas admitidas. Revisá las carpetas de tests del lenguaje del desafío y volvé a guardar.",
         "compilationFailed": "No se guardó el desafío porque el código o los tests no compilan. Corregilos y volvé a guardar.",
         "incomplete": "No se guardó el desafío porque falta contenido obligatorio. Revisá el proyecto, los tests privados y tests/grading.yml antes de volver a guardar."
       },
@@ -26771,7 +26853,7 @@
       "previewGradingUnavailable": "No se pudo validar tests/grading.yml porque el servicio de evaluación no está disponible. Volvé a probar cuando se restablezca. No se guardó nada.",
       "previewLocalUnsupported": "La ejecución local no admite borradores completos con tests/grading.yml. Usá un entorno conectado a Sandbox para probarlos. No se guardó nada.",
       "previewCompilationFailed": "El código o los tests del desafío no compilan. Corregilos y volvé a probar el borrador.",
-      "previewMisplaced": "No se pudo probar el borrador porque hay tests fuera de las carpetas admitidas. Ubicá los públicos en src/test/java y los privados en tests/src/test/java, y volvé a probar el borrador.",
+      "previewMisplaced": "No se pudo probar el borrador porque hay tests fuera de las carpetas admitidas. Revisá las carpetas de tests del lenguaje del desafío y volvé a probar el borrador.",
       "previewNoPrivateTests": "No se ejecutó ningún test privado. Revisá su selección en tests/grading.yml y volvé a validar.",
       "previewFailed": "No se pudo ejecutar la vista previa de los tests.",
       "markFailing": "✗ Detecta el bug",
@@ -27254,44 +27336,6 @@
     }
   },
   "mentorEditor": {
-    "errorSession": "No pudimos guardar el personaje guía porque tu sesión venció. Volvé a iniciar sesión.",
-    "errorUnavailable": "No pudimos guardar el personaje guía porque el servicio no está disponible por ahora. Esperá unos minutos y volvé a intentar.",
-    "errorValidation": "No pudimos guardar el personaje guía con estos datos. Revisá el nombre y las opciones elegidas.",
-    "errorLimited": "No pudimos guardar el personaje guía porque hubo demasiadas solicitudes. Esperá unos minutos y volvé a intentar.",
-    "errorNetwork": "No pudimos comunicarnos con el servicio para guardar el personaje guía. Revisá tu conexión y volvé a intentar.",
-    "title": "Personaje guía",
-    "intro": "Es quien recibe a tus alumnos en la Biblioteca de cada unidad. Elegí cómo se llama y cómo se ve.",
-    "name": "Nombre",
-    "nameHint": "Hasta {{ max }} caracteres. Vacío: Hernán.",
-    "hairLabel": "Pelo",
-    "hair": {
-      "short": "Corto",
-      "long": "Largo",
-      "bald": "Pelado"
-    },
-    "hairColor": "Color del pelo",
-    "beard": "Con barba",
-    "beardColor": "Color de la barba",
-    "color": {
-      "white": "Blanco",
-      "lightGrey": "Gris claro",
-      "grey": "Gris",
-      "darkGrey": "Gris oscuro",
-      "black": "Negro",
-      "brown": "Castaño",
-      "blond": "Rubio",
-      "red": "Pelirrojo"
-    },
-    "fixed": "La túnica y el libro son siempre los mismos; en cada bioma lleva además un accesorio propio (un mate, un sable y un loro...).",
-    "save": "Guardar",
-    "saving": "Guardando…",
-    "restore": "Volver al {{ name }} original",
-    "saved": "Personaje guía guardado",
-    "errorSave": "No pudimos guardar el personaje guía. Revisá los campos e intentá de nuevo en unos minutos.",
-    "loadErrorTitle": "No pudimos cargar el personaje guía del curso",
-    "loadErrorBody": "Por ahora no podés ver ni cambiar cómo se llama y cómo se ve. Reintentá antes de guardar cambios, así no pisás lo que ya está configurado.",
-    "retry": "Reintentar",
-    "errorForbidden": "Solo el profesor a cargo del curso puede cambiar el personaje guía.",
     "previewAria": "Vista previa de {{ name }}",
     "rotateHint": "Arrastrá para rotar el personaje. También podés usar las flechas izquierda y derecha.",
     "noPreview": "Tu navegador no puede mostrar la vista previa 3D."
@@ -33134,9 +33178,8 @@
       "modify": "Modificado",
       "delete": "Eliminado"
     },
-    "preview": "Vista previa",
     "previewOf": "Ver el cambio de {{ path }}",
-    "includeFile": "Incluir {{ name }}",
+    "preview": "Vista previa",
     "previewTitle": "Versión propuesta",
     "previewHint": "Comparación entre tu borrador y el contenido propuesto. Al aceptar, el cambio se combina con tus ediciones locales y se detiene si se pisan.",
     "backToEditor": "Volver al editor",
