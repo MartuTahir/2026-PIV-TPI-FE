@@ -149,6 +149,87 @@ Hace falta el backend de Tema 05 con `app.sql.enabled=true` y un desafío SQL de
 (proxy a `:8086`) se abre el intento desde "Mis intentos" o desde el hub. Mientras el back no envíe
 `visible_tables` ni `code`/`reason`, la pantalla usa el SQL en texto y los textos genéricos.
 
+## Resumen del resultado de un desafío teórico: `dev:theory-attempt-result-mock`
+
+Para ver y probar la pantalla que ve el alumno después de entregar un desafío teórico (veredicto, nota,
+número de intento, fecha, duración y lo que ganó o perdió: monedas, XP, vidas e ítems) sin depender de
+Motor ni de Accounting, hay un mock en `mock-server/theory-attempt-result-api.mjs`.
+
+### Comando exacto
+
+En dos terminales, en la raíz del repo:
+
+```bash
+npm run mock:auth                       # mock en :8001 (login incluido)
+npm run dev:theory-attempt-result-mock  # ng serve en :4200 (proxy.conf.theory-attempt-result-mock.cjs)
+```
+
+Iniciá sesión como `alumno@frc.utn.edu.ar` / `alumno123` (código 2FA `000000`) y abrí, por ejemplo,
+`http://localhost:4200/challenges/theoretical/attempts/00000000-0000-4000-8000-000000000001?courseId=00000000-0000-4000-8000-000000020001&sectionId=00000000-0000-4000-8000-00000000cccc`.
+Los parámetros `courseId` y `sectionId` hacen que aparezca el botón "Volver al roadmap". El `courseId` de cada
+caso es `00000000-0000-4000-8000-0000000200NN` con `NN` de dos dígitos (caso 07 → `…000000020007`).
+
+### Casos (se eligen por el id del intento, sin tocar código)
+
+El id es `00000000-0000-4000-8000-0000000000NN`; `NN` es el caso. Son ids de prueba, no hay datos de
+alumnos reales. Cualquier otro id pasa al resto de los mocks.
+
+| NN  | Qué muestra                                                                                                                   |
+| --- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 01  | Aprobado, 3 de 4, intento 2: +50 monedas, +120 XP, un ítem consumido                                                          |
+| 02  | Desaprobado, 1 de 4: perdió una vida                                                                                          |
+| 03  | Desaprobado, 0 de 4: el escudo protegió la vida (escudo consumido)                                                            |
+| 04  | Desaprobado sin rastro de la vida: a los 15 s dice que no se pudo confirmar qué pasó con tus vidas                            |
+| 05  | Nota parcial, 2 de 4, aprobado: +20 monedas, +40 XP y un ítem que perdió una carga (quedan 2/3)                               |
+| 06  | Corrección diferida: en revisión del profesor, sin nota, recompensas pendientes                                               |
+| 07  | Motor anuncia monedas que nunca llegan: queda en "calculando" y a los 15 s muestra el aviso de demora                         |
+| 08  | Liquidación lenta: Motor tarda 4 s y Accounting 9 s ("Corrigiendo…" y luego "Calculando…")                                    |
+| 09  | Falla `items-movements` (500): el resumen se ve y avisa que no pudo leer los ítems                                            |
+| 10  | Motor responde 403 (la nota se ve; sin veredicto ni recompensas)                                                              |
+| 11  | Motor responde 404                                                                                                            |
+| 12  | Motor responde 409                                                                                                            |
+| 13  | Motor responde 500                                                                                                            |
+| 14  | Accounting responde 500 en `coins-movements`                                                                                  |
+| 15  | Intento de recuperatorio: `attempt_number` null (no muestra "Intento N")                                                      |
+| 16  | El resultado del intento responde 500: error de carga de la pantalla                                                          |
+| 17  | `student-view` responde 404: el intento no existe                                                                             |
+| 18  | Muchas preguntas: 8 de 10 correctas, aprobado, +120 monedas, sin ítems                                                        |
+| 19  | Cuatro ítems consumidos: dos consumidos, uno que perdió una carga y uno con nombre largo (para ver la lista)                  |
+| 20  | Intento viejo reabierto, con 120 movimientos más nuevos: se lee una sola vez, sin esperar, y muestra +50                      |
+| 21  | El escudo se resuelve a los 2 s y la vida se descuenta a los 4 s: espera y termina en "Perdiste una vida"                     |
+| 22  | El ítem llega a los 2 s y las monedas a los 6 s: espera las monedas y muestra +50                                             |
+| 23  | La vida se descuenta a los 20 s: a los 15 s dice "no pudimos confirmar"; al recargar, "Perdiste una vida"                     |
+| 24  | Roadmap nombra otro curso: con `?courseId=` de la cohorte muestra +50; sin él, Accounting da 404 y dice que no pudo confirmar |
+| 25  | Falla solo `lives-movements` (500): las monedas (+50) y el ítem igual se ven                                                  |
+
+El mock modela la demora: Motor corrige y Accounting escribe unos segundos después de la **primera**
+vez que el front pregunta por ese intento. Esa primera pregunta es también la fecha de entrega que
+informa Motor: si recargás la página antes de 15 s, el front sigue esperando; después lee una sola vez,
+como un intento viejo. Cada historial se puede atrasar por separado (casos 21 a 23) y todos respetan
+`page`, `size` y `from` como Accounting. Motor informa `reserved_items` y `consumed_item_ids` (el caso 21
+no, como un Motor anterior a esos campos). El caso 20 manda `submitted_at` sin zona, como Motor real, que usa la hora local de Buenos Aires (UTC-3).
+Para repetir la espera sin reiniciar el mock:
+`POST http://localhost:8001/api/theoretical-challenge/attempts/__mock/reset`.
+
+Rutas que responde (mismas del backend, en snake_case y con `problem+json` con `code` en los errores):
+
+- `GET /api/theoretical-challenge/attempts/{id}/student-view` y `/result`
+- `GET /api/engine-challenge/challenges/{challengeId}/intentos/{attemptId}` y `GET /api/engine-challenge/attempts/me`
+- `GET /api/accounting/courses/{courseId}/accounts/me` y `.../accounts/me/{coins,lives,items}-movements`
+- `GET /api/roadmap/challenges/{challengeId}/world`
+
+### Cosas para tener en cuenta
+
+- El perfil de proxy manda al mock por **prefijo** (`/api/theoretical-challenge/attempts`,
+  `/api/engine-challenge/challenges`, `/api/engine-challenge/attempts/me`, `/api/accounting/courses`,
+  `/api/roadmap/challenges`), no por ruta exacta. Lo que no es de prueba lo recibe el resto de los mocks del
+  mismo servidor (`server.mjs` registra este módulo antes que los demás y llama a `next()` con ids ajenos),
+  pero nada de eso llega al backend real mientras el perfil está activo.
+- "Ver mis respuestas" (`/review`) no lo sirve este mock: arrancá `mock:auth` con
+  `THEORY_CORRECTIONS_MOCK=1` y responde cualquier id.
+- `attempts/me` se contesta mirando el `Referer` de la página (ahí viaja el id del intento).
+- Nada de esto entra al bundle: `mock-server/` y los `proxy.conf.*` son herramientas de desarrollo.
+
 ## Alcance
 
 - Solo afecta al dominio de Tema 05 (desafíos prácticos). No cambia producción ni otros

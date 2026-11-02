@@ -1,47 +1,25 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 
-import { GenericBadge, GenericCallout, GenericCard, GenericStatusTone } from '@2026-p4-fe/ui';
-
 import {
-  DEFAULT_GRADE_SCALE,
-  GradeScale,
-  formatInScale,
-  gradeScaleOf,
-} from '../../data-access/grade-scale';
+  GenericBadge,
+  GenericCallout,
+  GenericCard,
+  GenericIcon,
+  GenericStatusTone,
+} from '@2026-p4-fe/ui';
+
+import { AppDateTimePipe } from '../../../../../core/format';
+import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { gradeScaleOf, formatInScale } from '../../data-access/grade-scale';
+import { AttemptFacts, AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { durationParts } from '../../data-access/attempt-summary';
 import {
   AttemptResult,
-  AttemptResultItem,
   AttemptResultStatus,
   StudentContent,
-  StudentQuestion,
   engineClosesAtTimeUp,
 } from '../../data-access/student-attempt.models';
-import { I18nPort, TPipe } from '../../../../../core/i18n';
-import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { AttemptRewardComponent } from '../attempt-reward/attempt-reward.component';
-import { StatementViewComponent } from '../statement-view/statement-view.component';
-
-/** How a graded question went, told with text and an icon, never by color alone. */
-export type QuestionOutcome = 'correct' | 'partial' | 'incorrect' | 'penalized' | 'pending';
-
-/** One row of the detail per question. */
-export interface ResultRow {
-  position: number;
-  statement: string;
-  outcome: QuestionOutcome;
-  outcomeLabel: string;
-  icon: string;
-  pointsLabel: string;
-}
-
-/** Icon of each outcome, shown next to its text. */
-const OUTCOME_ICONS: Readonly<Record<QuestionOutcome, string>> = {
-  pending: '◷',
-  correct: '✓',
-  partial: '◐',
-  incorrect: '✗',
-  penalized: '✗',
-};
 
 /** Tone of the notice of each state without a grade (CA3). `OPEN` and `GRADED` show none. */
 const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTone>>> = {
@@ -54,74 +32,21 @@ const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTo
 };
 
 /**
- * Classifies what the student got in a question.
- * @param item the points obtained and possible
- * @returns the outcome
- */
-export const outcomeOf = (item: AttemptResultItem): QuestionOutcome => {
-  if (item.pointsObtained === null) {
-    return 'pending';
-  }
-  if (item.pointsObtained < 0) {
-    return 'penalized';
-  }
-  if (item.pointsObtained === 0) {
-    return 'incorrect';
-  }
-  return item.pointsObtained >= item.pointsPossible ? 'correct' : 'partial';
-};
-
-/**
- * Builds the detail per question in the order the student saw the questions.
- * A graded question missing from the view is still listed, after the others.
- * @param i18n      translation port, read in the active language
- * @param items     the graded questions, with their points on 100
- * @param questions the questions of the student view
- * @param scale     the scale the points show in (HU71)
- * @returns one row per graded question
- */
-export const toResultRows = (
-  i18n: I18nPort,
-  items: readonly AttemptResultItem[],
-  questions: readonly StudentQuestion[],
-  scale: GradeScale = DEFAULT_GRADE_SCALE,
-): ResultRow[] => {
-  const byVersion = new Map(items.map(item => [item.itemVersionId, item]));
-  const ordered = [
-    ...questions.flatMap(question => {
-      const item = byVersion.get(question.itemVersionId);
-      return item ? [{ item, statement: question.statement }] : [];
-    }),
-    ...items
-      .filter(item => !questions.some(question => question.itemVersionId === item.itemVersionId))
-      .map(item => ({ item, statement: i18n.t('attemptResult.question') })),
-  ];
-  return ordered.map(({ item, statement }, index) => {
-    const outcome = outcomeOf(item);
-    return {
-      position: index + 1,
-      statement,
-      outcome,
-      outcomeLabel: i18n.t(`attemptResult.outcome.${outcome}`),
-      icon: OUTCOME_ICONS[outcome],
-      pointsLabel: `${item.pointsObtained === null ? '—' : formatInScale(item.pointsObtained, scale, i18n.locale())} / ${formatInScale(item.pointsPossible, scale, i18n.locale())}`,
-    };
-  });
-};
-
-/**
- * The result of the student's attempt (HU62): a notice for each state without a
- * grade, or the grade with the detail per question once it is graded.
- * Presentational: it receives the result and the questions already loaded.
+ * The summary of the student's attempt (HU62): a notice for each state without a grade, or, once
+ * it is graded, a card with two columns. On the left is the attempt (verdict, grade, number, when
+ * it was delivered and how long it took); on the right is what it earned or cost (the rewards).
+ * The detail per question is not here: the student asks for it with "Ver mis respuestas".
+ * Presentational: it receives the result and the settlement step already loaded.
  */
 @Component({
   selector: 'app-attempt-result',
   imports: [
+    AppDateTimePipe,
     AttemptRewardComponent,
-    StatementViewComponent,
     GenericBadge,
     GenericCallout,
     GenericCard,
+    GenericIcon,
     TPipe,
   ],
   template: `
@@ -130,138 +55,147 @@ export const toResultRows = (
         <p>{{ current.message }}</p>
       </generic-callout>
     }
-    @if (
-      result().status === 'GRADED' ||
-      (detail() && result().status === 'UNDER_REVIEW' && rows().length > 0)
-    ) {
-      <generic-card padding="md">
-        <h3>
-          {{
-            (result().status === 'GRADED'
-              ? 'attemptResult.result'
-              : 'attemptResult.partialCorrection'
-            ) | t
-          }}
-        </h3>
-        @if (result().status === 'GRADED') {
-          <div class="grade-row">
+    @if (result().status === 'GRADED') {
+      <generic-card class="summary" padding="md" [fill]="true">
+        <div class="head">
+          <h2 class="title">{{ 'attemptResult.result' | t }}</h2>
+          @if (verdict(); as current) {
+            <generic-badge
+              [tone]="current === 'passed' ? 'success' : 'danger'"
+              appearance="soft"
+              size="md"
+            >
+              <generic-icon [name]="current === 'passed' ? 'check' : 'close'" [size]="16" />
+              {{ 'attemptResult.verdict.' + current | t }}
+            </generic-badge>
+          }
+        </div>
+        <div class="columns">
+          <section class="column attempt" [attr.aria-label]="'attemptResult.attempt.title' | t">
             <p class="grade">
               {{ 'attemptResult.yourGrade' | t }}
-              <strong>{{ gradeLabel() }}</strong>
-              / {{ scale() }}
+              <strong>{{ gradeLabel().obtained }}</strong>
+              {{ 'attemptResult.gradeOutOf' | t: { scale: gradeLabel().scale } }}
             </p>
-            <app-attempt-reward [step]="reward()" [inline]="true" />
-          </div>
-          @if (manuallyAdjusted()) {
-            <p>
-              <generic-badge tone="gold" appearance="soft" size="sm">
-                {{ 'attemptResult.manuallyAdjusted' | t }}
-              </generic-badge>
-            </p>
-          }
-        }
-        @if (detail() && rows().length > 0) {
-          @if (result().status === 'GRADED') {
-            <p class="summary">
-              {{
-                (rows().length === 1 ? 'attemptResult.correctOne' : 'attemptResult.correctMany')
-                  | t: { correct: correctCount(), total: rows().length }
-              }}
-            </p>
-          }
-          <ol class="result-list" [attr.aria-label]="'attemptResult.detail' | t">
-            @for (row of rows(); track row.position) {
-              <li class="result-row" [class]="'outcome-' + row.outcome">
-                <span class="outcome-icon" aria-hidden="true">{{ row.icon }}</span>
-                <div class="result-body">
-                  <app-statement-view
-                    class="statement"
-                    [prefix]="row.position + '. '"
-                    [statement]="row.statement"
-                  />
-                  <p class="outcome-label">{{ row.outcomeLabel }}</p>
-                </div>
-                <span class="points">
-                  {{ 'attemptResult.points' | t: { points: row.pointsLabel } }}
-                </span>
-              </li>
+            @if (total() > 0) {
+              <p class="correct">
+                {{
+                  (total() === 1 ? 'attemptResult.correctOne' : 'attemptResult.correctMany')
+                    | t: { correct: correctCount(), total: total() }
+                }}
+              </p>
             }
-          </ol>
-        }
+            @if (manuallyAdjusted()) {
+              <p>
+                <generic-badge tone="gold" appearance="soft" size="sm">
+                  {{ 'attemptResult.manuallyAdjusted' | t }}
+                </generic-badge>
+              </p>
+            }
+            <ul class="facts">
+              @if (deliveredAt(); as at) {
+                <li>{{ 'attemptResult.attempt.deliveredAt' | t: { date: (at | appDateTime) } }}</li>
+              }
+              @if (durationLabel(); as duration) {
+                <li>{{ 'attemptResult.attempt.duration' | t: { duration: duration } }}</li>
+              }
+              @if (attemptNumber(); as position) {
+                <li>{{ 'attemptResult.attempt.number' | t: { number: position } }}</li>
+              }
+            </ul>
+          </section>
+          @if (reward()) {
+            <app-attempt-reward class="column earned" [step]="reward()" />
+          }
+        </div>
       </generic-card>
     }
   `,
   styles: [
     `
-      h3 {
-        margin: 0 0 0.5rem;
-      }
-
-      .grade-row {
+      /* The card is the main content: it takes the height the page leaves it. */
+      :host {
         display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem 1.5rem;
-        margin: 0 0 0.25rem;
-      }
-
-      .grade {
-        margin: 0;
-        font-size: 1.25rem;
+        flex-direction: column;
+        gap: 1rem;
+        min-width: 0;
       }
 
       .summary {
-        margin: 0 0 0.75rem;
+        flex: 1 1 auto;
       }
 
-      .result-list {
-        display: grid;
-        gap: 0.5rem;
+      /* "Resultado" and the verdict badge, on one line. */
+      .head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        margin: 0 0 1.75rem;
+      }
+
+      .title {
         margin: 0;
+        font-size: var(--fs-h2);
+      }
+
+      /* More room on the left of everything in the card. */
+      .head,
+      .columns {
+        padding-inline-start: 1.5rem;
+      }
+
+      /* And the same room above "Resultado" as below the last row. */
+      .head {
+        padding-block-start: 1.5rem;
+      }
+
+      .columns {
+        padding-block-end: 1.5rem;
+      }
+
+      /*
+       * The attempt on the left; on the right the rewards, which take twice the room because they
+       * hold two columns of their own (resources and consumed items). On a narrow screen the
+       * attempt comes first and the rewards below it.
+       */
+      .columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+        gap: 1.5rem 5rem;
+      }
+
+      @media (width >= 60rem) {
+        .columns {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        }
+      }
+
+      .column {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      /* The grade stands out; the count of right answers and the facts share the body size. */
+      .grade {
+        margin: 0 0 0.25rem;
+        font-size: var(--fs-h2);
+      }
+
+      .correct {
+        margin: 0;
+        font-size: var(--fs-body);
+      }
+
+      /* A part of its own: the facts of the delivery, apart from the grade and the count. */
+      .facts {
+        display: grid;
+        gap: 0.25rem;
+        margin: 3rem 0 0;
+        font-size: var(--fs-body);
         padding: 0;
         list-style: none;
-      }
-
-      .result-row {
-        display: grid;
-        grid-template-columns: auto 1fr auto;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.5rem 0;
-        border-bottom: 1px solid var(--tpi-border, #e5e7eb);
-      }
-
-      .outcome-icon {
-        font-size: 1.25rem;
-        font-weight: 700;
-      }
-
-      .outcome-correct .outcome-icon {
-        color: var(--tpi-success);
-      }
-
-      .outcome-partial .outcome-icon {
-        color: var(--tpi-warning);
-      }
-
-      .outcome-incorrect .outcome-icon,
-      .outcome-penalized .outcome-icon {
-        color: var(--tpi-danger);
-      }
-
-      .statement,
-      .outcome-label {
-        margin: 0;
-      }
-
-      .outcome-label {
-        font-size: 0.875rem;
-      }
-
-      .points {
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
       }
     `,
   ],
@@ -273,16 +207,7 @@ export class AttemptResultComponent {
   /** The result of the attempt, as the backend resolved it. */
   readonly result = input.required<AttemptResult>();
 
-  /** The questions of the student view, to show each statement in its order. */
-  readonly questions = input<readonly StudentQuestion[]>([]);
-
-  /**
-   * Whether the detail per question shows. Without it only the grade does: the student asks for
-   * the rest with "Ver mis respuestas".
-   */
-  readonly detail = input(true);
-
-  /** What the delivery changed in the account, shown next to the grade; null shows nothing. */
+  /** What the delivery changed in the account and what Motor said; null shows no rewards column. */
   readonly reward = input<AttemptSettlementStep | null>(null);
 
   /**
@@ -308,25 +233,58 @@ export class AttemptResultComponent {
       : null;
   });
 
-  /** The professor set the grade by hand; the detail per question still shows. */
+  /** The professor set the grade by hand. */
   readonly manuallyAdjusted = computed(() => this.result().manuallyAdjusted);
 
-  /** The scale of the content: the grade and the points arrive on 100 (HU71). */
+  /** The scale of the content: the grade arrives on 100 (HU71). */
   readonly scale = computed(() => gradeScaleOf(this.result().gradeScale));
 
-  /** The grade in the scale, with two decimals, e.g. "75,00" or "7,50". */
-  readonly gradeLabel = computed(() =>
-    formatInScale(this.result().grade ?? 0, this.scale(), this.i18n.locale()),
-  );
+  /** How many questions were graded. */
+  readonly total = computed(() => this.result().items.length);
 
-  /** The detail per question, in the order the student saw them. */
-  readonly rows = computed(() => {
-    this.i18n.lang();
-    return toResultRows(this.i18n, this.result().items, this.questions(), this.scale());
-  });
+  /**
+   * The grade in the scale of the content, with two decimals, and the top of that scale: "7,50" of
+   * "10". It is a grade, not points: the points of each question are in "Ver mis respuestas".
+   */
+  readonly gradeLabel = computed(() => ({
+    obtained: formatInScale(this.result().grade ?? 0, this.scale(), this.i18n.locale()),
+    scale: this.scale(),
+  }));
 
   /** How many questions got every point. */
   readonly correctCount = computed(
-    () => this.rows().filter(row => row.outcome === 'correct').length,
+    () =>
+      this.result().items.filter(
+        item =>
+          item.pointsObtained !== null &&
+          item.pointsPossible > 0 &&
+          item.pointsObtained >= item.pointsPossible,
+      ).length,
   );
+
+  /** What Motor said about the attempt, when the settlement already knows it. */
+  private readonly facts = computed<AttemptFacts | null>(() => {
+    const step = this.reward();
+    return step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout'
+      ? (step.facts ?? null)
+      : null;
+  });
+
+  /** How it ended; null draws no badge (no verdict yet, or Motor did not answer). */
+  readonly verdict = computed(() => this.facts()?.verdict ?? null);
+
+  /** Position among the student's attempts; null for recovery and LLM attempts. */
+  readonly attemptNumber = computed(() => this.facts()?.attemptNumber ?? null);
+
+  /** When the student delivered: Motor's time, or the one the result carries. */
+  readonly deliveredAt = computed(() => this.facts()?.submittedAt ?? this.result().submittedAt);
+
+  /** How long it took, written out in the active language; null when Motor did not say. */
+  readonly durationLabel = computed(() => {
+    this.i18n.lang();
+    const parts = durationParts(this.facts()?.durationSeconds);
+    if (!parts) return null;
+    const kind = parts.hours > 0 ? 'hms' : parts.minutes > 0 ? 'ms' : 's';
+    return this.i18n.t(`attemptResult.attempt.durationFormat.${kind}`, { ...parts });
+  });
 }

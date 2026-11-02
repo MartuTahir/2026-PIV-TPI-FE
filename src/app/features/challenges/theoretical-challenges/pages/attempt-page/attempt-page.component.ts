@@ -471,10 +471,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
           <!-- The detail comes below the walkway once the student asks for it, or at once when there is no grade. -->
           @if (arcadeDetail(); as attempt) {
             <div #detail class="attempt-detail" tabindex="-1">
-              @if (reward(); as step) {
-                <app-attempt-reward [step]="step" />
+              <!-- With a grade the rewards sit beside it, inside the result; without one they stand alone. -->
+              @if (attempt.status !== 'GRADED' && reward(); as step) {
+                <app-attempt-reward [step]="step" [standalone]="true" />
               }
-              <app-attempt-result [result]="attempt" [questions]="view()?.questions ?? []" />
+              <app-attempt-result [result]="attempt" [reward]="reward()" />
               @if (attempt.items.length > 0) {
                 <div class="detail-actions">
                   <generic-button variant="primary" (click)="openReview()">
@@ -496,13 +497,11 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                 <div #detail class="attempt-detail" tabindex="-1">
                   <!-- With a grade the reward sits beside it, inside the result; without one it stands alone. -->
                   @if (attempt.status !== 'GRADED' && reward(); as step) {
-                    <app-attempt-reward [step]="step" />
+                    <app-attempt-reward [step]="step" [standalone]="true" />
                   }
                   <app-attempt-result
                     [result]="attempt"
                     [reward]="reward()"
-                    [questions]="view()?.questions ?? []"
-                    [detail]="showDetail()"
                     [onTimeLimit]="view()?.onTimeLimit ?? null"
                   />
                   @if (attempt.submitted) {
@@ -510,11 +509,6 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                       <generic-button variant="primary" (click)="openReview()">
                         {{ 'theoretical.attempt.result.viewAnswers' | t }}
                       </generic-button>
-                      @if (!showDetail()) {
-                        <generic-button variant="ghost" (click)="openDetail()">
-                          {{ 'theoretical.attempt.result.showDetail' | t }}
-                        </generic-button>
-                      }
                     </div>
                   }
                   @if (dev() && attempt.submitted) {
@@ -708,6 +702,16 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
       }
 
       /*
+       * With the summary of a delivered attempt the page has no scroll of its own: it grows with
+       * its content and the window scrolls, instead of a second scrollbar inside the page.
+       */
+      .attempt-page:not(.wide):has(> .attempt-detail) {
+        grid-template-rows: auto auto;
+        height: auto;
+        overflow: visible;
+      }
+
+      /*
        * The classic header, without a panel, on one row of a fixed height: the way back on the left,
        * the title in the middle (one line, cut with an ellipsis) and the time, the save status and
        * the view on the right. At 200% zoom it wraps instead of cutting anything off the right edge.
@@ -746,6 +750,21 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         font-size: var(--fs-h3);
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+
+      /*
+       * Over the summary of a delivered attempt the title is bigger and the two sides take the same
+       * room, so it stays in the middle of the page whatever each side holds. While the student
+       * answers, the header keeps its compact layout, so a long title is not cut sooner.
+       */
+      .attempt-page:has(> .attempt-detail) .challenge-title {
+        font-size: var(--fs-h2);
+      }
+
+      @media (width > 900px) {
+        .attempt-page:has(> .attempt-detail) .attempt-header {
+          grid-template-columns: minmax(auto, 1fr) minmax(0, 2fr) minmax(auto, 1fr);
+        }
       }
 
       .header-status {
@@ -925,9 +944,25 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
         display: none;
       }
 
+      /*
+       * The summary of the challenge starts right under the header and fills what is left of the
+       * page: it takes the second row of the page grid whatever empty element comes before it (the
+       * kept-mounted page loading would otherwise push it down to a third row, leaving a gap), and
+       * the result inside grows to the bottom, where the actions follow.
+       */
+      .attempt-page:not(.wide) > .attempt-detail {
+        grid-row: 2;
+      }
+
       .attempt-detail {
-        display: grid;
+        display: flex;
+        flex-direction: column;
         gap: 1rem;
+        min-height: 0;
+      }
+
+      .attempt-detail > app-attempt-result {
+        flex: 1 1 auto;
       }
 
       .attempt-detail:focus-visible {
@@ -1064,8 +1099,8 @@ export class AttemptPageComponent {
    */
   readonly reward = signal<AttemptSettlementStep | null>(null);
 
-  /** Course of the challenge, read with its world: the account the settlement reads belongs to it. */
-  private worldCourse: string | null = null;
+  /** A delivered attempt the page opened on, whose rewards are read once the course is known. */
+  private reopenedAttempt: string | null = null;
 
   /** Current answers, by question version. */
   readonly answers = signal<Record<number, unknown>>({});
@@ -1973,15 +2008,30 @@ export class AttemptPageComponent {
    * Starts the settlement of a delivery: what the attempt changed in the student's account, read
    * from Motor and Accounting. It runs in the background, so the grade shows whatever it answers.
    * @param attemptId the delivered attempt
+   * @param reopened  the page opened on it after it was delivered: an old one is read once
    */
-  private startReward(attemptId: string): void {
+  private startReward(attemptId: string, reopened = false): void {
     const challengeId = this.view()?.challengeId;
-    const courseId = this.worldCourse;
-    if (!challengeId || !courseId) return;
+    if (!challengeId) return;
+    // Accounting keeps one account per cohort: the one the roadmap opened the attempt with
+    // (`?courseId=`), or else the one Motor names for the attempt. The course of roadmap's world is
+    // another id, for which Accounting answers 404, so it is never used here.
     this.settlement
-      .settle(courseId, challengeId, attemptId)
+      .settle(this.entryCourseId, challengeId, attemptId, { reopened })
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe(step => this.reward.set(step));
+  }
+
+  /**
+   * Starts the settlement of an attempt that was already delivered when the page opened (the
+   * student came back to it). The course is known only once roadmap answers, so this waits for
+   * that; it runs once, and not at all when the delivery of this very page already started it.
+   */
+  private startReopenedReward(): void {
+    const attemptId = this.reopenedAttempt;
+    if (!attemptId || this.reward() !== null) return;
+    this.reopenedAttempt = null;
+    this.startReward(attemptId, true);
   }
 
   /**
@@ -2027,6 +2077,7 @@ export class AttemptPageComponent {
 
   private load(attemptId: string): void {
     this.attemptEpoch++;
+    this.reopenedAttempt = null;
     this.attemptChanged.next();
     this.reward.set(null);
     if (this.integrityOn) {
@@ -2094,6 +2145,12 @@ export class AttemptPageComponent {
           } else {
             this.startIntegrity(attemptId);
           }
+          // A delivered attempt the student comes back to shows its rewards again: the settlement
+          // starts once roadmap says the course. Other closings (no answers, late, expired) have none.
+          this.reopenedAttempt =
+            result.submitted && (result.status === 'GRADED' || result.status === 'UNDER_REVIEW')
+              ? attemptId
+              : null;
           this.loadWorldAndPet(view.challengeId);
           this.result.set(result);
           // An attempt that was already submitted opens on its detail; the arcade has its sign.
@@ -2160,8 +2217,11 @@ export class AttemptPageComponent {
     this.worlds
       .resolve(challengeId)
       .pipe(
-        tap(courseId => (this.worldCourse = courseId)),
+        // The rewards wait for the world only so the scene is set first; they do not read its course.
+        tap(() => this.startReopenedReward()),
         switchMap(courseId => this.pets.load(courseId)),
+        // Roadmap gave no world at all: a reopened attempt still reads its rewards.
+        tap({ complete: () => this.startReopenedReward() }),
         takeUntil(this.attemptChanged),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {

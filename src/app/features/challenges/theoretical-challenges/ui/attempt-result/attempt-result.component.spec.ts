@@ -1,39 +1,31 @@
-import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { describe, expect, it, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
+import { RegionalFormatService } from '../../../../../core/format';
+import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import {
-  AttemptResult,
-  AttemptResultStatus,
-  StudentQuestion,
-} from '../../data-access/student-attempt.models';
+  AttemptFacts,
+  AttemptSettlementDetails,
+  AttemptSettlementStep,
+} from '../../data-access/attempt-settlement.service';
+import { AttemptResult, AttemptResultStatus } from '../../data-access/student-attempt.models';
 
-import { AttemptResultComponent, outcomeOf, toResultRows } from './attempt-result.component';
+import { AttemptResultComponent } from './attempt-result.component';
 
 const i18n = spanishI18n();
 
 describe('AttemptResultComponent', () => {
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        { provide: RegionalFormatService, useValue: { dateTime: (value: string) => `<${value}>` } },
+      ],
+    });
   });
 
   let fixture: ComponentFixture<AttemptResultComponent>;
-
-  const question = (itemVersionId: number, statement: string): StudentQuestion => ({
-    itemVersionId,
-    statement,
-    type: 'MULTIPLE_CHOICE',
-    points: 25,
-    payload: {},
-  });
-
-  const QUESTIONS = [
-    question(10, 'Pregunta uno'),
-    question(20, 'Pregunta dos'),
-    question(30, 'Pregunta tres'),
-    question(40, 'Pregunta cuatro'),
-  ];
 
   const result = (
     status: AttemptResultStatus,
@@ -50,9 +42,10 @@ describe('AttemptResultComponent', () => {
     ...overrides,
   });
 
-  /** Escenario 1: 3 of 4 questions right. */
+  /** 3 of 4 questions right: grade 75. */
   const GRADED = result('GRADED', {
     grade: 75,
+    submittedAt: '2026-10-27T09:58:00Z',
     items: [
       { itemVersionId: 40, pointsObtained: 0, pointsPossible: 25 },
       { itemVersionId: 10, pointsObtained: 25, pointsPossible: 25 },
@@ -61,73 +54,216 @@ describe('AttemptResultComponent', () => {
     ],
   });
 
-  const render = (value: AttemptResult): HTMLElement => {
+  const facts = (overrides: Partial<AttemptFacts> = {}): AttemptFacts => ({
+    verdict: 'passed',
+    attemptNumber: 2,
+    submittedAt: '2026-10-27T09:58:00Z',
+    durationSeconds: 754,
+    ...overrides,
+  });
+
+  const details = (
+    overrides: Partial<AttemptSettlementDetails> = {},
+  ): AttemptSettlementDetails => ({
+    facts: facts(),
+    lifeOutcome: 'unchanged',
+    items: [],
+    itemsUnavailable: false,
+    livesNow: 3,
+    maxLives: 3,
+    ...overrides,
+  });
+
+  const render = (
+    value: AttemptResult,
+    reward: AttemptSettlementStep | null = null,
+  ): HTMLElement => {
     fixture = TestBed.createComponent(AttemptResultComponent);
     fixture.componentRef.setInput('result', value);
-    fixture.componentRef.setInput('questions', QUESTIONS);
+    fixture.componentRef.setInput('reward', reward);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   };
 
   const text = (host: HTMLElement): string => host.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
-  it('shows the rewards beside the grade, with the coins and a heading', () => {
-    const el = render(GRADED);
-    fixture.componentRef.setInput('reward', {
+  describe('the attempt column', () => {
+    const passed: AttemptSettlementStep = {
       kind: 'settled',
       coins: 50,
       lives: 0,
+      xp: 12,
       adjusted: false,
-    });
-    fixture.detectChanges();
-
-    const row = el.querySelector('.grade-row');
-    expect(row?.querySelector('.grade')).not.toBeNull();
-    expect(row?.querySelector('.heading')?.textContent?.trim()).toBe('Recompensas:');
-    expect(row?.querySelector('.chip-coins strong')?.textContent?.trim()).toBe('+50');
-    expect(row?.querySelector('.chip-coins generic-icon')).not.toBeNull();
-  });
-
-  it('shows no reward box when there is no settlement step yet', () => {
-    const el = render(GRADED);
-
-    expect(el.querySelector('.grade-row .reward')).toBeNull();
-  });
-
-  it('shows the code of a question as a code block in the detail, never as a raw fence', () => {
-    fixture = TestBed.createComponent(AttemptResultComponent);
-    fixture.componentRef.setInput('result', GRADED);
-    fixture.componentRef.setInput('questions', [
-      question(10, '¿Qué imprime?\n\n```java\nprint(6);\n```'),
-      ...QUESTIONS.slice(1),
-    ]);
-    fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
-
-    expect(host.querySelector('.result-list generic-code-block')).not.toBeNull();
-    expect(host.textContent).not.toContain('```');
-  });
-
-  describe('without the detail (HU74)', () => {
-    const renderWithoutDetail = (value: AttemptResult): HTMLElement => {
-      fixture = TestBed.createComponent(AttemptResultComponent);
-      fixture.componentRef.setInput('result', value);
-      fixture.componentRef.setInput('questions', QUESTIONS);
-      fixture.componentRef.setInput('detail', false);
-      fixture.detectChanges();
-      return fixture.nativeElement as HTMLElement;
+      ...details(),
     };
 
-    it('shows the grade but not the list of questions, until the student asks for it', () => {
-      const host = renderWithoutDetail(GRADED);
+    it('shows the grade with two decimals and how many questions were right', () => {
+      const host = render(GRADED, passed);
 
-      expect(text(host)).toContain('Tu nota');
-      expect(host.querySelector('.result-list')).toBeNull();
-      expect(text(host)).not.toContain('preguntas correctas');
+      expect(text(host)).toContain('Tu nota: 75,00 / 100');
+      expect(text(host)).toContain('3 de 4 preguntas correctas');
     });
 
-    it('shows the list of questions by default', () => {
-      expect(render(GRADED).querySelector('.result-list')).not.toBeNull();
+    it('shows a green "Aprobado" badge with an icon and text for a passed attempt', () => {
+      const host = render(GRADED, passed);
+      const badge = host.querySelector('.head generic-badge');
+
+      expect(badge?.textContent?.trim()).toContain('Aprobado');
+      expect(badge?.querySelector('generic-icon')).not.toBeNull();
+    });
+
+    it('shows "Desaprobado" with its own icon for a failed attempt', () => {
+      const host = render(GRADED, {
+        kind: 'nothing',
+        ...details({ facts: facts({ verdict: 'failed' }), lifeOutcome: 'unknown' }),
+      });
+      const badge = host.querySelector('.head generic-badge');
+
+      expect(badge?.textContent?.trim()).toContain('Desaprobado');
+      expect(badge?.querySelector('generic-icon')).not.toBeNull();
+    });
+
+    it('draws no badge while Motor gives no verdict', () => {
+      const host = render(GRADED, {
+        kind: 'settled',
+        coins: 0,
+        lives: 0,
+        xp: 5,
+        adjusted: false,
+        ...details({ facts: facts({ verdict: null }) }),
+      });
+
+      expect(host.querySelector('.head generic-badge')).toBeNull();
+    });
+
+    it('shows the attempt number, the delivery time and the duration', () => {
+      const host = render(GRADED, passed);
+
+      expect(text(host)).toContain('Nº de intento: 2');
+      expect(text(host)).toContain('Fecha de entrega: <2026-10-27T09:58:00Z>');
+      expect(text(host)).toContain('Duración: 12 min 34 s');
+    });
+
+    it('puts the verdict badge on the same line as "Resultado"', () => {
+      const head = render(GRADED, passed).querySelector('.head');
+
+      expect(head?.querySelector('h2')?.textContent?.trim()).toBe('Resultado');
+      expect(head?.querySelector('generic-badge')?.textContent).toContain('Aprobado');
+    });
+
+    it('shows the grade over the top of its scale, as a grade and not as points', () => {
+      const grade = render(GRADED, passed).querySelector('.grade');
+
+      expect(grade?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Tu nota: 75,00 / 100');
+      expect(grade?.textContent).not.toContain('pts');
+    });
+
+    it('shows the grade in a scale of 10', () => {
+      const grade = render({ ...GRADED, gradeScale: 10 }, passed).querySelector('.grade');
+
+      expect(grade?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Tu nota: 7,50 / 10');
+    });
+
+    it('lists the attempt number last, after the duration', () => {
+      const facts = Array.from(render(GRADED, passed).querySelectorAll('.facts li')).map(li =>
+        li.textContent?.trim(),
+      );
+
+      expect(facts).toEqual([
+        'Fecha de entrega: <2026-10-27T09:58:00Z>',
+        'Duración: 12 min 34 s',
+        'Nº de intento: 2',
+      ]);
+    });
+
+    it('titles only the card: the attempt column has none and the rewards nest their groups under it', () => {
+      const host = render(GRADED, passed);
+      const headings = [...host.querySelectorAll('h1, h2, h3, h4, h5, h6')];
+
+      // "Resultado" (h2), then the groups of the rewards (h3): no level is skipped.
+      expect(headings[0]?.tagName).toBe('H2');
+      expect(headings.slice(1).every(heading => heading.tagName === 'H3')).toBe(true);
+      expect(headings.slice(1).every(heading => heading.closest('app-attempt-reward'))).toBe(true);
+      expect(
+        host.querySelector('.column.attempt h2, .column.attempt h3, .column.attempt h4'),
+      ).toBeNull();
+      expect(text(host)).not.toContain('Tu intento');
+    });
+
+    it('tolerates a null attempt number (recovery and LLM attempts)', () => {
+      const host = render(GRADED, {
+        kind: 'settled',
+        coins: 50,
+        lives: 0,
+        xp: 12,
+        adjusted: false,
+        ...details({ facts: facts({ attemptNumber: null }) }),
+      });
+
+      expect(text(host)).not.toContain('Nº de intento');
+      expect(text(host)).toContain('Duración');
+    });
+
+    it('keeps the grade and the delivery time of the result when the settlement timed out', () => {
+      const host = render(GRADED, { kind: 'timeout' });
+
+      expect(text(host)).toContain('Tu nota: 75,00 / 100');
+      expect(text(host)).toContain('<2026-10-27T09:58:00Z>');
+      expect(host.querySelector('.head generic-badge')).toBeNull();
+    });
+
+    it('keeps the verdict when Accounting timed out after Motor answered', () => {
+      const host = render(GRADED, { kind: 'timeout', facts: facts() });
+
+      expect(host.querySelector('.head generic-badge')?.textContent).toContain('Aprobado');
+    });
+
+    it('names the grade as adjusted by the professor when the result says so', () => {
+      expect(text(render({ ...GRADED, manuallyAdjusted: true }))).toContain(
+        'Nota ajustada por el profesor',
+      );
+      expect(text(render(GRADED))).not.toContain('Nota ajustada por el profesor');
+    });
+  });
+
+  describe('the rewards column', () => {
+    it('shows no column when there is no settlement step (a test attempt)', () => {
+      const host = render(GRADED, null);
+
+      expect(host.querySelector('app-attempt-reward')).toBeNull();
+      expect(text(host)).toContain('Tu nota');
+    });
+
+    it('shows the processing state next to the grade while the rewards are calculated', () => {
+      const host = render(GRADED, { kind: 'settling' });
+
+      expect(text(host)).toContain(i18n.t('attemptResult.reward.settling'));
+      expect(host.querySelector('app-attempt-reward section')?.getAttribute('aria-busy')).toBe(
+        'true',
+      );
+    });
+
+    it('does not list the questions: that detail is in "Ver mis respuestas"', () => {
+      const host = render(GRADED, { kind: 'settling' });
+
+      expect(host.querySelector('ol')).toBeNull();
+      expect(host.querySelector('.result-row')).toBeNull();
+    });
+  });
+
+  describe('grade scale of 10 (HU71)', () => {
+    it('shows the grade divided by 10', () => {
+      expect(text(render({ ...GRADED, gradeScale: 10 }))).toContain('Tu nota: 7,50 / 10');
+    });
+
+    it('rounds 87,55 up to 8,76', () => {
+      expect(text(render({ ...GRADED, grade: 87.55, gradeScale: 10 }))).toContain(
+        'Tu nota: 8,76 / 10',
+      );
+    });
+
+    it('stays on 100 when the result carries no scale', () => {
+      expect(text(render({ ...GRADED, gradeScale: undefined }))).toContain('Tu nota: 75,00 / 100');
     });
   });
 
@@ -144,11 +280,31 @@ describe('AttemptResultComponent', () => {
       expect(shown).not.toContain('Tu nota');
     });
 
-    it('shows "En corrección por el profesor" while a professor grades it', () => {
-      const shown = text(render(result('UNDER_REVIEW', { correction: 'DEFERRED' })));
+    it('shows only the notice while a professor grades it, with no per-question rows', () => {
+      const host = render(
+        result('UNDER_REVIEW', {
+          correction: 'DEFERRED',
+          items: [
+            { itemVersionId: 10, pointsObtained: 25, pointsPossible: 25 },
+            { itemVersionId: 20, pointsObtained: null, pointsPossible: 25 },
+          ],
+        }),
+      );
 
-      expect(shown).toContain('En corrección por el profesor');
-      expect(shown).not.toContain('Tu nota');
+      expect(text(host)).toContain('En corrección por el profesor');
+      expect(text(host)).not.toContain('Tu nota');
+      expect(host.querySelector('generic-card')).toBeNull();
+      expect(host.querySelector('ol')).toBeNull();
+    });
+
+    it('switches to the summary once the professor grades it (HU33)', () => {
+      const host = render(result('UNDER_REVIEW', { correction: 'DEFERRED' }));
+
+      fixture.componentRef.setInput('result', GRADED);
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Tu nota: 75,00 / 100');
+      expect(text(host)).not.toContain('En corrección');
     });
 
     it('tells an attempt submitted without answers apart, without a grade', () => {
@@ -164,154 +320,6 @@ describe('AttemptResultComponent', () => {
       expect(shown).toContain('Venció el plazo de corrección');
       expect(shown).toContain('sin nota');
       expect(shown).not.toContain('Tu nota');
-    });
-  });
-
-  describe('graded attempt (CA2, Escenario 1)', () => {
-    it('shows partial scores and switches to the final grade after manual correction (HU33)', () => {
-      const host = render(
-        result('UNDER_REVIEW', {
-          correction: 'DEFERRED',
-          items: [
-            { itemVersionId: 10, pointsObtained: 25, pointsPossible: 25 },
-            { itemVersionId: 20, pointsObtained: null, pointsPossible: 25 },
-          ],
-        }),
-      );
-
-      expect(text(host)).toContain('En corrección');
-      expect(text(host)).toContain('Corrección parcial');
-      expect(text(host)).toContain('Pendiente de corrección');
-      expect(text(host)).not.toContain('Incorrecta');
-      expect(host.querySelector('.grade')).toBeNull();
-      expect(host.querySelector('.summary')).toBeNull();
-
-      fixture.componentRef.setInput('result', GRADED);
-      fixture.detectChanges();
-      expect(text(host)).toContain('Tu nota: 75,00 / 100');
-      expect(text(host)).not.toContain('En corrección');
-    });
-
-    it('names the grade as adjusted by the professor when the result says so (10.6)', () => {
-      expect(text(render(result('GRADED', { grade: 75, manuallyAdjusted: true })))).toContain(
-        'Nota ajustada por el profesor',
-      );
-    });
-
-    it('does not name the grade as adjusted when the professor did not set it by hand (10.6)', () => {
-      expect(text(render(GRADED))).not.toContain('Nota ajustada por el profesor');
-    });
-
-    it('shows the grade with two decimals', () => {
-      expect(text(render(GRADED))).toContain('Tu nota: 75,00 / 100');
-    });
-
-    it('lists every question in the order the student saw them, with its points', () => {
-      const host = render(GRADED);
-      const rows = Array.from(host.querySelectorAll('.result-row')).map(row =>
-        ['.outcome-icon', '.statement', '.outcome-label', '.points'].map(
-          part => row.querySelector(part)?.textContent?.trim() ?? '',
-        ),
-      );
-
-      expect(rows).toEqual([
-        ['✓', '1. Pregunta uno', 'Correcta', '25,00 / 25,00 pts'],
-        ['✓', '2. Pregunta dos', 'Correcta', '25,00 / 25,00 pts'],
-        ['✓', '3. Pregunta tres', 'Correcta', '25,00 / 25,00 pts'],
-        ['✗', '4. Pregunta cuatro', 'Incorrecta', '0,00 / 25,00 pts'],
-      ]);
-      expect(text(host)).toContain('3 de 4 preguntas correctas');
-    });
-
-    it('tells each outcome with text, not only with the icon color', () => {
-      const host = render(GRADED);
-
-      for (const row of Array.from(host.querySelectorAll('.result-row'))) {
-        expect(row.querySelector('.outcome-icon')?.getAttribute('aria-hidden')).toBe('true');
-        expect(row.querySelector('.outcome-label')?.textContent?.trim()).not.toBe('');
-      }
-    });
-  });
-
-  describe('grade scale of 10 (HU71, CA5)', () => {
-    it('shows the grade and the points divided by 10', () => {
-      const host = render({ ...GRADED, gradeScale: 10 });
-
-      expect(text(host)).toContain('Tu nota: 7,50 / 10');
-      expect(
-        Array.from(host.querySelectorAll('.result-row .points')).map(points =>
-          points.textContent?.trim(),
-        ),
-      ).toEqual(['2,50 / 2,50 pts', '2,50 / 2,50 pts', '2,50 / 2,50 pts', '0,00 / 2,50 pts']);
-    });
-
-    it('rounds 87,55 up to 8,76 (escenario 3)', () => {
-      expect(text(render({ ...GRADED, grade: 87.55, gradeScale: 10 }))).toContain(
-        'Tu nota: 8,76 / 10',
-      );
-    });
-
-    it('shows a zero grade as 0,00 (D16)', () => {
-      expect(text(render({ ...GRADED, grade: 0, gradeScale: 10 }))).toContain('Tu nota: 0,00 / 10');
-    });
-
-    it('stays on 100 when the result carries no scale (CA3)', () => {
-      expect(text(render({ ...GRADED, gradeScale: undefined }))).toContain('Tu nota: 75,00 / 100');
-    });
-
-    it('shows a penalty divided by 10, with its sign', () => {
-      const [row] = toResultRows(
-        i18n,
-        [{ itemVersionId: 10, pointsObtained: -5, pointsPossible: 25 }],
-        QUESTIONS,
-        10,
-      );
-
-      expect(row.pointsLabel).toBe('-0,50 / 2,50');
-    });
-  });
-
-  describe('helpers', () => {
-    it('classifies full, partial, zero and penalized points', () => {
-      expect(outcomeOf({ itemVersionId: 1, pointsObtained: 10, pointsPossible: 10 })).toBe(
-        'correct',
-      );
-      expect(outcomeOf({ itemVersionId: 1, pointsObtained: 4, pointsPossible: 10 })).toBe(
-        'partial',
-      );
-      expect(outcomeOf({ itemVersionId: 1, pointsObtained: 0, pointsPossible: 10 })).toBe(
-        'incorrect',
-      );
-      expect(outcomeOf({ itemVersionId: 1, pointsObtained: -2.5, pointsPossible: 10 })).toBe(
-        'penalized',
-      );
-    });
-
-    it('still lists a graded question missing from the view, at the end', () => {
-      const rows = toResultRows(
-        i18n,
-        [
-          { itemVersionId: 99, pointsObtained: 5, pointsPossible: 10 },
-          { itemVersionId: 10, pointsObtained: 10, pointsPossible: 10 },
-        ],
-        QUESTIONS,
-      );
-
-      expect(rows.map(row => [row.position, row.statement, row.outcome])).toEqual([
-        [1, 'Pregunta uno', 'correct'],
-        [2, 'Pregunta', 'partial'],
-      ]);
-    });
-
-    it('shows a penalized question with its negative points', () => {
-      const [row] = toResultRows(
-        i18n,
-        [{ itemVersionId: 10, pointsObtained: -5, pointsPossible: 25 }],
-        QUESTIONS,
-      );
-
-      expect(row.outcomeLabel).toBe('Incorrecta, con penalización');
-      expect(row.pointsLabel).toBe('-5,00 / 25,00');
     });
   });
 });

@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
-import { Observable, map, of, Subject, throwError, timer } from 'rxjs';
+import { EMPTY, Observable, map, of, Subject, throwError, timer } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
@@ -133,8 +133,8 @@ describe('AttemptPageComponent', () => {
         // These specs cover the arcade (HU74), which the app ships turned off.
         { provide: ARCADE_ENABLED, useFactory: (): boolean => arcadeEnabled },
         { provide: StudentAttemptService, useValue: service },
-        // The settlement reads Motor and Accounting; these specs have no course to read it from.
-        { provide: AttemptSettlementService, useValue: { settle: vi.fn() } },
+        // The settlement reads Motor and Accounting: by default it answers nothing, so the reward stays null.
+        { provide: AttemptSettlementService, useValue: { settle: vi.fn(() => EMPTY) } },
         {
           provide: IntegrityTelemetryService,
           useValue: {
@@ -651,8 +651,110 @@ describe('AttemptPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.showDetail()).toBe(true);
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('.result-row')).not.toBeNull();
+    expect(root.querySelector('app-attempt-result generic-card')).not.toBeNull();
     expect(root.textContent).toContain('theoretical.attempt.result.viewAnswers');
+  });
+
+  describe('reopening a delivered attempt: the rewards are read again', () => {
+    const delivered = (status: AttemptResult['status']): AttemptResult => ({
+      ...open,
+      status,
+      submitted: true,
+      correction: 'IMMEDIATE',
+      grade: 100,
+      items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
+    });
+
+    const settle = (): ReturnType<typeof vi.fn> =>
+      TestBed.inject(AttemptSettlementService).settle as unknown as ReturnType<typeof vi.fn>;
+
+    const resolveCourse = (courseId: string | null): void => {
+      vi.mocked(TestBed.inject(ChallengeWorldService).resolve).mockReturnValue(of(courseId));
+    };
+
+    beforeEach(() => {
+      service.view.mockReturnValue(of({ ...view, challengeId: 'challenge-1' }));
+      settle().mockReturnValue(of({ kind: 'settling' }));
+    });
+
+    it('starts the settlement once roadmap answers, never with the course of its world', () => {
+      service.result.mockReturnValue(of(delivered('GRADED')));
+      resolveCourse('course-1');
+
+      render();
+
+      // Reopened: an old delivery is read once. Without ?courseId= the service takes Motor's cohort.
+      expect(settle()).toHaveBeenCalledWith(null, 'challenge-1', ATTEMPT, { reopened: true });
+      expect(fixture.componentInstance.reward()).toEqual({ kind: 'settling' });
+    });
+
+    it('reads the account of the cohort in the route, not the course of roadmap', () => {
+      service.result.mockReturnValue(of(delivered('GRADED')));
+      // Roadmap's world names its own course, which Accounting does not know (404).
+      resolveCourse('roadmap-course');
+      TestBed.inject(ActivatedRoute).snapshot.queryParamMap.get = vi.fn(() => 'cohort-1');
+
+      fixture = TestBed.createComponent(AttemptPageComponent);
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(settle()).toHaveBeenCalledWith('cohort-1', 'challenge-1', ATTEMPT, { reopened: true });
+    });
+
+    it('falls back to the course in the route when roadmap gives none', () => {
+      service.result.mockReturnValue(of(delivered('GRADED')));
+      resolveCourse(null);
+      TestBed.inject(ActivatedRoute).snapshot.queryParamMap.get = vi.fn(() => 'course-from-route');
+
+      fixture = TestBed.createComponent(AttemptPageComponent);
+      fixture.componentRef.setInput('attemptId', ATTEMPT);
+      fixture.detectChanges();
+      TestBed.tick();
+
+      expect(settle()).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the rewards of an attempt that is still under a professor review', () => {
+      service.result.mockReturnValue(of(delivered('UNDER_REVIEW')));
+      resolveCourse('course-1');
+
+      render();
+
+      expect(settle()).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not read anything for an attempt that is still open', () => {
+      service.result.mockReturnValue(of(open));
+      resolveCourse('course-1');
+
+      render();
+
+      expect(settle()).not.toHaveBeenCalled();
+    });
+
+    it('does not read anything for an attempt closed without a grade', () => {
+      service.result.mockReturnValue(of(delivered('NO_ANSWERS')));
+      resolveCourse('course-1');
+
+      render();
+
+      expect(settle()).not.toHaveBeenCalled();
+    });
+
+    it('does not read it twice when the page itself delivered the attempt', () => {
+      service.submit.mockReturnValue(of(delivered('GRADED')));
+      resolveCourse('course-1');
+
+      render().submit();
+      vi.advanceTimersByTime(ANIMATION_MS);
+
+      expect(settle()).toHaveBeenCalledTimes(1);
+      // Right after a delivery the settlement waits for the movements.
+      expect(settle()).toHaveBeenCalledWith(null, 'challenge-1', ATTEMPT, {
+        reopened: false,
+      });
+    });
   });
 
   it('PR475: ignores the previous attempt delivery and its animation after navigation', () => {
@@ -1000,12 +1102,9 @@ describe('AttemptPageComponent', () => {
     expect(service.submit).toHaveBeenCalledWith(ATTEMPT);
     expect(page.submitted()).toBe(true);
     expect(pageText()).toContain('Tu nota: 100,00 / 100');
-    const row = (fixture.nativeElement as HTMLElement).querySelector('.result-row');
-    expect(row?.querySelector('.statement')?.textContent?.trim()).toBe(
-      '1. Java compila a bytecode',
-    );
-    expect(row?.querySelector('.outcome-label')?.textContent?.trim()).toBe('Correcta');
-    expect(row?.querySelector('.points')?.textContent?.trim()).toBe('100,00 / 100,00 pts');
+    // The summary tells how many questions were right; the question by question detail is in the review page.
+    expect(pageText()).toContain('1 de 1 pregunta correcta');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.result-row')).toBeNull();
 
     // Entregado: ya no se guarda nada.
     page.answer(7, { value: false });
@@ -1470,11 +1569,10 @@ describe('AttemptPageComponent', () => {
     fixture.detectChanges();
 
     expect(pageText()).toContain('En corrección');
-    expect(pageText()).toContain('Corrección parcial');
-    expect(pageText()).toContain('25,00 / 25,00');
-    expect(pageText()).toContain('— / 75,00');
+    // Only the notice: the question by question detail stays in "Ver mis respuestas".
+    expect(pageText()).not.toContain('Corrección parcial');
+    expect(pageText()).not.toContain('25,00 / 25,00');
     expect(pageText()).not.toContain('Tu nota');
-    expect(pageText()).not.toContain('Incorrecta');
     expect(pageText()).not.toContain('theoretical.attempt.stepper.submit');
     expect(page.canAnswer()).toBe(false);
     // The walkway still gets what was corrected and the open answer waiting, to end with its sign.
@@ -1847,13 +1945,7 @@ describe('AttemptPageComponent', () => {
     render();
     fixture.detectChanges();
 
-    expect(pageText()).toContain('10,00 pts');
     expect(pageText()).toContain('Tu nota: 8,76 / 10');
-    expect(
-      (fixture.nativeElement as HTMLElement)
-        .querySelector('.result-row .points')
-        ?.textContent?.trim(),
-    ).toBe('8,76 / 10,00 pts');
   });
 
   describe('the classic view: one question at a time (HU74)', () => {
@@ -2278,27 +2370,27 @@ describe('AttemptPageComponent', () => {
         expect(page.delivery()).toBe('idle');
       });
 
-      it('the delivery shows what went right and wrong at once, in the page', () => {
+      it('the delivery shows the summary of the challenge at once, in the page', () => {
         service.submit.mockReturnValue(of(graded(100)));
         const page = render();
         page.submit();
         vi.advanceTimersByTime(ANIMATION_MS);
         fixture.detectChanges();
 
-        // The detail comes with the grade, with no click in between.
+        // The summary comes with the grade, with no click in between.
         expect(page.delivery()).toBe('idle');
-        expect(host().querySelector('.result-row .outcome-label')?.textContent?.trim()).toBe(
-          'Correcta',
-        );
+        expect(host().querySelector('.attempt-detail generic-card .grade')).not.toBeNull();
+        expect(host().querySelector('.result-row')).toBeNull();
       });
 
-      it('once delivered, shows the grade with the detail below and a button to see the answers', () => {
+      it('once delivered, shows the grade summary and a button to see the answers, with no "Ver detalle"', () => {
         service.submit.mockReturnValue(of(graded(100)));
         render().submit();
         vi.advanceTimersByTime(ANIMATION_MS);
         fixture.detectChanges();
 
-        expect(host().querySelector('.result-row')).not.toBeNull();
+        expect(host().querySelector('.attempt-detail generic-card')).not.toBeNull();
+        expect(pageText()).not.toContain('theoretical.attempt.result.showDetail');
         expect(pageText()).toContain('Tu nota');
         expect(button('theoretical.attempt.result.viewAnswers')).toBeDefined();
       });
@@ -2511,6 +2603,27 @@ describe('AttemptPageComponent', () => {
         /@media[^{]*900px[^{]*\{\s*\.attempt-header[^{]*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/,
       );
       expect(styles).toMatch(/\.header-side[^{]*\{[^}]*flex-wrap:\s*wrap/);
+    });
+
+    it('keeps the compact header while answering and widens it only over the result', () => {
+      render();
+
+      const styles = Array.from(document.querySelectorAll('style'))
+        .map(style => style.textContent ?? '')
+        .join('');
+      // While answering: the layout of develop, the title in --fs-h3.
+      expect(styles).toMatch(
+        /\.attempt-header[^{,]*\{[^}]*grid-template-columns:\s*minmax\(0,\s*auto\)\s+minmax\(0,\s*1fr\)\s+auto;/,
+      );
+      expect(styles).toMatch(/\.challenge-title[^{,]*\{[^}]*font-size:\s*var\(--fs-h3\)/);
+      // Over the summary only: the scoped rules hang from the detail the result view renders.
+      expect(styles).toMatch(
+        /:has\([^)]*attempt-detail[^)]*\)[^{]*\.challenge-title[^{]*\{[^}]*font-size:\s*var\(--fs-h2\)/,
+      );
+      expect(styles).toMatch(
+        /:has\([^)]*attempt-detail[^)]*\)[^{]*\.attempt-header[^{]*\{[^}]*minmax\(auto,\s*1fr\)\s+minmax\(0,\s*2fr\)/,
+      );
+      expect(host().querySelector('.attempt-page > .attempt-detail')).toBeNull();
     });
 
     it('does not show the "Sin cambios" status in production, but shows a real one', () => {
