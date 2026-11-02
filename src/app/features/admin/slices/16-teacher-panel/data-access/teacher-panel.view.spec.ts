@@ -1772,6 +1772,21 @@ describe('teacher panel in English', () => {
     });
   });
 
+  it('describePanelFailure_englishNotFound_isNeutralAndComesFromTheDictionary', () => {
+    // GIVEN
+    const i18n = englishI18n();
+    const error = new HttpErrorResponse({ status: 404 });
+
+    // WHEN
+    const failure = describePanelFailure(error, i18n);
+
+    // THEN: the English dictionary answers, not the Spanish fallback, and it promises no data
+    expect(failure.title).toBe('We could not find this course in the panel');
+    expect(failure.message).toContain('may not have data yet, or you may not have access');
+    expect(failure.message).not.toContain('Once it does');
+    expect(failure.retryable).toBe(false);
+  });
+
   it('toCourseHeading_englishWithoutCohort_namesTheCourseAsUnnamed', () => {
     // GIVEN
     const i18n = englishI18n();
