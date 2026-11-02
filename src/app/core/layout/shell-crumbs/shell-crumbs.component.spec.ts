@@ -64,6 +64,17 @@ describe('ShellCrumbsComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('nav')).toBeNull();
   });
 
+  it('starts at the first crumb, with no separator before it, when the home crumb is off', async () => {
+    trail.set([{ label: 'Organizaciones', path: '/platform' }, { label: 'UTN' }]);
+    const { fixture } = await render('/platform/organizations/utn');
+    fixture.componentRef.setInput('showHome', false);
+    fixture.detectChanges();
+
+    const nav = (fixture.nativeElement as HTMLElement).querySelector('nav')!;
+    expect(nav.firstElementChild?.textContent?.trim()).toBe('Organizaciones');
+    expect(nav.querySelectorAll('.separator').length).toBe(1);
+  });
+
   it('lists every course from the crumb, marking the current one and keeping the organization', async () => {
     const { fixture, http } = await render('/o/tup/courses/a/general');
     http

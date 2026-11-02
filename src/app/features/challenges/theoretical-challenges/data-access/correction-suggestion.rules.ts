@@ -1,5 +1,16 @@
 import { GradeScale, formatInScale } from './grade-scale';
-import { CorrectionSuggestion, ReviewReason } from './manual-correction.models';
+import { CorrectionSuggestion, CriterionScore, ReviewReason } from './manual-correction.models';
+
+/** D24 (T-R3): one criterion of the breakdown, with its numbers already as text. */
+export interface CriterionScoreView {
+  readonly key: string;
+  readonly name: string;
+  /** The weight on 100, e.g. "33,3". */
+  readonly weight: string;
+  /** The share of the criterion the answer meets, on 100, e.g. "80". */
+  readonly score: string;
+  readonly justification: string;
+}
 
 /**
  * What the professor sees of the Tema 07 suggestion of an answer (HU123):
@@ -24,6 +35,8 @@ export type SuggestionView =
       readonly met: boolean;
       readonly points: string;
       readonly justification: string | null;
+      /** D24 (T-R3): one row per weighted criterion; empty for a rubric of one text. */
+      readonly criteria: readonly CriterionScoreView[];
     }
   | {
       readonly kind: 'terms';
@@ -111,7 +124,13 @@ const suggestedView = (
   const points = formatInScale(suggestedPoints, scale, locale);
   switch (aiOutcome) {
     case 'APPLIED':
-      return { kind: 'rubric', met: correct, points, justification: suggestion.justification };
+      return {
+        kind: 'rubric',
+        met: correct,
+        points,
+        justification: suggestion.justification,
+        criteria: (suggestion.criteriaScores ?? []).map(each => criterionScoreView(each, locale)),
+      };
     // A suggestion saved before D19 has no outcome: it comes from the terms.
     case 'NOT_APPLIED':
     case null:
@@ -126,6 +145,25 @@ const suggestedView = (
       return REVIEW;
   }
 };
+
+/**
+ * Writes one criterion of the breakdown as the professor reads it. Nothing is recalculated:
+ * the suggested points already are the weighted total (D24).
+ * @param criterion the criterion as the service sends it
+ * @param locale the language the numbers are written in
+ * @returns the criterion with its weight and score on 100, as text
+ */
+const criterionScoreView = (criterion: CriterionScore, locale?: string): CriterionScoreView => ({
+  key: criterion.key,
+  name: criterion.name,
+  weight: formatOn100(criterion.weight, locale),
+  score: formatOn100(criterion.score * 100, locale),
+  justification: criterion.justification,
+});
+
+/** A number on 100 with up to 2 decimals and no trailing zeros, e.g. "33,3" or "80". */
+const formatOn100 = (value: number, locale = 'es-AR'): string =>
+  new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: false }).format(value);
 
 /**
  * Whether "Aceptar sugerencia" makes sense: only when the AI graded the answer

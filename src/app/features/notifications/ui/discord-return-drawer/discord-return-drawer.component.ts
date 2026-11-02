@@ -1,8 +1,17 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 
-import { GenericButton, GenericDrawer, GenericInput, GenericSpinner } from '@2026-p4-fe/ui';
+import { GenericButton, GenericDrawer, GenericInput } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../core/format/regional-format.service';
 import { TPipe } from '../../../../core/i18n';
 
 /**
@@ -12,14 +21,7 @@ import { TPipe } from '../../../../core/i18n';
 @Component({
   selector: 'app-discord-return-drawer',
   standalone: true,
-  imports: [
-    GenericButton,
-    GenericDrawer,
-    GenericInput,
-    GenericSpinner,
-    OverlayFocusDirective,
-    TPipe,
-  ],
+  imports: [GenericButton, GenericDrawer, GenericInput, OverlayFocusDirective, TPipe],
   template: `
     <generic-drawer
       [open]="open()"
@@ -31,7 +33,7 @@ import { TPipe } from '../../../../core/i18n';
       side="right"
     >
       <form class="return-form" (submit)="$event.preventDefault(); submit()">
-        @if (expiresAt(); as expires) {
+        @if (expiresText(); as expires) {
           <p class="return-expires">
             {{ 'notifications.discordReturn.expiresAt' | t: { date: expires } }}
           </p>
@@ -41,10 +43,14 @@ import { TPipe } from '../../../../core/i18n';
           [placeholder]="'notifications.discordReturn.pastePlaceholder' | t"
           [hint]="'notifications.discordReturn.pasteHint' | t"
           [value]="pasted()"
-          (valueChange)="pasted.set($event)"
+          (valueChange)="onPasted($event)"
           [disabled]="busy()"
         />
-        @if (errorKey(); as error) {
+        @if (missing()) {
+          <p class="return-error" role="alert">
+            {{ 'notifications.discordReturn.pasteRequired' | t }}
+          </p>
+        } @else if (errorKey(); as error) {
           <p class="return-error" role="alert">{{ error | t }}</p>
         }
         <div class="return-actions">
@@ -57,16 +63,13 @@ import { TPipe } from '../../../../core/i18n';
           >
             {{ 'notifications.discordReturn.reopen' | t }}
           </generic-button>
-          <generic-button
-            type="submit"
-            variant="primary"
-            size="sm"
-            [disabled]="busy() || pasted().trim().length === 0"
-          >
-            @if (busy()) {
-              <generic-spinner size="sm" />
-            }
-            {{ 'notifications.discordReturn.confirm' | t }}
+          <generic-button type="submit" variant="primary" size="sm" [disabled]="busy()">
+            {{
+              (busy()
+                ? 'notifications.discordReturn.confirming'
+                : 'notifications.discordReturn.confirm'
+              ) | t
+            }}
           </generic-button>
         </div>
       </form>
@@ -113,10 +116,31 @@ export class DiscordReturnDrawerComponent {
   readonly closed = output<void>();
 
   readonly pasted = signal('');
+  /** Confirm was pressed with the field empty: it says what is missing instead of staying locked. */
+  protected readonly missing = signal(false);
+
+  private readonly regional = inject(RegionalFormatService);
+
+  /** The expiry of the link as a date and time; an unreadable one is shown as it came. */
+  protected readonly expiresText = computed(() => {
+    const raw = this.expiresAt();
+    if (!raw) return null;
+    const date = new Date(raw);
+    return Number.isNaN(date.getTime()) ? raw : this.regional.dateTime(date);
+  });
+
+  protected onPasted(value: string): void {
+    this.pasted.set(value);
+    this.missing.set(false);
+  }
 
   submit(): void {
     const value = this.pasted().trim();
-    if (this.busy() || value.length === 0) {
+    if (this.busy()) {
+      return;
+    }
+    if (value.length === 0) {
+      this.missing.set(true);
       return;
     }
     this.confirmed.emit(value);
@@ -124,6 +148,7 @@ export class DiscordReturnDrawerComponent {
 
   onClosed(): void {
     this.pasted.set('');
+    this.missing.set(false);
     this.closed.emit();
   }
 }

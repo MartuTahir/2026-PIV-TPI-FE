@@ -102,7 +102,11 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
             (signOut)="signOut()"
             (photoExpired)="refreshAvatar()"
           />
-          <app-shell-crumbs [homePath]="homePath()" [routePrefix]="organizationRoutePrefix()" />
+          <app-shell-crumbs
+            [homePath]="homePath()"
+            [routePrefix]="organizationRoutePrefix()"
+            [showHome]="!isPlatform()"
+          />
         </div>
         @if (showOrganizationSessionNotice()) {
           <generic-callout

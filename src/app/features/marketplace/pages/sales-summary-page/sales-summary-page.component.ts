@@ -242,7 +242,13 @@ function isoDay(date: Date): string {
                 <app-sales-failures-table [failures]="figures.failures" />
                 <section class="types" aria-labelledby="analysis-types">
                   <h4 id="analysis-types">{{ 'marketplace.professor.analysis.byType' | t }}</h4>
-                  @for (row of unitsByType(); track row.type) {
+                  @if (catalogFailed()) {
+                    <!-- The type of each sold offer comes from the catalog: without it every bar would read 0. -->
+                    <p class="muted">
+                      {{ 'marketplace.professor.analysis.byTypeUnavailable' | t }}
+                    </p>
+                  }
+                  @for (row of catalogFailed() ? [] : unitsByType(); track row.type) {
                     <div class="type-row">
                       <span class="type-name">
                         <generic-item-icon [kind]="row.kind" [size]="20" />

@@ -20,6 +20,7 @@ import { RouterLink } from '@angular/router';
 import {
   GenericButton,
   GenericButtonStyle,
+  GenericCallout,
   GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
@@ -91,6 +92,7 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
     ErrorStateComponent,
     GenericButton,
     GenericButtonStyle,
+    GenericCallout,
     GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
@@ -117,6 +119,18 @@ const STATUS_TABS: (GoalStatus | 'ALL')[] = [
 
         @if (courseClosed()) {
           <app-course-closed-notice audience="professor" />
+        } @else if (contextFailed()) {
+          <!-- Without the course the page cannot tell what the user may do, so it offers no action. -->
+          <generic-callout
+            class="course-failed"
+            tone="danger"
+            [title]="'marketplace.manage.cohortFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.goals.manage.cohortFailedCreate' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
         }
 
         <app-manage-market-frame
@@ -343,6 +357,12 @@ export class CourseGoalsManagePageComponent {
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
   readonly readOnly = computed(() => !this.canMutate());
+  /** The lookup of the course failed: the create and row actions are missing for that reason. */
+  readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));
 

@@ -27,7 +27,6 @@ import {
 /** Icon tone per review reason; the group title carries the meaning, the icon only reinforces it. */
 const TONES: Record<AttentionKind, 'warning' | 'info' | 'neutral'> = {
   incompleteBranding: 'warning',
-  noDomains: 'info',
   suspended: 'neutral',
 };
 
@@ -54,8 +53,6 @@ export class OrganizationAttentionListComponent {
   readonly groups = input.required<readonly AttentionGroup[]>();
   /** Branding is written with the creation permission. */
   readonly canEditBrand = input(false);
-  /** Allowed email domains have their own permission. */
-  readonly canManageDomains = input(false);
   readonly canSuspend = input(false);
   /** Organization whose status is changing; every status action waits while one runs. */
   readonly busyId = input<string | null>(null);
@@ -70,7 +67,6 @@ export class OrganizationAttentionListComponent {
   /** Setup gaps open the detail in edit mode for those who may fix them; everyone else gets the read-only view. */
   protected editsInPlace(kind: AttentionKind): boolean {
     if (kind === 'incompleteBranding') return this.canEditBrand();
-    if (kind === 'noDomains') return this.canManageDomains();
     return false;
   }
 

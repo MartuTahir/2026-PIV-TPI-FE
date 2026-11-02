@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
@@ -80,6 +81,7 @@ function resource<T>(value: T): {
 }
 
 const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
+const nameTakenMessage = 'Ya existe un pack con ese nombre.';
 const createPack = vi.fn();
 const setPackDefault = vi.fn();
 const updatePackPermissions = vi.fn();
@@ -139,10 +141,11 @@ function tableText(fixture: ComponentFixture<PermissionsAdminPageComponent>): st
 
 interface Editor {
   selectedCodes: { (): ReadonlySet<string>; set: (value: ReadonlySet<string>) => void };
-  packKey: { set: (value: string) => void };
   packNameInput: { set: (value: string) => void };
+  nameError: () => string;
   defaultRole: { set: (value: string) => void };
   editingPackId: () => string | null;
+  startEdit: (pack: PermissionPack) => void;
   togglePermission: (change: { code: string; checked: boolean }) => void;
   toggleMany: (change: { codes: readonly string[]; checked: boolean }) => void;
   savePack: () => void;
@@ -165,6 +168,12 @@ describe('PermissionsAdminPageComponent', () => {
     const fixture = setup('organization');
 
     expect(tableText(fixture)).toContain('Observador de cursos');
+  });
+
+  it('does not show the code of a pack in the table', () => {
+    const fixture = setup('organization');
+
+    expect(tableText(fixture)).not.toContain('course-observer');
   });
 
   it('opens on the table of packs on the platform', () => {
@@ -261,7 +270,6 @@ describe('PermissionsAdminPageComponent', () => {
     setPackDefault.mockReturnValueOnce(throwError(() => new Error('boom')));
     const fixture = setup('organization');
     const form = editor(fixture);
-    form.packKey.set('new-key');
     form.packNameInput.set('Nuevo pack');
     form.defaultRole.set('STUDENT');
     form.selectedCodes.set(new Set(['users.courses.read']));
@@ -280,5 +288,93 @@ describe('PermissionsAdminPageComponent', () => {
     ]);
     expect(setPackDefault).toHaveBeenCalledTimes(2);
     expect(toast.success).toHaveBeenCalledOnce();
+  });
+
+  it('creates a pack with no code, because the backend generates it', () => {
+    const fixture = setup('organization');
+    const form = editor(fixture);
+    form.packNameInput.set('Nuevo pack');
+    form.selectedCodes.set(new Set(['users.courses.read']));
+
+    form.savePack();
+
+    expect(createPack).toHaveBeenCalledWith('organization', {
+      name: 'Nuevo pack',
+      description: '',
+      permissions: ['users.courses.read'],
+    });
+  });
+
+  it('does not create a pack whose name only differs in case or accents', () => {
+    const fixture = setup('organization');
+    const form = editor(fixture);
+    form.packNameInput.set('OBSERVADOR DE CÚRSOS');
+    form.selectedCodes.set(new Set(['users.courses.read']));
+
+    form.savePack();
+
+    expect(createPack).not.toHaveBeenCalled();
+    expect(form.nameError()).toBe(nameTakenMessage);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('does not create a pack with the name a base pack shows', () => {
+    const fixture = setup('organization', [{ ...studentPack, nameEs: 'Estudiante' }]);
+    const form = editor(fixture);
+    form.packNameInput.set('estudiante');
+    form.selectedCodes.set(new Set(['users.courses.read']));
+
+    form.savePack();
+
+    expect(createPack).not.toHaveBeenCalled();
+    expect(form.nameError()).toBe(nameTakenMessage);
+  });
+
+  it('shows on the field a repeated name that only the backend could detect', () => {
+    createPack.mockReturnValueOnce(
+      throwError(
+        () =>
+          new ApiError(
+            {
+              type: 'https://tpi.utn.frc/errors/permission-pack-name-taken',
+              title: 'Pack name taken',
+              status: 409,
+              detail: 'Another pack already has that name.',
+              instance: '/api/users/packs',
+              requestId: 'request-1',
+              code: 'USERS_PERMISSION_PACK_NAME_TAKEN',
+            },
+            'permission-pack-name-taken',
+          ),
+      ),
+    );
+    const fixture = setup('organization');
+    const form = editor(fixture);
+    form.packNameInput.set('Nuevo pack');
+    form.selectedCodes.set(new Set(['users.courses.read']));
+
+    form.savePack();
+
+    expect(form.nameError()).toBe(nameTakenMessage);
+    expect(toast.error).not.toHaveBeenCalled();
+
+    form.packNameInput.set('Otro pack');
+
+    expect(form.nameError()).toBe('');
+  });
+
+  it('saves the permissions of an organization pack, whose name cannot change here', () => {
+    const fixture = setup('organization', [customPack, { ...customPack, id: 'twin' }]);
+    const form = editor(fixture);
+    form.startEdit(customPack);
+
+    expect(form.nameError()).toBe('');
+
+    form.savePack();
+
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(updatePackPermissions).toHaveBeenCalledWith('organization', 'org-pack', [
+      'users.courses.read',
+    ]);
   });
 });

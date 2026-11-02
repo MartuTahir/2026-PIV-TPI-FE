@@ -35,6 +35,8 @@ import { injectCurrentUrl } from '../navigation/navigation';
 export class ShellCrumbsComponent {
   readonly homePath = input('/dashboard');
   readonly routePrefix = input('');
+  /** Off on platform: its home is Organizations, already the first crumb. */
+  readonly showHome = input(true);
 
   private readonly breadcrumb = inject(BreadcrumbService);
   private readonly i18n = inject(I18nPort);

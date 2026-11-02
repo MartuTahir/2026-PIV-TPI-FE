@@ -505,7 +505,7 @@ describe('AlertThresholdModalComponent', () => {
     expect(component.durationMinutes()).toBe(45);
   });
 
-  describe('duration on edit (backend ignores a null duration on update)', () => {
+  describe('duration on edit (an explicit null clears it, tpi-backoffice#303)', () => {
     const withDuration = (durationMinutes: number | null): AlertThreshold => ({
       id: 'th-1',
       indicator: 'INACTIVITY_DAYS',
@@ -524,30 +524,34 @@ describe('AlertThresholdModalComponent', () => {
       fixture.detectChanges();
     }
 
-    it('edit_clearingAnExistingDuration_isInvalidWithAHintAndCannotSave', () => {
+    it('edit_clearingAnExistingDuration_sendsAnExplicitNull', () => {
       // GIVEN a threshold that has a 45 minute duration
       openEditing(withDuration(45));
-      const emitted = vi.fn();
-      component.save.subscribe(emitted);
+      let payload: unknown;
+      component.save.subscribe(p => {
+        payload = p;
+      });
 
-      // WHEN the duration is emptied
+      // WHEN the duration is emptied and saved
       component.onDurationChange('');
       fixture.detectChanges();
-
-      // THEN the form explains why it cannot be saved and nothing is emitted
-      expect(component.durationError()).toBe(
-        'No se puede quitar la duración de un umbral existente; ingresá un valor en minutos.',
-      );
-      expect(component.validationError()).not.toBeNull();
       const saveButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
         '[footer] generic-button[variant="primary"] button',
       );
-      expect(saveButton?.disabled).toBe(true);
+      expect(saveButton?.disabled).toBe(false);
       component.onSave();
-      expect(emitted).not.toHaveBeenCalled();
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-        'No se puede quitar la duración de un umbral existente',
-      );
+
+      // THEN the form stays valid and the payload carries the null that clears the duration
+      expect(component.durationError()).toBe('');
+      expect(component.validationError()).toBeNull();
+      expect(payload).toEqual({
+        indicator: 'INACTIVITY_DAYS',
+        courseId: 'CURS-1',
+        minValue: 1,
+        maxValue: 10,
+        durationMinutes: null,
+        enabled: true,
+      });
     });
 
     it('edit_changingTheDuration_sendsTheNewValue', () => {
@@ -589,7 +593,7 @@ describe('AlertThresholdModalComponent', () => {
     });
 
     it('edit_thresholdThatNeverHadADuration_emptyDurationStaysValid', () => {
-      // GIVEN a threshold without duration: sending null on update is a harmless no-op
+      // GIVEN a threshold without duration: sending null on update keeps it without one
       openEditing(withDuration(null));
       let payload: { durationMinutes?: number | null } | undefined;
       component.save.subscribe(p => {

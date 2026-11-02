@@ -296,10 +296,12 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       service.open(command);
       expect(entryItems).toHaveBeenCalledTimes(1);
       expect(service.isLocked('n-1')).toBe(true);
+      expect(service.checkingEntry()).toBe(true);
 
       reading.next([]);
       reading.complete();
       httpTesting.expectNone(gateUrl);
+      expect(service.checkingEntry()).toBe(false);
       expect(service.entryConfirmation()).toEqual({ command, items: [] });
     });
 
