@@ -1,4 +1,5 @@
-<main class="setup" aria-labelledby="setup-title">
+<!-- The shell already has the main landmark: the page is a section of it. -->
+<section class="setup" aria-labelledby="setup-title">
   <header class="setup-head">
     <div class="setup-heading">
       <h1 id="setup-title">{{ 'roadmapSetup.title' | t }}</h1>
@@ -57,21 +58,36 @@
         <generic-input
           class="draft-name"
           [label]="'roadmapSetup.name' | t"
+          [required]="true"
+          [maxlength]="nameMax"
+          [error]="nameErrors()[i] ?? ''"
           [value]="draft.name"
           (valueChange)="update(i, $event)"
         />
-        @if (i === drafts().length - 1) {
+        @if (canRemove(draft) || i === drafts().length - 1) {
           <div class="actions">
-            <generic-button variant="secondary" (click)="add()">
-              {{ 'roadmapSetup.add' | t }}
-            </generic-button>
-            <generic-button
-              variant="primary"
-              [disabled]="saving() || uncovered().length > 0"
-              (click)="askConfirm()"
-            >
-              {{ (saving() ? 'roadmapSetup.saving' : 'roadmapSetup.confirm') | t }}
-            </generic-button>
+            @if (canRemove(draft)) {
+              <generic-button
+                variant="ghost"
+                [disabled]="saving()"
+                [ariaLabel]="'roadmapSetup.removeAria' | t: { n: i + 1 }"
+                (click)="remove(i)"
+              >
+                {{ 'roadmapSetup.remove' | t }}
+              </generic-button>
+            }
+            @if (i === drafts().length - 1) {
+              <generic-button variant="secondary" (click)="add()">
+                {{ 'roadmapSetup.add' | t }}
+              </generic-button>
+              <generic-button
+                variant="primary"
+                [disabled]="saving() || uncovered().length > 0"
+                (click)="askConfirm()"
+              >
+                {{ (saving() ? 'roadmapSetup.saving' : 'roadmapSetup.confirm') | t }}
+              </generic-button>
+            }
           </div>
         }
         @if (groupList().length) {
@@ -126,7 +142,7 @@
       </generic-callout>
     }
   }
-</main>
+</section>
 <generic-confirm-modal
   [(open)]="confirmOpen"
   [title]="'roadmapSetup.confirmTitle' | t"

@@ -28,7 +28,6 @@
 }
 
 .terms-text {
-  white-space: pre-line;
   font-size: var(--fs-ui);
   line-height: 1.55;
   color: var(--tpi-text-secondary);

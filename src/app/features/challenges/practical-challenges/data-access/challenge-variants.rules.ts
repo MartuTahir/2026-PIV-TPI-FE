@@ -164,6 +164,7 @@ export function buildVariantRows(
       provisioningStatus: detail?.status ?? effectiveStatus(row.provisioningStatus),
       creationDatetime: row.creationDatetime,
       retryable: detail?.retryable ?? false,
+      errorCode: detail?.errorCode ?? null,
     };
   });
 }

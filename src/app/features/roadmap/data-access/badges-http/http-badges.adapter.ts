@@ -103,13 +103,18 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       );
   }
 
+  /** Quiet on failure: the catalog page shows a failed read as its own error state. */
   override catalogResource(
     courseId: () => string | undefined,
   ): ResourceRef<BadgeCatalog[] | undefined> {
     return this.http.resource<BadgeCatalog[]>(
       () => {
         const id = courseId();
-        return id ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/badges` : undefined;
+        if (!id) return undefined;
+        return {
+          url: `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/badges`,
+          context: skipErrorToast(),
+        };
       },
       {
         parse: body =>
@@ -152,12 +157,14 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       );
   }
 
+  /** Quiet on failure, like {@link update} and {@link remove}: the catalog page explains it. */
   override create(courseCohortId: string, dto: NewBadge): Observable<BadgeCatalog> {
     const body = toBackendBadgeRequest(dto);
     return this.http
       .post<ApiResponse<BackendBadgeResponse>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges`,
         body,
+        { context: skipErrorToast() },
       )
       .pipe(
         map((response: ApiResponse<BackendBadgeResponse>) =>
@@ -177,6 +184,7 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       .put<ApiResponse<BackendBadgeResponse>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges/${badgeId}`,
         body,
+        { context: skipErrorToast() },
       )
       .pipe(
         map((response: ApiResponse<BackendBadgeResponse>) =>
@@ -240,7 +248,9 @@ export class HttpBadgesAdapter extends BadgesDataPort {
 
   override remove(courseCohortId: string, badgeId: string): Observable<void> {
     return this.http
-      .delete<void>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges/${badgeId}`)
+      .delete<void>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges/${badgeId}`, {
+        context: skipErrorToast(),
+      })
       .pipe(this.fail('remove'));
   }
 }

@@ -440,13 +440,17 @@ export interface MotorAttemptReview {
   correction?: MotorReviewCorrection | null;
 }
 
-/** States of the counted attempt of a roadmap node. */
+/**
+ * States of the counted attempt of a roadmap node, as Motor's `NodeAttemptState`.
+ * `NO_HISTORICAL_REFERENCE`: the student only has attempts recorded before Motor tracked nodes.
+ */
 export const NODE_ATTEMPT_STATES = [
   'COUNTED',
   'IN_PROGRESS',
   'PENDING_CORRECTION',
   'NO_RESULT',
   'NO_ATTEMPTS',
+  'NO_HISTORICAL_REFERENCE',
 ] as const;
 
 /**

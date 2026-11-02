@@ -13,6 +13,7 @@ import {
 const ERROR_KEYS: Record<string, string> = {
   'secondary-email-taken': 'profile.secondaryEmail.errors.taken',
   'institutional-email': 'profile.secondaryEmail.errors.institutional',
+  'same-as-main-email': 'profile.secondaryEmail.errors.sameAsMain',
   'secondary-not-verified': 'profile.secondaryEmail.errors.notVerified',
   'secondary-already-verified': 'profile.secondaryEmail.errors.alreadyVerified',
   'secondary-not-found': 'profile.secondaryEmail.errors.notFound',

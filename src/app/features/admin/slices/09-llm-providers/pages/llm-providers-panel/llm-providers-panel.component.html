@@ -94,7 +94,7 @@
           <app-llm-provider-card
             [card]="card"
             [protocolName]="protocolName(card)"
-            [destination]="destination(card)"
+            [destination]="destination(card, 'card')"
             [needsKey]="needsKeyFor(card)"
             [builtin]="!needsKeyFor(card)"
             [vaultDown]="vaultDown()"
@@ -136,7 +136,7 @@
       <app-llm-provider-detail-drawer
         [card]="detail"
         [protocolName]="protocolName(detail)"
-        [destination]="destination(detail)"
+        [destination]="destination(detail, 'detail')"
         [needsKey]="needsKeyFor(detail)"
         [test]="tests()[detail.id] ?? null"
         (closed)="closeOverlay()"
