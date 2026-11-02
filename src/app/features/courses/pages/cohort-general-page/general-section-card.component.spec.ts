@@ -5,7 +5,12 @@ import { By } from '@angular/platform-browser';
 
 import { vi } from 'vitest';
 
-import { GenericCheckbox, GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
+import {
+  GenericCheckbox,
+  GenericDisclosure,
+  GenericDropdown,
+  GenericMenuItem,
+} from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent } from '../../data-access/course-content.models';
@@ -602,6 +607,30 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
     expect(host().querySelector('.section-chevron')).toBeNull();
+  });
+
+  it('keeps a non collapsible section open for a student on another section', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('collapsedForStudent', true);
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          collapsible: false,
+        },
+      },
+    });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+
+    const disclosure = fixture.debugElement.query(By.directive(GenericDisclosure))
+      .componentInstance as GenericDisclosure;
+    disclosure.open.set(false);
+
+    expect(disclosure.open()).toBe(true);
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
   });
 
   it('prevents summary toggle when mouse was dragged', () => {

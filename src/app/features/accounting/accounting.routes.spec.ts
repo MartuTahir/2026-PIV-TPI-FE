@@ -70,7 +70,12 @@ describe('courseInventoryMatcher', () => {
 describe('the /accounting redirect', () => {
   afterEach(() => localStorage.removeItem(COURSE_LAST_ACCESS_KEY));
 
-  const redirect = (role: Role, queryParams: Record<string, string>, view?: string) => {
+  const redirect = (
+    role: Role,
+    queryParams: Record<string, string>,
+    view?: string,
+    fragment: string | null = null,
+  ) => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
@@ -79,7 +84,7 @@ describe('the /accounting redirect', () => {
     });
     const route = {
       queryParams,
-      fragment: null,
+      fragment,
       paramMap: convertToParamMap(view ? { view } : {}),
     } as unknown as ActivatedRouteSnapshot;
     const guard = ACCOUNTING_ROUTES[0].canActivate?.[0] as CanActivateFn;
@@ -91,6 +96,12 @@ describe('the /accounting redirect', () => {
   it('takes a student to the course the link names, without repeating it in the query', () => {
     expect(redirect('STUDENT', { course: 'c-1', scope: 'auctions' }, 'movements')).toBe(
       '/courses/c-1/inventory/movements?scope=auctions',
+    );
+  });
+
+  it('keeps the fragment of a link that names its course', () => {
+    expect(redirect('STUDENT', { course: 'c-1' }, undefined, 'movements')).toBe(
+      '/courses/c-1/inventory#movements',
     );
   });
 

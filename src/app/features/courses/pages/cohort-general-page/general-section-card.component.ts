@@ -129,6 +129,8 @@ export class GeneralSectionCardComponent {
   private readonly resources = viewChild(SectionResourcesContainerComponent);
   /** Native disclosure element of the section. */
   private readonly disclosureRef = viewChild<ElementRef<HTMLDetailsElement>>('disclosure');
+  /** Kit disclosure of the student view: it keeps its own open state. */
+  private readonly studentDisclosure = viewChild(GenericDisclosure);
 
   constructor() {
     effect(() => {
@@ -182,10 +184,9 @@ export class GeneralSectionCardComponent {
     source: () => ({
       id: this.section().id,
       defaultExpanded:
-        !this.collapsedForStudent() &&
-        (!this.section().settings.presentation.collapsible ||
-          !this.section().settings.presentation.collapsedByDefault ||
-          this.holdsWaitingDraft()),
+        !this.section().settings.presentation.collapsible ||
+        (!this.collapsedForStudent() &&
+          (!this.section().settings.presentation.collapsedByDefault || this.holdsWaitingDraft())),
       manual: this.userOverrides()[this.section().id],
     }),
     computation: source => {
@@ -374,6 +375,10 @@ export class GeneralSectionCardComponent {
   }
 
   setStudentExpanded(open: boolean): void {
+    if (!this.section().settings.presentation.collapsible) {
+      this.studentDisclosure()?.open.set(true);
+      return;
+    }
     this.userOverrides.update(map => ({ ...map, [this.section().id]: open }));
     this.sectionExpanded.set(open);
   }

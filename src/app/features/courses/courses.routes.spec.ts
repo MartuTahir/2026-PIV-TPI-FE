@@ -161,7 +161,6 @@ describe('COURSES_ROUTES', () => {
 
     expect(redirectOf('my-attempts')).toBe('progress/attempts');
     expect(redirectOf('my-attendance')).toBe('progress/attendance');
-    expect(redirectOf('my-attendance/ranking')).toBe('progress/attendance/ranking');
     expect(redirectOf('wellbeing')).toBe('progress/wellbeing');
   });
 

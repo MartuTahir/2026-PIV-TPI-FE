@@ -742,7 +742,7 @@ describe('AttemptReviewPageComponent feedback and appeals (HU121, HU122)', () =>
       expect(crumbs).toEqual([
         { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
-        { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
+        { label: 'Mis intentos', path: '/courses/cohort-1/progress/attempts' },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });

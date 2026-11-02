@@ -41,9 +41,12 @@ const COURSE_INVENTORY_PATHS: Record<string, string[]> = {
 const toCourseInventory: CanActivateFn = (route, state) => {
   const { course, ...queryParams } = route.queryParams as Record<string, string>;
   const sub = COURSE_INVENTORY_PATHS[route.paramMap.get('view') ?? ''] ?? [];
-  const isStudent = primaryRole(inject(TokenStoreService).roles()) === 'STUDENT';
-  if (!course || !isStudent) return toLastCourse('inventory', ...sub)(route, state);
-  return inject(Router).createUrlTree(['/courses', course, 'inventory', ...sub], { queryParams });
+  if (!course) return toLastCourse('inventory', ...sub)(route, state);
+  if (primaryRole(inject(TokenStoreService).roles()) !== 'STUDENT') return true;
+  return inject(Router).createUrlTree(['/courses', course, 'inventory', ...sub], {
+    queryParams,
+    fragment: route.fragment ?? undefined,
+  });
 };
 
 /**

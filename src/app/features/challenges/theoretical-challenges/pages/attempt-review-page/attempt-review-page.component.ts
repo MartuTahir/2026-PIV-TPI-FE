@@ -557,7 +557,7 @@ export class AttemptReviewPageComponent {
       }
       crumbs.push({
         label: this.i18n.t('myAttempts.title'),
-        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+        path: `/courses/${encodeURIComponent(courseId)}/progress/attempts`,
       });
       return crumbs;
     }

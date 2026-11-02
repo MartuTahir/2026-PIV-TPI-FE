@@ -387,12 +387,15 @@ export class AccountingPageComponent {
 
   /**
    * The course named by the URL; without one (or if it disappeared), the one last seen in the tab,
-   * and only then the first one.
+   * and only then the first one. Embedded in a course there is no fallback: the page never reads
+   * or writes the wallet of a course other than the one in the URL.
    */
   protected readonly selected = computed((): CourseRef | undefined => {
     const courses = this.data.courses();
+    const embedded = this.courseId();
+    if (embedded) return courses.find(c => c.courseId === embedded);
     return (
-      courses.find(c => c.courseId === (this.courseId() ?? this.courseParam())) ??
+      courses.find(c => c.courseId === this.courseParam()) ??
       courses.find(c => c.courseId === this.rememberedCourse()) ??
       courses[0]
     );

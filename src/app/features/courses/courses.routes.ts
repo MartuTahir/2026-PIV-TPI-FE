@@ -358,7 +358,6 @@ export const COURSES_ROUTES: Routes = [
       },
       { path: 'my-attempts', redirectTo: 'progress/attempts' },
       { path: 'my-attendance', redirectTo: 'progress/attendance' },
-      { path: 'my-attendance/ranking', redirectTo: 'progress/attendance/ranking' },
       { path: 'wellbeing', redirectTo: 'progress/wellbeing' },
       {
         // A professor, manager or admin of the course reads the progress of one student. The id is
