@@ -125,4 +125,47 @@ describe('ProfessorNpcController', () => {
     expect(distToObstacle).toBeGreaterThanOrEqual(1.1);
     ctl.dispose();
   });
+
+  it('picks new target when stuck for more than 1.2s', () => {
+    const root = createMockGroup();
+    const startPos = new THREE.Vector3(0, 0, 0);
+    // Target is behind an obstacle that completely blocks movement
+    const targetA = new THREE.Vector3(0.5, 0, 0);
+    const targetB = new THREE.Vector3(0, 0, 5);
+    const pickTarget = vi.fn().mockReturnValueOnce(targetA).mockReturnValueOnce(targetB);
+
+    // Collider blocking movement towards targetA
+    const colliders = [{ x: 0.5, z: 0, r: 1.0 }];
+
+    const ctl = new ProfessorNpcController(
+      root,
+      createMockClips(),
+      startPos,
+      pickTarget,
+      colliders,
+    );
+
+    // Advance through initial pause
+    ctl.update(1.0, new THREE.Vector3(50, 0, 50));
+
+    // Simulate remaining stuck for >1.2s
+    for (let i = 0; i < 20; i++) {
+      ctl.update(0.1, new THREE.Vector3(50, 0, 50));
+    }
+
+    // Should have re-picked target
+    expect(pickTarget).toHaveBeenCalledTimes(2);
+    ctl.dispose();
+  });
+
+  it('triggers custom one-shot reaction clip via react()', () => {
+    const root = createMockGroup();
+    const startPos = new THREE.Vector3(0, 0, 0);
+    const pickTarget = vi.fn((pos: THREE.Vector3) => pos);
+
+    const ctl = new ProfessorNpcController(root, createMockClips(), startPos, pickTarget);
+    expect(() => ctl.react('wave')).not.toThrow();
+    expect(() => ctl.react('yes')).not.toThrow();
+    ctl.dispose();
+  });
 });
