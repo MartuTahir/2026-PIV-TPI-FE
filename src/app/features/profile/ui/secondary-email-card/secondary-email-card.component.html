@@ -74,8 +74,9 @@
       autocomplete="one-time-code"
       [label]="'profile.secondaryEmail.codeLabel' | t"
       [value]="code()"
+      [error]="codeInvalid() ? ('profile.secondaryEmail.errors.codeLength' | t) : ''"
       [disabled]="busy()"
-      (valueChange)="code.set($event)"
+      (valueChange)="code.set($event); codeInvalid.set(false)"
     />
   } @else {
     <generic-input
@@ -83,8 +84,9 @@
       autocomplete="email"
       [label]="'profile.secondaryEmail.emailLabel' | t"
       [value]="draft()"
+      [error]="emailMissing() ? ('profile.secondaryEmail.errors.emailRequired' | t) : ''"
       [disabled]="busy()"
-      (valueChange)="draft.set($event)"
+      (valueChange)="draft.set($event); emailMissing.set(false)"
     />
   }
   <div footer class="actions">

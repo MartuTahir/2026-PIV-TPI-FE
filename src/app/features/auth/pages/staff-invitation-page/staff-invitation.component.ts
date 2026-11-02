@@ -37,6 +37,7 @@ import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 import { AuthSteps, InvitationStep } from '../../ui/auth-steps/auth-steps';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
 import {
   StaffInvitationPeek,
@@ -65,6 +66,13 @@ function passwordsMatch(group: {
   return group.value.password.trim() === group.value.passwordConfirmation.trim()
     ? null
     : { mismatch: true };
+}
+
+/** The server refused the typed code, not the invitation: the code step stays open to retry. */
+function isRejectedCode(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.slug === 'invalid-code' || error.slug === 'validation')
+  );
 }
 
 /**
@@ -476,6 +484,17 @@ export class StaffInvitationComponent {
       error: (error: unknown) => {
         this.busy.set(false);
         this.startled();
+        if (isRejectedCode(error)) {
+          // A mistyped code is not a dead invitation: the person fixes it on this same step.
+          this.message.set(
+            invitationErrorMessage(
+              error,
+              this.i18n.t('auth.staffInvitation.errors.validation'),
+              this.i18n,
+            ),
+          );
+          return;
+        }
         this.showFailure(error, 'otp');
       },
     });

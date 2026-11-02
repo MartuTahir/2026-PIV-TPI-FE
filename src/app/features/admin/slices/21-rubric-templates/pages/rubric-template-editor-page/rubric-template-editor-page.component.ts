@@ -28,11 +28,14 @@ import {
 import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { ToastService } from '../../../../../../core/services/toast.service';
+import { Criterion } from '../../../../../course-calibration/data-access/authoring-criteria';
 import {
+  anchorsComplete,
   Dimension,
   DIMENSIONS,
   failureAnswer,
   Level,
+  LEVELS,
   RubricAnchor,
   RubricDimension,
   weightBalance,
@@ -40,13 +43,24 @@ import {
 import {
   balanceMessage,
   dimensionLabel,
-  dimensionSummary,
   emptyAnchor,
   institutionalDimensions,
   institutionalRubricErrors,
   parseNumber,
 } from '../../../../../course-calibration/data-access/rubric-editing';
-import { RubricDimensionFieldsComponent } from '../../../../../course-calibration/ui/rubric-dimension-fields/rubric-dimension-fields.component';
+import {
+  adjustToWholeTotal,
+  weightError,
+} from '../../../../../course-calibration/data-access/rubric-weights';
+import {
+  CriteriaEditorComponent,
+  CriterionEdit,
+} from '../../../../../course-calibration/ui/criteria-editor/criteria-editor.component';
+import {
+  LevelEdit,
+  LevelsEditorComponent,
+  LevelView,
+} from '../../../../../course-calibration/ui/levels-editor/levels-editor.component';
 import { RubricTemplatesService } from '../../data-access/rubric-templates.service';
 import {
   RUBRIC_TEMPLATES_PATH,
@@ -58,15 +72,17 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
  * Editor of an institutional rubric template (`/admin/llm/golden-set/rubric-templates/:id`).
  *
  * Same shape and publish check as a course rubric: the five institutional dimensions, each with
- * its criterion, a whole weight from 1 to 100 and the low/medium/high anchors; the weights add up
- * to exactly 100 and are never completed for the admin. A published version is read-only and
- * changes by creating the next one. Publishing only affects new course rubrics: the ones already
- * created from an earlier version keep their copy.
+ * its criterion, a whole weight from 1 to 100 and the low/medium/high levels; the weights add up
+ * to exactly 100. Same visual language as the teacher's calibration: the criteria in master and
+ * detail (fixed: none is added nor removed) with "Ajustar a 100", and the levels of the chosen one
+ * on straight bars. A published version is read-only and changes by creating the next one.
+ * Publishing only affects new course rubrics: the ones already created keep their copy.
  */
 @Component({
   selector: 'app-rubric-template-editor-page',
   imports: [
     BackLinkComponent,
+    CriteriaEditorComponent,
     GenericBadge,
     GenericButton,
     GenericCallout,
@@ -75,7 +91,7 @@ import { BackLinkComponent } from '../../../../../../shared/ui/back-link/back-li
     GenericInput,
     GenericSkeleton,
     GenericTitle,
-    RubricDimensionFieldsComponent,
+    LevelsEditorComponent,
     TPipe,
   ],
   templateUrl: './rubric-template-editor-page.component.html',
@@ -102,10 +118,10 @@ export class RubricTemplateEditorPageComponent implements LeaveConfirmable {
     institutionalDimensions(this.template.value()?.dimensions),
   );
   readonly revision = linkedSignal(() => this.template.value()?.revision ?? 0);
-  /** Which dimension disclosures are open; the first one starts open. */
-  readonly openDimensions = linkedSignal<Readonly<Record<string, boolean>>>(() => {
+  /** The dimension on display in the criteria and its levels; the first one to begin with. */
+  readonly selected = linkedSignal(() => {
     this.id();
-    return { [DIMENSIONS[0]]: true };
+    return 0;
   });
 
   // The route reuses this component when only `:id` changes (next version): every piece of
@@ -148,6 +164,54 @@ export class RubricTemplateEditorPageComponent implements LeaveConfirmable {
     return this.i18n.t(key, params);
   });
   readonly busy = computed(() => this.saving() || this.publishing() || this.creatingNext());
+
+  /** The dimensions as the criteria editor shows them: fixed name, criterion and weight. */
+  readonly criteria = computed<Criterion[]>(() => {
+    this.i18n.lang();
+    return this.dimensions().map(dimension => ({
+      name: dimensionLabel(dimension, key => this.i18n.t(key)),
+      weight: dimension.weight ?? 0,
+      description: dimension.criterion ?? '',
+    }));
+  });
+  readonly current = computed(() => this.dimensions()[this.selected()] ?? this.dimensions()[0]);
+  /** A dot on each dimension with a wrong weight, incomplete levels or an error to fix. */
+  readonly flagged = computed(() => {
+    const errors = Object.keys(this.errors());
+    return this.dimensions().map(
+      dimension =>
+        weightError(dimension.weight) !== null ||
+        !anchorsComplete(dimension.anchors) ||
+        errors.some(field => field.startsWith(`${dimension.key}.`)),
+    );
+  });
+  readonly weightErrorText = computed(() => {
+    const key = this.current()?.key;
+    return key ? this.errorOf(`${key}.weight`) : '';
+  });
+  /** The three levels of the dimension on display. */
+  readonly levels = computed<{ levels: LevelView[] }>(() => {
+    const anchors = this.current()?.anchors;
+    return {
+      levels: LEVELS.map(level => {
+        const anchor = anchors?.[level] ?? emptyAnchor();
+        return {
+          behavior: anchor.behavior ?? '',
+          example: anchor.example ?? '',
+          score: anchor.reference_score,
+        };
+      }),
+    };
+  });
+  /** The errors of the dimension on display, by `<level>.<field>`. */
+  readonly levelErrors = computed(() => {
+    const prefix = `${this.current()?.key}.`;
+    return Object.fromEntries(
+      Object.entries(this.errors())
+        .filter(([field]) => field.startsWith(prefix))
+        .map(([field, text]) => [field.slice(prefix.length), text]),
+    );
+  });
 
   /** The draft as it came, or as it was last saved, to tell what changed since. */
   private readonly savedSnapshot = linkedSignal(() => {
@@ -203,24 +267,46 @@ export class RubricTemplateEditorPageComponent implements LeaveConfirmable {
     this.answerLeave(false);
   }
 
-  labelOf(dimension: RubricDimension): string {
-    return dimensionLabel(dimension, key => this.i18n.t(key));
-  }
-
-  summaryOf(dimension: RubricDimension): string {
-    return dimensionSummary(dimension, key => this.i18n.t(key));
-  }
-
   errorOf(field: string): string {
     return this.errors()[field] ?? '';
   }
 
-  isOpen(key: Dimension): boolean {
-    return this.openDimensions()[key] ?? false;
+  select(index: number): void {
+    this.selected.set(Math.max(0, Math.min(index, this.dimensions().length - 1)));
   }
 
-  setOpen(key: Dimension, open: boolean): void {
-    this.openDimensions.update(current => ({ ...current, [key]: open }));
+  /** The arrows of the levels go through the dimensions in a loop. */
+  move(delta: number): void {
+    const count = this.dimensions().length;
+    this.selected.update(index => (index + delta + count) % count);
+  }
+
+  /** A change in the criteria editor: only the criterion and the weight can change. */
+  editCriterion(edit: CriterionEdit): void {
+    const key = this.dimensions()[edit.index]?.key;
+    if (!key || !this.editable()) return;
+    if (edit.field === 'description') this.setCriterion(key, String(edit.value));
+    if (edit.field === 'weight') this.setWeight(key, String(edit.value));
+  }
+
+  /** "Ajustar a 100": the weights scale in proportion, whole and at least 1. */
+  adjustWeights(): void {
+    if (!this.editable()) return;
+    const adjusted = adjustToWholeTotal(this.dimensions().map(dimension => dimension.weight));
+    this.dimensions.update(list =>
+      list.map((dimension, index) => ({ ...dimension, weight: adjusted[index] })),
+    );
+    this.clearErrors(field => field.endsWith('.weight'));
+  }
+
+  changeLevel(edit: LevelEdit): void {
+    const key = this.current()?.key;
+    const level = LEVELS[edit.level];
+    if (!key || !level || !this.editable()) return;
+    const { behavior, example, score } = edit.patch;
+    if (behavior !== undefined) this.setAnchor(key, level, 'behavior', behavior);
+    if (example !== undefined) this.setAnchor(key, level, 'example', example);
+    if (score !== undefined) this.setAnchor(key, level, 'reference_score', String(score));
   }
 
   setName(value: string): void {
@@ -403,17 +489,19 @@ export class RubricTemplateEditorPageComponent implements LeaveConfirmable {
     return true;
   }
 
-  /** Opens the disclosure that holds the field and moves focus to it. */
+  /** Shows the dimension that holds the field and moves focus to it. */
   private reveal(field: string): void {
-    const key = field.split('.')[0];
+    const [key, ...rest] = field.split('.');
+    let target = field;
     if (DIMENSIONS.includes(key as Dimension)) {
-      this.setOpen(key as Dimension, true);
+      this.select(DIMENSIONS.indexOf(key as Dimension));
+      target = rest.join('.');
     }
     setTimeout(() => {
-      const target = (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>(
-        `[data-field="${field}"] input, [data-field="${field}"] textarea`,
+      const element = (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        `[data-field="${target}"] input, [data-field="${target}"] textarea`,
       );
-      target?.focus();
+      element?.focus();
     });
   }
 

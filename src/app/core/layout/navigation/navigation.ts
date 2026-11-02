@@ -159,14 +159,6 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
       },
       capability: 'readPlatformAccess',
     },
-    {
-      item: {
-        path: '/platform/audit',
-        labelKey: 'admin.backoffice.sections.audit',
-        icon: 'eye',
-      },
-      capability: 'readPlatformAccess',
-    },
   ];
 
   return {
