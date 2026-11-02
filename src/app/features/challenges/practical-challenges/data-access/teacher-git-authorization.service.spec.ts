@@ -27,7 +27,10 @@ describe('TeacherGitAuthorizationService', () => {
     service = TestBed.inject(TeacherGitAuthorizationService);
     http = TestBed.inject(HttpTestingController);
   });
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    TestBed.resetTestingModule();
+  });
 
   it('creates exactly one authorization and sends the device label in snake_case', async () => {
     const pending = firstValueFrom(service.create('challenge/1', { deviceLabel: 'Notebook' }));
@@ -62,6 +65,78 @@ describe('TeacherGitAuthorizationService', () => {
       folderSlug: 'server-folder',
       folderName: 'Server Folder',
     });
+  });
+
+  it('sends the optional group, mode and DAYS expiration in snake_case', async () => {
+    const pending = firstValueFrom(
+      service.create('c1', {
+        deviceLabel: 'Notebook',
+        groupId: 'g1',
+        accessMode: 'READ_ONLY',
+        expiration: { mode: 'DAYS', days: 180 },
+      }),
+    );
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/c1/git-local/authorizations',
+    );
+    expect(request.request.body).toEqual({
+      device_label: 'Notebook',
+      group_id: 'g1',
+      access_mode: 'READ_ONLY',
+      expiration: { mode: 'DAYS', days: 180 },
+    });
+    request.flush({});
+    await pending;
+  });
+
+  it('sends DATE without shifting the date-only value and NEVER without siblings', async () => {
+    const datePending = firstValueFrom(
+      service.create('c1', {
+        deviceLabel: 'Notebook',
+        groupId: null,
+        expiration: {
+          mode: 'DATE',
+          expiresOn: '2026-12-20',
+          timeZone: 'America/Argentina/Buenos_Aires',
+        },
+      }),
+    );
+    const dateRequest = http.expectOne(
+      '/api/practical-challenge/challenges/c1/git-local/authorizations',
+    );
+    expect(dateRequest.request.body).toEqual({
+      device_label: 'Notebook',
+      group_id: null,
+      expiration: {
+        mode: 'DATE',
+        expires_on: '2026-12-20',
+        time_zone: 'America/Argentina/Buenos_Aires',
+      },
+    });
+    dateRequest.flush({});
+
+    const neverPending = firstValueFrom(
+      service.create('c1', { deviceLabel: 'Notebook', expiration: { mode: 'NEVER' } }),
+    );
+    const neverRequest = http.expectOne(
+      '/api/practical-challenge/challenges/c1/git-local/authorizations',
+    );
+    expect(neverRequest.request.body).toEqual({
+      device_label: 'Notebook',
+      expiration: { mode: 'NEVER' },
+    });
+    neverRequest.flush({});
+    await Promise.all([datePending, neverPending]);
+  });
+
+  it('keeps an omitted expiration for legacy clients and sends no extra fields', async () => {
+    const pending = firstValueFrom(service.create('c1', { deviceLabel: 'Notebook' }));
+    const request = http.expectOne(
+      '/api/practical-challenge/challenges/c1/git-local/authorizations',
+    );
+    expect(request.request.body).toEqual({ device_label: 'Notebook' });
+    request.flush({});
+    await pending;
   });
 
   it('accepts an answer that already arrives in camelCase', async () => {
@@ -135,5 +210,22 @@ describe('TeacherGitAuthorizationService', () => {
     expect(revoke.request.method).toBe('DELETE');
     revoke.flush(null);
     expect(await revokePending).toBeNull();
+  });
+
+  it('keeps a null credential expiry from the existing challenge list as null', async () => {
+    const pending = firstValueFrom(service.list('c1'));
+    http.expectOne('/api/practical-challenge/challenges/c1/git-local/authorizations').flush([
+      {
+        authorization_id: 'never',
+        device_label: 'Notebook',
+        created_at: '2026-11-01T14:00:00Z',
+        last_used_at: null,
+        expires_at: null,
+        revoked_at: null,
+      },
+    ]);
+
+    const [summary] = await pending;
+    expect(summary.expiresAt).toBeNull();
   });
 });

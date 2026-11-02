@@ -33,16 +33,7 @@
       [attr.aria-labelledby]="canReadUsersAudit() ? 'audit-tabs-tab-parameters' : null"
       [hidden]="activeTab() !== 'parameters'"
     >
-      <app-admin-audit-filters (filtersApplied)="applyFilters($event)">
-        <!-- Export of the filtered history (FX-02): at the top, as on the parameter catalog -->
-        <app-admin-audit-export
-          filtersAction
-          [formats]="exportFormats()"
-          [disabled]="exportDisabled()"
-          [exporting]="exporting()"
-          (exportRequested)="exportHistory($event)"
-        />
-      </app-admin-audit-filters>
+      <app-admin-audit-filters (filtersApplied)="applyFilters($event)" />
 
       <!-- Always mounted, so the start of a load is announced; the skeleton itself is hidden from readers -->
       <p class="tpi-sr-only" role="status">
@@ -110,7 +101,27 @@
               <p>{{ error.message }}</p>
             </generic-callout>
           }
+          <!-- Over the results, on the right: the export of the filtered history (FX-02) and the
+               table or cards toggle. -->
+          <div class="results-head">
+            <app-admin-audit-export
+              [formats]="exportFormats()"
+              [disabled]="exportDisabled()"
+              [exporting]="exporting()"
+              (exportRequested)="exportHistory($event)"
+            />
+            <generic-view-toggle
+              [mode]="view()"
+              (modeChange)="view.set($event)"
+              [groupLabel]="'admin.backoffice.audit.table.viewMode' | t"
+              [cardsLabel]="'admin.backoffice.audit.table.viewCardsLabel' | t"
+              [cardsTitle]="'admin.backoffice.audit.table.viewCards' | t"
+              [listLabel]="'admin.backoffice.audit.table.viewListLabel' | t"
+              [listTitle]="'admin.backoffice.audit.table.viewList' | t"
+            />
+          </div>
           <app-admin-audit-table
+            [view]="view()"
             [entries]="entries()"
             [names]="personNames()"
             [resolving]="userLookup.pending()"

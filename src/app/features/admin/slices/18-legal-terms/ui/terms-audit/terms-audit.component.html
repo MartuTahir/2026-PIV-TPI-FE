@@ -48,7 +48,12 @@
     @if (auditResource.isLoading() && !auditResource.value()) {
       <generic-spinner size="sm" [label]="'admin.legalTerms.audit.loading' | t" />
     } @else if (auditResource.error()) {
-      <generic-callout tone="danger">{{ 'admin.legalTerms.audit.loadError' | t }}</generic-callout>
+      <generic-callout tone="danger">
+        {{ 'admin.legalTerms.audit.loadError' | t }}
+        <generic-button action variant="ghost" size="sm" (click)="auditResource.reload()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
     } @else if (auditResource.value(); as audit) {
       @if (audit.content.length === 0) {
         <generic-empty-state [description]="'admin.legalTerms.audit.empty' | t" />

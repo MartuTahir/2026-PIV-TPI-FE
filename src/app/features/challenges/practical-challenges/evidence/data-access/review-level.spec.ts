@@ -1,0 +1,57 @@
+import type { CourseIntegrityRow } from './evidence-integrity';
+import { compareByAttention, reviewLevel, reviewRank } from './review-level';
+
+const row = (
+  attemptId: string,
+  priorityCount: number,
+  maxSimilarity: number | null,
+): CourseIntegrityRow => ({
+  attemptId,
+  studentId: attemptId,
+  submitted: true,
+  reviewSignalCount: priorityCount,
+  integritySignalCount: 0,
+  priorityCount,
+  maxSimilarity,
+  similarityStatus: 'DONE',
+  origin: 'ENVIRONMENT',
+});
+
+describe('review level', () => {
+  it('is normal with no signal and no similar submission', () => {
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: null })).toBe('normal');
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.59 })).toBe('normal');
+  });
+
+  it('is grave with a signal or a similarity from 60 %', () => {
+    expect(reviewLevel({ priorityCount: 1, maxSimilarity: null })).toBe('grave');
+    expect(reviewLevel({ priorityCount: 2, maxSimilarity: 0.3 })).toBe('grave');
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.6 })).toBe('grave');
+  });
+
+  it('is critical with three signals, a similarity from 85 % or a signal next to a similar submission', () => {
+    expect(reviewLevel({ priorityCount: 3, maxSimilarity: null })).toBe('critical');
+    expect(reviewLevel({ priorityCount: 0, maxSimilarity: 0.85 })).toBe('critical');
+    expect(reviewLevel({ priorityCount: 1, maxSimilarity: 0.6 })).toBe('critical');
+  });
+
+  it('ranks the levels from the least to the most urgent', () => {
+    expect(['normal', 'grave', 'critical'].map(level => reviewRank(level as never))).toEqual([
+      0, 1, 2,
+    ]);
+  });
+
+  it('orders the most urgent first and breaks ties by signals, similarity and name', () => {
+    const rows = [
+      row('d', 0, null),
+      row('b', 1, 0.2),
+      row('a', 3, null),
+      row('c', 1, 0.5),
+      row('e', 0, 0.9),
+    ];
+    const sorted = [...rows].sort((left, right) =>
+      compareByAttention(left, right, item => item.attemptId),
+    );
+    expect(sorted.map(item => item.attemptId)).toEqual(['a', 'e', 'c', 'b', 'd']);
+  });
+});

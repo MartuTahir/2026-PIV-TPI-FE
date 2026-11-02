@@ -152,6 +152,41 @@ describe('shell navigation', () => {
     expect(paths([])).not.toContain('/admin/reports/teacher');
   });
 
+  it('offers a PROFESSOR the teacher panel on its own route, without the Backoffice', () => {
+    // GIVEN: the course report code, and no Backoffice
+    const professor = navigationForRole(
+      'PROFESSOR',
+      capability => capability === 'openTeacherPanel',
+    );
+
+    // THEN: one item after the professor's own, with the panel's name
+    expect(professor.primary).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary);
+    expect(professor.secondary).toEqual([
+      {
+        path: '/admin/reports/teacher',
+        labelKey: 'admin.backoffice.sections.teacherPanel',
+        icon: 'report',
+      },
+    ]);
+  });
+
+  it('keeps the teacher panel out of the menu of whoever cannot open it', () => {
+    expect(navigationForRole('PROFESSOR', () => false)).toEqual(NAVIGATION_BY_ROLE.PROFESSOR);
+    expect(navigationForRole('STUDENT', () => false)).toEqual(NAVIGATION_BY_ROLE.STUDENT);
+  });
+
+  it('does not repeat the teacher panel when a Backoffice group already leads there', () => {
+    const professor = navigationForRole(
+      'PROFESSOR',
+      capability => capability === 'openBackoffice' || capability === 'openTeacherPanel',
+    );
+
+    const entries = professor.secondary.filter(item =>
+      (item.match ?? [item.path]).includes('/admin/reports/teacher'),
+    );
+    expect(entries.length).toBe(1);
+  });
+
   it('hides the AI-governance Backoffice entry when its permission is denied', () => {
     const professor = navigationForRole(
       'PROFESSOR',

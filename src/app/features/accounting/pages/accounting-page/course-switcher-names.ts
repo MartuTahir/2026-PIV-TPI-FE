@@ -20,7 +20,7 @@ function calendarDay(isoDate: string): Date {
  */
 export function courseSwitcherNames(
   i18n: I18nPort,
-  courses: readonly CourseRef[],
+  courses: readonly Pick<CourseRef, 'courseId' | 'courseName' | 'startDate' | 'endDate'>[],
 ): SwitchableCourse[] {
   const uses = new Map<string, number>();
   const startYears = new Map<string, Set<string>>();

@@ -71,12 +71,8 @@ describe('PROFILE_HELP_TOPICS', () => {
       'profile.help.secondaryEmail.step2',
       'profile.help.secondaryEmail.step3',
     ]);
-    expect(lookup(es, 'profile.help.secondaryEmail.step1')).toBe(
-      'Agregá un correo personal de respaldo.',
-    );
-    expect(lookup(en, 'profile.help.secondaryEmail.step1')).toBe(
-      'Add a personal email as a backup.',
-    );
+    expect(lookup(es, 'profile.help.secondaryEmail.step1')).toBe('Agregá un correo de respaldo.');
+    expect(lookup(en, 'profile.help.secondaryEmail.step1')).toBe('Add a backup email.');
 
     expect(PROFILE_HELP_TOPICS.colorblind.stepKeys).toEqual(['profile.help.colorblind.step1']);
     expect(lookup(es, 'profile.help.colorblind.step1')).toBe(
