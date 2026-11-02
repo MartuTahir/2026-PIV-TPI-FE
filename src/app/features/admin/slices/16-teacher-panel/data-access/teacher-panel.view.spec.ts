@@ -1325,12 +1325,22 @@ describe('describePanelFailure', () => {
     expect(result.retryable).toBe(false);
   });
 
-  it('describePanelFailure_notFound_saysTheCourseHasNoDataYet', () => {
+  it('describePanelFailure_notFoundForUserWithoutMembership_doesNotPromiseFutureData', () => {
+    // GIVEN: the 404 of a course the user does not teach looks the same as an unknown course
+    const result = describePanelFailure(failure(404));
+
+    // THEN: it names no single cause and does not tell the user to wait for data
+    expect(result.message).toContain('no tengas acceso');
+    expect(result.message).not.toContain('Cuando la reciba');
+    expect(result.title).not.toContain('todavía');
+  });
+
+  it('describePanelFailure_notFound_isNeutralAboutTheCause', () => {
     // GIVEN / WHEN
     const result = describePanelFailure(failure(404));
 
     // THEN
-    expect(result.title).toBe('Este curso todavía no tiene datos en el panel');
+    expect(result.title).toBe('No encontramos este curso en el panel');
     expect(result.retryable).toBe(false);
   });
 
@@ -1401,9 +1411,7 @@ describe('describePanelFailure', () => {
     // WHEN / THEN
     expect(describePanelFailure(apiError(403)).title).toBe('Sin acceso a este curso');
     expect(describePanelFailure(apiError(403)).retryable).toBe(false);
-    expect(describePanelFailure(apiError(404)).title).toBe(
-      'Este curso todavía no tiene datos en el panel',
-    );
+    expect(describePanelFailure(apiError(404)).title).toBe('No encontramos este curso en el panel');
     expect(describePanelFailure(apiError(400)).retryable).toBe(false);
     expect(isAccessDenied(apiError(403))).toBe(true);
     expect(isAccessDenied(apiError(500))).toBe(false);
@@ -1460,8 +1468,8 @@ describe('describePanelFailure', () => {
       [403, 'Sin acceso a este curso', 'No tenés permiso para ver el panel de este curso.'],
       [
         404,
-        'Este curso todavía no tiene datos en el panel',
-        'El Backoffice todavía no recibió información de este curso. Cuando la reciba, la vas a ver acá.',
+        'No encontramos este curso en el panel',
+        'El curso no está disponible en el panel: puede que no exista, que todavía no tenga datos o que no tengas acceso. Revisá el curso elegido.',
       ],
       [
         500,

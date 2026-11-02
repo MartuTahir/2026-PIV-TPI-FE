@@ -809,9 +809,9 @@ function panelFailureOf(error: unknown): PanelFailure {
       };
     case HTTP_NOT_FOUND:
       return {
-        title: 'Este curso todavía no tiene datos en el panel',
+        title: 'No encontramos este curso en el panel',
         message:
-          'El Backoffice todavía no recibió información de este curso. Cuando la reciba, la vas a ver acá.',
+          'El curso no está disponible en el panel: puede que no exista, que todavía no tenga datos o que no tengas acceso. Revisá el curso elegido.',
         retryable: false,
       };
     case HTTP_BAD_REQUEST:
