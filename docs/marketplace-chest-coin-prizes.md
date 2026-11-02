@@ -26,6 +26,14 @@ They are used by the professor's chest cards, rows and detail (including its war
 
 The coins arrive a few seconds after the order is `CONFIRMED`: Market asks Accounting for the credit after the charge and does not wait for it (DEC-034).
 
+## Classic form (`ui/chest-form`)
+
+- `CHEST_COIN_PRIZES_ENABLED` (`data-access/chest-coin-prizes.flag.ts`) reads `environment.chestCoinPrizesEnabled` (on in `environment.ts`, off in production). It only shows "Agregar premio de monedas"; a saved coins prize is loaded and shown as one either way.
+- A coins row (`PrizeFormEntry.kind === 'COINS'`) shows the coin and an amount field (digits, `maxlength` from `MAX_CHEST_COIN_PRIZE`) instead of the offer select; rarity, suggested rarity and probability work as for an item, with `coinAmount` as the value.
+- The amount is required, 1 to 999 999. A chest with only coins prizes has prizes.
+- It is sent as `{ rewardKind: 'COINS', coinAmount, rarity }`; item rows without an offer are still left out, so `prizes[i]` counts the sent rows only.
+- `prizes[i].coin_amount` marks the amount, and `prizes[i].reward_kind` (the 400 of tpi-market with its flag off) says coins prizes are not enabled yet. Neither shows the backend text.
+
 ## Decisions (2026-11-01)
 
 1. A front flag, `chestCoinPrizesEnabled` in `environment*.ts` (off in production), gates the professor's coins option. It is turned on together with the backend flag.
@@ -38,7 +46,7 @@ The coins arrive a few seconds after the order is `CONFIRMED`: Market asks Accou
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
 | 1. Models: `coinAmount`, `rewardKind` on the drawn prize, `MAX_CHEST_COIN_PRIZE`, `isCoinsPrize` | Done                                                                                        |
 | 2. Shared prize icon (`coin` from the UI kit) and label                                          | Done                                                                                        |
-| 3. Classic form behind the flag                                                                  | Pending                                                                                     |
+| 3. Classic form behind the flag                                                                  | Done                                                                                        |
 | 4. Step editor                                                                                   | Pending                                                                                     |
 | 5–7. Professor detail, student view and opening, student orders                                  | Icon and name done in step 2; credit notice, delayed balance reload and order views pending |
 | 8. Accounting movement label                                                                     | Waiting for Accounting's final movement name                                                |
