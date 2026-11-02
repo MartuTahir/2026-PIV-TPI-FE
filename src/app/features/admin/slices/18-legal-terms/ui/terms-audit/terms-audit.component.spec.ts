@@ -246,6 +246,18 @@ describe('TermsAuditComponent', () => {
     ]);
   });
 
+  it('reads the open log again on its own, and asks nothing while it is closed', async () => {
+    vi.useFakeTimers();
+    const { fixture, reload } = await create();
+
+    vi.advanceTimersByTime(10_000);
+    expect(reload).not.toHaveBeenCalled();
+
+    open(fixture);
+    vi.advanceTimersByTime(10_000);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
   it('waits for the typing to rest before filtering by version or person', async () => {
     vi.useFakeTimers();
     const { fixture, asked } = await create();

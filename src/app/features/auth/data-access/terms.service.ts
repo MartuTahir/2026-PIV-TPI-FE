@@ -1,6 +1,6 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 
 import { HttpGenericService, SafeResource, safeResource, skipErrorToast } from '../../../core/http';
 import { API } from '../../../core/config/api.config';
@@ -24,6 +24,13 @@ const HISTORY_LOOKUP = 100;
 export class TermsService {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
+
+  private readonly ownChanges = signal(0);
+  /**
+   * Counts the caller's own acceptances and withdrawals made in this tab. The screens that list
+   * the caller's acceptance log read it again on each tick, so the change shows without a reload.
+   */
+  readonly ownAcceptanceChanges = this.ownChanges.asReadonly();
 
   /** One `enabled` predicate per live consumer of {@link currentTermsResource}. */
   private readonly currentTermsConsumers = signal<ReadonlySet<() => boolean>>(new Set());
@@ -129,11 +136,13 @@ export class TermsService {
 
   /** Every caller (the gate and the profile) explains a failed acceptance next to its button. */
   acceptTerms(termsVersion: string): Observable<void> {
-    return this.http.post<void, AcceptTermsRequest>(
-      API.acceptTerms,
-      { termsVersion },
-      { context: skipErrorToast() },
-    );
+    return this.http
+      .post<void, AcceptTermsRequest>(
+        API.acceptTerms,
+        { termsVersion },
+        { context: skipErrorToast() },
+      )
+      .pipe(tap(() => this.markOwnChange()));
   }
 
   /**
@@ -192,10 +201,16 @@ export class TermsService {
    * version's own acceptance was never touched by accepting early. The profile explains a failure.
    */
   withdrawPreAcceptance(): Observable<void> {
-    return this.http.post<void, Record<string, never>>(
-      API.withdrawPreAcceptance,
-      {},
-      { context: skipErrorToast() },
-    );
+    return this.http
+      .post<void, Record<string, never>>(
+        API.withdrawPreAcceptance,
+        {},
+        { context: skipErrorToast() },
+      )
+      .pipe(tap(() => this.markOwnChange()));
+  }
+
+  private markOwnChange(): void {
+    this.ownChanges.update(count => count + 1);
   }
 }

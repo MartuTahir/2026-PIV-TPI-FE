@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 
 import {
   GenericBadge,
@@ -16,6 +23,7 @@ import { TermsAcceptanceEventType } from '../../../../core/models/auth.model';
 import { HelpHintBesideTitleDirective } from '../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PAGE_SIZE } from '../../../../core/pagination';
+import { TermsNoticeSyncService } from '../../data-access/terms-notice-sync.service';
 import { TermsService } from '../../data-access/terms.service';
 import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-announcer.directive';
 
@@ -43,6 +51,7 @@ import { AnnouncePaginationDirective } from '../../../../core/a11y/pagination-an
 })
 export class MyTermsHistoryComponent {
   private readonly termsService = inject(TermsService);
+  private readonly termsSync = inject(TermsNoticeSyncService);
 
   protected readonly pageSize = PAGE_SIZE.list;
   protected readonly page = signal(0);
@@ -66,4 +75,15 @@ export class MyTermsHistoryComponent {
     this.page,
     this.pageSize,
   );
+
+  constructor() {
+    // Accepting early, withdrawing or an admin pulling a launch back all add an entry to this log:
+    // read it again so the entry shows without reloading the page. The first run only records.
+    let seen: string | null = null;
+    effect(() => {
+      const ticks = `${this.termsService.ownAcceptanceChanges()}:${this.termsSync.serverChanges()}`;
+      if (seen !== null && ticks !== seen) untracked(() => this.historyResource.reload());
+      seen = ticks;
+    });
+  }
 }

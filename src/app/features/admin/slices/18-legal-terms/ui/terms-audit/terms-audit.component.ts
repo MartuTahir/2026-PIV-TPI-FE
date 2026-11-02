@@ -23,6 +23,7 @@ import {
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { PAGE_SIZE as PAGE_SIZES } from '../../../../../../core/pagination';
+import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { Role } from '../../../../../../core/models/auth.model';
 import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
@@ -42,6 +43,9 @@ const PAGE_SIZE = PAGE_SIZES.list;
 
 /** How long the typing has to rest before the text filters ask again. */
 const TYPING_PAUSE_MS = 350;
+
+/** How often the open log is read again: the same pace as the other audit screens. */
+const AUDIT_POLL_MS = 10_000;
 
 /** The roles the list can be narrowed to, in the order the rest of the terms screens show them. */
 const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
@@ -120,6 +124,14 @@ export class TermsAuditComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.clearPause());
+    // No service pushes audit events, and people accept or withdraw from their own sessions (often
+    // another tab): while the log is open, read it again so new entries show without a reload.
+    pollEvery(
+      () => {
+        if (this.open()) this.auditResource.reload();
+      },
+      { intervalMs: AUDIT_POLL_MS, isBusy: () => this.auditResource.isLoading() },
+    );
   }
 
   protected actionOptions(): GenericSelectOption[] {
