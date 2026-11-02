@@ -7,19 +7,33 @@ import {
   periodDays,
   todayIsoDate,
 } from '../../../utils/date-range.util';
+import { SURVEY_GROUP_BY, hasSurveyMetric } from './survey-metrics';
+
+/** Errors of the survey rules; their wording lives only in the dictionaries. */
+export type SurveyConfigError =
+  | 'SURVEY_RISK_DISTRIBUTION_CONFLICT'
+  | 'SURVEY_GROUPING_NOT_ALLOWED'
+  | 'SURVEY_RISK_FILTER_NOT_ALLOWED';
 
 /** Reasons a report definition cannot be run, checked before calling the backend. */
 export type ReportConfigError =
   | 'NO_METRICS'
   | 'RISK_LEVEL_REQUIRED'
+  | SurveyConfigError
   | 'PERIOD_MISSING'
   | 'PERIOD_REVERSED'
   | 'PERIOD_FUTURE'
   | 'PERIOD_TOO_SHORT'
   | 'PERIOD_TOO_LONG';
 
-/** Message shown to the user for each validation error. */
-export const REPORT_CONFIG_ERROR_MESSAGES: Record<ReportConfigError, string> = {
+/**
+ * Message shown to the user for each validation error that existed before the survey rules.
+ * The survey errors have no entry: read their text through REPORT_CONFIG_ERROR_KEYS.
+ */
+export const REPORT_CONFIG_ERROR_MESSAGES: Record<
+  Exclude<ReportConfigError, SurveyConfigError>,
+  string
+> = {
   NO_METRICS: 'Elegí al menos una métrica.',
   RISK_LEVEL_REQUIRED:
     'La métrica «Distribución de riesgo» necesita agrupar por «Nivel de riesgo».',
@@ -34,6 +48,10 @@ export const REPORT_CONFIG_ERROR_MESSAGES: Record<ReportConfigError, string> = {
 export const REPORT_CONFIG_ERROR_KEYS: Record<ReportConfigError, string> = {
   NO_METRICS: 'admin.reportBuilder.validation.noMetrics',
   RISK_LEVEL_REQUIRED: 'admin.reportBuilder.validation.riskLevelRequired',
+  SURVEY_RISK_DISTRIBUTION_CONFLICT:
+    'admin.reportBuilder.validation.surveyRiskDistributionConflict',
+  SURVEY_GROUPING_NOT_ALLOWED: 'admin.reportBuilder.validation.surveyGroupingNotAllowed',
+  SURVEY_RISK_FILTER_NOT_ALLOWED: 'admin.reportBuilder.validation.surveyRiskFilterNotAllowed',
   PERIOD_MISSING: 'admin.reportBuilder.validation.periodMissing',
   PERIOD_REVERSED: 'admin.reportBuilder.validation.periodReversed',
   PERIOD_FUTURE: 'admin.reportBuilder.validation.periodFuture',
@@ -47,7 +65,9 @@ export const REPORT_CONFIG_ERROR_KEYS: Record<ReportConfigError, string> = {
  * minimum and maximum lengths configured through SYS-05. The engine answers
  * 422 when the configured period bounds are exceeded.
  * RISK_DISTRIBUTION only makes sense split by risk level, so it requires that
- * dimension; the rest of the metric x dimension matrix is not checked here.
+ * dimension. The survey metrics can only be grouped by course and never filtered by risk
+ * level, which also rules out combining them with RISK_DISTRIBUTION; the rest of the
+ * metric x dimension matrix is not checked here.
  *
  * @param config report definition built in the form
  * @param today current date, `yyyy-MM-dd`; defaults to the browser's local today
@@ -63,8 +83,20 @@ export function validateReportConfig(
   if (config.metrics.length === 0) {
     errors.push('NO_METRICS');
   }
-  if (config.metrics.includes('RISK_DISTRIBUTION') && !config.groupBy.includes('RISK_LEVEL')) {
-    errors.push('RISK_LEVEL_REQUIRED');
+  const surveyMetrics = hasSurveyMetric(config.metrics);
+  if (config.metrics.includes('RISK_DISTRIBUTION')) {
+    // With a survey metric the risk level grouping cannot be fixed, so the pair is the error.
+    if (surveyMetrics) {
+      errors.push('SURVEY_RISK_DISTRIBUTION_CONFLICT');
+    } else if (!config.groupBy.includes('RISK_LEVEL')) {
+      errors.push('RISK_LEVEL_REQUIRED');
+    }
+  }
+  if (surveyMetrics && config.groupBy.some(dimension => dimension !== SURVEY_GROUP_BY)) {
+    errors.push('SURVEY_GROUPING_NOT_ALLOWED');
+  }
+  if (surveyMetrics && config.riskLevels.length > 0) {
+    errors.push('SURVEY_RISK_FILTER_NOT_ALLOWED');
   }
   if (!config.from || !config.to) {
     errors.push('PERIOD_MISSING');

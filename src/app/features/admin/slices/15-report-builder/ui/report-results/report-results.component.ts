@@ -20,6 +20,7 @@ import {
 
 import { FreshnessNotice, buildFreshnessNotice } from '../../data-access/freshness';
 import { dimensionLabel, metricLabel } from '../../data-access/report-builder.models';
+import { SurveyNotice, buildSurveyNotice } from '../../data-access/survey-metrics';
 import { RISK_LEVEL_LABELS, riskLevelLabel } from '../../../../data-access/risk-labels';
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 
@@ -116,6 +117,16 @@ export class ReportResultsComponent {
       this.i18n,
       this.format,
     );
+  });
+
+  /**
+   * Why a survey cell can read "—" and what the survey metrics leave out. It is null when the
+   * run has no survey metric. It is not about freshness, so it stays out of the freshness notice.
+   */
+  readonly surveyNotice = computed<SurveyNotice | null>(() => {
+    this.i18n.lang();
+    const { metrics, groupBy } = this.response();
+    return buildSurveyNotice(metrics, groupBy, this.i18n);
   });
 
   readonly totalPages = computed(() =>

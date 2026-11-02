@@ -114,7 +114,8 @@ export class AcademicSummaryPageComponent implements OnInit {
     };
     const errors = validateReportConfig(config, todayIsoDate());
     if (errors.length === 0) return null;
-    return REPORT_CONFIG_ERROR_MESSAGES[errors[0]];
+    // Its metrics are fixed and none is a survey one, so only the original errors can come up.
+    return REPORT_CONFIG_ERROR_MESSAGES[errors[0] as keyof typeof REPORT_CONFIG_ERROR_MESSAGES];
   });
 
   readonly filteredCourses = computed(() => {

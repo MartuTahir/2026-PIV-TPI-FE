@@ -191,6 +191,80 @@ describe('ReportResultsComponent', () => {
     expect(text()).toContain('Tasa de abandono');
   });
 
+  describe('survey metrics', () => {
+    const surveyRun = (overrides: Partial<ReportRunResponse> = {}): ReportRunResponse =>
+      response({
+        metrics: ['CSAT_SATISFIED_PCT', 'SURVEY_RESPONSES'],
+        groupBy: [],
+        rows: [{ dimensions: {}, values: { CSAT_SATISFIED_PCT: null, SURVEY_RESPONSES: null } }],
+        totalElements: 1,
+        ...overrides,
+      });
+
+    it('render_ungroupedSurveyRun_explainsTheEmptyCellsThePeriodAndTheTotal', async () => {
+      // GIVEN / WHEN
+      await render(surveyRun());
+
+      // THEN
+      expect(text()).toContain('Sobre las métricas de encuesta');
+      expect(text()).toContain('solo si su encuesta ya cerró');
+      expect(text()).toContain('regla PAR-18');
+      expect(text()).toContain('El período del reporte no se aplica');
+      expect(text()).toContain(
+        'Sin agrupar, el total suma solo los cursos que muestran sus valores',
+      );
+      expect(component.rows()).toEqual([
+        { CSAT_SATISFIED_PCT: MISSING_VALUE, SURVEY_RESPONSES: MISSING_VALUE },
+      ]);
+    });
+
+    it('render_surveyRunGroupedByCourse_leavesOutTheTotalSentence', async () => {
+      // GIVEN / WHEN
+      await render(
+        surveyRun({
+          groupBy: ['COURSE'],
+          rows: [{ dimensions: { COURSE: 'c-1' }, values: { SURVEY_RESPONSES: 8 } }],
+        }),
+      );
+
+      // THEN
+      expect(text()).toContain('Sobre las métricas de encuesta');
+      expect(text()).toContain('El período del reporte no se aplica');
+      expect(text()).not.toContain('Sin agrupar, el total suma');
+    });
+
+    it('render_surveyRunWithoutRows_stillExplainsWhyItIsEmpty', async () => {
+      // GIVEN / WHEN
+      await render(surveyRun({ rows: [], totalElements: 0 }));
+
+      // THEN
+      expect(text()).toContain('Sin resultados');
+      expect(text()).toContain('solo si su encuesta ya cerró');
+    });
+
+    it('render_runWithoutSurveyMetrics_showsNoSurveyNotice', async () => {
+      // GIVEN / WHEN
+      await render(response());
+
+      // THEN
+      expect(component.surveyNotice()).toBeNull();
+      expect(text()).not.toContain('Sobre las métricas de encuesta');
+    });
+
+    it('language_changed_translatesTheSurveyNotice', async () => {
+      // GIVEN
+      await render(surveyRun());
+
+      // WHEN
+      await TestBed.inject(I18nPort).setLang('en');
+      fixture.detectChanges();
+
+      // THEN
+      expect(component.surveyNotice()?.title).toBe('About the survey metrics');
+      expect(text()).toContain('The report period does not apply');
+    });
+  });
+
   it('render_noRows_showsTheEmptyState', async () => {
     // GIVEN / WHEN
     await render(response({ rows: [], totalElements: 0 }));

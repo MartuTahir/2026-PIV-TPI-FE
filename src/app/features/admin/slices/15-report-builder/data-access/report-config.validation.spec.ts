@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ReportConfig } from '../../../data-access/reports.models';
-import { REPORT_CONFIG_ERROR_MESSAGES, validateReportConfig } from './report-config.validation';
+import {
+  REPORT_CONFIG_ERROR_KEYS,
+  REPORT_CONFIG_ERROR_MESSAGES,
+  validateReportConfig,
+} from './report-config.validation';
 
 const validConfig = (overrides: Partial<ReportConfig> = {}): ReportConfig => ({
   courseId: 'CURS-2W2',
@@ -256,6 +260,79 @@ describe('validateReportConfig', () => {
     expect(errors).toEqual([]);
   });
 
+  it('validateReportConfig_surveyMetricWithoutGrouping_isValid', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(validConfig({ metrics: ['CSAT_SATISFIED_PCT'] }));
+
+    // THEN
+    expect(errors).toEqual([]);
+  });
+
+  it('validateReportConfig_surveyMetricGroupedByCourse_isValid', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['APPROVAL_RATE', 'SURVEY_RESPONSES'], groupBy: ['COURSE'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual([]);
+  });
+
+  it('validateReportConfig_surveyMetricGroupedByAnotherDimension_returnsGroupingNotAllowed', () => {
+    // GIVEN the other metrics of the report do not lift the rule
+    for (const dimension of ['WEEK', 'CHALLENGE', 'RISK_LEVEL'] as const) {
+      // WHEN
+      const errors = validateReportConfig(
+        validConfig({ metrics: ['APPROVAL_RATE', 'SURVEY_ABSTENTIONS'], groupBy: [dimension] }),
+      );
+
+      // THEN
+      expect(errors).toEqual(['SURVEY_GROUPING_NOT_ALLOWED']);
+    }
+  });
+
+  it('validateReportConfig_surveyMetricGroupedByCourseAndWeek_returnsGroupingNotAllowed', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['CSAT_DETRACTOR_PCT'], groupBy: ['COURSE', 'WEEK'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual(['SURVEY_GROUPING_NOT_ALLOWED']);
+  });
+
+  it('validateReportConfig_surveyMetricFilteredByRisk_returnsRiskFilterNotAllowed', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['CSAT_SATISFIED_PCT'], riskLevels: ['RED'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual(['SURVEY_RISK_FILTER_NOT_ALLOWED']);
+  });
+
+  it('validateReportConfig_activityMetricFilteredByRisk_isValid', () => {
+    // GIVEN / WHEN
+    const errors = validateReportConfig(
+      validConfig({ metrics: ['APPROVAL_RATE'], groupBy: ['WEEK'], riskLevels: ['RED'] }),
+    );
+
+    // THEN
+    expect(errors).toEqual([]);
+  });
+
+  it('validateReportConfig_surveyMetricWithRiskDistribution_returnsTheConflictNotRiskLevelRequired', () => {
+    // GIVEN the risk level grouping the distribution asks for is the one a survey cannot have
+    const config = validConfig({ metrics: ['SURVEY_RESPONSES', 'RISK_DISTRIBUTION'] });
+
+    // WHEN / THEN
+    expect(validateReportConfig(config)).toEqual(['SURVEY_RISK_DISTRIBUTION_CONFLICT']);
+    expect(validateReportConfig({ ...config, groupBy: ['RISK_LEVEL'] })).toEqual([
+      'SURVEY_RISK_DISTRIBUTION_CONFLICT',
+      'SURVEY_GROUPING_NOT_ALLOWED',
+    ]);
+  });
+
   it('REPORT_CONFIG_ERROR_MESSAGES_everyError_hasAMessage', () => {
     // GIVEN / WHEN
     const messages = Object.values(REPORT_CONFIG_ERROR_MESSAGES);
@@ -264,6 +341,25 @@ describe('validateReportConfig', () => {
     expect(messages.length).toBe(7);
     for (const message of messages) {
       expect(message.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('REPORT_CONFIG_ERROR_KEYS_everyError_hasAKeyAndOnlyTheSurveyOnesLackAMessage', () => {
+    // GIVEN
+    const surveyErrors = [
+      'SURVEY_RISK_DISTRIBUTION_CONFLICT',
+      'SURVEY_GROUPING_NOT_ALLOWED',
+      'SURVEY_RISK_FILTER_NOT_ALLOWED',
+    ];
+
+    // WHEN
+    const withKey = Object.keys(REPORT_CONFIG_ERROR_KEYS).sort();
+    const withMessage = Object.keys(REPORT_CONFIG_ERROR_MESSAGES);
+
+    // THEN
+    expect(withKey).toEqual([...withMessage, ...surveyErrors].sort());
+    for (const key of Object.values(REPORT_CONFIG_ERROR_KEYS)) {
+      expect(key).toMatch(/^admin\.reportBuilder\.validation\.[a-zA-Z]+$/);
     }
   });
 

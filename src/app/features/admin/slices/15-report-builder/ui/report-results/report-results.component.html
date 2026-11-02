@@ -13,6 +13,14 @@
     </generic-callout>
   }
 
+  @if (surveyNotice(); as notice) {
+    <generic-callout tone="info" [title]="notice.title">
+      @for (paragraph of notice.paragraphs; track paragraph) {
+        <p>{{ paragraph }}</p>
+      }
+    </generic-callout>
+  }
+
   @if (rows().length === 0) {
     <generic-empty-state
       [title]="'admin.reportBuilder.results.emptyTitle' | t"
