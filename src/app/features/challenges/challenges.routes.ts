@@ -3,9 +3,9 @@ import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
 import { theoreticalTrackingGuard } from './theoretical-challenges/data-access/theoretical-tracking.guard';
-import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
 /**
  * Routes for the challenges feature.

@@ -1,3 +1,4 @@
+import { unsavedChangesGuard } from '../../../../../core/guards/unsaved-changes.guard';
 import { GradingPlanService } from '../../data-access/grading-plan.service';
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
 import { HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
@@ -76,7 +77,6 @@ import {
   SAMPLE_CHALLENGE_MAIN_PATH,
   buildSampleChallenge,
 } from '../../data-access/sample-challenge.fixture';
-import { unsavedChangesGuard } from '../../../../../core/guards/unsaved-changes.guard';
 import {
   RubricAuthoringService,
   RubricWriteError,

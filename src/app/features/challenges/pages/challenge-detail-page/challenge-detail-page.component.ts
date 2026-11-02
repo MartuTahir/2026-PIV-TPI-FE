@@ -31,6 +31,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import {
   challengeMutationErrorKey,
@@ -41,7 +42,6 @@ import { watchChallengeResourceRetries } from '../../data-access/challenge-resou
 import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengesService } from '../../data-access/challenges.service';
-import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import {
   ChallengeDifficulty,
   ChallengeStatus,

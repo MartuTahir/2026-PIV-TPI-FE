@@ -32,8 +32,8 @@ import {
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
-import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
+import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CONTENT_TITLE_MAX_LENGTH } from '../../data-access/course-content.models';

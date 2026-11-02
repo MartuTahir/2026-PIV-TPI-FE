@@ -1,17 +1,11 @@
-import { CanDeactivateFn } from '@angular/router';
-import {
-  LeaveConfirmable as CoreLeaveConfirmable,
-  unsavedChangesGuard as coreUnsavedChangesGuard,
-} from '../../../core/guards/unsaved-changes.guard';
+import { LeaveConfirmable, unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 
-/** A page that can hold corrections not yet published and asks before losing them. */
-export type CorrectionsLeaveConfirmable = CoreLeaveConfirmable;
+/** @deprecated Import `LeaveConfirmable` from `core/guards/unsaved-changes.guard`. */
+export type CorrectionsLeaveConfirmable = LeaveConfirmable;
 
 /**
- * Holds back any navigation away from a run with corrections not yet published: the sidebar, the
- * navbar and the browser's Back button, not only the page's own links.
+ * Alias kept only so in-flight branches keep compiling; delete it once none import this path.
  *
- * Re-exports the unified unsavedChangesGuard from core for backward compatibility.
+ * @deprecated Import `unsavedChangesGuard` from `core/guards/unsaved-changes.guard`.
  */
-export const pendingCorrectionsGuard: CanDeactivateFn<CorrectionsLeaveConfirmable> =
-  coreUnsavedChangesGuard;
+export const pendingCorrectionsGuard = unsavedChangesGuard;

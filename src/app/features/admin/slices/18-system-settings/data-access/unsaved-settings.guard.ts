@@ -1,16 +1,14 @@
-import { CanDeactivateFn } from '@angular/router';
 import {
   LeaveConfirmable as CoreLeaveConfirmable,
-  unsavedChangesGuard as coreUnsavedChangesGuard,
+  unsavedChangesGuard,
 } from '../../../../../core/guards/unsaved-changes.guard';
 
-/** A page that can hold unsaved settings and knows how to ask before losing them. */
+/** @deprecated Import `LeaveConfirmable` from `core/guards/unsaved-changes.guard`. */
 export type LeaveConfirmable = CoreLeaveConfirmable;
 
 /**
- * Holds back any navigation away from the settings while they have unsaved changes: the
- * sidebar, the tabs and the browser's Back button, not only the page's own actions.
+ * Alias kept only so in-flight branches keep compiling; delete it once none import this path.
  *
- * Re-exports the unified unsavedChangesGuard from core for backward compatibility.
+ * @deprecated Import `unsavedChangesGuard` from `core/guards/unsaved-changes.guard`.
  */
-export const unsavedSettingsGuard: CanDeactivateFn<LeaveConfirmable> = coreUnsavedChangesGuard;
+export const unsavedSettingsGuard = unsavedChangesGuard;

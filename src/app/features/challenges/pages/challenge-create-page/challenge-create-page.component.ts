@@ -34,6 +34,7 @@ import {
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -60,7 +61,6 @@ import { ChallengesService } from '../../data-access/challenges.service';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 import { CREATE_SETTINGS, createChallengeDraftForm } from '../../data-access/challenge-draft-form';
-import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import {
   ChallengeSettings,
   CHALLENGE_ITEM_EFFECTS,

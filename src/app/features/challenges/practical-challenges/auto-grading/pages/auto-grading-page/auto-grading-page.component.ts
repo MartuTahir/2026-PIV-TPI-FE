@@ -30,9 +30,9 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
+import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { languageDefinition } from '../../../data-access/language-registry';
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
-import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';

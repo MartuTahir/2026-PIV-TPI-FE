@@ -30,6 +30,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   errorWithinPar14,
@@ -58,7 +59,6 @@ import {
   GoldenSetCorrectionService,
   PublishUnconfirmedError,
 } from '../../data-access/golden-set-correction';
-import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import {
   ScoreReviewModalComponent,
   ScoreReviewTarget,

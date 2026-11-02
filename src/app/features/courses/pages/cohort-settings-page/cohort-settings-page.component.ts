@@ -22,6 +22,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/interceptors/auth.interceptor';
 import { ToastService } from '../../../../core/services/toast.service';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import {
   archiveErrorMessage,
   endsAfter,
@@ -52,7 +53,6 @@ import {
   CohortGitIntegrationComponent,
   GitLinkResult,
 } from '../../ui/cohort-git-integration/cohort-git-integration.component';
-import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
 import { CohortSettingsFormComponent } from '../../ui/cohort-settings-form/cohort-settings-form.component';
 import {
