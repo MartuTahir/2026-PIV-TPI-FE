@@ -68,6 +68,12 @@ export class PersonalKeyUseComponent {
   readonly suspended = computed(
     () => this.row().state === 'mine' && this.row().activation?.status === 'SUSPENDED',
   );
+  /** My key is the one answering right now (not cut or missing its model). */
+  readonly mineLive = computed(
+    () =>
+      this.row().state === 'mine' &&
+      (!this.row().activation || this.row().activation?.status === 'ACTIVE'),
+  );
   readonly hasModels = computed(() => this.options().length > 0);
 
   /** The button that turns my key on, or changes its model, is on screen. */
@@ -75,10 +81,6 @@ export class PersonalKeyUseComponent {
 
   /** My key already runs with the picked model: turning it on again would only reload it. */
   readonly unchanged = computed(
-    () =>
-      this.row().state === 'mine' &&
-      !this.suspended() &&
-      this.picked() !== '' &&
-      this.picked() === this.current(),
+    () => this.mineLive() && this.picked() !== '' && this.picked() === this.current(),
   );
 }

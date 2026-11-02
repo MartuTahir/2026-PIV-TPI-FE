@@ -113,6 +113,7 @@ describe('CourseAiModelsComponent', () => {
       'EVALUATOR',
       'GENERATOR',
     ]);
+    expect(document.activeElement).toBe(host().querySelector('[data-item="TUTOR"] .card-handle'));
     expect(localStorage.getItem('tpi.order.courses.aiModels')).toContain('MODERATOR');
     localStorage.removeItem('tpi.order.courses.aiModels');
   });

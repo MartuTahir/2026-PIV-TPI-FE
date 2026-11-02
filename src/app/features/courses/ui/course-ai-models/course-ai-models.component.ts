@@ -167,7 +167,7 @@ export class CourseAiModelsComponent {
     afterNextRender(
       () =>
         this.host.nativeElement
-          .querySelector<HTMLElement>(`[data-item="${key}"] .drag-handle`)
+          .querySelector<HTMLElement>(`[data-item="${key}"] .card-handle`)
           ?.focus(),
       { injector: this.injector },
     );

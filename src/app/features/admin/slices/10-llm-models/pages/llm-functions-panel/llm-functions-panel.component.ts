@@ -976,7 +976,7 @@ export class LlmFunctionsPanelComponent {
     afterNextRender(
       () =>
         this.host.nativeElement
-          .querySelector<HTMLElement>(`[data-item="${id}"] .drag-handle`)
+          .querySelector<HTMLElement>(`[data-item="${id}"] .card-handle`)
           ?.focus(),
       { injector: this.injector },
     );

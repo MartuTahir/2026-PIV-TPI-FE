@@ -1,5 +1,5 @@
 <section class="use" [attr.aria-label]="'courses.aiSettings.personal.title' | t">
-  <p class="state" role="status" [class.visually-hidden]="row().state !== 'other'">
+  <p class="state" role="status" [class.visually-hidden]="row().state === 'platform' || mineLive()">
     {{ row().summary }}
   </p>
 
@@ -40,7 +40,7 @@
     }
   </div>
 
-  <div class="opt" [class.live]="row().state === 'mine'">
+  <div class="opt" [class.live]="mineLive()">
     <div class="opt-head">
       <div class="opt-name">
         <h3 class="opt-title">{{ 'courses.aiSettings.personal.optMine' | t }}</h3>
@@ -50,7 +50,7 @@
           placement="bottom"
         />
       </div>
-      @if (row().state === 'mine') {
+      @if (mineLive()) {
         <generic-badge tone="success" size="sm">
           {{ 'courses.aiSettings.personal.inUse' | t }}
         </generic-badge>
@@ -131,7 +131,7 @@
           {{
             (busy()
               ? 'courses.aiSettings.personal.using'
-              : row().state === 'mine' && !suspended()
+              : mineLive()
                 ? 'courses.aiSettings.personal.changeModel'
                 : 'courses.aiSettings.personal.use'
             ) | t
