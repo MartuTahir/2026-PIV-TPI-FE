@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 
@@ -27,7 +28,11 @@ describe('CoursesTableComponent', () => {
   async function setUp(courses: CourseConsumption[] = [COURSE]): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [CoursesTableComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: new ActivatedRoute() },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(CoursesTableComponent);
     component = fixture.componentInstance;
@@ -66,6 +71,9 @@ describe('CoursesTableComponent', () => {
     // THEN
     expect(host().querySelector('.course-name')?.textContent?.trim()).toBe('Programación IV');
     expect(host().querySelector('.course-name.unnamed')).toBeNull();
+    expect(host().querySelector<HTMLAnchorElement>('.course-name')?.getAttribute('href')).toBe(
+      `/admin/ai-consumption/users/course/${COURSE_UUID}`,
+    );
   });
 
   it('rows_unreadableSum_showsADashInsteadOfAZero', async () => {
@@ -97,6 +105,25 @@ describe('CoursesTableComponent', () => {
     ]);
     expect(component.columns().every(column => column.sortable)).toBe(true);
     expect(text()).not.toContain('Usuario');
+  });
+
+  it('columns_usdAmounts_readAsAllocationAndPhysicalCostNotAsABalance', async () => {
+    // GIVEN: remaining is the allocation minus the estimated physical cost, not a balance
+    await setUp();
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    expect(component.columns().map(column => column.header)).toEqual([
+      'Curso',
+      'Asignado a alumnos (USD)',
+      'Costo físico estimado',
+      'Asignado menos costo',
+      'Llamadas',
+      'Tokens',
+    ]);
+    expect(host().querySelector('.note')?.textContent).toContain('no es un saldo');
   });
 
   it('sortChange_adminClicksAHeader_reportsTheColumnAndDirection', async () => {

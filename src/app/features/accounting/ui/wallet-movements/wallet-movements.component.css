@@ -111,6 +111,12 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.items-failed {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
 .state {
   padding: var(--space-4);
 }
@@ -207,6 +213,10 @@
   --cf: var(--accent-primary-fill);
 
   color: var(--accent-primary);
+}
+
+.ico.items {
+  --cf: var(--accent-primary-fill);
 }
 
 .main {

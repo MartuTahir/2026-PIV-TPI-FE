@@ -24,7 +24,9 @@ describe('MultiSelectDropdownComponent', () => {
     groups?: { name: string; options: { value: string; label: string }[] }[];
     selected?: string[];
     emptyLabel?: string;
+    single?: boolean;
   }): void {
+    if (values.single !== undefined) fixture.componentRef.setInput('single', values.single);
     if (values.label !== undefined) fixture.componentRef.setInput('label', values.label);
     if (values.options !== undefined) fixture.componentRef.setInput('options', values.options);
     if (values.groups !== undefined) fixture.componentRef.setInput('groups', values.groups);
@@ -129,5 +131,96 @@ describe('MultiSelectDropdownComponent', () => {
     const text = host().textContent ?? '';
     expect(text).toContain('Parámetros');
     expect(host().querySelector('.category-header')).not.toBeNull();
+  });
+
+  describe('single', () => {
+    const PERIODS = [
+      { value: '24h', label: 'Últimas 24 horas' },
+      { value: '7d', label: 'Últimos 7 días' },
+    ];
+
+    it('open_single_rendersRadiosWithoutSelectAllNorClear', () => {
+      setInputs({ label: 'Fecha', options: PERIODS, selected: ['7d'], single: true });
+      open();
+
+      const inputs = host().querySelectorAll<HTMLInputElement>('.popover-body input');
+      expect(inputs).toHaveLength(2);
+      inputs.forEach(input => expect(input.type).toBe('radio'));
+      expect(host().querySelector('.popover-header')).toBeNull();
+      expect(host().querySelector('.clear-link-btn')).toBeNull();
+    });
+
+    it('open_single_radiosShareOneNameSoTheBrowserKeepsOneChoice', () => {
+      setInputs({ label: 'Fecha', options: PERIODS, selected: ['7d'], single: true });
+      open();
+
+      const names = Array.from(
+        host().querySelectorAll<HTMLInputElement>('.popover-body input'),
+        input => input.name,
+      );
+      expect(new Set(names).size).toBe(1);
+      expect(names[0]).not.toBe('');
+    });
+
+    it('pick_single_emitsOnlyThatValueAndClosesThePopover', () => {
+      const emitted: string[][] = [];
+      outputToObservable(fixture.componentInstance.selectionChange).subscribe(values =>
+        emitted.push(values),
+      );
+      setInputs({ label: 'Fecha', options: PERIODS, selected: ['7d'], single: true });
+      open();
+
+      host().querySelectorAll<HTMLInputElement>('.popover-body input')[0]?.click();
+      fixture.detectChanges();
+
+      expect(emitted).toEqual([['24h']]);
+      expect(host().querySelector('.dropdown-popover')).toBeNull();
+      expect(host().querySelector('.dropdown-trigger')?.getAttribute('aria-expanded')).toBe(
+        'false',
+      );
+    });
+
+    it('pick_single_returnsTheFocusToTheTrigger', () => {
+      document.body.appendChild(host());
+      setInputs({ label: 'Fecha', options: PERIODS, selected: ['7d'], single: true });
+      open();
+
+      host().querySelectorAll<HTMLInputElement>('.popover-body input')[0]?.click();
+
+      expect(document.activeElement).toBe(host().querySelector('.dropdown-trigger'));
+      host().remove();
+    });
+
+    it('triggerLabel_single_showsTheLabelOfTheChoiceNotACount', () => {
+      setInputs({ label: 'Fecha', options: PERIODS, selected: ['7d'], single: true });
+
+      expect(host().querySelector('.trigger-text')?.textContent?.trim()).toBe('Últimos 7 días');
+    });
+
+    it('triggerLabel_singleWithoutChoice_showsTheEmptyLabel', () => {
+      setInputs({ label: 'Fecha', options: PERIODS, selected: [], single: true });
+
+      expect(host().querySelector('.trigger-text')?.textContent?.trim()).toBe('Todos');
+    });
+
+    it('open_notSingle_stillRendersCheckboxesSelectAllAndClear', () => {
+      setInputs({ label: 'Fecha', options: PERIODS, selected: [] });
+      open();
+
+      const inputs = host().querySelectorAll<HTMLInputElement>('.popover-body input');
+      inputs.forEach(input => expect(input.type).toBe('checkbox'));
+      expect(host().querySelector('.popover-header')).not.toBeNull();
+      expect(host().querySelector('.clear-link-btn')).not.toBeNull();
+    });
+
+    it('pick_notSingle_keepsThePopoverOpenForTheNextChoice', () => {
+      setInputs({ label: 'Fecha', options: PERIODS, selected: [] });
+      open();
+
+      host().querySelectorAll<HTMLInputElement>('.popover-body input')[0]?.click();
+      fixture.detectChanges();
+
+      expect(host().querySelector('.dropdown-popover')).not.toBeNull();
+    });
   });
 });

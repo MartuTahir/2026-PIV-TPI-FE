@@ -154,6 +154,80 @@ describe('HttpRankingAdapter', () => {
       { id: 'g1', name: 'Equipo 1', memberIds: ['u1', 'u2'] },
       { id: 'c1', name: 'Com. 1', memberIds: ['u1'] },
     ]);
+    expect(view.identityIncomplete).toBe(false);
+  });
+
+  it.each([
+    ['the participants', 503, 200],
+    ['the enrolments', 200, 503],
+  ])(
+    'flags the staff view as incomplete when %s cannot be read and a row lacks its name',
+    async (_what, students, files) => {
+      const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+      http.expectOne(URL).flush(
+        envelope({
+          role: 'STAFF',
+          rows: [wireRow(1, { student_id: 'u1' })],
+          cutoffs: null,
+          total_enrolled: 1,
+        }),
+      );
+      const answer = (url: string, status: number): void =>
+        http.expectOne(url).flush(status === 200 ? { content: [], total_pages: 1 } : null, {
+          status,
+          statusText: status === 200 ? 'OK' : 'Unavailable',
+        });
+      answer(STUDENTS_URL, students);
+      answer(ENROLLMENTS_URL, files);
+      http
+        .expectOne(req => req.url.endsWith('/users/profile/u1'))
+        .flush(null, { status: 404, statusText: 'Not Found' });
+      const view = (await pending) as StaffRankingView;
+
+      expect(view.identityIncomplete).toBe(true);
+    },
+  );
+
+  it('does not flag the staff view when the profiles already gave every name and file number', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http.expectOne(URL).flush(
+      envelope({
+        role: 'STAFF',
+        rows: [wireRow(1, { student_id: 'u1' })],
+        cutoffs: null,
+        total_enrolled: 1,
+      }),
+    );
+    http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http
+      .expectOne(req => req.url.endsWith('/users/profile/u1'))
+      .flush({
+        id: 'u1',
+        first_names: 'Lucía',
+        last_names: 'Pérez',
+        legajo: '51234',
+        avatar_url: null,
+      });
+    const view = (await pending) as StaffRankingView;
+
+    expect(view.rows[0]).toMatchObject({ name: 'Lucía', fileNumber: '51234' });
+    expect(view.identityIncomplete).toBe(false);
+  });
+
+  it('does not flag an empty staff view even if Courses cannot be read', async () => {
+    const pending = firstValueFrom(adapter.getRanking(COURSE));
+
+    http
+      .expectOne(URL)
+      .flush(envelope({ role: 'STAFF', rows: [], cutoffs: null, total_enrolled: 0 }));
+    http.expectOne(STUDENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    http.expectOne(ENROLLMENTS_URL).flush(null, { status: 503, statusText: 'Unavailable' });
+    const view = (await pending) as StaffRankingView;
+
+    expect(view.identityIncomplete).toBe(false);
   });
 
   it('reads the current lives of a student from their progress', async () => {

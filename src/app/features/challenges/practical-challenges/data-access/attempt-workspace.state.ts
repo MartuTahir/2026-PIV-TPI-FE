@@ -118,7 +118,7 @@ export const resolveWorkspaceState = (input: WorkspaceStateInput): WorkspaceStat
   if (!input.challengeMatches) {
     return 'invalid-notice';
   }
-  if (!hasUsableStatement(input.statement) || !input.modalityDefined || !input.languageDefined) {
+  if (!input.modalityDefined || !input.languageDefined) {
     return 'incomplete';
   }
   if (!input.modalitySupported) {

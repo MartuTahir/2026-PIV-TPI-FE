@@ -25,6 +25,7 @@ import {
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
+import { valueOr } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { scopeOrganizationPath } from '../../../../core/organization/organization-route.util';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -34,7 +35,11 @@ import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { isPlaceholderPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { NotificationNavigatorService } from '../../data-access/notification-navigator.service';
-import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
+import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
+import {
+  resolveNotificationBody,
+  resolveNotificationTitle,
+} from '../../data-access/notification-localization';
 import { type UserNotification } from '../../data-access/models/notification.model';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
 import { filterTabLabel } from '../../data-access/notification-category-label';
@@ -138,7 +143,7 @@ export class NotificationBellComponent {
   private readonly pendingInvitations = this.invitationsApi.pending(this.isStudent);
   /** Pending course-group invites, shown on the invitations shortcut. */
   protected readonly invitationCount = computed(() =>
-    this.isStudent() ? (this.pendingInvitations.value()?.length ?? 0) : 0,
+    this.isStudent() ? (valueOr(this.pendingInvitations, undefined)?.length ?? 0) : 0,
   );
 
   /**
@@ -243,14 +248,14 @@ export class NotificationBellComponent {
   }
 
   itemBody(item: UserNotification): string {
-    return this.notices.messageOf(item);
+    return resolveNotificationBody(item, this.i18n, this.notices.messageOf(item));
   }
 
   itemTitle(item: UserNotification): string {
     const authorId = chatNotificationAuthorId(item.title);
     const lookedUp = this.names.nameOf(authorId);
     const name = this.notices.nameFor(authorId) ?? lookedUp;
-    const title = chatNotificationTitle(item.title, name, item.notificationType, this.i18n);
+    const title = resolveNotificationTitle(item, this.i18n, name);
     if (name && isPlaceholderPersonName(title)) return name;
     return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
   }

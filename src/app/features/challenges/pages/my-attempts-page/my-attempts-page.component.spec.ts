@@ -2,7 +2,7 @@ import { computed, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
@@ -81,14 +81,20 @@ describe('MyAttemptsPageComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
-        provideFakeI18n(),
+        provideFakeI18n({
+          'common.actions.backTo': 'Volver a {{ name }}',
+          'navbar.items.roadmap': 'Roadmap',
+        }),
         {
           provide: MyAttemptsService,
           useValue: { resource: (): typeof resource => resource },
         },
         {
           provide: CoursesService,
-          useValue: { getMyCohortsResource: (): typeof cohorts => cohorts },
+          useValue: {
+            getMyCohortsResource: (): typeof cohorts => cohorts,
+            getCohortById: () => of({ courseBaseName: 'Programación IV' }),
+          },
         },
         {
           provide: ActivatedRoute,
@@ -101,6 +107,51 @@ describe('MyAttemptsPageComponent', () => {
     });
     fixture = TestBed.createComponent(MyAttemptsPageComponent);
     fixture.detectChanges();
+  });
+
+  it('renders a working roadmap back link and keeps its context in the review action', () => {
+    const world = '/roadmap/play/course1/unit1?roadmap=map2&node=n1#tower';
+    params.next(
+      convertToParamMap({
+        returnUrl: world,
+        returnSections: JSON.stringify([{ id: 'unit1', name: 'Unidad 1' }]),
+      }),
+    );
+    fixture.detectChanges();
+    const back = root().querySelector('app-back-link a');
+    expect(back?.getAttribute('href')).toBe(world);
+    expect(back?.textContent?.trim()).toBe('Roadmap');
+    expect(back?.getAttribute('aria-label')).toBe('Volver a Roadmap');
+    const review = root().querySelector<HTMLAnchorElement>('a[href*="/review"]');
+    expect(review).not.toBeNull();
+    const action = TestBed.inject(Router).parseUrl(review!.getAttribute('href')!);
+    expect(action.queryParams['returnUrl']).toBe(world);
+    expect(action.queryParams['returnViaAttempts']).toBe('true');
+  });
+
+  it('resumes a theoretical attempt with its course, so it can go back to the roadmap', () => {
+    const [attempt] = data.data;
+    value.set({
+      ...data,
+      data: [{ ...attempt, detail: { ...attempt.detail, status: 'STARTED' } }],
+    });
+    fixture.detectChanges();
+
+    const resume = root().querySelector<HTMLAnchorElement>('a[href*="/attempts/a1"]');
+
+    expect(resume).not.toBeNull();
+    const action = TestBed.inject(Router).parseUrl(resume!.getAttribute('href')!);
+    expect(action.queryParams['courseId']).toBe('course1');
+  });
+
+  it('offers no way back to the roadmap when the list was not opened from it', () => {
+    expect(root().querySelector('app-back-link')?.textContent ?? '').not.toContain('Roadmap');
+  });
+
+  it('returns the focus to the page title after changing page', async () => {
+    fixture.componentInstance.setPage(1);
+    await fixture.whenStable();
+    expect(document.activeElement).toBe(root().querySelector('app-page generic-title'));
   });
 
   it('shows the same attempt, effective grade and review action in both views', () => {

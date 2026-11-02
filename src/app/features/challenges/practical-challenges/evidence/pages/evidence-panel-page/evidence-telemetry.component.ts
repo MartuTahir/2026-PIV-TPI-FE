@@ -29,7 +29,7 @@ import {
   GenericText,
 } from '@2026-p4-fe/ui';
 
-import { HttpGenericService } from '../../../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 
@@ -240,9 +240,12 @@ export class EvidenceTelemetryComponent {
       }
       const http = this.http;
       const resource = untracked(() =>
-        http.resource<EvidenceSummary>(() => ({ url: evidenceSummaryEndpoint(id) }), {
-          injector: this.injector,
-        }),
+        // Both reads are quiet: the charts show their own "could not load" state, and the 30 s
+        // refresh must not toast every time a failing backend answers.
+        http.resource<EvidenceSummary>(
+          () => ({ url: evidenceSummaryEndpoint(id), context: skipErrorToast() }),
+          { injector: this.injector },
+        ),
       );
       this.summary.set(resource);
       this.summaryContext.set(context);
@@ -276,6 +279,7 @@ export class EvidenceTelemetryComponent {
               ...range,
               bucketSeconds: evidenceTelemetryBucketSeconds(range.fromTs, range.toTs),
             }),
+            context: skipErrorToast(),
           }),
           { injector: this.injector },
         ),

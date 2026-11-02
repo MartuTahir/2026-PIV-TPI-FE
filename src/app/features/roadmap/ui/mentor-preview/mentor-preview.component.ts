@@ -14,7 +14,7 @@ import * as THREE from 'three';
 
 import { TPipe } from '../../../../core/i18n';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
-import { mentorAvatarConfig, type MentorLook } from '../../domain/npc/mentor-look';
+import { mentorAvatarConfig } from '../../domain/npc/mentor-look';
 import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
 import { AvatarAnimationsService } from '../../../harbor/data-access/avatar-animations.service';
 import type { AvatarBuild } from '../../engine/avatar-modular.service';
@@ -124,9 +124,9 @@ function aimBone(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vect
 }
 
 /**
- * 3D preview of the course's guide (T-69.2): the same modular avatar the world builds, in the
- * mage's robe, turning slowly (still when the user prefers reduced motion). Rebuilt on every look
- * change. Without WebGL it shows a short note instead. Only presentation.
+ * 3D preview of an avatar: the guide (Archibaldo, the mage the world builds) or the appearance it
+ * is given, turning slowly (still when the user prefers reduced motion). Without WebGL it shows a
+ * short note instead. Only presentation.
  */
 @Component({
   selector: 'app-mentor-preview',
@@ -161,8 +161,6 @@ function aimBone(bone: THREE.Object3D, child: THREE.Object3D, target: THREE.Vect
   styleUrl: './mentor-preview.component.css',
 })
 export class MentorPreviewComponent {
-  /** Look to show. */
-  readonly look = input.required<MentorLook>();
   /** Name of the guide, for the screen reader description. */
   readonly name = input.required<string>();
   /** Renders without the scene background so the guide stands on the page. */
@@ -173,6 +171,8 @@ export class MentorPreviewComponent {
   readonly waving = input(false);
   /** Pet id (e.g. 'fox') that stands beside the guide, on the side opposite his waving arm. */
   readonly companion = input<string | null>(null);
+  /** Optional custom framing distance multiplier. */
+  readonly framing = input<number | null>(null);
   /** Current player yaw is kept outside the rebuilt model so changing cosmetics preserves rotation. */
   readonly rotationY = signal(0);
 
@@ -182,6 +182,7 @@ export class MentorPreviewComponent {
   private readonly avatars = inject(AvatarModularService);
   private readonly animations = inject(AvatarAnimationsService);
   private avatarBuild: AvatarBuild | null = null;
+  private currentAvatarConfig: AvatarModularConfig | null = null;
   private mixer: THREE.AnimationMixer | null = null;
 
   private renderer: THREE.WebGLRenderer | null = null;
@@ -206,9 +207,8 @@ export class MentorPreviewComponent {
   constructor() {
     afterNextRender(() => this.start());
     effect(() => {
-      const look = this.look();
       this.avatarConfig();
-      if (this.renderer) void this.show(look);
+      if (this.renderer) void this.show();
     });
     inject(DestroyRef).onDestroy(() => this.stop());
   }
@@ -274,7 +274,7 @@ export class MentorPreviewComponent {
     const sun = new THREE.DirectionalLight(0xffffff, 2);
     sun.position.set(-2, 4, 3);
     this.scene.add(sun);
-    void this.show(this.look());
+    void this.show();
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     const loop = (): void => {
       if (this.destroyed || !this.renderer) return;
@@ -299,16 +299,38 @@ export class MentorPreviewComponent {
     loop();
   }
 
-  /** Builds the guide with the look and frames it; a slower build never replaces a newer one. */
-  private async show(look: MentorLook): Promise<void> {
+  /** Builds the guide (or the given appearance) and frames it; a slower build never replaces a newer one. */
+  private async show(): Promise<void> {
     const ticket = ++this.build;
     let group: THREE.Group;
     let built: Awaited<ReturnType<AvatarModularService['buildAvatar']>>;
+    const companion = this.companion();
+    const config =
+      this.avatarConfig() ??
+      (companion ? { ...mentorAvatarConfig(), pet: companion } : mentorAvatarConfig());
     try {
-      const companion = this.companion();
-      const config =
-        this.avatarConfig() ??
-        (companion ? { ...mentorAvatarConfig(look), pet: companion } : mentorAvatarConfig(look));
+      if (this.avatarConfig() && this.avatarBuild?.updateInPlace && this.currentAvatarConfig) {
+        const prevClass =
+          this.currentAvatarConfig.topStyle || this.currentAvatarConfig.characterClass || 'Knight';
+        const nextClass = config.topStyle || config.characterClass || 'Knight';
+
+        if (prevClass === nextClass) {
+          const prevSnapshot = structuredClone(this.currentAvatarConfig);
+          this.currentAvatarConfig = structuredClone(config);
+          const { groundPetChanged } = await this.avatarBuild.updateInPlace(prevSnapshot, config);
+          if (this.destroyed || ticket !== this.build) return;
+
+          this.avatarBuild.tick(0, 0);
+          if (groundPetChanged) {
+            if (this.pet) this.scene.remove(this.pet);
+            this.pet = this.avatarBuild.groundPet;
+            this.petFitted = false;
+            if (this.pet) this.scene.add(this.pet);
+          }
+          return;
+        }
+      }
+
       built = await this.avatars.buildAvatar(config);
       group = built.group;
     } catch {
@@ -341,6 +363,7 @@ export class MentorPreviewComponent {
     }
     this.releaseAvatar();
     this.avatarBuild = built;
+    this.currentAvatarConfig = this.avatarConfig() ? structuredClone(config) : null;
     this.mixer = mixer;
     if (this.avatarConfig()) built.tick(0, 0);
     if (this.guide) this.scene.remove(this.guide);
@@ -377,20 +400,27 @@ export class MentorPreviewComponent {
     // Flying pets must not shift the player away from the center of the preview column.
     if (this.avatarConfig())
       center.x = new THREE.Box3().setFromObject(built.body).getCenter(new THREE.Vector3()).x;
-    const distance =
-      (size.y / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) *
+    const framingHeight = this.avatarConfig() && built.baseHeight ? built.baseHeight : size.y;
+    const framingFactor =
+      this.framing() ??
       (this.avatarConfig()
         ? PLAYER_PREVIEW_FRAMING
         : this.transparent()
           ? TRANSPARENT_FRAMING
           : 1.25);
+    const distance =
+      (framingHeight / 2 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) * framingFactor;
     // With a companion the pair is centred: the pet stands on the +x side (the guide's left).
     // Looking a bit above the middle puts the feet lower in the frame: less dead space under them.
     // Center player previews on the complete body so the camera does not crop the legs.
     const lookUp = this.avatarConfig() ? 0 : this.transparent() ? 0.15 : 0.05;
     const shift = this.pet && !this.avatarConfig() ? size.y * 0.25 : 0;
-    this.camera.position.set(center.x + shift, center.y + size.y * lookUp, center.z + distance);
-    this.camera.lookAt(center.x + shift, center.y + size.y * lookUp, center.z);
+    const targetY =
+      this.avatarConfig() && built.baseHeight
+        ? box.min.y + built.baseHeight * 0.5
+        : center.y + size.y * lookUp;
+    this.camera.position.set(center.x + shift, targetY, center.z + distance);
+    this.camera.lookAt(center.x + shift, targetY, center.z);
     this.guideBox = box;
     this.clearShadows();
     if (this.transparent()) this.addShadow(center.x, box.min.y, center.z, size.y * 0.3);
@@ -518,5 +548,6 @@ export class MentorPreviewComponent {
     this.mixer = null;
     this.avatarBuild?.detach();
     this.avatarBuild = null;
+    this.currentAvatarConfig = null;
   }
 }

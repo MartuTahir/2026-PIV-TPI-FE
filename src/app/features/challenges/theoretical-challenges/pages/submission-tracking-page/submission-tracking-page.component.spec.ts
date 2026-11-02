@@ -7,7 +7,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
+import { MiniProfileService } from '../../../../../core/services/mini-profile.service';
 import { ToastService } from '../../../../../core/services/toast.service';
+import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { ChallengesService } from '../../../data-access/challenges.service';
 import { TrackingSnapshot } from '../../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../../data-access/submission-tracking.service';
@@ -79,6 +81,10 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
   const loading = signal(false);
   const error = signal<unknown>(undefined);
   const reload = vi.fn();
+  const namesOf = vi.fn((ids: readonly string[]) =>
+    of(new Map(ids.map(id => [id, 'Ana Perez'] as const))),
+  );
+  let isProfessor = true;
   const annul = vi.fn();
   const success = vi.fn();
   const resource = {
@@ -130,6 +136,8 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
 
   beforeEach(() => {
     hasEvidenceCapability = false;
+    isProfessor = true;
+    namesOf.mockClear();
     response.set(data);
     loading.set(false);
     error.set(undefined);
@@ -177,6 +185,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         { provide: ChallengesService, useValue: challengesServiceMock },
         { provide: AppealsCountService, useValue: appealsServiceMock },
         { provide: ToastService, useValue: { success } },
+        { provide: MiniProfileService, useValue: { names: namesOf } },
         {
           provide: PermissionsService,
           useValue: {
@@ -186,6 +195,7 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
         },
       ],
     });
+    vi.spyOn(TestBed.inject(TokenStoreService), 'hasAnyRole').mockImplementation(() => isProfessor);
   });
 
   it('abre la rectificación en una ruta aparte conservando el contexto del curso', () => {
@@ -196,6 +206,59 @@ describe('TheoreticalSubmissionTrackingPageComponent', () => {
       queryParams: { cohortId: 'cohort-1' },
     });
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Rectificar respuestas');
+  });
+
+  it('nombra por su cuenta al alumno que el padrón no encuentra, en una sola lectura', () => {
+    response.set({ ...data, roster: [] });
+    const fixture = render();
+    expect(namesOf).toHaveBeenCalledTimes(1);
+    expect(namesOf).toHaveBeenCalledWith(['s1']);
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.student-name')?.textContent).toContain('Ana Perez');
+    expect(host.textContent).not.toContain('Nombre no disponible');
+  });
+
+  it('no pide nombres de cuentas si el padrón ya los tiene', () => {
+    render();
+    expect(namesOf).not.toHaveBeenCalled();
+  });
+
+  it('ofrece Ver entrega aunque la cohorte no informe el rol, y lleva al detalle con el alumno', () => {
+    response.set({
+      ...data,
+      cohort: { ...data.cohort, professorRole: undefined },
+      roster: [],
+      attempts: [{ ...data.attempts[0], status: 'SUBMITTED', submittedAt: '2026-10-03T11:00:00' }],
+    });
+    const fixture = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const host = fixture.nativeElement as HTMLElement;
+    const button = Array.from(host.querySelectorAll('generic-button')).find(candidate =>
+      candidate.textContent?.includes('Ver entrega'),
+    );
+    expect(button).toBeDefined();
+
+    fixture.componentInstance.openTeacherReview('a1', fixture.componentInstance.rows()[0]);
+    expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/teacher/attempts', 'a1'], {
+      queryParams: {
+        cohortId: 'cohort-1',
+        challengeId: 'challenge-1',
+        studentId: 's1',
+        from: 'tracking',
+      },
+      state: { studentName: 'Ana Perez' },
+    });
+  });
+
+  it('no ofrece Ver entrega de un intento que el alumno todavía no entregó', () => {
+    const host = render().nativeElement as HTMLElement;
+    expect(host.textContent).not.toContain('Ver entrega');
+  });
+
+  it('no ofrece Ver entrega a quien no es profesor', () => {
+    isProfessor = false;
+    const host = render().nativeElement as HTMLElement;
+    expect(host.textContent).not.toContain('Ver entrega');
   });
 
   it('vuelve al curso de donde se abrió el seguimiento', () => {

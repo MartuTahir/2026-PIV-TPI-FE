@@ -12,6 +12,10 @@ import { CoursesService } from '../../../../courses/data-access/courses.service'
 import { provideFakeI18n, spanishSubset } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 
+import {
+  problemBody,
+  problemJsonInterceptor,
+} from '../../../practical-challenges/data-access/problem-json.testing';
 import { EvidencePanelPageComponent } from '../../../practical-challenges/evidence/pages/evidence-panel-page/evidence-panel-page.component';
 import { ResultBreakdownComponent } from '../../ui/result-breakdown/result-breakdown.component';
 import { GradingFeedbackComponent } from '../../ui/grading-feedback/grading-feedback.component';
@@ -142,6 +146,9 @@ const review = (
   };
 };
 
+/** The student's lives ledger, where the deduction of a final failed attempt lands. */
+const LIVES = '/accounts/me/lives-movements';
+
 describe('PracticalReviewPageComponent', () => {
   let http: HttpTestingController;
   let fixture: ComponentFixture<PracticalReviewPageComponent>;
@@ -201,7 +208,7 @@ describe('PracticalReviewPageComponent', () => {
           },
         },
         provideRouter([]),
-        provideHttpClient(withInterceptors([caseConverterInterceptor])),
+        provideHttpClient(withInterceptors([caseConverterInterceptor, problemJsonInterceptor])),
         provideHttpClientTesting(),
         {
           provide: ActivatedRoute,
@@ -238,7 +245,7 @@ describe('PracticalReviewPageComponent', () => {
       );
     await tick();
     http
-      .match(req => req.url.includes('/courses/'))
+      .match(req => req.url.includes('/courses/') && !req.url.endsWith(LIVES))
       .forEach(req => req.flush({ content: [], page: 0, total_pages: 1 }));
     // The review-mark warning reads the attempt's mark; most attempts have none.
     http
@@ -262,6 +269,10 @@ describe('PracticalReviewPageComponent', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    // The life the attempt cost is read from Accounting; only its own test answers it.
+    http
+      .match(req => req.url.endsWith(LIVES))
+      .forEach(req => req.cancelled || req.flush({ content: [] }));
     http.verify({ ignoreCancelled: true });
     challengeBody = { id: 'c1', language: 'JAVA' };
     challengeFailure = undefined;
@@ -941,6 +952,18 @@ describe('PracticalReviewPageComponent', () => {
     });
   }
 
+  it.each([
+    [404, 'attempt-not-found'],
+    [403, 'attempt-ownership-forbidden'],
+  ])('shows "not available" for a problem+json %i of the Motor (%s)', async (status, slug) => {
+    await open();
+    http.expectOne(REVIEW('a1')).flush(problemBody(status, slug), { status, statusText: 'No' });
+    await answerList();
+    await tick();
+    expect(text()).toContain('practicalReview.states.unavailable.title');
+    expect(text()).not.toContain('practicalReview.states.error.title');
+  });
+
   it.each(['PENDING_MANUAL', 'COMPLETED'])(
     'does not expose an ungraded %s delivery on the student route',
     async status => {
@@ -1003,6 +1026,30 @@ describe('PracticalReviewPageComponent', () => {
     expect(text()).toContain('practicalReview.metrics.attempt.penalized');
     expect(text()).not.toContain('practicalReview.metrics.original.label');
     // The technical reads start with a visible grade; this test does not look at them.
+    http.match(() => true).forEach(req => req.flush({}));
+  });
+
+  it('tells the student the life the graded attempt cost, read from Accounting', async () => {
+    // A disapproval is the only result that can cost a life.
+    await openReady([], review({ verdict: 'FAILED', score: 3 }));
+    const lives = http.match(req => req.url.endsWith(LIVES));
+    expect(lives.length).toBeGreaterThan(0);
+    lives.forEach(req =>
+      req.flush({
+        content: [{ movementType: 'CHALLENGE_DEDUCT', sourceReferenceId: 'a1', quantity: -1 }],
+      }),
+    );
+    await tick();
+
+    expect(text()).toContain('attemptRewards.lifeLost');
+    http.match(() => true).forEach(req => req.flush({}));
+  });
+
+  it('tells at once that an approved attempt cost no life, without asking Accounting', async () => {
+    await openReady();
+
+    expect(http.match(req => req.url.endsWith(LIVES))).toHaveLength(0);
+    expect(text()).toContain('attemptRewards.lifeKept');
     http.match(() => true).forEach(req => req.flush({}));
   });
 
@@ -1568,6 +1615,25 @@ describe('PracticalReviewPageComponent', () => {
       await tick();
 
       expect(fixture.componentInstance.regradeRound()).not.toBeNull();
+      expect(fixture.componentInstance.regradeOffered()).toBe(false);
+      expect(fixture.componentInstance.regradeHidden()).toBe(true);
+    });
+
+    it('also hides the re-grade when the 404 is a problem+json of the Gateway', async () => {
+      await openTeacher();
+      await answerDelivery();
+      await answerSummary();
+      await answerName();
+      fixture.componentInstance.codeOpen.set(true);
+      await tick();
+      http.expectOne(REVIEWS).flush({ published: [round('return total;')], draft: null });
+      http
+        .expectOne(REGRADES)
+        .flush(problemBody(404, 'route-not-found'), { status: 404, statusText: 'Not Found' });
+      http.expectOne(GRADES).flush(gradesBody());
+      http.expectOne(PRACTICAL('a1', 'submission/diff')).flush(diffBody());
+      await tick();
+
       expect(fixture.componentInstance.regradeOffered()).toBe(false);
       expect(fixture.componentInstance.regradeHidden()).toBe(true);
     });
@@ -2222,7 +2288,8 @@ describe('PracticalReviewPageComponent', () => {
     http
       .expectOne(PRACTICAL('a1', 'review-mark'))
       .flush(null, { status: 204, statusText: 'No Content' });
-    http.expectNone(() => true);
+    // Only the life the attempt cost is asked again: Accounting may have settled it meanwhile.
+    http.expectNone(req => !req.url.endsWith(LIVES));
   });
 
   it('shows selected grade and verdict without duplicate counted grades or nested disclosures', async () => {
@@ -3095,7 +3162,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
         { label: 'Ana Gómez', path: '/courses/cohort-1/grades?studentId=student-1&challengeId=c1' },
       ]);
@@ -3113,7 +3180,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
         {
           label: 'practicalReview.teacher.crumbTracking',
@@ -3132,7 +3199,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
         { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
       ]);
@@ -3160,7 +3227,7 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
-      expect(crumbs).toEqual([{ label: 'Cursos', path: '/courses' }]);
+      expect(crumbs).toEqual([{ label: 'Mis cursos', path: '/courses' }]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });

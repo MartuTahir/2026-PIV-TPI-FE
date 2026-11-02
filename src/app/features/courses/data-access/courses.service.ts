@@ -1,9 +1,20 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
+import {
+  catchError,
+  EMPTY,
+  expand,
+  forkJoin,
+  map,
+  Observable,
+  of,
+  reduce,
+  switchMap,
+  throwError,
+} from 'rxjs';
 
-import { HttpGenericService, errorStatus } from '../../../core/http';
+import { HttpGenericService, SafeResource, errorStatus, safeResource } from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
 import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -32,7 +43,10 @@ import {
 } from './cohort-parameters.models';
 import {
   CloneCourseCohortRequest,
+  CloneCourseCohortResponse,
+  CloneCourseCohortResult,
   CohortStatus,
+  CourseCohortItem,
   CourseCohortPageResponse,
   CourseCohortResponse,
   CreateCourseCohortRequest,
@@ -143,12 +157,19 @@ export class CoursesService {
   cloneCourseCohort(
     originCohortId: string,
     payload: CloneCourseCohortRequest,
-  ): Observable<CourseCohortResponse> {
-    return this.httpService.post<CourseCohortResponse, CloneCourseCohortRequest>(
-      `/course/course-cohorts/${originCohortId}/clone`,
-      payload,
-      inlineErrorOptions(),
-    );
+  ): Observable<CloneCourseCohortResult> {
+    return this.httpService
+      .post<CloneCourseCohortResponse, CloneCourseCohortRequest>(
+        `/course/course-cohorts/${originCohortId}/clone`,
+        payload,
+        inlineErrorOptions(),
+      )
+      .pipe(
+        map(response => ({
+          ...response.cohort,
+          ...response,
+        })),
+      );
   }
 
   /** Regenerates the invitation code for an active or draft Course Cohort. */
@@ -306,29 +327,66 @@ export class CoursesService {
    * answers students too (their enrolled cohorts), not only professors and managers.
    * A student's cohorts come without `professorRole`, `settings` or `invitationCode`.
    * Returns the first page, up to `size` cohorts, optionally filtered by `status`.
+   * `quiet` skips the global toast for a caller that shows the failure itself.
    */
-  getMyCohorts(status?: CohortStatus, size = 100): Observable<MyCohortSummary[]> {
+  getMyCohorts(
+    status?: CohortStatus,
+    size = 100,
+    options: { quiet?: boolean } = {},
+  ): Observable<MyCohortSummary[]> {
     const params = new URLSearchParams({ page: '0', size: size.toString() });
     if (status) {
       params.set('status', status);
     }
     return this.httpService
-      .get<CourseCohortPageResponse>(`/course/course-cohorts/me?${params.toString()}`)
+      .get<CourseCohortPageResponse>(
+        `/course/course-cohorts/me?${params.toString()}`,
+        options.quiet ? inlineErrorOptions() : undefined,
+      )
       .pipe(map(page => page.content ?? []));
+  }
+
+  /** Retrieves every page of the authenticated user's cohorts, without filtering by lifecycle. */
+  getAllMyCohorts(options: { quiet?: boolean } = {}, size = 100): Observable<CourseCohortItem[]> {
+    return this.getMyCohortPage(0, size, options.quiet).pipe(
+      expand(page =>
+        page.page + 1 < page.totalPages
+          ? this.getMyCohortPage(page.page + 1, size, options.quiet)
+          : EMPTY,
+      ),
+      reduce((cohorts, page) => [...cohorts, ...(page.content ?? [])], [] as CourseCohortItem[]),
+    );
+  }
+
+  private getMyCohortPage(
+    page: number,
+    size: number,
+    quiet?: boolean,
+  ): Observable<CourseCohortPageResponse> {
+    const params = new URLSearchParams({ page: page.toString(), size: size.toString() });
+    return this.httpService.get<CourseCohortPageResponse>(
+      `/course/course-cohorts/me?${params.toString()}`,
+      quietOptions(quiet),
+    );
   }
 
   /**
    * Declarative query resource to fetch the cohorts of the authenticated user
    * (any role, see {@link getMyCohorts}).
-   * Dynamically tracks signal reads for status, page, and size.
+   * Dynamically tracks signal reads for status, page, size, and server-side search.
    * `quiet` skips the global toast for a screen that shows the load error itself.
    */
   getMyCohortsResource(
     statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     pageSignal?: () => number,
     sizeSignal?: () => number,
+    searchOrOptions?: (() => string) | { quiet?: boolean },
     options: { quiet?: boolean } = {},
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    const searchSignal = typeof searchOrOptions === 'function' ? searchOrOptions : undefined;
+    const effectiveOptions =
+      typeof searchOrOptions === 'object' && searchOrOptions !== null ? searchOrOptions : options;
+
     return this.httpService.resource<CourseCohortPageResponse>(() => {
       const status = statusSignal?.();
       const page = pageSignal?.() ?? 0;
@@ -339,11 +397,31 @@ export class CoursesService {
       if (status && status !== 'ALL') {
         params.set('status', status);
       }
+      const search = searchSignal?.().trim();
+      if (search && search.length >= 3) params.set('search', search);
       return {
         url: `/course/course-cohorts/me?${params.toString()}`,
-        ...quietOptions(options.quiet),
+        ...quietOptions(effectiveOptions.quiet),
       };
     });
+  }
+
+  /**
+   * Active cohorts of the authenticated user for the shell's course switcher. It loads only
+   * while `enabled` answers true, and a failure stays silent: `value()` stays undefined instead of
+   * throwing, so the rest of the shell keeps working without the courses.
+   */
+  getMyActiveCohortsResource(enabled: () => boolean): SafeResource<CourseCohortPageResponse> {
+    return safeResource(
+      this.httpService.resource<CourseCohortPageResponse>(() =>
+        enabled()
+          ? {
+              url: '/course/course-cohorts/me?page=0&size=100&status=ACTIVE',
+              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            }
+          : undefined,
+      ),
+    );
   }
 
   /**

@@ -31,6 +31,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import {
   challengeMutationErrorKey,
@@ -41,7 +42,6 @@ import { watchChallengeResourceRetries } from '../../data-access/challenge-resou
 import { FieldHelpComponent } from '../../ui/field-help/field-help.component';
 import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { ChallengesService } from '../../data-access/challenges.service';
-import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
 import {
   ChallengeDifficulty,
   ChallengeStatus,
@@ -109,6 +109,13 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   private readonly injector = inject(Injector);
   private readonly service = inject(ChallengesService);
   private readonly authoringParameters = inject(AuthoringParametersService);
+
+  /** The base XP could not be loaded, which leaves its field blocked. */
+  protected readonly xpUnavailable = computed(() => this.authoringParameters.failed());
+
+  protected retryXpParameters(): void {
+    this.authoringParameters.reload();
+  }
   private readonly router = inject(Router);
   private readonly settingsForm = viewChild(ChallengeSettingsFormComponent);
 

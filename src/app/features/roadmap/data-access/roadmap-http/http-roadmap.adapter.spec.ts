@@ -222,8 +222,9 @@ class HttpGenericServiceStub {
     return of(wrap({ mode: 'OR', prerequisiteNodeIds: ['n-1'] }) as T);
   }
 
-  delete<T>(endpoint: string): Observable<T> {
+  delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
     this.lastEndpoint = endpoint;
+    this.lastOptions = options;
     return of(undefined as T);
   }
 }
@@ -402,7 +403,7 @@ describe('HttpRoadmapAdapter', () => {
     });
   });
 
-  it('reorders sections sequentially, sending PUT only for sections whose order changed, preserving biome (T-62.5)', () => {
+  it('reorders a root section swap with a single PATCH, preserving other fields (T-23a)', () => {
     const sections: BackendRoadmapResponse = {
       ...ROADMAP,
       sections: [
@@ -417,16 +418,9 @@ describe('HttpRoadmapAdapter', () => {
     adapter.reorderSections('c-1', ['s-2', 's-1', 's-3']).subscribe(() => (done = true));
 
     expect(done).toBe(true);
-    expect(httpService.putCalls).toEqual([
-      {
-        endpoint: '/roadmap/sections/s-2',
-        body: { name: 'Unit 2', sortOrder: 1, biome: 'DESERT' },
-      },
-      {
-        endpoint: '/roadmap/sections/s-1',
-        body: { name: 'Unit 1', sortOrder: 2, biome: 'SNOW' },
-      },
-    ]);
+    expect(httpService.writeEndpoints).toEqual(['/roadmap/sections/s-2']);
+    expect(httpService.lastBody).toEqual({ sortOrder: 1 });
+    expect(httpService.putCalls).toEqual([]);
   });
 
   it('reorderSections sends no requests when order is unchanged (T-62.5)', () => {
@@ -1327,6 +1321,8 @@ describe('HttpRoadmapAdapter', () => {
     adapter.getNodeDetail('c-1', 'n-1').subscribe(d => (detail = d));
 
     expect(httpService.lastEndpoint).toBe('/roadmap/courses/c-1/nodes/n-1');
+    // The reading panel says a 403 is not the student's content: no global toast on top.
+    expect(httpService.getOptions.at(-1)?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(detail).toEqual({
       id: 'n-1',
       status: 'unlocked',
@@ -1583,6 +1579,8 @@ describe('HttpRoadmapAdapter', () => {
 
       expect(httpService.lastEndpoint).toBe('/roadmap/roadmaps/r-1/hidden-relation-types');
       expect(httpService.lastBody).toEqual({ hiddenTypes: ['requires', 'related_to'] });
+      // The store tells the failure in its own toast.
+      expect(httpService.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(done).toBe(true);
     });
 
@@ -1662,6 +1660,36 @@ describe('HttpRoadmapAdapter', () => {
       expect(error).toMatchObject({ status: 409, code: 'relation.duplicate' });
     });
   });
+
+  describe('one message per failure (audit 2026-10-27, theme 01)', () => {
+    const quiet = (options: RequestOptions | undefined): boolean | undefined =>
+      options?.context?.get(SKIP_ERROR_TOAST);
+
+    it('sends every write without the global toast: the store says what failed', () => {
+      adapter.removeActivity('c-1', 's-1', 'n-1').subscribe();
+      expect(quiet(httpService.lastOptions)).toBe(true);
+      adapter.updateRules('c-1', 'n-2', 'OR', ['n-1']).subscribe();
+      expect(quiet(httpService.lastOptions)).toBe(true);
+      adapter.updateSection('c-1', 's-1', { name: 'Unit', xpThreshold: 0 }).subscribe();
+      expect(quiet(httpService.lastOptions)).toBe(true);
+    });
+
+    it('reads the roadmap a write needs without the toast too: its failure is the write failing', () => {
+      adapter.addSection('c-1', { name: 'Unit 2', xpThreshold: 0 }).subscribe();
+
+      expect(httpService.getOptions.map(quiet)).toEqual([true]);
+      expect(quiet(httpService.lastOptions)).toBe(true);
+    });
+
+    it('syncs the units and lists the materials quietly: the editor shows those failures', () => {
+      httpService.postResult = ROADMAP;
+      adapter.syncSections('c-1').subscribe();
+      expect(quiet(httpService.lastOptions)).toBe(true);
+
+      adapter.listSectionMaterials('c-1', []).subscribe();
+      expect(quiet(httpService.getOptions.at(-1))).toBe(true);
+    });
+  });
 });
 
 describe('HttpRoadmapAdapter reading progress through the HTTP interceptor', () => {
@@ -1715,5 +1743,22 @@ describe('HttpRoadmapAdapter reading progress through the HTTP interceptor', () 
     expect(failure).toBeInstanceOf(RoadmapApiError);
     expect(failure?.status).toBe(403);
     expect(failure?.code).toBe('student.not-enrolled');
+  });
+
+  it('does not toast a failed write: the store reports it once, in its own words', () => {
+    let failure: RoadmapApiError | undefined;
+    adapter
+      .removeActivity('c-1', 's-1', 'n-1')
+      .subscribe({ error: (error: RoadmapApiError) => (failure = error) });
+
+    http
+      .expectOne('/api/roadmap/nodes/n-1')
+      .flush(
+        { type: 'about:blank', title: 'Server error', status: 500, code: 'INTERNAL_ERROR' },
+        { status: 500, statusText: 'Server Error' },
+      );
+
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(failure?.status).toBe(500);
   });
 });

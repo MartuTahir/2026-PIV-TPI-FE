@@ -374,6 +374,26 @@ describe('ChallengeLibraryPageComponent', () => {
     expect(component.rows()).toHaveLength(1);
   });
 
+  it('shows a failed load as an announced error state with the retry inside it', async () => {
+    request().flush({}, { status: 502, statusText: 'Bad Gateway' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const state = root.querySelector('app-error-state');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(state?.textContent).toContain('No pudimos cargar la biblioteca');
+    const retry = Array.from(state?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Reintentar'),
+    );
+    expect(retry).toBeDefined();
+    expect(root.querySelector('generic-callout')).toBeNull();
+
+    retry!.click();
+    fixture.detectChanges();
+    await respond();
+    expect(component.rows()).toHaveLength(1);
+  });
+
   it('explains forbidden responses', async () => {
     request().flush({}, { status: 403, statusText: 'Forbidden' });
     await fixture.whenStable();

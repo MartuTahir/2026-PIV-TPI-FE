@@ -200,6 +200,10 @@ export class GradingPlanTabComponent {
   readonly navCollapsed = signal(false);
   readonly addOpen = signal(false);
   readonly presetKey = signal(CUSTOM_PRESET_KEY);
+  /** What the "Starting point" select shows: back to the one in force when a change is cancelled. */
+  readonly presetChoice = linkedSignal(() => this.presetKey());
+  /** The level or template that would replace the edited evaluations, until it is confirmed. */
+  readonly pendingPreset = signal<string | null>(null);
   readonly activeView = signal('edit');
   readonly simulationResult = signal<GradingPlanSimulationResponse | null>(null);
   readonly simulationLoading = signal(false);
@@ -209,6 +213,10 @@ export class GradingPlanTabComponent {
   private readonly serverIssues = signal<readonly PlanIssue[]>([]);
   /** The backend rejected the plan as a whole, without saying which field. */
   readonly rejectedAsWhole = signal(false);
+  /** The last save failure is shown only on the form (marked problems or a rejected plan). */
+  readonly saveFailureInline = computed(
+    () => this.rejectedAsWhole() || this.serverIssues().length > 0,
+  );
   /**
    * The plan the backend holds now, after a save answered 409. The teacher's draft is kept: the next
    * save starts from this candidate, unless they choose to load it instead of their edits.
@@ -542,41 +550,45 @@ export class GradingPlanTabComponent {
       return;
     }
     this.saving.set(true);
-    this.service.save(this.challengeId(), this.expectedCandidateId(), draft).subscribe({
-      next: saved => {
-        this.state.set(saved);
-        this.clearConflict();
-        this.saving.set(false);
-        this.serverIssues.set([]);
-        this.rejectedAsWhole.set(false);
-        // A backend that does not know the teacher's rules ignores them and answers the plan it already
-        // had: say so and keep the text, instead of showing a prompt that is not the one that was written.
-        const sent = draft.promptInstructions ?? null;
-        if (sent !== null && (saved.candidate?.document.promptInstructions ?? null) !== sent) {
-          this.draft.set(draft);
-          this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.notStored'));
+    this.service
+      .save(this.challengeId(), this.expectedCandidateId(), draft, options?.approvePrompts ?? false)
+      .subscribe({
+        next: saved => {
+          this.state.set(saved);
+          this.clearConflict();
+          this.saving.set(false);
+          this.serverIssues.set([]);
+          this.rejectedAsWhole.set(false);
+          // A backend that does not know the teacher's rules ignores them and answers the plan it already
+          // had: say so and keep the text, instead of showing a prompt that is not the one that was written.
+          const sent = draft.promptInstructions ?? null;
+          if (sent !== null && (saved.candidate?.document.promptInstructions ?? null) !== sent) {
+            this.draft.set(draft);
+            this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.notStored'));
+            options?.onSettled?.(false);
+            return;
+          }
+          if (options?.approvePrompts) {
+            this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approvedToast'));
+          } else if (!options?.quietSuccess) {
+            const active =
+              !!saved.active && saved.active.planVersionId === saved.candidate?.planVersionId;
+            this.toast.success(
+              this.i18n.t(
+                active
+                  ? 'rubricAuthoring.gradingPlan.saved.active'
+                  : 'rubricAuthoring.gradingPlan.saved.waiting',
+              ),
+            );
+          }
+          options?.onSettled?.(true);
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.handleSaveError(error);
           options?.onSettled?.(false);
-          return;
-        }
-        if (!options?.quietSuccess) {
-          const active =
-            !!saved.active && saved.active.planVersionId === saved.candidate?.planVersionId;
-          this.toast.success(
-            this.i18n.t(
-              active
-                ? 'rubricAuthoring.gradingPlan.saved.active'
-                : 'rubricAuthoring.gradingPlan.saved.waiting',
-            ),
-          );
-        }
-        options?.onSettled?.(true);
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.handleSaveError(error);
-        options?.onSettled?.(false);
-      },
-    });
+        },
+      });
   }
 
   /** Goes back to the last saved plan. */
@@ -725,6 +737,28 @@ export class GradingPlanTabComponent {
   adjustWeights(): void {
     const draft = this.draft();
     if (draft && !this.saving()) this.edit({ ...draft, items: adjustPlanWeights(draft.items) });
+  }
+
+  /**
+   * A level or a template replaces every evaluation of the draft: with unsaved edits it is asked
+   * first, so they are not lost by a pick in a select.
+   * @param id the level or template picked
+   */
+  requestPreset(id: string): void {
+    if (id === this.presetKey()) return;
+    if (this.isDirty()) this.pendingPreset.set(id);
+    else this.choosePreset(id);
+  }
+
+  confirmPreset(): void {
+    const id = this.pendingPreset();
+    this.pendingPreset.set(null);
+    if (id !== null) this.choosePreset(id);
+  }
+
+  cancelPreset(): void {
+    this.pendingPreset.set(null);
+    this.presetChoice.set(this.presetKey());
   }
 
   choosePreset(id: string): void {
@@ -935,6 +969,11 @@ export class GradingPlanTabComponent {
   /** Approves the prompts the teacher read, one after the other, and reads the plan once. */
   approvePrompts(entries: readonly PlanPromptEntry[]): void {
     if (this.approving() !== null || entries.length === 0) return;
+    if (!this.showReview()) {
+      // A draft has nothing saved to approve: one request saves the plan and approves what it renders.
+      this.saveChanges({ approvePrompts: true });
+      return;
+    }
     const challengeId = this.challengeId();
     this.approving.set(entries[0].itemId);
     // Lazy, so a failure stops the chain before the next prompt is sent.
@@ -1092,17 +1131,14 @@ export class GradingPlanTabComponent {
       });
       return;
     }
+    // A refused plan is explained once, on the form: the summary callout and the marked fields,
+    // or the callout of a plan rejected as a whole. No toast repeats them.
     if (error instanceof GradingPlanWriteError && error.issues.length > 0) {
       this.serverIssues.set(locateServerIssues(error.issues));
-      this.toast.error(this.i18n.t('rubricAuthoring.saveInvalid'));
       return;
     }
     if (error instanceof GradingPlanWriteError && error.isSemantic) {
       this.rejectedAsWhole.set(true);
-      this.toast.error(
-        this.i18n.t('rubricAuthoring.invalid'),
-        this.i18n.t('rubricAuthoring.gradingPlan.invalidDetail'),
-      );
       return;
     }
     // The backend text never reaches the toast: say it in our own words.

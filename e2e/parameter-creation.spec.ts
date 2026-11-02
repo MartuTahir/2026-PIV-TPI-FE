@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+const authMockBaseUrl = process.env['E2E_AUTH_MOCK_URL'] ?? 'http://127.0.0.1:8001';
+
 // Synthetic COURSE capabilities exercise the course-parameter catalog and supplied metadata.
 // The production T10 rules are SYSTEM capabilities, created from system settings instead.
 // This fixture checks the UI flow, not the published Roadmap parameter contract.
@@ -72,16 +74,36 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
     });
   });
 
-  const login = await page.request.post('/api/users/public/auth/login', {
-    data: { email: 'admin@utn.edu.ar', password: 'admin123' },
-  });
-  expect(login.ok()).toBeTruthy();
+  const login = await page.request.post(
+    new URL('/api/users/public/auth/login', authMockBaseUrl).toString(),
+    {
+      data: { email: 'admin@utn.edu.ar', password: 'admin123' },
+    },
+  );
+  expect(login.ok(), await login.text()).toBeTruthy();
   const challenge = await login.json();
   expect(challenge.challengeId, JSON.stringify(challenge)).toBeTruthy();
-  const verified = await page.request.post('/api/users/public/auth/2fa/verify', {
-    data: { challengeId: challenge.challengeId, code: '000000' },
-  });
+  const verified = await page.request.post(
+    new URL('/api/users/public/auth/2fa/verify', authMockBaseUrl).toString(),
+    { data: { challengeId: challenge.challengeId, code: '000000' } },
+  );
   expect(verified.ok(), await verified.text()).toBeTruthy();
+  const sessionCookie = (await verified.headersArray()).find(
+    header => header.name.toLowerCase() === 'set-cookie',
+  )?.value;
+  expect(sessionCookie).toBeTruthy();
+  const [cookiePair] = sessionCookie!.split(';');
+  const cookieSeparator = cookiePair.indexOf('=');
+  await page.context().addCookies([
+    {
+      name: cookiePair.slice(0, cookieSeparator),
+      value: cookiePair.slice(cookieSeparator + 1),
+      domain: new URL(authMockBaseUrl).hostname,
+      path: '/',
+      httpOnly: true,
+      sameSite: 'Lax',
+    },
+  ]);
 
   await page.goto('/admin/parameters');
   await page
@@ -90,27 +112,30 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
     .click();
 
   await page.getByRole('combobox', { name: 'Área de la plataforma' }).selectOption('T02_COURSES');
-  await expect(page.getByText('Esta área no ofrece ajustes disponibles')).toBeVisible();
+  await expect(
+    page.getByText(
+      'El cat\u00e1logo de esta \u00e1rea no ofrece par\u00e1metros disponibles para crear',
+    ),
+  ).toBeVisible();
 
   await page.getByRole('combobox', { name: 'Área de la plataforma' }).selectOption('T10_ROADMAP');
-  const capabilityPicker = page.getByRole('combobox', { name: 'Ajuste disponible' });
-  await capabilityPicker.fill('Profundidad máxima');
-  await expect(page.getByRole('option', { name: /Profundidad máxima de reglas/ })).toBeVisible();
-  await capabilityPicker.press('ArrowDown');
-  await capabilityPicker.press('Enter');
+  const capabilitySearch = page.getByRole('searchbox', { name: 'Buscar par\u00e1metro' });
+  await capabilitySearch.fill('Profundidad m\u00e1xima');
+  const capabilityOption = page.getByRole('radio', { name: /Profundidad m\u00e1xima de reglas/ });
+  await expect(capabilityOption).toBeVisible();
+  await capabilityOption.check();
 
-  await page.getByRole('button', { name: 'Siguiente' }).click();
-  await expect(page.getByText('t10.rules.max_depth')).toBeVisible();
-  await expect(page.locator('generic-data-list')).toBeVisible();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByText(roadmapCapability.name).first()).toBeVisible();
+  await expect(page.locator('generic-disclosure')).toBeVisible();
   await expect(page.locator('.rules-fieldset')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.screenshot({ path: 'test-results/parameter-create-drawer-desktop.png' });
   await page.setViewportSize({ width: 320, height: 700 });
-  await expect(page.getByRole('spinbutton', { name: 'Valor inicial por defecto' })).toBeVisible();
+  const defaultValue = page.getByRole('spinbutton', { name: 'Valor inicial' });
+  await expect(defaultValue).toBeVisible();
   await page.screenshot({ path: 'test-results/parameter-create-drawer-mobile.png' });
-  await page.getByRole('spinbutton', { name: 'Valor inicial por defecto' }).fill('7');
-  await page.getByRole('button', { name: 'Crear parámetro' }).last().click();
-
+  await defaultValue.fill('7');
+  await defaultValue.press('Enter');
   await expect
     .poll(() => created)
     .toEqual({

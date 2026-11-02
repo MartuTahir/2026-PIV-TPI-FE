@@ -350,7 +350,7 @@ export class AiConsumptionService {
   }
 
   /**
-   * Sets the total of a course [3.7.0, not merged yet]. The total is versioned.
+   * Sets the total of a course (3.7.0). The total is versioned.
    *
    * @param courseCohortId course to update.
    * @param body total and reason.

@@ -3,7 +3,8 @@ import { computed, effect, inject, Injectable, Injector, signal } from '@angular
 
 import { Observable, of } from 'rxjs';
 
-import { AccentService } from '../accent/accent.service';
+import { AccentService } from '@2026-p4-fe/ui';
+
 import { HttpGenericService } from '../http';
 import { API } from '../config/api.config';
 import { SKIP_ERROR_TOAST } from '../interceptors/auth-context.tokens';

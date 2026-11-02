@@ -197,6 +197,15 @@ describe('MainLayoutComponent', () => {
     expect(links).toEqual(backofficeNavigation(() => true).primary.map(item => item.path));
   });
 
+  it('keeps the rail for roles with more than the home and the courses', () => {
+    create('STUDENT');
+    expect(host.querySelector('app-sidebar')).not.toBeNull();
+
+    TestBed.resetTestingModule();
+    create('ADMIN');
+    expect(host.querySelector('app-sidebar')).not.toBeNull();
+  });
+
   it('uses the platform home and omits organization courses for a platform session', async () => {
     create('ADMIN', null, {}, null);
     await router.navigateByUrl('/platform');

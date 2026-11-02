@@ -8,8 +8,14 @@ import {
 import { catchError, map, throwError } from 'rxjs';
 import { camelToSnake, snakeToCamel, transformKeys } from '../utils/case-converter.util';
 
-/** Cohort parameter identifiers (e.g. PAR-03) are backend-defined map keys. */
-const preserveCohortParameterKeys = { preserveChildKeysFor: ['parameters'] } as const;
+/**
+ * Dynamic map keys defined by the backend that must keep their literal identifier:
+ * cohort parameters (e.g. PAR-03) and the PAR-01 difficulty map (`very_hard` must not
+ * become `veryHard`, since the backend stores and validates the opaque key).
+ */
+const preserveCohortParameterKeys = {
+  preserveChildKeysFor: ['parameters', 'difficulty_options', 'difficultyOptions'],
+} as const;
 
 /**
  * Binary payloads (multipart/form-data, file blobs, raw byte buffers) must not

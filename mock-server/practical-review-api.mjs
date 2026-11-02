@@ -7,6 +7,7 @@
 
 const ENGINE = '/api/engine-challenge';
 const PRACTICAL = '/api/practical-challenge';
+const ACCOUNTING = '/api/accounting';
 const ATTEMPT_ID = 'attempt-review-demo';
 const CHALLENGE_ID = 'challenge-review-demo';
 const COURSE_ID = 'course-review-demo';
@@ -121,6 +122,15 @@ const scenarios = {
     criteriaScores: [88, 82, 70],
     modifiers: [],
   },
+  'failed-life-lost': {
+    score: 45,
+    verdict: 'FAILED',
+    experience: 20,
+    baseRowExperience: [10, 6, 4],
+    criteriaScores: [50, 45, 30],
+    modifiers: [],
+    lifeLost: true,
+  },
   'high-xp': {
     score: 83,
     verdict: 'PASSED',
@@ -136,6 +146,30 @@ function scenarioFor(attemptId) {
   const name = attemptId.replace(/^attempt-review-demo-?/, '') || 'passed-boost-80';
   return scenarios[name] ?? scenarios['passed-boost-80'];
 }
+
+/** A deduction of one life in the student's ledger, kept with the attempt that cost it. */
+const lifeDeduction = (attemptId, livesAfter, createdAt) => ({
+  id: `lives-${attemptId}`,
+  quantity: -1,
+  lives_after: livesAfter,
+  movement_type: 'CHALLENGE_DEDUCT',
+  source_reference_id: attemptId,
+  description: null,
+  created_datetime: createdAt,
+  reversion_of_id: null,
+  reversed_by_entry_id: null,
+});
+
+/**
+ * The student's lives ledger: a deduction for each scenario that cost a life, and one of an older
+ * attempt, so the review must find its own attempt and not just any deduction.
+ */
+const livesLedger = () => [
+  ...Object.entries(scenarios)
+    .filter(([, scenario]) => scenario.lifeLost)
+    .map(([name]) => lifeDeduction(`${ATTEMPT_ID}-${name}`, 2, new Date().toISOString())),
+  lifeDeduction(`${ATTEMPT_ID}-older`, 3, '2026-10-19T10:00:00.000Z'),
+];
 
 const resultFor = attemptId => {
   const scenario = scenarioFor(attemptId);
@@ -254,6 +288,7 @@ export function registerPracticalReviewMock(app, { requireSession }) {
 
   app.get(`${ENGINE}/attempts/me`, (req, res) => {
     if (!requireMockSession(req, res, requireSession)) return;
+    const scenario = scenarioFor(req.query.attemptId ?? ATTEMPT_ID);
     res.json({
       content: [
         {
@@ -265,9 +300,9 @@ export function registerPracticalReviewMock(app, { requireSession }) {
             attempt_id: req.query.attemptId ?? ATTEMPT_ID,
             attempt_number: 2,
             status: 'COMPLETED',
-            score: 83,
-            effective_score: 83,
-            verdict: 'PASSED',
+            score: scenario.score,
+            effective_score: scenario.score,
+            verdict: scenario.verdict,
             late: false,
             submitted_at: SUBMITTED_AT,
           },
@@ -276,6 +311,19 @@ export function registerPracticalReviewMock(app, { requireSession }) {
       page: Number(req.query.page ?? 0),
       size: Number(req.query.size ?? 48),
       total_elements: 1,
+      total_pages: 1,
+    });
+  });
+
+  // The review page looks the attempt up in the whole ledger of the course.
+  app.get(`${ACCOUNTING}/courses/:courseId/accounts/me/lives-movements`, (req, res) => {
+    if (!requireMockSession(req, res, requireSession)) return;
+    const content = livesLedger();
+    res.json({
+      content,
+      page: 0,
+      size: content.length,
+      total_elements: content.length,
       total_pages: 1,
     });
   });

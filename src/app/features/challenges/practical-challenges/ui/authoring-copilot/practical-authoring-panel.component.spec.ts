@@ -291,12 +291,14 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(text).not.toContain('src/main/Main.java');
     expect(text).not.toContain('main/Main.java');
     const names = Array.from(
-      host().querySelectorAll<HTMLElement>('[data-testid="copilot-preview-file"]'),
-    ).map(button => button.textContent?.trim());
+      host().querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    ).map(input =>
+      input.closest('label')?.querySelector('.tpi-check-text > span')?.textContent?.trim(),
+    );
     expect(names).toEqual(['Main.java', 'Main.java']);
   });
 
-  it('keeps duplicate basenames selectable and previewable by their full path', () => {
+  it('changes selection from the checkbox and opens the diff from the filename', () => {
     const duplicateChanges: readonly AuthoringFileChange[] = [
       {
         path: 'src/main/Main.java',
@@ -322,18 +324,24 @@ describe('PracticalAuthoringPanelComponent', () => {
 
     const rows = host().querySelectorAll<HTMLElement>('.proposal-file');
     expect(rows.length).toBe(2);
-    expect(rows[0].textContent).toContain('Incluir Main.java');
-    expect(rows[1].textContent).toContain('Incluir Main.java');
+    expect(rows[0].textContent).toContain('Main.java');
+    expect(rows[1].textContent).toContain('Main.java');
     expect(rows[1].querySelector('[role="group"]')?.getAttribute('aria-label')).toBe(
       'src/test/Main.java',
     );
 
     rows[1].querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
+    expect(previewed).toEqual([]);
 
-    const preview = rows[1].querySelector<HTMLButtonElement>('button')!;
-    expect(preview.getAttribute('aria-label')).toContain('src/test/Main.java');
+    const preview = rows[1].querySelector<HTMLButtonElement>(
+      '[data-testid="copilot-file-preview"] button',
+    )!;
+    expect(preview.textContent?.trim()).toBe('Main.java');
+    expect(preview.getAttribute('aria-label')).toBe('Ver el cambio de src/test/Main.java');
+    expect(preview.getAttribute('aria-label')).toContain(preview.textContent?.trim());
     preview.click();
+    expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
     expect(previewed).toEqual(['src/test/Main.java']);
   });
 

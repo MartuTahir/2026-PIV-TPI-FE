@@ -1,27 +1,30 @@
-<section class="quiz-page" [attr.aria-busy]="submitting()">
-  <header class="page-header">
-    <div class="page-title">
-      <!-- Back goes to the previous step; the first step has none. -->
-      @if (previousStepLabel(); as previous) {
-        <generic-button
-          class="back-button"
-          variant="ghost"
-          [title]="'myQuiz.composer.previousStep' | t"
-          (click)="goToStep(stepIndex() - 1)"
-        >
-          <span class="back-arrow" aria-hidden="true">←</span>
-          {{ previous }}
-        </generic-button>
-      }
-      <!-- The page keeps its heading; past step 1 the back button names where it goes instead. -->
-      <generic-title [level]="1" [class.sr-only]="stepIndex() > 0">
-        {{ (isEditing() ? 'myQuiz.edit.title' : 'myQuiz.title') | t }}
-      </generic-title>
-    </div>
+<section class="quiz-page" [class.is-embedded]="embedded()" [attr.aria-busy]="submitting()">
+  <!-- Embedded, the page that holds the composer has the heading, the steps and the review. -->
+  @if (!embedded()) {
+    <header class="page-header">
+      <div class="page-title">
+        <!-- Back goes to the previous step; the first step has none. -->
+        @if (previousStepLabel(); as previous) {
+          <generic-button
+            class="back-button"
+            variant="ghost"
+            [title]="'myQuiz.composer.previousStep' | t"
+            (click)="goToStep(stepIndex() - 1)"
+          >
+            <span class="back-arrow" aria-hidden="true">←</span>
+            {{ previous }}
+          </generic-button>
+        }
+        <!-- The page keeps its heading; past step 1 the back button names where it goes instead. -->
+        <generic-title [level]="1" [class.sr-only]="stepIndex() > 0">
+          {{ (isEditing() ? 'myQuiz.edit.title' : 'myQuiz.title') | t }}
+        </generic-title>
+      </div>
 
-    <!-- The navigation of the quiz lives in the footer, next to the score and the save. The
+      <!-- The navigation of the quiz lives in the footer, next to the score and the save. The
          view (classic or arcade) is the student's to pick when the attempt opens. -->
-  </header>
+    </header>
+  }
 
   @if (isEditing()) {
     @switch (editLoad()) {
@@ -177,15 +180,17 @@
   }
 
   @if (showComposer()) {
-    <nav class="compose-stepper" [attr.aria-label]="'myQuiz.composer.steps.label' | t">
-      <generic-stepper
-        [steps]="stepperSteps()"
-        [currentIndex]="stepIndex()"
-        (stepClick)="goToStep($event.index)"
-      />
-    </nav>
+    @if (!embedded()) {
+      <nav class="compose-stepper" [attr.aria-label]="'myQuiz.composer.steps.label' | t">
+        <generic-stepper
+          [steps]="stepperSteps()"
+          [currentIndex]="stepIndex()"
+          (stepClick)="goToStep($event.index)"
+        />
+      </nav>
+    }
 
-    @if (step() === 'compose') {
+    @if (step() === 'compose' || embedded()) {
       <div class="workspace">
         <section class="quiz-panel" aria-labelledby="quiz-questions-title">
           <header class="quiz-head">
@@ -308,9 +313,10 @@
         [randomOrder]="randomOrder()"
         [randomOrderHint]="randomOrderHint()"
         [canSave]="canSave()"
-        [blockedReason]="problem()?.text ?? null"
-        [blockedPosition]="problem()?.position ?? null"
+        [blockedReason]="(embedded() ? contentProblem() : problem())?.text ?? null"
+        [blockedPosition]="(embedded() ? contentProblem() : problem())?.position ?? null"
         [submitError]="submitError()"
+        [reviewHidden]="embedded()"
         (split)="splitPointsEvenly()"
         (navigationChange)="onNavigationChange($event)"
         (randomOrderChange)="onRandomOrderChange($event)"

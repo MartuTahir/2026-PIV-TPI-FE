@@ -10,7 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { HttpContext, HttpErrorResponse } from '@angular/common/http';
+import { HttpContext } from '@angular/common/http';
 import { NgTemplateOutlet } from '@angular/common';
 import { Observable, catchError, of, switchMap } from 'rxjs';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
@@ -42,7 +42,9 @@ import {
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
+import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
+import { AttemptLifeComponent } from '../../../../accounting/pages/attempt-life/attempt-life.component';
 
 import { ChallengeVariant } from '../../../practical-challenges/data-access/challenge-variants.models';
 import { variantLabel } from '../../../practical-challenges/data-access/challenge-variants.rules';
@@ -215,6 +217,7 @@ const stateOf = (failure: CodeFailure | null, loaded: boolean): CodeState => {
   providers: [AttemptFeedbackService],
   imports: [
     NgTemplateOutlet,
+    AttemptLifeComponent,
     GenericTabs,
     BackLinkComponent,
     RouterLink,
@@ -910,11 +913,11 @@ export class PracticalReviewPageComponent {
       this.knownRegrades()?.regrades.find(item => item.codeReviewId === round.reviewId) ?? null
     );
   });
-  /** With the feature off the routes answer 404: there is nothing to offer, not even the button. */
-  readonly regradeHidden = computed(() => {
-    const error = this.regrades.error();
-    return error instanceof HttpErrorResponse && error.status === 404;
-  });
+  /**
+   * With the feature off the routes answer 404 (plain or problem+json, such as the Gateway's
+   * `route-not-found`): there is nothing to offer, not even the button.
+   */
+  readonly regradeHidden = computed(() => httpStatusOf(this.regrades.error()) === 404);
   /** Offered only after one successful read says the feature answers; never while it is unknown. */
   readonly regradeOffered = computed(
     () => this.regradeRound() !== null && this.knownRegrades() !== null && !this.regradeHidden(),

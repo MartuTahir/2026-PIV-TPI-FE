@@ -32,6 +32,8 @@ export interface ChallengeVariantRow {
   readonly creationDatetime: string;
   /** Whether a FAILED row may be retried, as the provisioning status endpoint says. */
   readonly retryable: boolean;
+  /** Code the service gave for the failure of a FAILED row; null when it did not give one. */
+  readonly errorCode: string | null;
 }
 
 /** Longest name the panel accepts for a variant. */

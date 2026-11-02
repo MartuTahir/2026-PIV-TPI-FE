@@ -23,6 +23,7 @@ import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-acce
 import { AvatarModularService } from '../../data-access/avatar-modular.service';
 import { Harbor3dService } from '../../data-access/harbor-3d.service';
 import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
+import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/harbor-course-sidebar.component';
 import { HarborPageComponent } from './harbor-page.component';
 
 class CohortFacadeStub {
@@ -253,6 +254,20 @@ describe('HarborPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.error3d()).toBeNull();
+  });
+  it('navigates to roadmap play with from=harbor when a course is opened', async () => {
+    const { fixture } = await createPage();
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const sidebar = fixture.debugElement.query(By.directive(HarborCourseSidebarComponent))
+      ?.componentInstance as HarborCourseSidebarComponent;
+    sidebar.courseOpened.emit('c-1');
+
+    expect(navigateSpy).toHaveBeenCalledWith(['/roadmap/play', 'c-1'], {
+      queryParams: { from: 'harbor' },
+      state: { from: 'harbor' },
+    });
   });
 });
 
