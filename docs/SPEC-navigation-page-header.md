@@ -1,6 +1,10 @@
 # SPEC — One page header and one tab bar for the whole app
 
-> **Superseded in part.** `<app-page>` is no longer mandatory on every screen, and the breadcrumb moves to its own line under the top bar. `docs/design/navigation.md` is the current standard; phase 1 of this plan does not continue as written.
+> **Superseded in part.** `docs/design/navigation.md` is the current standard. This plan stays for its reasoning; where they differ, that file wins.
+>
+> - **No longer applies:** decision 1 (`<app-page>` on every screen) and decision 7 (the breadcrumb is now on its own line under the top bar) in §2; the screen-by-screen migration of §5, §6 and §10; the first line of §9. Do not migrate a screen only to adopt `<app-page>`.
+> - **Done:** §3 and §4 (phase 0): `<app-page>`, `<app-route-tabs>` and `scripts/check-back-links.mjs` exist.
+> - **Still applies:** decisions 2 to 6 in §2, and the allow-list of `check-back-links.mjs`, which may only shrink.
 
 Plan for an agent (Antigravity or any other) to unify how every screen says where the user is and how
 to get out of it. Self-contained: read this file, `AGENTS.md`, `docs/design/navigation.md` and
