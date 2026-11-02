@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import * as THREE from 'three';
 
+import { releaseRenderer } from '../../../../core/three/release-renderer';
+
 import {
   ICON_CAMERA_POSITION,
   buildIconObject,
@@ -68,8 +70,7 @@ export class Icon3dComponent implements AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     if (this.renderer) {
       try {
-        this.renderer.forceContextLoss();
-        this.renderer.dispose();
+        releaseRenderer(this.renderer);
       } catch {
         // Ignored on teardown
       }
