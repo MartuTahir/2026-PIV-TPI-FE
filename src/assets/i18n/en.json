@@ -32094,6 +32094,7 @@
         "onlyExceptions": "Exceptions only",
         "lockedTitle": "This account cannot be edited",
         "lockedDescription": "It is the only active platform super administrator account: if it lost a permission, the platform would have no super administrator.",
+        "packsError": "We could not load the packs you can add. The ones the account already has are unchanged. Retry to add one.",
         "removePack": "Remove pack",
         "removePackAria": "Remove the pack {{ name }}",
         "removePackTitle": "Remove the pack {{ name }}?",
