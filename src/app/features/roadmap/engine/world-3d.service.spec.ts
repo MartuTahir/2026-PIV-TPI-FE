@@ -243,6 +243,27 @@ describe('World3dService zombie biome teardown', () => {
       expect(internals.zombieSkyline?.visible).toBe(true);
       expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
     });
+
+    it('defers building storm sky and ruined skyline when FX is OFF until FX is enabled', () => {
+      const state = world as unknown as {
+        biome: string;
+        environmentGroup: THREE.Group | null;
+      };
+      state.biome = 'zombie';
+      state.environmentGroup = new THREE.Group();
+      internals.scene.add(state.environmentGroup);
+      world.setEffectsEnabled(false);
+
+      internals.applyZombieBackdrop();
+      expect(state.environmentGroup.visible).toBe(true);
+      expect(internals.zombieSkyline).toBeNull();
+
+      world.setEffectsEnabled(true);
+      expect(state.environmentGroup.visible).toBe(false);
+      expect(internals.zombieSkyline).not.toBeNull();
+      expect(internals.zombieSkyline?.visible).toBe(true);
+      expect(internals.scene.background).toEqual(new THREE.Color(0x2a302e));
+    });
   });
 
   describe('buildZombieSkyline', () => {

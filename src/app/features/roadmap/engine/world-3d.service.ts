@@ -172,6 +172,22 @@ const CAMPFIRE_LIGHT = 7;
 /** Walking speed of a patrolling zombie (world units per second). */
 const ZOMBIE_WALK_SPEED = 0.55;
 
+/** Color of the night sky in the ruined zombie landscape. */
+const ZOMBIE_SKY_COLOR = 0x2a302e;
+
+/** Color of the post-apocalyptic fog and horizon haze. */
+const ZOMBIE_HAZE_COLOR = 0x6f7873;
+
+/** Biomes with custom or animated skies that must not be covered by delayed room textures when FX is ON. */
+const IMMERSIVE_SKY_BIOMES: ReadonlySet<Biome> = new Set([
+  'desert',
+  'space',
+  'japan',
+  'zombie',
+  'cyberpunk',
+  'pirate',
+]);
+
 /** Animated campfire: flickering flames, a warm light and rising sparks. */
 interface Campfire {
   flames: THREE.Mesh[];
@@ -1572,14 +1588,10 @@ export class World3dService {
    * Zombie biome backdrop: no tabletop/arcade scenery, a black night and a ruined skyline
    * standing on a dark plain around the island (the store image does not fit the apocalypse).
    */
-  private applyZombieBackdrop(): void {
-    const haze = 0x6f7873;
-    // Centered on the island itself: boundR is measured from the spawn, which is off to one side
-    // of a long island, so a ring sized from it left the blocks very far from the other edge.
+  /** Builds the storm sky and ruined city skyline lazily when FX is active. */
+  private ensureZombieSkyline(): void {
     const { cx, cz, radius: islandR } = this.islandBounds();
     const radius = islandR + 60;
-    // A theme change resets the background and fog above, but the skyline does not depend on the
-    // theme: keep it unless the island it surrounds changed.
     const key = `${cx}|${cz}|${islandR}`;
     if (!this.zombieSkyline || this.zombieSkylineKey !== key) {
       this.disposeZombieBackdrop();
@@ -1600,12 +1612,24 @@ export class World3dService {
         this.logger.error('Zombie skyline could not be built', err);
       });
     }
+  }
+
+  /**
+   * Zombie biome backdrop: no tabletop/arcade scenery, a black night and a ruined skyline
+   * standing on a dark plain around the island (the store image does not fit the apocalypse).
+   */
+  private applyZombieBackdrop(): void {
+    if (this.effectsOn) {
+      this.ensureZombieSkyline();
+    }
 
     if (this.biome === 'zombie') {
       this.applyZombieEffectsState(this.effectsOn);
     } else {
-      this.scene.background = new THREE.Color(0x2a302e);
-      this.scene.fog = new THREE.Fog(haze, radius * 0.5, radius * 2.2);
+      const { radius: islandR } = this.islandBounds();
+      const radius = islandR + 60;
+      this.scene.background = new THREE.Color(ZOMBIE_SKY_COLOR);
+      this.scene.fog = new THREE.Fog(ZOMBIE_HAZE_COLOR, radius * 0.5, radius * 2.2);
     }
   }
 
@@ -2158,6 +2182,8 @@ export class World3dService {
     this.disposeCyberpunkTraffic();
     this.disposeCyberpunkArchitectureFx();
     this.resetJapanState();
+    this.stopJapanClouds();
+    this.stopOcean();
     this.stopMeadowClouds();
     this.currentTheme = initialTheme;
     this.biome = layout.biome ?? 'meadow';
@@ -2413,9 +2439,7 @@ export class World3dService {
       });
       this.skylineClouds = sky.clouds;
       this.neonObjs.push(...sky.objs);
-      const shell = sky.objs.find(o => (o as THREE.InstancedMesh).isInstancedMesh) as
-        THREE.InstancedMesh | undefined;
-      this.cyberpunkSkylineShell = shell ?? null;
+      this.cyberpunkSkylineShell = sky.shell ?? null;
       if (this.cyberpunkSkylineShell) this.cyberpunkSkylineShell.visible = this.effectsOn;
       for (const m of this.neonGlow) m.visible = this.effectsOn;
       for (const c of this.skylineClouds) c.visible = this.effectsOn;
@@ -2892,14 +2916,7 @@ export class World3dService {
       this.environmentGroup = ArcadeBuilder.buildArcadeEnvironment(islandRadius);
       this.scene.add(this.environmentGroup);
 
-      if (this.biome === 'japan' || this.biome === 'pirate') {
-        const ocean = buildOcean();
-        this.ocean = ocean;
-        this.scene.add(ocean.mesh);
-        if (this.biome === 'japan') {
-          this.buildJapanClouds(islandRadius);
-        }
-      }
+      this.setupMaritimeEnvironment(islandRadius);
 
       this.applyRoomLighting('arcade');
     } else if (this.biome === 'meadow') {
@@ -2940,17 +2957,23 @@ export class World3dService {
       this.scene.add(this.environmentGroup);
 
       if (this.biome === 'japan' || this.biome === 'pirate') {
-        const ocean = buildOcean();
-        this.ocean = ocean;
-        this.scene.add(ocean.mesh);
-        if (this.biome === 'japan') {
-          this.buildJapanClouds(islandRadius);
-        }
+        this.setupMaritimeEnvironment(islandRadius);
       } else {
         this.applyTabletopLighting();
       }
     }
     this.applyBiome();
+  }
+
+  /** Shared builder for ocean water and clouds in Japan and Pirate archipelagos. */
+  private setupMaritimeEnvironment(islandRadius: number): void {
+    if (this.biome !== 'japan' && this.biome !== 'pirate') return;
+    const ocean = buildOcean();
+    this.ocean = ocean;
+    this.scene.add(ocean.mesh);
+    if (this.biome === 'japan') {
+      this.buildJapanClouds(islandRadius);
+    }
   }
 
   /** Loads only the active room image, and none for biomes that draw their own sky. */
@@ -2970,18 +2993,7 @@ export class World3dService {
         if (theme === 'arcade') this.arcadeBg = texture;
         else this.tabletopBg = texture;
         if (worldBackgroundAsset(this.biome, this.currentTheme) === url) {
-          if (
-            this.effectsOn &&
-            (this.biome === 'desert' ||
-              (this.biome === 'lava' && this.lavaScenery !== null) ||
-              (this.biome === 'snow' && this.snowScenery !== null) ||
-              (this.biome === 'meadow' && this.currentTheme === 'tabletop') ||
-              this.biome === 'space' ||
-              this.biome === 'japan' ||
-              this.biome === 'zombie' ||
-              this.biome === 'cyberpunk' ||
-              this.biome === 'pirate')
-          ) {
+          if (this.hasActiveImmersiveSky()) {
             return;
           }
           this.scene.background = texture;
@@ -4615,7 +4627,15 @@ export class World3dService {
     this.applyRoomLighting('tabletop');
   }
 
-  /** Shared room style for theme changes and immersive-biome FX resets. */
+  /** True when the active biome draws an animated or custom sky that should not be covered by room textures. */
+  private hasActiveImmersiveSky(): boolean {
+    if (!this.effectsOn) return false;
+    if (this.biome === 'lava') return this.lavaScenery !== null;
+    if (this.biome === 'snow') return this.snowScenery !== null;
+    if (this.biome === 'meadow') return this.currentTheme === 'tabletop';
+    return IMMERSIVE_SKY_BIOMES.has(this.biome);
+  }
+
   private applyRoomLighting(theme: EnvironmentTheme): void {
     const arcade = theme === 'arcade';
     if (this.renderer) {
@@ -4642,6 +4662,7 @@ export class World3dService {
       this.accentLight1.position.set(arcade ? -15 : 0, arcade ? 12 : 15, arcade ? 10 : 0);
       this.accentLight1.color.setHex(arcade ? 0x06b6d4 : 0xf59e0b);
       this.accentLight1.intensity = arcade ? 2.2 : 0.6;
+      this.accentLight1.distance = 70;
       this.accentLight1.visible = true;
     }
     if (this.accentLight2) {
@@ -4649,6 +4670,7 @@ export class World3dService {
         this.accentLight2.position.set(15, 12, 10);
         this.accentLight2.color.setHex(0xec4899);
         this.accentLight2.intensity = 2.2;
+        this.accentLight2.distance = 70;
       }
       this.accentLight2.visible = arcade;
     }
@@ -5257,6 +5279,10 @@ export class World3dService {
       this.scene.fog = new THREE.Fog(style.sky, 50, 140);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
     } else {
+      if (this.accentLight2) {
+        this.accentLight2.distance = 70;
+        this.accentLight2.visible = false;
+      }
       this.applyRoomLighting(this.currentTheme);
     }
   }
@@ -5282,6 +5308,10 @@ export class World3dService {
       this.scene.fog = new THREE.Fog(SPACE_SKY_COLOR, 50, 130);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
     } else {
+      if (this.accentLight2) {
+        this.accentLight2.distance = 70;
+        this.accentLight2.visible = false;
+      }
       this.applyRoomLighting(this.currentTheme);
     }
   }
@@ -5294,16 +5324,17 @@ export class World3dService {
     if (this.biome !== 'zombie') return;
     const style = BIOME_STYLE.zombie;
     if (this.environmentGroup) this.environmentGroup.visible = !on;
-    if (this.zombieSkyline) this.zombieSkyline.visible = on;
 
     if (on) {
-      const haze = 0x6f7873;
-      this.scene.background = new THREE.Color(0x2a302e);
+      this.ensureZombieSkyline();
+      if (this.zombieSkyline) this.zombieSkyline.visible = true;
+      this.scene.background = new THREE.Color(ZOMBIE_SKY_COLOR);
       const { radius: islandR } = this.islandBounds();
       const radius = islandR + 60;
-      this.scene.fog = new THREE.Fog(haze, radius * 0.5, radius * 2.2);
+      this.scene.fog = new THREE.Fog(ZOMBIE_HAZE_COLOR, radius * 0.5, radius * 2.2);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
     } else {
+      if (this.zombieSkyline) this.zombieSkyline.visible = false;
       this.applyRoomLighting(this.currentTheme);
     }
   }
@@ -5360,6 +5391,10 @@ export class World3dService {
         this.accentLight2.visible = true;
       }
     } else {
+      if (this.accentLight2) {
+        this.accentLight2.distance = 70;
+        this.accentLight2.visible = false;
+      }
       this.applyRoomLighting(this.currentTheme);
     }
   }
@@ -5389,6 +5424,10 @@ export class World3dService {
       this.scene.fog = new THREE.Fog(style.sky, 50, 130);
       this.hemiLight?.groundColor.setHex(style.hemiGround);
     } else {
+      if (this.accentLight2) {
+        this.accentLight2.distance = 70;
+        this.accentLight2.visible = false;
+      }
       this.applyRoomLighting(this.currentTheme);
     }
   }
