@@ -1,3 +1,4 @@
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ManageMarketFrameComponent } from '../../ui/manage-market-frame/manage-market-frame.component';
 import { injectStudentMarketLink } from '../../data-access/student-market-link';
 import {
@@ -20,7 +21,6 @@ import { Router } from '@angular/router';
 import {
   GenericButton,
   GenericItemIcon,
-  GenericCallout,
   GenericCheckbox,
   GenericDropdown,
   GenericEmptyState,
@@ -101,7 +101,7 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
     ManageMarketFrameComponent,
     GenericButton,
     GenericItemIcon,
-    GenericCallout,
+    ErrorStateComponent,
 
     GenericCheckbox,
     GenericDropdown,
@@ -215,15 +215,12 @@ function perCourseState<T>(courseId: Signal<string>, initial: T): WritableSignal
             </div>
             <p class="tpi-sr-only" role="status">{{ 'marketplace.goals.student.loading' | t }}</p>
           } @else if (errorMessage(); as message) {
-            <generic-callout
-              tone="danger"
+            <app-error-state
               [title]="'marketplace.goals.student.loadFailedTitle' | t"
-            >
-              <p>{{ message }}</p>
-              <generic-button variant="ghost" size="sm" (click)="goalsResource.reload()">
-                {{ 'marketplace.goals.student.retry' | t }}
-              </generic-button>
-            </generic-callout>
+              [description]="message"
+              [retryLabel]="'marketplace.goals.student.retry' | t"
+              (retry)="goalsResource.reload()"
+            />
           } @else if (statusTotal() === 0) {
             <generic-empty-state
               [title]="'marketplace.goals.student.empty.' + statusFilter() + 'Title' | t"
