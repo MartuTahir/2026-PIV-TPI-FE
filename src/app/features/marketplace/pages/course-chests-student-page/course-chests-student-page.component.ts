@@ -62,6 +62,12 @@ import { MarketHeaderComponent } from '../market-header/market-header.component'
 export const CHEST_COINS_CREDIT_RELOADS_MS: readonly number[] = [2000, 5000, 10000];
 
 /**
+ * When the banner stops saying the coins arrive in seconds, if the balance still lacks them: the
+ * last reload of {@link CHEST_COINS_CREDIT_RELOADS_MS} plus the time its answer takes.
+ */
+export const CHEST_COINS_CREDIT_LATE_MS = 15000;
+
+/**
  * Course chests student page (US-12003 & US-12004).
  * Allows students to browse published chests, inspect possible prizes and odds,
  * and purchase/open chests through an accessible, synchronized prize roulette.
@@ -174,7 +180,12 @@ export const CHEST_COINS_CREDIT_RELOADS_MS: readonly number[] = [2000, 5000, 100
                       @if (wonCoins()) {
                         <!-- Accounting credits the coins after the order is confirmed (DEC-034). -->
                         <span class="won-note">
-                          {{ 'marketplace.chests.student.coinsCreditedSoon' | t }}
+                          {{
+                            (coinsCreditLate()
+                              ? 'marketplace.chests.student.coinsCreditLate'
+                              : 'marketplace.chests.student.coinsCreditedSoon'
+                            ) | t
+                          }}
                         </span>
                       }
                     </span>
@@ -351,6 +362,24 @@ export class CourseChestsStudentPageComponent {
     return prize != null && isCoinsPrize(prize);
   });
 
+  /** Balance the drawn coins should leave: the one before the opening, minus the price, plus them. */
+  private readonly coinsCreditTarget = signal<number | null>(null);
+  /** {@link CHEST_COINS_CREDIT_LATE_MS} went by since the roulette stopped on coins. */
+  private readonly coinsCreditDeadlinePassed = signal(false);
+  /**
+   * The coins did not show up in the balance by {@link CHEST_COINS_CREDIT_LATE_MS}: the banner
+   * stops promising seconds and tells the student to check later. It clears if they arrive.
+   */
+  readonly coinsCreditLate = computed(() => {
+    const target = this.coinsCreditTarget();
+    return (
+      this.wonCoins() &&
+      this.coinsCreditDeadlinePassed() &&
+      target != null &&
+      this.balance() < target
+    );
+  });
+
   /** Balance before the last opening was charged, to know when the coins of its prize arrived. */
   private balanceAtOpen = 0;
   private creditReloads: ReturnType<typeof setTimeout>[] = [];
@@ -412,7 +441,7 @@ export class CourseChestsStudentPageComponent {
       this.purchaseKeys.delete(chest.chestId);
     }
 
-    this.cancelCreditReloads();
+    this.resetCoinsCredit();
     this.balanceAtOpen = this.balance();
     this.purchasing.set(true);
     this.wonPrize.set(null);
@@ -571,7 +600,8 @@ export class CourseChestsStudentPageComponent {
     this.cancelCreditReloads();
     const price = this.selected()?.coinPrice ?? 0;
     const credited = this.balanceAtOpen - price + coinAmount;
-    this.creditReloads = CHEST_COINS_CREDIT_RELOADS_MS.map(delay =>
+    this.coinsCreditTarget.set(credited);
+    const reloads = CHEST_COINS_CREDIT_RELOADS_MS.map(delay =>
       setTimeout(() => {
         if (this.balance() >= credited) {
           this.cancelCreditReloads();
@@ -580,11 +610,26 @@ export class CourseChestsStudentPageComponent {
         this.headerData.reloadAccount();
       }, delay),
     );
+    // After the last read has had time to answer: if the coins are still missing, say so.
+    const deadline = setTimeout(() => {
+      this.coinsCreditDeadlinePassed.set(true);
+      if (this.coinsCreditLate()) {
+        this.announcement.set(this.i18n.t('marketplace.chests.student.coinsCreditLate'));
+      }
+    }, CHEST_COINS_CREDIT_LATE_MS);
+    this.creditReloads = [...reloads, deadline];
   }
 
   private cancelCreditReloads(): void {
     this.creditReloads.forEach(timer => clearTimeout(timer));
     this.creditReloads = [];
+  }
+
+  /** Forgets the coins awaited from the previous opening. */
+  private resetCoinsCredit(): void {
+    this.cancelCreditReloads();
+    this.coinsCreditTarget.set(null);
+    this.coinsCreditDeadlinePassed.set(false);
   }
 
   onPageChange(p: number): void {

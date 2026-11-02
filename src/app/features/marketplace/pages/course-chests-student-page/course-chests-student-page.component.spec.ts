@@ -21,6 +21,7 @@ import {
   MarketHeaderDataService,
 } from '../../data-access/market-header-data.service';
 import {
+  CHEST_COINS_CREDIT_LATE_MS,
   CHEST_COINS_CREDIT_RELOADS_MS,
   CourseChestsStudentPageComponent,
 } from './course-chests-student-page.component';
@@ -195,6 +196,8 @@ describe('CourseChestsStudentPageComponent', () => {
           'marketplace.chests.student.confirmedPrizePending':
             '¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.',
           'marketplace.chests.student.retryLoadPrize': 'Reintentar cargar premio',
+          'marketplace.chests.student.coinsCreditLate':
+            'Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos.',
           'marketplace.chests.student.coinsCreditedSoon':
             'Las monedas se acreditan en tu saldo en unos segundos.',
           'marketplace.chests.coinsPrize.nameMany': '{{ amount }} monedas',
@@ -626,6 +629,42 @@ describe('CourseChestsStudentPageComponent', () => {
       vi.advanceTimersByTime(CHEST_COINS_CREDIT_RELOADS_MS[2]);
 
       expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('says the coins are late when the balance still lacks them after the last read', () => {
+      vi.useFakeTimers();
+      winCoins();
+
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_LATE_MS);
+      fixture.detectChanges();
+
+      const note = (fixture.nativeElement as HTMLElement).querySelector('.won-note')!;
+      expect(note.textContent).toContain('todavía no se acreditaron');
+      expect(component.announcement()).toContain('todavía no se acreditaron');
+    });
+
+    it('drops the late notice once the coins reach the balance', () => {
+      vi.useFakeTimers();
+      winCoins();
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_LATE_MS);
+
+      mockWallet.set({ available: 350, reserved: 0 });
+      fixture.detectChanges();
+
+      expect(component.coinsCreditLate()).toBe(false);
+      const note = (fixture.nativeElement as HTMLElement).querySelector('.won-note')!;
+      expect(note.textContent).not.toContain('todavía no se acreditaron');
+    });
+
+    it('does not call the coins late when they arrive in time', () => {
+      vi.useFakeTimers();
+      winCoins();
+
+      mockWallet.set({ available: 350, reserved: 0 });
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_LATE_MS);
+
+      expect(component.coinsCreditLate()).toBe(false);
+      expect(component.announcement()).not.toContain('todavía no se acreditaron');
     });
   });
 });

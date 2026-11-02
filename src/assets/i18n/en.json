@@ -8268,7 +8268,8 @@
         "confirmedTitle": "Purchase confirmed!",
         "confirmedPrizePending": "Purchase successful! Your prize will appear in your inventory or purchase orders.",
         "retryLoadPrize": "Retry loading prize",
-        "coinsCreditedSoon": "The coins reach your balance in a few seconds."
+        "coinsCreditedSoon": "The coins reach your balance in a few seconds.",
+        "coinsCreditLate": "The coins have not reached your balance yet. Check it again in a few minutes."
       },
       "editor": {
         "titleCreate": "Build chest",

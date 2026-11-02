@@ -8268,7 +8268,8 @@
         "confirmedTitle": "Compra confirmada!",
         "confirmedPrizePending": "Compra realizada com sucesso! Seu prêmio aparecerá no seu inventário ou pedidos de compra.",
         "retryLoadPrize": "Tentar carregar prêmio novamente",
-        "coinsCreditedSoon": "As moedas são creditadas no seu saldo em alguns segundos."
+        "coinsCreditedSoon": "As moedas são creditadas no seu saldo em alguns segundos.",
+        "coinsCreditLate": "As moedas ainda não foram creditadas. Confira seu saldo em alguns minutos."
       },
       "editor": {
         "titleCreate": "Montar baú",

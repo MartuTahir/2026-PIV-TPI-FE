@@ -30,6 +30,7 @@ The coins arrive a few seconds after the order is `CONFIRMED`: Market asks Accou
 
 - The "you won" banner names the coins by their amount and adds "Las monedas se acreditan en tu saldo en unos segundos." (`marketplace.chests.student.coinsCreditedSoon`); the screen reader announcement carries the same notice. An item prize has no notice.
 - The account is read again when the roulette stops, as for any prize. For coins it is also read at 2, 5 and 10 seconds after the stop (`CHEST_COINS_CREDIT_RELOADS_MS`), and the remaining reads are dropped once the balance shows the coins (balance before the opening, minus the chest price, plus `coinAmount`). A new opening or leaving the page drops them too.
+- If the balance still lacks the coins 15 seconds after the stop (`CHEST_COINS_CREDIT_LATE_MS`, the last read plus its answer), the note changes to "Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos." (`marketplace.chests.student.coinsCreditLate`) and the screen reader hears it. It goes back to the first note as soon as the coins show up.
 - The professor's detail, warnings, cards and rows needed nothing beyond the shared display: no text there says "ítem" for a prize, and the counts do not depend on the prize kind.
 
 ## Classic form (`ui/chest-form`)
@@ -78,7 +79,7 @@ The drawn prize (`drawnPrize`) is only shown by the chest opening, from the orde
 
 ## Rollout
 
-- The i18n keys live under `marketplace.chests.coinsPrize`, `marketplace.chests.manage.form`, `marketplace.chests.editor.prizes.coins`, `marketplace.chests.student.coinsCreditedSoon` and `accounting.movements.kinds.coins.CHEST_REWARD_CREDIT`, in es, en and pt.
+- The i18n keys live under `marketplace.chests.coinsPrize`, `marketplace.chests.manage.form`, `marketplace.chests.editor.prizes.coins`, `marketplace.chests.student.coinsCreditedSoon`, `marketplace.chests.student.coinsCreditLate` and `accounting.movements.kinds.coins.CHEST_REWARD_CREDIT`, in es, en and pt.
 - Each step has its specs: the models and the shared display, the classic form, the step editor, the professor detail, the student prize card, roulette and opening, and the movements history.
 - `npm run ui:review:pr` reports nothing new on the lines of this branch.
 - `chestCoinPrizesEnabled` (front) and `market.chests.coin-prizes.enabled` (tpi-market) are turned on together, only once Accounting deploys the `CHEST_REWARD_CREDIT` credit; until then a coins prize would charge the chest and never credit the coins.

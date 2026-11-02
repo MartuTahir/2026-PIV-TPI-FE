@@ -8268,7 +8268,8 @@
         "confirmedTitle": "¡Compra confirmada!",
         "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
         "retryLoadPrize": "Reintentar cargar premio",
-        "coinsCreditedSoon": "Las monedas se acreditan en tu saldo en unos segundos."
+        "coinsCreditedSoon": "Las monedas se acreditan en tu saldo en unos segundos.",
+        "coinsCreditLate": "Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos."
       },
       "editor": {
         "titleCreate": "Armar cofre",
