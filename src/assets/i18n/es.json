@@ -28573,6 +28573,11 @@
       "sectionTitle": "Pruebas",
       "defaultName": "Prueba {{ n }}",
       "unnamed": "Sin nombre",
+      "removeConfirm": {
+        "title": "¿Eliminar la prueba «{{ name }}»?",
+        "message": "La prueba se quita del conjunto. Después podés deshacerlo mientras no edites otra cosa.",
+        "confirm": "Eliminar"
+      },
       "copySuffix": " (copia)",
       "add": "Agregar prueba",
       "addMaxReached": "Máximo 100 pruebas (cada una vale al menos 1 punto)",

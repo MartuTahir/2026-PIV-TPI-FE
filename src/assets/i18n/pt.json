@@ -28702,6 +28702,11 @@
       "sectionTitle": "Testes",
       "defaultName": "Teste {{ n }}",
       "unnamed": "Sem nome",
+      "removeConfirm": {
+        "title": "Excluir o teste «{{ name }}»?",
+        "message": "O teste sai do conjunto. Você pode desfazer enquanto não editar outra coisa.",
+        "confirm": "Excluir"
+      },
       "copySuffix": "(cópia)",
       "add": "Adicionar teste",
       "addMaxReached": "Máximo de 100 testes (cada um valendo pelo menos 1 ponto)",

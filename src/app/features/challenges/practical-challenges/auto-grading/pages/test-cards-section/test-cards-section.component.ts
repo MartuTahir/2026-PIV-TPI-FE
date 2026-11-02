@@ -15,6 +15,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericConfirmModal,
   GenericDropdown,
   GenericEmptyState,
   GenericMenuItem,
@@ -97,6 +98,7 @@ const METHODS_CARD_TYPE = 'methods';
     ByClassDialogComponent,
     GenericButton,
     GenericCallout,
+    GenericConfirmModal,
     GenericDropdown,
     GenericEmptyState,
     GenericText,
@@ -430,6 +432,39 @@ export class TestCardsSectionComponent {
    */
   onDuplicate(uid: string): void {
     this.store.duplicateCard(uid, this.i18n.t('autoGrading.cards.copySuffix'));
+  }
+
+  /** Card the teacher is about to remove, waiting for the yes; null when none. */
+  readonly removalUid = signal<string | null>(null);
+
+  /** Name of that card, for the question. */
+  protected readonly removalName = computed(() => {
+    const card = this.store.cards().find(item => item.uid === this.removalUid());
+    return card ? card.name.trim() || this.i18n.t('autoGrading.cards.unnamed') : '';
+  });
+
+  /**
+   * Asks before removing a test: the undo notice goes away with any later edit, so the question
+   * comes first.
+   * @param uid card the teacher wants to remove
+   */
+  askRemove(uid: string): void {
+    if (!this.store.cards().some(item => item.uid === uid)) {
+      return;
+    }
+    this.removalUid.set(uid);
+  }
+
+  confirmRemove(): void {
+    const uid = this.removalUid();
+    this.removalUid.set(null);
+    if (uid !== null) {
+      this.onRemove(uid);
+    }
+  }
+
+  cancelRemove(): void {
+    this.removalUid.set(null);
   }
 
   /**

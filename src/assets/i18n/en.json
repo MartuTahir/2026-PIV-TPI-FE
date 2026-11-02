@@ -28573,6 +28573,11 @@
       "sectionTitle": "Tests",
       "defaultName": "Test {{ n }}",
       "unnamed": "Unnamed",
+      "removeConfirm": {
+        "title": "Delete the test «{{ name }}»?",
+        "message": "The test leaves the set. You can undo it until you edit something else.",
+        "confirm": "Delete"
+      },
       "copySuffix": " (copy)",
       "add": "Add test",
       "addMaxReached": "At most 100 tests (each one is worth at least 1 point)",
