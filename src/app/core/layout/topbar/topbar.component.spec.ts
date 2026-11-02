@@ -116,6 +116,9 @@ describe('TopbarComponent', () => {
 
     expect(host().querySelector('app-notification-bell')).toBeNull();
     expect(host().querySelector('.chat-trigger')).toBeNull();
+    // The platform home is Organizations, already the first crumb: no home crumb, and with an
+    // empty trail no empty navigation landmark either.
+    expect(host().querySelector('generic-breadcrumb')).toBeNull();
     expect(createPolling).not.toHaveBeenCalled();
     expect(polling.start).not.toHaveBeenCalled();
 

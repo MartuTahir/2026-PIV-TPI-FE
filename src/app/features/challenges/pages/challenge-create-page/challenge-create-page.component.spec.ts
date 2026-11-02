@@ -2478,6 +2478,29 @@ describe('ChallengeCreatePageComponent', () => {
     ]);
   });
 
+  it('sends Java with H2 as persistence in the existing provisioning contract', () => {
+    fakeSelection().resolveAs(resolvedSelection(['java', 'h2'], { persistenceKind: 'H2' }));
+    settle();
+    fillRequired();
+
+    component.onSubmit();
+
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      DESTINATION_COHORT_ID,
+      undefined,
+      undefined,
+      {
+        technologies: ['java', 'h2'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: 'H2',
+      },
+    ]);
+  });
+
   it('asks before turning the modality into the SQL query, then follows the confirmed pick', () => {
     catalogWith('SQL');
     fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));

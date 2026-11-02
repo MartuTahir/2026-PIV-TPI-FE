@@ -1,0 +1,86 @@
+:host {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+}
+
+p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--tpi-text-secondary);
+}
+
+.criteria {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-sm);
+}
+
+.criteria-legend {
+  padding: 0 var(--space-1);
+  font-weight: 600;
+}
+
+.criteria-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.criterion-row {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--tpi-radius-sm);
+  background: var(--tpi-surface-alt);
+}
+
+.criterion-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.criterion-title {
+  flex: 1;
+  font-size: var(--fs-small);
+  text-transform: uppercase;
+  color: var(--tpi-text-secondary);
+}
+
+/* T-R4: where a row came from, as text, so it does not depend on color. */
+.criterion-origin {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.criterion-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 9rem);
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.criteria-footer,
+.criteria-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+@media (width <= 32rem) {
+  .criterion-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

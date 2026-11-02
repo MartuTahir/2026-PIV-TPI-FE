@@ -25,7 +25,6 @@ const samplePage: PlatformOrganizationPage = {
       updatedAt: '2026-10-02T00:00:00Z',
       initialAdminInvitationId: 'inv-1',
       initialAdminInvitation: null,
-      allowedEmailDomains: ['example.edu'],
     },
   ],
   page: 0,
@@ -272,11 +271,7 @@ describe('PlatformHomePageComponent', () => {
   });
 
   it('gates each setup action on the permission that can fix it', () => {
-    domainPermission.set(true);
-    resource.value.set({
-      ...samplePage,
-      items: [{ ...samplePage.items[0], allowedEmailDomains: [] }],
-    });
+    createPermission.set(true);
     const fixture = TestBed.createComponent(PlatformHomePageComponent);
     fixture.detectChanges();
     const inbox = (fixture.nativeElement as HTMLElement).querySelector('section.inbox');
@@ -286,8 +281,7 @@ describe('PlatformHomePageComponent', () => {
     }));
 
     expect(links).toEqual([
-      { label: 'Ver detalles de Engineering', href: '/platform/organizations/org-1' },
-      { label: 'Revisar dominios de Engineering', href: '/platform/organizations/org-1?edit=1' },
+      { label: 'Completar marca de Engineering', href: '/platform/organizations/org-1?edit=1' },
     ]);
   });
 

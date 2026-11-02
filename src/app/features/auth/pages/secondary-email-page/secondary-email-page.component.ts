@@ -31,19 +31,24 @@ export class SecondaryEmailPageComponent {
   protected readonly message = signal(
     this.token ? '' : this.i18n.t('auth.secondaryEmailLink.missing'),
   );
+  /** A failure that may pass on its own can be tried again; a dead or missing link cannot. */
+  protected readonly canRetry = signal(false);
 
   confirm(): void {
     if (!this.token || this.status() === 'loading') return;
     this.status.set('loading');
+    this.canRetry.set(false);
     this.authService.confirmSecondaryEmailLink({ token: this.token }).subscribe({
       next: () => {
         this.status.set('success');
         this.message.set(this.i18n.t('auth.secondaryEmailLink.success'));
       },
       error: (error: unknown) => {
+        const deadLink = error instanceof ApiError && error.slug === 'invalid-link';
         this.status.set('error');
+        this.canRetry.set(!deadLink);
         this.message.set(
-          error instanceof ApiError && error.slug === 'invalid-link'
+          deadLink
             ? this.i18n.t('auth.secondaryEmailLink.invalid')
             : this.i18n.t('profile.secondaryEmail.errors.unknown'),
         );
