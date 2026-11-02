@@ -13,6 +13,7 @@ import { POLICY_ORIGINAL } from './llm-grading-prompt.policy';
 const BASE = POLICY_ORIGINAL.base.replaceAll('. ', '.\n');
 const COMMENTS = '\n\n' + POLICY_ORIGINAL.comments;
 const REFACTORING = '\n\n' + POLICY_ORIGINAL.refactoring;
+const READABLE = '\n\n' + POLICY_ORIGINAL.readable;
 
 const input = JSON.stringify({
   criteria: [
@@ -62,6 +63,25 @@ describe('readablePolicy', () => {
     ).toBe(
       'llmPromptApproval.policy.base\n\nllmPromptApproval.policy.comments\n\nllmPromptApproval.policy.refactoring',
     );
+  });
+
+  it('reads version 4 as the base rules plus the readable-text rule', () => {
+    expect(
+      readablePolicy(
+        prompt({
+          promptTemplateVersion: 'practical-grading-v4',
+          systemInstructions: BASE + READABLE,
+        }),
+        t,
+      ),
+    ).toBe('llmPromptApproval.policy.base\n\nllmPromptApproval.policy.readable');
+    // Without the rule the text is not what version 4 sends, so it is shown as it came.
+    expect(
+      readablePolicy(
+        prompt({ promptTemplateVersion: 'practical-grading-v4', systemInstructions: BASE }),
+        t,
+      ),
+    ).toBeNull();
   });
 
   it('gives no translation for an unknown version', () => {

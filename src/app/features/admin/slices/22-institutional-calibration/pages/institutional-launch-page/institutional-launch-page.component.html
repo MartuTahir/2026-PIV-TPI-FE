@@ -1,0 +1,152 @@
+<app-page
+  [title]="'calibrationFlow.launch.title' | t"
+  [backLink]="hubPath"
+  [backLabel]="'calibrationFlow.hub.title' | t"
+>
+  <app-help-hint titleAside [topic]="help.launch" />
+  <p class="intro">{{ 'admin.institutionalCalibration.launchIntro' | t }}</p>
+
+  @if (!canLaunch()) {
+    <generic-callout tone="info" [title]="'calibrationFlow.hub.readOnlyTitle' | t">
+      <p>{{ 'admin.institutionalCalibration.launchReadOnly' | t }}</p>
+    </generic-callout>
+  }
+
+  <generic-card padding="sm">
+    <div class="pick">
+      <generic-select
+        class="rubric"
+        [label]="'calibrationFlow.launch.rubric' | t"
+        [options]="rubricOptions()"
+        [emptyLabel]="'admin.institutionalCalibration.noRubrics' | t"
+        [value]="rubricId()"
+        (valueChange)="rubricId.set($event)"
+      />
+      <generic-select
+        class="cases"
+        [label]="'calibrationFlow.launch.cases' | t"
+        [options]="caseOptions()"
+        [emptyLabel]="'admin.institutionalCalibration.noCases' | t"
+        [value]="casesId()"
+        (valueChange)="casesId.set($event)"
+      />
+      <generic-select
+        class="model"
+        [label]="'admin.institutionalCalibration.model' | t"
+        [options]="modelOptions()"
+        [emptyLabel]="'admin.institutionalCalibration.noModels' | t"
+        [value]="modelId()"
+        (valueChange)="modelId.set($event)"
+      />
+      <generic-button
+        variant="secondary"
+        [disabled]="!rubricId() || !canWriteCases()"
+        (click)="newCasesOpen.set(true)"
+      >
+        <generic-icon name="plus" [size]="16" />
+        {{ 'calibrationFlow.launch.newCases' | t }}
+      </generic-button>
+      <generic-button
+        variant="primary"
+        [disabled]="!canLaunch() || !rubricId() || !casesId() || !modelId() || launching()"
+        (click)="launch()"
+      >
+        <generic-icon name="play" [size]="16" />
+        {{
+          (launching() ? 'calibrationFlow.launch.launching' : 'calibrationFlow.launch.launch') | t
+        }}
+      </generic-button>
+    </div>
+    @if (launchError()) {
+      <generic-callout tone="danger" density="compact">{{ launchError() }}</generic-callout>
+    }
+  </generic-card>
+
+  <section class="history" aria-labelledby="history-title">
+    <div class="title-row">
+      <h3 id="history-title">{{ 'calibrationFlow.history.title' | t }}</h3>
+      <app-help-hint [topic]="help.history" />
+    </div>
+    @if (firstLoad()) {
+      <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
+      <generic-skeleton variant="card" />
+    } @else if (history.error() && !history.hasValue()) {
+      <generic-callout tone="danger" [title]="'calibrationFlow.history.loadError' | t">
+        <generic-button variant="ghost" size="sm" (click)="history.reload()">
+          {{ 'calibrationFlow.common.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (total() === 0) {
+      <generic-empty-state
+        [title]="'calibrationFlow.history.emptyTitle' | t"
+        [description]="'calibrationFlow.history.emptyBody' | t"
+      />
+    } @else {
+      <generic-table
+        compact
+        rowKey="id"
+        [columns]="columns()"
+        [rows]="rows()"
+        [searchable]="false"
+        [selectedRowKey]="detailOpen() ? selectedId() : null"
+        [caption]="'calibrationFlow.history.caption' | t"
+      >
+        <ng-template genericTableCell="status" let-row>
+          <generic-badge size="sm" [tone]="statusTone(row['status'])">
+            {{ 'calibrationFlow.history.status.' + row['status'] | t }}
+          </generic-badge>
+        </ng-template>
+        <ng-template genericTableCell="detail" let-row>
+          <generic-button
+            variant="ghost"
+            size="sm"
+            [ariaLabel]="'calibrationFlow.history.openLabel' | t: { date: row['date'] }"
+            (click)="openRun('' + row['id'])"
+          >
+            {{ 'calibrationFlow.history.open' | t }}
+          </generic-button>
+        </ng-template>
+      </generic-table>
+      <generic-pagination
+        [page]="page()"
+        [pageSize]="pageSize"
+        [pageSizeOptions]="[]"
+        [total]="total()"
+        [noun]="'calibrationFlow.history.noun' | t"
+        [showingLabel]="'common.pagination.showing' | t"
+        [ofLabel]="'common.pagination.of' | t"
+        [navLabel]="'calibrationFlow.history.pages' | t"
+        [previousLabel]="'common.pagination.previous' | t"
+        [nextLabel]="'common.pagination.next' | t"
+        [pageLabel]="'common.pagination.page' | t"
+        [pageSizeLabel]="'common.pagination.pageSize' | t"
+        (pageChange)="page.set($event)"
+      />
+    }
+  </section>
+
+  <app-new-cases-modal
+    [(open)]="newCasesOpen"
+    [rubricName]="rubricName()"
+    [available]="true"
+    (begin)="writeCases($event.count)"
+  />
+
+  <generic-confirm-modal
+    [(open)]="relaunchOpen"
+    [title]="'admin.institutionalCalibration.relaunchTitle' | t"
+    [message]="'admin.institutionalCalibration.relaunchBody' | t"
+    [confirmLabel]="'calibrationFlow.history.relaunch' | t"
+    [cancelLabel]="'calibrationFlow.common.cancel' | t"
+    (confirmed)="confirmRelaunch()"
+  />
+
+  <app-run-detail-drawer
+    [(open)]="detailOpen"
+    [detail]="detail()"
+    [canRelaunch]="canLaunch()"
+    [relaunching]="launching()"
+    [activateNote]="promotionNote()"
+    (relaunch)="relaunchSelected()"
+  />
+</app-page>

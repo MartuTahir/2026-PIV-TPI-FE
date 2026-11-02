@@ -557,7 +557,7 @@ export class AttemptReviewPageComponent {
       }
       crumbs.push({
         label: this.i18n.t('myAttempts.title'),
-        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+        path: `/courses/${encodeURIComponent(courseId)}/progress/attempts`,
       });
       return crumbs;
     }
@@ -619,7 +619,7 @@ export class AttemptReviewPageComponent {
     if (target) return target.tree;
     const courseId = this.courseId();
     return courseId
-      ? ['/courses', courseId, 'my-attempts']
+      ? ['/courses', courseId, 'progress', 'attempts']
       : ['/challenges/theoretical/attempts', this.attemptId()];
   });
 
