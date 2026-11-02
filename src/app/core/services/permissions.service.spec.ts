@@ -110,6 +110,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   ],
   GESTOR: [
     'editRoadmap',
+    'viewNodeEditLog',
     'readCourseContent',
     'readCourseAttendance',
     'configureCohortParameters',
@@ -141,6 +142,7 @@ const EXPECTED: Record<Role, Capability[]> = {
   ],
   ADMIN: [
     'editRoadmap',
+    'viewNodeEditLog',
     'readUsers',
     'manageUsers',
     'openBackoffice',
@@ -812,6 +814,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
     ['manageBadges', 'roadmap.badges.read'],
     ['readChallengePool', 'roadmap.challenge-pool.read'],
+    ['viewNodeEditLog', 'roadmap.graph-tools.read'],
     ['readGoalContributors', 'market.goal-contributors.read'],
     ['viewUserStats', 'users.stats.read'],
     ['viewOrganizationEconomy', 'accounting.economy.read'],

@@ -112,6 +112,12 @@ const RULES = {
    * roadmap (`roadmap.graph.write`). The STUDENT pack lacks it, so a typed URL leads nowhere.
    */
   editRoadmap: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
+   * The edit history of a roadmap node (`GET /nodes/{id}/edit-log`, `roadmap.graph-tools.read`).
+   * The backend also answers the owner PROFESSOR; the product shows the tab to GESTOR and ADMIN, and
+   * the snapshot decides it once ready, so a pack that drops the code hides it without a deploy.
+   */
+  viewNodeEditLog: ['GESTOR', 'ADMIN'],
   createStaffInvitations: ['ADMIN', 'GESTOR'],
   createUsers: ['ADMIN'],
   inviteUsers: ['ADMIN', 'GESTOR'],
@@ -467,6 +473,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageUsers: ['users.users.write'],
   openBackoffice: ['users.users.write'],
   editRoadmap: ['roadmap.graph.write'],
+  viewNodeEditLog: ['roadmap.graph-tools.read'],
   createStaffInvitations: ['users.staff-invitations.write'],
   createUsers: ['users.users.create'],
   inviteUsers: ['users.whitelist.write'],

@@ -1,11 +1,11 @@
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EMPTY, of } from 'rxjs';
-import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ChatPeopleNamesService } from '../../../chat/data-access/chat-people-names.service';
 import { MiniProfileService } from '../../../../core/services/mini-profile.service';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericDrawer } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
@@ -3218,7 +3218,13 @@ describe('EntityEditorDialogComponent (history tab)', () => {
   };
   const getNodeEditLog = vi.fn(() => of(log));
   const request = vi.fn();
-  let log: NodeEditLogEntry[] = [entry];
+  let log: NodeEditLogEntry[];
+
+  beforeEach(() => {
+    log = [entry];
+    getNodeEditLog.mockClear();
+    request.mockClear();
+  });
 
   async function open(
     isNew: boolean,
@@ -3229,7 +3235,7 @@ describe('EntityEditorDialogComponent (history tab)', () => {
       providers: [
         provideSpanishI18n(),
         { provide: RoadmapDataPort, useValue: { getNodeEditLog } },
-        { provide: TokenStoreService, useValue: { hasAnyRole: (): boolean => allowed } },
+        { provide: PermissionsService, useValue: { can: (): boolean => allowed } },
         {
           provide: ChatPeopleNamesService,
           useValue: {
@@ -3250,7 +3256,6 @@ describe('EntityEditorDialogComponent (history tab)', () => {
   }
 
   it('loads the log only when the tab opens and lists the edit', async () => {
-    getNodeEditLog.mockClear();
     const fixture = await open(false);
     expect(getNodeEditLog).not.toHaveBeenCalled();
 
@@ -3267,20 +3272,21 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     expect(text).toContain('name');
   });
 
-  it('has no history tab and never loads the log for a user who is neither manager nor admin', async () => {
-    getNodeEditLog.mockClear();
+  it('has no history tab, panel or log load for a user without viewNodeEditLog', async () => {
     const fixture = await open(false, false);
 
     expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
     fixture.componentInstance.activeTab.set('history');
     fixture.detectChanges();
     await fixture.whenStable();
+    fixture.detectChanges();
     expect(getNodeEditLog).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.edit-log')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Ana Gómez');
   });
 
   async function openHistory(entries: NodeEditLogEntry[]): Promise<string | null> {
     log = entries;
-    request.mockClear();
     const fixture = await open(false);
     fixture.componentInstance.activeTab.set('history');
     fixture.detectChanges();
@@ -3294,7 +3300,6 @@ describe('EntityEditorDialogComponent (history tab)', () => {
 
     expect(text).not.toContain('u-unknown');
     expect(text).toContain('Persona');
-    log = [entry];
   });
 
   it('shows a dash and asks for no name when the edit has no author', async () => {
@@ -3302,7 +3307,6 @@ describe('EntityEditorDialogComponent (history tab)', () => {
 
     expect(request).not.toHaveBeenCalled();
     expect(text).toContain('—');
-    log = [entry];
   });
 
   it('has no history tab on a new node', async () => {

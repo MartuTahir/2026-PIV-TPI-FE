@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { finalize, map } from 'rxjs';
 
-import { TokenStoreService } from '../../../../core/services/token-store.service';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
 
 import {
@@ -538,7 +538,7 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeSelected = output<string>();
 
   private readonly i18n = inject(I18nPort);
-  private readonly tokenStore = inject(TokenStoreService);
+  private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
@@ -1134,13 +1134,13 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The node editor is split in tabs; the other kinds keep their short form in one column. */
   readonly showTabs = computed(() => this.kind() === 'node');
 
-  /** Only managers and admins see the history; a node never saved has none. */
+  /** Whoever holds `viewNodeEditLog` sees the history; a node never saved has none. */
   readonly showHistory = computed(
     () =>
       this.kind() === 'node' &&
       !this.isNew() &&
       !!this.nodeId() &&
-      this.tokenStore.hasAnyRole(['GESTOR', 'ADMIN']),
+      this.permissions.can('viewNodeEditLog'),
   );
 
   /**
