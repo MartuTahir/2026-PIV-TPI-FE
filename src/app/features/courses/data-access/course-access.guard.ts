@@ -12,9 +12,14 @@ import { lastAccessedCourseId } from './course-access.util';
  * @param section path of the section inside `/courses/:cohortId`
  */
 export function toLastCourse(...section: string[]): CanActivateFn {
-  return () => {
+  return route => {
     if (primaryRole(inject(TokenStoreService).roles()) !== 'STUDENT') return true;
     const course = lastAccessedCourseId();
-    return inject(Router).createUrlTree(course ? ['/courses', course, ...section] : ['/courses']);
+    const router = inject(Router);
+    if (!course) return router.createUrlTree(['/courses']);
+    return router.createUrlTree(['/courses', course, ...section], {
+      queryParams: route.queryParams,
+      fragment: route.fragment ?? undefined,
+    });
   };
 }

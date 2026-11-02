@@ -1,6 +1,8 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 
+import { primaryRole } from '../../core/layout/navigation/navigation';
+import { TokenStoreService } from '../../core/services/token-store.service';
 import { toLastCourse } from '../courses/data-access/course-access.guard';
 import { AccountingPageComponent } from './pages/accounting-page/accounting-page.component';
 
@@ -32,14 +34,15 @@ const COURSE_INVENTORY_PATHS: Record<string, string[]> = {
 };
 
 /**
- * The wallet and the inventory live in each course. A link that names its course (`?course=`)
- * lands there; without one, a student goes to the course they opened last, and other roles keep
- * the global hub with its course picker.
+ * A student's wallet and inventory live in each course. A link that names its course (`?course=`)
+ * lands there; without one, they go to the course they opened last. Other roles keep the global
+ * hub with its course picker.
  */
 const toCourseInventory: CanActivateFn = (route, state) => {
   const { course, ...queryParams } = route.queryParams as Record<string, string>;
   const sub = COURSE_INVENTORY_PATHS[route.paramMap.get('view') ?? ''] ?? [];
-  if (!course) return toLastCourse('inventory', ...sub)(route, state);
+  const isStudent = primaryRole(inject(TokenStoreService).roles()) === 'STUDENT';
+  if (!course || !isStudent) return toLastCourse('inventory', ...sub)(route, state);
   return inject(Router).createUrlTree(['/courses', course, 'inventory', ...sub], { queryParams });
 };
 
