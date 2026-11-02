@@ -109,7 +109,18 @@ describe('StudentCoursesComponent', () => {
     fixture.componentInstance.search.set('zzz');
     fixture.detectChanges();
 
-    expect(visibleCount()).toBe(all);
+    expect(all).toBe(3);
+    expect(visibleCount()).toBe(3);
+  });
+
+  it('carries what is typed in the search field to the search state', () => {
+    const field = fixture.debugElement.query(By.css('generic-search-field'));
+    expect(field).not.toBeNull();
+
+    (field.componentInstance as { value: { set(value: string): void } }).value.set('program');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.search()).toBe('program');
   });
 
   it('switches between grid and list layouts', () => {
