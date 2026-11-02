@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericConfirmModal, GenericItemIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericConfirmModal, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import type { ItemArt } from '../../../accounting/data-access/item-art';
@@ -20,11 +20,12 @@ interface EntryItemGroup {
  * nothing; the way to enter without the items is to unequip them in the inventory, and the way
  * to enter with some is to equip them there, so the link to it is always shown.
  * When the inventory could not be read it says so, instead of telling the student they enter
- * without items while the Motor may still reserve some.
+ * without items while the Motor may still reserve some. Equipped items the challenge's rules leave
+ * out are listed apart, marked as blocked by the challenge, so the student does not expect them.
  */
 @Component({
   selector: 'app-challenge-entry-confirm',
-  imports: [GenericConfirmModal, GenericItemIcon, InventoryLinkComponent, TPipe],
+  imports: [GenericBadge, GenericConfirmModal, GenericItemIcon, InventoryLinkComponent, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-confirm-modal
@@ -56,6 +57,28 @@ interface EntryItemGroup {
         <p class="note">{{ 'attemptEntry.note' | t }}</p>
         <p class="note">{{ 'attemptEntry.unequipHint' | t }}</p>
       }
+      @if (blockedGroups().length > 0) {
+        <ul class="items" [attr.aria-label]="'attemptEntry.blocked.listLabel' | t">
+          @for (group of blockedGroups(); track group.name) {
+            <li class="item blocked">
+              <generic-item-icon
+                [kind]="group.art.kind"
+                [tier]="group.art.tier"
+                [variant]="group.art.variant ?? 'default'"
+                [size]="28"
+              />
+              <span>{{ group.name }}</span>
+              @if (group.count > 1) {
+                <span class="count">{{ 'attemptEntry.count' | t: { count: group.count } }}</span>
+              }
+              <generic-badge tone="danger" size="sm">
+                {{ 'attemptEntry.blocked.badge' | t }}
+              </generic-badge>
+            </li>
+          }
+        </ul>
+        <p class="note">{{ 'attemptEntry.blocked.note' | t }}</p>
+      }
       <!-- Always there, to unequip items or to equip some before entering. Leaving for the
            inventory declines the entry, so nothing stays waiting for an answer. -->
       <app-inventory-link [courseId]="courseId()" (click)="cancelled.emit()" />
@@ -71,6 +94,11 @@ export class ChallengeEntryConfirmComponent {
    * that the inventory could not be read.
    */
   readonly items = input.required<readonly EntryItem[] | null>();
+  /**
+   * Equipped units the challenge's rules leave out (it takes no items, or its node does not allow
+   * their effect): they are shown as blocked, stay equipped and are not spent.
+   */
+  readonly blocked = input<readonly EntryItem[]>([]);
   /** Cohort id of the course, for the link to the inventory. */
   readonly courseId = input.required<string>();
 
@@ -86,16 +114,22 @@ export class ChallengeEntryConfirmComponent {
       ? 'attemptEntry.message'
       : this.unknown()
         ? 'attemptEntry.unknown.message'
-        : 'attemptEntry.noItems.message',
+        : this.blocked().length > 0
+          ? 'attemptEntry.blocked.message'
+          : 'attemptEntry.noItems.message',
   );
 
-  protected readonly groups = computed<EntryItemGroup[]>(() => {
-    const groups = new Map<string, EntryItemGroup>();
-    for (const item of this.items() ?? []) {
-      const group = groups.get(item.itemName);
-      if (group) group.count++;
-      else groups.set(item.itemName, { name: item.itemName, art: item.art, count: 1 });
-    }
-    return [...groups.values()];
-  });
+  protected readonly groups = computed(() => groupByName(this.items() ?? []));
+  protected readonly blockedGroups = computed(() => groupByName(this.blocked()));
+}
+
+/** Units of the same item, named once with how many there are. */
+function groupByName(items: readonly EntryItem[]): EntryItemGroup[] {
+  const groups = new Map<string, EntryItemGroup>();
+  for (const item of items) {
+    const group = groups.get(item.itemName);
+    if (group) group.count++;
+    else groups.set(item.itemName, { name: item.itemName, art: item.art, count: 1 });
+  }
+  return [...groups.values()];
 }

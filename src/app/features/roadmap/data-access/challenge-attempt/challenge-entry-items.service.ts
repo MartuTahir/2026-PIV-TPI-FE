@@ -7,12 +7,19 @@ import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
 import type { BackendInventoryItem } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import { type ItemArt, itemArt } from '../../../accounting/data-access/item-art';
-import { unitsForChallenge } from '../../../accounting/data-access/item-use';
+import {
+  type ChallengeItemRules,
+  unitsBlockedByChallenge,
+  unitsForChallenge,
+} from '../../../accounting/data-access/item-use';
 import type { AttemptStatus } from '../../../challenges/data-access/my-attempts.models';
 import type { AttemptNodeType } from './challenge-attempt.models';
 
 /** Longest wait for the inventory before an attempt; past it the attempt opens as before. */
 export const ENTRY_ITEMS_TIMEOUT_MS = 3000;
+
+/** Longest wait for the challenge intro: shorter, so a slow intro never drops the inventory. */
+const INTRO_TIMEOUT_MS = 2000;
 
 /** Statuses of an attempt the Motor resumes instead of opening a new one. */
 const OPEN_STATUSES: readonly AttemptStatus[] = ['STARTED', 'PROVISIONING'];
@@ -27,6 +34,20 @@ export interface EntryItem {
   itemEffect: string | null;
   /** Sprite of the item, as the inventory draws it. */
   art: ItemArt;
+}
+
+/**
+ * What the entry question names: the units the challenge would reserve, and the equipped ones its
+ * rules leave out, which stay equipped and are not spent.
+ */
+export interface EntryItems {
+  items: EntryItem[];
+  blocked: EntryItem[];
+}
+
+/** The field of the challenge intro (`GET .../challenges/{id}/intro`) read before entering. */
+interface ChallengeIntroItems {
+  itemsAllowed?: boolean | null;
 }
 
 /** The fields of `GET /engine-challenge/attempts/me` read to find an open attempt. */
@@ -45,24 +66,58 @@ export class ChallengeEntryItemsService {
   private readonly http = inject(HttpGenericService);
 
   /**
-   * Equipped units a challenge of this node type would reserve, or null when the inventory could
-   * not be read: an error or a slow answer never holds the attempt back, but the student is not
-   * told they enter without items when the Motor may still reserve some.
+   * Equipped units a challenge of this node would reserve, and the ones its rules leave out; null
+   * when the inventory could not be read: an error or a slow answer never holds the attempt back,
+   * but the student is not told they enter without items when the Motor may still reserve some.
+   * The rules come from the node (its allowed effects) and from the challenge intro (whether it
+   * takes items at all); an intro that cannot be read only leaves its part unknown.
    * @param courseId course-cohort the attempt belongs to
+   * @param challengeId challenge of the node
    * @param nodeType type of the challenge node
    * @param exam whether the node is an exam, where the exercises-only row does not go in
+   * @param nodeEffects effects the node allows; absent when it does not restrict them
    */
   forChallenge(
     courseId: string,
+    challengeId: string,
     nodeType: AttemptNodeType,
     exam = false,
-  ): Observable<EntryItem[] | null> {
+    nodeEffects?: readonly string[],
+  ): Observable<EntryItems | null> {
     const content = nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL';
-    return this.accounting.getMyItems(courseId).pipe(
+    return forkJoin({
+      inventory: this.accounting.getMyItems(courseId),
+      itemsAllowed: this.itemsAllowed(courseId, challengeId),
+    }).pipe(
       timeout({ first: ENTRY_ITEMS_TIMEOUT_MS }),
-      map(inventory => unitsForChallenge(inventory.items ?? [], content, exam).map(toEntryItem)),
+      map(({ inventory, itemsAllowed }) => {
+        const units = inventory.items ?? [];
+        const rules: ChallengeItemRules = { itemsAllowed, allowedEffects: nodeEffects ?? null };
+        return {
+          items: unitsForChallenge(units, content, exam, rules).map(toEntryItem),
+          blocked: unitsBlockedByChallenge(units, content, exam, rules).map(toEntryItem),
+        };
+      }),
       catchError(() => of(null)),
     );
+  }
+
+  /**
+   * Whether the challenge takes items at all, from its intro; null when it cannot be told, so a
+   * failed read never blocks an item the challenge may take.
+   */
+  private itemsAllowed(courseId: string, challengeId: string): Observable<boolean | null> {
+    return this.http
+      .get<ChallengeIntroItems>(
+        `/engine-challenge/courses/${encodeURIComponent(courseId)}/challenges/${encodeURIComponent(challengeId)}/intro`,
+        // A courtesy read: a failure leaves the rule unknown, without a toast.
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      )
+      .pipe(
+        timeout({ first: INTRO_TIMEOUT_MS }),
+        map(intro => (typeof intro?.itemsAllowed === 'boolean' ? intro.itemsAllowed : null)),
+        catchError(() => of(null)),
+      );
   }
 
   /**

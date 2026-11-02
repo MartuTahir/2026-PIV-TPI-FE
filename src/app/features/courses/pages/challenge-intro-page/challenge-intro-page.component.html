@@ -112,6 +112,7 @@
 <app-challenge-entry-confirm
   [open]="entryConfirmation() !== null"
   [items]="entryItems()"
+  [blocked]="entryBlocked()"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"
