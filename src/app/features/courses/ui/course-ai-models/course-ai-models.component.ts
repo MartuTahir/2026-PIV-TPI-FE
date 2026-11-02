@@ -211,6 +211,7 @@ export class CourseAiModelsComponent {
         currentLabel: personal.model
           ? `${personal.model.credentialName} · ${personal.model.modelId}`
           : '',
+        keyOwner: personal.mine ? 'mine' : 'other',
         assignedLabel: this.i18n.t(
           personal.mine
             ? 'courses.aiSettings.functions.personalMine'

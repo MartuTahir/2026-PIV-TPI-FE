@@ -164,6 +164,11 @@ export class CourseAiPanelComponent {
       : [],
   );
 
+  /** The model the platform runs for a use; only the tutor's is worked out here, others are empty. */
+  platformModelOf(use: PersonalKeyUse): string {
+    return use === 'tutor' ? (this.tutorFallback()[0] ?? '') : '';
+  }
+
   /** The chain only matters while my key is the one answering: it is where the key falls back to. */
   fallbackOf(use: PersonalKeyUse): string[] {
     const row = this.rowFor(use);
@@ -223,9 +228,20 @@ export class CourseAiPanelComponent {
    */
   pickedOf(use: PersonalKeyUse): string {
     const offered = new Set(this.optionsByUse()[use].map(option => option.value));
+    return (
+      [this.picked()[use], this.runningOf(use)].find(
+        ref => ref !== undefined && offered.has(ref),
+      ) ?? ''
+    );
+  }
+
+  /**
+   * @param use generator or tutor
+   * @returns the selector value of the model its key runs with today, or empty
+   */
+  runningOf(use: PersonalKeyUse): string {
     const current = this.rows().find(row => row.use === use)?.activation?.model?.modelDeploymentId;
-    const running = this.choices().find(choice => choice.deploymentId === current)?.ref;
-    return [this.picked()[use], running].find(ref => ref !== undefined && offered.has(ref)) ?? '';
+    return this.choices().find(choice => choice.deploymentId === current)?.ref ?? '';
   }
 
   /**

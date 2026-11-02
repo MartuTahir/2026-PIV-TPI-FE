@@ -13262,6 +13262,8 @@
         "readOnlyNote": "Este modelo é definido pela administração da plataforma. Por enquanto não pode ser alterado do curso.",
         "readOnlyNoteWithKey": "O modelo da plataforma é definido pela administração. Se desejar, você pode usar sua própria chave neste curso.",
         "keyAction": "Usar minha chave",
+        "byMyKey": "Sua chave",
+        "byOtherKey": "Chave de outro docente",
         "platformTest": "Quem prova é a administração",
         "chat": {
           "heading": "Teste de chat",
@@ -18676,7 +18678,11 @@
       },
       "personal": {
         "title": "Sua key neste curso",
-        "fallbackTitle": "Se a sua key falhar sem chegar a responder, o curso continua com:",
+        "fallbackTitle": "Se a sua chave falhar, são usados os modelos da administração",
+        "optPlatform": "IA da plataforma",
+        "optMine": "Minha chave",
+        "inUse": "Em uso",
+        "changeModel": "Alterar modelo",
         "noKeys": "Você ainda não carregou uma key pessoal. Carregue-a na aba Provedores. Ela fica na sua conta e vale para todos os seus cursos, mas só é usada onde você a ativar.",
         "noModels": "Suas keys ainda não oferecem modelos de chat.",
         "model": "Modelo da sua key",

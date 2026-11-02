@@ -688,20 +688,42 @@ describe('LlmFunctionCardComponent', () => {
       fixture.componentRef.setInput('drawerExtra', hostFixture.componentInstance.extra());
       fixture.detectChanges();
 
-      expect(text(host)).toContain('Usar mi key');
+      // The card is the button: its foot says who answers, not a second "Usar mi key" link.
+      expect(text(host)).toContain('Plataforma');
+      expect(text(host)).not.toContain('Usar mi key');
       expect(text(host)).not.toContain('Controles de tu key');
       card.drawerOpen.set(true);
       fixture.detectChanges();
 
       expect(text(host)).toContain('Controles de tu key');
-      expect(text(host)).toContain('podés usar tu propia key en este curso');
+      expect(text(host)).not.toContain('podés usar tu propia key en este curso');
       expect(text(host)).not.toContain('Por ahora no se puede cambiar desde el curso');
+    });
+
+    it('theFootSaysWhoseKeyAnswers', () => {
+      const host = render('TUTOR', {
+        scopeKind: 'course',
+        readOnly: true,
+        course: { ...COURSE, keyOwner: 'mine', assignedLabel: 'Con tu key personal' },
+      });
+      const hostFixture = TestBed.createComponent(ExtraHostComponent);
+      hostFixture.detectChanges();
+      fixture.componentRef.setInput('drawerExtra', hostFixture.componentInstance.extra());
+      fixture.detectChanges();
+
+      expect(text(host)).toContain('Tu key');
+      expect(text(host)).not.toContain('Con tu key personal');
+
+      fixture.componentRef.setInput('course', { ...COURSE, keyOwner: 'other' });
+      fixture.detectChanges();
+      expect(text(host)).toContain('Key de otro docente');
     });
 
     it('aCardWithoutTheKeyControlsHasNoKeyLink', () => {
       const host = render('EVALUATOR', { scopeKind: 'course', readOnly: true, course: COURSE });
 
       expect(text(host)).not.toContain('Usar mi key');
+      expect(text(host)).not.toContain('›');
     });
 
     it('theTutorShowsItsModelToo_notThePipelineOfSelectors', () => {

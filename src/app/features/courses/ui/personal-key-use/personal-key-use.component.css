@@ -4,22 +4,65 @@
 
 .use {
   display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-control);
+  gap: var(--space-3);
 }
 
-.title,
 .state {
   margin: 0;
 }
 
-.body,
-.hint {
+.hint,
+.model {
   margin: 0;
   font-size: var(--fs-small);
   color: var(--tpi-text-secondary);
+}
+
+.model {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The tag, not a radio dot, says which of the two answers the course really runs with. */
+.opt {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  background: var(--tpi-surface);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+.opt.live {
+  border-color: var(--tpi-primary);
+}
+
+.opt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.opt-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.opt-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
 }
 
 .actions {
@@ -27,18 +70,25 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
+  justify-content: flex-end;
+}
+
+.actions:empty {
+  display: none;
 }
 
 .fallback {
-  display: grid;
-  gap: var(--space-1);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.fallback summary {
+  cursor: pointer;
 }
 
 .chain {
-  margin: 0;
+  margin: var(--space-1) 0 0;
   padding-inline-start: var(--space-4);
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
 }
 
 .models-loading {

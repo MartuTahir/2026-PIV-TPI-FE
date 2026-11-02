@@ -80,6 +80,8 @@ export interface CourseFunctionState {
   readonly currentRef?: string | null;
   /** Who assigned it and when ("Asignado por vos el 16/10/2026"), or empty when GLOBAL. */
   readonly assignedLabel?: string;
+  /** Whose personal key answers, when one does; absent when the platform does. */
+  readonly keyOwner?: 'mine' | 'other';
 }
 
 /** The platform evaluator: the one in use and the candidate waiting for calibration. */

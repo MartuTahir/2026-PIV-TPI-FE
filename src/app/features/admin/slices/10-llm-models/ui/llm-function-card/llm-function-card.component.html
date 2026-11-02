@@ -35,12 +35,25 @@
             <p class="hint-text">{{ description() }}</p>
           </div>
         </generic-popover>
+        @if (readOnly() && drawerExtra()) {
+          <!-- The card itself opens the drawer: this tag only says who answers. -->
+          <generic-badge [tone]="course()?.keyOwner ? 'primary' : 'neutral'" size="sm">
+            {{
+              (course()?.keyOwner === 'mine'
+                ? 'admin.llm.functions.byMyKey'
+                : course()?.keyOwner === 'other'
+                  ? 'admin.llm.functions.byOtherKey'
+                  : 'admin.llm.functions.originPlatform'
+              ) | t
+            }}
+          </generic-badge>
+        }
       </div>
     </div>
 
     <div class="body card-summary">
       @if (course(); as state) {
-        <div class="model-row">
+        <div class="model-row" [class.inline]="readOnly() && drawerExtra()">
           @if (courseModelInfo(); as info) {
             @if (info.provider) {
               <generic-badge tone="neutral" size="sm" class="provider-badge">
@@ -52,18 +65,20 @@
             <span class="muted-empty">{{ 'admin.llm.functions.none' | t }}</span>
           }
         </div>
-        <div class="meta-row">
-          @if (state.source === 'COURSE') {
-            <generic-badge tone="primary" size="sm">
-              {{ 'admin.llm.functions.customized' | t }}
-            </generic-badge>
-          } @else if (!readOnly()) {
-            <span class="muted">{{ 'admin.llm.functions.usesGlobal' | t }}</span>
-          }
-          @if (state.assignedLabel) {
-            <span class="muted assigned">{{ state.assignedLabel }}</span>
-          }
-        </div>
+        @if (!(readOnly() && drawerExtra())) {
+          <div class="meta-row">
+            @if (state.source === 'COURSE') {
+              <generic-badge tone="primary" size="sm">
+                {{ 'admin.llm.functions.customized' | t }}
+              </generic-badge>
+            } @else if (!readOnly()) {
+              <span class="muted">{{ 'admin.llm.functions.usesGlobal' | t }}</span>
+            }
+            @if (state.assignedLabel) {
+              <span class="muted assigned">{{ state.assignedLabel }}</span>
+            }
+          </div>
+        }
       } @else if (isEvaluator() && !isCourse() && evaluator(); as state) {
         <div class="model-row">
           @if (evaluatorModelInfo(); as info) {
@@ -116,12 +131,6 @@
     @if (dirty()) {
       <div class="foot">
         <span class="hint">{{ 'admin.llm.functions.unsaved' | t }}</span>
-      </div>
-    } @else if (readOnly() && drawerExtra()) {
-      <div class="foot foot-key">
-        <generic-button variant="link" size="sm" (click)="openDrawer()">
-          {{ 'admin.llm.functions.keyAction' | t }}
-        </generic-button>
       </div>
     }
 
@@ -180,7 +189,8 @@
     @if (!isCourse() && overrides() > 0) {
       <p class="overrides">{{ 'admin.llm.functions.overrides' | t: { count: overrides() } }}</p>
     }
-    @if ((isCourse() && !isTutor()) || readOnly()) {
+    <!-- With the key controls in the drawer their tags say what answers: this box would repeat it. -->
+    @if (((isCourse() && !isTutor()) || readOnly()) && !(readOnly() && drawerExtra())) {
       <div class="active-card">
         <div class="active-card-content">
           <div class="active-card-meta">
@@ -330,14 +340,11 @@
     }
 
     @if (readOnly()) {
-      <generic-callout tone="info" density="compact">
-        {{
-          (drawerExtra()
-            ? 'admin.llm.functions.readOnlyNoteWithKey'
-            : 'admin.llm.functions.readOnlyNote'
-          ) | t
-        }}
-      </generic-callout>
+      @if (!drawerExtra()) {
+        <generic-callout tone="info" density="compact">
+          {{ 'admin.llm.functions.readOnlyNote' | t }}
+        </generic-callout>
+      }
       @if (drawerExtra(); as extra) {
         <ng-container [ngTemplateOutlet]="extra" />
       }

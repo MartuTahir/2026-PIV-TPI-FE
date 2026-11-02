@@ -13226,6 +13226,8 @@
         "readOnlyNote": "The platform administration sets this model. For now it cannot be changed from the course.",
         "readOnlyNoteWithKey": "The platform administration sets the platform model. If you want, you can use your own key in this course.",
         "keyAction": "Use my key",
+        "byMyKey": "Your key",
+        "byOtherKey": "Another teacher's key",
         "platformTest": "Tested by the administration",
         "chat": {
           "heading": "Test chat",
@@ -18641,7 +18643,11 @@
       },
       "personal": {
         "title": "Your key in this course",
-        "fallbackTitle": "If your key fails before answering, the course continues with:",
+        "fallbackTitle": "If your key fails, the administration's models are used",
+        "optPlatform": "Platform AI",
+        "optMine": "My key",
+        "inUse": "In use",
+        "changeModel": "Change model",
         "noKeys": "You have not added a personal key yet. Add it in the Providers tab. It stays in your account and works for all your courses, but it is used only where you turn it on.",
         "noModels": "Your keys do not offer chat models yet.",
         "model": "Model of your key",

@@ -1,9 +1,7 @@
-<section class="use" [attr.aria-labelledby]="'personal-key-' + row().use">
-  <h3 class="title" [id]="'personal-key-' + row().use">
-    {{ 'courses.aiSettings.personal.title' | t }}
-  </h3>
-  <p class="body">{{ 'courses.aiSettings.personal.uses.' + row().use + '.body' | t }}</p>
-  <p class="state" role="status">{{ row().summary }}</p>
+<section class="use" [attr.aria-label]="'courses.aiSettings.personal.title' | t">
+  <p class="state" role="status" [class.visually-hidden]="row().state !== 'other'">
+    {{ row().summary }}
+  </p>
 
   @if (row().failure) {
     <generic-callout tone="warning" density="compact">
@@ -11,85 +9,126 @@
     </generic-callout>
   }
 
-  @if (fallback().length > 0) {
-    <div class="fallback">
-      <p class="hint">{{ 'courses.aiSettings.personal.fallbackTitle' | t }}</p>
-      <ol class="chain">
-        @for (model of fallback(); track $index) {
-          <li>{{ model }}</li>
-        }
-      </ol>
+  <div class="opt" [class.live]="row().state === 'platform'">
+    <div class="opt-head">
+      <h3 class="opt-title">{{ 'courses.aiSettings.personal.optPlatform' | t }}</h3>
+      @if (row().state === 'platform') {
+        <generic-badge tone="success" size="sm">
+          {{ 'courses.aiSettings.personal.inUse' | t }}
+        </generic-badge>
+      }
     </div>
-  }
-
-  @if (keysFailed()) {
-    <generic-callout
-      tone="danger"
-      density="compact"
-      [title]="'courses.aiSettings.personal.keysLoadError' | t"
-    >
-      <p>{{ 'courses.aiSettings.personal.keysLoadErrorBody' | t }}</p>
-      <generic-button action variant="ghost" size="sm" (click)="retryKeys.emit()">
-        {{ 'common.actions.retry' | t }}
-      </generic-button>
-    </generic-callout>
-  } @else if (!hasKeys()) {
-    <p class="hint">
-      {{ 'courses.aiSettings.personal.noKeys' | t }}
+    <p class="model">
+      {{ platformModel() || ('courses.aiSettings.functions.setByAdmin' | t) }}
     </p>
-  } @else if (modelsPending() && !hasModels()) {
-    <div
-      class="models-loading"
-      role="status"
-      aria-busy="true"
-      [attr.aria-label]="'courses.aiSettings.personal.modelsLoading' | t"
-    >
-      <span class="hint" aria-hidden="true">{{ 'courses.aiSettings.personal.model' | t }}</span>
-      <generic-skeleton variant="card" />
-    </div>
-  } @else if (hasModels()) {
-    <generic-select
-      variant="listbox"
-      [label]="'courses.aiSettings.personal.model' | t"
-      [placeholder]="'courses.aiSettings.personal.modelPlaceholder' | t"
-      [options]="options()"
-      [disabled]="busy()"
-      [value]="picked()"
-      (valueChange)="pick.emit($event)"
-    />
-  } @else {
-    <p class="hint">{{ noModelsKey() | t }}</p>
-  }
-
-  <div class="actions">
-    @if (suspended()) {
-      <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="probe.emit()">
-        {{
-          (busy() ? 'courses.aiSettings.personal.probing' : 'courses.aiSettings.personal.probe') | t
-        }}
-      </generic-button>
-    }
-    @if (hasKeys() && hasModels()) {
-      <generic-button
-        variant="primary"
-        size="sm"
-        [disabled]="busy() || !picked()"
-        (click)="activate.emit()"
-      >
-        {{ (busy() ? 'courses.aiSettings.personal.using' : 'courses.aiSettings.personal.use') | t }}
-      </generic-button>
-    }
     @if (row().state !== 'platform') {
-      <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="deactivate.emit()">
-        {{
-          (busy()
-            ? 'courses.aiSettings.personal.stopping'
-            : row().state === 'mine'
-              ? 'courses.aiSettings.personal.stop'
+      <div class="actions">
+        <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="deactivate.emit()">
+          {{
+            (busy()
+              ? 'courses.aiSettings.personal.stopping'
               : 'courses.aiSettings.personal.stopOther'
-          ) | t
-        }}
-      </generic-button>
+            ) | t
+          }}
+        </generic-button>
+      </div>
     }
+  </div>
+
+  <div class="opt" [class.live]="row().state === 'mine'">
+    <div class="opt-head">
+      <div class="opt-name">
+        <h3 class="opt-title">{{ 'courses.aiSettings.personal.optMine' | t }}</h3>
+        <app-help-hint
+          [title]="'courses.aiSettings.personal.optMine' | t"
+          [steps]="['courses.aiSettings.personal.uses.' + row().use + '.body' | t]"
+          placement="bottom"
+        />
+      </div>
+      @if (row().state === 'mine') {
+        <generic-badge tone="success" size="sm">
+          {{ 'courses.aiSettings.personal.inUse' | t }}
+        </generic-badge>
+      }
+    </div>
+
+    @if (keysFailed()) {
+      <generic-callout
+        tone="danger"
+        density="compact"
+        [title]="'courses.aiSettings.personal.keysLoadError' | t"
+      >
+        <p>{{ 'courses.aiSettings.personal.keysLoadErrorBody' | t }}</p>
+        <generic-button action variant="ghost" size="sm" (click)="retryKeys.emit()">
+          {{ 'common.actions.retry' | t }}
+        </generic-button>
+      </generic-callout>
+    } @else if (!hasKeys()) {
+      <p class="hint">
+        {{ 'courses.aiSettings.personal.noKeys' | t }}
+      </p>
+    } @else if (modelsPending() && !hasModels()) {
+      <div
+        class="models-loading"
+        role="status"
+        aria-busy="true"
+        [attr.aria-label]="'courses.aiSettings.personal.modelsLoading' | t"
+      >
+        <span class="hint" aria-hidden="true">{{ 'courses.aiSettings.personal.model' | t }}</span>
+        <generic-skeleton variant="card" />
+      </div>
+    } @else if (hasModels()) {
+      <!-- Once a model is picked the placeholder is no longer an option: it would show a choice the panel ignores. -->
+      <generic-select
+        variant="listbox"
+        [label]="'courses.aiSettings.personal.model' | t"
+        [placeholder]="picked() ? '' : ('courses.aiSettings.personal.modelPlaceholder' | t)"
+        [options]="options()"
+        [disabled]="busy()"
+        [value]="picked()"
+        (valueChange)="$event && pick.emit($event)"
+      />
+    } @else {
+      <p class="hint">{{ noModelsKey() | t }}</p>
+    }
+
+    @if (fallback().length > 0) {
+      <details class="fallback">
+        <summary>{{ 'courses.aiSettings.personal.fallbackTitle' | t }}</summary>
+        <ol class="chain">
+          @for (model of fallback(); track $index) {
+            <li>{{ model }}</li>
+          }
+        </ol>
+      </details>
+    }
+
+    <div class="actions">
+      @if (suspended()) {
+        <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="probe.emit()">
+          {{
+            (busy() ? 'courses.aiSettings.personal.probing' : 'courses.aiSettings.personal.probe')
+              | t
+          }}
+        </generic-button>
+      }
+      @if (hasKeys() && hasModels() && !unchanged()) {
+        <generic-button
+          variant="primary"
+          size="sm"
+          [disabled]="busy() || !picked()"
+          (click)="activate.emit()"
+        >
+          {{
+            (busy()
+              ? 'courses.aiSettings.personal.using'
+              : row().state === 'mine' && !suspended()
+                ? 'courses.aiSettings.personal.changeModel'
+                : 'courses.aiSettings.personal.use'
+            ) | t
+          }}
+        </generic-button>
+      }
+    </div>
   </div>
 </section>

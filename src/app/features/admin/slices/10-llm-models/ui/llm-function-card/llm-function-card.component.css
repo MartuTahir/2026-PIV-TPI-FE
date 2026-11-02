@@ -42,9 +42,10 @@ section {
 
 .title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-1) var(--space-2);
 }
 
 .title-row h3 {
@@ -150,6 +151,22 @@ section {
   align-items: flex-start;
   gap: var(--space-1);
   min-width: 0;
+}
+
+/* The course cards that open a drawer: provider and model share a line, and the model may wrap. */
+.model-row.inline {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.model-row.inline .model-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.card-summary:has(.model-row.inline) {
+  min-height: 0;
 }
 
 .provider-badge {
@@ -570,12 +587,6 @@ generic-select {
 
 .foot .hint {
   flex: 1 1 200px;
-}
-
-/* The link to the personal key sits at the bottom of the card, whatever the cards around it hold. */
-.foot-key {
-  margin-top: auto;
-  justify-content: flex-start;
 }
 
 .drawer-actions {
