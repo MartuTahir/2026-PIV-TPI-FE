@@ -53,6 +53,13 @@ import { islandImage, islandLook, islandMotion } from './island-look';
         <!-- The place on the route, on a ribbon over the top edge: "Unit 3 of 5" -->
         <span class="island-ribbon">{{ label }}</span>
       }
+      @if (section().description; as description) {
+        <!-- The whole description, in a bubble over the card while its title is hovered or focused. -->
+        <span class="island-tip" id="island-tip" role="tooltip">
+          <strong class="island-tip-title">{{ section().title }}</strong>
+          {{ description }}
+        </span>
+      }
       <div class="island-row">
         <span class="island-stage" aria-hidden="true">
           <span class="island-aura"></span>
@@ -68,12 +75,13 @@ import { islandImage, islandLook, islandMotion } from './island-look';
         </span>
 
         <div class="island-info">
-          <div class="island-head">
+          <div
+            class="island-head"
+            [attr.tabindex]="section().description ? 0 : null"
+            [attr.aria-describedby]="section().description ? 'island-tip' : null"
+          >
             <h2 class="island-title" [attr.title]="section().title">{{ section().title }}</h2>
           </div>
-          @if (section().description; as description) {
-            <p class="island-desc">{{ description }}</p>
-          }
           @if (showStars()) {
             <!-- The stars are the progress of the student: contents read plus challenges passed. -->
             <div

@@ -182,14 +182,22 @@ describe('IslandDockCardComponent', () => {
     it('says nothing about the description of a unit that has none', () => {
       const root = card({ description: '' });
 
-      expect(root.querySelector('.island-desc')).toBeNull();
+      expect(root.querySelector('.island-tip')).toBeNull();
+      expect(root.querySelector('.island-head')?.getAttribute('tabindex')).toBeNull();
       expect(root.textContent).not.toContain('Sin descripción');
     });
 
-    it('shows the description of a unit that has one', () => {
+    it('keeps the description of a unit out of the card and in a bubble over the title', () => {
       const root = card({ description: 'Todo sobre tablas' });
+      const head = root.querySelector('.island-head');
+      const tip = root.querySelector('.island-tip');
 
-      expect(root.querySelector('.island-desc')?.textContent).toContain('Todo sobre tablas');
+      expect(root.querySelector('.island-desc')).toBeNull();
+      expect(tip?.getAttribute('role')).toBe('tooltip');
+      expect(tip?.textContent).toContain('Todo sobre tablas');
+      // the title can be focused with the keyboard, and it points at the bubble
+      expect(head?.getAttribute('tabindex')).toBe('0');
+      expect(head?.getAttribute('aria-describedby')).toBe(tip?.id);
     });
 
     it('marks a complete island with a medal and a gold rim, not with a text seal', () => {
