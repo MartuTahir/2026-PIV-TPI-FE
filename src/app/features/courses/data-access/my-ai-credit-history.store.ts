@@ -86,7 +86,11 @@ export const MyAiCreditHistoryStore = signalStore(
   }),
 );
 
-/** What the student reads for each kind of posting; an unknown kind keeps a neutral name. */
+/**
+ * What the student reads for each kind of posting; an unknown kind keeps a neutral name. The
+ * reservation kinds are not listed by the MOVEMENTS view this page reads (reservations are only a
+ * notice); they keep a name in case the service ever sends one, instead of a technical code.
+ */
 const KIND_GROUPS: Readonly<Record<string, string>> = {
   INITIAL_ALLOCATION: 'allocation',
   ALLOCATION: 'allocation',

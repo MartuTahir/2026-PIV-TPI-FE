@@ -46,12 +46,7 @@
         <p class="blocked">{{ key | t }}</p>
       }
     }
-    <p class="updated">
-      {{
-        'myAiCredits.updated'
-          | t: { date: (mine.asOf | date: 'medium' : undefined : i18n.locale()) ?? '' }
-      }}
-    </p>
+    <p class="updated">{{ 'myAiCredits.updated' | t: { date: updated() } }}</p>
     <!-- Same ledger as the coin movements of Accounting, so both histories read alike. -->
     <section class="ledger" aria-labelledby="my-credits-history">
       <header class="head">

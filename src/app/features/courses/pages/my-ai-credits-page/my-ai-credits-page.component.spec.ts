@@ -7,6 +7,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 
 import { BehaviorSubject } from 'rxjs';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -203,6 +204,9 @@ describe('MyAiCreditsPageComponent', () => {
     const help = (fixture.nativeElement as HTMLElement).querySelector('app-help-hint button');
     expect(help?.getAttribute('aria-label')).toBe('Ayuda: Tus créditos de IA');
     expect(text()).not.toContain('myAiCredits.');
+    // The read time follows the regional preference, like the times of the movements.
+    const updated = TestBed.inject(RegionalFormatService).dateTime('2026-10-27T12:00:00Z');
+    expect(text()).toContain(`Actualizado: ${updated}`);
   });
 
   it('says when the course does not limit by credits, without zeros of an account never opened', async () => {

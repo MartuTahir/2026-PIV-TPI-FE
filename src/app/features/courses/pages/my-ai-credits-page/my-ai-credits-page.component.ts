@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -62,7 +61,6 @@ const RECENT_DAYS = 3;
 @Component({
   selector: 'app-my-ai-credits-page',
   imports: [
-    DatePipe,
     TPipe,
     AppTimePipe,
     GenericButton,
@@ -150,6 +148,10 @@ export class MyAiCreditsPageComponent {
   /**
    * The movements grouped by the day they happened, in the order the service sends them, so the
    * date is said once per day. Nothing is added up: each movement keeps its own amount.
+   *
+   * Days and times are the student's local ones, so "Today" is their today. The Since/Until range
+   * goes to the service as UTC days, as the contract defines it: near midnight a movement of the
+   * range can show under the local day before or after. The professor screens show UTC instead.
    */
   readonly historyDays = computed(() => {
     this.i18n.lang();
@@ -170,6 +172,12 @@ export class MyAiCreditsPageComponent {
             ? this.i18n.t('myAiCredits.history.yesterday')
             : key,
     }));
+  });
+  /** When the balance was read, in the regional format the rest of the page uses. */
+  readonly updated = computed(() => {
+    this.i18n.lang();
+    const asOf = this.data()?.asOf;
+    return asOf ? this.format.dateTime(asOf) : '';
   });
   /** A range the student applied; without one, only the most recent days are shown. */
   readonly filtered = computed(() => !!this.context.range().from);

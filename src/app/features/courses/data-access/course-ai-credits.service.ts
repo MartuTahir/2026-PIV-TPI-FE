@@ -22,13 +22,16 @@ import type {
   ProfessorCreditHistory,
 } from './course-ai-credit.models';
 
-/** Four read-only cohort endpoints. Never calls ADMIN or budget mutation APIs. */
 /**
  * Students per credit page: the contract maximum, so a course of about 150 students loads in two
  * reads and the pages can search, sort and paginate every student on the client.
  */
 const STUDENTS_PAGE_LIMIT = '100';
 
+/**
+ * Read-only credit endpoints: the pool and the four professor projections of a cohort, and the
+ * student's own balance and history. Never calls ADMIN or budget mutation APIs.
+ */
 @Injectable({ providedIn: 'root' })
 export class CourseAiCreditsService {
   private readonly http = inject(HttpGenericService);
