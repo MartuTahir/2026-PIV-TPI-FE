@@ -4166,7 +4166,7 @@
     "language": "Language",
     "items": {
       "dashboard": "Dashboard",
-      "courses": "Courses",
+      "courses": "My courses",
       "challenges": "Challenges",
       "accounting": "Inventory",
       "marketplace": "Marketplace",
@@ -4186,6 +4186,18 @@
     "home": "Platform, go home",
     "breadcrumb": "Breadcrumb",
     "breadcrumbHome": "Home",
+    "changeCourse": "Switch course",
+    "yourCourses": "Your courses",
+    "allCourses": "See all my courses",
+    "quickSearch": {
+      "label": "Go to a course or screen",
+      "placeholder": "Search",
+      "clear": "Clear search",
+      "results": "Results",
+      "recent": "Recent",
+      "empty": "Nothing found with that name.",
+      "course": "Course"
+    },
     "skipToContent": "Skip to content",
     "account": {
       "themeLightShort": "Light theme",
@@ -13778,8 +13790,8 @@
       "failure": {
         "forbiddenTitle": "No access to this course",
         "forbiddenMessage": "You are not allowed to see the panel of this course.",
-        "notFoundTitle": "Course not found",
-        "notFoundMessage": "No course has that identifier. Check it and try again.",
+        "notFoundTitle": "We could not find this course in the panel",
+        "notFoundMessage": "The course is not available in the panel: it may not exist, may not have data yet, or you may not have access. Check the selected course.",
         "badRequestTitle": "Invalid course identifier",
         "badRequestMessage": "The course identifier is not valid. Check it and try again.",
         "genericTitle": "The panel could not be loaded",

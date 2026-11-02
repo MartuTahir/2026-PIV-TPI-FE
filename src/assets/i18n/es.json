@@ -4166,7 +4166,7 @@
     "language": "Idioma",
     "items": {
       "dashboard": "Inicio",
-      "courses": "Cursos",
+      "courses": "Mis cursos",
       "challenges": "Desafíos",
       "accounting": "Inventario",
       "marketplace": "Mercado",
@@ -4186,6 +4186,18 @@
     "home": "Plataforma, ir al inicio",
     "breadcrumb": "Miga de pan",
     "breadcrumbHome": "Inicio",
+    "changeCourse": "Cambiar de curso",
+    "yourCourses": "Tus cursos",
+    "allCourses": "Ver todos mis cursos",
+    "quickSearch": {
+      "label": "Ir a un curso o pantalla",
+      "placeholder": "Buscar",
+      "clear": "Limpiar búsqueda",
+      "results": "Resultados",
+      "recent": "Recientes",
+      "empty": "No encontramos nada con ese nombre.",
+      "course": "Curso"
+    },
     "skipToContent": "Saltar al contenido",
     "account": {
       "themeLightShort": "Tema claro",
@@ -13778,8 +13790,8 @@
       "failure": {
         "forbiddenTitle": "Sin acceso a este curso",
         "forbiddenMessage": "No tenés permiso para ver el panel de este curso.",
-        "notFoundTitle": "Curso no encontrado",
-        "notFoundMessage": "No existe un curso con ese identificador. Revisalo e intentá de nuevo.",
+        "notFoundTitle": "No encontramos este curso en el panel",
+        "notFoundMessage": "El curso no está disponible en el panel: puede que no exista, que todavía no tenga datos o que no tengas acceso. Revisá el curso elegido.",
         "badRequestTitle": "Identificador de curso inválido",
         "badRequestMessage": "El identificador del curso no es válido. Revisalo e intentá de nuevo.",
         "genericTitle": "No se pudo cargar el panel",
