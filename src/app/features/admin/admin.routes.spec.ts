@@ -741,6 +741,13 @@ function findAnyRoute(path: string): Route {
 describe('admin route guards (05-N3)', () => {
   afterEach(() => TestBed.resetTestingModule());
 
+  // Confirming a rubric or new cases also starts the calibration: both capabilities are needed.
+  for (const path of ['llm/golden-set/create', 'llm/golden-set/new-cases']) {
+    it(`guards "${path}" with the authoring and the launch capabilities`, () => {
+      expect(findAnyRoute(path).canMatch?.length).toBe(2);
+    });
+  }
+
   function setup(authenticated: boolean, roles: Role[]): void {
     TestBed.configureTestingModule({
       providers: [

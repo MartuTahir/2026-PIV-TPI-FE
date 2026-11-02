@@ -39,8 +39,10 @@ describe('NewCasesPageComponent', () => {
   let fixture: ComponentFixture<NewCasesPageComponent>;
   let page: NewCasesPageComponent;
   let confirmCases: ReturnType<typeof vi.fn>;
+  let packsValue: ReturnType<typeof signal<typeof packs>>;
 
   beforeEach(() => {
+    packsValue = signal(packs);
     confirmCases = vi.fn(() =>
       of({ golden_set_version_id: 'g9', calibration_run_id: 'r9', state: 'QUEUED' }),
     );
@@ -63,7 +65,7 @@ describe('NewCasesPageComponent', () => {
           provide: CourseRubricPacksService,
           useValue: {
             packsResource: () => ({
-              value: signal(packs),
+              value: packsValue,
               error: signal(undefined),
               isLoading: signal(false),
               reload: vi.fn(),
@@ -83,6 +85,14 @@ describe('NewCasesPageComponent', () => {
   afterEach(() => vi.restoreAllMocks());
 
   const key = (call: number): string => confirmCases.mock.calls[call][3] as string;
+
+  it('keeps what was written when the rubrics reload with the same rubric', () => {
+    page.name.set('Mi nombre');
+    packsValue.set({ items: packs.items.map(item => ({ ...item })) });
+    fixture.detectChanges();
+    expect(page.name()).toBe('Mi nombre');
+    expect(page.cases().every(item => item.messages[0].text === 'Hola')).toBe(true);
+  });
 
   it('keeps the idempotency key while the content is the same', () => {
     confirmCases.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));

@@ -76,11 +76,14 @@ export class NewCasesPageComponent {
     return Math.max(AUTHORING_LIMITS.minCases, Math.min(AUTHORING_LIMITS.maxCases, asked));
   });
 
+  // The drafts restart only when the number of criteria or cases changes, not when the rubrics
+  // reload and hand back the same rubric as new objects (that would wipe what was written).
+  private readonly criteriaCount = computed(() => this.criteria().length);
   readonly cases = linkedSignal<CaseDraft[]>(
-    () => blankDraft(this.criteria().length, this.count()).cases,
+    () => blankDraft(this.criteriaCount(), this.count()).cases,
   );
   readonly index = signal(0);
-  readonly name = linkedSignal(() => {
+  private readonly defaultName = computed(() => {
     const rubric = this.rubric();
     return rubric
       ? this.i18n.t('calibrationFlow.newCases.defaultName', {
@@ -93,6 +96,7 @@ export class NewCasesPageComponent {
         })
       : '';
   });
+  readonly name = linkedSignal(() => this.defaultName());
 
   /** Scores and messages still missing across the cases. */
   readonly missing = computed(() =>

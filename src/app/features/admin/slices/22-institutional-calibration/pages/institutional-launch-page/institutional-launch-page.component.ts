@@ -185,11 +185,16 @@ export class InstitutionalLaunchPageComponent {
     if (!this.canLaunch() || !rubricId || !casesId || !modelId || this.launching()) return;
     this.launching.set(true);
     this.launchError.set('');
+    // Only a profile or model that really changed counts as saved when the start fails after.
+    const pair = this.pair();
+    const profileChanged = pair?.rubricId !== rubricId || pair.goldenSetId !== casesId;
+    const modelChanged = modelId !== this.targetId();
     let saved = false;
     this.saveProfile(rubricId, casesId)
       .pipe(
-        tap(() => (saved = true)),
+        tap(() => (saved = profileChanged)),
         concatMap(() => this.selectModel(modelId)),
+        tap(() => (saved = saved || modelChanged)),
         concatMap(() => this.runs.startRun()),
         finalize(() => this.launching.set(false)),
       )
@@ -365,7 +370,7 @@ export class InstitutionalLaunchPageComponent {
       );
       if (!running || this.history.isLoading()) return;
       this.history.reload();
-      if (this.selectedId()) this.runDetail.reload();
+      if (this.detailOpen() && this.selectedId()) this.runDetail.reload();
     });
     inject(DestroyRef).onDestroy(() => refresh.unsubscribe());
   }
