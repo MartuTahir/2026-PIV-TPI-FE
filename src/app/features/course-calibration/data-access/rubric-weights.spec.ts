@@ -1,4 +1,4 @@
-import { weightError, weightTotal } from './rubric-weights';
+import { adjustToWholeTotal, weightError, weightTotal } from './rubric-weights';
 
 describe('rubric weights', () => {
   it('accepts only whole numbers from 1 to 100', () => {
@@ -42,5 +42,18 @@ describe('rubric weights', () => {
 
   it('never accepts a rubric without dimensions', () => {
     expect(weightTotal([])).toEqual({ total: 0, missing: 100, valid: false });
+  });
+
+  it('adjusts whole weights to 100 in proportion, each at least 1', () => {
+    expect(adjustToWholeTotal([20, 20, 20, 20, 10])).toEqual([23, 22, 22, 22, 11]);
+    expect(adjustToWholeTotal([1, 1, 1])).toEqual([34, 33, 33]);
+    expect(adjustToWholeTotal([0, null, 50, 50, 100])).toEqual([1, 1, 25, 25, 48]);
+    expect(
+      weightTotal(adjustToWholeTotal([7, 13, 29, 3, 61]).map(weight => ({ weight }))).valid,
+    ).toBe(true);
+  });
+
+  it('leaves the weights as they are while all of them are empty or 0', () => {
+    expect(adjustToWholeTotal([0, null, 0])).toEqual([0, null, 0]);
   });
 });

@@ -4,6 +4,7 @@ import {
   DestroyRef,
   computed,
   inject,
+  input,
   linkedSignal,
   signal,
 } from '@angular/core';
@@ -21,6 +22,7 @@ import { CohortFacade } from '../../data-access/cohort.facade';
 import { UpdateCohortConfigurationRequest } from '../../data-access/cohort-settings.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { configurationErrorMessage } from '../../data-access/cohort-configuration-error';
+import { CourseAiSettingsBarComponent } from '../../ui/course-ai-settings-bar/course-ai-settings-bar.component';
 import { CourseAiSettingsFormComponent } from '../../ui/course-ai-settings-form/course-ai-settings-form.component';
 
 function preferenceSwitch(cohortId: () => string | undefined, saved: () => boolean) {
@@ -36,7 +38,12 @@ function preferenceSwitch(cohortId: () => string | undefined, saved: () => boole
 /** Edits the saved course AI preferences and keeps the shared cohort context in sync. */
 @Component({
   selector: 'app-course-ai-settings',
-  imports: [CourseAiSettingsFormComponent, GenericConfirmModal, TPipe],
+  imports: [
+    CourseAiSettingsBarComponent,
+    CourseAiSettingsFormComponent,
+    GenericConfirmModal,
+    TPipe,
+  ],
   templateUrl: './course-ai-settings.component.html',
   styles: ':host { display: block; }',
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
@@ -49,6 +56,8 @@ export class CourseAiSettingsComponent {
   private readonly i18n = inject(I18nPort);
   private readonly route = inject(ActivatedRoute);
   private readonly registry = inject(CourseAiUnsavedChangesRegistry);
+  /** `form` in the AI sections; `bar` is the one-line version of the calibration hub. */
+  readonly layout = input<'form' | 'bar'>('form');
   readonly isLeaveConfirmationOpen = signal(false);
   private pendingLeave: Promise<boolean> | null = null;
   private resolveLeave: ((allow: boolean) => void) | null = null;
@@ -107,8 +116,12 @@ export class CourseAiSettingsComponent {
   readonly savedAuthoring = computed(() => this.facade.cohort()?.authoringEnabled === true);
   readonly aiSwitch = preferenceSwitch(() => this.facade.cohort()?.id, this.savedAi);
   readonly authoringSwitch = preferenceSwitch(() => this.facade.cohort()?.id, this.savedAuthoring);
-  readonly dirty = computed(
-    () => this.aiSwitch() !== this.savedAi() || this.authoringSwitch() !== this.savedAuthoring(),
+  readonly aiChanged = computed(() => this.aiSwitch() !== this.savedAi());
+  readonly authoringChanged = computed(() => this.authoringSwitch() !== this.savedAuthoring());
+  readonly dirty = computed(() => this.aiChanged() || this.authoringChanged());
+  /** AI is asked for but there is no approved calibration yet: it turns on by itself later. */
+  readonly pendingCalibration = computed(
+    () => this.requested() || this.facade.cohort()?.calibrationStatus !== 'APPROVED',
   );
   readonly readOnlyReason = computed(() => {
     this.i18n.lang();

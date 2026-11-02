@@ -6,6 +6,7 @@ import { filter } from 'rxjs';
 import {
   organizationPathPrefix,
   scopeOrganizationPath,
+  withoutOrganizationPrefix,
 } from '../../../core/organization/organization-route.util';
 import { safeReturnUrl } from '../../../core/utils/safe-return-url';
 
@@ -14,9 +15,6 @@ export const MARKET_RETURN_PARAM = 'returnTo';
 
 /** A 3D world unit: `/roadmap/play/:courseId` or `/roadmap/play/:courseId/:sectionId`, with its query. */
 const WORLD_URL = /^\/roadmap\/play\/[^/?#]+(\/[^/?#]+)?(\?[^#]*)?$/;
-
-/** The organization segment a scoped route starts with (`/o/:slug`). */
-const ORGANIZATION_PREFIX = /^\/o\/[^/?#]+(?=[/?#]|$)/;
 
 interface MarketReturn {
   readonly courseId: string;
@@ -34,9 +32,8 @@ interface MarketReturn {
  */
 export function worldReturnUrl(raw: string | null | undefined, prefix = ''): string | null {
   // A fragment of the world URL (an anchor) is not part of the way back.
-  const url = safeReturnUrl(raw ?? null)
-    ?.replace(ORGANIZATION_PREFIX, '')
-    .replace(/#.*$/, '');
+  const safe = safeReturnUrl(raw ?? null);
+  const url = safe ? withoutOrganizationPrefix(safe).replace(/#.*$/, '') : null;
   return url && WORLD_URL.test(url) ? scopeOrganizationPath(prefix, url) : null;
 }
 

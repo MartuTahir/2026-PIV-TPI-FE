@@ -68,6 +68,7 @@ export type ErrorTypeSlug =
   | 'last-org-admin'
   | 'permission-conflict'
   | 'permission-escalation'
+  | 'permission-pack-name-taken'
   | 'permission-wrong-scope'
   | 'unknown-permission'
   | 'invalid-transition'
@@ -253,6 +254,7 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'last-org-admin': 'Tiene que quedar al menos un administrador de la organización.',
   'permission-conflict': 'No se puede eliminar este pack mientras tenga cuentas asignadas.',
   'permission-escalation': 'No podés otorgar permisos que no tenés habilitados.',
+  'permission-pack-name-taken': 'Ya existe un pack con ese nombre.',
   'permission-wrong-scope': 'El permiso no corresponde a este tipo de cuenta.',
   'unknown-permission':
     'Ese permiso ya no está disponible. Actualizá la pantalla e intentá de nuevo.',
