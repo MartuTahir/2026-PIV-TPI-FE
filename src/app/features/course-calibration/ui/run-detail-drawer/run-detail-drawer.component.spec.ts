@@ -27,10 +27,7 @@ const detail = (overrides: Partial<RunDetail> = {}): RunDetail => ({
   progress: 100,
   caseCount: 3,
   criteria: ['Claridad', 'Corrección'],
-  byCriterion: [],
-  byCase: [],
   runs: [attempt('r1')],
-  runLink: null,
   ...overrides,
 });
 
@@ -179,10 +176,7 @@ describe('RunDetailDrawerComponent', () => {
     expect(text()).toContain('Corriendo… 40 % hecho.');
     expect(text()).toContain('Todavía no hay resultado');
     show(detail({ status: 'passed' }));
+    // Activation lives in this drawer: there is no link to another run page.
     expect(document.body.querySelector('a[genericButton]')).toBeNull();
-    show(detail({ status: 'passed', runLink: ['/courses', 'c1', 'calibration', 'runs', 'r1'] }));
-    const link = document.body.querySelector<HTMLAnchorElement>('a[genericButton]');
-    expect(link?.textContent).toContain('Ver la corrida completa');
-    expect(link?.getAttribute('href')).toBe('/courses/c1/calibration/runs/r1');
   });
 });

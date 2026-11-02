@@ -88,6 +88,7 @@ describe('LaunchCalibrationPageComponent', () => {
   let start: ReturnType<typeof vi.fn>;
   let historyResource: FakeResource<Page<StabilityGroup>>;
   let metrics: ReturnType<typeof vi.fn>;
+  let preview: ReturnType<typeof vi.fn>;
   let toast: { success: ReturnType<typeof vi.fn> };
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
@@ -96,6 +97,9 @@ describe('LaunchCalibrationPageComponent', () => {
     start = vi.fn(() => of({ id: 'r9', course_id: 'c1', state: 'QUEUED' }));
     historyResource = resource(history(['r1', 'r2']));
     metrics = vi.fn(() => of({ run_id: 'r1', metrics: [] }));
+    preview = vi.fn(() =>
+      of({ preview_token: 't', migrable_challenge_ids: [], locked_challenge_ids: [] }),
+    );
     toast = { success: vi.fn() };
     TestBed.configureTestingModule({
       imports: [LaunchCalibrationPageComponent],
@@ -123,6 +127,7 @@ describe('LaunchCalibrationPageComponent', () => {
             activeResource: () => resource(undefined, new HttpErrorResponse({ status: 404 })),
             groupsResource: () => historyResource,
             metrics,
+            preview,
             start,
           },
         },
@@ -249,6 +254,20 @@ describe('LaunchCalibrationPageComponent', () => {
     expect(page.rows()[0]['difference']).not.toContain('puntos');
     page.openRun('b');
     expect(page.detail()?.id).toBe('b');
+  });
+
+  it('activates the passed run of a start, whichever run of it was opened', () => {
+    create();
+    const group = history(['first']).items[0];
+    group.state = 'STABLE_PASSED';
+    group.runs.push({ ...group.runs[0], id: 'passed', state: 'PASSED', mae_final: 2 });
+    historyResource.value.set({ items: [group] });
+    page.openRun('first');
+    fixture.detectChanges();
+
+    page.startActivation();
+
+    expect(preview).toHaveBeenCalledWith('c1', 'passed');
   });
 
   it('keeps polling a running group after a failed refresh', async () => {

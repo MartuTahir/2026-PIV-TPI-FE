@@ -155,7 +155,7 @@ export const ADMIN_ROUTES: Routes = [
       // P8): the rubric is the institutional template that every course is offered.
       {
         path: 'llm/golden-set/create',
-        canMatch: [permissionGuard('viewAiRubricTemplates')],
+        canMatch: [permissionGuard('authorInstitutionalRubric')],
         canDeactivate: [unsavedChangesGuard],
         providers: [platformAuthoringScope()],
         loadComponent: () =>
@@ -165,7 +165,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       {
         path: 'llm/golden-set/new-cases',
-        canMatch: [permissionGuard('viewAiRubricTemplates')],
+        canMatch: [permissionGuard('authorInstitutionalRubric')],
         providers: [platformAuthoringScope()],
         loadComponent: () =>
           import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(

@@ -11074,9 +11074,7 @@
         "showingRange": "Showing {{ from }}–{{ to }} of {{ total }} entries",
         "filterAction": "Entry",
         "allActions": "All",
-
         "filterRole": "Role",
-
         "allRoles": "All",
         "filterVersion": "Version",
         "filterVersionPlaceholder": "E.g. 1.0.4",
@@ -15020,7 +15018,10 @@
       "noRubrics": "There are no published templates yet",
       "noCases": "There are no published test cases yet",
       "promoted": "Once it passed, this model became the evaluator of every course without its own calibration.",
-      "promoteFailed": "It passed, but the model could not be activated as the evaluator. Check it in LLM models."
+      "promoteFailed": "It passed, but the model could not be activated as the evaluator. Check it in LLM models.",
+      "needsWrite": "You need permission to edit the institutional templates.",
+      "relaunchTitle": "Launch this calibration again?",
+      "relaunchBody": "The platform goes back to this run’s template, test cases and model for every course."
     },
     "academicSummary": {
       "title": "Academic summary",
@@ -20313,7 +20314,8 @@
         "previewInvalid": "The calibration state changed. Review the new list and confirm again.",
         "activationConflict": "Someone else just activated a calibration. Review the new list and confirm again.",
         "runNotPassed": "This calibration has not passed, so it cannot be activated.",
-        "recalibrationRequired": "The course configuration changed since it was calibrated. Start a new calibration."
+        "recalibrationRequired": "The course configuration changed since it was calibrated. Start a new calibration.",
+        "previewFailed": "The list of challenges could not be loaded. Try again."
       },
       "rubric": {
         "title": "Course rubrics",

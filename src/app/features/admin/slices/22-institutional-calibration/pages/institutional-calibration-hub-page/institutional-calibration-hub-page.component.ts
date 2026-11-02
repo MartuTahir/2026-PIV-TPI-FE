@@ -134,7 +134,10 @@ export class InstitutionalCalibrationHubPageComponent {
 
   readonly view = signal<ViewMode>(savedView());
   readonly options = computed<HubOption[]>(() => {
-    const author = this.canManageTemplates() ? '' : 'calibrationFlow.hub.needsWrite';
+    // Building writes the institutional template: a read-only admin sees the cards and why not.
+    const author = this.permissions.can('authorInstitutionalRubric')
+      ? ''
+      : 'admin.institutionalCalibration.needsWrite';
     return [
       { id: 'manual', icon: 'edit', unavailable: author },
       { id: 'ai', icon: 'bot', unavailable: author },

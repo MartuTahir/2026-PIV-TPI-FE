@@ -122,6 +122,15 @@
     (begin)="writeCases($event.count)"
   />
 
+  <generic-confirm-modal
+    [(open)]="relaunchOpen"
+    [title]="'admin.institutionalCalibration.relaunchTitle' | t"
+    [message]="'admin.institutionalCalibration.relaunchBody' | t"
+    [confirmLabel]="'calibrationFlow.history.relaunch' | t"
+    [cancelLabel]="'calibrationFlow.common.cancel' | t"
+    (confirmed)="confirmRelaunch()"
+  />
+
   <app-run-detail-drawer
     [(open)]="detailOpen"
     [detail]="detail()"

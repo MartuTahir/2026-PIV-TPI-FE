@@ -170,10 +170,10 @@ describe('InstitutionalLaunchPageComponent', () => {
     expect(page.rows()).toHaveLength(5);
     expect(page.rows()[0]['rubric']).toBe('Institucional · v2');
     page.openRun('r1');
-    expect(page.detail()?.byCriterion).toEqual([
+    // One institutional run, with its error per criterion.
+    expect(page.detail()?.runs?.[0]?.byCriterion).toEqual([
       { key: 'AUTONOMY', points: 3.1, name: 'Autonomía' },
       { key: 'CLARITY', points: 1.2, name: 'Claridad' },
     ]);
-    expect(page.detail()?.runLink).toBeNull();
   });
 });

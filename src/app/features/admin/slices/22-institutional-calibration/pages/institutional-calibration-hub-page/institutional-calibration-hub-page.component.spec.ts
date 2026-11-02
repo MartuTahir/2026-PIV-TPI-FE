@@ -25,7 +25,11 @@ describe('InstitutionalCalibrationHubPageComponent', () => {
   function render(
     profile: unknown = PROFILE,
     evaluator: unknown = EVALUATOR,
-    allowed: readonly string[] = ['viewAiRubricTemplates', 'viewInstitutionalGoldenSet'],
+    allowed: readonly string[] = [
+      'viewAiRubricTemplates',
+      'viewInstitutionalGoldenSet',
+      'authorInstitutionalRubric',
+    ],
   ): HTMLElement {
     const profileResource = fakeHttpResource<unknown>(profile);
     if (profile instanceof HttpErrorResponse) profileResource.error.set(profile);

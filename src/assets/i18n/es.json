@@ -11074,9 +11074,7 @@
         "showingRange": "Mostrando {{ from }}–{{ to }} de {{ total }} movimientos",
         "filterAction": "Movimiento",
         "allActions": "Todos",
-
         "filterRole": "Rol",
-
         "allRoles": "Todos",
         "filterVersion": "Versión",
         "filterVersionPlaceholder": "Ej. 1.0.4",
@@ -15020,7 +15018,10 @@
       "noRubrics": "Todavía no hay plantillas publicadas",
       "noCases": "Todavía no hay casos de prueba publicados",
       "promoted": "Al aprobar, este modelo quedó como evaluador de todos los cursos que no tienen calibración propia.",
-      "promoteFailed": "Aprobó, pero no se pudo activar el modelo como evaluador. Revisalo en Modelos LLM."
+      "promoteFailed": "Aprobó, pero no se pudo activar el modelo como evaluador. Revisalo en Modelos LLM.",
+      "needsWrite": "Necesitás permiso para editar las plantillas institucionales.",
+      "relaunchTitle": "¿Volver a lanzar esta calibración?",
+      "relaunchBody": "La plataforma vuelve a usar la plantilla, los casos y el modelo de esta corrida para todos los cursos."
     },
     "academicSummary": {
       "title": "Resumen académico",
@@ -20313,7 +20314,8 @@
         "previewInvalid": "El estado de la calibración cambió. Revisá la nueva lista y confirmá de nuevo.",
         "activationConflict": "Otra persona activó una calibración recién. Revisá la nueva lista y confirmá de nuevo.",
         "runNotPassed": "Esta calibración no está aprobada, así que no se puede activar.",
-        "recalibrationRequired": "Cambió la configuración del curso desde que se calibró. Iniciá una calibración nueva."
+        "recalibrationRequired": "Cambió la configuración del curso desde que se calibró. Iniciá una calibración nueva.",
+        "previewFailed": "No se pudo cargar la lista de desafíos. Probá de nuevo."
       },
       "rubric": {
         "title": "Rúbricas del curso",

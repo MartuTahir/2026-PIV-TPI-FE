@@ -16,6 +16,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCard,
+  GenericConfirmModal,
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
@@ -83,6 +84,7 @@ const REFRESH_MS = 10_000;
     GenericButton,
     GenericCallout,
     GenericCard,
+    GenericConfirmModal,
     GenericEmptyState,
     GenericIcon,
     GenericPagination,
@@ -309,11 +311,6 @@ export class InstitutionalLaunchPageComponent {
       progress: run.progress ?? null,
       caseCount: set?.cases?.length ?? null,
       criteria: [...labels.values()],
-      byCriterion: errorsByDimension(this.detailValue()).map(item => ({
-        ...item,
-        name: labels.get(item.key) ?? item.key,
-      })),
-      byCase: [],
       // An institutional start is one run: the same list as a course's, with a single entry.
       runs: [
         {
@@ -329,7 +326,6 @@ export class InstitutionalLaunchPageComponent {
           rows: [],
         },
       ],
-      runLink: null,
     };
   });
 
@@ -364,7 +360,14 @@ export class InstitutionalLaunchPageComponent {
     this.detailOpen.set(true);
   }
 
+  /** Launching an old run again changes the platform's profile and model: it asks first. */
+  readonly relaunchOpen = signal(false);
+
   relaunchSelected(): void {
+    if (this.selected()?.rubric_version_id) this.relaunchOpen.set(true);
+  }
+
+  confirmRelaunch(): void {
     const run = this.selected();
     if (run?.rubric_version_id && run.golden_set_version_id) {
       this.launch(

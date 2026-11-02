@@ -140,13 +140,6 @@
       <generic-button variant="ghost" (click)="open.set(false)">
         {{ 'calibrationFlow.common.close' | t }}
       </generic-button>
-      @if (run.runLink; as link) {
-        @if (run.status === 'passed' || run.status === 'active') {
-          <a genericButton variant="secondary" [routerLink]="link">
-            {{ 'calibrationFlow.history.openRun' | t }}
-          </a>
-        }
-      }
       @if (run.status === 'passed' && canActivate()) {
         <generic-button variant="primary" (click)="activate.emit()">
           {{ 'calibrationFlow.history.activate' | t }}

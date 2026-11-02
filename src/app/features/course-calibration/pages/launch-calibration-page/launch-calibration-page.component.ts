@@ -41,7 +41,6 @@ import { CourseAiSectionNavComponent } from '../../../courses/ui/course-ai-secti
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
 import {
   casesForRubric,
-  comparisonByCase,
   differenceByCriterion,
   RUN_STATUS_TONE,
   RunStatus,
@@ -392,7 +391,6 @@ export class LaunchCalibrationPageComponent {
         ...item,
         name: labels.get(item.key) ?? item.key,
       }));
-    const all = group.runs.flatMap(run => this.runMetrics().get(run.id) ?? []);
     const set = this.sets.value()?.items.find(item => item.id === lead.golden_set_version_id);
     // "Caso 2" is the second case of the golden set, as the teacher wrote them.
     const caseOrder = [...(set?.cases ?? [])]
@@ -407,8 +405,6 @@ export class LaunchCalibrationPageComponent {
       progress: averageProgress(group),
       caseCount: set?.cases?.length ?? null,
       criteria: (pack?.dimensions ?? []).map(item => item.label),
-      byCriterion: named(all),
-      byCase: comparisonByCase(all),
       runs: group.runs.map(run => {
         const metrics = this.runMetrics().get(run.id) ?? [];
         return {
@@ -433,7 +429,6 @@ export class LaunchCalibrationPageComponent {
           }),
         };
       }),
-      runLink: null,
     };
   });
 
@@ -546,7 +541,8 @@ export class LaunchCalibrationPageComponent {
   /** Step 1: ask the server which challenges move to this calibration. */
   startActivation(message = '', kept?: ReadonlySet<string>): void {
     const courseId = this.courseId();
-    const runId = this.selectedId();
+    // The run that passed speaks for the start, even when another run of it was opened.
+    const runId = this.selected()?.id;
     if (!courseId || !runId) return;
     this.activationOpen.set(true);
     this.activationPhase.set('loading');
@@ -586,7 +582,7 @@ export class LaunchCalibrationPageComponent {
   /** Step 2: confirm with the preview's single-use token. */
   confirmActivation(): void {
     const courseId = this.courseId();
-    const runId = this.selectedId();
+    const runId = this.selected()?.id;
     const preview = this.activationPreview();
     if (!courseId || !runId || !preview || this.activationPhase() !== 'review') return;
     const chosen = preview.migrable_challenge_ids.filter(id => this.activationChoice().has(id));

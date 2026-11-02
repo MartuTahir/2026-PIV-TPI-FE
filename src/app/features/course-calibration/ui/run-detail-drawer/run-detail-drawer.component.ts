@@ -7,12 +7,10 @@ import {
   model,
   output,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericDataItem,
   GenericDataList,
@@ -30,7 +28,6 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
-  CaseComparison,
   CriterionDifference,
   RUN_STATUS_TONE,
   RunStatus,
@@ -49,12 +46,8 @@ export interface RunDetail {
   progress: number | null;
   caseCount: number | null;
   criteria: string[];
-  byCriterion: (CriterionDifference & { name: string })[];
-  byCase: CaseComparison[];
   /** Each run of a start (a course runs every start 3 times), with its own difference. */
   runs?: RunAttempt[];
-  /** The run page; null where there is none (activation lives in this drawer). */
-  runLink: string[] | null;
 }
 
 /** One of the runs of a start, as the drawer lists them. */
@@ -91,7 +84,6 @@ export interface AttemptRow {
   imports: [
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericDataList,
     GenericDataValue,
@@ -102,7 +94,6 @@ export interface AttemptRow {
     GenericTableCell,
     HelpHintComponent,
     OverlayFocusDirective,
-    RouterLink,
     TPipe,
   ],
   templateUrl: './run-detail-drawer.component.html',
