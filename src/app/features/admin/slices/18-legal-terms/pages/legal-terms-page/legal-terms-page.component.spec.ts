@@ -158,6 +158,26 @@ async function createFixture(
   return { fixture, service, versionsResource, settingsResource };
 }
 
+describe('LegalTermsPageComponent load failure', () => {
+  it('offers a retry when the versions cannot be loaded, and reads them again', async () => {
+    const { fixture, versionsResource } = await createFixture([]);
+
+    versionsResource.fail(new Error('down'));
+    fixture.detectChanges();
+    const root = elementOf(fixture);
+
+    expect(root.textContent).toContain('admin.legalTerms.loadError');
+    const retry = Array.from(root.querySelectorAll('button')).find(
+      button => button.textContent?.trim() === 'common.actions.retry',
+    );
+    expect(retry).toBeDefined();
+
+    retry!.click();
+
+    expect(versionsResource.reload).toHaveBeenCalledTimes(1);
+  });
+});
+
 function findButton(
   fixture: ComponentFixture<unknown>,
   text: string,
@@ -913,6 +933,71 @@ describe('LegalTermsPageComponent', () => {
 
     expect(elementOf(fixture).querySelector('.sections')).toBeTruthy();
     expect(textOf(fixture)).toContain('admin.legalTerms.errors.saveFailed');
+  });
+
+  describe('when the body exceeds the size limit', () => {
+    const tooLarge = (params: Record<string, unknown>): ApiError =>
+      new ApiError(
+        {
+          type: 'https://tpi.utn.frc/errors/validation',
+          title: 'T',
+          status: 413,
+          detail: 'raw backend detail',
+          code: 'PAYLOAD_TOO_LARGE',
+          params,
+        } as never,
+        'validation',
+        'central text',
+      );
+
+    async function failSaving(error: ApiError): Promise<ComponentFixture<LegalTermsPageComponent>> {
+      const { fixture, service } = await createFixture([DRAFT]);
+      (service.update as ReturnType<typeof vi.fn>).mockReturnValue(throwError(() => error));
+      openEditor(fixture);
+      (
+        fixture.componentInstance as unknown as { setSummaryValue: (v: string) => void }
+      ).setSummaryValue('Otro resumen');
+      fixture.detectChanges();
+      findButton(fixture, 'admin.legalTerms.save')?.click();
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('says the content is too long, not that the fallback language is incomplete', async () => {
+      const fixture = await failSaving(tooLarge({ max: 1_048_576 }));
+
+      expect(textOf(fixture)).toContain('admin.legalTerms.errors.tooLarge');
+      expect(textOf(fixture)).not.toContain('admin.legalTerms.errors.validation');
+    });
+
+    it('falls back to the central text when the response does not say the limit', async () => {
+      const fixture = await failSaving(tooLarge({}));
+
+      expect(textOf(fixture)).toContain('central text');
+      expect(textOf(fixture)).not.toContain('raw backend detail');
+    });
+  });
+
+  it('keeps the fallback-language hint for any other validation error', async () => {
+    const { fixture, service } = await createFixture([DRAFT]);
+    (service.update as ReturnType<typeof vi.fn>).mockReturnValue(
+      throwError(
+        () =>
+          new ApiError(
+            { type: 'urn:x', title: 'T', status: 400, detail: 'raw backend detail' } as never,
+            'validation',
+          ),
+      ),
+    );
+    openEditor(fixture);
+    (
+      fixture.componentInstance as unknown as { setSummaryValue: (v: string) => void }
+    ).setSummaryValue('Otro resumen');
+    fixture.detectChanges();
+    findButton(fixture, 'admin.legalTerms.save')?.click();
+    fixture.detectChanges();
+
+    expect(textOf(fixture)).toContain('admin.legalTerms.errors.validation');
   });
 
   it('pre-fills "new version" with the ACTIVE version text instead of starting blank', async () => {

@@ -13,7 +13,7 @@ import {
 import { BehaviorSubject, NEVER, Subject, of, throwError } from 'rxjs';
 import { expect, it, vi } from 'vitest';
 
-import { GenericSelect } from '@2026-p4-fe/ui';
+import { GenericInput, GenericSelect, GenericTabs } from '@2026-p4-fe/ui';
 
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -384,8 +384,8 @@ describe('ChallengeContentPageComponent', () => {
         id: 'java-spring-boot-h2',
         technologyId: 'java',
         technology: 'Java',
-        framework: 'spring-boot',
-        persistence: 'h2',
+        framework: 'spring_boot',
+        persistence: 'jpa_h2',
         available: true,
         reasonCode: null,
       },
@@ -393,7 +393,7 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent))).toHaveLength(1);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Framework: spring-boot');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Spring Boot');
   });
 
   it('asks for a single language when the type shows one file, and says what it dropped', () => {
@@ -410,6 +410,16 @@ describe('ChallengeContentPageComponent', () => {
 
     expect(selector().single()).toBe(true);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Se quitó angular');
+  });
+
+  it('announces when H2 is removed together with Java on the content step', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    selection().h2RemovedWithJava.set(true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Se desmarcó la base H2 porque requiere Java',
+    );
   });
 
   it('sends every authoritative resolved field, including persistence, in the handoff', () => {
@@ -620,7 +630,12 @@ describe('ChallengeContentPageComponent', () => {
       cohortId: 'cohort-1',
     });
     expect(serviceStub.ensureFromMotor).not.toHaveBeenCalled();
-    expect((fixture.nativeElement as HTMLElement).querySelector('#course')).toBeNull();
+    // The manual course fields stay hidden while a teaching assignment is offered.
+    expect(
+      Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('generic-input label'),
+      ).some(label => label.textContent?.includes('Curso')),
+    ).toBe(false);
     fixture.componentInstance.chooseCourse();
     fixture.detectChanges();
     expect(serviceStub.ensureFromMotor).toHaveBeenCalledWith(
@@ -1144,6 +1159,50 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.missingHint()).toContain('frontend/angular.json');
+  });
+
+  it('writes the manual course and cohort through the UI kit inputs', () => {
+    fixture.componentRef.setInput('challengeId', 'challenge-1');
+    fixture.detectChanges();
+    const inputs = fixture.debugElement.queryAll(By.directive(GenericInput));
+    expect(inputs.map(input => (input.componentInstance as GenericInput).label())).toEqual([
+      'Curso',
+      'Comisión (opcional)',
+    ]);
+
+    inputs[0].triggerEventHandler('valueChange', 'course-7');
+    inputs[1].triggerEventHandler('valueChange', 'cohort-2');
+
+    expect(fixture.componentInstance.courseForm.getRawValue()).toMatchObject({
+      course: 'course-7',
+      cohort: 'cohort-2',
+    });
+  });
+
+  it('draws the groups and the files with the UI kit tabs, naming unsaved files', () => {
+    seedReady([
+      { path: 'src/main/java/ar/edu/utn/Main.java', content: 'x' },
+      { path: 'tests/src/test/java/ar/edu/utn/hidden/HiddenTest.java', content: 'y' },
+    ]);
+    fixture.detectChanges();
+    const [groups, files] = fixture.debugElement.queryAll(By.directive(GenericTabs));
+    expect((groups.componentInstance as GenericTabs).tabs().map(tab => tab.label)).toEqual([
+      'Proyecto',
+      'Tests',
+    ]);
+    expect((files.componentInstance as GenericTabs).activeId()).toBe(
+      'src/main/java/ar/edu/utn/Main.java',
+    );
+
+    fixture.componentInstance.onFileContent('src/main/java/ar/edu/utn/Main.java', 'changed');
+    fixture.detectChanges();
+    expect((files.componentInstance as GenericTabs).tabs()[0].label).toBe(
+      'Main.java · Tiene cambios sin guardar',
+    );
+
+    groups.triggerEventHandler('tabChange', { id: 'tests', label: 'Tests' });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.mainTab()).toBe('tests');
   });
 
   it('shows the files as tabs grouped by code and tests', () => {
@@ -2980,7 +3039,7 @@ describe('ChallengeContentPageComponent', () => {
 
       const crumbs = fixture.componentInstance.parentCrumb();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: RETURN_URL },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');

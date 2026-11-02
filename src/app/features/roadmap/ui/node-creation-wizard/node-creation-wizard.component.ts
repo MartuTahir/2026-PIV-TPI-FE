@@ -1,10 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   Component,
   ChangeDetectionStrategy,
   computed,
   effect,
   inject,
+  Injector,
   input,
   OnInit,
   output,
@@ -16,6 +18,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericInput,
   GenericListItem,
   GenericRadioList,
@@ -208,6 +211,7 @@ const NODE_NAME_MIN = 2;
     GenericButton,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericInput,
     GenericListItem,
     GenericRadioList,
@@ -229,7 +233,8 @@ const NODE_NAME_MIN = 2;
         size="lg"
         [title]="'nodeWizard.title' | t"
         [subtitle]="'nodeWizard.subtitle' | t"
-        (closed)="cancelled.emit()"
+        [confirmClose]="true"
+        (closeRequested)="requestCancel()"
       >
         <ng-container [ngTemplateOutlet]="wizardContent" />
       </generic-drawer>
@@ -245,7 +250,7 @@ const NODE_NAME_MIN = 2;
             type="button"
             size="sm"
             [attr.aria-label]="'common.actions.close' | t"
-            (click)="cancelled.emit()"
+            (click)="requestCancel()"
           >
             <generic-icon name="close" />
           </button>
@@ -505,6 +510,17 @@ const NODE_NAME_MIN = 2;
         (resourceUploaded)="retryMaterials.emit()"
       />
     </ng-template>
+
+    <generic-confirm-modal
+      [destructive]="true"
+      [open]="discardConfirmationOpen()"
+      [title]="'nodeWizard.discard.title' | t"
+      [message]="'nodeWizard.discard.message' | t"
+      [confirmLabel]="'nodeWizard.discard.confirm' | t"
+      [cancelLabel]="'nodeWizard.discard.cancel' | t"
+      (confirmed)="confirmDiscard()"
+      (cancelled)="discardConfirmationOpen.set(false)"
+    />
   `,
   styleUrl: './node-creation-wizard.component.css',
 })
@@ -1639,6 +1655,66 @@ export class NodeCreationWizardComponent implements OnInit {
         operands: [requirementLeaf(prerequisite)],
       });
     }
+    // A restored draft is the teacher's work: closing asks. Otherwise the defaults settle first (the
+    // difficulty effect turns «MEDIUM» into a key PAR-01 offers), so the baseline waits for the
+    // first render; taken here, an untouched assistant would read as changed.
+    if (this.initialDraft()) this.baseline.set('');
+    else afterNextRender(() => this.baseline.set(this.fingerprint()), { injector: this.injector });
+  }
+
+  private readonly injector = inject(Injector);
+  /** What the assistant held once its defaults settled; null until then, '' with a draft. */
+  private readonly baseline = signal<string | null>(null);
+  /** Something was chosen or typed: closing the assistant asks before discarding it. */
+  readonly dirty = computed(() => {
+    const baseline = this.baseline();
+    return baseline !== null && baseline !== this.fingerprint();
+  });
+  readonly discardConfirmationOpen = signal(false);
+
+  /** X, Escape, the backdrop: with something chosen or typed it asks first; while saving it waits. */
+  requestCancel(): void {
+    if (this.saving()) return;
+    if (this.dirty()) {
+      this.discardConfirmationOpen.set(true);
+      return;
+    }
+    this.cancelled.emit();
+  }
+
+  confirmDiscard(): void {
+    this.discardConfirmationOpen.set(false);
+    this.cancelled.emit();
+  }
+
+  /** The node or unit as far as it was filled in; the unit it goes to is not a choice of its own. */
+  private fingerprint(): string {
+    return JSON.stringify([
+      this.kind(),
+      this.nodeType(),
+      this.position(),
+      this.name(),
+      this.description(),
+      this.contentId(),
+      this.challengeId(),
+      this.difficulty(),
+      this.isMandatory(),
+      this.livesPolicy(),
+      this.usesAi(),
+      this.available(),
+      this.availableFromField(),
+      this.availableUntilField(),
+      this.allowedRetriesField(),
+      this.timeLimitField(),
+      this.ruleIds(),
+      this.ruleMode(),
+      this.editedPrerequisites(),
+      this.newSectionName(),
+      this.newSectionDescription(),
+      this.sectionBiome(),
+      this.sectionXp(),
+      this.sectionPosition(),
+    ]);
   }
 
   /** Click on a stepper step: only backwards or to unlocked steps. */

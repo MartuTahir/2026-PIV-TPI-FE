@@ -54,6 +54,22 @@ describe('LateAttemptNoticeComponent', () => {
     expect(elementOf(fixture).contains(document.activeElement)).toBe(false);
   });
 
+  it('puts the ghost dismiss before the primary open', () => {
+    handoff.announceLate({ attemptId: 'att-1', queryParams: { desafioId: 'chal-1' } });
+    fixture.detectChanges();
+
+    const buttons = Array.from(
+      elementOf(fixture).querySelectorAll<HTMLElement>('[data-testid^="late-attempt-"] button'),
+    );
+
+    expect(buttons.map(button => button.textContent?.trim())).toEqual([
+      'Cerrar aviso',
+      'Abrir el intento',
+    ]);
+    expect(buttons[0].classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(buttons[1].classList.contains('tpi-btn-primary')).toBe(true);
+  });
+
   it('opens the attempt page on demand and asks for the code once', async () => {
     handoff.announceLate({
       attemptId: 'att-1',

@@ -20,6 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, catchError, of, skip, switchMap } from 'rxjs';
 
 import {
+  AccentService,
   AppearanceName,
   AppearanceService,
   GenericBadge,
@@ -29,6 +30,7 @@ import {
   GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
+  GenericIcon,
   GenericPageLoading,
   GenericSegmented,
   GenericSegmentedOption,
@@ -38,10 +40,8 @@ import {
   GenericTabs,
   ThemeName,
   ThemeService,
-  GenericIcon,
 } from '@2026-p4-fe/ui';
 
-import { AccentService } from '../../../../core/accent/accent.service';
 import { signOutLoginPath } from '../../../../core/auth/auth-navigation.util';
 import { LocalDayPipe } from '../../../../core/format';
 import { AuthService } from '../../../../core/auth/auth.service';
@@ -85,6 +85,7 @@ import { TrustedDevicesPanelComponent } from '../../ui/trusted-devices-card/trus
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { DyslexiaModeService } from '../../../../core/a11y/dyslexia-mode.service';
 import { VisionService } from '../../../../core/a11y/vision.service';
+import { LegalTextComponent } from '../../../../core/ui/legal-text/legal-text.component';
 import { TermsNoticeSyncService } from '../../../auth/data-access/terms-notice-sync.service';
 import { TermsService } from '../../../auth/data-access/terms.service';
 import { MyTermsHistoryComponent } from '../../../auth/ui/my-terms-history/my-terms-history.component';
@@ -152,6 +153,7 @@ const DETAILS_ERROR_KEYS: Record<string, string> = {
     ProfileDetailsCardComponent,
     ProfileActivityCardComponent,
     HelpHintComponent,
+    LegalTextComponent,
     ProfileIdentityComponent,
     TermsHistoryComponent,
     TermsSectionChangeComponent,

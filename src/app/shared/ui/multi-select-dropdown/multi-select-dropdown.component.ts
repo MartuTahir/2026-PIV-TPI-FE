@@ -65,6 +65,13 @@ export class MultiSelectDropdownComponent {
    */
   readonly showNames = input(false);
 
+  /**
+   * One choice instead of many: the options are radios without "select all" or "clear", picking
+   * one closes the popover, and the trigger shows its label. Lets a single-choice filter (a
+   * period) look like the multi-select ones beside it.
+   */
+  readonly single = input(false);
+
   /** Emitted with the full selection every time a checkbox changes. */
   readonly selectionChange = output<string[]>();
 
@@ -90,7 +97,7 @@ export class MultiSelectDropdownComponent {
     if (count === 0) {
       return this.emptyLabel();
     }
-    if (this.showNames()) {
+    if (this.showNames() || this.single()) {
       const labels = new Map(
         this.viewGroups().flatMap(group =>
           group.options.map(option => [option.value, option.label]),
@@ -142,6 +149,12 @@ export class MultiSelectDropdownComponent {
   }
 
   toggle(value: string): void {
+    if (this.single()) {
+      this.selectionChange.emit([value]);
+      this.isOpen.set(false);
+      this.trigger()?.nativeElement.focus();
+      return;
+    }
     const current = this.selected();
     this.selectionChange.emit(
       current.includes(value) ? current.filter(v => v !== value) : [...current, value],

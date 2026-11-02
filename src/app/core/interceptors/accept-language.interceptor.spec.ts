@@ -45,6 +45,14 @@ describe('acceptLanguageInterceptor', () => {
     req.flush({});
   });
 
+  it('attaches Accept-Language header matching the active language for notification routes', () => {
+    http.get('/api/notifications').subscribe();
+
+    const req = controller.expectOne('/api/notifications');
+    expect(req.request.headers.get('Accept-Language')).toBe('es');
+    req.flush({});
+  });
+
   it('does not modify or attach Accept-Language header for non-tutor routes', () => {
     http.get('/api/practical-challenge/attempts/123/run').subscribe();
 

@@ -56,8 +56,10 @@ export class CommunityHeroSearchComponent {
   readonly searchText = model('');
   readonly forums = input<HeroForumOption[]>([]);
   readonly forumId = input<string | null>(null);
-  /** The tag filter as the URL has it: only the chips reach it, so it marks the pressed chip. */
-  readonly tag = input('');
+  /** The tag filters as the URL has them: they mark the pressed chips. */
+  readonly tags = input<string[]>([]);
+  /** True when no more tags fit: the chips that are off are disabled. */
+  readonly tagLimitReached = input(false);
   readonly status = input<FeedView>('all');
   /** Tags by usage, for the chips under the search. */
   readonly suggestedTags = input<HeroTagSuggestion[]>([]);
@@ -65,7 +67,7 @@ export class CommunityHeroSearchComponent {
   readonly filters = input<ActiveFilter[]>([]);
 
   readonly forumSelected = output<string>();
-  /** The tag picked, or an empty string for «all tags». */
+  /** The tag a chip toggles, or an empty string for «all tags». */
   readonly tagSelected = output<string>();
   readonly statusSelected = output<FeedView>();
   /** A recent search to run at once. */
@@ -75,6 +77,12 @@ export class CommunityHeroSearchComponent {
   readonly filtersCleared = output<void>();
 
   protected readonly topTags = computed(() => this.suggestedTags().slice(0, MAX_SUGGESTED_TAGS));
+
+  private readonly pressedTags = computed(() => new Set(this.tags().map(tag => tag.toLowerCase())));
+
+  protected isPressed(name: string): boolean {
+    return this.pressedTags().has(name.toLowerCase());
+  }
 
   protected readonly forumOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();

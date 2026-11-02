@@ -30,6 +30,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   errorWithinPar14,
@@ -58,7 +59,6 @@ import {
   GoldenSetCorrectionService,
   PublishUnconfirmedError,
 } from '../../data-access/golden-set-correction';
-import { CorrectionsLeaveConfirmable } from '../../data-access/pending-corrections.guard';
 import {
   ScoreReviewModalComponent,
   ScoreReviewTarget,
@@ -105,7 +105,7 @@ export interface PendingCorrection extends ScoreCorrection {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(window:beforeunload)': 'onBeforeUnload($event)' },
 })
-export class CalibrationRunPageComponent implements CorrectionsLeaveConfirmable {
+export class CalibrationRunPageComponent implements LeaveConfirmable {
   private readonly facade = inject(CohortContextFacade);
   private readonly runsApi = inject(CourseCalibrationRunsService);
   private readonly challengeApi = inject(ChallengeCalibrationService);

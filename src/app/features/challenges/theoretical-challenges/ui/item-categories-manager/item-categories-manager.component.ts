@@ -15,6 +15,7 @@ import {
 import {
   GenericButton,
   GenericCallout,
+  GenericEmptyState,
   GenericFitPage,
   GenericInput,
   GenericPageCapacity,
@@ -50,6 +51,7 @@ export interface CategoryRename {
   imports: [
     GenericButton,
     GenericCallout,
+    GenericEmptyState,
     GenericFitPage,
     GenericInput,
     GenericPagination,
@@ -94,7 +96,11 @@ export interface CategoryRename {
           </generic-button>
         </generic-callout>
       } @else if (categories().length === 0) {
-        <p class="categories-empty">{{ 'theoryBankUi.categories.empty' | t }}</p>
+        <generic-empty-state
+          appearance="plain"
+          [title]="'theoryBankUi.categories.emptyTitle' | t"
+          [description]="'theoryBankUi.categories.empty' | t"
+        />
       } @else {
         <!-- Focus comes back here after a deletion, so the keyboard does not fall to the page. -->
         <ul
@@ -118,6 +124,9 @@ export interface CategoryRename {
                     [(value)]="editName"
                   />
                   <div class="row-actions">
+                    <generic-button variant="ghost" size="sm" (click)="editingId.set(null)">
+                      {{ 'theoryBankUi.categories.cancel' | t }}
+                    </generic-button>
                     <generic-button
                       variant="primary"
                       size="sm"
@@ -125,9 +134,6 @@ export interface CategoryRename {
                       [disabled]="busy() || !editName().trim()"
                     >
                       {{ 'theoryBankUi.categories.save' | t }}
-                    </generic-button>
-                    <generic-button variant="ghost" size="sm" (click)="editingId.set(null)">
-                      {{ 'theoryBankUi.categories.cancel' | t }}
                     </generic-button>
                   </div>
                 </form>
@@ -154,7 +160,8 @@ export interface CategoryRename {
                     {{ 'theoryBankUi.categories.rename' | t }}
                   </generic-button>
                   <generic-button
-                    variant="danger"
+                    variant="ghost"
+                    [destructive]="true"
                     size="sm"
                     [disabled]="busy()"
                     [ariaLabel]="
@@ -271,8 +278,7 @@ export interface CategoryRename {
         white-space: nowrap;
       }
 
-      .category-count,
-      .categories-empty {
+      .category-count {
         margin: 0;
         color: var(--tpi-text-secondary);
         font-size: var(--fs-small);

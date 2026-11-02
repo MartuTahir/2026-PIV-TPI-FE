@@ -20,6 +20,7 @@ import {
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
+  GenericDisclosure,
   GenericSpinner,
   GenericTable,
   GenericTableCell,
@@ -112,6 +113,7 @@ interface OutcomeTableRow extends GenericTableRow {
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
+    GenericDisclosure,
     GenericSpinner,
     GenericTable,
     GenericTableCell,
@@ -146,6 +148,10 @@ export class GradingRecalculationPageComponent {
   protected readonly reason = signal('');
   protected readonly reasonError = signal('');
   protected readonly confirmOpen = signal(false);
+  /** What happens once the teacher recalculates: closed until the teacher asks to read it. */
+  protected readonly outcomesOpen = signal(false);
+  /** The outcomes an attempt can end in, in the order the result lists them. */
+  protected readonly outcomeKinds = ['APPLIED', 'UNCHANGED', 'CONFLICT', 'SKIPPED'] as const;
   protected readonly submitting = signal(false);
   /** Why the last recalculation request was refused, shown above the preview. */
   protected readonly refusal = signal<RecalculationErrorKind | null>(null);

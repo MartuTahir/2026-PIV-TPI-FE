@@ -127,11 +127,19 @@ export const API = {
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/allowed-email-domains`,
   platformOrganizationBranding: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/branding`,
+  platformOrganizationLogoUploadUrl: `${API_BASE}/api/users/platform/organizations/logo/upload-url`,
+  platformOrganizationLogo: (id: string) =>
+    `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/logo`,
   suspendPlatformOrganization: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/suspend`,
   reactivatePlatformOrganization: (id: string) =>
     `${API_BASE}/api/users/platform/organizations/${encodeURIComponent(id)}/reactivate`,
   platformAccounts: `${API_BASE}/api/users/platform/accounts`,
+  platformAccountInvitations: `${API_BASE}/api/users/platform/accounts/invitations`,
+  platformAccountInvitation: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/invitations/${encodeURIComponent(id)}`,
+  resendPlatformAccountInvitation: (id: string) =>
+    `${API_BASE}/api/users/platform/accounts/invitations/${encodeURIComponent(id)}/resend`,
   platformAccount: (id: string) =>
     `${API_BASE}/api/users/platform/accounts/${encodeURIComponent(id)}`,
   suspendPlatformAccount: (id: string) =>

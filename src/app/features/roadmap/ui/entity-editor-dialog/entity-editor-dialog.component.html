@@ -4,7 +4,8 @@
     [open]="true"
     [size]="htmlEditorOpen() ? 'xl' : 'lg'"
     [ariaLabel]="heading() || ('entityEditor.defaultHeading' | t)"
-    (closed)="requestCancel()"
+    [confirmClose]="true"
+    (closeRequested)="requestCancel()"
   >
     <ng-container [ngTemplateOutlet]="editorBody" />
     <div footer><ng-container [ngTemplateOutlet]="editorFooter" /></div>
@@ -126,7 +127,7 @@
                 }}
               </span>
               <span [class.error]="htmlTooLarge()">
-                {{ 'courses.htmlPage.size' | t: { size: 1, max: 512 } }}
+                {{ 'courses.htmlPage.size' | t: { size: htmlSizeKb(), max: htmlMaxKb } }}
               </span>
             </div>
           </generic-card>
@@ -603,8 +604,17 @@
                 [required]="true"
                 [value]="externalUrl()"
                 [error]="externalError()"
-                (valueChange)="externalUrl.set($event)"
+                (valueChange)="onExternalUrlChange($event)"
+                (focusout)="onExternalUrlFocusout()"
               />
+              @if (externalUrlNotice(); as notice) {
+                <generic-callout
+                  [tone]="notice.kind === 'switched' ? 'info' : 'warning'"
+                  [title]="youtubeNoticeTitle(notice) | t"
+                >
+                  <p>{{ youtubeNoticeBody(notice) | t }}</p>
+                </generic-callout>
+              }
               @if (uploadingResource()) {
                 <div class="uploading-inline" aria-live="polite" aria-busy="true">
                   <generic-spinner size="sm" [label]="'courses.resourcesEditor.publishing' | t" />
@@ -1419,12 +1429,24 @@
         </generic-button>
       } @else {
         <generic-button size="sm" [disabled]="saveBlocked()" (click)="save()">
-          {{ 'entityEditor.save' | t }}
+          {{ (saving() ? 'courses.htmlPage.saving' : 'entityEditor.save') | t }}
         </generic-button>
       }
     }
   </div>
 </ng-template>
+
+<generic-confirm-modal
+  [open]="discardConfirmationOpen()"
+  [title]="'entityEditor.discard.title' | t"
+  [message]="'entityEditor.discard.message' | t"
+  [confirmLabel]="'entityEditor.discard.confirm' | t"
+  [cancelLabel]="'entityEditor.discard.cancel' | t"
+  [destructive]="true"
+  (confirmed)="confirmDiscardForm()"
+  (cancelled)="keepEditingForm()"
+/>
+
 <generic-confirm-modal
   [open]="richContentLeaveConfirmationOpen()"
   [title]="'courses.htmlPage.leave.title' | t"

@@ -109,7 +109,7 @@ import type { CreateWhitelistRequest } from '../../../admin/data-access/admin-us
           genericButton
           type="submit"
           form="whitelist-request-form"
-          variant="secondary"
+          variant="primary"
           [disabled]="saving()"
         >
           {{

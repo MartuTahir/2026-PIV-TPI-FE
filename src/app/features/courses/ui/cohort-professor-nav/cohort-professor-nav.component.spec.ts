@@ -58,22 +58,6 @@ describe('CohortProfessorNavComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows the integrity tab only to a user who may read attempt evidence', () => {
-    const hrefs = (): (string | null)[] =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-link')).map(link =>
-        link.getAttribute('href'),
-      );
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/integrity');
-
-    fixture.componentRef.setInput('canViewIntegrity', true);
-    fixture.detectChanges();
-    expect(hrefs()).toContain('/courses/test-cohort-123/integrity');
-
-    fixture.componentRef.setInput('isStudent', true);
-    fixture.detectChanges();
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/integrity');
-  });
-
   it('renders the main navigation with the administration screens removed from tabs', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('a.nav-link');

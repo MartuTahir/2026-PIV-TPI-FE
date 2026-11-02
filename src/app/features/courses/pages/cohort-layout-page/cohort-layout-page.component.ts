@@ -35,6 +35,7 @@ import {
 } from '../../data-access/professor-assignment.models';
 import { CohortProfessorHeaderComponent } from '../../ui/cohort-professor-header/cohort-professor-header.component';
 import { CohortProfessorNavComponent } from '../../ui/cohort-professor-nav/cohort-professor-nav.component';
+import { EditedChallengeNoticeComponent } from '../../ui/edited-challenge-notice/edited-challenge-notice.component';
 import { ProfessorAssignmentModalComponent } from '../../ui/professor-assignment-modal/professor-assignment-modal.component';
 
 /**
@@ -66,6 +67,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     RouterOutlet,
     CohortProfessorHeaderComponent,
     CohortProfessorNavComponent,
+    EditedChallengeNoticeComponent,
     ProfessorAssignmentModalComponent,
     GenericButton,
     GenericCallout,
@@ -121,7 +123,6 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [hiddenTabs]="hiddenTabs()"
           [isArchived]="isArchived()"
           [canViewDashboard]="canViewDashboard()"
-          [canViewIntegrity]="canViewIntegrity()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -135,6 +136,7 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
                 <p>{{ 'courses.layout.readOnlyBody' | t }}</p>
               </generic-callout>
             }
+            <app-edited-challenge-notice [canWrite]="canWrite()" />
             <router-outlet />
           </div>
         </main>
@@ -177,6 +179,14 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
     /* A tab can ask for the whole window to work on one task (grading one challenge, HU123):
        the course header steps aside and only the tabs stay. */
     :host:has([data-hide-course-header]) app-cohort-professor-header {
+      display: none;
+    }
+
+    /* Creating a rubric takes the whole window (focused mode): the course header and its tabs
+       step aside, and the page keeps its own way back. */
+    :host:has([data-focus-task]) app-cohort-professor-header,
+    :host:has([data-focus-task]) app-cohort-professor-nav,
+    :host:has([data-focus-task]) .sticky-nav-sentinel {
       display: none;
     }
 
@@ -239,10 +249,6 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
-  /** The integrity board is the evidence of the attempts of the course: teachers only. */
-  readonly canViewIntegrity = computed(
-    () => !this.facade.isStudent() && this.permissions.can('viewAttemptEvidence'),
-  );
   readonly isStudent = this.facade.isStudent;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;

@@ -31,6 +31,7 @@ import {
 import { AiQuizService } from '../../data-access/ai-quiz.service';
 import {
   DEFAULT_GENERATION_FORM,
+  withDrawnPlans,
   GenerationFormErrors,
   GenerationFormValue,
   toGenerationPayload,
@@ -174,7 +175,7 @@ export class AiQuizDialogComponent {
   protected readonly form = linkedSignal<string, GenerationFormValue>({
     source: this.cohortId,
     computation: (_cohort, previous) => ({
-      ...(previous?.value ?? DEFAULT_GENERATION_FORM),
+      ...(previous?.value ?? withDrawnPlans(DEFAULT_GENERATION_FORM)),
       documents: [],
     }),
   });

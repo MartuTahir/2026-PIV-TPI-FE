@@ -40,19 +40,22 @@ import {
   platformNavigation,
   primaryRole,
 } from '../navigation/navigation';
+import { ShellCrumbsComponent } from '../shell-crumbs/shell-crumbs.component';
 import { SidebarComponent } from '../sidebar/sidebar.component';
 import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
 
 /**
- * Shell for every authenticated route, as in the redesign mock: full-height icon rail
- * on the left, top bar with notifications and the account menu, and the active feature
- * underneath. On small screens the rail becomes a bottom tab bar.
+ * Shell for every authenticated route: top bar with notifications and the account menu, the
+ * breadcrumb line under it and the active feature underneath. Sessions with more destinations
+ * than the home and their courses (the Backoffice, the platform) keep the full-height icon rail
+ * on the left. On small screens the rail becomes a bottom tab bar.
  */
 @Component({
   selector: 'app-main-layout',
   host: {
     '[style.--shell-side-panel-width]': "panelWidthPercent() + 'vw'",
     '[style.--shell-header-height.px]': 'headerHeight()',
+    '[style.--shell-rail-width]': "showRail() ? null : '0px'",
   },
   standalone: true,
   imports: [
@@ -60,6 +63,7 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
     GenericCallout,
     TPipe,
     NavIconSpriteComponent,
+    ShellCrumbsComponent,
     SidebarComponent,
     TopbarComponent,
     BottomNavComponent,
@@ -75,25 +79,35 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
       class="shell"
       [class.market-fixed-viewport]="marketFixedViewport() && !courseMarketRoute()"
     >
-      <app-sidebar
-        [navigation]="navigation()"
-        [brandName]="brandName()"
-        [brandLogoUrl]="brandLogoUrl()"
-        [routePrefix]="organizationRoutePrefix()"
-      />
-      <div class="shell-col">
-        <app-topbar
-          #topbar
-          [user]="user()"
-          [homePath]="homePath()"
+      @if (showRail()) {
+        <app-sidebar
+          [navigation]="navigation()"
           [brandName]="brandName()"
           [brandLogoUrl]="brandLogoUrl()"
           [routePrefix]="organizationRoutePrefix()"
-          [isPlatform]="isPlatform()"
-          [termsPending]="termsPending()"
-          (signOut)="signOut()"
-          (photoExpired)="refreshAvatar()"
         />
+      }
+      <div class="shell-col">
+        <div class="shell-header" #header>
+          <app-topbar
+            [user]="user()"
+            [homePath]="homePath()"
+            [brandName]="brandName()"
+            [brandLogoUrl]="brandLogoUrl()"
+            [routePrefix]="organizationRoutePrefix()"
+            [isPlatform]="isPlatform()"
+            [showBrand]="!showRail()"
+            [destinations]="destinations()"
+            [termsPending]="termsPending()"
+            (signOut)="signOut()"
+            (photoExpired)="refreshAvatar()"
+          />
+          <app-shell-crumbs
+            [homePath]="homePath()"
+            [routePrefix]="organizationRoutePrefix()"
+            [showHome]="!isPlatform()"
+          />
+        </div>
         @if (showOrganizationSessionNotice()) {
           <generic-callout
             class="organization-session-notice"
@@ -162,6 +176,14 @@ import { TopbarComponent, TopbarUser } from '../topbar/topbar.component';
         flex: 1;
         flex-direction: column;
         min-width: 0;
+      }
+
+      /* Bar and breadcrumb stay together, so --shell-header-height covers both on fixed-height pages. */
+      .shell-header {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        flex: 0 0 auto;
       }
 
       /* Routed inspectors opt in to a reserved column without blocking the shell. */
@@ -349,7 +371,7 @@ export class MainLayoutComponent {
   private readonly notifications = inject(NotificationsService);
   private readonly router = inject(Router);
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
-  private readonly topbar = viewChild('topbar', { read: ElementRef<HTMLElement> });
+  private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
   protected readonly panelWidthPercent = signal(36);
   protected readonly headerHeight = signal(56);
   protected readonly marketFixedViewport = signal(false);
@@ -426,6 +448,17 @@ export class MainLayoutComponent {
     return navigationForRole(role, capability => this.permissions.can(capability));
   });
 
+  /** Only the home and the courses: the top bar, the breadcrumb and the course tabs cover them. */
+  protected readonly showRail = computed(() => {
+    const { primary, secondary } = this.navigation();
+    return this.isPlatform() || primary.length > 2 || secondary.length > 0;
+  });
+
+  protected readonly destinations = computed(() => {
+    const { primary, secondary } = this.navigation();
+    return [...primary, ...secondary];
+  });
+
   protected readonly homePath = computed(() => {
     const path =
       this.navigation().primary[0]?.path ?? (this.isPlatform() ? '/platform' : '/dashboard');
@@ -462,9 +495,8 @@ export class MainLayoutComponent {
         .subscribe(event => this.marketFixedViewport.set(event.matches));
     }
     effect(onCleanup => {
-      const host = this.topbar()?.nativeElement as HTMLElement | undefined;
-      const header = host?.querySelector('generic-topbar');
-      if (!header || typeof ResizeObserver === 'undefined') return;
+      const header = this.header().nativeElement;
+      if (typeof ResizeObserver === 'undefined') return;
       const observer = new ResizeObserver(() =>
         this.headerHeight.set(header.getBoundingClientRect().height),
       );
