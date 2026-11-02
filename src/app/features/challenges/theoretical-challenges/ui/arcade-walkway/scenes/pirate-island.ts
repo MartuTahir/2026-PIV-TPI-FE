@@ -81,17 +81,13 @@ export const PIRATE_ISLAND_SCENE: SceneArt = {
   },
   finale: {
     image: `${ART}/pirate-island/event/chest_closed.png`,
-    // The 96 px ship at one background pixel per 0.556 cqh: 96 × 100 / 180.
-    size: 53.3,
-    // The waterline is at row 70 of the 96 px image, so it goes 26 px under the floor: 26 × 100 / 180.
+    // The chest rests on the shore; the event component renders the boat separately.
+    size: 20,
     sink: 0,
-    // The deck is half a level over the floor, a fraction of a 32 px tile.
     deckLevel: 0,
-    // The deck starts at 10 px of the 96 px ship, and the helm stands at 60 px.
-    deckFrom: 0.04,
+    deckFrom: 0,
     helmAt: 0.5,
-    // The ship floats on the sea of the pit art.
-    water: true,
+    water: false,
     seal: `${ART}/pirate-island/props/seal.png`,
   },
 };

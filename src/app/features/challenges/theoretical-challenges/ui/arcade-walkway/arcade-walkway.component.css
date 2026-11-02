@@ -1,3 +1,6 @@
+@import './arcade-space-panel.css';
+@import './arcade-meadow-panel.css';
+
 :host {
   display: block;
 
@@ -793,44 +796,130 @@
   }
 }
 
+/* Native-size modular artwork follows the content; only the reading body scrolls. */
 .scene[data-scene='PIRATE_ISLAND'] .question-dialog.art {
-  --pirate-width: min(58rem, 88cqw, (100cqh - 7rem) * 1.5317);
-
-  top: 5rem;
-  left: 50%;
-  right: auto;
+  inset: 108px auto auto 50%;
   box-sizing: border-box;
-  width: var(--pirate-width);
-  height: calc(var(--pirate-width) / 1.5317);
-  max-width: none;
-  max-height: none;
-  padding: calc(var(--pirate-width) * 0.255) calc(var(--pirate-width) * 0.135)
-    calc(var(--pirate-width) * 0.14);
-  gap: 0.5rem 0.75rem;
-  background: var(--sign-art-board) center / 100% 100% no-repeat;
-  border: 0;
-  border-image: none;
-  transform: translateX(-50%);
-}
-
-.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .dialog-ribbon {
-  top: calc(var(--pirate-width) * 0.205);
-  display: grid;
-  place-items: center;
-  width: 40%;
+  width: min(64rem, 94cqw);
   height: auto;
-  padding: 0;
-  line-height: 1.3;
-  color: var(--sign-ribbon-ink);
-  text-align: center;
-  text-shadow: none;
+  max-width: none;
+  max-height: calc(100cqh - 172px);
+  padding: 56px 48px 48px;
+  gap: 0.75rem;
   background: none;
   border: 0;
   border-image: none;
+  transform: translateX(-50%);
+  isolation: isolate;
+  overflow: visible;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art::before,
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art::after {
+  content: none;
 }
 
 .scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .dialog-portrait {
-  width: clamp(3rem, 7cqh, 5rem);
+  width: clamp(2.75rem, 5cqw, 4rem);
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .dialog-ribbon {
+  top: 0;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: min(26rem, calc(100% - 5rem));
+  height: 72px;
+  min-height: 72px;
+  padding: 0 40px;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  white-space: normal;
+  color: var(--sign-ribbon-ink);
+  text-align: center;
+  text-shadow: none;
+  background:
+    url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_left.png')
+      left center / 54px 72px no-repeat,
+    url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_right.png')
+      right center / 54px 72px no-repeat;
+  border: 0;
+  border-image: none;
+  transform: translate(-50%, -50%);
+  isolation: isolate;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .dialog-ribbon::before {
+  position: absolute;
+  inset: 0 54px;
+  z-index: -1;
+  content: '';
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_center.png')
+    left center / 32px 72px repeat-x;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button {
+  box-sizing: border-box;
+  min-height: 44px;
+  height: auto;
+  padding: 0.5rem 0.25rem;
+  color: var(--sign-accent-ink);
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_center.png')
+    center / 24px 40px repeat-x;
+  background-clip: padding-box;
+  border: solid transparent;
+  border-width: 0 20px;
+  border-image: none;
+  border-radius: 0;
+  box-shadow: none;
+  position: relative;
+  image-rendering: pixelated;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button::before,
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button::after {
+  position: absolute;
+  top: 50%;
+  width: 20px;
+  height: 40px;
+  content: '';
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button::before {
+  left: -20px;
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_left.png')
+    no-repeat;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button::after {
+  right: -20px;
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_right.png')
+    no-repeat;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button.skip {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_center.png');
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button.skip::before {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_left.png');
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button.skip::after {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_right.png');
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art .pixel-button:where(:hover:not(:disabled)) {
+  filter: brightness(1.08);
+}
+
+.scene[data-scene='PIRATE_ISLAND']
+  .question-dialog.art
+  .pixel-button:where(:active:not(:disabled)) {
+  transform: translateY(1px);
 }
 
 .scene[data-scene='SNOW']:has(app-arcade-snow-finale.avalanche) > .world,
@@ -950,5 +1039,290 @@
   .pixel-button:focus-visible {
     outline: 3px solid Highlight;
     outline-offset: 2px;
+  }
+}
+
+/* Japan's roof and lanterns keep the complete panel's original 4:3 proportion. */
+.scene[data-scene='JAPAN'] .question-dialog.art {
+  --japan-width: min(72rem, 98cqw, (100cqh + 2rem) * 4 / 3);
+
+  inset: -1rem auto auto 50%;
+  box-sizing: border-box;
+  width: var(--japan-width);
+  height: calc(var(--japan-width) * 3 / 4);
+  max-width: none;
+  max-height: none;
+  padding: calc(var(--japan-width) * 0.245) calc(var(--japan-width) * 0.105)
+    calc(var(--japan-width) * 0.145);
+  gap: 0.5rem 0.75rem;
+  color: var(--walk-ink);
+  background: var(--sign-art-board) center / contain no-repeat;
+  border: 0;
+  border-image: none;
+  transform: translateX(-50%);
+}
+
+.scene[data-scene='JAPAN'] .question-dialog.art .dialog-ribbon {
+  top: calc(var(--japan-width) * 0.185);
+  width: 38%;
+  height: auto;
+  padding: 0;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  color: var(--walk-ink);
+  text-align: center;
+  text-shadow: none;
+  background: none;
+  border: 0;
+  border-image: none;
+}
+
+.scene[data-scene='JAPAN'] .question-dialog.art .dialog-portrait {
+  position: absolute;
+  inset: 31.8% auto auto 10.5%;
+  box-sizing: border-box;
+  width: 7.5%;
+  height: 10.5%;
+  padding: 0.35rem;
+  object-fit: contain;
+  border: 0;
+  background: none;
+}
+
+.scene[data-scene='JAPAN'] .question-dialog.art .dialog-body {
+  position: absolute;
+  inset: 31.8% 10.8% 24% 19.7%;
+  grid-column: auto;
+}
+
+.scene[data-scene='JAPAN'] .question-dialog.art .dialog-scroll {
+  overflow-x: hidden;
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.scene[data-scene='JAPAN'] .question-dialog.art > .dialog-actions {
+  position: absolute;
+  inset: 82.4% 10.8% auto 10.6%;
+  grid-column: auto;
+  justify-self: auto;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  transform: translateY(-50%);
+}
+
+.scene[data-scene='JAPAN'] .question-dialog.art > .dialog-actions > .pixel-button {
+  flex: 0 1 20%;
+  min-height: 2.75rem;
+  margin: 0;
+  color: var(--walk-ink);
+  background: transparent;
+  border-color: transparent;
+}
+
+/* Long code scrolls within its kit block; answer hosts may shrink with the reading column. */
+.scene[data-scene='JAPAN'] .question-dialog.art .dialog-scroll ::ng-deep generic-checkbox {
+  min-width: 0;
+  width: 100%;
+}
+
+/* Long questions keep the complete artwork and grow from the same upper anchor. */
+.scene[data-scene='JAPAN'] .question-dialog.art.wide {
+  --japan-width: min(84.24rem, 98cqw, (100cqh + 6rem) * 1.44);
+
+  top: -3rem;
+}
+
+/* The curtain covers scene UI; its existing skip action remains reachable above it. */
+.scene[data-scene='LAVA'] .rescue-skip {
+  z-index: 1001;
+}
+
+.scene[data-scene='MEADOW'] .question-dialog.art .dialog-portrait {
+  box-sizing: border-box;
+  width: 92px;
+  aspect-ratio: 183 / 194;
+  padding: 22px;
+  object-fit: contain;
+  background: url('/assets/theoretical-challenges/arcade/cliffs/panels-v4/ui/frame/avatar_frame.png')
+    center / contain no-repeat;
+  border: 0;
+}
+
+.scene[data-scene='MEADOW'] .question-dialog.art .dialog-scroll {
+  padding: 0 0.5rem 0 0;
+}
+
+.scene[data-scene='MEADOW'] .question-dialog.art > .dialog-actions {
+  gap: 0.75rem;
+  padding: 0;
+}
+
+@container (max-width: 40rem) {
+  .scene[data-scene='MEADOW'] .question-dialog.art {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Fixed-size decorations retain their own safe content margins. */
+.scene[data-scene='MEADOW'] .question-dialog.wide {
+  --long-question-padding: 64px 64px 56px;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.wide {
+  --long-question-top: 108px;
+  --long-question-padding: 56px 48px 48px;
+}
+
+@container (max-width: 40rem) {
+  .scene[data-scene='MEADOW'] .question-dialog.wide {
+    --long-question-padding: 52px 46px 48px;
+  }
+}
+
+/* Shared long-content layout, using the approved desert reading space.
+ * Japan already has a larger proportional layout above; its artwork must stay 4:3. */
+.scene[data-scene]:not([data-scene='JAPAN']) .question-dialog.wide {
+  box-sizing: border-box;
+  top: var(--long-question-top, max(8cqh, 6.5rem));
+  left: 50%;
+  right: auto;
+  width: min(76rem, 94cqw);
+  max-width: none;
+  max-height: calc(100cqh - var(--long-question-top, max(8cqh, 6.5rem)) - 3.5rem);
+  margin-inline: 0;
+  padding: var(--long-question-padding, 1.5rem 1rem 1rem);
+  gap: 0.75rem 1rem;
+  transform: translateX(-50%);
+}
+
+.scene[data-scene]:not([data-scene='JAPAN']) .question-dialog.wide .dialog-portrait {
+  box-sizing: border-box;
+  width: var(--long-question-portrait-size, 4rem);
+  padding: var(--long-question-portrait-padding, 0.5rem);
+}
+
+/* The submit slot stays on the right even after the optional skip action disappears. */
+.scene[data-scene='JAPAN'] .question-dialog.art > .dialog-actions:not(.review-bar) {
+  justify-content: flex-end;
+}
+
+.scene[data-scene='JAPAN']
+  .question-dialog.art
+  > .dialog-actions
+  > .pixel-button:is(.skip, .skip-back) {
+  margin-inline-end: auto;
+}
+
+/* The left plate is painted into the artwork. Replace just that region when no skip action
+ * exists, preserving the original roof, frame and right submit slot pixel for pixel. */
+.scene[data-scene='JAPAN']
+  .question-dialog.art.wide:not(
+    .review,
+    :has(> .dialog-actions .skip, > .dialog-actions .skip-back)
+  )::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  top: 79.1%;
+  width: 16.7%;
+  height: 6.6%;
+  background: url('/assets/theoretical-challenges/arcade/japan/shrine/ui/question_panel_no_skip.png')
+    calc(var(--japan-width) * -0.1) calc(var(--japan-width) * -0.75 * 0.791) / var(--japan-width)
+    calc(var(--japan-width) * 0.75) no-repeat;
+  pointer-events: none;
+}
+
+.japan-art-preload {
+  display: none;
+}
+
+/* Short questions assemble unchanged roof/footer crops around a content-sized reading area.
+   Only the plain column band repeats; lanterns, portrait and button plates keep their proportions. */
+.scene[data-scene='JAPAN'] .question-dialog.art.japan-compact {
+  --japan-width: min(68rem, 96cqw, (100cqh - 3.5rem) * 2);
+
+  top: 0;
+  isolation: isolate;
+  height: auto;
+  max-height: calc(100cqh - 3.5rem);
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: start;
+  column-gap: calc(var(--japan-width) * 0.017);
+  padding: calc(var(--japan-width) * 0.245) calc(var(--japan-width) * 0.108)
+    calc(var(--japan-width) * 150 / 1448 + 0.75rem) calc(var(--japan-width) * 0.105);
+  background: none;
+}
+
+.japan-compact-interior,
+.japan-compact-header,
+.japan-compact-rails,
+.japan-compact-footer {
+  position: absolute;
+  z-index: -1;
+  box-sizing: border-box;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+.japan-compact-interior {
+  inset: calc(var(--japan-width) * 500 / 1448) calc(var(--japan-width) * 160 / 1448)
+    calc(var(--japan-width) * 150 / 1448);
+  border-image: var(--sign-art-board) 500 160 286 160 fill / 0 stretch;
+}
+
+.japan-compact-header,
+.japan-compact-footer {
+  left: 0;
+  width: 100%;
+  background: var(--sign-art-board) 0 0 / var(--japan-width) calc(var(--japan-width) * 0.75)
+    no-repeat;
+}
+
+.japan-compact-header {
+  top: 0;
+  height: calc(var(--japan-width) * 500 / 1448);
+}
+
+.japan-compact-rails {
+  inset: calc(var(--japan-width) * 500 / 1448) 0 calc(var(--japan-width) * 150 / 1448);
+  border-style: solid;
+  border-width: 0 calc(var(--japan-width) * 160 / 1448);
+  border-image: var(--sign-art-board) 500 160 286 160 / 0 1 / 0 repeat;
+}
+
+.japan-compact-footer {
+  bottom: 0;
+  height: calc(var(--japan-width) * 150 / 1448);
+  background-position-y: calc(var(--japan-width) * -800 / 1448);
+}
+
+.scene[data-scene='JAPAN']
+  .japan-compact:not(.review, :has(> .dialog-actions .skip, > .dialog-actions .skip-back))
+  .japan-compact-footer {
+  background-image: url('/assets/theoretical-challenges/arcade/japan/shrine/ui/question_panel_no_skip.png');
+}
+
+.scene[data-scene='JAPAN'] .question-dialog.art.japan-compact .dialog-portrait {
+  position: static;
+  width: calc(var(--japan-width) * 0.075);
+  height: calc(var(--japan-width) * 0.075);
+}
+
+.scene[data-scene='JAPAN'] .question-dialog.art.japan-compact .dialog-body {
+  position: static;
+  min-height: calc(var(--japan-width) * 0.1);
+  align-self: stretch;
+}
+
+.scene[data-scene='JAPAN'] .question-dialog.art.japan-compact > .dialog-actions {
+  inset: auto 10.8% calc(var(--japan-width) * 57 / 1448) 10.6%;
+  transform: translateY(50%);
+}
+
+@container (max-width: 40rem) {
+  .scene[data-scene='JAPAN'] .question-dialog.art.japan-compact {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

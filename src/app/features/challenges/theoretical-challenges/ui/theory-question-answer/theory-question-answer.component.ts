@@ -23,6 +23,7 @@ import {
   StatementViewComponent,
 } from '../statement-view/statement-view.component';
 
+import { optionLetter } from '../theory-question-view/option-letter';
 import { DEFAULT_GRADE_SCALE, GradeScale, formatInScale } from '../../data-access/grade-scale';
 import { ClozeBlankPayload, theoryItemTypeLabel } from '../../data-access/theory-bank.models';
 import {
@@ -240,7 +241,7 @@ import {
             <ol class="ordering-list">
               @for (item of order(); track item; let position = $index) {
                 <li class="ordering-row">
-                  <span>{{ item }}</span>
+                  <span>{{ orderingCode(item) }} · {{ item }}</span>
                   @if (!disabled()) {
                     <span class="ordering-actions">
                       <generic-button
@@ -273,6 +274,7 @@ import {
                   <generic-select
                     [placeholder]="'theoryQuestion.choose' | t"
                     [ariaLabel]="'theoryQuestion.gap' | t: { n: gapIndex + 1 }"
+                    [variant]="optionVariant(indexedOptions(gap.options))"
                     [options]="indexedOptions(gap.options)"
                     [disabled]="disabled()"
                     [value]="gapValue(gapIndex)"
@@ -291,8 +293,11 @@ import {
                     @case ('MULTIPLE_CHOICE') {
                       <generic-select
                         class="cloze-blank"
+                        [inline]="true"
+                        [chars]="14"
                         [placeholder]="'theoryQuestion.choose' | t"
                         [ariaLabel]="'theoryQuestion.gap' | t: { n: segment.blankIndex + 1 }"
+                        [variant]="optionVariant(indexedOptions(blankOptions(segment.blank)))"
                         [options]="indexedOptions(blankOptions(segment.blank))"
                         [disabled]="disabled()"
                         [value]="clozeField(segment.blankIndex, 'selectedIndex')"
@@ -347,10 +352,11 @@ import {
             <div class="matching-rows">
               @for (left of matchingLeft(); track left) {
                 <div class="matching-row">
-                  <span>{{ left }}</span>
+                  <span>{{ optionLetter(matchingLeft().indexOf(left)) }} · {{ left }}</span>
                   <generic-select
                     [placeholder]="'theoryQuestion.choosePair' | t"
                     [ariaLabel]="'theoryQuestion.pairFor' | t: { item: left }"
+                    [variant]="optionVariant(rightOptions())"
                     [options]="rightOptions()"
                     [disabled]="disabled()"
                     [value]="rightFor(left)"
@@ -408,17 +414,41 @@ import {
         padding-left: 1.25rem;
       }
 
-      .ordering-row,
-      .matching-row {
+      .ordering-row {
         display: flex;
         justify-content: space-between;
         align-items: center;
         gap: 0.75rem;
+        overflow-wrap: anywhere;
       }
 
       .ordering-actions {
         display: flex;
         gap: 0.25rem;
+      }
+
+      generic-select {
+        min-width: 0;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+      }
+
+      .matching-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: start;
+        gap: 0.75rem;
+        overflow-wrap: anywhere;
+      }
+
+      .missing-word-text > generic-select {
+        flex: 1 1 18rem;
+      }
+
+      @media (max-width: 40rem) {
+        .matching-row {
+          grid-template-columns: minmax(0, 1fr);
+        }
       }
 
       .matching-rows {
@@ -681,9 +711,9 @@ export class TheoryQuestionAnswerComponent {
 
   /** Right column of a matching question, as select options. */
   protected readonly rightOptions = computed<GenericSelectOption[]>(() =>
-    ((this.payload() as MatchingPayload).right ?? []).map(right => ({
+    ((this.payload() as MatchingPayload).right ?? []).map((right, index) => ({
       value: right,
-      label: right,
+      label: `${optionLetter(index)} · ${right}`,
     })),
   );
 
@@ -916,8 +946,23 @@ export class TheoryQuestionAnswerComponent {
    * @param options the gap options
    * @returns select options
    */
+  protected readonly optionLetter = optionLetter;
+
+  protected orderingCode(item: string): string {
+    return optionLetter(((this.payload() as OrderingPayload).items ?? []).indexOf(item));
+  }
+
+  protected optionVariant(options: readonly GenericSelectOption[]): 'native' | 'listbox' {
+    return options.some(option => option.label.length > 80 || option.label.includes('\n'))
+      ? 'listbox'
+      : 'native';
+  }
+
   protected indexedOptions(options: readonly string[]): GenericSelectOption[] {
-    return options.map((label, index) => ({ value: String(index), label }));
+    return options.map((label, index) => ({
+      value: String(index),
+      label: `${optionLetter(index)} · ${label}`,
+    }));
   }
 
   /**

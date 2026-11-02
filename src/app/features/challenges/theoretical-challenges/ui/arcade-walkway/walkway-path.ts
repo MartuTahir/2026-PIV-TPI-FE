@@ -49,25 +49,6 @@ export const HOLE_SPAN = 2.5;
  */
 export const spanOfSpot = (spot: Spot): number => (spot.kind === 'hole' ? HOLE_SPAN : 1);
 
-/** How wide one character of a plank's word is, in cqh: the retro font is as wide as it is tall (3 cqh), measured at 3.05. */
-export const PLANK_CHAR_CQH = 3.1;
-
-/** What a plank takes besides its word, in cqh: its gap number, its padding and a little air. */
-export const PLANK_FRAME_CQH = 11;
-
-/**
- * How wide a plank is, in spot gaps: a long word takes more than one, so the plank next to it
- * does not lie over it.
- * @param label the word on the plank
- * @param spotGap the distance between two ordinary spots, in px
- * @param cqhPx how many px one cqh of the scene is
- * @returns the span, never less than 1
- */
-export function plankSpanOf(label: string, spotGap: number, cqhPx: number): number {
-  const width = (label.length * PLANK_CHAR_CQH + PLANK_FRAME_CQH) * cqhPx;
-  return Math.max(1, width / spotGap);
-}
-
 /**
  * Where each spot of a question stands from its character: the first one a spot gap away,
  * then each one as far from the previous as the half of both spans, so a wide spot

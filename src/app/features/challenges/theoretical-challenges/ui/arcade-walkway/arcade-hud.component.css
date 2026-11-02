@@ -15,6 +15,8 @@
 
 .hud-start {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   gap: 0.5rem;
 }
@@ -31,7 +33,8 @@
 
 .hud-count,
 .tour-status,
-.chip {
+.chip,
+.chip-page {
   padding: 0.3rem 0.6rem;
   font-family: var(--font-retro, monospace);
   font-size: 0.8rem;
@@ -45,13 +48,16 @@
 
 .chips {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 0.25rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.chip {
+.chip,
+.chip-page {
   min-width: 2rem;
   height: 2rem;
   padding: 0;
@@ -97,7 +103,8 @@
   cursor: default;
 }
 
-.chip:focus-visible {
+.chip:focus-visible,
+.chip-page:focus-visible {
   outline: 3px solid var(--walk-neon);
   outline-offset: 2px;
 }

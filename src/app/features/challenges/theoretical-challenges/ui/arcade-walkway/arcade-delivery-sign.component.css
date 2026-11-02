@@ -1,3 +1,6 @@
+@import './arcade-space-panel.css';
+@import './arcade-meadow-panel.css';
+
 /*
  * The sign of the delivery: the same board as the sign of the end (colors and art of the scene's
  * SceneSign), which hangs from the top and falls in with a swing. It stays the same board while
@@ -482,26 +485,20 @@
 }
 
 :host(.art[data-scene='PIRATE_ISLAND']) {
-  --pirate-results-width: min(37rem, 85cqw, (100cqh - 7rem) * 1.0613);
-  --accent-primary-fill: var(--sign-accent);
-  --on-accent-primary: var(--sign-accent-ink);
-  --accent-secondary-fill: transparent;
-  --on-accent-secondary: var(--sign-accent);
-  --focus-ring-color: var(--sign-accent);
-
-  box-sizing: border-box;
-  width: var(--pirate-results-width);
-  height: calc(var(--pirate-results-width) / 1.0613);
+  top: 108px;
+  width: min(46rem, 94cqw);
+  height: auto;
   min-width: 0;
   min-height: 0;
   max-width: none;
-  align-content: center;
-  padding: calc(var(--pirate-results-width) * 0.36) calc(var(--pirate-results-width) * 0.2)
-    calc(var(--pirate-results-width) * 0.2);
-  background: var(--sign-art-board) center / 100% 100% no-repeat;
+  max-height: calc(100cqh - 160px);
+  padding: 64px 48px 48px;
+  background: none;
   border: 0;
   border-image: none;
   box-shadow: none;
+  overflow: visible;
+  isolation: isolate;
   image-rendering: pixelated;
 }
 
@@ -512,18 +509,100 @@
 
 :host(.art[data-scene='PIRATE_ISLAND']) .sign-title {
   position: absolute;
-  top: calc(var(--pirate-results-width) * 0.292);
+  top: 0;
   left: 50%;
-  width: 52%;
-  height: auto;
-  padding: 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: min(26rem, calc(100% - 5rem));
+  height: 72px;
+  min-height: 72px;
+  padding: 0 40px;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  white-space: normal;
   color: var(--sign-ribbon-ink);
   text-align: center;
   text-shadow: none;
-  background: none;
+  background:
+    url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_left.png')
+      left center / 54px 72px no-repeat,
+    url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_right.png')
+      right center / 54px 72px no-repeat;
   border: 0;
   border-image: none;
   transform: translate(-50%, -50%);
+  isolation: isolate;
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-title::before {
+  position: absolute;
+  inset: 0 54px;
+  z-index: -1;
+  content: '';
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/frame/title_center.png')
+    left center / 32px 72px repeat-x;
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-button {
+  box-sizing: border-box;
+  min-height: 44px;
+  height: auto;
+  padding: 0.5rem 0.25rem;
+  color: var(--sign-accent-ink);
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_center.png')
+    center / 24px 40px repeat-x;
+  background-clip: padding-box;
+  border: solid transparent;
+  border-width: 0 20px;
+  border-image: none;
+  border-radius: 0;
+  box-shadow: none;
+  position: relative;
+  image-rendering: pixelated;
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-button::before,
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-button::after {
+  position: absolute;
+  top: 50%;
+  width: 20px;
+  height: 40px;
+  content: '';
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-button::before {
+  left: -20px;
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_left.png')
+    no-repeat;
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-button::after {
+  right: -20px;
+  background: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_primary_right.png')
+    no-repeat;
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-button.secondary {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_center.png');
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-button.secondary::before {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_left.png');
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-button.secondary::after {
+  background-image: url('/assets/theoretical-challenges/arcade/pirate-island/panels-v8/ui/buttons/button_secondary_right.png');
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+:host(.art[data-scene='PIRATE_ISLAND']) .sign-button:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 :host(.art[data-scene='SNOW']) .sign-title {
@@ -542,4 +621,142 @@
     border-width: 0 48px;
     border-image-width: 0 48px;
   }
+}
+
+:host(.art[data-scene='JAPAN']) {
+  top: 1rem;
+  box-sizing: border-box;
+  width: var(--japan-panel-width);
+  height: calc(var(--japan-panel-width) * 3 / 4);
+  min-width: 0;
+  min-height: 0;
+  max-width: none;
+  align-content: center;
+  gap: 0.5rem;
+  background: var(--sign-art-board) center / contain no-repeat;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  image-rendering: pixelated;
+  animation: none;
+
+  --japan-panel-width: min(62rem, 98cqw, (100cqh - 1rem) * 4 / 3);
+  --delivery-check-size: clamp(2rem, 6cqh, 3.5rem);
+
+  padding: 0;
+}
+
+:host(.art[data-scene='JAPAN'])::before,
+:host(.art[data-scene='JAPAN'])::after {
+  display: none;
+}
+
+:host(.art[data-scene='JAPAN']) .sign-title {
+  position: absolute;
+  left: 50%;
+  display: block;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-body);
+  line-height: 1.3;
+  color: var(--walk-ink);
+  text-shadow: none;
+  background: none;
+  border: 0;
+  border-image: none;
+  transform: translate(-50%, -50%);
+  top: calc(var(--japan-panel-width) * 0.255);
+  width: 35%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.sign-body {
+  display: contents;
+}
+
+/* The illustration stays proportional; content and actions occupy its actual safe regions. */
+
+:host(.art[data-scene='JAPAN']) .sign-body {
+  position: absolute;
+  inset: 44% 27% 34%;
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 0.75rem;
+  min-height: 0;
+  overflow: auto;
+  color: var(--sign-ink);
+  text-shadow: none;
+}
+
+:host(.art[data-scene='JAPAN']) :is(.sign-warning, .sign-note, .sign-text) {
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+:host(.art[data-scene='JAPAN']) .plane {
+  width: var(--delivery-check-size);
+  height: var(--delivery-check-size);
+}
+
+:host(.art[data-scene='JAPAN']) .sign-actions {
+  position: absolute;
+  inset: 70.5% 26% 20.5%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5%;
+  align-items: stretch;
+  margin: 0;
+}
+
+:host(.art[data-scene='JAPAN']) .sign-actions > .sign-button:not(:disabled) {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  height: 100%;
+  padding: 0.25rem;
+  font-size: var(--fs-ui);
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--sign-accent-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:host(.art[data-scene='JAPAN']) .sign-actions > .sign-button:not(:disabled):focus-visible {
+  outline: 2px solid var(--sign-accent-ink);
+  outline-offset: -4px;
+}
+
+:host(.art[data-scene='JAPAN']) .sign-actions:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+  left: 38.5%;
+  right: 38.5%;
+  z-index: 1;
+  border-image: var(--sign-art-board) 770 748 216 380 fill / 0 stretch;
+}
+
+/* Reuse the plain wood band to erase both painted slots before drawing one central slot. */
+:host(.art.sent[data-scene='JAPAN'])::after {
+  content: '';
+  position: absolute;
+  display: block;
+  inset: 70% 25% 19%;
+  width: auto;
+  height: auto;
+  border-image: var(--sign-art-board) 740 300 326 300 fill / 0 stretch;
+  background: none;
+  pointer-events: none;
 }

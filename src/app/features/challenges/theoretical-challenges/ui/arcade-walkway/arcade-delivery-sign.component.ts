@@ -2,6 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
+import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
+import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
 import { SentCheckComponent } from '../sent-check/sent-check.component';
 
 /** The steps of a delivery the sign goes through: asking, on its way, done. */
@@ -14,7 +17,14 @@ export type DeliveryPhase = 'confirm' | 'sending' | 'sent';
  */
 @Component({
   selector: 'section[arcadeDeliverySign]',
-  imports: [GenericButtonStyle, SentCheckComponent, TPipe],
+  imports: [
+    GenericButtonStyle,
+    SentCheckComponent,
+    TPipe,
+    ArcadePirateFrameComponent,
+    ArcadeMeadowFrameComponent,
+    ArcadeSpaceFrameComponent,
+  ],
   templateUrl: './arcade-delivery-sign.component.html',
   styleUrl: './arcade-delivery-sign.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,6 +36,9 @@ export type DeliveryPhase = 'confirm' | 'sending' | 'sent';
 })
 export class ArcadeDeliverySignComponent {
   readonly themedActions = input(false);
+  readonly pirate = input(false);
+  readonly meadow = input(false);
+  readonly space = input(false);
   readonly phase = input.required<DeliveryPhase>();
   /** How many questions have no answer yet; the sign warns about them. */
   readonly pendingCount = input(0);

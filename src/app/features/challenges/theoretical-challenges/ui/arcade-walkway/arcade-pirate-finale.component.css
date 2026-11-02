@@ -42,5 +42,14 @@ img {
 }
 
 .splash {
+  z-index: 0;
+}
+
+.water-contact {
+  position: absolute;
+  bottom: 0;
+  height: 2px;
   z-index: 4;
+  background: var(--pit-top);
+  box-shadow: 0 2px 0 var(--pit-bottom);
 }

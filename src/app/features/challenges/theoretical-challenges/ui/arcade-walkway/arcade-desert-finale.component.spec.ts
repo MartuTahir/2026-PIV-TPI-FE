@@ -68,6 +68,15 @@ describe('Desert sphinx submission integration', () => {
   const visual = (): ArcadeDesertFinaleComponent =>
     fixture.debugElement.query(By.directive(ArcadeDesertFinaleComponent))
       .componentInstance as ArcadeDesertFinaleComponent;
+  const releaseDelivery = (): void => {
+    fixture.componentRef.setInput('delivery', 'idle');
+    fixture.detectChanges();
+    fixture.detectChanges();
+  };
+  const eventPositions = (): number[] =>
+    visual()
+      .mummies()
+      .map(mummy => mummy.left);
   const confirm = (): ReturnType<typeof vi.fn> => {
     const exit = vi.fn();
     walkway.exit.subscribe(exit);
@@ -82,6 +91,19 @@ describe('Desert sphinx submission integration', () => {
     fixture.detectChanges();
     fixture.detectChanges();
   };
+
+  it('stops beside the sphinx before asking to submit', () => {
+    walkway.goToNext();
+    fixture.detectChanges();
+    const event = visual();
+    const sphinxLeft = event.entryX() - event.width() * 0.4;
+    expect(walkway.playerX()).toBeCloseTo(walkway.exitStandX());
+    expect(walkway.nearby()).toBe('door');
+    expect(event.petOffset() + event.petSize() / 2).toBeLessThan(sphinxLeft);
+    walkway.interact();
+    fixture.detectChanges();
+    expect(walkway.confirmingExit()).toBe(true);
+  });
 
   it('shows the closed sphinx before confirmation and starts only after one successful submission', () => {
     const host = fixture.nativeElement as HTMLElement;
@@ -204,6 +226,8 @@ describe('Desert sphinx submission integration', () => {
     expect(exit).toHaveBeenCalledOnce();
     expect(walkway.rescueActive()).toBe(false);
     expect(walkway.playerGone()).toBe(true);
+    releaseDelivery();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.mummy')).toHaveLength(3);
     expect(walkway.tourX() !== null || walkway.tourDone()).toBe(true);
   });
 
@@ -213,6 +237,8 @@ describe('Desert sphinx submission integration', () => {
     const exit = confirm();
     acknowledge();
     expect(walkway.rescueActive()).toBe(false);
+    releaseDelivery();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.mummy')).toHaveLength(3);
     expect(walkway.tourDone()).toBe(true);
     expect(exit).toHaveBeenCalledOnce();
   });
@@ -227,8 +253,21 @@ describe('Desert sphinx submission integration', () => {
     fixture.detectChanges();
     expect(walkway.rescueActive()).toBe(false);
     expect(walkway.closing()).toBe(false);
+    releaseDelivery();
     expect(walkway.tourX() !== null || walkway.tourDone()).toBe(true);
     expect(walkway.answers()).toEqual({ 1: { value: 0 } });
     expect(exit).toHaveBeenCalledOnce();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.mummy')).toHaveLength(3);
+    expect(host.querySelectorAll('.foot-dust')).toHaveLength(0);
+    expect(
+      [...host.querySelectorAll<HTMLImageElement>('.mummy')].every(mummy =>
+        mummy.src.includes('reach_'),
+      ),
+    ).toBe(true);
+    const positions = eventPositions();
+    walkway.playerX.set(walkway.playerX() - 100);
+    fixture.detectChanges();
+    expect(eventPositions()).toEqual(positions);
   });
 });

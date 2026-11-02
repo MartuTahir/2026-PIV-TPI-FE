@@ -1,45 +1,66 @@
-<h3 id="finish-sign-title" class="finish-title">
-  {{ (awaitingReview() ? 'arcadeWalkway.finishReviewTitle' : 'arcadeWalkway.finishTitle') | t }}
+@if (space()) {
+  <app-arcade-space-frame />
+}
+@if (meadow()) {
+  <app-arcade-meadow-frame />
+}
+@if (pirate()) {
+  <app-arcade-pirate-frame />
+}
+<h3 id="finish-sign-title" class="finish-title" [class.empty-submission]="emptySubmission()">
+  {{
+    (emptySubmission()
+      ? 'arcadeWalkway.finishEmptyTitle'
+      : awaitingReview()
+        ? 'arcadeWalkway.finishReviewTitle'
+        : 'arcadeWalkway.finishTitle'
+    ) | t
+  }}
 </h3>
-@if (total() > 0) {
-  <p class="finish-score">
-    {{ 'arcadeWalkway.finishScore' | t: { correct: score(), total: total() } }}
-  </p>
-}
-@if (awaitingReview()) {
-  <p class="finish-grade finish-review">
-    {{
-      (pendingCount() === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany')
-        | t: { count: pendingCount() }
-    }}
-  </p>
-}
-@if (grade(); as gradeLabel) {
-  <p class="finish-grade">{{ 'arcadeWalkway.finishGrade' | t: { grade: gradeLabel } }}</p>
-}
-@if (calculating()) {
-  <p class="finish-reward" aria-live="polite">{{ 'arcadeWalkway.rewardCalculating' | t }}</p>
-} @else if (coinsWon() > 0 || livesChange() !== 0) {
-  <p class="finish-reward">
-    <span class="reward-heading">{{ 'arcadeWalkway.rewardHeading' | t }}:</span>
-    @if (coinsWon() > 0) {
-      <span class="reward-chip">
-        <generic-icon name="coin" [size]="22" />
-        <!-- The count changes every 50 ms: the screen reader gets only the final amount. -->
-        <strong aria-hidden="true">{{ signed(shownCoins()) }}</strong>
-        <span class="visually-hidden" aria-live="polite">{{ signed(coinsWon()) }}</span>
-        {{ 'arcadeWalkway.rewardCoins' | t }}
-      </span>
-    }
-    @if (livesChange() !== 0) {
-      <span class="reward-chip">
-        <generic-icon name="heart" [size]="22" />
-        <strong>{{ signed(livesChange()) }}</strong>
-        {{ 'arcadeWalkway.rewardLives' | t }}
-      </span>
-    }
-  </p>
-}
+<div class="finish-body">
+  @if (emptySubmission()) {
+    <p class="finish-grade">{{ 'arcadeWalkway.finishEmptyMessage' | t }}</p>
+  }
+  @if (total() > 0) {
+    <p class="finish-score">
+      {{ 'arcadeWalkway.finishScore' | t: { correct: score(), total: total() } }}
+    </p>
+  }
+  @if (awaitingReview() && !emptySubmission()) {
+    <p class="finish-grade finish-review">
+      {{
+        (pendingCount() === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany')
+          | t: { count: pendingCount() }
+      }}
+    </p>
+  }
+  @if (grade(); as gradeLabel) {
+    <p class="finish-grade">{{ 'arcadeWalkway.finishGrade' | t: { grade: gradeLabel } }}</p>
+  }
+  @if (calculating()) {
+    <p class="finish-reward" aria-live="polite">{{ 'arcadeWalkway.rewardCalculating' | t }}</p>
+  } @else if (coinsWon() > 0 || livesChange() !== 0) {
+    <p class="finish-reward">
+      <span class="reward-heading">{{ 'arcadeWalkway.rewardHeading' | t }}:</span>
+      @if (coinsWon() > 0) {
+        <span class="reward-chip">
+          <generic-icon name="coin" [size]="22" />
+          <!-- The count changes every 50 ms: the screen reader gets only the final amount. -->
+          <strong aria-hidden="true">{{ signed(shownCoins()) }}</strong>
+          <span class="visually-hidden" aria-live="polite">{{ signed(coinsWon()) }}</span>
+          {{ 'arcadeWalkway.rewardCoins' | t }}
+        </span>
+      }
+      @if (livesChange() !== 0) {
+        <span class="reward-chip">
+          <generic-icon name="heart" [size]="22" />
+          <strong>{{ signed(livesChange()) }}</strong>
+          {{ 'arcadeWalkway.rewardLives' | t }}
+        </span>
+      }
+    </p>
+  }
+</div>
 <div class="finish-actions">
   @if (themedActions()) {
     <button
@@ -51,7 +72,7 @@
       (keydown)="$event.stopPropagation()"
       (click)="detail.emit()"
     >
-      {{ 'arcadeWalkway.seeDetail' | t }}
+      {{ (emptySubmission() ? 'arcadeWalkway.finishEmptyResult' : 'arcadeWalkway.seeDetail') | t }}
     </button>
     <button
       type="button"
@@ -75,7 +96,7 @@
       (keydown)="$event.stopPropagation()"
       (click)="detail.emit()"
     >
-      {{ 'arcadeWalkway.seeDetail' | t }}
+      {{ (emptySubmission() ? 'arcadeWalkway.finishEmptyResult' : 'arcadeWalkway.seeDetail') | t }}
     </button>
     <!-- The way out is always there: the roadmap it started from, or the home when there is none. -->
     <button
