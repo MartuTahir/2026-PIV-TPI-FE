@@ -4392,7 +4392,8 @@
       "photoTitle": "Adicione sua foto de perfil",
       "photoPick": "Escolha uma foto do seu dispositivo",
       "changePhoto": "Trocar foto",
-      "resendCode": "Reenviar código"
+      "resendCode": "Reenviar código",
+      "passwordTooLong": "A senha é longa demais: use até 72 caracteres (letras acentuadas contam em dobro)."
     },
     "staffInvitation": {
       "title": "Ative seu acesso",

@@ -4379,7 +4379,8 @@
       "photoTitle": "Sumá tu foto de perfil",
       "photoPick": "Elegí una foto de tu dispositivo",
       "changePhoto": "Cambiar foto",
-      "resendCode": "Reenviar código"
+      "resendCode": "Reenviar código",
+      "passwordTooLong": "La contraseña es demasiado larga: usá hasta 72 caracteres (las letras con tilde cuentan doble)."
     },
     "staffInvitation": {
       "title": "Activá tu acceso",
