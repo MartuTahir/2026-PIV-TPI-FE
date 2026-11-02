@@ -214,7 +214,8 @@ const RULES = {
   manageAiFunds: ['ADMIN'],
   /**
    * Setting the student credit budget of a course (LLM `PUT /admin/courses/{cohort}/ai-budget`,
-   * `llm.budget-admin.write`, legacy role ADMIN). The service checks the code alone for a person.
+   * `llm.budget-admin.write`, legacy role ADMIN). The front requires both the role and the code, like the other admin
+   * writes; the service itself checks the code alone for a person.
    */
   manageCourseAiBudget: ['ADMIN'],
   /**
