@@ -1,10 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { GenericIcon, GenericPopover } from '@2026-p4-fe/ui';
 
 import { courseSwitcherNames } from '../../../features/accounting/pages/accounting-page/course-switcher-names';
-import { readCohortSettings } from '../../../features/courses/data-access/cohort-settings.models';
+import {
+  cohortDisplayName,
+  readCohortSettings,
+} from '../../../features/courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../features/courses/data-access/courses.service';
 import { VisionColorPipe } from '../../a11y/vision-color.pipe';
 import { I18nPort, TPipe } from '../../i18n';
@@ -33,11 +36,20 @@ export class ShellCrumbsComponent {
   readonly homePath = input('/dashboard');
   readonly routePrefix = input('');
 
-  protected readonly breadcrumb = inject(BreadcrumbService);
+  private readonly breadcrumb = inject(BreadcrumbService);
   private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
   private readonly url = injectCurrentUrl();
 
   protected readonly menuOpen = signal(false);
+
+  /** A crumb path is a full URL: `routerLink` would escape its query string if it got the text. */
+  protected readonly trail = computed(() =>
+    this.breadcrumb.trail().map(crumb => ({
+      ...crumb,
+      link: crumb.path ? this.router.parseUrl(crumb.path) : null,
+    })),
+  );
 
   /** The first segment after `/courses/`; not always a course (`/courses/surveys`). */
   private readonly routeCourseId = computed(
@@ -55,7 +67,7 @@ export class ShellCrumbsComponent {
       this.i18n,
       cohorts.map(cohort => ({
         courseId: cohort.id,
-        courseName: cohort.courseBaseName,
+        courseName: cohortDisplayName(cohort),
         startDate: cohort.startDate,
         endDate: cohort.endDate,
       })),

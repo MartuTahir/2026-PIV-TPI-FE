@@ -18,6 +18,7 @@ import {
   isCohortStudent,
 } from '../../../features/courses/data-access/cohort-context.facade';
 import { canViewCohortDashboard } from '../../../features/courses/data-access/cohort-dashboard-access';
+import { cohortDisplayName } from '../../../features/courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../features/courses/data-access/courses.service';
 import {
   type NavTab,
@@ -110,7 +111,7 @@ export class QuickSearchComponent {
       this.i18n,
       cohorts.map(cohort => ({
         courseId: cohort.id,
-        courseName: cohort.courseBaseName,
+        courseName: cohortDisplayName(cohort),
         startDate: cohort.startDate,
         endDate: cohort.endDate,
       })),
