@@ -117,6 +117,23 @@ describe('ChallengeImportExportDrawerComponent', () => {
       expect(prompt).toHaveBeenCalledTimes(1);
     });
 
+    it('also announces the failure to a screen reader, since the button text alone is not announced', async () => {
+      await setup();
+      vi.spyOn(assets(), 'prompt').mockReturnValue(throwError(() => new Error('404')));
+      vi.spyOn(assets(), 'template').mockReturnValue(throwError(() => new Error('404')));
+      const live = (): string =>
+        root().querySelector('[role="status"][aria-live="polite"]')?.textContent?.trim() ?? '';
+      expect(live()).toBe('');
+
+      await component.copyInstructions(root().querySelector<HTMLElement>('#copyPrompt button'));
+      fixture.detectChanges();
+      expect(live()).toBe(ASSET_ERROR);
+
+      await component.downloadTemplate(root().querySelector<HTMLElement>('#dlTemplate button'));
+      fixture.detectChanges();
+      expect(live()).toBe(ASSET_ERROR);
+    });
+
     it('copies with the fallback using the text already loaded when only the clipboard fails', async () => {
       await setup();
       const prompt = vi.spyOn(assets(), 'prompt').mockReturnValue(of('instrucciones'));

@@ -286,7 +286,7 @@ export class ChallengeImportExportDrawerComponent {
   async copyInstructions(target?: EventTarget | null): Promise<void> {
     const prompt = await this.loadAsset(() => this.promptText());
     if (prompt === null) {
-      this.flashTarget(target, this.i18n.t('challengeCreate.io.assetError'));
+      this.flashFailure(target);
       return;
     }
     let copied: boolean;
@@ -314,7 +314,7 @@ export class ChallengeImportExportDrawerComponent {
     const button = target ?? this.document.querySelector<HTMLElement>('#dlPrompt button');
     const prompt = await this.loadAsset(() => this.promptText());
     if (prompt === null) {
-      this.flashTarget(button, this.i18n.t('challengeCreate.io.assetError'));
+      this.flashFailure(button);
       return;
     }
     this.download('instrucciones-ia-desafio.md', prompt, 'text/markdown');
@@ -325,7 +325,7 @@ export class ChallengeImportExportDrawerComponent {
     const button = target ?? this.document.querySelector<HTMLElement>('#dlTemplate button');
     const template = await this.loadAsset(() => firstValueFrom(this.assets.template()));
     if (template === null) {
-      this.flashTarget(button, this.i18n.t('challengeCreate.io.assetError'));
+      this.flashFailure(button);
       return;
     }
     this.download('plantilla-desafio.json', template, 'application/json');
@@ -384,6 +384,17 @@ export class ChallengeImportExportDrawerComponent {
 
   private promptText(): Promise<string> {
     return firstValueFrom(this.assets.prompt());
+  }
+
+  /** What the live region says: the text of the button alone is not announced by a screen reader. */
+  protected readonly announcement = signal('');
+
+  /** Shows the failure on the button and says it to a screen reader for as long as it shows. */
+  private flashFailure(target: EventTarget | null | undefined): void {
+    const text = this.i18n.t('challengeCreate.io.assetError');
+    this.flashTarget(target, text);
+    this.announcement.set(text);
+    window.setTimeout(() => this.announcement.set(''), 2200);
   }
 
   private flashTarget(target: EventTarget | null | undefined, text: string): void {
