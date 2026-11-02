@@ -27890,7 +27890,8 @@
       "description": "New notices will show up here.",
       "filteredTitle": "No notifications match",
       "filteredDescription": "Try other filters or clear them to see everything.",
-      "unreadOnly": "You have no unread notifications"
+      "unreadOnly": "You have no unread notifications",
+      "clearFilters": "Clear filters"
     },
     "errors": {
       "load": "Notifications could not be loaded.",

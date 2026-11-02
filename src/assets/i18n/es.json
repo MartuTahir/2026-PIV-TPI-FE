@@ -27890,7 +27890,8 @@
       "description": "Cuando haya avisos nuevos, van a aparecer acá.",
       "filteredTitle": "Ninguna notificación coincide",
       "filteredDescription": "Probá con otros filtros o borralos para ver todo.",
-      "unreadOnly": "No tienen notificaciones sin leer"
+      "unreadOnly": "No tienen notificaciones sin leer",
+      "clearFilters": "Limpiar filtros"
     },
     "errors": {
       "load": "No se pudieron cargar las notificaciones.",
