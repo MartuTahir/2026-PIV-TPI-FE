@@ -36,19 +36,21 @@
   width: 100%;
 }
 
-/* The view toggle sits on the right, above the results. */
-.results-head {
+/* TODO(ui-kit): the combobox is an inline box with a 140px minimum, so it keeps its own width
+   instead of filling its cell and spills over the next one. */
+.toolbar generic-combobox ::ng-deep .tpi-combobox {
   display: flex;
-  justify-content: flex-end;
+  width: 100%;
+  min-width: 0;
 }
 
-/* The export sits right after the period, at the height of a field so it lines up with them. */
-.toolbar-actions {
+/* The export and the view toggle sit on the right, above the results, on one line. */
+.results-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-2);
-  min-height: var(--control-height);
+  justify-content: flex-end;
+  gap: var(--space-3);
 }
 
 /* A plain block: the pager measures its own box to choose its layout. */

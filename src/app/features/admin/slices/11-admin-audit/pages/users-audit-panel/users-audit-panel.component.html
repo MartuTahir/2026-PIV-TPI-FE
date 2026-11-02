@@ -21,28 +21,38 @@
       (selectionChange)="setKinds($event)"
     />
     <!-- People: found by name, email or file number among active accounts, filtered by id. -->
-    <generic-combobox
-      #actorPicker
-      class="actor-picker"
-      searchable
-      [label]="'admin.backoffice.audit.users.filters.actor' | t"
-      [searchPlaceholder]="'admin.backoffice.audit.users.filters.peoplePlaceholder' | t"
-      [emptyLabel]="'admin.backoffice.audit.users.filters.noPeople' | t"
-      [options]="actorOptions()"
-      [value]="actorId()"
-      (valueChange)="setActor($event)"
-    />
-    <generic-combobox
-      #accountPicker
-      class="account-picker"
-      searchable
-      [label]="'admin.backoffice.audit.users.filters.account' | t"
-      [searchPlaceholder]="'admin.backoffice.audit.users.filters.peoplePlaceholder' | t"
-      [emptyLabel]="'admin.backoffice.audit.users.filters.noPeople' | t"
-      [options]="accountOptions()"
-      [value]="accountId()"
-      (valueChange)="setAccount($event)"
-    />
+    <!-- The label sits above, like the other filters; the picker itself carries none (its own
+         prefix label would put it inside the field), so its accessible name is set instead. -->
+    <div class="tpi-field">
+      <span>{{ 'admin.backoffice.audit.users.filters.actor' | t }}</span>
+      <generic-combobox
+        #actorPicker
+        class="actor-picker"
+        searchable
+        label=""
+        [ariaLabel]="'admin.backoffice.audit.users.filters.actor' | t"
+        [searchPlaceholder]="'admin.backoffice.audit.users.filters.peoplePlaceholder' | t"
+        [emptyLabel]="'admin.backoffice.audit.users.filters.noPeople' | t"
+        [options]="actorOptions()"
+        [value]="actorId()"
+        (valueChange)="setActor($event)"
+      />
+    </div>
+    <div class="tpi-field">
+      <span>{{ 'admin.backoffice.audit.users.filters.account' | t }}</span>
+      <generic-combobox
+        #accountPicker
+        class="account-picker"
+        searchable
+        label=""
+        [ariaLabel]="'admin.backoffice.audit.users.filters.account' | t"
+        [searchPlaceholder]="'admin.backoffice.audit.users.filters.peoplePlaceholder' | t"
+        [emptyLabel]="'admin.backoffice.audit.users.filters.noPeople' | t"
+        [options]="accountOptions()"
+        [value]="accountId()"
+        (valueChange)="setAccount($event)"
+      />
+    </div>
     <!-- One choice, drawn like the module filter so the toolbar reads as one family. -->
     <app-multi-select-dropdown
       [single]="true"
@@ -51,15 +61,6 @@
       [selected]="[period()]"
       (selectionChange)="setPeriod($event[0] ?? defaultPeriod)"
     />
-    <!-- Every entry that matches the filters, not only this page: JSON or CSV. -->
-    <div class="toolbar-actions">
-      <app-admin-audit-export
-        [formats]="exportFormats"
-        [disabled]="exportDisabled()"
-        [exporting]="exporting()"
-        (exportRequested)="exportHistory($event)"
-      />
-    </div>
     @if (period() === 'custom') {
       <generic-input
         type="date"
@@ -128,8 +129,15 @@
           <p>{{ error.message }}</p>
         </generic-callout>
       }
-      <!-- Table or cards, like the other lists of the Backoffice; the toggle stays on the right. -->
+      <!-- Over the results, on the right: the export of every entry that matches the filters (not
+           only this page, JSON or CSV) and the table or cards toggle. -->
       <div class="results-head">
+        <app-admin-audit-export
+          [formats]="exportFormats"
+          [disabled]="exportDisabled()"
+          [exporting]="exporting()"
+          (exportRequested)="exportHistory($event)"
+        />
         <generic-view-toggle
           [mode]="view()"
           (modeChange)="view.set($event)"
