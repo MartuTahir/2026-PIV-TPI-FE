@@ -114,6 +114,11 @@ const MAX_QUESTION_LENGTH = 1000;
             [count]="selectedMaterialIds().length"
           >
             <p class="tutor-panel__hint">{{ 'practicalUi.tutor.materialsHint' | t }}</p>
+            @if (selectedMaterialIds().length >= maxDocumentIds) {
+              <p class="tutor-panel__hint" aria-live="polite">
+                {{ 'practicalUi.tutor.materialsLimitHint' | t: { max: maxDocumentIds } }}
+              </p>
+            }
             <ul class="tutor-panel__material-list">
               @for (material of materials(); track material.id) {
                 <li>
@@ -390,6 +395,7 @@ export class AttemptTutorPanelComponent {
    * Maximum length exposed to the generic textarea.
    */
   readonly maxQuestionLength = MAX_QUESTION_LENGTH;
+  readonly maxDocumentIds = TUTOR_MAX_DOCUMENT_IDS;
 
   /**
    * Whether the current draft can be submitted.

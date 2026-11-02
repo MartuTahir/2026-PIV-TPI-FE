@@ -20934,6 +20934,7 @@
       "hintDefault": "También podés enviar con Ctrl + Enter.",
       "materialsTitle": "Material del tutor",
       "materialsHint": "Elegí qué material puede usar el tutor. Tu elección se aplica a cada consulta de este intento.",
+      "materialsLimitHint": "Alcanzaste el límite de {{ max }} materiales. Desmarcá uno para liberar un lugar.",
       "materialsAll": "Todo el material permitido",
       "materialsSelected": "Solo el material elegido"
     },

@@ -20934,6 +20934,7 @@
       "hintDefault": "You can also send with Ctrl + Enter.",
       "materialsTitle": "Tutor material",
       "materialsHint": "Choose which material the tutor can use. Your choice applies to every question in this attempt.",
+      "materialsLimitHint": "You reached the limit of {{ max }} materials. Uncheck one to free a slot.",
       "materialsAll": "All allowed material",
       "materialsSelected": "Only the chosen material"
     },

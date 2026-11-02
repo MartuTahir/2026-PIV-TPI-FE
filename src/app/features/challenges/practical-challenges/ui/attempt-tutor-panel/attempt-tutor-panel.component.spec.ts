@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 
+import { TUTOR_MAX_DOCUMENT_IDS } from '../../data-access/practical-challenges.models';
 import { AttemptTutorPanelComponent } from './attempt-tutor-panel.component';
 
 describe('AttemptTutorPanelComponent', () => {
@@ -83,6 +84,20 @@ describe('AttemptTutorPanelComponent', () => {
       expect(panel.selectedMaterialIds().length).toBe(100);
       expect(panel.isMaterialLocked('extra')).toBe(true);
       expect(panel.isMaterialLocked('doc-0')).toBe(false);
+    });
+
+    it('explains the limit only while the selection is full', () => {
+      fixture.componentRef.setInput('materials', materials);
+      const panel = fixture.componentInstance;
+      const ids = Array.from({ length: TUTOR_MAX_DOCUMENT_IDS }, (_, index) => `doc-${index}`);
+      panel.selectedMaterialIds.set(ids);
+      fixture.detectChanges();
+      expect(nativeText()).toContain(`límite de ${TUTOR_MAX_DOCUMENT_IDS}`);
+      expect(nativeText()).toContain('Desmarcá uno para liberar un lugar');
+
+      panel.toggleMaterial(ids[0], false);
+      fixture.detectChanges();
+      expect(nativeText()).not.toContain(`límite de ${TUTOR_MAX_DOCUMENT_IDS}`);
     });
 
     it('keeps the selection after a question is submitted', () => {
