@@ -57,6 +57,12 @@ describe('course budget exact input', () => {
     expect(courseBudgetAmountError('1,5')).toBeNull();
     expect(courseBudgetAmountError('000000001')).toBeNull();
   });
+  it('accepts three decimals after a dot where the dot is the decimal mark, not after a comma', () => {
+    expect(normalizeCourseBudgetUsd('12.345', true, true)).toBe('12.3450');
+    expect(courseBudgetAmountError('12.345', true)).toBeNull();
+    expect(courseBudgetAmountError('1,234', true)).toBe('amountAmbiguous');
+    expect(courseBudgetAmountError('12.345')).toBe('amountAmbiguous');
+  });
   it.each([
     ['0.0000', ',', ''],
     ['1.0000', ',', '1,00'],

@@ -93,6 +93,8 @@ export class CourseBudgetEditorComponent {
   readonly reviewed = output<{ totalUsd: string; reason: string }>();
   readonly dirtyChange = output<boolean>();
 
+  private readonly dotIsDecimal = (): boolean => this.i18n.locale().startsWith('en');
+
   /** The stored total as the admin would type it, e.g. `1,50` instead of `1.5000`. */
   private readonly startTotal = computed(() =>
     courseBudgetDraftUsd(this.initialTotal(), this.i18n.locale().startsWith('en') ? '.' : ','),
@@ -110,7 +112,7 @@ export class CourseBudgetEditorComponent {
   readonly fields = form(this.draft, path => {
     required(path.totalUsd);
     validate(path.totalUsd, ({ value }) => {
-      const kind = courseBudgetAmountError(value());
+      const kind = courseBudgetAmountError(value(), this.dotIsDecimal());
       return kind === null ? null : { kind };
     });
     requiredText(path.reason);
@@ -134,7 +136,7 @@ export class CourseBudgetEditorComponent {
     if (this.locked()) return;
     void submit(this.fields, {
       action: () => {
-        const totalUsd = normalizeCourseBudgetUsd(this.draft().totalUsd);
+        const totalUsd = normalizeCourseBudgetUsd(this.draft().totalUsd, true, this.dotIsDecimal());
         if (totalUsd !== null) this.reviewed.emit({ totalUsd, reason: this.draft().reason.trim() });
         return Promise.resolve();
       },

@@ -612,7 +612,11 @@ export class AiCreditsCoursePageComponent {
     )
       return;
     // Revalidate the event too: the server remains the final authority.
-    const totalUsd = normalizeCourseBudgetUsd(draft.totalUsd);
+    const totalUsd = normalizeCourseBudgetUsd(
+      draft.totalUsd,
+      true,
+      this.i18n.locale().startsWith('en'),
+    );
     const reason = draft.reason.trim();
     if (totalUsd === null || !reason || reason.length > 500) return;
     this.budgetChange.set(
