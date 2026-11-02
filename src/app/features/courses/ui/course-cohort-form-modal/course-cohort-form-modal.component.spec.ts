@@ -301,7 +301,7 @@ describe('CourseCohortFormModalComponent', () => {
     expect(labelledControl('Modalidad')?.checked).toBe(false);
 
     labelledControl('Modalidad')?.click();
-    labelledControl('Heredar contenidos (secciones y actividades)')?.click();
+    labelledControl('Heredar secciones')?.click();
     fixture.detectChanges();
 
     expect(component.settingsInheritanceMode()).toBe('CUSTOM');
@@ -399,6 +399,7 @@ describe('CourseCohortFormModalComponent', () => {
   });
 
   it('shows a reading node with linked material even when the content list is empty', () => {
+    component.setCreationMode('CLONE');
     fixture.componentRef.setInput('originRoadmap', MOCK_CLONE_ROADMAP);
     fixture.detectChanges();
 
@@ -431,7 +432,7 @@ describe('CourseCohortFormModalComponent', () => {
 
     expect(component.creationMode()).toBe('CLONE');
     expect(component.selectedOriginCohortId()).toBe('cohort-1');
-    expect(component.originCohortSearch()).toBe('Programación IV');
+    expect(component.originCohortSearch()).toBe('');
   });
 
   it('leaves the course base empty again when none was chosen before cloning', () => {
