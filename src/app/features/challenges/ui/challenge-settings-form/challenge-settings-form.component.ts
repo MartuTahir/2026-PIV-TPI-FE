@@ -7,6 +7,7 @@ import {
   signal,
   input,
   model,
+  output,
   untracked,
 } from '@angular/core';
 
@@ -21,7 +22,6 @@ import {
 
 import { I18nParams, I18nPort, TPipe } from '../../../../core/i18n';
 import { FieldHelpComponent } from '../field-help/field-help.component';
-import { AuthoringParametersService } from '../../data-access/authoring-parameters.service';
 import { xpRangeOrProductDefault } from '../../utils/challenge-authoring.util';
 import {
   CHALLENGE_ITEM_EFFECTS,
@@ -96,16 +96,11 @@ const optionLabel = (list: GenericSelectOption[], value: string | null): string 
 })
 export class ChallengeSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
-  private readonly authoringParameters = inject(AuthoringParametersService);
 
   /** The base XP could not be loaded, so its field is blocked: the form says so and can retry. */
-  protected readonly xpUnavailable = computed(
-    () => this.authoringParameters.failed() && !this.disabled(),
-  );
-
-  protected retryXpParameters(): void {
-    this.authoringParameters.reload();
-  }
+  readonly xpUnavailable = input(false);
+  /** Asks the page to read the XP values again. */
+  readonly xpRetry = output<void>();
 
   private readonly xpEdited = signal(false);
   private readonly loadedXpRange = signal<XpRange | null>(null);
