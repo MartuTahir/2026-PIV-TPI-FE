@@ -320,9 +320,19 @@ export class AuthService {
     // Only a person who had a session earns an explanation; a first visit is not an expiry. Only the
     // app boot reports it: other callers (invitations) handle their own failure.
     const hadSession = this.tokenStore.sessionHint() === 'signed-in';
+    // A suspended account is not a gate to wait on: its session ends and the login explains why.
+    // `GET /me` skips the account gate, so it can still answer during the gateway's session cache.
+    const endSuspendedSession = (): Observable<void> => {
+      this.clearLocalSession({ broadcast: false });
+      if (hadSession && options.reportLoss) this.sessionNotice.lossReason.set('account-suspended');
+      return of(undefined);
+    };
     return this.http.get<MeResponse>(API.me, { context }).pipe(
-      tap(me => this.storeCurrentUser(me)),
-      switchMap(() => this.silentRefresh()),
+      switchMap(me => {
+        if (me.accountStatus === 'SUSPENDED') return endSuspendedSession();
+        this.storeCurrentUser(me);
+        return this.silentRefresh();
+      }),
       catchError((error: unknown) => {
         const isGate =
           error instanceof ApiError &&
@@ -337,6 +347,9 @@ export class AuthService {
         return this.refresh({ silent: true, boot: true }).pipe(
           map(() => undefined),
           catchError((refreshError: unknown) => {
+            if (refreshError instanceof ApiError && refreshError.slug === 'account-suspended') {
+              return endSuspendedSession();
+            }
             const status = httpStatusOf(refreshError);
             this.clearLocalSession({ broadcast: false, keepHint: status !== 401 });
             if (hadSession && options.reportLoss) {

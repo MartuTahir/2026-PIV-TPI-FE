@@ -30,6 +30,7 @@ describe('Verify2faPageComponent alternate mailbox', () => {
   let fixture: ComponentFixture<Verify2faPageComponent>;
   let host: HTMLElement;
   let sendAlternateCode: ReturnType<typeof vi.fn>;
+  let verify2fa: ReturnType<typeof vi.fn>;
   let toast: { error: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn> };
   let profile: { me: ReturnType<typeof vi.fn> };
 
@@ -37,6 +38,7 @@ describe('Verify2faPageComponent alternate mailbox', () => {
     sendAlternateCode = vi.fn(() =>
       of({ maskedEmail: 'b****@gmail.com', channel: 'SECONDARY', alternateAvailable: true }),
     );
+    verify2fa = vi.fn();
     toast = { error: vi.fn(), success: vi.fn() };
     profile = { me: vi.fn() };
     TestBed.configureTestingModule({
@@ -44,7 +46,7 @@ describe('Verify2faPageComponent alternate mailbox', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
-        { provide: AuthService, useValue: { sendAlternateCode, verify2fa: vi.fn() } },
+        { provide: AuthService, useValue: { sendAlternateCode, verify2fa } },
         { provide: ToastService, useValue: toast },
         { provide: ProfileService, useValue: profile },
       ],
@@ -118,6 +120,23 @@ describe('Verify2faPageComponent alternate mailbox', () => {
     fixture.detectChanges();
     expect(host.textContent).toContain('Esperá 30 segundos');
     expect(button('enviar al secundario')?.disabled).toBe(false);
+  });
+
+  it('says the account is suspended when another code is asked for after a suspension', () => {
+    create(true);
+    sendAlternateCode.mockReturnValue(throwError(() => problem('account-suspended')));
+    button('enviar al secundario')?.click();
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Tu cuenta está suspendida');
+    expect(host.textContent).not.toContain('No pudimos reenviar');
+  });
+
+  it('says the account is suspended when the code is refused after a suspension', () => {
+    create(false);
+    verify2fa.mockReturnValue(throwError(() => problem('account-suspended')));
+    fixture.componentInstance.updateCode('123456');
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Tu cuenta está suspendida');
   });
 
   it('sends SECONDARY again when the backup is requested once more', () => {

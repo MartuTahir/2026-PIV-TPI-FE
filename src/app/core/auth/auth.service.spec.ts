@@ -2,7 +2,9 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import type { HttpInterceptorFn } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, inject, signal } from '@angular/core';
+import type { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { EMPTY, firstValueFrom, Observable } from 'rxjs';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
@@ -11,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 import { API } from '../config/api.config';
 import { provideFakeI18n } from '../i18n/i18n-testing';
+import { authInterceptor } from '../interceptors/auth.interceptor';
 import {
   BOOT_SESSION_CHECK,
   SILENT_AUTH_CHECK,
@@ -512,9 +515,12 @@ describe('AuthService session warnings', () => {
   let auth: AuthService;
   let warning: ReturnType<typeof vi.spyOn>;
 
-  function setup(i18nProvider = provideFakeI18n(dictionary)): void {
+  function setup(
+    i18nProvider = provideFakeI18n(dictionary),
+    httpProviders: (Provider | EnvironmentProviders)[] = [provideHttpClient()],
+  ): void {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), i18nProvider],
+      providers: [...httpProviders, provideHttpClientTesting(), i18nProvider],
     });
     httpMock = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);
@@ -578,6 +584,18 @@ describe('AuthService session warnings', () => {
       expect(TestBed.inject(SessionNoticeService).lossReason()).toBeNull();
     });
 
+    it('ends the session of an account /me reports as suspended instead of keeping it', () => {
+      localStorage.setItem(HINT_KEY, '1');
+
+      auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+      httpMock.expectOne(API.me).flush({ ...meFor('STUDENT'), accountStatus: 'SUSPENDED' });
+      httpMock.expectNone(API.refresh);
+
+      expect(auth.currentUser()).toBeNull();
+      expect(localStorage.getItem(HINT_KEY)).toBe('0');
+      expect(TestBed.inject(SessionNoticeService).lossReason()).toBe('account-suspended');
+    });
+
     it('forgets the loss once a session is established again', () => {
       localStorage.setItem(HINT_KEY, '1');
       failBootRestore(unauthorized);
@@ -585,6 +603,33 @@ describe('AuthService session warnings', () => {
       armSilentRefresh();
 
       expect(TestBed.inject(SessionNoticeService).lossReason()).toBeNull();
+    });
+  });
+
+  describe('suspended account answered by the refresh at boot', () => {
+    beforeEach(() =>
+      setup(provideFakeI18n(dictionary), [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([authInterceptor])),
+      ]),
+    );
+
+    it('ends the session and explains the suspension, never "could not restore"', () => {
+      localStorage.setItem(HINT_KEY, '1');
+
+      auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+      httpMock.expectOne(API.me).flush({}, unauthorized);
+      httpMock.expectOne(API.refresh).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/account-suspended',
+          status: 403,
+          title: 'Account suspended',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(localStorage.getItem(HINT_KEY)).toBe('0');
+      expect(TestBed.inject(SessionNoticeService).lossReason()).toBe('account-suspended');
     });
   });
 

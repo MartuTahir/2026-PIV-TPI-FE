@@ -171,6 +171,10 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
       this.toast.error(this.i18n.t('auth.verify.errors.secondaryNotVerified'));
       return;
     }
+    if (error.slug === 'account-suspended') {
+      this.errorMessage.set(this.i18n.t('auth.login.errors.accountSuspended'));
+      return;
+    }
     if (error.slug === 'too-many-attempts') {
       this.errorMessage.set(
         this.i18n.t('auth.verify.errors.tooManyAttempts', {
