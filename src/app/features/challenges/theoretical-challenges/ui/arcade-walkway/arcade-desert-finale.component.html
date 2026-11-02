@@ -8,7 +8,7 @@
   [style.bottom.px]="(-height() * 2) / 192"
   [style.translate]="(active() ? frame().shake * width() * 0.004 : 0) + 'px 0'"
 />
-@if (active()) {
+@if (active() || submitted()) {
   @for (mummy of mummies(); track mummy.index) {
     <img
       class="mummy"
@@ -19,7 +19,7 @@
       [style.left.px]="mummy.left"
       [style.bottom.px]="mummy.bottom"
     />
-    @if (elapsed() < 2600) {
+    @if (active() && elapsed() < 2600) {
       <img
         class="foot-dust"
         [src]="art + '/dust_0' + frame().dust + '.png'"
@@ -29,6 +29,8 @@
       />
     }
   }
+}
+@if (active()) {
   @if (frame().escape < 1) {
     <div
       arcadeActor

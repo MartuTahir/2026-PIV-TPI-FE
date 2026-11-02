@@ -109,6 +109,7 @@ import {
 } from './walkway-terrain';
 import { petArt } from './pet-art';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
 import { ArcadeCoinRainComponent } from './arcade-coin-rain.component';
 import { ArcadeDeliverySignComponent, DeliveryPhase } from './arcade-delivery-sign.component';
@@ -128,6 +129,7 @@ import { IntegrityCaptureDirective } from '../integrity-capture.directive';
 import { ArcadeActorComponent } from './arcade-actor.component';
 import { ArcadeZombieRescueComponent } from './arcade-zombie-rescue.component';
 import { ArcadeDesertFinaleComponent } from './arcade-desert-finale.component';
+import { sphinxLayout } from './desert-sphinx';
 import { ArcadeCemeteryFinaleComponent } from './arcade-cemetery-finale.component';
 import { ArcadeSnowFinaleComponent } from './arcade-snow-finale.component';
 import { ArcadePirateFinaleComponent } from './arcade-pirate-finale.component';
@@ -389,6 +391,7 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeCoinRainComponent,
     ArcadeDeliverySignComponent,
     ArcadePirateFrameComponent,
+    ArcadeMeadowFrameComponent,
     ArcadeFinishSignComponent,
     ArcadeTerrainComponent,
     ArcadeBridgeComponent,
@@ -956,11 +959,19 @@ export class ArcadeWalkwayComponent {
     () => this.doorX() + Math.max(48, Math.min(this.viewportWidth(), this.viewportHeight()) * 0.16),
   );
 
-  readonly exitStandX = computed(() =>
-    this.art().key === 'PIRATE_ISLAND'
+  readonly exitStandX = computed(() => {
+    if (this.art().key === 'DESERT') {
+      const { standX } = sphinxLayout(
+        this.viewportWidth(),
+        this.viewportHeight(),
+        (this.playerSize() * this.viewportHeight()) / 100,
+      );
+      return this.doorX() + standX;
+    }
+    return this.art().key === 'PIRATE_ISLAND'
       ? this.doorX() - Math.min(this.talkDistance(), this.viewportWidth() * 0.18)
-      : this.doorX(),
-  );
+      : this.doorX();
+  });
 
   readonly deckFrom = computed<number | null>(() => {
     if (this.art().key === 'PIRATE_ISLAND') return this.pirateShoreX();

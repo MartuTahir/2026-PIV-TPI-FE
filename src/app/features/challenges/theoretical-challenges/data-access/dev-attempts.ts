@@ -1,5 +1,7 @@
 import { isDevMode } from '@angular/core';
 
+import type { RoadmapWorld } from './roadmap-world';
+
 /**
  * Test attempts that never call the backend (HU70 #3473, HU74 spike): they let
  * anyone play a whole quiz, submit it and see a grade with only `ng serve`.
@@ -43,6 +45,23 @@ export const DEV_PIRATE_ISLAND_ATTEMPT_ID = 'dev-arcade-pirate-island';
 
 /** Long content across every supported answer type, isolated from the approved demo. */
 export const DEV_PIRATE_STRESS_ATTEMPT_ID = 'dev-arcade-pirate-stress';
+
+/** The same stress cases in the meadow world for cross-scene visual checks. */
+export const DEV_MEADOW_STRESS_ATTEMPT_ID = 'dev-arcade-meadow-stress';
+
+/** Stable development routes sharing one stress questionnaire across every active world. */
+export const DEV_STRESS_ATTEMPTS = [
+  { id: DEV_MEADOW_STRESS_ATTEMPT_ID, world: 'MEADOW', label: 'Meadow' },
+  { id: 'dev-arcade-desert-stress', world: 'DESERT', label: 'Desert' },
+  { id: 'dev-arcade-snow-stress', world: 'SNOW', label: 'Snow' },
+  { id: 'dev-arcade-lava-stress', world: 'LAVA', label: 'Lava' },
+  { id: 'dev-arcade-space-stress', world: 'SPACE', label: 'Space' },
+  { id: 'dev-arcade-zombie-stress', world: 'ZOMBIE', label: 'Zombie' },
+  { id: 'dev-arcade-cyberpunk-stress', world: 'CYBERPUNK', label: 'Cyberpunk' },
+  { id: 'dev-arcade-cemetery-stress', world: 'CEMETERY', label: 'Cemetery' },
+  { id: 'dev-arcade-japan-stress', world: 'JAPAN', label: 'Japan' },
+  { id: DEV_PIRATE_STRESS_ATTEMPT_ID, world: 'PIRATE_ISLAND', label: 'Pirate' },
+] as const satisfies readonly { id: string; world: RoadmapWorld; label: string }[];
 
 /** The cliffs quiz again, in the Japan world (HU74, spike). */
 export const DEV_JAPAN_ATTEMPT_ID = 'dev-arcade-japan';
@@ -99,7 +118,10 @@ export const DEV_ATTEMPT_LINKS: readonly { id: string; label: string }[] = [
   { id: DEV_LAVA_ATTEMPT_ID, label: 'Probar arcade: infierno (dev)' },
   { id: DEV_SPACE_ATTEMPT_ID, label: 'Probar arcade: espacio (dev)' },
   { id: DEV_PIRATE_ISLAND_ATTEMPT_ID, label: 'Probar arcade: isla pirata (dev)' },
-  { id: DEV_PIRATE_STRESS_ATTEMPT_ID, label: 'Pirate content stress test (dev)' },
+  ...DEV_STRESS_ATTEMPTS.map(({ id, label }) => ({
+    id,
+    label: `${label} content stress test (dev)`,
+  })),
   { id: DEV_JAPAN_LONG_ATTEMPT_ID, label: 'Probar arcade: Japan long content (dev)' },
   { id: DEV_JAPAN_ATTEMPT_ID, label: 'Probar arcade: japón (dev)' },
   { id: DEV_ZOMBIE_ATTEMPT_ID, label: 'Probar arcade: apocalipsis zombie (dev)' },

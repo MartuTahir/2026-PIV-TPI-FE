@@ -86,6 +86,53 @@ describe('ArcadeWalkwayComponent', () => {
     fixture.detectChanges();
   };
 
+  it('uses meadow modular artwork for questions, delivery and results without changing other worlds', () => {
+    const host = render('FREE', {}, 'MEADOW');
+    fixture.componentRef.setInput('interactive', false);
+    fixture.componentRef.setInput('autopilot', true);
+    walkway.openIndex.set(0);
+    fixture.detectChanges();
+    expect(
+      host.querySelector('.question-dialog.meadow-panel app-arcade-meadow-frame'),
+    ).not.toBeNull();
+    expect(host.querySelector('.dialog-ribbon')?.textContent).toContain('Pregunta');
+    expect(host.querySelector('app-arcade-pirate-frame')).toBeNull();
+    const code = Array.from({ length: 15 }, (_, index) => `const value${index} = ${index};`).join(
+      '\n',
+    );
+    fixture.componentRef.setInput('questions', [
+      {
+        ...questions[0],
+        statement: `Read the full program.\n\n\`\`\`typescript\n${code}\n\`\`\``,
+        payload: {
+          multipleAnswers: true,
+          options: ['A long explanation. '.repeat(30), 'Another explanation. '.repeat(30)],
+        },
+      },
+      ...questions.slice(1),
+    ]);
+    fixture.detectChanges();
+    expect(host.querySelector('.question-dialog.wide')).not.toBeNull();
+    expect(host.querySelector('.dialog-scroll')?.textContent).toContain('value14');
+    expect(host.querySelector('.dialog-scroll .dialog-actions')).toBeNull();
+    expect(host.querySelector('.question-dialog > .dialog-actions button')).not.toBeNull();
+    walkway.closeDialog();
+    walkway.confirmingExit.set(true);
+    fixture.detectChanges();
+    expect(
+      host.querySelector('[arcadeDeliverySign].meadow-panel app-arcade-meadow-frame'),
+    ).not.toBeNull();
+    walkway.confirmingExit.set(false);
+    walkway.tourDone.set(true);
+    fixture.detectChanges();
+    expect(
+      host.querySelector('[arcadeFinishSign].meadow-panel app-arcade-meadow-frame'),
+    ).not.toBeNull();
+    fixture.componentRef.setInput('world', 'SNOW');
+    fixture.detectChanges();
+    expect(host.querySelector('app-arcade-meadow-frame')).toBeNull();
+  });
+
   it('jumps directly from a ladder to the selected HUD question without another automatic walk', () => {
     render('FREE', {}, 'PIRATE_ISLAND');
     walkway.measure(1000, 600);

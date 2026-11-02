@@ -1,4 +1,6 @@
-﻿/*
+@import './arcade-meadow-panel.css';
+
+/*
  * The sign hangs from the top of the scene once the tour back ends: a pixel
  * board in the scene's colors (SceneSign), which keep their contrast on a
  * flat fill. It falls in with a swing.
@@ -634,4 +636,8 @@
   border: 0;
   border-image: none;
   transform: translate(-50%, -50%);
+}
+
+.finish-body {
+  display: contents;
 }

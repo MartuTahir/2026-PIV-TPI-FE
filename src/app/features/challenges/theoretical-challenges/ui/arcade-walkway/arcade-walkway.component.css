@@ -1,3 +1,5 @@
+@import './arcade-meadow-panel.css';
+
 :host {
   display: block;
 
@@ -811,10 +813,6 @@
   overflow: visible;
 }
 
-.scene[data-scene='PIRATE_ISLAND'] .question-dialog.art.wide {
-  width: min(76rem, 96cqw);
-}
-
 .scene[data-scene='PIRATE_ISLAND'] .question-dialog.art::before,
 .scene[data-scene='PIRATE_ISLAND'] .question-dialog.art::after {
   content: none;
@@ -1137,4 +1135,68 @@
 /* The curtain covers scene UI; its existing skip action remains reachable above it. */
 .scene[data-scene='LAVA'] .rescue-skip {
   z-index: 1001;
+}
+
+.scene[data-scene='MEADOW'] .question-dialog.art .dialog-portrait {
+  box-sizing: border-box;
+  width: 92px;
+  aspect-ratio: 183 / 194;
+  padding: 22px;
+  object-fit: contain;
+  background: url('/assets/theoretical-challenges/arcade/cliffs/panels-v4/ui/frame/avatar_frame.png')
+    center / contain no-repeat;
+  border: 0;
+}
+
+.scene[data-scene='MEADOW'] .question-dialog.art .dialog-scroll {
+  padding: 0 0.5rem 0 0;
+}
+
+.scene[data-scene='MEADOW'] .question-dialog.art > .dialog-actions {
+  gap: 0.75rem;
+  padding: 0;
+}
+
+@container (max-width: 40rem) {
+  .scene[data-scene='MEADOW'] .question-dialog.art {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Fixed-size decorations retain their own safe content margins. */
+.scene[data-scene='MEADOW'] .question-dialog.wide {
+  --long-question-padding: 64px 64px 56px;
+}
+
+.scene[data-scene='PIRATE_ISLAND'] .question-dialog.wide {
+  --long-question-top: 108px;
+  --long-question-padding: 56px 48px 48px;
+}
+
+@container (max-width: 40rem) {
+  .scene[data-scene='MEADOW'] .question-dialog.wide {
+    --long-question-padding: 52px 46px 48px;
+  }
+}
+
+/* Shared long-content layout, using the approved desert reading space.
+ * Japan already has a larger proportional layout above; its artwork must stay 4:3. */
+.scene[data-scene]:not([data-scene='JAPAN']) .question-dialog.wide {
+  box-sizing: border-box;
+  top: var(--long-question-top, max(8cqh, 6.5rem));
+  left: 50%;
+  right: auto;
+  width: min(76rem, 94cqw);
+  max-width: none;
+  max-height: calc(100cqh - var(--long-question-top, max(8cqh, 6.5rem)) - 3.5rem);
+  margin-inline: 0;
+  padding: var(--long-question-padding, 1.5rem 1rem 1rem);
+  gap: 0.75rem 1rem;
+  transform: translateX(-50%);
+}
+
+.scene[data-scene]:not([data-scene='JAPAN']) .question-dialog.wide .dialog-portrait {
+  box-sizing: border-box;
+  width: 4rem;
+  padding: 0.5rem;
 }

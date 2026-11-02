@@ -17,7 +17,7 @@ import {
   DEV_LAVA_ATTEMPT_ID,
   DEV_SPACE_ATTEMPT_ID,
   DEV_PIRATE_ISLAND_ATTEMPT_ID,
-  DEV_PIRATE_STRESS_ATTEMPT_ID,
+  DEV_STRESS_ATTEMPTS,
   DEV_JAPAN_ATTEMPT_ID,
   DEV_JAPAN_LONG_ATTEMPT_ID,
   DEV_ZOMBIE_ATTEMPT_ID,
@@ -784,11 +784,12 @@ const PIRATE_STRESS_QUESTIONS: DevQuestion[] = PIRATE_STRESS_CASES.map((entry, i
 });
 
 const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
-  [DEV_PIRATE_STRESS_ATTEMPT_ID]: {
-    questions: PIRATE_STRESS_QUESTIONS,
-    presentationMode: 'ARCADE',
-    world: 'PIRATE_ISLAND',
-  },
+  ...Object.fromEntries(
+    DEV_STRESS_ATTEMPTS.map(({ id, world }) => [
+      id,
+      { questions: PIRATE_STRESS_QUESTIONS, presentationMode: 'ARCADE', world } satisfies DevQuiz,
+    ]),
+  ),
   [DEV_ATTEMPT_ID]: { questions: CLASSIC_QUESTIONS, presentationMode: 'CLASSIC' },
   [DEV_TYPES_ATTEMPT_ID]: { questions: TYPES_QUESTIONS, presentationMode: 'CLASSIC' },
   [DEV_ARCADE_ATTEMPT_ID]: {
@@ -916,7 +917,9 @@ export const devContent = (attemptId: string, now: Date = new Date()): StudentCo
     draft: null,
     presentationMode: quiz.presentationMode,
     // Visual QA must remain editable while inspecting all sixteen long-content cases.
-    closesAt: attemptId === DEV_PIRATE_STRESS_ATTEMPT_ID ? null : devDeadline(attemptId, now),
+    closesAt: DEV_STRESS_ATTEMPTS.some(attempt => attempt.id === attemptId)
+      ? null
+      : devDeadline(attemptId, now),
     serverTime: now.toISOString(),
   };
 };

@@ -11,6 +11,7 @@ import {
 import { GenericButtonStyle, GenericIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../../core/i18n';
+import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
 import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 
@@ -22,7 +23,13 @@ const COUNT_TICK_MS = 50;
 
 @Component({
   selector: 'section[arcadeFinishSign]',
-  imports: [GenericButtonStyle, GenericIcon, TPipe, ArcadePirateFrameComponent],
+  imports: [
+    GenericButtonStyle,
+    GenericIcon,
+    TPipe,
+    ArcadePirateFrameComponent,
+    ArcadeMeadowFrameComponent,
+  ],
   templateUrl: './arcade-finish-sign.component.html',
   styleUrl: './arcade-finish-sign.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +38,7 @@ export class ArcadeFinishSignComponent {
   /** Art-backed panels share institutional button sizes and their scene's palette. */
   readonly themedActions = input(false);
   readonly pirate = input(false);
+  readonly meadow = input(false);
   readonly emptySubmission = input(false);
   readonly score = input.required<number>();
   readonly total = input.required<number>();

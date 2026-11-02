@@ -1,3 +1,5 @@
+@import './arcade-meadow-panel.css';
+
 /*
  * The sign of the delivery: the same board as the sign of the end (colors and art of the scene's
  * SceneSign), which hangs from the top and falls in with a swing. It stays the same board while
@@ -665,4 +667,8 @@
   border: 0;
   border-image: none;
   transform: translate(-50%, -50%);
+}
+
+.sign-body {
+  display: contents;
 }

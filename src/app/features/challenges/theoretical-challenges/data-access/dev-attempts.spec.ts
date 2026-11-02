@@ -32,6 +32,44 @@ import {
 import { devContent, devScore, devWorld, gradeDevAttempt, DEV_QUIZ_IDS } from './dev-attempts.data';
 
 describe('dev attempts', () => {
+  it('provides the same untimed stress quiz in every supported world', () => {
+    const worlds = {
+      meadow: 'MEADOW',
+      desert: 'DESERT',
+      snow: 'SNOW',
+      lava: 'LAVA',
+      space: 'SPACE',
+      zombie: 'ZOMBIE',
+      cyberpunk: 'CYBERPUNK',
+      cemetery: 'CEMETERY',
+      japan: 'JAPAN',
+      pirate: 'PIRATE_ISLAND',
+    };
+    for (const [slug, world] of Object.entries(worlds)) {
+      const id = `dev-arcade-${slug}-stress`;
+      expect(isDevAttempt(id)).toBe(true);
+      expect(devWorld(id)).toBe(world);
+      const content = devContent(id);
+      expect(content.closesAt).toBeNull();
+      expect(content.presentationMode).toBe('ARCADE');
+      expect(content.questions).toEqual(devContent(DEV_PIRATE_STRESS_ATTEMPT_ID).questions);
+      expect(content.questions).toHaveLength(16);
+      expect(gradeDevAttempt(id, {}).status).toBe('NO_ANSWERS');
+    }
+  });
+
+  it('reuses every stress case in an untimed meadow attempt without changing the pirate demo', () => {
+    const id = 'dev-arcade-meadow-stress';
+    expect(isDevAttempt(id)).toBe(true);
+    expect(devWorld(id)).toBe('MEADOW');
+    const content = devContent(id);
+    expect(content.closesAt).toBeNull();
+    expect(content.presentationMode).toBe('ARCADE');
+    expect(content.questions).toEqual(devContent(DEV_PIRATE_STRESS_ATTEMPT_ID).questions);
+    expect(content.questions).toHaveLength(16);
+    expect(devWorld(DEV_PIRATE_STRESS_ATTEMPT_ID)).toBe('PIRATE_ISLAND');
+  });
+
   it('keeps the visual stress attempt untimed without removing ordinary demo deadlines', () => {
     expect(devContent(DEV_PIRATE_STRESS_ATTEMPT_ID).closesAt).toBeNull();
     expect(devContent(DEV_PIRATE_ISLAND_ATTEMPT_ID).closesAt).toEqual(expect.any(String));

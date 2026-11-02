@@ -12,7 +12,13 @@ import {
 } from '@angular/core';
 
 import { ArcadeActorComponent } from './arcade-actor.component';
-import { SPHINX_ART, SPHINX_DURATION_MS, mummyProgress, sphinxFrame } from './desert-sphinx';
+import {
+  SPHINX_ART,
+  SPHINX_DURATION_MS,
+  mummyProgress,
+  sphinxFrame,
+  sphinxLayout,
+} from './desert-sphinx';
 
 @Component({
   selector: 'app-arcade-desert-finale',
@@ -37,12 +43,16 @@ export class ArcadeDesertFinaleComponent {
   readonly finished = output<void>();
   readonly art = SPHINX_ART;
   readonly elapsed = signal(0);
-  readonly frame = computed(() =>
-    sphinxFrame(this.submitted() && !this.active() ? SPHINX_DURATION_MS : this.elapsed()),
+  private readonly visualElapsed = computed(() =>
+    this.submitted() && !this.active() ? SPHINX_DURATION_MS : this.elapsed(),
   );
-  readonly width = computed(() => Math.min(this.sceneHeight() * 0.8, this.sceneWidth() * 0.72));
+  private readonly layout = computed(() =>
+    sphinxLayout(this.sceneWidth(), this.sceneHeight(), this.petSize()),
+  );
+  readonly frame = computed(() => sphinxFrame(this.visualElapsed()));
+  readonly width = computed(() => this.layout().width);
   readonly height = computed(() => (this.width() * 192) / 256);
-  readonly entryX = computed(() => Math.min(this.sceneWidth() * 0.2, this.petSize() * 0.85));
+  readonly entryX = computed(() => this.layout().entryX);
   readonly entryY = computed(() => this.height() * 0.116);
   readonly petX = computed(
     () => this.petOffset() + (this.entryX() - this.petOffset()) * this.frame().escape,
@@ -54,10 +64,12 @@ export class ArcadeDesertFinaleComponent {
       const width = (height * 64) / 80;
       const start = -this.anchorScreenX() - width / 2 - index * width * 0.7;
       const stop = this.entryX() - this.petSize() * 0.75 - index * width * 0.7;
-      const left = start + (stop - start) * mummyProgress(this.elapsed(), index);
-      const blocked = this.elapsed() >= 2600;
+      const left = start + (stop - start) * mummyProgress(this.visualElapsed(), index);
+      const blocked = this.visualElapsed() >= 2600;
       const stride = Math.max(0, left - start) / Math.max(1, height * 0.45);
-      const pose = blocked ? Math.floor(this.elapsed() / 200) % 2 : Math.floor(stride * 4) % 4;
+      const pose = blocked
+        ? Math.floor(this.visualElapsed() / 200) % 2
+        : Math.floor(stride * 4) % 4;
       const bounce = blocked ? 0 : Math.sin(stride * Math.PI * 2) ** 2 * height * 0.015;
       return {
         index,

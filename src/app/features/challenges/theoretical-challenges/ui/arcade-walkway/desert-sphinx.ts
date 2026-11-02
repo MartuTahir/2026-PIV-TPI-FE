@@ -1,6 +1,17 @@
 export const SPHINX_ART = 'assets/theoretical-challenges/arcade/pyramids/sphinx-event';
 export const SPHINX_DURATION_MS = 3500;
 
+/** Shared finale geometry keeps the real player outside the sphinx before entering it. */
+export function sphinxLayout(
+  sceneWidth: number,
+  sceneHeight: number,
+  petSize: number,
+): { width: number; entryX: number; standX: number } {
+  const width = Math.min(sceneHeight * 0.8, sceneWidth * 0.72);
+  const entryX = Math.min(sceneWidth * 0.2, petSize * 0.85);
+  return { width, entryX, standX: entryX - width * 0.4 - petSize / 2 - 12 };
+}
+
 const progress = (time: number, from: number, to: number): number =>
   Math.max(0, Math.min(1, (time - from) / (to - from)));
 

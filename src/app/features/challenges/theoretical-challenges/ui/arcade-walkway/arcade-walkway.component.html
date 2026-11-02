@@ -578,6 +578,7 @@
     <section
       #dialogBox
       class="dialog question-dialog"
+      [class.meadow-panel]="art().key === 'MEADOW'"
       [class.art]="art().sign.art !== undefined"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"
@@ -599,6 +600,9 @@
       tabindex="-1"
       (keydown.escape)="closeDialog()"
     >
+      @if (art().key === 'MEADOW') {
+        <app-arcade-meadow-frame />
+      }
       @if (art().key === 'PIRATE_ISLAND') {
         <app-arcade-pirate-frame />
       }
@@ -700,6 +704,7 @@
       #exitBox
       arcadeDeliverySign
       [themedActions]="
+        art().key === 'MEADOW' ||
         art().key === 'DESERT' ||
         art().key === 'CYBERPUNK' ||
         art().key === 'CEMETERY' ||
@@ -712,6 +717,8 @@
       [class.art]="art().sign.art !== undefined"
       [phase]="phase"
       [pirate]="art().key === 'PIRATE_ISLAND'"
+      [meadow]="art().key === 'MEADOW'"
+      [class.meadow-panel]="art().key === 'MEADOW'"
       [pendingCount]="pendingCount()"
       [style.--sign-board]="art().sign.board"
       [style.--sign-edge]="art().sign.edge"
@@ -845,6 +852,7 @@
       #finishSign
       tabindex="-1"
       [themedActions]="
+        art().key === 'MEADOW' ||
         art().key === 'DESERT' ||
         art().key === 'CYBERPUNK' ||
         art().key === 'CEMETERY' ||
@@ -859,6 +867,8 @@
       [emptySubmission]="emptySubmission()"
       [score]="correctCount()"
       [pirate]="art().key === 'PIRATE_ISLAND'"
+      [meadow]="art().key === 'MEADOW'"
+      [class.meadow-panel]="art().key === 'MEADOW'"
       [total]="signTotal()"
       [grade]="gradeLabel()"
       [reward]="reward()"
