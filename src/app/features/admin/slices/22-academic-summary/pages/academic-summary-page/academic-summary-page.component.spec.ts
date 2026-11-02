@@ -134,4 +134,36 @@ describe('AcademicSummaryPageComponent', () => {
     expect(component.drawerOpen()).toBe(true);
     expect(component.selectedCourse()).toEqual(mockCourses[0]);
   });
+
+  it('paginates across more than 100 courses and reflects totalElements in pagination', () => {
+    const largeList: AcademicCourseRow[] = Array.from({ length: 125 }, (_, i) => ({
+      courseId: `c-${i}`,
+      courseName: `Curso ${String(i).padStart(3, '0')}`,
+      activeStudents: 10 + (i % 20),
+      approvalRate: 70 + (i % 30),
+      failureRate: 10,
+      promotionRate: 60,
+      dropoutRate: 2,
+      lateSubmissions: 1,
+    }));
+
+    serviceMock.courses.set(largeList);
+    component.pageSize.set(10);
+    component.page.set(0);
+    fixture.detectChanges();
+
+    expect(component.filteredCourses().length).toBe(125);
+    expect(component.paginatedCourses().length).toBe(10);
+    expect(component.paginatedCourses()[0].courseName).toBe('Curso 000');
+
+    component.page.set(1);
+    fixture.detectChanges();
+    expect(component.paginatedCourses().length).toBe(10);
+    expect(component.paginatedCourses()[0].courseName).toBe('Curso 010');
+
+    component.page.set(12);
+    fixture.detectChanges();
+    expect(component.paginatedCourses().length).toBe(5);
+    expect(component.paginatedCourses()[0].courseName).toBe('Curso 120');
+  });
 });

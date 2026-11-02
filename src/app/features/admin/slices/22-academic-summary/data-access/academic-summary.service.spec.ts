@@ -109,6 +109,46 @@ describe('AcademicSummaryService', () => {
     );
   });
 
+  it('fetches all pages and concatenates rows when totalElements exceeds 100', () => {
+    const page0Rows = Array.from({ length: 100 }, (_, i) => ({
+      dimensions: { COURSE: `uuid-course-${i}` },
+      values: { ACTIVE_STUDENTS: 20, APPROVAL_RATE: 80 },
+    }));
+    const page1Rows = Array.from({ length: 50 }, (_, i) => ({
+      dimensions: { COURSE: `uuid-course-${100 + i}` },
+      values: { ACTIVE_STUDENTS: 25, APPROVAL_RATE: 85 },
+    }));
+
+    httpGenericServiceMock.post.mockImplementation((_url, body: { page: number }) => {
+      if (body.page === 0) {
+        return of({
+          ...mockReport,
+          page: 0,
+          totalElements: 150,
+          rows: page0Rows,
+        });
+      }
+      if (body.page === 1) {
+        return of({
+          ...mockReport,
+          page: 1,
+          totalElements: 150,
+          rows: page1Rows,
+        });
+      }
+      return of(null);
+    });
+
+    service.fetchReport('2026-10-01', '2026-10-31').subscribe(res => {
+      expect(res).not.toBeNull();
+      expect(res?.rows.length).toBe(150);
+      expect(res?.rows[0].dimensions.COURSE).toBe('uuid-course-0');
+      expect(res?.rows[149].dimensions.COURSE).toBe('uuid-course-149');
+    });
+
+    expect(httpGenericServiceMock.post).toHaveBeenCalledTimes(2);
+  });
+
   it('load populates signals and asks courseLookup for course names', () => {
     service.load('2026-10-01', '2026-10-31').subscribe(success => {
       expect(success).toBe(true);

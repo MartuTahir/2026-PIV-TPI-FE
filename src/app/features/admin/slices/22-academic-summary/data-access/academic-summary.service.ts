@@ -1,6 +1,6 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -24,6 +24,8 @@ const quiet = (): HttpContext => new HttpContext().set(SKIP_ERROR_TOAST, true);
  */
 @Injectable()
 export class AcademicSummaryService {
+  private static readonly MAX_PAGES = 10;
+
   private readonly httpService = inject(HttpGenericService);
   private readonly courseLookup = inject(CourseLookupService);
 
@@ -47,9 +49,9 @@ export class AcademicSummaryService {
   }
 
   /**
-   * Runs the report engine grouped by COURSE across all platform courses.
+   * Runs the report engine for one specific page.
    */
-  fetchReport(from: string, to: string): Observable<ReportRunResponse | null> {
+  fetchReportPage(from: string, to: string, page: number): Observable<ReportRunResponse | null> {
     const body: ReportRunRequest = {
       templateId: null,
       config: {
@@ -60,13 +62,53 @@ export class AcademicSummaryService {
         from,
         to,
       },
-      page: 0,
+      page,
       size: 100,
     };
 
     return this.httpService
       .post<ReportRunResponse, ReportRunRequest>(REPORT_RUN_ENDPOINT, body, { context: quiet() })
       .pipe(catchError(() => of(null)));
+  }
+
+  /**
+   * Runs the report engine grouped by COURSE across all platform courses.
+   * If totalElements exceeds page size (100), loads all remaining pages and concatenates their rows.
+   */
+  fetchReport(from: string, to: string): Observable<ReportRunResponse | null> {
+    return this.fetchReportPage(from, to, 0).pipe(
+      switchMap(firstPage => {
+        if (!firstPage) return of(null);
+
+        const totalElements = firstPage.totalElements ?? firstPage.rows?.length ?? 0;
+        const totalPages = Math.ceil(totalElements / 100);
+
+        if (totalPages <= 1) {
+          return of(firstPage);
+        }
+
+        const pagesToFetch = Math.min(totalPages, AcademicSummaryService.MAX_PAGES);
+        const remainingPages$: Observable<ReportRunResponse | null>[] = [];
+        for (let p = 1; p < pagesToFetch; p++) {
+          remainingPages$.push(this.fetchReportPage(from, to, p));
+        }
+
+        return forkJoin(remainingPages$).pipe(
+          map(pages => {
+            const allRows = [...(firstPage.rows ?? [])];
+            for (const page of pages) {
+              if (page?.rows) {
+                allRows.push(...page.rows);
+              }
+            }
+            return {
+              ...firstPage,
+              rows: allRows,
+            };
+          }),
+        );
+      }),
+    );
   }
 
   /**
