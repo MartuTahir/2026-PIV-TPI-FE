@@ -20,8 +20,9 @@ const T = 'admin.aiConsumption.credits.amount';
  * One amount of a credit account for the admin: the integer credits the service rounded, and in the
  * hint the USD, plus the exact credits only when they carry a fraction (three zero decimals would
  * read as a thousands separator, as in the course pool). Every digit is as sent; nothing is
- * computed. A missing amount reads as "no data", never as zero. It uses the formatting of the shared credit base, with the
- * admin's own texts, so the screen does not depend on the student's dictionary.
+ * computed. A missing amount reads as "no data", never as zero. It uses the formatting of the
+ * shared credit base, with the admin's own texts, so the screen does not depend on the student's
+ * dictionary.
  */
 @Component({
   selector: 'app-admin-credit-amount',
