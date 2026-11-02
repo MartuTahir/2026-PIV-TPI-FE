@@ -114,7 +114,7 @@ describe('chest-editor-form', () => {
         maxPerStudent: 5,
         period: 'WEEK',
       });
-      expect(req.prizes).toEqual([{ sourceOfferId: 101, rarity: 'COMMON' }]);
+      expect(req.prizes).toEqual([{ rewardKind: 'ITEM', sourceOfferId: 101, rarity: 'COMMON' }]);
     });
 
     it('omits purchaseLimit when limitEnabled is false and description when empty', () => {

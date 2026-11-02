@@ -7962,7 +7962,12 @@
           "blocked": "No se puede elegir: {{ reason }}.",
           "repeated": "Está {{ count }} veces en el cofre.",
           "keptCopy": "Está en el cofre con su copia guardada. Si lo quitás, no lo vas a poder volver a elegir.",
-          "emptyTitle": "El curso no tiene ofertas para dar como premio"
+          "emptyTitle": "El curso no tiene ofertas para dar como premio",
+          "coins": {
+            "title": "Monedas",
+            "description": "Un premio que suma monedas al saldo del alumno, sin oferta del catálogo.",
+            "add": "Agregar monedas"
+          }
         },
         "help": {
           "showProbabilities": {

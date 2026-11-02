@@ -38,6 +38,53 @@
   outline-offset: 2px;
 }
 
+/* Coins prize: the coin, what it is, and the amount with its button, in one row that wraps. */
+.coins-card {
+  flex: none;
+}
+
+.coins-prize {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.coins-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.coins-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.coins-desc {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.coins-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.coins-amount {
+  width: 14rem;
+  max-width: 100%;
+}
+
+/* The button lines up with the field, under the field's label; the hint can grow below. */
+.coins-add generic-button {
+  margin-top: var(--space-5);
+}
+
 .filter-bar {
   display: flex;
   flex-wrap: wrap;

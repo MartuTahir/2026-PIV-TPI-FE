@@ -7998,7 +7998,12 @@
           "blocked": "Não pode ser escolhida: {{ reason }}.",
           "repeated": "Está {{ count }} vezes no baú.",
           "keptCopy": "Está no baú com a cópia salva. Se você remover, não vai poder escolher de novo.",
-          "emptyTitle": "O curso não tem ofertas para dar como prêmio"
+          "emptyTitle": "O curso não tem ofertas para dar como prêmio",
+          "coins": {
+            "title": "Moedas",
+            "description": "Um prêmio que soma moedas ao saldo do aluno, sem oferta do catálogo.",
+            "add": "Adicionar moedas"
+          }
         },
         "help": {
           "showProbabilities": {

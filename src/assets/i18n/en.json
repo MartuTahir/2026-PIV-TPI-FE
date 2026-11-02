@@ -7962,7 +7962,12 @@
           "blocked": "Cannot be picked: {{ reason }}.",
           "repeated": "It is {{ count }} times in the chest.",
           "keptCopy": "It is in the chest with its saved copy. If you remove it, you will not be able to pick it again.",
-          "emptyTitle": "The course has no offers to give as a prize"
+          "emptyTitle": "The course has no offers to give as a prize",
+          "coins": {
+            "title": "Coins",
+            "description": "A prize that adds coins to the student's balance, with no catalog offer.",
+            "add": "Add coins"
+          }
         },
         "help": {
           "showProbabilities": {
