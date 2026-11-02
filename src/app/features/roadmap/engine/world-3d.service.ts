@@ -3684,7 +3684,7 @@ export class World3dService {
         this.professorNpcs.push(npcEntry);
         this.scene.add(model);
       } catch (err) {
-        this.logger.warn('Could not spawn professor NPC:', prof.professorName, err);
+        this.logger.warn(`Could not spawn professor NPC: ${prof.professorName}`, err);
       }
     }
   }
