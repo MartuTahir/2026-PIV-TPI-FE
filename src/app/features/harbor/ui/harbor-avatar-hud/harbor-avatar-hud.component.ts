@@ -5,6 +5,11 @@ import { GenericButton } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../core/i18n';
 import type { AvatarModularConfig } from '../../data-access/avatar-config';
 import {
+  AVATAR_DANCES,
+  isAvatarDanceId,
+  type AvatarDanceId,
+} from '../../data-access/avatar-dances';
+import {
   ARCHETYPE_OPTIONS,
   BACKPACK_COLORS,
   BACK_OPTIONS,
@@ -63,6 +68,11 @@ const CATEGORIES: CategoryDef[] = [
     labelKey: 'courses.harbor.hud.category.pet',
     hintKey: 'courses.harbor.hud.categoryHint.pet',
   },
+  {
+    id: 'dances',
+    labelKey: 'courses.harbor.dances.title',
+    hintKey: 'courses.harbor.dances.equippedHint',
+  },
 ];
 
 interface SubtabDef {
@@ -71,6 +81,7 @@ interface SubtabDef {
 }
 
 const HUD_SUBTABS: Record<EditorCategory, SubtabDef[]> = {
+  dances: [{ key: 'danceId', labelKey: 'courses.harbor.dances.myDances' }],
   head: [
     { key: 'headStyle', labelKey: 'courses.harbor.hud.subtab.headStyle' },
     { key: 'hairStyle', labelKey: 'courses.harbor.hud.subtab.hairStyle' },
@@ -209,6 +220,39 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
           [announcement]="announcementKey()"
           (optionSelected)="selectOption($event)"
         />
+        @if (currentCat() === 'dances') {
+          <div class="hud-dance-actions">
+            <p role="status">
+              {{
+                (danceState() === 'error'
+                  ? 'courses.harbor.dances.loadError'
+                  : danceReducedMotion()
+                    ? 'courses.harbor.dances.reducedMotion'
+                    : danceState() === 'loading'
+                      ? 'courses.harbor.dances.loading'
+                      : 'courses.harbor.dances.equippedHint'
+                ) | t
+              }}
+            </p>
+            <generic-button
+              variant="secondary"
+              size="sm"
+              [disabled]="danceReducedMotion()"
+              (click)="
+                danceRequested.emit(
+                  danceState() === 'playing' || danceState() === 'loading' ? null : config().danceId
+                )
+              "
+            >
+              {{
+                (danceState() === 'playing' || danceState() === 'loading'
+                  ? 'courses.harbor.dances.stop'
+                  : 'courses.harbor.dances.preview'
+                ) | t
+              }}
+            </generic-button>
+          </div>
+        }
       </section>
     </div>
 
@@ -351,6 +395,17 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
       gap: 0.75rem;
       z-index: 10;
     }
+    .hud-dance-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+    }
+    .hud-dance-actions p {
+      margin: 0;
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+    }
     .hud-title {
       display: inline-flex;
       align-items: center;
@@ -417,10 +472,13 @@ export class HarborAvatarHudComponent {
   /** Inline mode shares the complete editor without the harbor's floating header and close action. */
   readonly embedded = input(false);
   readonly config = input.required<AvatarModularConfig>();
+  readonly danceState = input<'idle' | 'loading' | 'playing' | 'error'>('idle');
+  readonly danceReducedMotion = input(false);
 
   readonly configChange = output<AvatarModularConfig>();
   readonly ready = output<void>();
   readonly categoryFocus = output<HudCategory>();
+  readonly danceRequested = output<AvatarDanceId | null>();
 
   protected readonly categories = CATEGORIES;
   protected readonly currentCat = signal<EditorCategory>('head');
@@ -431,6 +489,8 @@ export class HarborAvatarHudComponent {
 
   protected readonly currentOptions = computed<AvatarOption[]>(() => {
     switch (this.currentSubtab()) {
+      case 'danceId':
+        return AVATAR_DANCES.map(dance => ({ value: dance.id, key: dance.nameKey }));
       case 'headStyle':
         return HEAD_OPTIONS;
       case 'hairStyle':
@@ -530,6 +590,7 @@ export class HarborAvatarHudComponent {
 
   protected selectOption(val: string): void {
     const sub = this.currentSubtab();
+    if (sub === 'danceId' && !isAvatarDanceId(val)) return;
     let next: AvatarModularConfig;
 
     if (sub === 'characterClass') {
@@ -543,6 +604,9 @@ export class HarborAvatarHudComponent {
     const announced = this.currentOptions().find(opt => opt.value === val)?.key ?? null;
     this.announcementKey.set(announced);
     this.configChange.emit(next);
+    if (sub === 'danceId' && isAvatarDanceId(val) && !this.danceReducedMotion()) {
+      this.danceRequested.emit(val);
+    }
   }
 
   protected setColor(prop: string, val: string): void {

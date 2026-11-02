@@ -301,5 +301,9 @@ export function consecutiveCourseRows<T extends { position: number }>(
   return rows
     .map((row, sourceIndex) => ({ row, sourceIndex }))
     .sort((a, b) => a.row.position - b.row.position)
-    .map((entry, index) => ({ ...entry, place: index + 1, ...coursePlacement(index + 1, total) }));
+    .map((entry, index) => {
+      // A partial list (the student's) skips places: the bottom rows keep theirs.
+      const place = rows.length < total ? Math.max(index + 1, entry.row.position) : index + 1;
+      return { ...entry, place, ...coursePlacement(place, total) };
+    });
 }

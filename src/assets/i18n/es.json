@@ -15262,6 +15262,29 @@
       "reachedFirst": "Desempate por llegar primero",
       "shared": "Puesto compartido"
     },
+    "podium3d": {
+      "stageLabel": "Podio 3D de los tres primeros puestos",
+      "loading": "Preparando el podio…",
+      "unavailable": "No pudimos mostrar la escena 3D en este navegador. Los puestos están en las tarjetas de abajo.",
+      "openList": "Ver ranking completo",
+      "closeList": "Cerrar ranking",
+      "panelLabel": "Ranking completo",
+      "controlsLabel": "Controles de la cámara",
+      "zoomIn": "Acercar la cámara",
+      "zoomOut": "Alejar la cámara",
+      "boardTitle": "Clasificación",
+      "emptyStep": "Puesto libre",
+      "viewTable": "Ver clasificación",
+      "backToPodium": "Volver al podio",
+      "dance": "Bailar",
+      "emotes": "Emotes",
+      "previousEmotes": "Emotes anteriores",
+      "nextEmotes": "Más emotes",
+      "useDance": "Usar este baile",
+      "useDanceHint": "Lo verán todos en el podio",
+      "sceneView": "Ver en 3D",
+      "back": "Volver"
+    },
     "picker": {
       "loading": "Cargando tus cursos...",
       "errorTitle": "No pudimos traer tus cursos",
@@ -15464,9 +15487,9 @@
       },
       "summary": {
         "label": "Estudiantes por zona",
-        "promo": "promocionados",
-        "regular": "regulares",
-        "free": "libres"
+        "promo": "Promocionados",
+        "regular": "Regulares",
+        "free": "Libres"
       }
     },
     "detail": {
@@ -15522,7 +15545,10 @@
         "pending": "Pendiente",
         "failed": "No cumplido",
         "unknown": "Sin dato"
-      }
+      },
+      "characterTitle": "Ficha del personaje",
+      "loadingBadges": "Cargando insignias…",
+      "publicBadgeCount": "Detalle visible solo para su titular y el equipo docente."
     },
     "help": {
       "promo": {
@@ -15531,6 +15557,16 @@
         "step2": "Haber completado el 100% de las actividades obligatorias asignadas.",
         "step3": "No haber perdido vidas en los desafíos con límite de intentos."
       }
+    },
+    "cinematic": {
+      "title": "Presentación del podio",
+      "sound": "Activar música",
+      "mute": "Silenciar música",
+      "skip": "Omitir presentación",
+      "replay": "Ver presentación del podio",
+      "level": "Nivel {{ level }}",
+      "badge": "1 insignia",
+      "badges": "{{ count }} insignias"
     }
   },
   "invitation": {
@@ -19292,6 +19328,10 @@
         },
         "torso": {
           "hooded": "Encapuchado",
+          "jerseyBelgrano": "Remera celeste y negra",
+          "jerseyIndependiente": "Remera roja y blanca",
+          "jerseyRiver": "Remera blanca y roja",
+          "jerseyMercadoLibre": "Remera amarilla",
           "knight": "Caballero",
           "barbarian": "Bárbaro",
           "mage": "Mago",
@@ -19477,7 +19517,40 @@
       "sceneAria": "Escenario 3D interactivo del muelle",
       "errorTitle": "No pudimos iniciar el muelle 3D",
       "errorInit": "Tu navegador o dispositivo no soporta aceleración 3D WebGL.",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "dances": {
+        "title": "Emotes",
+        "myDances": "Mis emotes",
+        "equippedHint": "Elegí tu emote. Se guarda con tu personaje y se usa en el podio.",
+        "preview": "Probar emote",
+        "stop": "Detener",
+        "loading": "Preparando el emote…",
+        "loadError": "No se pudo cargar el emote. Volvé a intentarlo.",
+        "reducedMotion": "La vista previa de emotes está desactivada por tu preferencia de movimiento reducido.",
+        "belgranoPirata": "Belgrano · Pirata",
+        "sixSeven": "Six Seven",
+        "samba": "Samba",
+        "thriller": "Thriller",
+        "twerk": "Twerk",
+        "breakdance": "Breakdance",
+        "thriller3": "Thriller · Parte 3",
+        "thriller4": "Thriller · Parte 4",
+        "salsa": "Salsa",
+        "swing": "Swing",
+        "headspin": "Giro de cabeza",
+        "breakdanceEnding": "Final de breakdance",
+        "chapaGiratoria": "Chapa giratoria",
+        "taunt": "Provocación",
+        "painGesture": "Gesto de dolor",
+        "guitar": "Tocar guitarra",
+        "strut": "Caminar con estilo",
+        "fishing": "Lanzar la caña",
+        "shooting": "Disparar",
+        "goalkeeperKick": "Saque de arquero",
+        "soccerHeader": "Cabezazo",
+        "hitBackwards": "Golpe hacia atrás",
+        "flipKick": "Patada acrobática"
+      }
     },
     "aiSettings": {
       "agent": {

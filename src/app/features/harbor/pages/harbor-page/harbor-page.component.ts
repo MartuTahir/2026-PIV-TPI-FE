@@ -35,6 +35,7 @@ import {
 } from '../../../courses/data-access/student-courses.models';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
 import { AvatarModularService } from '../../data-access/avatar-modular.service';
+import type { AvatarDanceId } from '../../data-access/avatar-dances';
 import { Harbor3dService, type HudCategory } from '../../data-access/harbor-3d.service';
 import { HarborAvatarHudComponent } from '../../ui/harbor-avatar-hud/harbor-avatar-hud.component';
 import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/harbor-course-sidebar.component';
@@ -124,6 +125,9 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
           @if (editorMode() && avatarConfig(); as cfg) {
             <app-harbor-avatar-hud
               [config]="cfg"
+              [danceState]="danceState()"
+              [danceReducedMotion]="danceReducedMotion()"
+              (danceRequested)="onDanceRequested($event)"
               (configChange)="onConfigChange($event)"
               (categoryFocus)="onCategoryFocus($event)"
               (ready)="closeAvatarEditor()"
@@ -311,6 +315,8 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly harbor3d = inject(Harbor3dService);
   private readonly avatars = inject(AvatarModularService);
+  readonly danceState = this.harbor3d.danceState;
+  readonly danceReducedMotion = this.harbor3d.danceReducedMotion;
   private readonly facade = inject(CohortFacade);
   private readonly accounting = inject(AccountingService);
   private readonly auth = inject(AuthService);
@@ -421,9 +427,18 @@ export class HarborPageComponent implements AfterViewInit, OnDestroy {
   }
 
   protected onConfigChange(newConfig: AvatarModularConfig): void {
+    const previous = this.avatarConfig();
     this.avatars.save(newConfig);
     this.avatarConfig.set(newConfig);
-    void this.harbor3d.updateLiveAvatar(newConfig);
+    const appearanceChanged = (Object.keys(newConfig) as (keyof AvatarModularConfig)[]).some(
+      key => key !== 'danceId' && newConfig[key] !== previous[key],
+    );
+    if (appearanceChanged) void this.harbor3d.updateLiveAvatar(newConfig);
+  }
+
+  protected onDanceRequested(id: AvatarDanceId | null): void {
+    if (id) void this.harbor3d.previewDance(id);
+    else this.harbor3d.stopAvatarDance();
   }
 
   protected onCategoryFocus(cat: HudCategory): void {

@@ -31,6 +31,8 @@ export interface BackendRankingStats {
 
 /** Identified rows carry `studentId`; anonymous rows carry `pseudonym`. Never both. */
 export interface BackendRankingRow {
+  /** Public dance id saved with this student's global avatar. */
+  celebrationDance?: string | null;
   studentId?: string;
   pseudonym?: string;
   /** Users profile of the row, for staff, when Users answered (names, file number, photo). */

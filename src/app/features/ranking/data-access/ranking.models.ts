@@ -8,6 +8,7 @@
 // component would trim.
 
 import { AvatarConfig } from '../../roadmap/data-access/avatar/avatar.models';
+import type { AvatarDanceId } from '../../harbor/data-access/avatar-dances';
 
 export type Zone = 'none' | 'p90' | 'p10';
 
@@ -24,6 +25,8 @@ export type TiebreakCriterion =
  * are fields that in production the BFF consolidates from other services — here they are stubs.
  */
 export interface RankingRow {
+  /** Public cosmetic choice; contains no student identity. Absent on older backends. */
+  celebrationDance?: AvatarDanceId;
   studentId: string;
   position: number;
   name: string;

@@ -1,4 +1,5 @@
 import { AvatarConfig } from '../../../roadmap/data-access/avatar/avatar.models';
+import { sanitizeAvatarDance } from '../../../harbor/data-access/avatar-dances';
 import { placeholderAvatar } from '../placeholder-avatar';
 import { RankingAnonRow, RankingRow, RankingView, TiebreakCriterion } from '../ranking.models';
 import { BackendRankingRow, BackendRankingView, BackendTiebreak } from './backend-ranking.dto';
@@ -41,6 +42,7 @@ const TIEBREAKS: Record<BackendTiebreak, TiebreakCriterion> = {
 /** Fields every row has, identified or not. Lives and coins are not part of this endpoint. */
 function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnonRow, 'pseudonym'> {
   return {
+    celebrationDance: sanitizeAvatarDance(row.celebrationDance),
     position: row.position,
     avatar,
     xpTotal: row.xpTotal,
