@@ -17,6 +17,8 @@ import {
 import { ToastService } from '../../../../core/services/toast.service';
 import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
+import { CourseIntegrityRow } from '../../practical-challenges/evidence/data-access/evidence-integrity';
+import { IntegrityBoardService } from '../../practical-challenges/evidence/data-access/integrity-board.service';
 import { SubmissionTrackingPageComponent } from './submission-tracking-page.component';
 import {
   mockOverlayLayout,
@@ -104,6 +106,22 @@ describe('SubmissionTrackingPageComponent', () => {
   const loading = signal(false);
   const error = signal<unknown>(undefined);
   const reload = vi.fn();
+  const boardRead = new Subject<ReadonlyMap<string, CourseIntegrityRow>>();
+  const signalsOf = (
+    attemptId: string,
+    priorityCount: number,
+    similarity: number | null,
+  ): CourseIntegrityRow => ({
+    attemptId,
+    studentId: 's1',
+    submitted: true,
+    reviewSignalCount: priorityCount,
+    integritySignalCount: 0,
+    priorityCount,
+    maxSimilarity: similarity,
+    similarityStatus: 'DONE',
+    origin: 'ENVIRONMENT',
+  });
   const annul = vi.fn();
   const success = vi.fn();
   const resource = {
@@ -140,6 +158,7 @@ describe('SubmissionTrackingPageComponent', () => {
           provide: SubmissionTrackingService,
           useValue: { resource: (): typeof resource => resource, annul },
         },
+        { provide: IntegrityBoardService, useValue: { board: () => boardRead } },
         { provide: ToastService, useValue: { success } },
         {
           provide: PermissionsService,
@@ -364,6 +383,46 @@ describe('SubmissionTrackingPageComponent', () => {
       queryParams: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
     });
   });
+  it('puts the signals and the similarity of each attempt next to it, once they are read', () => {
+    hasEvidenceCapability = true;
+    const fixture = render();
+    const page = fixture.componentInstance;
+    const row = page.rows()[0];
+
+    expect(page.columns().map(column => column.key)).toEqual(
+      expect.arrayContaining(['signals', 'similarity']),
+    );
+    expect(page.boardState()).toBe('loading');
+    expect(page.signalsLabel(row)).toBe('…');
+
+    boardRead.next(new Map([['a1', signalsOf('a1', 2, 0.826)]]));
+    fixture.detectChanges();
+    expect(page.boardState()).toBe('ready');
+    expect(page.signalsLabel(row)).toBe('2');
+    expect(page.similarityLabel(row)).toBe('83 %');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('no cambian la nota');
+  });
+
+  it('shows a dash when an attempt has no similarity and says when the signals could not be read', () => {
+    hasEvidenceCapability = true;
+    const fixture = render();
+    const page = fixture.componentInstance;
+
+    boardRead.next(new Map([['a1', signalsOf('a1', 0, null)]]));
+    expect(page.signalsLabel(page.rows()[0])).toBe('0');
+    expect(page.similarityLabel(page.rows()[0])).toBe('—');
+
+    boardRead.error(new Error('boom'));
+    expect(page.boardState()).toBe('failed');
+  });
+
+  it('keeps the signals out of the table for who may not read the evidence', () => {
+    const page = render().componentInstance;
+
+    expect(page.columns().map(column => column.key)).not.toContain('signals');
+    expect(page.boardState()).toBe('idle');
+  });
+
   it('does not enable annulment when Courses omits the professor role', () => {
     response.set({ ...data, cohort: { ...data.cohort, professorRole: undefined } });
     const page = render().componentInstance;
@@ -601,7 +660,7 @@ describe('SubmissionTrackingPageComponent', () => {
       expect(bound).toBeDefined();
       const crumbs = bound?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Course', path: '/courses/cohort-1/general' },
         { label: 'Calificaciones', path: '/courses/cohort-1/grades' },
       ]);

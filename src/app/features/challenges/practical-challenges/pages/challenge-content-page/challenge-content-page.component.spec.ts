@@ -384,8 +384,8 @@ describe('ChallengeContentPageComponent', () => {
         id: 'java-spring-boot-h2',
         technologyId: 'java',
         technology: 'Java',
-        framework: 'spring-boot',
-        persistence: 'h2',
+        framework: 'spring_boot',
+        persistence: 'jpa_h2',
         available: true,
         reasonCode: null,
       },
@@ -393,7 +393,7 @@ describe('ChallengeContentPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.debugElement.queryAll(By.directive(WebStackSelectorComponent))).toHaveLength(1);
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Framework: spring-boot');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Spring Boot');
   });
 
   it('asks for a single language when the type shows one file, and says what it dropped', () => {
@@ -3039,7 +3039,7 @@ describe('ChallengeContentPageComponent', () => {
 
       const crumbs = fixture.componentInstance.parentCrumb();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: RETURN_URL },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');

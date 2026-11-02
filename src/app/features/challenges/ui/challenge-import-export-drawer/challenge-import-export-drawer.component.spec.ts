@@ -2,8 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { expect, it, vi } from 'vitest';
+import { of, throwError } from 'rxjs';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChallengeCreateFormValues } from '../../utils/challenge-import-export.util';
+import { ChallengeImportAssetsService } from '../../data-access/challenge-import-assets.service';
 import { ChallengeImportExportDrawerComponent } from './challenge-import-export-drawer.component';
 
 const initial: ChallengeCreateFormValues = {
@@ -98,6 +100,82 @@ describe('ChallengeImportExportDrawerComponent', () => {
     [...root().querySelectorAll('button')].find((item: HTMLButtonElement) =>
       item.textContent.includes(name),
     );
+
+  describe('when an instructions or template file cannot be downloaded', () => {
+    const ASSET_ERROR = 'No pudimos obtener el archivo. Probá de nuevo.';
+    const assets = (): ChallengeImportAssetsService => TestBed.inject(ChallengeImportAssetsService);
+    it('says so on the copy button and asks for the file only once', async () => {
+      await setup();
+      const prompt = vi
+        .spyOn(assets(), 'prompt')
+        .mockReturnValue(throwError(() => new Error('404')));
+      const copy = root().querySelector<HTMLElement>('#copyPrompt button')!;
+
+      await component.copyInstructions(copy);
+
+      expect(copy.textContent).toContain(ASSET_ERROR);
+      expect(prompt).toHaveBeenCalledTimes(1);
+    });
+
+    it('also announces the failure to a screen reader, since the button text alone is not announced', async () => {
+      await setup();
+      vi.spyOn(assets(), 'prompt').mockReturnValue(throwError(() => new Error('404')));
+      vi.spyOn(assets(), 'template').mockReturnValue(throwError(() => new Error('404')));
+      const live = (): string =>
+        root().querySelector('[role="status"][aria-live="polite"]')?.textContent?.trim() ?? '';
+      expect(live()).toBe('');
+
+      await component.copyInstructions(root().querySelector<HTMLElement>('#copyPrompt button'));
+      fixture.detectChanges();
+      expect(live()).toBe(ASSET_ERROR);
+
+      await component.downloadTemplate(root().querySelector<HTMLElement>('#dlTemplate button'));
+      fixture.detectChanges();
+      expect(live()).toBe(ASSET_ERROR);
+    });
+
+    it('copies with the fallback using the text already loaded when only the clipboard fails', async () => {
+      await setup();
+      const prompt = vi.spyOn(assets(), 'prompt').mockReturnValue(of('instrucciones'));
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      });
+      Object.defineProperty(document, 'execCommand', {
+        configurable: true,
+        value: vi.fn().mockReturnValue(true),
+      });
+      const copy = root().querySelector<HTMLElement>('#copyPrompt button')!;
+
+      await component.copyInstructions(copy);
+
+      expect(prompt).toHaveBeenCalledTimes(1);
+    });
+
+    it('says so on the download button of the instructions', async () => {
+      await setup();
+      vi.spyOn(assets(), 'prompt').mockReturnValue(throwError(() => new Error('404')));
+      const create = vi.spyOn(URL, 'createObjectURL');
+      const download = root().querySelector<HTMLElement>('#dlPrompt button')!;
+
+      await component.downloadPrompt(download);
+
+      expect(download.textContent).toContain(ASSET_ERROR);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it('says so on the download button of the template', async () => {
+      await setup();
+      vi.spyOn(assets(), 'template').mockReturnValue(throwError(() => new Error('404')));
+      const create = vi.spyOn(URL, 'createObjectURL');
+      const download = root().querySelector<HTMLElement>('#dlTemplate button')!;
+
+      await component.downloadTemplate(download);
+
+      expect(download.textContent).toContain(ASSET_ERROR);
+      expect(create).not.toHaveBeenCalled();
+    });
+  });
 
   it('shows error rows and never applies invalid JSON', async () => {
     await setup();

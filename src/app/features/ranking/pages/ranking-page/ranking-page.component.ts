@@ -408,6 +408,9 @@ export class RankingPageComponent {
   private readonly photoPending = new Set<string>();
   private ownPhotoRetried = false;
 
+  /** Inside a course section: the course is that one, and no link leads out to `/ranking`. */
+  protected readonly embedded = this.route.snapshot?.data?.['embedded'] === true;
+
   /** Course of the URL (`/ranking/:courseId`); null when the sidebar opened `/ranking` alone. */
   protected readonly courseId = toSignal(this.route.paramMap.pipe(map(p => p.get('courseId'))), {
     initialValue: null,

@@ -21,9 +21,11 @@
       </generic-button>
     </generic-callout>
   } @else if (versions().length === 0) {
-    <generic-callout tone="info" [title]="'admin.backoffice.parameters.history.emptyTitle' | t">
-      {{ 'admin.backoffice.parameters.history.emptyBody' | t: { key: key() } }}
-    </generic-callout>
+    <generic-empty-state
+      appearance="plain"
+      [title]="'admin.backoffice.parameters.history.emptyTitle' | t"
+      [description]="'admin.backoffice.parameters.history.emptyBody' | t: { key: key() }"
+    />
   } @else {
     <div class="versions-scroll">
       <app-parameter-history-list [versions]="versions()" [parameterKey]="key()" />

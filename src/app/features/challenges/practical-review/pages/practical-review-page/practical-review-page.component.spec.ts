@@ -3162,7 +3162,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
         { label: 'Ana Gómez', path: '/courses/cohort-1/grades?studentId=student-1&challengeId=c1' },
       ]);
@@ -3180,7 +3180,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
         {
           label: 'practicalReview.teacher.crumbTracking',
@@ -3199,7 +3199,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
         { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
       ]);
@@ -3227,7 +3227,7 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
-      expect(crumbs).toEqual([{ label: 'Cursos', path: '/courses' }]);
+      expect(crumbs).toEqual([{ label: 'Mis cursos', path: '/courses' }]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });

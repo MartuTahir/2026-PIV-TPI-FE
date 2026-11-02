@@ -445,7 +445,7 @@ describe('StaffInvitationComponent', () => {
     const button = (fixture.nativeElement as HTMLElement).querySelector('generic-button');
     button?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
-    expect(navigate).toHaveBeenCalledWith('/dashboard');
+    expect(navigate).toHaveBeenCalledWith('/o/tup/dashboard');
   });
 
   it('names the platform instead of an organization role and ends on the platform portal', () => {
@@ -648,7 +648,7 @@ describe('StaffInvitationComponent', () => {
 
       expect(host.textContent).toContain('Verificá tu correo');
       expect(host.textContent).toContain('No pudimos confirmar si se completó la verificación');
-      expect(host.querySelector('a[href="/login"]')).not.toBeNull();
+      expect(host.querySelector('a[href="/o/tup/login"]')).not.toBeNull();
       const boxes = Array.from(host.querySelectorAll<HTMLInputElement>('generic-otp-input input'));
       expect(boxes.map(box => box.value).join('')).toBe('123456');
 
@@ -659,7 +659,7 @@ describe('StaffInvitationComponent', () => {
 
       expect(host.textContent).not.toContain('no es válido o venció');
       expect(host.textContent).toContain('No pudimos confirmar si se completó la verificación');
-      expect(host.querySelector('a[href="/login"]')).not.toBeNull();
+      expect(host.querySelector('a[href="/o/tup/login"]')).not.toBeNull();
     },
   );
 
@@ -758,9 +758,61 @@ describe('StaffInvitationComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('a[href="/login"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/o/tup/login"]')).not.toBeNull();
     expect(host.textContent).toContain('Iniciá sesión con tu correo para continuar');
     expect(host.textContent).not.toContain('no es válido o venció');
+  });
+
+  describe('sign-in link after the code', () => {
+    function verifyAnswering(nextStep: 'sign_in' | 'login'): void {
+      api.verifyOtp.mockReturnValue(of({ nextStep }));
+      const component = fixture.componentInstance as unknown as {
+        state: { set(value: string): void };
+        otpForm: { controls: { code: { setValue(value: string): void } } };
+        verifyOtp(): void;
+      };
+      component.state.set('otp');
+      component.otpForm.controls.code.setValue('123456');
+      component.verifyOtp();
+      fixture.detectChanges();
+    }
+
+    it.each(['sign_in', 'login'] as const)(
+      'stays in the organization of the link when the server answers %s',
+      nextStep => {
+        create(undefined, undefined, undefined, '/o/codh/staff-invitation');
+
+        verifyAnswering(nextStep);
+
+        const host = fixture.nativeElement as HTMLElement;
+        expect(host.querySelector('a[href="/o/codh/login"]')).not.toBeNull();
+        expect(host.querySelector('a[href="/login"]')).toBeNull();
+      },
+    );
+
+    it('keeps the sign-in links of the register and error steps in the organization', () => {
+      create(undefined, undefined, undefined, '/o/codh/staff-invitation');
+      const host = fixture.nativeElement as HTMLElement;
+
+      continueFromLink();
+      expect(host.querySelector('a[href="/o/codh/login"]')).not.toBeNull();
+
+      api.peek.mockReturnValue(throwError(() => problemError('invalid-invitation', 400)));
+      continueFromLink();
+      expect(host.querySelector('a[href="/o/codh/login"]')).not.toBeNull();
+
+      expect(host.querySelector('a[href="/login"]')).toBeNull();
+    });
+
+    it('stays on the platform login for a platform invitation', () => {
+      create(undefined, undefined, undefined, '/platform/staff-invitation');
+
+      verifyAnswering('sign_in');
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('a[href="/platform/login"]'),
+      ).not.toBeNull();
+    });
   });
 
   it('handles malformed fragment encoding without sending a request', () => {
