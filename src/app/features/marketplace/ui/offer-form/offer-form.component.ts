@@ -1,5 +1,3 @@
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -38,6 +36,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   BaseTemplate,
   BoostConfiguration,
@@ -76,6 +75,7 @@ import {
   isPublicationExpired,
   publicationState,
 } from '../../data-access/offer-publication';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   CatalogOfferView,
   TYPE_KINDS,

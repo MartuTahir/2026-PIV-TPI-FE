@@ -1,5 +1,3 @@
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -34,6 +32,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { ItemType } from '../../data-access/catalog-manage.models';
 import {
   AUCTION_FORM_STEPS,
@@ -55,6 +54,7 @@ import {
   DIGIT_CHAR,
   MARKET_FIELD_LENGTH,
 } from '../../data-access/market-input-limits';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { AuctionCardComponent } from '../auction-card/auction-card.component';
 
 /** A base template the professor can auction (lives are left out by the page). */

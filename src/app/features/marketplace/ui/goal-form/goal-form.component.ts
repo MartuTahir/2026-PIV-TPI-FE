@@ -1,5 +1,3 @@
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,6 +31,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   BaseTemplate,
   CourseCatalogManageOffer,
@@ -69,6 +68,7 @@ import {
   MARKET_FIELD_LENGTH,
 } from '../../data-access/market-input-limits';
 import { publicationState } from '../../data-access/offer-publication';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 
 let nextGoalFormId = 0;
 

@@ -1,5 +1,3 @@
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -37,6 +35,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   CHEST_RARITIES,
   ChestRarity,
@@ -75,6 +74,7 @@ import {
   pickableChestVariants,
 } from '../../data-access/chest-icon';
 import { ChestWarningPrize, chestWarningText } from '../../data-access/chest-warning.text';
+import { MARKETPLACE_HELP_TOPICS } from '../../help-topics';
 import { chestRarityClass, chestRarityLabelKey, chestRarityTone } from '../chest-rarity';
 import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 
