@@ -101,14 +101,14 @@
     }
   </ul>
 
-  <nav class="page-links" [attr.aria-label]="'admin.calibration.profile.navLabel' | t">
+  <nav class="page-links" [attr.aria-label]="'admin.institutionalCalibration.relatedLinks' | t">
     @if (canManageTemplates()) {
-      <a genericButton variant="secondary" routerLink="/admin/llm/golden-set/rubric-templates">
+      <a genericButton variant="secondary" [routerLink]="templatesPath">
         {{ 'admin.rubricTemplates.link' | t }}
       </a>
     }
     @if (canReadGoldenSet()) {
-      <a genericButton variant="secondary" routerLink="/admin/llm/golden-set/cases">
+      <a genericButton variant="secondary" [routerLink]="casesPath">
         {{ 'admin.goldenSetCases.title' | t }}
       </a>
     }

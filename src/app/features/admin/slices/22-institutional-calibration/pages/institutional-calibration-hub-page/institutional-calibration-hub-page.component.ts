@@ -87,6 +87,8 @@ export class InstitutionalCalibrationHubPageComponent {
   );
 
   protected readonly help = CALIBRATION_HELP;
+  protected readonly templatesPath = `${INSTITUTIONAL_CALIBRATION_PATH}/rubric-templates`;
+  protected readonly casesPath = `${INSTITUTIONAL_CALIBRATION_PATH}/cases`;
   private readonly profile = inject(CalibrationProfileService).profileResource();
   private readonly templates = inject(RubricTemplatesService).templatesResource();
   private readonly goldenSets = inject(InstitutionalGoldenSetsService).goldenSetsResource();
