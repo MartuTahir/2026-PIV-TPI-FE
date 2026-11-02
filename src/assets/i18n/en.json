@@ -949,6 +949,19 @@
       "GENERAL": "General",
       "CUSTOM_CRITERIA": "Teacher criteria"
     },
+    "criterion": {
+      "clear_naming": "Clear names and conventions",
+      "error_handling": "Error handling",
+      "inheritance_polymorphism": "Inheritance and polymorphism",
+      "no_dead_code": "No dead code",
+      "no_debug_code": "No debugging code",
+      "no_duplicated_code": "No duplicated code",
+      "project_structure": "Project structure",
+      "short_functions": "Short and simple functions",
+      "single_responsibility": "Single responsibility",
+      "student_tests": "Tests written by the student",
+      "text_count": "Text count in the project"
+    },
     "dimensionState": {
       "PENDING_SANDBOX": "Waiting for execution",
       "NOT_APPLICABLE": "Does not apply",
@@ -8018,6 +8031,11 @@
         "EPIC": "Epic",
         "LEGENDARY": "Legendary"
       },
+      "coinsPrize": {
+        "nameOne": "{{ amount }} coin",
+        "nameMany": "{{ amount }} coins",
+        "type": "Coins"
+      },
       "manage": {
         "title": "Chests",
         "create": "New chest",
@@ -8135,7 +8153,13 @@
           "noPrizesError": "The chest needs at least one prize.",
           "weightRangeError": "Enter a number from 0 to 1000.",
           "priceHint": "From 1 to 999,999 coins.",
-          "limitMaxHint": "From 1 to 999."
+          "limitMaxHint": "From 1 to 999.",
+          "addCoinsPrize": "Add coins prize",
+          "prizeColumn": "Prize",
+          "coinAmountLabel": "Coin amount",
+          "coinAmountHint": "From 1 to 999,999 coins.",
+          "coinAmountError": "Enter a whole number from 1 to 999,999.",
+          "coinsUnavailable": "Coins prizes are not enabled yet. Remove this prize or pick an offer."
         },
         "list": {
           "countOne": "1 chest",
@@ -8265,7 +8289,9 @@
         "announcementWon": "Congratulations! You obtained {{ name }}, rarity {{ rarity }}.",
         "confirmedTitle": "Purchase confirmed!",
         "confirmedPrizePending": "Purchase successful! Your prize will appear in your inventory or purchase orders.",
-        "retryLoadPrize": "Retry loading prize"
+        "retryLoadPrize": "Retry loading prize",
+        "coinsCreditedSoon": "The coins reach your balance in a few seconds.",
+        "coinsCreditLate": "The coins have not reached your balance yet. Check it again in a few minutes."
       },
       "editor": {
         "titleCreate": "Build chest",
@@ -8332,7 +8358,12 @@
           "blocked": "Cannot be picked: {{ reason }}.",
           "repeated": "It is {{ count }} times in the chest.",
           "keptCopy": "It is in the chest with its saved copy. If you remove it, you will not be able to pick it again.",
-          "emptyTitle": "The course has no offers to give as a prize"
+          "emptyTitle": "The course has no offers to give as a prize",
+          "coins": {
+            "title": "Coins",
+            "description": "A prize that adds coins to the student's balance, with no catalog offer.",
+            "add": "Add coins"
+          }
         },
         "help": {
           "showProbabilities": {
@@ -9019,6 +9050,7 @@
         "retry": "Try again",
         "searchFailed": "The library could not be searched.",
         "notProfessor": "You are not a professor of this course, so you cannot use its library.",
+        "unavailable": "The course library is not available on this server yet. Try again later.",
         "noWrite": "You have read-only access in this course: you cannot save in the library.",
         "emptyRubrics": "No saved rubrics",
         "emptyCriteria": "No saved criteria",
@@ -9040,7 +9072,7 @@
         "descriptionLabel": "Description (optional)",
         "save": "Save in the library",
         "saveNew": "Save as new",
-        "update": "Update the original rubric",
+        "update": "Update “{{ name }}”",
         "saving": "Saving…",
         "savedRubric": "Rubric “{{ name }}” saved in the library",
         "updatedRubric": "Rubric “{{ name }}” updated (version {{ version }})",
@@ -9278,12 +9310,19 @@
         "touchUp": "Climb up the ladder",
         "touchDown": "Climb down the ladder",
         "scene": "Walkway with {{count}} characters, in the {{scene}} scene. Walk with the arrow keys or A and D, and talk with E. Climb ladders with the up and down arrows.",
+        "sceneAuto": "Walkway with {{count}} characters, in the {{scene}} scene. Your character walks by itself from one character to the next: answer each question in its box.",
         "character": "Character {{number}}",
         "question": "Question {{number}}",
         "speed": "Character speed: {{speed}}. Change",
         "deliver": "Submit",
+        "skip": "Skip",
+        "skipFreeHint": "Move on: you can come back to this one whenever you want.",
+        "skipWarning": "If you skip this question it stays incomplete and is worth 0. You won't be able to come back to it.",
+        "skipConfirm": "Skip anyway",
+        "skipBack": "Back to the question",
         "sent": "Answer sent",
-        "questionNamed": "Question {{number}}: {{statement}}"
+        "questionNamed": "Question {{number}}: {{statement}}",
+        "questionRibbon": "Question {{number}} of {{total}}"
       },
       "calculator": {
         "label": "Calculator",
@@ -10332,6 +10371,8 @@
         "idLabel": "Identifier (Trigger ID)",
         "idPlaceholder": "E.G.: CHALLENGE_PUBLISHED",
         "idHint": "The identifier cannot be changed once created.",
+        "nameHint": "The name cannot be changed once created.",
+        "createDefaultsHint": "The trigger is created active on the In-App channel. You can change its status after creating it.",
         "nameLabel": "Descriptive name",
         "namePlaceholder": "E.g. New challenge available notice",
         "nameRequired": "The trigger name is required.",
@@ -15542,7 +15583,8 @@
       "otherSession": {
         "prefix": "You are signed in as",
         "middle": "; this invitation is for",
-        "suffix": "."
+        "suffix": ".",
+        "unknown": "Another session is open in this browser."
       },
       "loggingOut": "Signing out…",
       "logoutAndContinue": "Sign out and continue",
@@ -21769,7 +21811,7 @@
     "answers": "Answers",
     "correctOptionN": "Option {{ n }} is right",
     "statementAndAnswer": "Statement and answer",
-    "tfStatementPlaceholder": "Write the statement...",
+    "tfStatementPlaceholder": "Write a claim. E.g.: A class can inherit from two classes in Java",
     "correctAnswer": "Correct answer",
     "true": "True",
     "false": "False",
@@ -22135,22 +22177,37 @@
     "gapN": "Gap {{ n }}",
     "soundOn": "Sound: on",
     "soundOff": "Sound: off",
+    "exitTitle": "Submit?",
     "exitQuestion": "Are you sure you want to submit?",
     "exitMissingOne": "You have 1 question left to answer.",
     "exitMissingMany": "You have {{ count }} questions left to answer.",
     "exitNote": "You will not be able to change your answers afterwards.",
+    "chipsLabel": "Questions",
+    "chipAnswered": "Question {{ number }}, answered",
+    "chipPending": "Question {{ number }}, unanswered",
+    "chipOutcome": {
+      "correct": "Question {{ number }}, correct",
+      "partial": "Question {{ number }}, partial",
+      "incorrect": "Question {{ number }}, incorrect",
+      "penalized": "Question {{ number }}, penalized",
+      "pending": "Question {{ number }}, to be graded"
+    },
     "exitConfirm": "Submit",
+    "exitConfirmAnyway": "Submit anyway",
     "exitCancel": "Keep playing",
     "speedTitle": "Change the character's speed",
     "answered": "Answered {{ answered }}/{{ total }}",
     "talk": "Talk",
+    "finishEmptyTitle": "You did not answer any questions",
+    "finishEmptyMessage": "The attempt was submitted without answers. You can view your result or go back.",
+    "finishEmptyResult": "View result",
     "finishTitle": "Quiz completed!",
     "finishScore": "{{ correct }} of {{ total }} correct",
     "finishGrade": "Grade {{ grade }}",
     "finishReviewTitle": "Quiz handed in!",
     "finishReviewOne": "1 open answer is left to grade: your professor grades it.",
     "finishReviewMany": "{{ count }} open answers are left to grade: your professor grades them.",
-    "seeDetail": "See details",
+    "seeDetail": "Show correction",
     "finishHome": "Go to home",
     "tourDone": "Quiz completed! {{ correct }} of {{ total }} correct.",
     "tourLook": "See how you did with each character",
@@ -22164,6 +22221,8 @@
       "typewriter": "E: use the typewriter",
       "calculator": "E: use the calculator",
       "doorChosen": "You chose {{ letter }}: {{ label }}",
+      "checkpointOpen": "Open the chest and choose (E)",
+      "checkpointChange": "Open the chest and change your answer (E)",
       "doorEnter": "Enter through {{ letter }}: {{ label }} (E)",
       "plankDrop": "Drop «{{ label }}» (E)",
       "plankGrab": "Grab «{{ label }}» (E)",
@@ -25316,6 +25375,13 @@
     "countOne": "{{ n }} question",
     "countMany": "{{ n }} questions",
     "pageStatus": "Page {{ page }} of {{ pages }}",
+    "countFilteredOne": "{{ n }} question with these filters",
+    "countFilteredMany": "{{ n }} questions with these filters",
+    "createdNotice": {
+      "message": "The question was created in {{ where }}, but the current filters hide it.",
+      "show": "Show",
+      "dismiss": "Dismiss notice"
+    },
     "generate": "Generate with AI",
     "newQuestion": "New question",
     "newQuestionByHand": "Write it by hand",
@@ -25369,8 +25435,10 @@
       "typeLabel": "Question type",
       "cancel": "Cancel",
       "saving": "Saving...",
-      "saveAs": "Save as v{{ number }}",
+      "saveChanges": "Save changes",
       "create": "Create question",
+      "createAndNew": "Save and create another",
+      "saveShortcut": "Shortcut: {{ keys }}",
       "discardConfirm": {
         "title": "Retire this question?",
         "message": "It is no longer available for new quizzes. Its previous versions and the students' submissions are kept.",
@@ -25500,7 +25568,12 @@
       "discard": "Retire"
     },
     "preview": {
-      "title": "Question",
+      "version": "Version {{ number }}",
+      "navLabel": "Move between questions",
+      "position": "Question {{ current }} of {{ total }}",
+      "moreActions": "More actions",
+      "previous": "Previous question",
+      "next": "Next question",
       "studentView": "How the student sees it",
       "loading": "Loading the question...",
       "failed": "We could not load the question"
@@ -25620,6 +25693,7 @@
     }
   },
   "theoryQuestion": {
+    "clearAnswer": "Clear answer",
     "true": "True",
     "false": "False",
     "points": "{{ points }} pts",
@@ -25642,6 +25716,37 @@
     "unsupportedType": "Unavailable question type"
   },
   "attemptResult": {
+    "summary": {
+      "correct": "Correct",
+      "ofLimit": "of {{ limit }}",
+      "xp": "Experience",
+      "map": "Your questions",
+      "verdict": {
+        "passed": {
+          "title": "You passed!",
+          "message": "You went over the minimum of this challenge."
+        },
+        "failed": {
+          "title": "You did not reach the minimum",
+          "message": "Review your answers to see what you can improve."
+        }
+      },
+      "title": "Challenge result",
+      "score": "Score",
+      "inReview": "Under review",
+      "noAnswers": "No answers",
+      "noGrade": "No grade",
+      "answered": "Questions answered",
+      "answeredValue": "{{ answered }} of {{ total }}",
+      "time": "Time",
+      "coins": "Coins",
+      "lives": "Lives",
+      "calculating": "Calculating…",
+      "noData": "No data",
+      "pending": "Pending",
+      "backToRoadmap": "Back to roadmap",
+      "backToCourse": "Back to course"
+    },
     "outcome": {
       "pending": "Pending grading",
       "correct": "Correct",
@@ -25750,8 +25855,7 @@
     "classicDescription": "The questions one at a time, on a simple screen.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "A 2D walkway: your pet walks and the characters ask you the questions.",
-    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?",
-    "arcadeBlocked": "This quiz has long questions or code: it can only be answered in Classic mode."
+    "sampleQuestion": "{{ n }}. Which protocol is connection-oriented?"
   },
   "typewriter": {
     "saved": "Answer saved: {{ text }}",
@@ -31260,6 +31364,97 @@
             "title": "You do not have access to these surveys",
             "description": "Only administrators and assigned teachers can view them."
           }
+        },
+        "grades": {
+          "title": "Grades and approval",
+          "summary": "Approved: {{ approved }} of {{ total }} · To grade: {{ pending }}",
+          "summaryNoData": "No grades yet",
+          "loading": "Loading the grades of the course…",
+          "approved": "Approved",
+          "approvedHint": "{{ percent }} of {{ total }} students",
+          "failed": "Failed",
+          "inProgress": "In progress",
+          "notStarted": "Not started",
+          "pending": "Attempts to grade",
+          "pendingHint": "Submissions waiting for a teacher to grade them.",
+          "scoreTitle": "Final score",
+          "average": "Average",
+          "median": "Median",
+          "noScore": "No scores",
+          "distributionCaption": "Distribution of the final score of the students that already have one",
+          "largeCohort": "This course has more than {{ limit }} students: the figures are computed in the browser and may take a while to load.",
+          "sourceLocal": "Computed in the browser from the grades of Engine.",
+          "updatedAt": "Data as of {{ date }}.",
+          "noData": {
+            "title": "No grades yet",
+            "description": "Once there are students and challenges with attempts, approval and the distribution will show here."
+          },
+          "error": {
+            "title": "We could not load the grades",
+            "description": "The grades service did not answer. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to the grades",
+            "description": "They are seen by those who manage the course and by its teacher."
+          },
+          "challenges": {
+            "title": "Difficulty by challenge",
+            "caption": "Approval, average attempts and pending corrections of each challenge",
+            "challenge": "Challenge",
+            "approval": "Approval",
+            "attempts": "Average attempts",
+            "pending": "To grade",
+            "noData": "No data"
+          },
+          "heatmap": {
+            "caption": "Grades by student and challenge",
+            "showing": "Showing {{ shown }} of {{ total }} students",
+            "viewAll": "See all grades"
+          }
+        },
+        "practical": {
+          "title": "Practicals",
+          "summary": "Submitted: {{ submitted }} of {{ total }} · Late: {{ late }}",
+          "summaryNoData": "No submissions yet",
+          "loading": "Loading the practicals of the course…",
+          "notAvailable": "Not available",
+          "noSubmissions": "No submissions",
+          "submitted": "Submitted",
+          "inProgress": "In progress",
+          "late": "Late",
+          "lateHint": "Submitted after the deadline, according to Practicals.",
+          "pendingReview": "To review",
+          "timeTitle": "Time to submit",
+          "timeAverage": "Time to submit, average",
+          "timeMedian": "Time to submit, median",
+          "tutorTitle": "Tutor usage",
+          "tutorStudents": "Students who used the tutor",
+          "tutorInteractions": "Tutor queries",
+          "tutorAverage": "Queries per attempt",
+          "tutorHint": "Only the queries are counted, never what was written.",
+          "updatedAt": "Practicals data as of {{ date }}",
+          "challenges": {
+            "title": "By challenge",
+            "caption": "Submissions, late ones and average score of each practical challenge",
+            "challenge": "Challenge",
+            "submitted": "Submitted",
+            "late": "Late",
+            "score": "Average score",
+            "noData": "No data",
+            "untitled": "Practical {{ number }}"
+          },
+          "noData": {
+            "title": "No submissions yet",
+            "description": "Once students open practical attempts, submissions and tutor usage will show here."
+          },
+          "error": {
+            "title": "We could not load the practicals",
+            "description": "The practicals service did not answer. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to the practicals",
+            "description": "They are seen by those who manage the course and by its teacher."
+          }
         }
       },
       "kpis": {
@@ -31542,6 +31737,9 @@
       "domains": "On what",
       "moreDomains": "+{{ count }}",
       "alert": "Status",
+      "actions": "Actions",
+      "charge": "Add credits",
+      "chargeFor": "Add credits to {{ name }}",
       "noLimit": "In this course credits do not limit AI use.",
       "noMatches": "No student in the list matches the search.",
       "creditsTitle": "Credits per student",
@@ -31629,6 +31827,7 @@
       "fieldInvalid": "Check this field and try again.",
       "recipients": "Recipients",
       "noneSelected": "No student selected.",
+      "replacedSelection": "Only {{ name }} is chosen now; the previous selection was cleared.",
       "selectedCount": "{{ count }} student(s) selected",
       "clearSelection": "Remove all",
       "allStudents": "Select all active students in this cohort ({{ count }})",
