@@ -13098,6 +13098,8 @@
           "share": "{{ share }} % de alunos com risco calculado",
           "noStudentsTitle": "Sem alunos com risco calculado",
           "noStudentsDescription": "O risco aparece quando os alunos do curso começam a resolver desafios.",
+          "noCourseDataTitle": "Ainda não há dados deste curso",
+          "noCourseDataDescription": "O painel docente é preenchido quando o curso tem alunos ou professores e começa a registrar atividade.",
           "approval": "Aprovação do curso {{ rate }} %",
           "computedAt": "Calculado {{ when }}",
           "worsenedOne": "1 piorou",
