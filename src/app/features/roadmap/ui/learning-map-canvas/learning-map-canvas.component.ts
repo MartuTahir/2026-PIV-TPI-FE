@@ -534,6 +534,12 @@ export class LearningMapCanvasComponent {
   /** Pan in progress: its pointer, its start (client pixels) and the camera offset at that time. */
   private drag: { pointer: number; x: number; y: number; panX: number; panY: number } | null = null;
 
+  /** Latest high-frequency pointer samples, applied at most once per animation frame. */
+  private pointerFrame: number | null = null;
+  private pendingPointerMove: PointerEvent | null = null;
+  private regionFrame: number | null = null;
+  private pendingRegionMove: PointerEvent | null = null;
+
   /** Zoom as a whole percentage for the toolbar readout. */
   protected readonly zoomPercent = computed(() => Math.round(this.zoom() * 100));
 
@@ -709,6 +715,24 @@ export class LearningMapCanvasComponent {
     if (drag?.pointer !== event.pointerId) return;
     event.stopPropagation();
     if (!this.manualEditing()) return;
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >= 4)
+      drag.moved = true;
+    if (typeof requestAnimationFrame === 'undefined') {
+      this.applyRegionMove(event);
+      return;
+    }
+    this.pendingRegionMove = event;
+    this.regionFrame ??= requestAnimationFrame(() => {
+      this.regionFrame = null;
+      const pending = this.pendingRegionMove;
+      this.pendingRegionMove = null;
+      if (pending) this.applyRegionMove(pending);
+    });
+  }
+
+  private applyRegionMove(event: PointerEvent): void {
+    const drag = this.regionMove;
+    if (drag?.pointer !== event.pointerId || !this.manualEditing()) return;
     if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 4)
       return;
     drag.moved = true;
@@ -722,7 +746,9 @@ export class LearningMapCanvasComponent {
   protected finishRegionMove(event: PointerEvent): void {
     if (this.regionMove?.pointer !== event.pointerId) return;
     event.stopPropagation();
+    this.flushRegionMove();
     const drag = this.regionMove;
+    if (!drag) return;
     this.regionMove = null;
     if (!drag.moved) this.activateSection(drag.id);
     else if (this.overlapsUnrelatedRegion(drag.id)) {
@@ -730,6 +756,14 @@ export class LearningMapCanvasComponent {
       this.writeRegionOffset(drag.id, drag.offset);
       this.announcement.set(this.i18n.t('graphEditor.canvas.sectionOverlapReverted'));
     }
+  }
+
+  private flushRegionMove(): void {
+    if (this.regionFrame !== null) cancelAnimationFrame(this.regionFrame);
+    this.regionFrame = null;
+    const pending = this.pendingRegionMove;
+    this.pendingRegionMove = null;
+    if (pending) this.applyRegionMove(pending);
   }
 
   /** Whether the section covers another one that is neither its ancestor nor its descendant. */
@@ -1115,6 +1149,7 @@ export class LearningMapCanvasComponent {
     for (const route of initial) {
       if (!routes.has(route.id)) routes.set(route.id, route);
     }
+    const inputsById = new Map(routeInputs.map(input => [input.id, input]));
     const placed: MapRect[] = [];
     const labelledBuses = new Set<string>();
     const selectedRelation = this.selectedRelationKey();
@@ -1122,7 +1157,7 @@ export class LearningMapCanvasComponent {
     return ordered.flatMap(([key, group]) => {
       const automaticRoute = routes.get(key);
       if (!automaticRoute) return [];
-      const input = routeInputs.find(candidate => candidate.id === key);
+      const input = inputsById.get(key);
       if (!input) return [];
       const custom =
         group.relations.length === 1 && !(automaticRoute.bundle && automaticRoute.bundleSize > 1)
@@ -1281,6 +1316,8 @@ export class LearningMapCanvasComponent {
       observer?.disconnect();
       // A drag still in progress would otherwise keep re-arming frames on a destroyed view.
       this.cancelAutoPan();
+      if (this.pointerFrame !== null) cancelAnimationFrame(this.pointerFrame);
+      if (this.regionFrame !== null) cancelAnimationFrame(this.regionFrame);
     });
     // First layout with a known viewport: frame the whole map once; later changes keep the view.
     effect(() => {
@@ -1315,10 +1352,14 @@ export class LearningMapCanvasComponent {
     return unit.nodes.length === 0 && !this.units().some(child => child.parentId === unit.id);
   }
 
-  protected isEdgeEndpoint(id: string): boolean {
+  private readonly activeEdgeEndpoints = computed(() => {
     const key = this.hoveredRelation() ?? this.selectedRelationKey();
     const relation = this.relations().find(item => item.key === key);
-    return !!relation && (relation.sourceId === id || relation.targetId === id);
+    return relation ? new Set([relation.sourceId, relation.targetId]) : new Set<string>();
+  });
+
+  protected isEdgeEndpoint(id: string): boolean {
+    return this.activeEdgeEndpoints().has(id);
   }
 
   /** The region's rectangle in world pixels; an empty one while the layout does not know it. */
@@ -2176,6 +2217,7 @@ export class LearningMapCanvasComponent {
   }
 
   protected onPointerCancel(event: PointerEvent): void {
+    this.flushPointerMove();
     if (this.longPress?.pointerId === event.pointerId) this.clearLongPress();
     this.touches.delete(event.pointerId);
     this.pinch = null;
@@ -2240,6 +2282,36 @@ export class LearningMapCanvasComponent {
       Math.hypot(event.clientX - this.longPress.x, event.clientY - this.longPress.y) >= 8
     )
       this.clearLongPress();
+    const nodeDrag = this.nodeMove();
+    if (
+      nodeDrag?.pointerId === event.pointerId &&
+      !nodeDrag.moved &&
+      Math.hypot(event.clientX - nodeDrag.x, event.clientY - nodeDrag.y) >= 4
+    ) {
+      this.nodeMove.set({ ...nodeDrag, moved: true });
+      this.closePopover();
+    }
+    // Track every touch immediately so simultaneous pinch pointers retain their latest positions.
+    if (event.pointerType === 'touch' || typeof requestAnimationFrame === 'undefined') {
+      this.applyPointerMove(event);
+      return;
+    }
+    if (
+      this.nodeMove()?.pointerId !== event.pointerId &&
+      this.relationDrag()?.pointerId !== event.pointerId &&
+      this.drag?.pointer !== event.pointerId
+    )
+      return;
+    this.pendingPointerMove = event;
+    this.pointerFrame ??= requestAnimationFrame(() => {
+      this.pointerFrame = null;
+      const pending = this.pendingPointerMove;
+      this.pendingPointerMove = null;
+      if (pending) this.applyPointerMove(pending);
+    });
+  }
+
+  private applyPointerMove(event: PointerEvent): void {
     if (this.touches.has(event.pointerId))
       this.touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (this.pinch && this.touches.size >= 2) {
@@ -2281,6 +2353,7 @@ export class LearningMapCanvasComponent {
 
   /** The dragging pointer drops the relation, the pan's pointer ends the pan; others do nothing. */
   protected onPointerUp(event: PointerEvent): void {
+    this.flushPointerMove();
     if (this.longPress?.pointerId === event.pointerId) this.clearLongPress();
     this.touches.delete(event.pointerId);
     if (this.pinch) {
@@ -2315,6 +2388,14 @@ export class LearningMapCanvasComponent {
     if (this.drag?.pointer !== event.pointerId) return;
     this.drag = null;
     this.dragging.set(false);
+  }
+
+  private flushPointerMove(): void {
+    if (this.pointerFrame !== null) cancelAnimationFrame(this.pointerFrame);
+    this.pointerFrame = null;
+    const pending = this.pendingPointerMove;
+    this.pendingPointerMove = null;
+    if (pending) this.applyPointerMove(pending);
   }
 
   /** Minimap: a click centres the camera there; dragging keeps centring it, like a handle. */
