@@ -33060,18 +33060,28 @@
       "hidden": "Oculta",
       "content": "Conteúdo",
       "close": "Ocultar o inspetor",
-      "pick": "Escolher requisitos no mapa",
-      "pickInstructions": "Selecione requisitos no mapa. Enter confirma e Esc cancela.",
       "prerequisites": "Requisitos",
       "dependents": "Dependentes",
       "empty": "Sem conexões.",
       "node": "Nó",
       "section": "Seção",
-      "removeAria": "Remover conexão com {{ name }}",
-      "remove": "Remover",
-      "confirm": "Remover a conexão com {{ name }}?",
-      "confirmAria": "Confirmar remoção da conexão com {{ name }}",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "assignedChallenge": "Desafio atribuído",
+      "attempts": "Tentativas",
+      "contentKind": "Tipo de conteúdo",
+      "editHint": "Para editar, use o menu ⋮ do mapa.",
+      "fromChallenge": "Do desafio",
+      "fromNode": "Do nó",
+      "information": "Informações",
+      "mandatory": "Obrigatório",
+      "maxAttempts": "Máximo de tentativas",
+      "optional": "Opcional",
+      "order": "Ordem",
+      "retriesAllowed": "Novas tentativas permitidas",
+      "retrySource": "Configuração",
+      "type": "Tipo",
+      "unknown": "Não disponível",
+      "xpReward": "Recompensa de XP"
     },
     "unlock": {
       "stateLabel": "Estado",
@@ -33186,6 +33196,12 @@
     "emptyMap": {
       "title": "Este mapa ainda não tem seções",
       "body": "Crie a primeira seção para começar a adicionar nós e regras."
+    },
+    "dialogs": {
+      "biome": "Alterar bioma da seção",
+      "moveNode": "Mover nó",
+      "newZone": "Criar subseção",
+      "rename": "Renomear seção"
     }
   },
   "organization": {

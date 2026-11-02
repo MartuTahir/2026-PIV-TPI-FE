@@ -385,6 +385,7 @@ describe('RequirementsPickerPage flows: saving', () => {
       }),
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
   });
 
@@ -409,6 +410,7 @@ describe('RequirementsPickerPage flows: saving', () => {
       }),
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
   });
 
@@ -432,6 +434,7 @@ describe('RequirementsPickerPage flows: saving', () => {
       }),
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
   });
 
@@ -569,6 +572,7 @@ describe('RequirementsPickerPage flows: saving', () => {
       }),
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
   });
 

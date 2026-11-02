@@ -5,7 +5,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { NodeInspectorComponent } from './node-inspector.component';
 
 describe('NodeInspectorComponent', () => {
-  it('shows saved node details and connections without editing controls', async () => {
+  it('shows saved node details without editing controls', async () => {
     await TestBed.configureTestingModule({
       imports: [NodeInspectorComponent],
       providers: [provideSpanishI18n()],
@@ -23,13 +23,11 @@ describe('NodeInspectorComponent', () => {
       positionY: 0,
       allowedRetries: 2,
     });
-    fixture.componentRef.setInput('prerequisites', [
-      { ownerId: 'a', ownerKind: 'node', leafId: 'b', leafKind: 'node', name: 'Introducción' },
-    ]);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Entrega');
-    expect(element.textContent).toContain('Introducción');
+    expect(element.textContent).toContain('Reintentos permitidos');
+    expect(element.textContent).toContain('2');
     expect(element.querySelector('input, select')).toBeNull();
     expect(element.querySelector('button[genericIconButton]')).not.toBeNull();
   });
