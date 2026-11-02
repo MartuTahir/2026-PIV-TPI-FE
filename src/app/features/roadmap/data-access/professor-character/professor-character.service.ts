@@ -88,11 +88,27 @@ export class ProfessorCharacterService {
       );
   }
 
-  private buildLocal(avatar: AvatarModularConfig | null, dialogues: string[]): ProfessorCharacter {
+  private resolveProfessorName(candidateName?: string | null): string {
+    if (candidateName && !/alumno/i.test(candidateName)) {
+      return candidateName;
+    }
     const user = this.auth?.currentUser();
     const parts = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
-    const userPrefix = user?.email ? user.email.split('@')[0] : '';
-    const name = parts.length > 0 ? parts : userPrefix.length > 0 ? userPrefix : 'Profesor';
+    const isStudent =
+      user?.role === 'STUDENT' ||
+      /alumno/i.test(parts) ||
+      (user?.email ? /alumno/i.test(user.email) : false);
+
+    if (parts.length > 0 && !isStudent) {
+      return parts;
+    }
+    // i18n-exempt: default course mentor name
+    return 'Hernán';
+  }
+
+  private buildLocal(avatar: AvatarModularConfig | null, dialogues: string[]): ProfessorCharacter {
+    const user = this.auth?.currentUser();
+    const name = this.resolveProfessorName();
     // i18n-exempt: default greeting template
     const defaultDialogues = dialogues.length > 0 ? dialogues : [`Hola, soy ${name}`];
 
@@ -110,22 +126,21 @@ export class ProfessorCharacterService {
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<ProfessorCharacter>;
         const user = this.auth?.currentUser();
-        const parts = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
-        const userPrefix = user?.email ? user.email.split('@')[0] : '';
-        const defaultName =
-          parts.length > 0 ? parts : userPrefix.length > 0 ? userPrefix : 'Profesor';
-        const name = parsed.professorName ?? defaultName;
+        const name = this.resolveProfessorName(parsed.professorName);
         // i18n-exempt: default greeting template
         const defaultDialogues = [`Hola, soy ${name}`];
+        const dialogues =
+          Array.isArray(parsed.dialogues) && parsed.dialogues.length > 0
+            ? parsed.dialogues.map(d =>
+                /alumno/i.test(d) ? d.replace(/alumno\d*\s*tpi/gi, name) : d,
+              )
+            : defaultDialogues;
 
         return {
           professorId: parsed.professorId ?? user?.id ?? 'prof-local',
           professorName: name,
           avatar: parsed.avatar ?? this.fallbackAvatarConfig(),
-          dialogues:
-            Array.isArray(parsed.dialogues) && parsed.dialogues.length > 0
-              ? parsed.dialogues
-              : defaultDialogues,
+          dialogues,
         };
       }
     } catch {
@@ -156,14 +171,16 @@ export class ProfessorCharacterService {
         ? (rawObj['data'] as BackendProfessorCharacter)
         : (raw as BackendProfessorCharacter);
     const user = this.auth?.currentUser();
-    const parts = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
-    const defaultName = parts.length > 0 ? parts : 'Profesor';
+    const name = this.resolveProfessorName(item?.professor_name);
 
     return {
       professorId: item?.professor_id ?? user?.id ?? 'prof-local',
-      professorName: item?.professor_name ?? defaultName,
+      professorName: name,
       avatar: item?.avatar ?? null,
-      dialogues: Array.isArray(item?.dialogues) ? item.dialogues : [],
+      dialogues:
+        Array.isArray(item?.dialogues) && item.dialogues.length > 0
+          ? item.dialogues
+          : [`Hola, soy ${name}`],
     };
   }
 }

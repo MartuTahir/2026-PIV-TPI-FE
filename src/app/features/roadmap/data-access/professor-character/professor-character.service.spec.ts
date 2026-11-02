@@ -1,10 +1,18 @@
+// @vitest-environment jsdom
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { firstValueFrom } from 'rxjs';
 import { ProfessorCharacterService } from './professor-character.service';
 import type { AvatarModularConfig } from '../../../harbor/data-access/avatar-config';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // already initialized
+}
 
 describe('ProfessorCharacterService', () => {
   let service: ProfessorCharacterService;
@@ -20,6 +28,7 @@ describe('ProfessorCharacterService', () => {
 
   afterEach(() => {
     httpTesting.verify();
+    TestBed.resetTestingModule();
   });
 
   it('loads my professor character and adapts snake_case fields', async () => {
@@ -105,6 +114,28 @@ describe('ProfessorCharacterService', () => {
     expect(profs.length).toBe(1);
     expect(profs[0].professorId).toBe('prof-fallback');
     expect(profs[0].dialogues).toEqual(['Diálogo local']);
+
+    localStorage.removeItem('tpi.professor_character.me');
+  });
+
+  it('replaces student names in local fallback with teacher default', async () => {
+    localStorage.setItem(
+      'tpi.professor_character.me',
+      JSON.stringify({
+        professorId: 'prof-fallback',
+        professorName: 'Alumno2 Tpi',
+        avatar: null,
+        dialogues: ['Hola, soy Alumno2 Tpi'],
+      }),
+    );
+
+    const promise = firstValueFrom(service.getCourseProfessors('course-404'));
+    const req = httpTesting.expectOne('/api/roadmap/courses/course-404/professors/characters');
+    req.flush('Not Found', { status: 404, statusText: 'Not Found' });
+
+    const profs = await promise;
+    expect(profs[0].professorName).toBe('Hernán');
+    expect(profs[0].dialogues[0]).toBe('Hola, soy Hernán');
 
     localStorage.removeItem('tpi.professor_character.me');
   });
