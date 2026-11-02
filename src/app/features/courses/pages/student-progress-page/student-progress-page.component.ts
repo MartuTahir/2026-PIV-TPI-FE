@@ -64,6 +64,14 @@ import { StudentProgressViewComponent } from '../../ui/student-progress-view/stu
         [forbidden]="xpForbidden()"
         (retry)="xpRead.reload()"
       />
+      <app-course-streak-progress
+        progressStreaks
+        [blocks]="streakBlocks()"
+        [loading]="streaks.isLoading()"
+        [error]="streakError()"
+        [retryAllowed]="streakRetryAllowed()"
+        (retry)="streaks.reload()"
+      />
     </app-student-progress-view>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

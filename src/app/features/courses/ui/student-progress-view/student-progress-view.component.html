@@ -181,13 +181,15 @@
     </div>
   </generic-section-card>
 
-  <!-- 2. How the last weeks went: the weekly XP the page projects, under its own title. -->
+  <ng-content select="[progressStreaks]" />
+
+  <!-- 3. How the last weeks went: the weekly XP the page projects, under its own title. -->
   <div class="activity">
     <ng-content select="[progressActivity]" />
   </div>
 
   <!--
-    3. Where the student stands to pass, as a brief summary: one row per area with its numbers in
+    4. Where the student stands to pass, as a brief summary: one row per area with its numbers in
     line and the way to the tab that holds the detail.
   -->
   <generic-section-card

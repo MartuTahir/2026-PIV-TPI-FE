@@ -13,13 +13,14 @@
   <generic-section-card
     [title]="'courses.streaks.progress.title' | t"
     [description]="'courses.streaks.progress.description' | t"
+    icon="fire"
     [headingLevel]="2"
   >
     <div class="streak-blocks">
       @for (block of blocks(); track block.kind) {
         <section class="streak-block">
           <h3>{{ 'courses.streaks.progress.' + block.kind | t }}</h3>
-          <p>
+          <p class="streak-count">
             {{
               'courses.streaks.progress.' + block.kind + 'Count'
                 | t: { count: block.count, target: block.target }
@@ -28,6 +29,9 @@
           <generic-progress
             [value]="block.count"
             [max]="block.target"
+            size="lg"
+            [showValue]="true"
+            valueSize="large"
             [ariaLabel]="'courses.streaks.progress.' + block.kind | t"
             [valueText]="
               'courses.streaks.progress.' + block.kind + 'Count'

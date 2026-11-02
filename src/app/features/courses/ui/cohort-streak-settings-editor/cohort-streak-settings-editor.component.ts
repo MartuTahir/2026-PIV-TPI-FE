@@ -16,7 +16,6 @@ import {
   GenericButton,
   GenericCallout,
   GenericConfirmModal,
-  GenericDisclosure,
   GenericInput,
   GenericSelect,
   GenericSelectOption,
@@ -43,7 +42,6 @@ import {
     GenericButton,
     GenericCallout,
     GenericConfirmModal,
-    GenericDisclosure,
     GenericInput,
     GenericSelect,
     GenericSwitch,
@@ -62,6 +60,7 @@ export class CohortStreakSettingsEditorComponent {
   readonly serverFields = input<ReadonlySet<string>>(new Set());
   readonly save = output<CohortStreakSettings>();
   readonly changed = output<void>();
+  readonly invalidSubmitted = output<void>();
   readonly draft = linkedSignal(() => streakSettingsDraft(this.settings()));
   readonly dirty = computed(
     () => JSON.stringify(this.draft()) !== JSON.stringify(streakSettingsDraft(this.settings())),
@@ -77,11 +76,6 @@ export class CohortStreakSettingsEditorComponent {
   });
   readonly groups = STREAK_GROUPS;
   readonly fields = STREAK_FIELDS;
-  readonly open = signal<Record<StreakSettingsGroup, boolean>>({
-    dailyGoal: true,
-    dailyStreak: false,
-    challengeStreak: false,
-  });
   readonly leaveOpen = signal(false);
   private pendingLeave: Promise<boolean> | null = null;
   private resolveLeave: ((allow: boolean) => void) | null = null;
@@ -90,11 +84,6 @@ export class CohortStreakSettingsEditorComponent {
     inject(DestroyRef).onDestroy(() => this.finishLeave(false));
     effect(() => {
       const fields = this.serverFields();
-      for (const group of STREAK_GROUPS) {
-        if ([...fields].some(path => path === group || path.startsWith(`${group}.`))) {
-          this.setOpen(group, true);
-        }
-      }
       if (fields.size) this.focusInvalidField();
     });
   }
@@ -142,16 +131,12 @@ export class CohortStreakSettingsEditorComponent {
     return this.submitted() || this.touched().has(path) ? (this.errors()[path] ?? '') : '';
   }
 
-  setOpen(group: StreakSettingsGroup, open: boolean): void {
-    this.open.update(current => ({ ...current, [group]: open }));
-  }
-
   submit(): void {
     if (this.locked() || !this.dirty()) return;
     this.submitted.set(true);
     const payload = streakSettingsPayload(this.draft());
     if (!payload) {
-      this.open.set({ dailyGoal: true, dailyStreak: true, challengeStreak: true });
+      this.invalidSubmitted.emit();
       // Disclosures render on the next change detection; focus then follows the visible error.
       this.focusInvalidField();
       return;

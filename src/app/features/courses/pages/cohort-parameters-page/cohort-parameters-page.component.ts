@@ -12,7 +12,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { finalize } from 'rxjs';
 
-import { GenericCallout, GenericPageLoading, GenericSectionCard } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericDisclosure,
+  GenericPageLoading,
+  GenericStatusIcon,
+  GenericTooltip,
+} from '@2026-p4-fe/ui';
 
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -48,9 +55,12 @@ const STALE_REVISION_STATUSES = new Set([409, 428]);
     CohortParametersEditorComponent,
     CohortStreakSettingsEditorComponent,
     ErrorStateComponent,
+    GenericButton,
     GenericCallout,
+    GenericDisclosure,
     GenericPageLoading,
-    GenericSectionCard,
+    GenericStatusIcon,
+    GenericTooltip,
     TPipe,
   ],
   template: `
@@ -75,34 +85,58 @@ const STALE_REVISION_STATUSES = new Set([409, 428]);
           (retryRequested)="parametersResource.reload()"
         />
         @if (canConfigureStreaks()) {
-          <generic-section-card [title]="'courses.streaks.settings.title' | t" [headingLevel]="2">
-            @if (streakReadOnlyReason()) {
-              <generic-callout tone="info" [title]="'courses.settings.readOnlyTitle' | t">
-                <p>{{ streakReadOnlyReason() }}</p>
-              </generic-callout>
-            }
-            @if (streakResource.isLoading()) {
-              <generic-page-loading [title]="'courses.streaks.settings.loading' | t" [level]="3" />
-            } @else if (streakResource.error()) {
-              <app-error-state
-                [title]="'courses.streaks.settings.errorTitle' | t"
-                [description]="streakLoadError()"
-                [retryLabel]="streakRetryAllowed() ? ('common.actions.retry' | t) : null"
-                (retry)="streakResource.reload()"
-              />
-            } @else if (streakSettings(); as settings) {
-              <app-cohort-streak-settings-editor
-                [settings]="settings"
-                [readOnly]="!!streakReadOnlyReason()"
-                [saving]="streakSaving()"
-                [mutationError]="streakMutationError()"
-                [serverFields]="streakServerFields()"
-                (changed)="clearStreakFeedback()"
-                (save)="saveStreakSettings($event)"
-              />
-            }
-            <p role="status">{{ streakSaved() ? ('courses.streaks.settings.saved' | t) : '' }}</p>
-          </generic-section-card>
+          <div class="streak-settings">
+            <generic-tooltip [text]="'courses.streaks.progress.description' | t" position="right">
+              <button
+                type="button"
+                genericButton
+                variant="quiet"
+                size="sm"
+                iconOnly
+                class="streak-help"
+                [attr.aria-label]="'courses.streaks.settings.helpAria' | t"
+              >
+                <generic-status-icon tone="info" [size]="18" />
+              </button>
+            </generic-tooltip>
+            <generic-disclosure
+              [title]="'courses.streaks.settings.title' | t"
+              [summary]="'courses.streaks.settings.disclosureSummary' | t"
+              [open]="streakSettingsOpen()"
+              (openChange)="streakSettingsOpen.set($event)"
+            >
+              @if (streakReadOnlyReason()) {
+                <generic-callout tone="info" [title]="'courses.settings.readOnlyTitle' | t">
+                  <p>{{ streakReadOnlyReason() }}</p>
+                </generic-callout>
+              }
+              @if (streakResource.isLoading()) {
+                <generic-page-loading
+                  [title]="'courses.streaks.settings.loading' | t"
+                  [level]="3"
+                />
+              } @else if (streakResource.error()) {
+                <app-error-state
+                  [title]="'courses.streaks.settings.errorTitle' | t"
+                  [description]="streakLoadError()"
+                  [retryLabel]="streakRetryAllowed() ? ('common.actions.retry' | t) : null"
+                  (retry)="streakResource.reload()"
+                />
+              } @else if (streakSettings(); as settings) {
+                <app-cohort-streak-settings-editor
+                  [settings]="settings"
+                  [readOnly]="!!streakReadOnlyReason()"
+                  [saving]="streakSaving()"
+                  [mutationError]="streakMutationError()"
+                  [serverFields]="streakServerFields()"
+                  (changed)="clearStreakFeedback()"
+                  (invalidSubmitted)="streakSettingsOpen.set(true)"
+                  (save)="saveStreakSettings($event)"
+                />
+              }
+              <p role="status">{{ streakSaved() ? ('courses.streaks.settings.saved' | t) : '' }}</p>
+            </generic-disclosure>
+          </div>
         }
       }
     </section>
@@ -124,6 +158,7 @@ export class CohortParametersPageComponent {
 
   readonly cohort = this.facade.cohort;
   readonly canConfigureStreaks = computed(() => this.permissions.can('configureCohortStreaks'));
+  readonly streakSettingsOpen = signal(false);
   readonly streakReadOnlyReason = computed(() => {
     this.i18n.lang();
     const canWrite =

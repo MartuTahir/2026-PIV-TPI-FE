@@ -20615,6 +20615,8 @@
       },
       "settings": {
         "title": "Challenge goals and streaks",
+        "disclosureSummary": "Adjust streak goals, rules and rewards.",
+        "helpAria": "Help about challenge streaks",
         "loading": "Loading streak settings",
         "noticeTitle": "How changes apply",
         "futureOnly": "Changes apply to attempts graded after you save. Rewards already paid remain unchanged.",

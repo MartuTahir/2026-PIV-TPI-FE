@@ -20615,6 +20615,8 @@
       },
       "settings": {
         "title": "Metas y rachas de desafíos",
+        "disclosureSummary": "Ajustá las metas, reglas y premios de las rachas.",
+        "helpAria": "Ayuda sobre las rachas de desafíos",
         "loading": "Cargando configuración de rachas",
         "noticeTitle": "Cómo se aplican los cambios",
         "futureOnly": "Los cambios se aplican a los intentos que se corrijan desde que guardás. Los premios ya pagados no cambian.",

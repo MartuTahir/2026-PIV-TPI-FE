@@ -16,66 +16,47 @@
   />
 
   @for (group of groups; track group) {
-    <generic-disclosure
-      [title]="'courses.streaks.groups.' + group | t"
-      [summary]="
-        (draft().groups[group].enabled
-          ? 'courses.streaks.settings.enabled'
-          : 'courses.streaks.settings.disabled'
-        ) | t
-      "
-      [open]="open()[group]"
-      (openChange)="setOpen(group, $event)"
-    >
-      <div class="group-fields">
-        <generic-switch
-          [label]="
-            'courses.streaks.settings.enable' | t: { name: ('courses.streaks.groups.' + group | t) }
+    <section class="group-fields" [attr.aria-label]="'courses.streaks.groups.' + group | t">
+      <h3>{{ 'courses.streaks.groups.' + group | t }}</h3>
+      <generic-switch
+        [label]="
+          'courses.streaks.settings.enable' | t: { name: ('courses.streaks.groups.' + group | t) }
+        "
+        [checked]="draft().groups[group].enabled"
+        [disabled]="locked()"
+        (checkedChange)="updateEnabled(group, $event)"
+      />
+      @if (group === 'dailyStreak') {
+        <generic-select
+          [label]="'courses.streaks.fields.dayRule' | t"
+          [options]="
+            ruleOptions(
+              'courses.streaks.rules.ANY_PASSED' | t,
+              'courses.streaks.rules.DAILY_GOAL' | t
+            )
           "
-          [checked]="draft().groups[group].enabled"
+          [value]="draft().dayRule"
           [disabled]="locked()"
-          (checkedChange)="updateEnabled(group, $event)"
+          [error]="fieldError('dailyStreak.dayRule') ? (fieldError('dailyStreak.dayRule') | t) : ''"
+          (valueChange)="updateRule($event)"
         />
-        @if (group === 'dailyStreak') {
-          <generic-select
-            [label]="'courses.streaks.fields.dayRule' | t"
-            [options]="
-              ruleOptions(
-                'courses.streaks.rules.ANY_PASSED' | t,
-                'courses.streaks.rules.DAILY_GOAL' | t
-              )
-            "
-            [value]="draft().dayRule"
+      }
+      <div class="number-fields">
+        @for (field of fields[group]; track field) {
+          <generic-input
+            type="number"
+            [label]="'courses.streaks.fields.' + field | t"
+            [value]="draft().groups[group].values[field] ?? ''"
+            [min]="minimum(field)"
+            [step]="1"
+            [required]="true"
             [disabled]="locked()"
-            [error]="
-              fieldError('dailyStreak.dayRule') ? (fieldError('dailyStreak.dayRule') | t) : ''
-            "
-            (valueChange)="updateRule($event)"
+            [error]="fieldError(group + '.' + field) ? (fieldError(group + '.' + field) | t) : ''"
+            (valueChange)="updateNumber(group, field, $event)"
           />
         }
-        <div class="number-fields">
-          @for (field of fields[group]; track field) {
-            <generic-input
-              type="number"
-              [label]="'courses.streaks.fields.' + field | t"
-              [value]="draft().groups[group].values[field] ?? ''"
-              [min]="minimum(field)"
-              [step]="1"
-              [required]="true"
-              [disabled]="locked()"
-              [hint]="
-                (minimum(field) === 1
-                  ? 'courses.streaks.validation.positive'
-                  : 'courses.streaks.validation.nonNegative'
-                ) | t
-              "
-              [error]="fieldError(group + '.' + field) ? (fieldError(group + '.' + field) | t) : ''"
-              (valueChange)="updateNumber(group, field, $event)"
-            />
-          }
-        </div>
       </div>
-    </generic-disclosure>
+    </section>
   }
 
   @if (mutationError()) {

@@ -21,3 +21,7 @@ p {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.streak-count {
+  font-weight: 600;
+}

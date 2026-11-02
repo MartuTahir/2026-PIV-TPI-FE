@@ -14,6 +14,7 @@ describe('CohortStreakSettingsEditorComponent', () => {
   let fixture: ComponentFixture<CohortStreakSettingsEditorComponent>;
   let component: CohortStreakSettingsEditorComponent;
   let saved: CohortStreakSettings[];
+  let invalidSubmissions: number;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -24,7 +25,9 @@ describe('CohortStreakSettingsEditorComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('settings', streakSettingsFixture());
     saved = [];
+    invalidSubmissions = 0;
     component.save.subscribe(value => saved.push(value));
+    component.invalidSubmitted.subscribe(() => invalidSubmissions++);
     fixture.detectChanges();
   });
 
@@ -72,13 +75,13 @@ describe('CohortStreakSettingsEditorComponent', () => {
     expect(component.dirty()).toBe(false);
   });
 
-  it('keeps invalid input, opens the groups, and focuses the first invalid field', async () => {
+  it('keeps invalid input, requests the settings disclosure to open, and focuses the first invalid field', async () => {
     component.updateNumber('dailyStreak', 'minDays', '');
     component.submit();
     fixture.detectChanges();
     await new Promise(resolve => setTimeout(resolve));
     expect(saved).toEqual([]);
-    expect(component.open().dailyStreak).toBe(true);
+    expect(invalidSubmissions).toBe(1);
     expect(component.draft().groups.dailyStreak.values.minDays).toBe('');
     const invalid = (fixture.nativeElement as HTMLElement).querySelector('[aria-invalid="true"]');
     expect(invalid).not.toBeNull();
