@@ -38,6 +38,8 @@ import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.compo
   templateUrl: './cohort-ai-settings-page.component.html',
   styleUrl: './cohort-ai-settings-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // The course layout asks for a whole window of height under the top bar: short tabs would scroll.
+  host: { 'data-fit-viewport': '' },
 })
 export class CohortAiSettingsPageComponent {
   private readonly facade = inject(CohortContextFacade);
