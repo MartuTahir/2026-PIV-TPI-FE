@@ -2,13 +2,13 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  Injector,
   OnInit,
   computed,
   inject,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { interval } from 'rxjs';
+import { Subscription } from 'rxjs';
 
 import {
   GenericCallout,
@@ -24,6 +24,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { pollEvery } from '../../../../../../core/utils/poll-every';
 import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
@@ -41,6 +42,9 @@ import { AcademicCourseCardComponent } from '../../ui/academic-course-card/acade
 import { AcademicCourseDetailDrawerComponent } from '../../ui/academic-course-detail-drawer/academic-course-detail-drawer.component';
 import { AcademicCoursesTableComponent } from '../../ui/academic-courses-table/academic-courses-table.component';
 import { AcademicKpiSummaryComponent } from '../../ui/academic-kpi-summary/academic-kpi-summary.component';
+
+/** Polling interval for whole-organization academic summary data (30 seconds). */
+export const ACADEMIC_SUMMARY_POLL_INTERVAL_MS = 30_000;
 
 @Component({
   selector: 'app-academic-summary-page',
@@ -72,6 +76,10 @@ export class AcademicSummaryPageComponent implements OnInit {
   protected readonly service = inject(AcademicSummaryService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+
+  private loadSubscription?: Subscription;
+  private stopPollingFn?: () => void;
 
   readonly selectedCourseId = signal<string>('');
   readonly fromDate = signal(defaultPeriodStartIsoDate());
@@ -123,19 +131,32 @@ export class AcademicSummaryPageComponent implements OnInit {
     return all.slice(start, start + this.pageSize());
   });
 
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.loadSubscription?.unsubscribe();
+      this.stopPollingFn?.();
+    });
+  }
+
   ngOnInit(): void {
     this.refresh();
     this.setupPolling();
   }
 
-  protected setupPolling(): void {
-    interval(5000)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(() => {
+  protected setupPolling(): () => void {
+    this.stopPollingFn = pollEvery(
+      () => {
         if (!this.periodError()) {
-          this.service.load(this.fromDate(), this.toDate()).subscribe();
+          this.refresh();
         }
-      });
+      },
+      {
+        injector: this.injector,
+        intervalMs: ACADEMIC_SUMMARY_POLL_INTERVAL_MS,
+        isBusy: () => this.service.isLoading(),
+      },
+    );
+    return this.stopPollingFn;
   }
 
   protected onCourseFilterChange(courseId: string): void {
@@ -151,7 +172,9 @@ export class AcademicSummaryPageComponent implements OnInit {
   }
 
   protected refresh(): void {
-    this.service.load(this.fromDate(), this.toDate()).subscribe();
+    if (this.periodError()) return;
+    this.loadSubscription?.unsubscribe();
+    this.loadSubscription = this.service.load(this.fromDate(), this.toDate()).subscribe();
   }
 
   protected onSortChange(sort: { key: string; direction: 'asc' | 'desc' }): void {

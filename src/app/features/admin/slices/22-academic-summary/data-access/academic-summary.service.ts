@@ -1,6 +1,6 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, catchError, forkJoin, map, of, switchMap, tap } from 'rxjs';
+import { Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -115,16 +115,13 @@ export class AcademicSummaryService {
    * Refreshes both platform overview and aggregated courses data in parallel.
    */
   load(from: string, to: string): Observable<boolean> {
-    if (!this.overview() && !this.report()) {
-      this.isLoading.set(true);
-    }
+    this.isLoading.set(true);
 
     return forkJoin({
       overview: this.fetchOverview(),
       report: this.fetchReport(from, to),
     }).pipe(
       tap(({ overview, report }) => {
-        this.isLoading.set(false);
         if (overview) {
           this.overview.set(overview);
         }
@@ -152,6 +149,13 @@ export class AcademicSummaryService {
         }
       }),
       map(({ overview, report }) => Boolean(overview ?? report)),
+      catchError(() => {
+        this.error.set('LOAD_FAILED');
+        return of(false);
+      }),
+      finalize(() => {
+        this.isLoading.set(false);
+      }),
     );
   }
 }

@@ -16,7 +16,10 @@
     [riskDistribution]="riskDistribution()"
   />
 
-  <section class="content-section" aria-label="Filtros y cursos">
+  <section
+    class="content-section"
+    [attr.aria-label]="'admin.academicSummary.filters.sectionAria' | t"
+  >
     <div class="toolbar">
       <div class="course-picker-group">
         <app-course-picker

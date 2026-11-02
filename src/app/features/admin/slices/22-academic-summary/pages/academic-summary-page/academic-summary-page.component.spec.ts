@@ -1,14 +1,17 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { of } from 'rxjs';
+import { Observable, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { AdminCourseCatalogService } from '../../../../data-access/admin-course-catalog.service';
 import { AcademicCourseRow } from '../../data-access/academic-summary.models';
 import { AcademicSummaryService } from '../../data-access/academic-summary.service';
-import { AcademicSummaryPageComponent } from './academic-summary-page.component';
+import {
+  ACADEMIC_SUMMARY_POLL_INTERVAL_MS,
+  AcademicSummaryPageComponent,
+} from './academic-summary-page.component';
 
 describe('AcademicSummaryPageComponent', () => {
   let fixture: ComponentFixture<AcademicSummaryPageComponent>;
@@ -165,5 +168,85 @@ describe('AcademicSummaryPageComponent', () => {
     fixture.detectChanges();
     expect(component.paginatedCourses().length).toBe(5);
     expect(component.paginatedCourses()[0].courseName).toBe('Curso 120');
+  });
+
+  it('cancels previous in-flight request when dates change quickly', () => {
+    let firstUnsubscribed = false;
+    const first$ = new Observable<boolean>((): (() => void) => {
+      return (): void => {
+        firstUnsubscribed = true;
+      };
+    });
+    const second$ = of(true);
+
+    serviceMock.load.mockReturnValueOnce(first$).mockReturnValueOnce(second$);
+
+    const internal = component as unknown as { onDateChange: () => void };
+    internal.onDateChange();
+    expect(firstUnsubscribed).toBe(false);
+
+    internal.onDateChange();
+    expect(firstUnsubscribed).toBe(true);
+  });
+
+  it('sets up pollEvery with 30s interval and skips reload when service is busy', () => {
+    vi.useFakeTimers();
+    try {
+      const internal = component as unknown as { setupPolling: () => () => void };
+      const stop = internal.setupPolling();
+      const callsBefore = serviceMock.load.mock.calls.length;
+
+      // When busy, tick should skip reload
+      serviceMock.isLoading.set(true);
+      vi.advanceTimersByTime(ACADEMIC_SUMMARY_POLL_INTERVAL_MS);
+      expect(serviceMock.load.mock.calls.length).toBe(callsBefore);
+
+      // When idle, tick should trigger reload
+      serviceMock.isLoading.set(false);
+      vi.advanceTimersByTime(ACADEMIC_SUMMARY_POLL_INTERVAL_MS);
+      expect(serviceMock.load.mock.calls.length).toBe(callsBefore + 1);
+
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('skips polling reload when period error exists', () => {
+    vi.useFakeTimers();
+    try {
+      // Invert dates to trigger validation error (from > to)
+      component.fromDate.set('2026-11-10');
+      component.toDate.set('2026-11-01');
+      fixture.detectChanges();
+      expect(component.periodError()).not.toBeNull();
+
+      const internal = component as unknown as { setupPolling: () => () => void };
+      const stop = internal.setupPolling();
+      const callsBefore = serviceMock.load.mock.calls.length;
+      vi.advanceTimersByTime(ACADEMIC_SUMMARY_POLL_INTERVAL_MS);
+      expect(serviceMock.load.mock.calls.length).toBe(callsBefore);
+
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cleans up in-flight request and stops polling on component destroy', () => {
+    let loadUnsubscribed = false;
+    const pending$ = new Observable<boolean>((): (() => void) => {
+      return (): void => {
+        loadUnsubscribed = true;
+      };
+    });
+    serviceMock.load.mockReturnValue(pending$);
+
+    const internal = component as unknown as { refresh: () => void };
+    internal.refresh();
+    expect(loadUnsubscribed).toBe(false);
+
+    fixture.destroy();
+    expect(loadUnsubscribed).toBe(true);
   });
 });

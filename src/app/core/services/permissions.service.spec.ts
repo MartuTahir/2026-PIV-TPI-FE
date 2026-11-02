@@ -816,6 +816,21 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     expect(permissionsFor('PROFESSOR', 'ready', codes).can('createCourseRubric')).toBe(true);
   });
 
+  it('requires both overview and reports permissions to view academic summary', () => {
+    const codes = ['backoffice.overview.read', 'backoffice.reports.read'];
+    for (const missing of codes) {
+      expect(
+        permissionsFor(
+          'ADMIN',
+          'ready',
+          codes.filter(code => code !== missing),
+        ).can('viewAcademicSummary'),
+      ).toBe(false);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('ADMIN', 'ready', codes).can('viewAcademicSummary')).toBe(true);
+  });
+
   it('follows the challenge-pool code once the snapshot is ready', () => {
     // The current code is `roadmap.challenge-pool.read`, the same one the pool controller
     // requires. It used to ask for `roadmap.challenge.read`, which no longer exists: with the

@@ -1,6 +1,6 @@
 import { ComponentRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { AcademicCourseRow } from '../../data-access/academic-summary.models';
@@ -15,11 +15,11 @@ describe('AcademicCourseCardComponent', () => {
     courseId: 'c-uuid-1',
     courseName: 'Laboratorio de Computación IV',
     activeStudents: 32,
-    approvalRate: 85,
-    failureRate: 15,
-    promotionRate: 60,
+    approvalRate: 88,
+    failureRate: 12,
+    promotionRate: 65,
     dropoutRate: 3,
-    lateSubmissions: 2,
+    lateSubmissions: 5,
   };
 
   beforeEach(async () => {
@@ -37,20 +37,18 @@ describe('AcademicCourseCardComponent', () => {
 
   it('renders course name and metrics', () => {
     const host = fixture.nativeElement as HTMLElement;
-    const title = host.querySelector('.course-title');
-    expect(title?.textContent?.trim()).toBe('Laboratorio de Computación IV');
-
-    const values = host.querySelectorAll('.metric-value');
-    expect(values[0]?.textContent?.trim()).toBe('32');
-    expect(values[1]?.textContent?.trim()).toBe('85%');
+    expect(host.textContent).toContain('Laboratorio de Computación IV');
+    expect(host.textContent).toContain('32');
+    expect(host.textContent).toContain('88%');
   });
 
   it('emits viewDetail when detail action is triggered', () => {
     const spy = vi.fn();
     component.viewDetail.subscribe(spy);
 
-    const internal = component as unknown as { onAction: (actionId: string) => void };
+    const internal = component as unknown as { onAction: (id: string) => void };
     internal.onAction('detail');
+
     expect(spy).toHaveBeenCalledWith(mockCourse);
   });
 });

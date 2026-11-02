@@ -14421,7 +14421,8 @@
         "viewMode": "Modo de visualização",
         "viewCards": "Cartões",
         "viewList": "Tabela",
-        "course": "Curso"
+        "course": "Curso",
+        "sectionAria": "Filtros e cursos"
       },
       "table": {
         "caption": "Métricas consolidadas por curso",

@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { NEVER, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpGenericService } from '../../../../../core/http';
 import { CourseLookupService } from '../../../data-access/course-lookup.service';
@@ -160,6 +160,30 @@ describe('AcademicSummaryService', () => {
     });
   });
 
+  it('toggles isLoading signal to true while request is in flight and false on completion', () => {
+    expect(service.isLoading()).toBe(false);
+    let capturedLoadingDuringFlight = false;
+
+    httpGenericServiceMock.get.mockImplementation(() => {
+      capturedLoadingDuringFlight = service.isLoading();
+      return of(mockOverview);
+    });
+
+    service.load('2026-10-01', '2026-10-31').subscribe();
+
+    expect(capturedLoadingDuringFlight).toBe(true);
+    expect(service.isLoading()).toBe(false);
+  });
+
+  it('resets isLoading signal to false when in-flight load is unsubscribed', () => {
+    httpGenericServiceMock.get.mockReturnValue(NEVER);
+    const sub = service.load('2026-10-01', '2026-10-31').subscribe();
+
+    expect(service.isLoading()).toBe(true);
+    sub.unsubscribe();
+    expect(service.isLoading()).toBe(false);
+  });
+
   it('handles errors gracefully without breaking', () => {
     httpGenericServiceMock.get.mockReturnValue(
       throwError(() => new Error('Overview network fail')),
@@ -170,5 +194,6 @@ describe('AcademicSummaryService', () => {
       expect(success).toBe(false);
       expect(service.error()).toBe('LOAD_FAILED');
     });
+    expect(service.isLoading()).toBe(false);
   });
 });

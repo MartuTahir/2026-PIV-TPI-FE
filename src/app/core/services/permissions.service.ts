@@ -549,7 +549,6 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],
   viewPlatformOverview: ['backoffice.overview.read'],
-  viewAcademicSummary: ['backoffice.overview.read'],
   useReportBuilder: ['backoffice.reports.read', 'backoffice.reports.write'],
   saveReportTemplates: ['backoffice.reports.write'],
   manageNotificationTriggers: ['notifications.triggers.write'],
@@ -600,6 +599,9 @@ export class PermissionsService {
         this.can('writeCourseGoldenSets') &&
         this.can('startCourseCalibration')
       );
+    }
+    if (capability === 'viewAcademicSummary') {
+      return this.can('viewPlatformOverview') && this.can('useReportBuilder');
     }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));

@@ -14421,7 +14421,8 @@
         "viewMode": "Display mode",
         "viewCards": "Cards",
         "viewList": "Table",
-        "course": "Course"
+        "course": "Course",
+        "sectionAria": "Filters and courses"
       },
       "table": {
         "caption": "Consolidated metrics by course",
