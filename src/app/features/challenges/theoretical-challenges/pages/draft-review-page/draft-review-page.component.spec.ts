@@ -1335,7 +1335,7 @@ describe('DraftReviewPageComponent (HU86, HU87)', () => {
       .items()
       .map(item => item.label);
 
-    expect(labels[0]).toBe('Cursos');
+    expect(labels[0]).toBe('Mis cursos');
     expect(labels.at(-1)).toBe('Banco de preguntas');
   });
 

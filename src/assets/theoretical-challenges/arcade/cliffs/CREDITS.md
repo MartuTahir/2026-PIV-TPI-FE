@@ -35,8 +35,11 @@ Pixel Frog, bajo **CC0 (dominio público)**: no obligan a dar crédito, pero lo 
   `pit-sparkle.png`.
 - **Dibujados a mano** con las paletas de _Magic Cliffs_ (roca, pasto, cristal) y de _Sunny Land_ (madera):
   cofre cerrado y abierto, tablón, pergamino (botella), altar, caja, barril, escalera (`ladder.png`),
-  tablero de piedra del cartel (`sign-board.png`), cinta del título (`sign-ribbon.png`) y la puerta mágica
-  del final (`finale.png`). No hay copia de piezas del pack en estos dibujos.
+  tablero de piedra del cartel (`sign-board.png`), cinta del título (`sign-ribbon.png`). No hay copia de piezas del pack en estos dibujos.
+- **El buzón del final** (`finale.png`, apagado, y `finale-lit.png`, con la ranura encendida) lo generó
+  ChatGPT (imagen generada por IA) a partir de la descripción del equipo; se recortó, se bajó a la grilla
+  del juego (1 px de arte = 1 px del fondo de 304 px) y se redujo la paleta a 40 colores. Los originales
+  de 1254 px están en `C:\Users\msi\arcade-assets\originals\` (fuera del repo).
 
 Los armó `cliffs_props.py` en `C:\Users\msi\arcade-assets\scripts\` (fuera del repo). Las escenas de
 los personajes las arma `cliffs_assets.py` en la misma carpeta.

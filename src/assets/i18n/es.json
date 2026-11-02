@@ -949,6 +949,19 @@
       "GENERAL": "General",
       "CUSTOM_CRITERIA": "Criterios del profesor"
     },
+    "criterion": {
+      "clear_naming": "Nombres claros y convenciones",
+      "error_handling": "Manejo de errores",
+      "inheritance_polymorphism": "Herencia y polimorfismo",
+      "no_dead_code": "Sin código muerto",
+      "no_debug_code": "Sin código de depuración",
+      "no_duplicated_code": "Sin duplicación de código",
+      "project_structure": "Estructura del proyecto",
+      "short_functions": "Funciones cortas y simples",
+      "single_responsibility": "Responsabilidad única",
+      "student_tests": "Pruebas escritas por el alumno",
+      "text_count": "Conteo de texto en el proyecto"
+    },
     "dimensionState": {
       "PENDING_SANDBOX": "Pendiente de ejecución",
       "NOT_APPLICABLE": "No aplica",
@@ -8018,6 +8031,11 @@
         "EPIC": "Épica",
         "LEGENDARY": "Legendaria"
       },
+      "coinsPrize": {
+        "nameOne": "{{ amount }} moneda",
+        "nameMany": "{{ amount }} monedas",
+        "type": "Monedas"
+      },
       "manage": {
         "title": "Cofres",
         "create": "Nuevo cofre",
@@ -8135,7 +8153,13 @@
           "noPrizesError": "El cofre necesita al menos un premio.",
           "weightRangeError": "Ingresá un número de 0 a 1000.",
           "priceHint": "De 1 a 999.999 monedas.",
-          "limitMaxHint": "De 1 a 999."
+          "limitMaxHint": "De 1 a 999.",
+          "addCoinsPrize": "Agregar premio de monedas",
+          "prizeColumn": "Premio",
+          "coinAmountLabel": "Cantidad de monedas",
+          "coinAmountHint": "De 1 a 999.999 monedas.",
+          "coinAmountError": "Ingresá un número entero de 1 a 999.999.",
+          "coinsUnavailable": "Los premios de monedas todavía no están habilitados. Quitá este premio o elegí una oferta."
         },
         "list": {
           "countOne": "1 cofre",
@@ -8265,7 +8289,9 @@
         "announcementWon": "¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.",
         "confirmedTitle": "¡Compra confirmada!",
         "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
-        "retryLoadPrize": "Reintentar cargar premio"
+        "retryLoadPrize": "Reintentar cargar premio",
+        "coinsCreditedSoon": "Las monedas se acreditan en tu saldo en unos segundos.",
+        "coinsCreditLate": "Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos."
       },
       "editor": {
         "titleCreate": "Armar cofre",
@@ -8332,7 +8358,12 @@
           "blocked": "No se puede elegir: {{ reason }}.",
           "repeated": "Está {{ count }} veces en el cofre.",
           "keptCopy": "Está en el cofre con su copia guardada. Si lo quitás, no lo vas a poder volver a elegir.",
-          "emptyTitle": "El curso no tiene ofertas para dar como premio"
+          "emptyTitle": "El curso no tiene ofertas para dar como premio",
+          "coins": {
+            "title": "Monedas",
+            "description": "Un premio que suma monedas al saldo del alumno, sin oferta del catálogo.",
+            "add": "Agregar monedas"
+          }
         },
         "help": {
           "showProbabilities": {
@@ -9019,6 +9050,7 @@
         "retry": "Reintentar",
         "searchFailed": "No se pudo buscar en la biblioteca.",
         "notProfessor": "No sos docente de este curso, así que no podés usar su biblioteca.",
+        "unavailable": "La biblioteca del curso todavía no está disponible en este servidor. Probá más tarde.",
         "noWrite": "Tenés acceso de solo lectura en este curso: no podés guardar en la biblioteca.",
         "emptyRubrics": "No hay rúbricas guardadas",
         "emptyCriteria": "No hay criterios guardados",
@@ -9040,7 +9072,7 @@
         "descriptionLabel": "Descripción (opcional)",
         "save": "Guardar en la biblioteca",
         "saveNew": "Guardar como nueva",
-        "update": "Actualizar la rúbrica de origen",
+        "update": "Actualizar «{{ name }}»",
         "saving": "Guardando…",
         "savedRubric": "Rúbrica «{{ name }}» guardada en la biblioteca",
         "updatedRubric": "Rúbrica «{{ name }}» actualizada (versión {{ version }})",
@@ -9278,12 +9310,19 @@
         "touchUp": "Subir por la escalera",
         "touchDown": "Bajar por la escalera",
         "scene": "Pasarela con {{count}} personajes, en el escenario {{scene}}. Caminá con las flechas o con A y D, y hablá con E. Subí y bajá escaleras con las flechas ↑ y ↓.",
+        "sceneAuto": "Pasarela con {{count}} personajes, en el escenario {{scene}}. Tu personaje camina solo de un personaje al siguiente: respondé cada pregunta en su cuadro.",
         "character": "Personaje {{number}}",
         "question": "Pregunta {{number}}",
         "speed": "Velocidad del personaje: {{speed}}. Cambiar",
         "deliver": "Entregar",
+        "skip": "Omitir",
+        "skipFreeHint": "Pasá a la siguiente: podés volver a esta cuando quieras.",
+        "skipWarning": "Si omitís esta pregunta, queda sin completar y vale 0. No vas a poder volver a responderla.",
+        "skipConfirm": "Omitir igual",
+        "skipBack": "Volver a la pregunta",
         "sent": "Respuesta enviada",
-        "questionNamed": "Pregunta {{number}}: {{statement}}"
+        "questionNamed": "Pregunta {{number}}: {{statement}}",
+        "questionRibbon": "Pregunta {{number}} de {{total}}"
       },
       "calculator": {
         "label": "Calculadora",
@@ -10332,6 +10371,8 @@
         "idLabel": "Identificador (Trigger ID)",
         "idPlaceholder": "EJ: NUEVO_DESAFIO_PUBLICADO",
         "idHint": "El identificador no puede modificarse una vez creado.",
+        "nameHint": "El nombre no puede modificarse una vez creado.",
+        "createDefaultsHint": "El disparador se crea activo y con el canal In-App. Podés cambiar su estado después de crearlo.",
         "nameLabel": "Nombre Descriptivo",
         "namePlaceholder": "Ej: Aviso de nuevo desafío disponible",
         "nameRequired": "El nombre del disparador es obligatorio.",
@@ -15542,7 +15583,8 @@
       "otherSession": {
         "prefix": "Estás logueado como",
         "middle": "; esta invitación es para",
-        "suffix": "."
+        "suffix": ".",
+        "unknown": "Hay otra sesión abierta en este navegador."
       },
       "loggingOut": "Cerrando sesión…",
       "logoutAndContinue": "Cerrar sesión y continuar",
@@ -21769,7 +21811,7 @@
     "answers": "Respuestas",
     "correctOptionN": "Opción {{ n }} correcta",
     "statementAndAnswer": "Enunciado y respuesta",
-    "tfStatementPlaceholder": "Escriba la afirmación...",
+    "tfStatementPlaceholder": "Escribí una afirmación. Ej.: Una clase puede heredar de dos clases en Java",
     "correctAnswer": "Respuesta correcta",
     "true": "Verdadero",
     "false": "Falso",
@@ -22135,22 +22177,37 @@
     "gapN": "Espacio {{ n }}",
     "soundOn": "Sonido: sí",
     "soundOff": "Sonido: no",
+    "exitTitle": "¿Entregar?",
     "exitQuestion": "¿Estás seguro de que querés entregar?",
     "exitMissingOne": "Te falta 1 pregunta por responder.",
     "exitMissingMany": "Te faltan {{ count }} preguntas por responder.",
     "exitNote": "Después no vas a poder cambiar las respuestas.",
+    "chipsLabel": "Preguntas",
+    "chipAnswered": "Pregunta {{ number }}, respondida",
+    "chipPending": "Pregunta {{ number }}, sin responder",
+    "chipOutcome": {
+      "correct": "Pregunta {{ number }}, correcta",
+      "partial": "Pregunta {{ number }}, parcial",
+      "incorrect": "Pregunta {{ number }}, incorrecta",
+      "penalized": "Pregunta {{ number }}, con penalización",
+      "pending": "Pregunta {{ number }}, por corregir"
+    },
     "exitConfirm": "Entregar",
+    "exitConfirmAnyway": "Entregar así",
     "exitCancel": "Seguir jugando",
     "speedTitle": "Cambiar la velocidad del personaje",
     "answered": "Respondidas {{ answered }}/{{ total }}",
     "talk": "Hablar",
+    "finishEmptyTitle": "No respondiste ninguna pregunta",
+    "finishEmptyMessage": "El intento se entregó sin respuestas. Podés ver el resultado o volver.",
+    "finishEmptyResult": "Ver resultado",
     "finishTitle": "¡Cuestionario completado!",
     "finishScore": "{{ correct }} de {{ total }} correctas",
     "finishGrade": "Nota {{ grade }}",
     "finishReviewTitle": "¡Cuestionario entregado!",
     "finishReviewOne": "Falta corregir 1 respuesta abierta: la corrige tu docente.",
     "finishReviewMany": "Faltan corregir {{ count }} respuestas abiertas: las corrige tu docente.",
-    "seeDetail": "Ver detalle",
+    "seeDetail": "Mostrar corrección",
     "finishHome": "Ir al inicio",
     "tourDone": "¡Cuestionario completado! {{ correct }} de {{ total }} correctas.",
     "tourLook": "Mirá cómo te fue con cada personaje",
@@ -22164,6 +22221,8 @@
       "typewriter": "E: usar la máquina de escribir",
       "calculator": "E: usar la calculadora",
       "doorChosen": "Elegiste {{ letter }}: {{ label }}",
+      "checkpointOpen": "Abrir el cofre y elegir (E)",
+      "checkpointChange": "Abrir el cofre y cambiar la respuesta (E)",
       "doorEnter": "Entrar por {{ letter }}: {{ label }} (E)",
       "plankDrop": "Dejar «{{ label }}» (E)",
       "plankGrab": "Agarrar «{{ label }}» (E)",
@@ -25316,6 +25375,13 @@
     "countOne": "{{ n }} pregunta",
     "countMany": "{{ n }} preguntas",
     "pageStatus": "Página {{ page }} de {{ pages }}",
+    "countFilteredOne": "{{ n }} pregunta con estos filtros",
+    "countFilteredMany": "{{ n }} preguntas con estos filtros",
+    "createdNotice": {
+      "message": "Creaste la pregunta en {{ where }}, pero los filtros actuales no la muestran.",
+      "show": "Ver",
+      "dismiss": "Cerrar aviso"
+    },
     "generate": "Generar con IA",
     "newQuestion": "Nueva pregunta",
     "newQuestionByHand": "Escribirla a mano",
@@ -25369,8 +25435,10 @@
       "typeLabel": "Tipo de pregunta",
       "cancel": "Cancelar",
       "saving": "Guardando...",
-      "saveAs": "Guardar como v{{ number }}",
+      "saveChanges": "Guardar cambios",
       "create": "Crear pregunta",
+      "createAndNew": "Guardar y crear otra",
+      "saveShortcut": "Atajo: {{ keys }}",
       "discardConfirm": {
         "title": "¿Dar de baja esta pregunta?",
         "message": "Deja de estar disponible para cuestionarios nuevos. Se conservan sus versiones anteriores y las entregas de los alumnos.",
@@ -25500,7 +25568,12 @@
       "discard": "Dar de baja"
     },
     "preview": {
-      "title": "Pregunta",
+      "version": "Versión {{ number }}",
+      "navLabel": "Navegación entre preguntas",
+      "position": "Pregunta {{ current }} de {{ total }}",
+      "moreActions": "Más acciones",
+      "previous": "Pregunta anterior",
+      "next": "Pregunta siguiente",
       "studentView": "Así la ve el alumno",
       "loading": "Cargando la pregunta...",
       "failed": "No pudimos cargar la pregunta"
@@ -25620,6 +25693,7 @@
     }
   },
   "theoryQuestion": {
+    "clearAnswer": "Quitar respuesta",
     "true": "Verdadero",
     "false": "Falso",
     "points": "{{ points }} pts",
@@ -25642,6 +25716,37 @@
     "unsupportedType": "Tipo de pregunta no disponible"
   },
   "attemptResult": {
+    "summary": {
+      "correct": "Correctas",
+      "ofLimit": "de {{ limit }}",
+      "xp": "Experiencia",
+      "map": "Tus preguntas",
+      "verdict": {
+        "passed": {
+          "title": "¡Aprobaste!",
+          "message": "Superaste el mínimo de este desafío."
+        },
+        "failed": {
+          "title": "No alcanzaste el mínimo",
+          "message": "Revisá tus respuestas para ver qué podés mejorar."
+        }
+      },
+      "title": "Resultado del desafío",
+      "score": "Puntaje",
+      "inReview": "En corrección",
+      "noAnswers": "Sin respuestas",
+      "noGrade": "Sin nota",
+      "answered": "Preguntas respondidas",
+      "answeredValue": "{{ answered }} de {{ total }}",
+      "time": "Tiempo",
+      "coins": "Monedas",
+      "lives": "Vidas",
+      "calculating": "Calculando…",
+      "noData": "Sin datos",
+      "pending": "Pendiente",
+      "backToRoadmap": "Volver al roadmap",
+      "backToCourse": "Volver al curso"
+    },
     "outcome": {
       "pending": "Pendiente de corrección",
       "correct": "Correcta",
@@ -25750,8 +25855,7 @@
     "classicDescription": "Las preguntas de a una, en una pantalla simple.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Una pasarela 2D: su mascota camina y los personajes le hacen las preguntas.",
-    "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?",
-    "arcadeBlocked": "Este cuestionario tiene preguntas largas o con código: solo se puede resolver en modo Clásico."
+    "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?"
   },
   "typewriter": {
     "saved": "Respuesta guardada: {{ text }}",
@@ -31260,6 +31364,97 @@
             "title": "No tenés acceso a estas encuestas",
             "description": "Lo ven los administradores y docentes asignados."
           }
+        },
+        "grades": {
+          "title": "Notas y aprobación",
+          "summary": "Aprobados: {{ approved }} de {{ total }} · A corregir: {{ pending }}",
+          "summaryNoData": "Sin notas todavía",
+          "loading": "Cargando las notas del curso…",
+          "approved": "Aprobados",
+          "approvedHint": "{{ percent }} de {{ total }} alumnos",
+          "failed": "Desaprobados",
+          "inProgress": "En curso",
+          "notStarted": "Sin empezar",
+          "pending": "Intentos a corregir",
+          "pendingHint": "Entregas que esperan la corrección de un docente.",
+          "scoreTitle": "Nota final",
+          "average": "Promedio",
+          "median": "Mediana",
+          "noScore": "Sin notas",
+          "distributionCaption": "Distribución de la nota final de los alumnos que ya tienen nota",
+          "largeCohort": "Este curso tiene más de {{ limit }} alumnos: las cuentas se hacen en el navegador y pueden tardar en cargar.",
+          "sourceLocal": "Calculado en el navegador con las notas de Engine.",
+          "updatedAt": "Datos al {{ date }}.",
+          "noData": {
+            "title": "Todavía no hay notas",
+            "description": "Cuando haya alumnos y desafíos con intentos, vas a ver acá la aprobación y la distribución."
+          },
+          "error": {
+            "title": "No pudimos cargar las notas",
+            "description": "El servicio de notas no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a las notas",
+            "description": "Las ven quienes administran el curso y quien lo dicta."
+          },
+          "challenges": {
+            "title": "Dificultad por desafío",
+            "caption": "Aprobación, intentos promedio y correcciones pendientes de cada desafío",
+            "challenge": "Desafío",
+            "approval": "Aprobación",
+            "attempts": "Intentos promedio",
+            "pending": "A corregir",
+            "noData": "Sin datos"
+          },
+          "heatmap": {
+            "caption": "Mapa de notas por alumno y desafío",
+            "showing": "Mostrando {{ shown }} de {{ total }} alumnos",
+            "viewAll": "Ver todas las notas"
+          }
+        },
+        "practical": {
+          "title": "Prácticos",
+          "summary": "Entregados: {{ submitted }} de {{ total }} · Tardías: {{ late }}",
+          "summaryNoData": "Sin entregas todavía",
+          "loading": "Cargando los prácticos del curso…",
+          "notAvailable": "No disponible",
+          "noSubmissions": "Sin entregas",
+          "submitted": "Entregados",
+          "inProgress": "En curso",
+          "late": "Tardías",
+          "lateHint": "Entregadas fuera de plazo, según Prácticos.",
+          "pendingReview": "A revisar",
+          "timeTitle": "Tiempo de entrega",
+          "timeAverage": "Tiempo de entrega, promedio",
+          "timeMedian": "Tiempo de entrega, mediana",
+          "tutorTitle": "Uso del tutor",
+          "tutorStudents": "Alumnos que usaron el tutor",
+          "tutorInteractions": "Consultas al tutor",
+          "tutorAverage": "Consultas por intento",
+          "tutorHint": "Solo se cuentan las consultas, nunca lo que se escribió.",
+          "updatedAt": "Datos de Prácticos al {{ date }}",
+          "challenges": {
+            "title": "Por desafío",
+            "caption": "Entregas, tardías y nota promedio de cada desafío práctico",
+            "challenge": "Desafío",
+            "submitted": "Entregados",
+            "late": "Tardías",
+            "score": "Nota promedio",
+            "noData": "Sin datos",
+            "untitled": "Práctico {{ number }}"
+          },
+          "noData": {
+            "title": "Todavía no hay entregas",
+            "description": "Cuando los alumnos abran intentos de prácticos, vas a ver acá las entregas y el uso del tutor."
+          },
+          "error": {
+            "title": "No pudimos cargar los prácticos",
+            "description": "El servicio de prácticos no respondió. Probá de nuevo en unos minutos."
+          },
+          "forbidden": {
+            "title": "No tenés acceso a los prácticos",
+            "description": "Los ven quienes administran el curso y quien lo dicta."
+          }
         }
       },
       "kpis": {
@@ -31542,6 +31737,9 @@
       "domains": "En qué",
       "moreDomains": "+{{ count }}",
       "alert": "Estado",
+      "actions": "Acciones",
+      "charge": "Cargar créditos",
+      "chargeFor": "Cargar créditos a {{ name }}",
       "noLimit": "En este curso los créditos no limitan el uso de IA.",
       "noMatches": "Ningún alumno de la lista coincide con la búsqueda.",
       "creditsTitle": "Créditos por alumno",
@@ -31629,6 +31827,7 @@
       "fieldInvalid": "Revisá este campo y volvé a intentarlo.",
       "recipients": "Destinatarios",
       "noneSelected": "Ningún alumno seleccionado.",
+      "replacedSelection": "Se eligió solo a {{ name }}; la selección anterior se quitó.",
       "selectedCount": "{{ count }} alumno(s) seleccionado(s)",
       "clearSelection": "Quitar todos",
       "allStudents": "Seleccionar todos los alumnos activos de la cohorte ({{ count }})",

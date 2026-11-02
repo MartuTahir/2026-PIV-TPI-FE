@@ -17,6 +17,7 @@ export interface ArcadeQuestionSignView {
       }
     | {
         readonly kind: 'delivery';
+        readonly items?: readonly { readonly letter: string; readonly label: string }[];
         readonly entries: readonly {
           readonly letter: string;
           readonly label: string;
@@ -27,10 +28,19 @@ export interface ArcadeQuestionSignView {
       }
     | {
         readonly kind: 'order';
-        readonly entries: readonly { readonly item: string; readonly collected: boolean }[];
+        readonly entries: readonly {
+          readonly item: string;
+          readonly letter?: string;
+          readonly collected: boolean;
+        }[];
       }
     | {
         readonly kind: 'bridge';
+        readonly choices?: readonly {
+          readonly gap: number;
+          readonly letter: string;
+          readonly label: string;
+        }[];
         readonly segments: readonly {
           readonly before: string;
           readonly gap: string | null;

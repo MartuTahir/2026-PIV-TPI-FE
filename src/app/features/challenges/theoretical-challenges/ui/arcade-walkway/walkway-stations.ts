@@ -29,6 +29,8 @@ export interface DoorSpot {
   label: string;
   /** The answer the door gives, in the shape the corrector reads (the blank's, in a `CLOZE`). */
   response: unknown;
+  /** Opciones del cofre único; ausentes en las puertas de CLOZE. */
+  options?: readonly { letter: string; label: string; response: unknown }[];
   /** The blank of a `CLOZE` question this door answers, from 0; absent for a whole question. */
   gap?: number;
 }
@@ -190,17 +192,30 @@ const choiceDoors = (
  */
 const doorSpots = (question: StudentQuestion, words: BooleanWords): DoorSpot[] | null => {
   if (question.type === 'TRUE_FALSE') {
-    return trueFalseDoors(words);
+    const options = trueFalseDoors(words).map(({ letter, label, response }) => ({
+      letter,
+      label,
+      response,
+    }));
+    return [{ kind: 'door', letter: '', label: '', response: undefined, options }];
   }
-  if (question.type === 'CALCULATED_MULTIPLE_CHOICE') {
-    return choiceDoors(responseField(question.payload, 'options'), option =>
-      formatCalculatedOption(Number(option)),
-    );
-  }
-  if (question.type !== 'MULTIPLE_CHOICE' || responseField(question.payload, 'multipleAnswers')) {
+  if (
+    question.type !== 'CALCULATED_MULTIPLE_CHOICE' &&
+    (question.type !== 'MULTIPLE_CHOICE' || responseField(question.payload, 'multipleAnswers'))
+  ) {
     return null;
   }
-  return choiceDoors(responseField(question.payload, 'options'), option => String(option));
+  const choices = responseField(question.payload, 'options');
+  if (!Array.isArray(choices) || choices.length < 2) return null;
+  const options = choices.map((option, index) => ({
+    letter: String.fromCharCode(65 + index),
+    label:
+      question.type === 'CALCULATED_MULTIPLE_CHOICE'
+        ? formatCalculatedOption(Number(option))
+        : String(option),
+    response: { selectedIndex: index },
+  }));
+  return [{ kind: 'door', letter: '', label: '', response: undefined, options }];
 };
 
 /**
@@ -475,8 +490,11 @@ export const savedOrder = (response: unknown, items: readonly string[]): string[
  * @returns true when the answer is this door's
  */
 export const isChosen = (door: DoorSpot, response: unknown): boolean =>
-  JSON.stringify(door.response) ===
-  JSON.stringify(door.gap === undefined ? response : clozeBlankResponse(response, door.gap));
+  door.options
+    ? response !== undefined &&
+      door.options.some(option => JSON.stringify(option.response) === JSON.stringify(response))
+    : JSON.stringify(door.response) ===
+      JSON.stringify(door.gap === undefined ? response : clozeBlankResponse(response, door.gap));
 
 /**
  * The blank of a `CLOZE` a spot belongs to.
