@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActivatedRoute, provideRouter } from '@angular/router';
@@ -19,11 +19,13 @@ import { PersonalKeyActivation } from '../../../admin/slices/10-llm-models/data-
 import { FunctionModelsService } from '../../../admin/slices/10-llm-models/data-access/function-models.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/data-access/ai-consumption.service';
-import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
+import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CohortAiSettingsPageComponent } from './cohort-ai-settings-page.component';
 
-@Component({ selector: 'app-course-ai-settings', template: '' })
-class SettingsStub {}
+@Component({ selector: 'app-course-ai-header', template: '' })
+class HeaderStub {
+  readonly withSwitches = input(true);
+}
 
 describe('CohortAiSettingsPageComponent', () => {
   const list = (): FakeHttpResource<readonly never[]> => fakeHttpResource<readonly never[]>([]);
@@ -86,8 +88,8 @@ describe('CohortAiSettingsPageComponent', () => {
       ],
     });
     TestBed.overrideComponent(CohortAiSettingsPageComponent, {
-      remove: { imports: [CourseAiSettingsComponent] },
-      add: { imports: [SettingsStub] },
+      remove: { imports: [CourseAiHeaderComponent] },
+      add: { imports: [HeaderStub] },
     });
     fixture = TestBed.createComponent(CohortAiSettingsPageComponent);
     fixture.detectChanges();

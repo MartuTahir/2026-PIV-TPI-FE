@@ -6,7 +6,6 @@ import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { httpStatusOf } from '../../../../core/models/problem-details.model';
-import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   LlmScope,
   MINE_SCOPE,
@@ -16,8 +15,8 @@ import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/da
 import { formatUsd } from '../../../admin/slices/17-ai-consumption/data-access/decimal-usd';
 import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/pages/llm-functions-panel/llm-functions-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
+import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
-import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
 
 /** Course models and personal providers for the teacher; administrators manage platform models. */
@@ -28,9 +27,8 @@ import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.compo
     GenericButton,
     GenericCallout,
     GenericSkeleton,
-    HelpHintComponent,
+    CourseAiHeaderComponent,
     CourseAiSectionNavComponent,
-    CourseAiSettingsComponent,
     LlmFunctionsPanelComponent,
     LlmProvidersPanelComponent,
     TPipe,

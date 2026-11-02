@@ -56,7 +56,7 @@ import { CourseAiConsumptionService } from '../../data-access/course-ai-consumpt
 import { isParticipantActive } from '../../data-access/cohort-groups.models';
 import { getParticipantDisplayName } from '../../data-access/cohort-participant.models';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
-import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
+import { CourseAiHeaderComponent } from '../../ui/course-ai-header/course-ai-header.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
 
@@ -97,7 +97,7 @@ interface CreditStudent {
     ErrorStateComponent,
     CourseTabHeaderComponent,
     CourseAiSectionNavComponent,
-    CourseAiSettingsComponent,
+    CourseAiHeaderComponent,
     CreditAmountComponent,
     HelpHintComponent,
     CourseCreditAdministrationComponent,
