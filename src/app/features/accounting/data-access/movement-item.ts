@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 
 import type { ItemKind } from '@2026-p4-fe/ui';
 
+import { errorStatus } from '../../../core/http';
 import { HttpGenericService } from '../../../core/http/http-generic.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import { itemArt } from './item-art';
@@ -31,6 +32,16 @@ export interface MovementItem {
 export function toMovementItem(order: BackendMarketOrder): MovementItem {
   const name = order.customName?.trim() ?? '';
   return { name: name === '' ? null : name, kind: itemArt(order.itemType ?? undefined).kind };
+}
+
+/**
+ * Whether the read of an order failed for a reason that may pass (the network, the server, a
+ * refused read). A 404 only means Mercado has no such order, which the detail already leaves out.
+ * @param error what the read of the order failed with, if it did
+ * @returns true when the detail should say the item could not be read
+ */
+export function orderReadFailed(error: unknown): boolean {
+  return !!error && errorStatus(error) !== 404;
 }
 
 /**

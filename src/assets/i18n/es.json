@@ -15937,6 +15937,7 @@
         "item": "Ítem adquirido",
         "itemFallback": "Ítem del Mercado",
         "itemLoading": "Cargando el ítem adquirido",
+        "itemFailed": "No pudimos leer el ítem",
         "movedItem": "Ítem",
         "usesLeft": "Usos restantes"
       },

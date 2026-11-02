@@ -443,6 +443,23 @@ describe('WalletMovementsComponent', () => {
       expect(field('Ítem adquirido')).toBeUndefined();
     });
 
+    it('says the item could not be read instead of leaving the row out', () => {
+      show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
+      fixture.componentRef.setInput('openItemFailed', true);
+      open();
+
+      expect(field('Ítem adquirido')).toBe('No pudimos leer el ítem');
+    });
+
+    it('keeps showing the item when it was read, even if a later read failed', () => {
+      show([{ ...coin('p', -150, 'Compra'), sourceReferenceId: 'order-1' }]);
+      fixture.componentRef.setInput('openItem', { name: 'Escudo épico', kind: 'shield' });
+      fixture.componentRef.setInput('openItemFailed', true);
+      open();
+
+      expect(field('Ítem adquirido')).toBe('Escudo épico');
+    });
+
     it('shows no item for a movement that bought nothing', () => {
       show([coin('credit', 30, 'Quiz')]);
       fixture.componentRef.setInput('openItem', { name: 'Escudo épico', kind: 'shield' });

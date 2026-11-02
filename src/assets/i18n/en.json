@@ -15937,6 +15937,7 @@
         "item": "Item bought",
         "itemFallback": "Mercado item",
         "itemLoading": "Loading the item bought",
+        "itemFailed": "We could not read the item",
         "movedItem": "Item",
         "usesLeft": "Uses left"
       },
