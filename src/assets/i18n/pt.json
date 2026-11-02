@@ -9213,6 +9213,8 @@
       },
       "sent": {
         "sending": "Entregando sua tentativa…",
+        "waitingItems": "Verificando o que aconteceu com seus itens…",
+        "seeResult": "Ver o resultado sem esperar",
         "title": "Entrega realizada com sucesso!"
       },
       "review": {

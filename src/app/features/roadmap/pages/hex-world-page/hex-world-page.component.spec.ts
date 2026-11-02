@@ -30,7 +30,7 @@ import { ChallengeAttemptService } from '../../data-access/challenge-attempt/cha
 import { ChallengeEntryItemsService } from '../../data-access/challenge-attempt/challenge-entry-items.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
-import { NodeFeedbackService } from '../../data-access/challenge-attempt/node-feedback.service';
+import { NodeFeedbackService } from '../../../challenges/data-access/node-feedback.service';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -3699,6 +3699,27 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
           remainingUses: null,
         }),
       ]);
+      fixture.destroy();
+    });
+
+    it('opens nothing back from a practical the student entered and left without delivering', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const feedback = TestBed.inject(NodeFeedbackService);
+      const delivered = vi.spyOn(feedback, 'attemptDelivered').mockReturnValue(of(false));
+      const view = vi.spyOn(comp, 'viewFeedback').mockResolvedValue();
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+
+      await comp.recapReturn(tower, 'left-open');
+      await comp.recapReturn(tower, undefined);
+
+      expect(delivered).toHaveBeenCalledOnce();
+      expect(view).not.toHaveBeenCalled();
+      expect(comp.feedback()).toBeNull();
+
+      delivered.mockReturnValue(of(true));
+      await comp.recapReturn(tower, 'delivered');
+      expect(view).toHaveBeenCalledWith(tower, 'delivered');
       fixture.destroy();
     });
 

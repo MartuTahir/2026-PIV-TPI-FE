@@ -36,10 +36,14 @@
             <strong>{{ itemNameKey(item.effect) | t }}</strong>
             <span class="item-recap-status">
               @if (item.pending) {
-                <span class="item-recap-mark item-recap-mark-pending" aria-hidden="true">…</span>
+                <span class="item-recap-mark" aria-hidden="true">
+                  <generic-icon name="clock" [size]="16" />
+                </span>
                 {{ 'challengeItemRecap.itemPending' | t }}
               } @else {
-                <span class="item-recap-mark" aria-hidden="true">{{ item.used ? '✓' : '◇' }}</span>
+                <span class="item-recap-mark" aria-hidden="true">
+                  <generic-status-icon [tone]="item.used ? 'success' : 'neutral'" [size]="16" />
+                </span>
                 {{ itemStatusKey(item.effect, item.used) | t }}
               }
             </span>

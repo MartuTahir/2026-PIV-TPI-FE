@@ -9213,6 +9213,8 @@
       },
       "sent": {
         "sending": "Submitting your attempt…",
+        "waitingItems": "Checking what happened to your items…",
+        "seeResult": "See the result without waiting",
         "title": "Submitted!"
       },
       "review": {

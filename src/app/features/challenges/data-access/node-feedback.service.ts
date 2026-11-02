@@ -2,10 +2,10 @@ import { HttpContext, HttpHeaders } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { catchError, defer, map, of, switchMap, type Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
-import { I18nPort } from '../../../../core/i18n';
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
-import { pollUntil } from '../../../challenges/theoretical-challenges/data-access/attempt-settlement.service';
+import { HttpGenericService } from '../../../core/http';
+import { I18nPort } from '../../../core/i18n';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { pollUntil } from './settlement-polling';
 
 /** Newest own attempts read to find whether Accounting settled the one just finished. */
 const SETTLEMENT_ATTEMPTS_PAGE = 10;
@@ -61,16 +61,20 @@ export interface AttemptFeedbackResult {
   } | null;
 }
 
-/** The fields of `GET /engine-challenge/attempts/me` read to tell a settled attempt. */
+/** The fields of `GET /engine-challenge/attempts/me` read to tell a delivered or settled attempt. */
 interface OwnAttemptsPage {
   content: readonly {
     detail: {
       attemptId: string;
+      status?: string;
       accountingSettlement?: unknown;
       accountingRejection?: unknown;
     };
   }[];
 }
+
+/** Statuses of an attempt still open: nothing was delivered yet. */
+const OPEN_ATTEMPT_STATUSES: ReadonlySet<string> = new Set(['PROVISIONING', 'STARTED']);
 
 /**
  * Whether the summary already tells the fate of every reserved item: there is none, or each one
@@ -80,6 +84,69 @@ export function itemOutcomeKnown(summary: AttemptFeedbackSummary): boolean {
   const result = summary.result;
   const consumed = new Set(result?.consumedItemIds ?? []);
   return (result?.reservedItems ?? []).every(item => consumed.has(item.itemInstanceId));
+}
+
+/** One challenge item in the recap, with its authoritative consumption and remaining-charge state. */
+export interface AttemptItemRecapItem {
+  id: string;
+  effect: string;
+  kind: 'shield' | 'xp-boost' | 'coins-boost' | 'chest';
+  used: boolean;
+  /** Accounting had not settled the attempt yet: whether the item was spent is still unknown. */
+  pending: boolean;
+  remainingUses: number | null;
+  maxCharges: number | null;
+  bonusXp: number | null;
+}
+
+/** The icon of each item effect; an effect without its own icon shows a chest. */
+export const ITEM_RECAP_KINDS: Readonly<Record<string, AttemptItemRecapItem['kind']>> = {
+  ABSORB_FAILURE: 'shield',
+  BOOST_XP: 'xp-boost',
+  BOOST_COINS: 'coins-boost',
+};
+
+/** The charges an item has left, as the student's inventory reads them. */
+export interface ItemCharges {
+  itemInstanceId: string;
+  remainingUses?: number | null;
+  maxCharges?: number | null;
+}
+
+/**
+ * The recap of the items an attempt entered with: whether each was used, or is still pending, and
+ * the charges it has left.
+ * @param summary   the attempt's summary, from {@link NodeFeedbackService.settledSummary}
+ * @param inventory the student's items, or `null` while they are not read: a used item missing
+ *   from a read inventory has no charges left
+ */
+export function itemRecapItems(
+  summary: AttemptFeedbackSummary | null | undefined,
+  inventory: readonly ItemCharges[] | null,
+): AttemptItemRecapItem[] {
+  const result = summary?.result;
+  if (!result) return [];
+  const consumed = result.consumedItemIds ?? [];
+  const xpBonus =
+    result.experienceBreakdown?.modifiers?.find(modifier => modifier.type === 'ITEM_XP_BOOST')
+      ?.bonusXp ?? null;
+  return (result.reservedItems ?? []).map(item => {
+    const used = itemWasUsed(result, item);
+    const pending = !!summary.itemsPending && !consumed.includes(item.itemInstanceId);
+    const charges = inventory?.find(entry => entry.itemInstanceId === item.itemInstanceId);
+    return {
+      id: item.itemInstanceId,
+      effect: item.itemEffect,
+      kind: ITEM_RECAP_KINDS[item.itemEffect] ?? 'chest',
+      used,
+      pending,
+      remainingUses: pending
+        ? null
+        : (charges?.remainingUses ?? (used && inventory !== null ? 0 : null)),
+      maxCharges: charges?.maxCharges ?? null,
+      bonusXp: item.itemEffect === 'BOOST_XP' ? xpBonus : null,
+    };
+  });
 }
 
 /**
@@ -113,6 +180,7 @@ export class NodeFeedbackService {
     );
   }
 
+  /** @param options `quiet` skips the global toast, for a screen that shows the failure itself. */
   summary(attemptId: string, options?: { quiet?: boolean }): Observable<AttemptFeedbackSummary> {
     const headers = new HttpHeaders({ 'Accept-Language': this.i18n.lang() });
     return this.http.get<AttemptFeedbackSummary>(
@@ -152,19 +220,35 @@ export class NodeFeedbackService {
     );
   }
 
+  /**
+   * Whether the student delivered the attempt: it is among their newest ones and no longer open.
+   * Quiet, and false when it cannot be told: entering a practical and leaving it untouched must
+   * not open the result of an older attempt.
+   */
+  attemptDelivered(attemptId: string): Observable<boolean> {
+    return this.ownAttempt(attemptId).pipe(
+      map(detail => !!detail?.status && !OPEN_ATTEMPT_STATUSES.has(detail.status)),
+      catchError(() => of(false)),
+    );
+  }
+
   /** One read of whether Accounting settled (or rejected) the attempt; `undefined` on failure. */
   private accountingSettled(attemptId: string): Observable<boolean | undefined> {
+    return this.ownAttempt(attemptId).pipe(
+      map(detail => !!detail && (!!detail.accountingSettlement || !!detail.accountingRejection)),
+      catchError(() => of(undefined)),
+    );
+  }
+
+  /** The attempt among the student's newest ones, quietly; `undefined` when it is not there. */
+  private ownAttempt(
+    attemptId: string,
+  ): Observable<OwnAttemptsPage['content'][number]['detail'] | undefined> {
     return defer(() =>
       this.http.get<OwnAttemptsPage>(
         `/engine-challenge/attempts/me?page=0&size=${SETTLEMENT_ATTEMPTS_PAGE}`,
         { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
       ),
-    ).pipe(
-      map(page => {
-        const detail = page.content.find(entry => entry.detail.attemptId === attemptId)?.detail;
-        return !!detail && (!!detail.accountingSettlement || !!detail.accountingRejection);
-      }),
-      catchError(() => of(undefined)),
-    );
+    ).pipe(map(page => page.content.find(entry => entry.detail.attemptId === attemptId)?.detail));
   }
 }

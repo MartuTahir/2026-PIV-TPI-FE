@@ -113,15 +113,12 @@ import { ChallengeEntryConfirmComponent } from '../../ui/challenge-entry-confirm
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import {
   NodeFeedbackService,
-  itemWasUsed,
+  itemRecapItems,
   type AttemptFeedbackSummary,
   type NodeCountedAttempt,
-} from '../../data-access/challenge-attempt/node-feedback.service';
+} from '../../../challenges/data-access/node-feedback.service';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
-import {
-  AttemptItemRecapComponent,
-  type AttemptItemRecapItem,
-} from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
+import { AttemptItemRecapComponent } from '../../../challenges/ui/attempt-item-recap/attempt-item-recap.component';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
@@ -207,14 +204,6 @@ function firstMissingNodeId(missing?: MissingRule): string | undefined {
 
 /** How long the controls line stays on screen after entering the unit. */
 const HINT_MS = 8000;
-
-type FeedbackItemIconKind = AttemptItemRecapItem['kind'];
-
-const FEEDBACK_ITEM_ICONS: Readonly<Record<string, FeedbackItemIconKind>> = {
-  ABSORB_FAILURE: 'shield',
-  BOOST_XP: 'xp-boost',
-  BOOST_COINS: 'coins-boost',
-};
 
 const CAMERA_KEYS: Record<string, View> = {
   Digit1: 'first',
@@ -1005,30 +994,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
   } | null>(null);
   protected readonly feedbackItems = computed(() => {
     const fb = this.feedback();
-    const result = fb?.recapSummary?.result;
-    if (fb?.status !== 'ready' || !result) return [];
-    const itemsPending = !!fb.recapSummary?.itemsPending;
-    const inventory = this.myItems.value()?.items ?? [];
-    const xpBonus =
-      result.experienceBreakdown?.modifiers?.find(modifier => modifier.type === 'ITEM_XP_BOOST')
-        ?.bonusXp ?? null;
-    return (result.reservedItems ?? []).map(item => {
-      const used = itemWasUsed(result, item);
-      const pending = itemsPending && !(result.consumedItemIds ?? []).includes(item.itemInstanceId);
-      const inventoryItem = inventory.find(entry => entry.itemInstanceId === item.itemInstanceId);
-      return {
-        id: item.itemInstanceId,
-        effect: item.itemEffect,
-        kind: FEEDBACK_ITEM_ICONS[item.itemEffect] ?? 'chest',
-        used,
-        pending,
-        remainingUses: pending
-          ? null
-          : (inventoryItem?.remainingUses ?? (used && this.myItems.hasValue() ? 0 : null)),
-        maxCharges: inventoryItem?.maxCharges ?? null,
-        bonusXp: item.itemEffect === 'BOOST_XP' ? xpBonus : null,
-      };
-    });
+    if (fb?.status !== 'ready') return [];
+    return itemRecapItems(
+      fb.recapSummary,
+      this.myItems.hasValue() ? (this.myItems.value()?.items ?? []) : null,
+    );
   });
   protected readonly countedAttempts = signal(new Map<string, NodeCountedAttempt>());
   private readonly countedAttemptReads = new Set<string>();
@@ -1434,7 +1404,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           const tower = this.layout?.modules.find(
             module => module.moduleId === savedPos.challengeNodeId,
           );
-          if (tower) void this.viewFeedback(tower, savedPos.challengeAttemptId);
+          if (tower) void this.recapReturn(tower, savedPos.challengeAttemptId);
         }
       },
       (e: unknown) => {
@@ -2290,6 +2260,18 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     } catch {
       this.feedback.set({ tower, status: 'error', step: 'summary' });
     }
+  }
+
+  /**
+   * Back from a practical: its result and items show only when the student delivered that attempt.
+   * Entering and leaving without handing anything in (or an attempt never created) opens nothing,
+   * never the result of an older attempt.
+   * @param attemptId the attempt opened at the tower, when the Motor created it
+   */
+  async recapReturn(tower: ModulePlaced, attemptId: string | undefined): Promise<void> {
+    if (!attemptId) return;
+    const delivered = await firstValueFrom(this.nodeFeedback.attemptDelivered(attemptId));
+    if (delivered) await this.viewFeedback(tower, attemptId);
   }
 
   continueFeedback(): void {

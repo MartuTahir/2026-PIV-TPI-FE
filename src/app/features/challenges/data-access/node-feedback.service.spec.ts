@@ -3,13 +3,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
-import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
-import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import {
-  SETTLEMENT_ASKS,
-  SETTLEMENT_RETRY_MS,
-} from '../../../challenges/theoretical-challenges/data-access/attempt-settlement.service';
+import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
+import { provideSpanishI18n } from '../../../core/i18n/i18n-testing';
+import { SETTLEMENT_ASKS, SETTLEMENT_RETRY_MS } from './settlement-polling';
 import {
   NodeFeedbackService,
   itemWasUsed,
@@ -120,6 +117,35 @@ describe('NodeFeedbackService', () => {
       summaryItems: [
         { severity: 'warning', message: 'Revisar', code: 'R1', file: 'main.java', line: 4 },
       ],
+    });
+  });
+
+  describe('attemptDelivered', () => {
+    const page = (status: string): object => ({
+      content: [{ detail: { attempt_id: 'attempt-1', status } }],
+    });
+    const delivered = (
+      respond: (request: ReturnType<HttpTestingController['expectOne']>) => void,
+    ): Promise<boolean> =>
+      new Promise<boolean>(resolve => {
+        service.attemptDelivered('attempt-1').subscribe(resolve);
+        respond(http.expectOne(ATTEMPTS_URL));
+      });
+
+    it('tells a delivered attempt from one the student left open', async () => {
+      expect(await delivered(request => request.flush(page('SUBMITTED')))).toBe(true);
+      expect(await delivered(request => request.flush(page('COMPLETED')))).toBe(true);
+      expect(await delivered(request => request.flush(page('STARTED')))).toBe(false);
+      expect(await delivered(request => request.flush(page('PROVISIONING')))).toBe(false);
+    });
+
+    it('says no when the attempt is not among the newest or the read fails', async () => {
+      expect(await delivered(request => request.flush({ content: [] }))).toBe(false);
+      expect(
+        await delivered(request =>
+          request.flush('down', { status: 503, statusText: 'Unavailable' }),
+        ),
+      ).toBe(false);
     });
   });
 

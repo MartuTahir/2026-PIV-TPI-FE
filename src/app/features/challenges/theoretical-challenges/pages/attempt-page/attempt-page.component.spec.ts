@@ -31,7 +31,7 @@ import {
 import { AttemptSettlementService } from '../../data-access/attempt-settlement.service';
 import { IntegrityTelemetryService } from '../../data-access/integrity-telemetry.service';
 import { SyncChannelService } from '../../../../roadmap/data-access/roadmap/sync-channel.service';
-import { NodeFeedbackService } from '../../../../roadmap/data-access/challenge-attempt/node-feedback.service';
+import { NodeFeedbackService } from '../../../data-access/node-feedback.service';
 import {
   AUTOSAVE_DELAY_MS,
   AttemptPageComponent,
@@ -2301,6 +2301,36 @@ describe('AttemptPageComponent', () => {
         expect(host().querySelector('app-attempt-item-recap')).toBeNull();
         expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
         expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('lets the student skip the wait for the items once the delivery is in, and shows the result', () => {
+        const feedback = TestBed.inject(NodeFeedbackService) as unknown as {
+          settledSummary: ReturnType<typeof vi.fn>;
+        };
+        // Accounting never answers: without the way out the spinner would stay.
+        const pendingItems = new Subject<never>();
+        feedback.settledSummary.mockReturnValue(pendingItems);
+        service.submit.mockReturnValue(of(graded(80)));
+        const page = render();
+
+        page.submit();
+        fixture.detectChanges();
+        expect(button('theoretical.attempt.sent.seeResult')).toBeUndefined();
+
+        vi.advanceTimersByTime(MIN_SENDING_MS);
+        fixture.detectChanges();
+        expect(page.delivery()).toBe('sending');
+        expect(dialogs().sent?.textContent).toContain('theoretical.attempt.sent.waitingItems');
+
+        button('theoretical.attempt.sent.seeResult')?.querySelector('button')?.click();
+        fixture.detectChanges();
+        expect(pendingItems.observed).toBe(false);
+        expect(page.delivery()).toBe('sent');
+
+        vi.advanceTimersByTime(SENT_MS);
+        fixture.detectChanges();
+        expect(host().querySelector('app-attempt-item-recap')).toBeNull();
+        expect(host().querySelector('.attempt-detail')?.textContent).toContain('80,00');
       });
 
       it('announces the delivery status in a live region, not in a modal', () => {

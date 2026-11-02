@@ -568,7 +568,6 @@ export class AttemptReviewPageComponent {
   readonly attemptId = input.required<string>();
   readonly courseId = input<string>();
   readonly challengeId = input<string>();
-  readonly sectionId = input<string>();
 
   /** True while the data is on its way. */
   readonly loading = signal(true);
@@ -635,6 +634,7 @@ export class AttemptReviewPageComponent {
     if (this.roadmapReturn.target()) return 'challengePreview.backToRoadmap';
     return this.courseId() ? 'myAttempts.title' : 'theoretical.attempt.review.back';
   });
+
   /** The notice of a state without a final grade, or null. */
   readonly notice = computed(() => STATUS_NOTICES[this.review()?.status ?? ''] ?? null);
 

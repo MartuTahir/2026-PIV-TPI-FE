@@ -75,7 +75,7 @@
 .item-recap-visual-used::before {
   position: absolute;
   inset: 0;
-  border: 1px solid color-mix(in srgb, var(--tpi-primary) 55%, transparent);
+  border: var(--border-width) solid color-mix(in srgb, var(--tpi-primary) 55%, transparent);
   border-radius: 50%;
   content: '';
   animation: recap-halo 1000ms ease-out 180ms both;
@@ -124,7 +124,7 @@
   position: absolute;
   width: 4rem;
   height: 4rem;
-  border: 2px solid var(--tpi-warning);
+  border: calc(2 * var(--border-width)) solid var(--tpi-warning);
   border-radius: 50%;
   content: '';
   animation: recap-coins-burst 900ms ease-out 260ms both;
@@ -153,11 +153,7 @@
 }
 
 .item-recap-mark {
-  color: var(--tpi-success);
-  font-weight: 700;
-}
-
-.item-recap-mark-pending {
+  display: inline-flex;
   color: var(--tpi-warning);
 }
 
