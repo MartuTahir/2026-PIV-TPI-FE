@@ -91,6 +91,7 @@ describe('SystemSettingsPageComponent', () => {
 
   /** The Users switch only loads for a platform session with the capability. */
   let gitLinkEnabled: ReturnType<typeof signal<boolean>>;
+  let trustedDevicesEnabled: ReturnType<typeof signal<boolean>>;
   /** The stored repository linking setting; `undefined` stands for a failed load. */
   let gitLinkStored: ReturnType<typeof signal<GitLinkSettings | undefined>>;
   let gitLinkReload: ReturnType<typeof vi.fn>;
@@ -132,6 +133,7 @@ describe('SystemSettingsPageComponent', () => {
 
   beforeEach(() => {
     gitLinkEnabled = signal(false);
+    trustedDevicesEnabled = signal(true);
     gitLinkStored = signal<GitLinkSettings | undefined>({
       gitLinkRequired: true,
       updatedAt: '2026-10-19T10:00:00Z',
@@ -147,12 +149,9 @@ describe('SystemSettingsPageComponent', () => {
         updatedByName: 'Grace Hopper',
       }),
     );
-    trustedStored = signal<TrustedDevicesSetting | undefined>({
-      devices: 5,
-      scope: 'ORGANIZATION',
-    });
+    trustedStored = signal<TrustedDevicesSetting | undefined>({ devices: 5 });
     trustedReload = vi.fn();
-    trustedUpdate = vi.fn((devices: number) => of({ devices, scope: 'ORGANIZATION' as const }));
+    trustedUpdate = vi.fn((devices: number) => of({ devices }));
     canManageSystemSettings = signal(true);
     canManageOrganizationGit = signal(true);
     canManageParameters = signal(true);
@@ -199,6 +198,7 @@ describe('SystemSettingsPageComponent', () => {
           useValue: {
             can: (capability: string): boolean => {
               if (capability === 'manageOrganizationGitLinkSettings') return gitLinkEnabled();
+              if (capability === 'manageOrganizationTrustedDevices') return trustedDevicesEnabled();
               if (capability === 'manageParameters') return canManageParameters();
               if (capability === 'manageSystemSettings') return canManageSystemSettings();
               if (capability === 'manageOrganizationGit') return canManageOrganizationGit();
@@ -1446,7 +1446,7 @@ describe('SystemSettingsPageComponent', () => {
     expect(levels.slice(1).every(level => level === 2)).toBe(true);
   });
 
-  describe('trusted devices (PAR-27)', () => {
+  describe('trusted devices of the organization', () => {
     const group = (): HTMLElement =>
       element.querySelector<HTMLElement>('fieldset[data-settings-group="trustedDevices"]')!;
     const summary = (): string =>
@@ -1462,15 +1462,6 @@ describe('SystemSettingsPageComponent', () => {
       expect(group().textContent).toContain('Con 0 la función se desactiva.');
       expect(summary()).toContain('Dispositivos de confianza Hasta 5 por usuario');
       expect(button('Guardar cambios').disabled).toBe(true);
-    });
-
-    it('disables the field and excludes it from edits when its scope is platform-only', () => {
-      trustedStored.set({ devices: 5, scope: 'PLATFORM' });
-      fixture.detectChanges();
-
-      expect(trustedDevicesInput().disabled).toBe(true);
-      expect(button('Guardar cambios').disabled).toBe(true);
-      expect(trustedUpdate).not.toHaveBeenCalled();
     });
 
     it('names it as pending as soon as the maximum changes', () => {
@@ -1492,21 +1483,46 @@ describe('SystemSettingsPageComponent', () => {
 
       await submit();
 
-      expect(trustedUpdate.mock.calls).toEqual([[3, 'ORGANIZATION']]);
-      expect(trustedStored()).toEqual({ devices: 3, scope: 'ORGANIZATION' });
+      expect(trustedUpdate.mock.calls).toEqual([[3]]);
+      expect(trustedStored()).toEqual({ devices: 3 });
       expect(trustedDevicesInput().value).toBe('3');
       expect(toast.success).toHaveBeenCalled();
       expect(element.textContent).toContain('Guardado a las');
       expect(button('Guardar cambios').disabled).toBe(true);
     });
 
-    it('saves 0, which turns the feature off, and says so in the preview', async () => {
+    it('asks first before saving 0, which removes the devices of every user', async () => {
       type(trustedDevicesInput(), '0');
       expect(summary()).toContain('Dispositivos de confianza Desactivados');
 
       await submit();
 
-      expect(trustedUpdate.mock.calls).toEqual([[0, 'ORGANIZATION']]);
+      expect(trustedUpdate).not.toHaveBeenCalled();
+      expect(confirmation()?.textContent).toContain('Dispositivos de confianza');
+      expect(confirmation()?.textContent).toContain('Antes: 5');
+      expect(confirmation()?.textContent).toContain('Después: Desactivados');
+
+      button('Aplicar a toda la plataforma').click();
+      await settle();
+
+      expect(trustedUpdate.mock.calls).toEqual([[0]]);
+    });
+
+    it('does not ask when the maximum only goes down, since most devices stay', async () => {
+      type(trustedDevicesInput(), '1');
+
+      await submit();
+
+      expect(confirmation()).toBeNull();
+      expect(trustedUpdate.mock.calls).toEqual([[1]]);
+    });
+
+    it('is not shown, nor read, without the organization capability', () => {
+      trustedDevicesEnabled.set(false);
+      fixture.detectChanges();
+
+      expect(group()).toBeNull();
+      expect(summary()).not.toContain('Dispositivos de confianza');
     });
 
     it('saves it together with the system settings that changed, each with its own PUT', async () => {
@@ -1517,7 +1533,7 @@ describe('SystemSettingsPageComponent', () => {
       await submit();
 
       expect(update.mock.calls).toEqual([['SYS-04', 'en-US']]);
-      expect(trustedUpdate.mock.calls).toEqual([[2, 'ORGANIZATION']]);
+      expect(trustedUpdate.mock.calls).toEqual([[2]]);
     });
 
     it('does not send the maximum when only another setting changed', async () => {
@@ -1634,7 +1650,7 @@ describe('SystemSettingsPageComponent', () => {
       button('Aplicar a toda la plataforma').click();
       await settle();
 
-      expect(trustedUpdate.mock.calls).toEqual([[4, 'ORGANIZATION']]);
+      expect(trustedUpdate.mock.calls).toEqual([[4]]);
       expect(trustedDevicesInput().value).toBe('4');
       expect(selects()[1].getAttribute('aria-invalid')).toBe('true');
       expect(toast.warning).toHaveBeenCalled();

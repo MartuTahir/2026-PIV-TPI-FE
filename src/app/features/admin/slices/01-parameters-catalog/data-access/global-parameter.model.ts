@@ -77,9 +77,9 @@ export function isDynamicParameterKey(key: string | null | undefined): boolean {
 }
 
 /**
- * Parameters edited in the system settings screen (`/admin/settings`) instead of the catalog, so
- * the catalog does not list them twice: PAR-26, institutional email domains, and PAR-27, the
- * maximum of trusted devices per user.
+ * Parameters the catalog does not list because the system settings screen (`/admin/settings`)
+ * covers them: PAR-26, institutional email domains, and PAR-27, the platform value of the maximum
+ * of trusted devices, which each organization replaces with its own in that screen (Users).
  */
 export const PARAMETERS_EDITED_IN_SETTINGS: readonly string[] = ['PAR-26', 'PAR-27'];
 
