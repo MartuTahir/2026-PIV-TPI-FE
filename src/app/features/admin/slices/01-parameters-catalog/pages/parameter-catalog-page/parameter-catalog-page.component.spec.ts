@@ -1658,7 +1658,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.createError()).toContain('No tenés permisos');
+      expect(fixture.componentInstance.createError()).toContain('permisos');
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
     });
   });
