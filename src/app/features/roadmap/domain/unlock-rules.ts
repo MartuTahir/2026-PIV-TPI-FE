@@ -190,8 +190,23 @@ export function unitRuleCandidates(sections: Section[], sectionId: string): Rule
       };
     });
   const known = new Set(candidates.map(candidate => candidate.id));
+  // The legacy unit wizard is read-only for typed node rules, but still needs names for its summary.
+  const nodeNames = new Map(
+    all.flatMap(section => section.activities.map(node => [node.id, node.name] as const)),
+  );
+  const savedNodes = own.rule
+    ? ruleLeavesTyped(own.rule, 'section').filter(ref => ref.kind === 'node')
+    : [];
   return [
     ...candidates,
+    ...savedNodes
+      .filter(ref => !known.has(ref.id))
+      .map(ref => ({
+        id: ref.id,
+        name: nodeNames.get(ref.id) ?? ref.id,
+        blocked: true,
+        misplaced: false,
+      })),
     ...[...saved]
       .filter(id => id !== sectionId && !known.has(id))
       .map(id => ({

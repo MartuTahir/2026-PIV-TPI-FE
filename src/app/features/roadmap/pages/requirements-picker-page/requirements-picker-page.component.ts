@@ -111,6 +111,10 @@ interface UnitContent {
   readonly type: string;
   /** How many elements the node's saved rule requires, groups included; 0 hides the lock. */
   readonly requires: number;
+  readonly picked: boolean;
+  readonly eligible: boolean;
+  readonly short: string;
+  readonly full: string;
 }
 
 /**
@@ -369,7 +373,12 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
     if (!canvas) return new Set<string>();
     return new Set(
       this.owner() === 'section'
-        ? canvas.units.filter(unit => unit.eligible).map(unit => unit.id)
+        ? [
+            ...canvas.units.filter(unit => unit.eligible).map(unit => unit.id),
+            ...requirementItemsOf(canvas)
+              .filter(item => item.eligible)
+              .map(item => item.id),
+          ]
         : requirementItemsOf(canvas)
             .filter(item => item.eligible && !item.self)
             .map(item => item.id),
@@ -555,13 +564,42 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
     const query = searchable(this.search());
     const filter = this.listFilter();
     const unit = this.unitFilter();
-    return this.allCandidates().filter(
-      candidate =>
-        (!query || searchable(`${candidate.name} ${candidate.meta}`).includes(query)) &&
-        (unit === ALL_UNITS || candidate.unitId === unit) &&
-        (filter === 'all' ||
-          (filter === 'picked' ? candidate.picked : candidate.eligible && !candidate.picked)),
-    );
+    return this.allCandidates().flatMap(candidate => {
+      const unitMatches =
+        !query || searchable(`${candidate.name} ${candidate.meta}`).includes(query);
+      const nodeMatches = query
+        ? candidate.contents.filter(node => searchable(node.name).includes(query))
+        : [];
+      if (
+        (!unitMatches && nodeMatches.length === 0) ||
+        (unit !== ALL_UNITS && candidate.unitId !== unit)
+      )
+        return [];
+      if (filter === 'picked' && !candidate.picked && !candidate.contents.some(node => node.picked))
+        return [];
+      if (
+        filter === 'available' &&
+        !(candidate.eligible && !candidate.picked) &&
+        !candidate.contents.some(node => node.eligible && !node.picked)
+      )
+        return [];
+      const autoOpen =
+        (filter === 'picked' && candidate.contents.some(node => node.picked)) ||
+        nodeMatches.length > 0;
+      const contents = candidate.contents.filter(
+        node =>
+          (filter !== 'picked' || !autoOpen || node.picked) &&
+          (!query || nodeMatches.length === 0 || searchable(node.name).includes(query)),
+      );
+      return [
+        {
+          ...candidate,
+          contents,
+          autoOpen,
+          pickedNodeCount: candidate.contents.filter(node => node.picked).length,
+        },
+      ];
+    });
   });
 
   /**
@@ -571,11 +609,20 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
   private unitContents(unitId: string): UnitContent[] {
     const section = this.sectionsById().get(unitId);
     if (!section) return [];
+    const items = new Map(
+      this.canvas()
+        ?.units.find(unit => unit.id === unitId)
+        ?.items.map(item => [item.id, item]) ?? [],
+    );
+    const picked = new Set(this.leafIds());
     return section.activities.filter(isEditableActivity).map(node => ({
       id: node.id,
       name: node.name,
       type: this.i18n.t(NODE_TYPE_LABEL[node.type]),
       requires: ruleLeaves(savedNodeRuleOf(node, this.store.connections())).length,
+      picked: picked.has(node.id),
+      eligible: items.get(node.id)?.eligible ?? false,
+      ...this.refusal(items.get(node.id)?.reasons ?? []),
     }));
   }
 
@@ -592,15 +639,34 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * The chevron of a unit card: unfolds it and folds any other one, or folds it when it was open.
    * Exploring never picks or unpicks the unit.
    */
+  readonly closedAutoId = linkedSignal({
+    source: this.ownerKey,
+    computation: (): string | null => null,
+  });
+
+  isOpen(item: { id: string; autoOpen: boolean }): boolean {
+    return this.expandedId() === item.id || (item.autoOpen && this.closedAutoId() !== item.id);
+  }
+
   toggleExpanded(id: string): void {
-    this.expandedId.set(this.expandedId() === id ? null : id);
+    const item = this.candidates().find(candidate => candidate.id === id);
+    if (!item) return;
+    if (this.isOpen(item)) {
+      this.expandedId.set(null);
+      this.closedAutoId.set(id);
+    } else {
+      this.closedAutoId.set(null);
+      this.expandedId.set(id);
+    }
   }
 
   /**
    * Whether anything can be picked at all. False shows the "nothing can be a prerequisite" note
    * instead of the "no matches" row, since no search or filter would change it.
    */
-  readonly hasCandidates = computed(() => this.allCandidates().some(item => item.eligible));
+  readonly hasCandidates = computed(() =>
+    this.allCandidates().some(item => item.eligible || item.contents.some(node => node.eligible)),
+  );
 
   /** «N nodos» of a unit card, singular for one. */
   private countText(n: number): string {
@@ -640,6 +706,15 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
    * the policy is checked again against the latest draft; a refusal is only announced and leaves
    * the draft as it was. New picks go to the main rule, never into a group.
    */
+  private leafTypeOf(id: string): 'NODE' | 'SECTION' | undefined {
+    const canvas = this.canvas();
+    if (!canvas) return undefined;
+    if (this.owner() === 'section' && requirementItemsOf(canvas).some(item => item.id === id))
+      return 'NODE';
+    if (this.owner() === 'node' && canvas.units.some(unit => unit.id === id)) return 'SECTION';
+    return undefined;
+  }
+
   toggleCandidate(id: string): void {
     const name = this.nameOf(id);
     if (this.leafIds().includes(id)) {
@@ -647,7 +722,14 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
       this.announcement.set(this.i18n.t('requirementsPicker.announce.unpicked', { name }));
       return;
     }
-    const result = applyCandidateBatch(this.draft(), [id], ROOT_GROUP, 'active', this.verdictOf());
+    const result = applyCandidateBatch(
+      this.draft(),
+      [id],
+      ROOT_GROUP,
+      'active',
+      this.verdictOf(),
+      id => this.leafTypeOf(id),
+    );
     if (!result.ok) {
       this.announcement.set(this.i18n.t('requirementsPicker.announce.batchRejected'));
       return;
@@ -702,7 +784,11 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
         section ? 'requirementsPicker.access.noneUnits' : 'requirementsPicker.access.noneNodes',
       );
     }
-    const kind = section ? 'Unit' : 'Node';
+    const kind = section
+      ? this.leafIds().some(id => this.leafTypeOf(id) === 'NODE')
+        ? 'Element'
+        : 'Unit'
+      : 'Node';
     return this.i18n.t(
       n === 1 ? `requirementsPicker.access.one${kind}` : `requirementsPicker.access.many${kind}s`,
       { n },
@@ -817,7 +903,11 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
         name: this.nameOf(this.leafIds()[0]),
       });
     } else {
-      const kind = section ? 'Units' : 'Nodes';
+      const kind = section
+        ? this.leafIds().some(id => this.leafTypeOf(id) === 'NODE')
+          ? 'Elements'
+          : 'Units'
+        : 'Nodes';
       const mode = draft.op === 'OR' ? 'any' : 'all';
       title = this.i18n.t(`requirementsPicker.summary.${mode}${kind}`, { n });
     }
@@ -1027,6 +1117,7 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
         target,
         'active',
         this.verdictOf(),
+        id => this.leafTypeOf(id),
       );
       return result.ok && result.added.length > 0 ? result.draft : null;
     });
@@ -1210,6 +1301,9 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
     if (!canvas) return positions;
     if (this.owner() === 'section') {
       canvas.units.forEach(unit => positions.set(unit.id, unit.order));
+      requirementItemsOf(canvas).forEach(item =>
+        positions.set(item.id, canvas.units.length + item.index),
+      );
     } else {
       requirementItemsOf(canvas).forEach(item => positions.set(item.id, item.index));
     }

@@ -39,6 +39,7 @@ import {
   ruleGroup,
   ruleLeaf,
   ruleLeaves,
+  ruleLeavesTyped,
 } from '../../domain/rule-tree';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 
@@ -348,12 +349,15 @@ export class RulesWizardComponent {
 
   /**
    * A saved rule the editor cannot say: more levels of groups than it offers, a unit rule with
-   * groups, or a node rule that asks for XP. It is shown, never rewritten.
+   * groups or nodes, or a node rule that asks for XP. It is shown, never rewritten.
    */
   readonly unsupported = computed(() => {
     const saved = this.rule();
     if (!saved) return false;
-    if (this.kind() === 'unit') return isNestedRule(saved);
+    if (this.kind() === 'unit')
+      return (
+        isNestedRule(saved) || ruleLeavesTyped(saved, 'section').some(ref => ref.kind === 'node')
+      );
     return ruleDepth(saved) > MAX_RULE_DEPTH || hasMinXp(saved);
   });
 
