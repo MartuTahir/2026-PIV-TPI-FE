@@ -7,12 +7,17 @@ import {
   ComponentFunction,
   ExistingComponentRef,
 } from './component-add.models';
+import { WebStackOption, readableTechnologyName } from './technology-selection.models';
 
 /** Public composition document of a challenge, on the `main` branch. */
 export const COMPOSITION_PATH = '.tpi/composition.json';
 
 /** Private evaluation document of a challenge, on the `tests` branch. */
 export const COMPOSITION_EVALUATION_PATH = 'tests/composition-evaluation.json';
+
+/** Model that publishes which components, and which web stacks, the platform offers. */
+export const CAPABILITIES_ENDPOINT =
+  '/practical-challenge/technology-catalog/composition-capabilities';
 
 /** The ref the backend reads for an absent branch. */
 const ZERO_SHA = '0'.repeat(40);
@@ -33,6 +38,19 @@ export interface CompositionCapabilityWire {
 export interface CompositionCapabilitiesWire {
   readonly maxComponents: number;
   readonly capabilities: readonly CompositionCapabilityWire[];
+  /** Stacks the platform offers for a backend; the backend omits the key when it has none. */
+  readonly webStacks?: readonly WebStackWire[] | null;
+}
+
+/** One (technology, framework, persistence) stack of the same capability model. */
+export interface WebStackWire {
+  readonly stackId: string;
+  readonly technologyId: string;
+  readonly framework?: string | null;
+  readonly persistence?: string | null;
+  readonly mode?: string | null;
+  readonly available: boolean;
+  readonly unavailableReason?: string | null;
 }
 
 /** The part of `GET /challenges/{id}/composition` this screen reads. */
@@ -76,6 +94,10 @@ export interface ScaffoldPreviewRequest {
     readonly evaluationJson?: string;
     readonly paths: readonly string[];
   };
+  /** Web stack of the new component (`stack_id` on the wire); absent when none was chosen. */
+  readonly stackId?: string;
+  /** Ask for the example endpoints (`include_examples` on the wire); absent when not asked. */
+  readonly includeExamples?: boolean;
 }
 
 /** Body of `POST /challenges/{id}/composition/initial-preview`; its answer is a scaffold preview. */
@@ -134,6 +156,35 @@ export function toAddTechnologies(
 }
 
 /**
+ * Web stacks the platform offers for a backend, exactly as the capability model publishes them.
+ * An entry without an id names no stack to send, so it is dropped; an entry the backend does not
+ * offer is kept, unavailable, with the code of the reason it gave for the screen to translate.
+ * @param wire the capability model, absent while it was not read
+ * @param names display names by catalog id; an id without a name reads as a readable fallback
+ * @returns the stacks in the order the backend listed them, empty when it published none
+ */
+export function toWebStacks(
+  wire: CompositionCapabilitiesWire | undefined,
+  names: ReadonlyMap<string, string>,
+): readonly WebStackOption[] {
+  return (wire?.webStacks ?? []).flatMap((stack): WebStackOption[] => {
+    if (!stack.stackId) return [];
+    const available = stack.available === true;
+    return [
+      {
+        id: stack.stackId,
+        technologyId: stack.technologyId,
+        technology: names.get(stack.technologyId) ?? readableTechnologyName(stack.technologyId),
+        framework: stack.framework ?? null,
+        persistence: stack.persistence ?? null,
+        available,
+        reasonCode: available ? null : (stack.unavailableReason ?? null),
+      },
+    ];
+  });
+}
+
+/**
  * Components the composition already holds, to keep a new id and root clear of them.
  * @param read the composition read of the challenge
  * @param added components added to the draft and not saved yet
@@ -167,7 +218,7 @@ export function toCompositionRefs(
  * @param intent what the author asked for
  * @param refs refs of the baseline the editor holds
  * @param draftFiles every file of the draft
- * @returns the request body
+ * @returns the request body, with the stack and the example endpoints only when they were asked
  */
 export function toScaffoldPreviewRequest(
   intent: ComponentAddIntent,
@@ -191,6 +242,8 @@ export function toScaffoldPreviewRequest(
       ...(evaluationJson !== undefined ? { evaluationJson } : {}),
       paths: draftFiles.map(file => file.path),
     },
+    ...(intent.stackId ? { stackId: intent.stackId } : {}),
+    ...(intent.includeExamples ? { includeExamples: true } : {}),
   };
 }
 

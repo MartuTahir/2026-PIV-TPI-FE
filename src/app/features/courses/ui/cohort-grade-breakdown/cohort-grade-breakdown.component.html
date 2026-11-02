@@ -20,40 +20,44 @@
   }
   @default {
     @if (breakdown(); as grade) {
-      <div class="summary-banner">
-        <dl class="outcome">
-          <div class="fact">
-            <dt>
-              {{
-                (isClosed() ? 'courses.grades.breakdown.final' : 'courses.grades.breakdown.current')
-                  | t
-              }}
-            </dt>
-            <dd
-              class="final"
-              [class.passed]="scoreState() === 'passed'"
-              [class.failed]="scoreState() === 'failed'"
-            >
-              {{ finalLabel() ?? ('courses.grades.cellShort.notStarted' | t) }}
-            </dd>
-          </div>
-          <div class="fact">
-            <dt>{{ 'courses.grades.breakdown.status' | t }}</dt>
-            <dd class="status-value">
-              @if (grade.status === 'FAILED') {
-                <generic-badge tone="danger" size="sm">
-                  {{ 'courses.grades.status.' + grade.status | t }}
-                </generic-badge>
-              } @else {
-                <span class="status-text">{{ 'courses.grades.status.' + grade.status | t }}</span>
-              }
-            </dd>
-          </div>
-        </dl>
-        @if (policy(); as policyText) {
-          <p class="policy">{{ policyText }}</p>
-        }
-      </div>
+      @if (showSummary()) {
+        <div class="summary-banner">
+          <dl class="outcome">
+            <div class="fact">
+              <dt>
+                {{
+                  (isClosed()
+                    ? 'courses.grades.breakdown.final'
+                    : 'courses.grades.breakdown.current'
+                  ) | t
+                }}
+              </dt>
+              <dd
+                class="final"
+                [class.passed]="scoreState() === 'passed'"
+                [class.failed]="scoreState() === 'failed'"
+              >
+                {{ finalLabel() ?? ('courses.grades.cellShort.notStarted' | t) }}
+              </dd>
+            </div>
+            <div class="fact">
+              <dt>{{ 'courses.grades.breakdown.status' | t }}</dt>
+              <dd class="status-value">
+                @if (grade.status === 'FAILED') {
+                  <generic-badge tone="danger" size="sm">
+                    {{ 'courses.grades.status.' + grade.status | t }}
+                  </generic-badge>
+                } @else {
+                  <span class="status-text">{{ 'courses.grades.status.' + grade.status | t }}</span>
+                }
+              </dd>
+            </div>
+          </dl>
+          @if (policy(); as policyText) {
+            <p class="policy">{{ policyText }}</p>
+          }
+        </div>
+      }
 
       @if (challenges().length) {
         <div class="challenges">
@@ -230,24 +234,42 @@
                       </a>
                     </div>
                   } @else if (
-                    challenge.theoretical &&
-                    attempt.pendingManual &&
-                    cohortId() &&
-                    canCorrectTheory()
+                    challenge.theoretical && cohortId() && canCorrectTheory() && attempt.delivered
                   ) {
-                    <a
-                      class="attempt-action"
-                      genericButton
-                      variant="secondary"
-                      size="sm"
-                      [routerLink]="['/courses', cohortId(), 'grades', 'corrections']"
-                      [attr.aria-label]="
-                        'courses.grades.breakdown.correctNamed'
-                          | t: { attempt: attempt.title, challenge: challenge.title }
-                      "
-                    >
-                      {{ 'courses.grades.breakdown.correct' | t }}
-                    </a>
+                    <!-- The delivery opens the professor view of the attempt, with the student's other attempts. -->
+                    <div class="attempt-actions">
+                      <a
+                        genericButton
+                        variant="primary"
+                        size="sm"
+                        [routerLink]="['/challenges/theoretical/teacher/attempts', attempt.id]"
+                        [queryParams]="{
+                          cohortId: cohortId(),
+                          challengeId: challenge.id,
+                          studentId: grade.studentId,
+                        }"
+                        [attr.aria-label]="
+                          'courses.grades.breakdown.deliveryNamed'
+                            | t: { attempt: attempt.title, challenge: challenge.title }
+                        "
+                      >
+                        {{ 'courses.grades.breakdown.delivery' | t }}
+                      </a>
+                      @if (attempt.pendingManual) {
+                        <a
+                          genericButton
+                          variant="secondary"
+                          size="sm"
+                          [routerLink]="['/courses', cohortId(), 'grades', 'corrections']"
+                          [attr.aria-label]="
+                            'courses.grades.breakdown.correctNamed'
+                              | t: { attempt: attempt.title, challenge: challenge.title }
+                          "
+                        >
+                          {{ 'courses.grades.breakdown.correct' | t }}
+                        </a>
+                      }
+                    </div>
                   }
                 </article>
               </ng-template>

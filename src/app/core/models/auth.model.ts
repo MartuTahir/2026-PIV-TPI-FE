@@ -2,7 +2,7 @@ import type { SpringPage } from '../pagination';
 
 export type Role = 'STUDENT' | 'PROFESSOR' | 'GESTOR' | 'ADMIN';
 export type AccountStatus =
-  'PENDING_EMAIL' | 'PENDING_COURSE' | 'ACTIVE' | 'DEACTIVATED' | (string & {});
+  'PENDING_EMAIL' | 'PENDING_COURSE' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED' | (string & {});
 
 /**
  * Estado de sesión derivado de GET /api/users/me, no de un JWT decodificado.
@@ -255,7 +255,7 @@ export interface MeResponse {
   createdAt?: string;
   /** This account's own accepted version/date, null/absent when it never accepted one. */
   termsAcceptedAt?: string;
-  termsVersion?: string;
+  termsVersion?: string | null;
   /** versionCode of the platform's currently ACTIVE terms version. */
   currentTermsVersion?: string;
   /** `enforcementDate` of `currentTermsVersion`, or null if it never blocks. */

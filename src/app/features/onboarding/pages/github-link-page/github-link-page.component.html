@@ -16,7 +16,7 @@
     </p>
 
     @if (phase() === 'tour') {
-      <ng-container *ngTemplateOutlet="stepContent; context: { $implicit: steps[stepIndex()] }" />
+      <ng-container *ngTemplateOutlet="stepContent; context: { $implicit: steps()[stepIndex()] }" />
 
       @if (errorMessage()) {
         <div class="alert alert-danger" role="alert">{{ errorMessage() }}</div>
@@ -29,7 +29,7 @@
           </generic-button>
         }
         <generic-button variant="primary" size="md" [disabled]="loading()" (click)="next()">
-          {{ (stepIndex() === steps.length - 1 ? 'onboarding.continue' : 'onboarding.next') | t }}
+          {{ (stepIndex() === steps().length - 1 ? 'onboarding.continue' : 'onboarding.next') | t }}
         </generic-button>
       </div>
     } @else {

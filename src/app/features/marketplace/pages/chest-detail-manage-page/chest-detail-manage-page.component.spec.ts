@@ -139,6 +139,20 @@ describe('ChestDetailManagePageComponent', () => {
     expect(text).not.toContain('Mensaje del backend');
   });
 
+  it('draws the chest with the icon the professor picked', () => {
+    const art = (chest: ChestResponse): string => {
+      chestSignal.set(chest);
+      fixture.detectChanges();
+      return (
+        (fixture.nativeElement as HTMLElement).querySelector('.summary-art svg')?.innerHTML ?? ''
+      );
+    };
+    const classic = art(MOCK_CHEST_DRAFT);
+
+    expect(classic).not.toBe('');
+    expect(art({ ...MOCK_CHEST_DRAFT, iconShape: 3, iconVariant: 'azure' })).not.toBe(classic);
+  });
+
   it('renders the chest details, summary and prizes table', () => {
     expect(host().textContent).toContain('Cofre en Borrador');
     expect(host().textContent).toContain('Borrador');

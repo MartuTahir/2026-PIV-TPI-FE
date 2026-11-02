@@ -59,6 +59,14 @@ import {
 } from '../../data-access/trusted-devices-settings.service';
 import { SystemSettingsPageComponent, saveErrorKey } from './system-settings-page.component';
 
+/** A collapsible group by its key; the Git groups, which are not collapsible, by their heading. */
+const groupKey = (group: HTMLElement): string | null =>
+  group.dataset['settingsGroup'] ?? group.getAttribute('aria-labelledby');
+
+/** Accessible name of a group: the text of its heading, which `aria-labelledby` points to. */
+const groupName = (group: HTMLElement): string | undefined =>
+  group.querySelector(`[id="${group.getAttribute('aria-labelledby')}"]`)?.textContent?.trim();
+
 describe('SystemSettingsPageComponent', () => {
   let fixture: ComponentFixture<SystemSettingsPageComponent>;
   let settings: SystemSettingsStub;
@@ -214,7 +222,10 @@ describe('SystemSettingsPageComponent', () => {
         },
         {
           provide: OrganizationContextService,
-          useValue: { slug: (): string | null => organizationSlug() },
+          useValue: {
+            slug: (): string | null => organizationSlug(),
+            organization: (): null => null,
+          },
         },
         {
           provide: OrganizationScopedStorageService,
@@ -273,29 +284,32 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('uses the neutral platform brand in empty logo and favicon previews', () => {
+  it('shows the current brand name and the default favicon in empty previews', () => {
     expect(
       Array.from(element.querySelectorAll<HTMLElement>('.logo-placeholder')).map(placeholder =>
         placeholder.textContent?.trim(),
       ),
-    ).toEqual(['Plataforma', 'Plataforma', 'Plataforma']);
+    ).toEqual(['Plataforma']);
+    expect(element.querySelector('.preview-brand-name')?.textContent?.trim()).toBe('Plataforma');
+    expect(element.querySelector('.favicon-default')?.getAttribute('src')).toContain('favicon.svg');
+    expect(element.querySelector('.preview-favicon img')?.getAttribute('src')).toContain(
+      'favicon.svg',
+    );
   });
 
   it('keeps the first groups beside the preview and formats and reports below them', () => {
     const ids = (selector: string): (string | null)[] =>
-      Array.from(element.querySelectorAll(selector)).map(group =>
-        group.getAttribute('aria-labelledby'),
-      );
+      Array.from(element.querySelectorAll<HTMLElement>(selector)).map(groupKey);
     // Repository linking is platform-only: without that capability the group is not rendered.
     expect(ids('.groups:not(.groups-wide) > fieldset')).toEqual([
-      'h-settings-organization',
+      'organization',
       'h-settings-organization-git',
-      'h-settings-trusted-devices',
-      'h-settings-region',
+      'trustedDevices',
+      'region',
     ]);
-    expect(ids('.groups-wide > fieldset')).toEqual(['h-settings-formats', 'h-settings-reports']);
-    expect(element.querySelector('.summary .preview-brand')?.textContent).toContain(
-      'Plataforma educativa',
+    expect(ids('.groups-wide > fieldset')).toEqual(['formats', 'reports']);
+    expect(element.querySelector('.summary .preview-brand-name')?.textContent).toContain(
+      'Plataforma',
     );
     expect(
       Array.from(element.querySelectorAll('.group-description')).every(p => p.textContent?.trim()),
@@ -342,11 +356,22 @@ describe('SystemSettingsPageComponent', () => {
   const domainInput = (): HTMLInputElement => inputs()[0];
   const trustedDevicesInput = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>(
-      'fieldset[aria-labelledby="h-settings-trusted-devices"] input',
+      'fieldset[data-settings-group="trustedDevices"] input',
     )!;
   const limitInputs = (): HTMLInputElement[] => inputs().slice(2);
   const logoInput = (): HTMLInputElement =>
     element.querySelector<HTMLInputElement>('generic-import-button input[type="file"]')!;
+  /** Opens the nth dropdown of the identity fields (0 = logo, 1 = favicon) and returns an item. */
+  const menuItem = (dropdown: number, label: string): HTMLButtonElement => {
+    const triggers = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.logo-actions generic-dropdown button'),
+    );
+    triggers[dropdown].click();
+    fixture.detectChanges();
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find(
+      item => item.textContent?.includes(label),
+    )!;
+  };
   const pickLogo = async (file: File): Promise<void> => {
     const input = logoInput();
     Object.defineProperty(input, 'files', { value: [file], configurable: true });
@@ -761,9 +786,9 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
     const update = vi.spyOn(settings, 'update');
 
-    button('Quitar logotipo').click();
+    menuItem(0, 'Quitar logotipo').click();
     await settle();
-    expect(element.querySelector('.logo-preview img')).toBeNull();
+    expect(element.querySelector('.logo-field:first-child .logo-preview img')).toBeNull();
 
     await submit();
     expect(update.mock.calls).toEqual([['SYS-07', null]]);
@@ -777,7 +802,7 @@ describe('SystemSettingsPageComponent', () => {
     fixture.detectChanges();
     const update = vi.spyOn(settings, 'update');
 
-    button('Quitar favicon').click();
+    menuItem(1, 'Quitar favicon').click();
     await settle();
 
     await submit();
@@ -955,10 +980,10 @@ describe('SystemSettingsPageComponent', () => {
 
     it('places the canonical installation between organization and the SYS groups', () => {
       const groups = Array.from(element.querySelectorAll<HTMLFieldSetElement>('fieldset'));
-      const labels = groups.map(group => group.getAttribute('aria-labelledby'));
+      const labels = groups.map(groupKey);
 
       expect(labels.indexOf('h-settings-organization-git')).toBe(
-        labels.indexOf('h-settings-organization') + 1,
+        labels.indexOf('organization') + 1,
       );
       expect(organizationGitGroup().textContent).toContain('Organización de GitHub');
       expect(organizationGitGroup().querySelector<HTMLInputElement>('input')?.value).toBe(
@@ -1259,13 +1284,9 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       expect(organizationGitGroup()).not.toBeNull();
-      expect(
-        element.querySelector('fieldset[aria-labelledby="h-settings-organization"]'),
-      ).toBeNull();
-      expect(
-        element.querySelector('fieldset[aria-labelledby="h-settings-trusted-devices"]'),
-      ).toBeNull();
-      expect(element.querySelector('fieldset[aria-labelledby="h-settings-region"]')).toBeNull();
+      expect(element.querySelector('fieldset[data-settings-group="organization"]')).toBeNull();
+      expect(element.querySelector('fieldset[data-settings-group="trustedDevices"]')).toBeNull();
+      expect(element.querySelector('fieldset[data-settings-group="region"]')).toBeNull();
       expect(element.querySelector('.summary')).toBeNull();
       expect(element.querySelector('input[role="switch"]')).toBeNull();
       expect(element.querySelector('select')).toBeNull();
@@ -1427,14 +1448,12 @@ describe('SystemSettingsPageComponent', () => {
 
   describe('trusted devices (PAR-27)', () => {
     const group = (): HTMLElement =>
-      element.querySelector<HTMLElement>('fieldset[aria-labelledby="h-settings-trusted-devices"]')!;
+      element.querySelector<HTMLElement>('fieldset[data-settings-group="trustedDevices"]')!;
     const summary = (): string =>
       (element.querySelector('.summary .preview')?.textContent ?? '').replace(/\s+/g, ' ');
 
     it('shows the stored maximum with its range, beside the other settings', () => {
-      expect(element.querySelector('#h-settings-trusted-devices')?.textContent?.trim()).toBe(
-        'Dispositivos de confianza',
-      );
+      expect(groupName(group())).toBe('Dispositivos de confianza');
       expect(trustedDevicesInput().value).toBe('5');
       expect(trustedDevicesInput().min).toBe('0');
       expect(trustedDevicesInput().max).toBe('10');
@@ -1694,25 +1713,29 @@ describe('SystemSettingsPageComponent', () => {
         expect(button.closest('h1, h2, h3, legend, label')).toBeNull();
       }
 
-      expect(groups.map(group => group.getAttribute('aria-labelledby'))).toEqual([
-        'h-settings-organization',
+      expect(groups.map(groupKey)).toEqual([
+        'organization',
         'h-settings-organization-git',
-        'h-settings-trusted-devices',
-        'h-settings-region',
-        'h-settings-formats',
-        'h-settings-reports',
+        'trustedDevices',
+        'region',
+        'formats',
+        'reports',
       ]);
 
       for (const group of groups) {
-        const labelledBy = group.getAttribute('aria-labelledby');
-        const heading = element.querySelector(`#${labelledBy}`);
+        const heading = element.querySelector(`#${group.getAttribute('aria-labelledby')}`);
+        // A collapsible group is named by its title alone, without the help or the summary.
+        expect(groupName(group)).toBe(heading?.textContent?.trim());
         expect(group.getAttribute('role')).toBe('group');
         expect(group.querySelector('legend')).toBeNull();
+        const help = group.dataset['settingsGroup']
+          ? group.querySelector('app-help-hint[disclosureBadges]')
+          : heading?.nextElementSibling;
         // These groups have no contextual help definition approved by the person yet.
-        if (labelledBy === 'h-settings-trusted-devices') {
-          expect(heading?.nextElementSibling).toBeNull();
+        if (groupKey(group) === 'trustedDevices') {
+          expect(group.querySelector('app-help-hint')).toBeNull();
         } else {
-          expect(heading?.nextElementSibling?.tagName).toBe('APP-HELP-HINT');
+          expect(help?.tagName).toBe('APP-HELP-HINT');
         }
       }
     });
@@ -1725,6 +1748,100 @@ describe('SystemSettingsPageComponent', () => {
       // THEN
       expect(hints).toBeNull();
       expect(text).not.toContain('Los cambios se aplican apenas los guardás');
+    });
+  });
+
+  describe('collapsible groups', () => {
+    const keys = ['organization', 'trustedDevices', 'region', 'formats', 'reports'];
+    const toggle = (key: string): HTMLButtonElement =>
+      element.querySelector<HTMLButtonElement>(
+        `fieldset[data-settings-group="${key}"] h2 button[aria-expanded]`,
+      )!;
+    const summaryOf = (key: string): string | undefined =>
+      element
+        .querySelector(`[id="${toggle(key).getAttribute('aria-describedby')}"]`)
+        ?.textContent?.trim();
+
+    it('opens Organization, the first group, and closes the rest', () => {
+      // GIVEN / WHEN
+      const expanded = keys.map(key => toggle(key).getAttribute('aria-expanded'));
+
+      // THEN
+      expect(expanded).toEqual(['true', 'false', 'false', 'false', 'false']);
+    });
+
+    it('tells the drafted values of each closed group under its title', () => {
+      // GIVEN / WHEN
+      const region = summaryOf('region');
+
+      // THEN
+      expect(region).toBe('Español · GMT-03:00 · Córdoba (Argentina)');
+      expect(summaryOf('trustedDevices')).toBe('Hasta 5 por usuario');
+      expect(summaryOf('formats')).toContain('1.234.567,89');
+      expect(summaryOf('reports')).toContain('días');
+      // Open, the button names the group only: the description is in the body instead.
+      expect(toggle('organization').hasAttribute('aria-describedby')).toBe(false);
+    });
+
+    it('follows the draft in the summary of a closed group', () => {
+      // GIVEN
+      choose(selects()[0], 'en');
+
+      // WHEN
+      const region = summaryOf('region');
+
+      // THEN
+      expect(region).not.toContain('Español');
+      expect(toggle('region').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('opens and closes a group from its title', () => {
+      // GIVEN
+      toggle('formats').click();
+      fixture.detectChanges();
+      expect(toggle('formats').getAttribute('aria-expanded')).toBe('true');
+
+      // WHEN
+      toggle('formats').click();
+      fixture.detectChanges();
+
+      // THEN
+      expect(toggle('formats').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('opens a closed group by itself when the server rejects one of its fields', async () => {
+      // GIVEN
+      const applied = settings.update.bind(settings);
+      settings.update = <K extends SystemSettingKey>(
+        key: K,
+        value: SystemSettingValueMap[K],
+      ): Observable<TypedSystemSetting<K>> =>
+        key === 'SYS-02'
+          ? throwError(() => new HttpErrorResponse({ status: 400 }))
+          : applied(key, value);
+      choose(selects()[1], 'UTC');
+      expect(toggle('region').getAttribute('aria-expanded')).toBe('false');
+
+      // WHEN
+      await submit();
+      button('Aplicar a toda la plataforma').click();
+      await settle();
+
+      // THEN
+      expect(toggle('region').getAttribute('aria-expanded')).toBe('true');
+      expect(selects()[1].getAttribute('aria-invalid')).toBe('true');
+      expect(toggle('formats').getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it('opens the report period when the admin leaves a limit with a problem', () => {
+      // GIVEN
+      type(limitInputs()[1], '3');
+
+      // WHEN
+      leave(limitInputs()[1]);
+
+      // THEN
+      expect(toggle('reports').getAttribute('aria-expanded')).toBe('true');
     });
   });
 
@@ -1829,7 +1946,7 @@ describe('SystemSettingsPageComponent', () => {
 
     const openDrawer = (): ParameterCreateDrawerComponent => {
       Array.from(element.querySelectorAll<HTMLElement>('generic-button'))
-        .find(button => button.textContent?.includes('Crear parámetro'))
+        .find(button => button.textContent?.includes('Crear configuración'))
         ?.click();
       fixture.detectChanges();
       return fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))
@@ -1914,7 +2031,6 @@ describe('SystemSettingsPageComponent', () => {
         { param_key: 't12.bad', code: 'INVALID_RULES' },
       ]);
       expect(drawer.defaultClassification()).toBe('SYSTEM');
-      expect(drawer.lockClassification()).toBe(true);
     });
 
     it('says the lookup is loading until it answers, and that it failed when it errors', () => {
@@ -1944,7 +2060,7 @@ describe('SystemSettingsPageComponent', () => {
     it('opens and closes the create parameter drawer from header action', () => {
       // GIVEN
       const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
-        b => b.textContent?.includes('Crear parámetro'),
+        b => b.textContent?.includes('Crear configuración'),
       );
       expect(createBtn).toBeDefined();
 
@@ -2003,7 +2119,7 @@ describe('SystemSettingsPageComponent', () => {
         ),
       );
       const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
-        b => b.textContent?.includes('Crear parámetro'),
+        b => b.textContent?.includes('Crear configuración'),
       );
       createBtn?.click();
       fixture.detectChanges();
@@ -2041,7 +2157,7 @@ describe('SystemSettingsPageComponent', () => {
         ),
       );
       const createBtn = Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(
-        b => b.textContent?.includes('Crear parámetro'),
+        b => b.textContent?.includes('Crear configuración'),
       );
       createBtn?.click();
       fixture.detectChanges();
@@ -2063,7 +2179,7 @@ describe('SystemSettingsPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(drawerInstance.requestError()).toContain('No tenés permisos');
+      expect(drawerInstance.requestError()).toContain('Verificá tus permisos');
       expect(drawerInstance.open()).toBe(true);
     });
   });
@@ -2071,7 +2187,7 @@ describe('SystemSettingsPageComponent', () => {
   describe('organization parameter creation', () => {
     const createButton = (): HTMLElement | undefined =>
       Array.from(element.querySelectorAll<HTMLElement>('generic-button')).find(button =>
-        button.textContent?.includes('Crear parámetro'),
+        button.textContent?.includes('Crear configuración'),
       );
     const drawer = (): ParameterCreateDrawerComponent =>
       fixture.debugElement.query(By.directive(ParameterCreateDrawerComponent))

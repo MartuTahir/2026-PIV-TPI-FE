@@ -28,6 +28,7 @@ import {
   GenericSelectOption,
   GenericSwitch,
   GenericTextarea,
+  ItemIconVariant,
   ItemKind,
   Tone,
 } from '@2026-p4-fe/ui';
@@ -69,8 +70,16 @@ import {
   ChestPrizeBlock,
   savedChestPrizeBlock,
 } from '../../data-access/chest-prize-offers';
+import {
+  CHEST_ICON_KINDS,
+  CHEST_ICON_NAME_KEYS,
+  chestIconOf,
+  chestVariantForShape,
+  pickableChestVariants,
+} from '../../data-access/chest-icon';
 import { ChestWarningPrize, chestWarningText } from '../../data-access/chest-warning.text';
 import { chestRarityClass, chestRarityLabelKey, chestRarityTone } from '../chest-rarity';
+import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 
 /**
  * Form model for one prize entry during editing. An `ITEM` row picks an offer (`sourceOfferId`);
@@ -125,6 +134,7 @@ function isValidCoinAmount(amount: number | null | undefined): amount is number 
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
+    ItemIconPickerComponent,
     RouterLink,
     TPipe,
   ],
@@ -136,6 +146,8 @@ export class ChestFormComponent {
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  protected readonly iconKinds = CHEST_ICON_KINDS;
+  protected readonly iconNameKeys = CHEST_ICON_NAME_KEYS;
   /** Whether the professor can add coins prizes; saved ones show either way. */
   protected readonly coinPrizesEnabled = inject(CHEST_COIN_PRIZES_ENABLED);
 
@@ -161,6 +173,9 @@ export class ChestFormComponent {
   readonly description = signal('');
   readonly coinPrice = signal<number | null>(null);
   readonly showProbabilities = signal(true);
+  readonly iconShape = signal(1);
+  readonly iconVariant = signal<ItemIconVariant>('default');
+  protected readonly iconVariants = computed(() => pickableChestVariants(this.iconShape()));
 
   // Rarity weights
   readonly weightCommon = signal(DEFAULT_CHEST_RARITY_WEIGHTS.common);
@@ -543,6 +558,9 @@ export class ChestFormComponent {
         this.description.set(initial.description ?? '');
         this.coinPrice.set(initial.coinPrice);
         this.showProbabilities.set(initial.showProbabilities);
+        const icon = chestIconOf(initial);
+        this.iconShape.set(icon.shape);
+        this.iconVariant.set(icon.variant);
         this.weightCommon.set(initial.rarityWeights.common);
         this.weightRare.set(initial.rarityWeights.rare);
         this.weightEpic.set(initial.rarityWeights.epic);
@@ -594,6 +612,12 @@ export class ChestFormComponent {
     this.isDirty.set(true);
     // Server errors describe the previously submitted configuration.
     this.dismissedServerErrors.set(this.serverErrors());
+  }
+
+  protected onIconShapeChange(shape: number): void {
+    this.iconShape.set(shape);
+    this.iconVariant.update(variant => chestVariantForShape(shape, variant));
+    this.markDirty();
   }
 
   protected onPriceChange(value: string): void {
@@ -744,6 +768,8 @@ export class ChestFormComponent {
       description: trimmedDesc.length > 0 ? trimmedDesc : null,
       coinPrice: this.coinPrice()!,
       showProbabilities: this.showProbabilities(),
+      iconShape: this.iconShape(),
+      iconVariant: this.iconVariant(),
       rarityWeights: {
         common: this.weightCommon() ?? 0,
         rare: this.weightRare() ?? 0,

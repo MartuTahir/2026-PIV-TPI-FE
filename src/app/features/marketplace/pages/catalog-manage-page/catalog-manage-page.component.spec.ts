@@ -367,7 +367,7 @@ describe('CatalogManagePageComponent', () => {
 
       const current = element().querySelector('app-manage-market-header a[aria-current="page"]');
       expect(current?.textContent?.trim()).toBe('Tienda');
-      expect(linkNamed('Análisis')?.getAttribute('href')).toBe('/courses/C1/market/sales');
+      expect(linkNamed('Movimientos')?.getAttribute('href')).toBe('/courses/C1/market/movements');
       expect(linkNamed('Metas colaborativas')?.getAttribute('href')).toBe(
         '/courses/C1/market/goals',
       );
@@ -937,7 +937,7 @@ describe('CatalogManagePageComponent', () => {
         'Estás viendo la vitrina como profesor de solo lectura. Solo el titular puede publicar o editar ofertas.',
       );
       expect(linkNamed('Publicar ítem')).toBeUndefined();
-      expect(linkNamed('Análisis')).toBeDefined();
+      expect(linkNamed('Movimientos')).toBeDefined();
       expect(offerCards().length).toBe(3);
       offerCards().forEach(card => expect(card.querySelector('button')).toBeNull());
       expect(text()).not.toContain('Curso cerrado');

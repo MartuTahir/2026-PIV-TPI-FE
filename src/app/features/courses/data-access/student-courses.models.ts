@@ -200,28 +200,21 @@ export function toStudentCourse(
 }
 
 /**
- * Applies the toolbar state (tab, sort, free-text search) to a list of
- * student courses. Pure function so it stays unit-testable without a
- * component fixture.
+ * Applies the toolbar state (tab and sort) to the server-filtered student
+ * courses. Pure function so it stays unit-testable without a component fixture.
  */
 export function filterStudentCourses(
   courses: readonly StudentCourse[],
   tab: StudentCourseTab,
   sort: StudentCourseSort,
-  query: string,
   accessTimestamps?: Record<string, number>,
   locale?: string,
 ): StudentCourse[] {
-  let visible = courses.filter(course => {
+  const visible = courses.filter(course => {
     if (tab === 'active' && !course.active) return false;
     if (tab === 'history' && course.active) return false;
     return true;
   });
-
-  const normalizedQuery = query.trim().toLowerCase();
-  if (normalizedQuery.length > 0) {
-    visible = visible.filter(course => course.name.toLowerCase().includes(normalizedQuery));
-  }
 
   if (sort === 'name') {
     return [...visible].sort((left, right) => compareText(left.name, right.name, locale));

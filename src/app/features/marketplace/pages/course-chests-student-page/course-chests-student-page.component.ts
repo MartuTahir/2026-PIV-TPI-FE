@@ -22,6 +22,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -302,6 +303,7 @@ export class CourseChestsStudentPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly walletFlight = inject(WalletFlightService);
 
   readonly courseId = input.required<string>();
 
@@ -546,6 +548,13 @@ export class CourseChestsStudentPageComponent {
         ? `${won} ${this.i18n.t('marketplace.chests.student.coinsCreditedSoon')}`
         : won,
     );
+    if (!this.lifeNotCredited()) {
+      this.walletFlight.fly({
+        kind: this.prizeKind(prize),
+        tier: prize.iconShape ?? 1,
+        variant: this.prizeIconVariant(prize.iconVariant),
+      });
+    }
 
     this.headerData.reloadAccount();
     this.chestsResource.reload();

@@ -46,6 +46,19 @@
           [error]="priceError()"
           [required]="true"
         />
+
+        <app-item-icon-picker
+          class="icon-field"
+          kind="chest"
+          noteKey="marketplace.chests.iconNote"
+          [shapeKinds]="iconKinds"
+          [shapeNameKeys]="iconNameKeys"
+          [variants]="iconVariants()"
+          [shape]="iconShape()"
+          [variant]="iconVariant()"
+          (shapeSelect)="onIconShapeChange($event)"
+          (variantSelect)="iconVariant.set($event); markDirty()"
+        />
       </div>
 
       <generic-textarea

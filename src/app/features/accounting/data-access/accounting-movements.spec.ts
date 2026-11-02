@@ -242,9 +242,85 @@ describe('movement origin and state', () => {
   it('names the coins prize of a chest and counts it as gained (DEC-034)', () => {
     const [prize] = rowOf([coin('c', 150, at, null, 'CHEST_REWARD_CREDIT')]);
 
-    expect(prize.title).toBe('Premio de cofre');
+    expect(prize.title).toBe('Recompensa de un cofre');
     expect(prize.reversal).toBe(false);
     expect(summarizeMovements([prize]).coinsGained).toBe(150);
+  });
+
+  it('names every ledger entry of a grade rectification as a correction', () => {
+    const coins: BackendCoinsMovement['movementType'][] = [
+      'CHALLENGE_ADJUSTMENT_CREDIT',
+      'CHALLENGE_ADJUSTMENT_DEBIT',
+    ];
+    const lives: BackendLivesMovement['movementType'][] = [
+      'CHALLENGE_LOSS_ADJUSTMENT_DEBIT',
+      'CHALLENGE_LOSS_ADJUSTMENT_CREDIT',
+      'CHALLENGE_RECOVERY_ADJUSTMENT_DEBIT',
+      'CHALLENGE_RECOVERY_ADJUSTMENT_CREDIT',
+    ];
+    const rows = rowOf(
+      coins.map((type, index) => coin(`c${index}`, 10, at, null, type)),
+      lives.map((movementType, index) => ({ ...life(`l${index}`, 1, at), movementType })),
+    );
+
+    expect(rows.map(row => row.title)).toEqual(Array(6).fill('Corrección de nota'));
+  });
+
+  it('adds the challenge to the name of a correction when the attempt is known', () => {
+    const titles = new Map([['a-1', 'Recursión']]);
+    const entry = {
+      ...coin('c', -10, at, null, 'CHALLENGE_ADJUSTMENT_DEBIT'),
+      sourceReferenceId: 'a-1',
+    };
+
+    const [row] = toWalletMovements([entry], [], translateEs, titles);
+
+    expect(row.title).toBe('Corrección de nota - Recursión');
+    expect(hasChallengeMovements([entry], [])).toBe(true);
+  });
+
+  it('counts a correction on the side of what was gained, never as a spend', () => {
+    const rows = rowOf([
+      coin('a', 100, at),
+      coin('d', -40, at, null, 'CHALLENGE_ADJUSTMENT_DEBIT'),
+      coin('u', 5, at, null, 'CHALLENGE_ADJUSTMENT_CREDIT'),
+    ]);
+
+    expect(summarizeMovements(rows)).toMatchObject({ coinsGained: 65, coinsSpent: 0 });
+  });
+
+  it('leaves the spent coins alone when a rectified attempt is reversed', () => {
+    const reversalOf = (id: string, entry: string, amount: number): BackendCoinsMovement => ({
+      ...coin(id, amount, at, null, 'COINS_REVERSAL'),
+      reversionOfId: entry,
+    });
+    const rows = rowOf([
+      coin('credit', 100, at),
+      coin('buy', -30, at),
+      coin('down', -40, at, null, 'CHALLENGE_ADJUSTMENT_DEBIT'),
+      reversalOf('undo-credit', 'credit', -100),
+      reversalOf('undo-down', 'down', 40),
+    ]);
+
+    expect(summarizeMovements(rows)).toMatchObject({ coinsGained: 0, coinsSpent: -30 });
+  });
+
+  it('nets a reversal by its sign when its original is outside the period', () => {
+    const rows = rowOf([
+      coin('buy', -30, at),
+      { ...coin('undo', 20, at, null, 'COINS_REVERSAL'), reversionOfId: 'not-listed' },
+    ]);
+
+    expect(summarizeMovements(rows)).toMatchObject({ coinsGained: 0, coinsSpent: -10 });
+  });
+
+  it('keeps a lives correction worth 0 in the list', () => {
+    const [row] = rowOf(
+      [],
+      [{ ...life('l', 0, at), movementType: 'CHALLENGE_LOSS_ADJUSTMENT_DEBIT' }],
+    );
+
+    expect(row).toMatchObject({ title: 'Corrección de nota', amount: 0, correction: true });
   });
 
   it('names a movement type the front does not know yet, instead of showing its key', () => {
@@ -493,6 +569,16 @@ describe('XP movements', () => {
     expect(row.title).toBe('Desafío aprobado - Recursión');
   });
 
+  it('names a correction of the XP with the challenge, like the coins and lives ones', () => {
+    const titles = new Map([['a-1', 'Recursión']]);
+
+    const [row] = toWalletMovements([], [], translateEs, titles, [
+      xpMovement(-30, at, { resultRevision: 2, previousResultRevision: 1 }),
+    ]);
+
+    expect(row.title).toContain('Corrección de nota - Recursión');
+  });
+
   it('reads a correction of the grade as one, with its sign, whatever the status says', () => {
     const [row] = toWalletMovements([], [], translateEs, new Map(), [
       xpMovement(-30, at, { resultRevision: 2, previousResultRevision: 1 }),
@@ -500,7 +586,8 @@ describe('XP movements', () => {
 
     expect(row.title).toBe('Corrección de nota');
     expect(row.amount).toBe(-30);
-    expect(row.reversal).toBe(true);
+    expect(row.correction).toBe(true);
+    expect(row.reversal).toBe(false);
   });
 
   it('leaves out the XP of a roadmap that does not add to the course total', () => {

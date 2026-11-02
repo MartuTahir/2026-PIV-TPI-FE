@@ -19,11 +19,13 @@ interface LoginChallenge {
   alternateAvailable: boolean;
 }
 
-function apiError(slug: 'invalid-credentials' | 'too-many-attempts'): ApiError {
+function apiError(
+  slug: 'invalid-credentials' | 'too-many-attempts' | 'account-suspended',
+): ApiError {
   const problem: ProblemDetails = {
     type: `https://tpi.utn.frc/errors/${slug}`,
     title: slug,
-    status: slug === 'too-many-attempts' ? 429 : 401,
+    status: slug === 'too-many-attempts' ? 429 : slug === 'account-suspended' ? 403 : 401,
     detail: slug,
     instance: '/auth/login',
     requestId: 'req-1',
@@ -296,6 +298,22 @@ describe('LoginPageComponent', () => {
     submit();
     expect(login).toHaveBeenCalledWith({ email: 'ana@frc.utn.edu.ar', password: 'Secret 123!' });
     expect(login).toHaveBeenCalledOnce();
+  });
+
+  it('explains a session ended by a suspension', () => {
+    create({ reason: 'account-suspended' });
+
+    expect(host.textContent).toContain('Tu cuenta fue suspendida');
+  });
+
+  it('refuses a suspended account at the password step without opening the code screen', () => {
+    create();
+    login.mockReturnValue(throwError(() => apiError('account-suspended')));
+    fill('ana@frc.utn.edu.ar', 'Secret123!');
+    submit();
+
+    expect(host.textContent).toContain('Tu cuenta está suspendida');
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('does not retry a rejected password without edge spaces', () => {

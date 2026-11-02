@@ -134,6 +134,11 @@ export interface StaffRankingView extends RankingDataState {
   totalEnrolled: number;
   /** Groups of the course and who is in each, for the ranking of groups; absent when unknown. */
   groupMembers?: readonly RankingGroupMembers[];
+  /**
+   * The participants or the enrolments of Courses could not be read, so some rows lack a name or
+   * a file number and the groups are missing. The ranking itself is complete.
+   */
+  identityIncomplete?: boolean;
 }
 
 export type RankingView = StudentRankingView | StaffRankingView;

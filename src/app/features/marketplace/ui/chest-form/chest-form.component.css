@@ -58,8 +58,13 @@
 
 .field-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: 2fr 1fr auto;
   gap: var(--space-3);
+}
+
+/* Room for the slot's caption, which hangs below it. */
+.icon-field {
+  padding-bottom: var(--space-4);
 }
 
 .weights-grid {

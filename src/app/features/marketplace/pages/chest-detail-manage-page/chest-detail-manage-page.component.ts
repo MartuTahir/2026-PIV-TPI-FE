@@ -33,6 +33,7 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { chestIconOf } from '../../data-access/chest-icon';
 import { ChestManageService } from '../../data-access/chest-manage.service';
 import {
   ChestPrizeResponse,
@@ -129,6 +130,7 @@ export class ChestDetailManagePageComponent {
   );
 
   readonly chest = computed(() => this.chestResource.value());
+  protected readonly chestIcon = computed(() => chestIconOf(this.chest()));
 
   readonly forbidden = computed(() => isMarketForbidden(this.chestResource.error()));
 

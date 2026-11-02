@@ -28,6 +28,7 @@ import { LoggerService } from '../../../../core/logger/logger.service';
 import { StageMusicService } from '../../../../core/services/stage-music.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import {
@@ -42,7 +43,6 @@ import {
   type UnlockSnapshot,
   type UnlockTarget,
 } from '../../domain/unlock-celebration';
-import { VisitService } from '../../data-access/roadmap/visit.service';
 import { zonesComplete, zonesOf } from '../../data-access/roadmap/roadmap.models';
 import { archipelagoSectionsOf, isContentStretch } from '../../domain/world-gen/from-nodes';
 import {
@@ -136,7 +136,9 @@ function supportsWebgl(): boolean {
                 genericIconButton
                 size="sm"
                 class="worlds-back"
-                [attr.aria-label]="'worldsPage.backTitle' | t"
+                [attr.aria-label]="
+                  (fromHarbor() ? 'worldsPage.backHarborTitle' : 'worldsPage.backTitle') | t
+                "
               >
                 <generic-icon name="arrow-left" [size]="18" />
               </a>
@@ -348,6 +350,13 @@ function supportsWebgl(): boolean {
             (closed)="closeCelebration()"
           />
         }
+
+        <!-- Loading overlay: keeps the loading screen visible until 3D engine, textures, and models are fully loaded and rendered -->
+        @if (webgl && !engineReady()) {
+          <div class="worlds-loading-overlay" aria-live="polite">
+            <generic-page-loading [title]="'worldsPage.loading' | t" [level]="1" />
+          </div>
+        }
       </div>
     } @else if (student() && !roadmapChoicesResource.isLoading() && roadmapChoices().length === 0) {
       <generic-empty-state
@@ -355,7 +364,7 @@ function supportsWebgl(): boolean {
         [description]="'courseEditor.noRoadmapDescription' | t"
       >
         <a action genericButton variant="primary" size="sm" [routerLink]="courseLink()">
-          {{ 'worldsPage.backToClasses' | t }}
+          {{ (fromHarbor() ? 'worldsPage.backHarborTitle' : 'worldsPage.backToClasses') | t }}
         </a>
       </generic-empty-state>
     } @else if (store.roadmapStatus() === 'group-required') {
@@ -473,11 +482,21 @@ export class WorldsPageComponent implements OnDestroy {
       : null;
   });
   /** Returns to the course that opened this archipelago; standalone entry points fall back to the catalog. */
+  protected readonly fromHarbor = computed(
+    () =>
+      this.route.snapshot.queryParamMap.get('from') === 'harbor' ||
+      (typeof history !== 'undefined' &&
+        (history.state as { from?: string } | undefined)?.from === 'harbor'),
+  );
+  /** Returns to the course or harbor that opened this archipelago; standalone entry points fall back to the catalog. */
   protected readonly courseLink = computed(() => {
     const courseId = this.course()?.id ?? this.courseId;
+    if (this.fromHarbor()) {
+      return courseId ? ['/harbor', courseId] : ['/harbor'];
+    }
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
-  private readonly visits = inject(VisitService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly logger = inject(LoggerService);
   protected readonly archipelago3d = inject(Archipelago3dService);
   private readonly syncChannel = inject(SyncChannelService);
@@ -493,11 +512,16 @@ export class WorldsPageComponent implements OnDestroy {
   private readonly groupId: string | null;
 
   /** Query of a unit route: the active roadmap (it changes with the selector) and the group. */
-  protected unitQuery(): { roadmap?: string; group?: string } | undefined {
+  protected unitQuery(): { roadmap?: string; group?: string; from?: string } | undefined {
     const roadmap = this.activeRoadmapId();
     const group = this.store.selectedGroupId();
-    if (!roadmap && !group) return undefined;
-    return { ...(roadmap ? { roadmap } : {}), ...(group ? { group } : {}) };
+    const from = this.fromHarbor() ? 'harbor' : undefined;
+    if (!roadmap && !group && !from) return undefined;
+    return {
+      ...(roadmap ? { roadmap } : {}),
+      ...(group ? { group } : {}),
+      ...(from ? { from } : {}),
+    };
   }
   /** Without WebGL the 3D archipelago cannot be drawn: the page shows a notice instead. */
   protected readonly webgl = supportsWebgl();
@@ -518,6 +542,7 @@ export class WorldsPageComponent implements OnDestroy {
   // Guards the automatic first init of the 3D engine.
   private engineStarted = false;
   private engineStarting = false;
+  protected readonly engineReady = signal(false);
   private destroyed = false;
   // What the 3D engine last drew (see `progressKey`), to skip rebuilding identical islands.
   private drawnProgressKey = '';
@@ -633,13 +658,21 @@ export class WorldsPageComponent implements OnDestroy {
       cachedName !== null
         ? of(cachedName)
         : inject(CoursesService)
-            .getCohortById(id)
+            .getCohortById(id, { quiet: true })
             .pipe(
               map(cohort => cohortDisplayName(cohort)),
               catchError(() => of(null)),
             ),
       { initialValue: '' },
     );
+    this.breadcrumbs.bindParentCrumb(() => {
+      if (!this.fromHarbor()) return null;
+      const courseId = this.courseId;
+      return {
+        label: this.i18n.t('breadcrumb.harbor'),
+        path: courseId ? `/harbor/${encodeURIComponent(courseId)}` : '/harbor',
+      };
+    });
     this.store.open(id, this.roadmapId);
     this.activeRoadmapId.set(this.roadmapId ?? '');
     // The hub is also a landing spot after an attempt: if the last life is gone, it says so here.
@@ -698,6 +731,7 @@ export class WorldsPageComponent implements OnDestroy {
         })
         .finally(() => {
           this.engineStarting = false;
+          this.engineReady.set(true);
         });
     });
 
@@ -890,30 +924,36 @@ export class WorldsPageComponent implements OnDestroy {
     const sections = this.sections3d();
     this.drawnProgressKey = this.progressKey(sections);
     this.stageMusic.select('archipelago');
-    await this.archipelago3d.init(
-      canvas,
-      sections,
-      {
-        onSelect: id => this.choose(id, true),
-        onNearby: id => {
-          if (id) this.docks.remember(this.courseId, id);
-          this.chooseNearby(id);
+    try {
+      await this.archipelago3d.init(
+        canvas,
+        sections,
+        {
+          onSelect: id => this.choose(id, true),
+          onNearby: id => {
+            if (id) this.docks.remember(this.courseId, id);
+            this.chooseNearby(id);
+          },
+          onPassage: direction => {
+            this.nearbyPassage.set(direction);
+            if (direction) this.chooseNearby(null);
+          },
+          onDeselect: () => this.closeCard(),
+          onHover: (id, x, y) => {
+            this.hoveredId.set(id);
+            if (id && x !== undefined && y !== undefined) {
+              this.hoverPos.set({ x, y });
+            }
+          },
         },
-        onPassage: direction => {
-          this.nearbyPassage.set(direction);
-          if (direction) this.chooseNearby(null);
-        },
-        onDeselect: () => this.closeCard(),
-        onHover: (id, x, y) => {
-          this.hoveredId.set(id);
-          if (id && x !== undefined && y !== undefined) {
-            this.hoverPos.set({ x, y });
-          }
-        },
-      },
-      // The chosen island, or the one the boat was docked at before entering a unit
-      this.chosenId() ?? this.docks.lastOf(this.courseId),
-    );
+        // The chosen island, or the one the boat was docked at before entering a unit
+        this.chosenId() ?? this.docks.lastOf(this.courseId),
+      );
+    } finally {
+      if (!this.destroyed) {
+        this.engineReady.set(true);
+      }
+    }
     if (this.destroyed) return;
 
     this.engineStarted = true;
@@ -1219,13 +1259,12 @@ export class WorldsPageComponent implements OnDestroy {
   }
 
   /**
-   * Chests read in the section: the backend's completed nodes (HU-06, on any device) plus what
-   * this browser marked before the reading reached the backend.
+   * Chests read in the section: only the backend's completed nodes (HU-06, on any device). A mark
+   * this browser kept is not a reading the backend has, so it does not count.
    */
   protected visitedOf(sectionId: string): number {
-    const a = this.course();
-    if (!a) return 0;
-    const done = new Set([...this.visits.list(a.id), ...this.store.completedNodeIds()]);
+    if (!this.course()) return 0;
+    const done = this.store.completedNodeIds();
     return this.attachmentIds(sectionId).filter(id => done.has(id)).length;
   }
 
@@ -1252,11 +1291,10 @@ export class WorldsPageComponent implements OnDestroy {
     if (!a || (towers.length === 0 && this.attachmentsOf(sectionId) === 0 && !hasZones)) {
       return false;
     }
-    const passed = new Set([...this.visits.passed(a.id), ...this.store.completedNodeIds()]);
-    const done = new Set([...passed, ...this.visits.list(a.id)]);
+    const done = this.store.completedNodeIds();
     return (
       this.visitedOf(sectionId) >= this.attachmentsOf(sectionId) &&
-      towers.every(id => passed.has(id)) &&
+      towers.every(id => done.has(id)) &&
       (!nodes || zonesComplete(nodes, done))
     );
   }

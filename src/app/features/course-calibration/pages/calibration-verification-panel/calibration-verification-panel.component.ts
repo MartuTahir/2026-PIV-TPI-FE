@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
-import { GenericBadge, GenericButton, Tone } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericButton, GenericCallout, Tone } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { failureAnswer, nextPollDelay } from '../../data-access/calibration.models';
@@ -32,7 +32,7 @@ import { ReasonDrawerComponent } from '../../ui/reason-drawer/reason-drawer.comp
  */
 @Component({
   selector: 'app-calibration-verification-panel',
-  imports: [GenericBadge, GenericButton, ReasonDrawerComponent, TPipe],
+  imports: [GenericBadge, GenericButton, GenericCallout, ReasonDrawerComponent, TPipe],
   templateUrl: './calibration-verification-panel.component.html',
   styleUrl: './calibration-verification-panel.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +61,11 @@ export class CalibrationVerificationPanelComponent {
     return verificationId ? { courseId: this.courseId(), verificationId } : undefined;
   });
   readonly current = computed(() => this.detail.value() ?? this.started());
+  /** The state on screen may be stale: a started verification whose detail could not be read. */
+  readonly readFailed = computed(() => {
+    const verification = this.current();
+    return !!verification && !isFinalVerification(verification.state) && !!this.detail.error();
+  });
 
   constructor() {
     effect(onCleanup => {

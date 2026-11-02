@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { GenericSelect, GenericSelectOption, GenericTitle } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericSelect,
+  GenericSelectOption,
+  GenericTitle,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
@@ -32,6 +38,7 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
  *   month, which needs none: the service measures it up to today by its own clock.
  * - The cost against the ceiling opens the data as a strip; under it the ranking of the cost by
  *   function is the focus and the calls, tokens and provider balance sit beside it.
+ * - If only the ranking fails, the rest stays and a compact notice with its own retry takes its place.
  * - The data lives under `app-consumption-state`, which owns loading, failure with retry and the
  *   empty month (no calls).
  * - The screen opens with its own title, the only `h1` of the page: neither the shell nor the tab
@@ -45,6 +52,8 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
     ConsumptionStateComponent,
     DomainCostRankingComponent,
     FundsBalanceComponent,
+    GenericButton,
+    GenericCallout,
     GenericSelect,
     GenericTitle,
     HelpHintComponent,
@@ -91,6 +100,18 @@ import { MonthMetricsComponent } from '../../ui/month-metrics/month-metrics.comp
               [costUsd]="current.month.costUsd"
               [ceilingUsd]="current.month.ceilingUsd"
             />
+            @if (domains.error()) {
+              <generic-callout
+                class="ranking-failed"
+                tone="danger"
+                density="compact"
+                [title]="'admin.aiConsumption.summary.rankingFailed' | t"
+              >
+                <generic-button action variant="ghost" size="sm" (click)="domains.reload()">
+                  {{ 'common.actions.retry' | t }}
+                </generic-button>
+              </generic-callout>
+            }
             <div class="body" [class.split]="domainItems()">
               @if (domainItems(); as items) {
                 <app-domain-cost-ranking [items]="items" />
@@ -130,7 +151,7 @@ export class AiConsumptionSummaryComponent {
 
   protected readonly summary = this.service.summaryResource(() => this.filters());
 
-  /** Cost per domain of the same month, for the ranking; a failure only leaves the ranking out. */
+  /** Cost per domain of the same month, for the ranking; a failure leaves it out and says so. */
   protected readonly domains = this.service.domainsResource(() => this.filters());
   protected readonly domainItems = computed(() => {
     const items = this.domains.hasValue() ? this.domains.value()?.items : undefined;

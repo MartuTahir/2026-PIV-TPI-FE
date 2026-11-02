@@ -128,6 +128,10 @@ export interface ChestRequest {
   readonly showProbabilities?: boolean;
   readonly rarityWeights?: ChestRarityWeights;
   readonly purchaseLimit?: ChestPurchaseLimit | null;
+  /** 1-based position in the kit's chest drawings; omitted keeps the stored one on edit. */
+  readonly iconShape?: number;
+  /** Omitted keeps the stored one on edit. */
+  readonly iconVariant?: string;
   readonly prizes: readonly ChestPrizeRequest[];
   /** Version read before editing; omitted when creating. */
   readonly version?: number;
@@ -144,6 +148,8 @@ export interface ChestResponse {
   readonly showProbabilities: boolean;
   readonly rarityWeights: ChestRarityWeights;
   readonly purchaseLimit?: ChestPurchaseLimit | null;
+  readonly iconShape?: number | null;
+  readonly iconVariant?: string | null;
   readonly prizes: readonly ChestPrizeResponse[];
   readonly warnings: readonly ChestWarning[];
   readonly createdAt: string;
@@ -194,6 +200,8 @@ export interface ChestStudentView {
   readonly coinPrice: number;
   readonly showProbabilities: boolean;
   readonly purchaseLimit?: ChestStudentLimit | null;
+  readonly iconShape?: number | null;
+  readonly iconVariant?: string | null;
   readonly prizes: readonly ChestStudentPrize[];
 }
 

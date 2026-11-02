@@ -72,7 +72,7 @@ const AUTH_SCREENS = ['/login', '/verify-code', '/resend-activation'];
 const platformPath = (url: string): string => `/platform${url}`;
 /** The login an anonymous visitor is sent to, carrying where they were headed. */
 const platformLogin = (returnUrl: string): string =>
-  `/platform/login?reason=not-authenticated&returnUrl=${encodeURIComponent(returnUrl)}`;
+  `/platform/login?returnUrl=${encodeURIComponent(returnUrl)}`;
 const PUBLIC_SCREENS = ['/activate?token=abc', '/reset?token=abc', '/secondary-email?token=abc'];
 const GATE_SCREENS = ['/account-pending', '/change-password', '/accept-terms'];
 const GITHUB_RETURNS = [
