@@ -75,3 +75,10 @@ The drawn prize (`drawnPrize`) is only shown by the chest opening, from the orde
 | 6. Student view and opening: credit notice and delayed balance reload                            | Done                                                                                        |
 | 7. Student orders                                                                                | Done (nothing to change: only the chest opening shows the drawn prize)                      |
 | 8. Accounting movement label                                                                     | Done with the provisional name `CHEST_REWARD_CREDIT`; rename if Accounting confirms another |
+
+## Rollout
+
+- The i18n keys live under `marketplace.chests.coinsPrize`, `marketplace.chests.manage.form`, `marketplace.chests.editor.prizes.coins`, `marketplace.chests.student.coinsCreditedSoon` and `accounting.movements.kinds.coins.CHEST_REWARD_CREDIT`, in es, en and pt.
+- Each step has its specs: the models and the shared display, the classic form, the step editor, the professor detail, the student prize card, roulette and opening, and the movements history.
+- `npm run ui:review:pr` reports nothing new on the lines of this branch.
+- `chestCoinPrizesEnabled` (front) and `market.chests.coin-prizes.enabled` (tpi-market) are turned on together, only once Accounting deploys the `CHEST_REWARD_CREDIT` credit; until then a coins prize would charge the chest and never credit the coins.
