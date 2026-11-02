@@ -324,6 +324,7 @@ export class CohortContextFacade {
 
     this.isRegeneratingCode.set(true);
 
+    // error-toast-exempt: the facade only frees the button; the global toast is the one notice.
     this.coursesService
       .regenerateInvitationCode(cohortId)
       .pipe(

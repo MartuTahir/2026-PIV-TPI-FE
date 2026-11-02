@@ -1717,6 +1717,7 @@ export class AttemptPageComponent {
       this.itemSummaryLoading.set(true);
       untracked(
         () =>
+          // error-toast-exempt: the items recap is extra; without it the result shows as usual.
           (this.itemSummaryRequest = this.nodeFeedback
             .settledSummary(attemptId)
             .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))

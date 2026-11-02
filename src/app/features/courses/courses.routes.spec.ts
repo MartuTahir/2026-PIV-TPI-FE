@@ -22,6 +22,7 @@ import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
+import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
@@ -178,6 +179,20 @@ describe('COURSES_ROUTES', () => {
     if (!settings?.loadComponent) throw new Error('section settings is not lazy loaded');
 
     expect((await settings.loadComponent()) as Type<unknown>).toBe(SectionSettingsPageComponent);
+  });
+
+  it('provides the roadmap data port to the course settings route', () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
+
+    const providers = (settings?.providers ?? []) as readonly unknown[];
+    expect(
+      providers.some(
+        provider =>
+          typeof provider === 'object' &&
+          provider !== null &&
+          (provider as { provide?: unknown }).provide === RoadmapDataPort,
+      ),
+    ).toBe(true);
   });
 
   it('guards cohort-level material creation as a professor route', () => {

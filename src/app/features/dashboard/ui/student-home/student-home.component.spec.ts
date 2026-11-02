@@ -191,13 +191,38 @@ describe('StudentHomeComponent', () => {
       attemptRoute(item: MyAttempt): string | undefined;
       attemptNeedsNavigation(item: MyAttempt): boolean;
     };
-    // Without a course the theoretical attempt has nothing to carry along.
     const started = attempt({
-      courseId: '',
+      type: 'PRACTICAL',
       detail: { attemptId: 'a2', status: 'STARTED', score: null } as MyAttempt['detail'],
     });
-    expect(component.attemptRoute(started)).toBe('/challenges/theoretical/attempts/a2');
+    expect(component.attemptRoute(started)).toBe('/challenges/practical/attempts/a2');
     expect(component.attemptNeedsNavigation(started)).toBe(false);
+  });
+
+  it('inProgressRow_whenTheTheoreticalAttemptCarriesItsCourse_resumesItOnClick', () => {
+    const router = TestBed.inject(Router);
+    const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    attemptsPage.set({
+      data: [
+        attempt({
+          detail: { attemptId: 'a2', status: 'STARTED', score: null } as MyAttempt['detail'],
+        }),
+      ],
+    } as unknown as MyAttemptsPage);
+    fixture.detectChanges();
+
+    const row = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('generic-list-item'),
+    ).find(item => item.textContent?.includes('Continuar'));
+    const target = row?.querySelector<HTMLElement>('button, a, [role="button"]');
+    expect(target).toBeTruthy();
+    target?.click();
+
+    expect(navigateByUrl).toHaveBeenCalledWith(
+      router.createUrlTree(['/', 'challenges', 'theoretical', 'attempts', 'a2'], {
+        queryParams: { courseId: 'cohort-1' },
+      }),
+    );
   });
 
   it('attemptRoute_whenThereIsNoAction_fallsBackToAttempts', () => {

@@ -1,7 +1,7 @@
 import { HttpResourceRef } from '@angular/common/http';
 import { Injectable, computed, inject } from '@angular/core';
 
-import { HttpGenericService } from '../../../../../core/http';
+import { HttpGenericService, withSkipErrorToast } from '../../../../../core/http';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 
@@ -42,7 +42,10 @@ export class BackofficeStatusService {
   /** Open alerts (`GET /backoffice/alerts?status=ACTIVE`); idle while the person may not read them. */
   readonly activeAlerts: HttpResourceRef<Alert[] | undefined> = this.http.resource<Alert[]>(() => {
     this.session();
-    return this.canReadHealth() ? `${ALERTS_ENDPOINT}?status=ACTIVE` : undefined;
+    // A background read: the banner keeps the last known state when it fails, so no toast.
+    return this.canReadHealth()
+      ? withSkipErrorToast(`${ALERTS_ENDPOINT}?status=ACTIVE`)
+      : undefined;
   });
 
   /** Per-source ingestion counters and freshness; idle while the person may not read them. */
@@ -50,7 +53,7 @@ export class BackofficeStatusService {
     SourceIngestionStats[]
   >(() => {
     this.session();
-    return this.canReadFreshness() ? SOURCES_FRESHNESS_ENDPOINT : undefined;
+    return this.canReadFreshness() ? withSkipErrorToast(SOURCES_FRESHNESS_ENDPOINT) : undefined;
   });
 
   private readonly lastAlerts = lastLoaded(
