@@ -90,53 +90,8 @@
   padding: 3rem 0;
 }
 
-/* Pager row with generous spacing from table */
+/* A plain block: the pager measures its own box to choose its layout */
 .pager-row {
   display: block;
-  margin-top: 1.25rem;
-  padding-top: 0.5rem;
-}
-
-/* Ensure the 3 items (summary, page numbers, page size) stay horizontally aligned on the same row */
-.pager-row generic-pagination ::ng-deep .tpi-pager {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  grid-template-rows: auto;
-  align-items: center;
-  gap: var(--space-3, 0.75rem);
-}
-
-.pager-row generic-pagination ::ng-deep .tpi-pager-summary {
-  display: contents;
-}
-
-.pager-row generic-pagination ::ng-deep .tpi-pager-summary > .tpi-muted {
-  display: none;
-}
-
-.pager-row generic-pagination ::ng-deep .tpi-pager-summary > span:first-child {
-  grid-column: 1;
-  grid-row: 1;
-  place-self: center start;
-  font-size: var(--fs-small, 0.8125rem);
-}
-
-.pager-row generic-pagination ::ng-deep .tpi-pager-controls {
-  grid-column: 2;
-  grid-row: 1;
-  place-self: center;
-  margin: 0;
-}
-
-.pager-row generic-pagination ::ng-deep .tpi-pager-size {
-  grid-column: 3;
-  grid-row: 1;
-  place-self: center end;
-  margin: 0;
-  font-size: var(--fs-small, 0.8125rem);
-  color: var(--text-muted, inherit);
-}
-
-.pager-row generic-pagination ::ng-deep .tpi-pager-size select.tpi-control {
-  font-size: var(--fs-small, 0.8125rem);
+  margin-top: var(--space-4);
 }
