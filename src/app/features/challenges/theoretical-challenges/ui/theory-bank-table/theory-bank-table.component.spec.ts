@@ -1,4 +1,12 @@
-import { beforeEach } from 'vitest';
+import { registerLocaleData } from '@angular/common';
+import localeEsAr from '@angular/common/locales/es-AR';
+import { beforeAll, beforeEach } from 'vitest';
+import { SystemSettingsService } from '../../../../../core/config/system-settings';
+import {
+  SystemSettingsStub,
+  provideSystemSettingsTesting,
+} from '../../../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../../../core/format';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { TestBed } from '@angular/core/testing';
@@ -32,8 +40,12 @@ const i18n = spanishI18n();
 const formatter = { dateTime: (value: string): string => `formatted:${value}` };
 
 describe('TheoryBankTableComponent', () => {
+  beforeAll(() => registerLocaleData(localeEsAr, 'es-AR'));
+
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    TestBed.configureTestingModule({
+      providers: [provideSpanishI18n(), provideSystemSettingsTesting()],
+    });
   });
 
   it('turns each question into a row with a readable type and version', () => {
@@ -90,6 +102,23 @@ describe('TheoryBankTableComponent', () => {
     expect(formatBankDate('2026-09-24T15:30:00Z', formatter)).toBe(
       'formatted:2026-09-24T15:30:00Z',
     );
+  });
+
+  it('follows SYS-03: 24-hour clock by default, 12-hour when the pattern says so', () => {
+    const afternoon = '2026-09-24T18:30:00Z';
+    const midnight = '2026-09-24T03:05:00Z';
+    const real = TestBed.inject(RegionalFormatService);
+    const settings = TestBed.inject(SystemSettingsService) as unknown as SystemSettingsStub;
+    settings.settings.update(current => ({ ...current, timeZone: 'America/Argentina/Cordoba' }));
+
+    const pm = formatBankDate(afternoon, real);
+    const am = formatBankDate(midnight, real);
+    expect(pm).toBe('24/09/2026 15:30');
+    expect(am).toBe('24/09/2026 00:05');
+    expect(pm + am).not.toMatch(/\b[ap]\.?\s?m\b\.?/i);
+
+    settings.settings.update(current => ({ ...current, dateTimeFormat: 'dd/MM/yyyy hh:mm a' }));
+    expect(formatBankDate(afternoon, real)).toContain('03:30');
   });
 
   it('renders one row per question', () => {
