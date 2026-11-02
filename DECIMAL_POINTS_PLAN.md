@@ -9,19 +9,24 @@ Repo: 2026-PIV-TPI-FE, worktree `C:/Users/lantieri/orca/workspaces/2026-PIV-TPI-
 ## Cambios
 
 ### `.../auto-grading/data-access/cards/card-validation.ts`
+
 - `pointsError()`: sacar la rama `if (!Number.isInteger(points)) return 'notInteger';`. Dejar solo `required` (points === null) y `min` (points <= 0, o el mínimo que corresponda).
 - `CardPointsError` type: sacar `'notInteger'` del union type (queda `'required' | 'min'`).
 
 ### i18n — borrar la clave en las 3 locales (`src/assets/i18n/es.json`, `en.json`, `pt.json`)
+
 - Clave `pointsNotInteger` (buscar el texto exacto con `grep -n "pointsNotInteger"` en cada archivo, está cerca de `pointsRequired`/`pointsMin`). Ya no se usa, borrarla.
 
 ### `.../ui/test-card/test-card.component.html`
+
 - El `generic-input` de "Puntos" (buscar `data-testid="points"` o el input asociado a `card().points`): cambiar `[step]="1"` a `[step]="0.01"`.
 
 ### `.../ui/test-card/test-card.component.ts`
+
 - `pointsText()`: redondear a 2 decimales antes de interpolar (`Number(points.toFixed(2))`), para que `33.333333` no se vea feo. Los valores enteros (`25`) se siguen mostrando igual (`.toFixed(2)` en un entero seguido de `Number()` lo deja limpio, ej. `25`).
 
 ### `.../data-access/auto-grading.store.ts`
+
 - Buscar `!== 100` (comparación exacta de la suma de puntos contra 100). Cambiar a comparación con tolerancia: `Math.abs(total - 100) > 0.005`. Hacer lo mismo en cualquier otro punto del mismo archivo que compare la suma exacta contra 100.
 
 ## NO tocar en esta vuelta (decisión ya tomada, no es ambigüedad)

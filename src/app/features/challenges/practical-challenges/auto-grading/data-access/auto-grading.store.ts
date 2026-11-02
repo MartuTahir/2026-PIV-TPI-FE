@@ -401,7 +401,8 @@ export const AutoGradingStore = signalStore(
         if (hasLocalErrors()) {
           return 'cardErrors';
         }
-        if (computeTotals(store.cards()).points !== 100) {
+        const total = computeTotals(store.cards()).points;
+        if (Math.abs(total - 100) > 0.005) {
           return 'points';
         }
       }

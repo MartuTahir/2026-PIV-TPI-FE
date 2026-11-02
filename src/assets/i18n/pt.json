@@ -27918,7 +27918,6 @@
         "idTrailingDot": "O ID não pode terminar em ponto.",
         "idDuplicate": "Já há outro teste com este ID.",
         "pointsRequired": "Indique a pontuação.",
-        "pointsNotInteger": "A pontuação deve ser um número inteiro.",
         "pointsMin": "A pontuação mínima é 1.",
         "scoringRequired": "Escolha um modo de pontuação.",
         "scoringInvalid": "Escolha um modo de pontuação válido.",

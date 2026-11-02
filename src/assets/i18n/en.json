@@ -27814,7 +27814,6 @@
         "idTrailingDot": "The ID cannot end with a dot.",
         "idDuplicate": "Another test already has this ID.",
         "pointsRequired": "Enter the score.",
-        "pointsNotInteger": "The score must be a whole number.",
         "pointsMin": "The minimum score is 1.",
         "scoringRequired": "Choose a scoring mode.",
         "scoringInvalid": "Choose a valid scoring mode.",
