@@ -1601,6 +1601,7 @@
       "description": "Você pode consultar a definição, mas um desafio arquivado não pode mais ser editado."
     },
     "errors": {
+      "courseGitNotConfigured": "Este curso não tem uma organização Git vinculada. Peça a quem administra o curso para vinculá-la e tente novamente.",
       "invalidId": "Identificador de desafio inválido.",
       "create": "Não conseguimos criar o desafio. Revise os dados do formulário e tente novamente.",
       "update": "Não foi possível salvar as alterações. Revise os dados do desafio e tente novamente.",
@@ -4049,21 +4050,29 @@
       "showRecommended": "Ver só os recomendados"
     },
     "suggested": {
-      "title": "Seu curso não tem insígnias de XP, nível nem sequência",
-      "description": "Comece criando as insígnias sugeridas. Depois você pode alterá-las ou removê-las.",
-      "create": "Criar insígnias sugeridas",
       "creating": "Criando…",
       "panelTitle": "Insígnias sugeridas",
-      "cardPick": "Escolher",
-      "cardPicked": "Escolhida",
       "panelHelp": "Escolha quais criar neste curso. Depois você pode editá-las ou removê-las.",
+      "allCreated": "Todas as insígnias sugeridas já estão no curso.",
       "selectAll": "Escolher todas",
       "selectNone": "Nenhuma",
+      "valueLabel": {
+        "MAX_STREAK": "Dias de sequência",
+        "MIN_XP": "XP necessários",
+        "LEVEL_REACHED": "Nível necessário"
+      },
+      "valueInvalid": "Digite um número inteiro entre 1 e {{ max }}.",
+      "duplicateValue": "Já existe outra insígnia com este nome ou com o mesmo critério e valor.",
+      "streakName": "Constância · {{ value }} dias",
       "selected": "{{ count }} de {{ total }} escolhidas",
       "createSelected": "Criar {{ count }} insígnias",
       "exists": "Já existe",
-      "doneTitle": "Insígnias sugeridas",
-      "done": "Insígnias criadas: {{ created }}. Já existiam: {{ existing }}.",
+      "doneNone": "As insígnias escolhidas já existiam",
+      "doneOne": "Foi criada 1 insígnia",
+      "doneMany": "Foram criadas {{ created }} insígnias",
+      "existingOne": "Uma já existia.",
+      "existingMany": "{{ existing }} já existiam.",
+      "dismiss": "Fechar",
       "failedTitle": "Não foi possível criar todas as sugeridas",
       "items": {
         "xpBronze": "Marco de XP · Bronze",
@@ -12652,7 +12661,8 @@
           "namePlaceholder": "Nome descritivo do parâmetro",
           "nameRequired": "O nome não pode estar vazio.",
           "nameTooLong": "O nome não pode exceder 100 caracteres.",
-          "descriptionPlaceholder": "Explica para que serve o parâmetro"
+          "descriptionPlaceholder": "Explica para que serve o parâmetro",
+          "successToast": "O parâmetro {{ key }} foi atualizado com sucesso."
         },
         "history": {
           "title": "Histórico de {{ key }}",
@@ -12700,7 +12710,19 @@
           "noMicroBadge": "Ainda sem conexão",
           "plannedBadge": "Aguardando {{ micro }}",
           "driftBadge": "Difere do que declarou",
-          "deprecatedBadge": "Em desuso"
+          "deprecatedBadge": "Em desuso",
+          "columns": {
+            "actions": "Ações",
+            "key": "Chave",
+            "name": "Parâmetro",
+            "value": "Valor atual"
+          },
+          "filter": {
+            "active": "Ativos",
+            "all": "Todos",
+            "inactive": "Inativos",
+            "statusLabel": "Estado do parâmetro"
+          }
         },
         "create": {
           "button": "Criar parâmetro",
@@ -12859,7 +12881,8 @@
           "clearSearch": "Limpar busca",
           "adjustmentInfo": "Informações do ajuste",
           "confirmTitle": "Criar este parâmetro do sistema?",
-          "confirmMessage": "É um parâmetro do sistema. Revise o valor inicial antes de continuar."
+          "confirmMessage": "É um parâmetro do sistema. Revise o valor inicial antes de continuar.",
+          "courseDisabledHint": "A criação de parâmetros só é permitida em Parâmetros do sistema."
         },
         "help": {
           "catalog": {
@@ -12908,7 +12931,8 @@
           "successToast": "O parâmetro {{ key }} foi excluído com sucesso.",
           "requestErrorTitle": "Não foi possível excluir o parâmetro",
           "forbidden": "Você não tem permissão para excluir parâmetros."
-        }
+        },
+        "tabs": { "course": "Parâmetros globais de cursos", "system": "Parâmetros do sistema" }
       },
       "home": {
         "help": {
@@ -14737,7 +14761,8 @@
           "expired": "A vinculação expirou ou já foi usada. Inicie uma nova.",
           "failed": "Não conseguimos concluir a vinculação. Tente novamente."
         }
-      }
+      },
+      "createConfigButton": "Criar configuração"
     },
     "goldenSetCases": {
       "readOnlyPermission": "Seu acesso permite consultar os casos de referência, mas não criar, editar, excluir nem publicar versões.",
@@ -14846,7 +14871,13 @@
         "countCol": "Número de cursos",
         "totalEnrollments": "Total de inscrições",
         "activeEnrollments": "Inscrições ativas",
-        "totalProfessors": "Total de professores"
+        "totalProfessors": "Total de professores",
+        "activeEnrollmentRate": "Taxa de inscrições ativas",
+        "activeEnrollmentsLabel": "Inscrições ativas",
+        "avgEnrollmentsPerCourse": "Média de alunos por curso",
+        "enrollmentStatusChart": "Inscrições ativas vs. inativas",
+        "inactiveEnrollmentsLabel": "Inscrições inativas",
+        "studentsPerProfessor": "Carga docente (alunos por professor)"
       },
       "userStatuses": {
         "ACTIVE": "Ativo",
@@ -14881,7 +14912,19 @@
         "error": "Não foi possível carregar as métricas do usuário.",
         "activeLast24h": "Ativos nas últimas 24h",
         "activeLast7d": "Ativos nos últimos 7 dias",
-        "twoFactorEnabledPct": "Usuários com 2FA habilitado"
+        "twoFactorEnabledPct": "Usuários com 2FA habilitado",
+        "active24hLabel": "Últimas 24 horas",
+        "active30dLabel": "Últimos 30 dias",
+        "active7dLabel": "Últimos 7 dias",
+        "activeLast30d": "Ativos nos últimos 30 dias",
+        "activityWindowChart": "Atividade dos usuários (24h / 7d / 30d)",
+        "adminsCount": "Total de administradores",
+        "gestorsCount": "Total de gestores",
+        "professorsCount": "Total de docentes",
+        "registeredUsersUnit": "usuários registrados",
+        "signupsChart": "Novos usuários registrados por mês",
+        "stickinessRatio": "Taxa de adoção diária (DAU/MAU)",
+        "studentsCount": "Total de estudantes"
       },
       "accounting": {
         "title": "Métricas Econômicas",
@@ -14897,7 +14940,12 @@
         "coinsSpent": "Moedas consumidas",
         "cohortsWithAccounts": "Cohortes com contas ativas",
         "studentsWithoutLives": "Estudantes sem vidas",
-        "error": "Não foi possível carregar as métricas de economia."
+        "error": "Não foi possível carregar as métricas de economia.",
+        "avgCoinsPerStudent": "Média de moedas por aluno",
+        "coinsReserved": "Moedas reservadas",
+        "coinsVelocity": "Proporção Gasto / Ganho",
+        "livesLost": "Total de vidas perdidas",
+        "studentsWithoutLivesPct": "% de alunos em risco (sem vidas)"
       },
       "filters": {
         "label": "Filtragem por data",
@@ -14949,7 +14997,11 @@
         "grossRevenue": "Receita bruta",
         "activeOffers": "Ofertas ativas",
         "orderStatusChart": "Distribuição por status de pedidos",
-        "error": "Não foi possível carregar as métricas de mercado."
+        "error": "Não foi possível carregar as métricas de mercado.",
+        "avgTicket": "Valor médio por venda",
+        "confirmedOrders": "Pedidos confirmados",
+        "failedOrders": "Pedidos com falha",
+        "orderSuccessRate": "Taxa de sucesso dos pedidos"
       },
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmada",
@@ -24754,6 +24806,7 @@
     "aiUnavailableTitle": "Esta tentativa abre sem o assistente",
     "aiUnavailableBody": "O curso ou o nó não habilitam a IA para este desafio, então o tutor não vai estar disponível durante a tentativa.",
     "failures": {
+      "courseGitNotConfigured": "Este curso não tem uma organização Git vinculada. Peça a quem administra o curso para vinculá-la e tente novamente.",
       "session": "Não foi possível preparar a tentativa porque sua sessão expirou. Entre novamente.",
       "forbidden": "Você não tem permissão para abrir este desafio. Retorne ao curso e consulte o professor responsável.",
       "limited": "Muitos pedidos foram feitos. Aguarde alguns minutos antes de abrir o desafio novamente.",
@@ -26712,9 +26765,8 @@
       "modify": "Modificado",
       "delete": "Excluído"
     },
-    "preview": "Pré-visualização",
     "previewOf": "Ver a alteração de {{ path }}",
-    "includeFile": "Incluir {{ name }}",
+    "preview": "Pré-visualização",
     "previewTitle": "Versão proposta",
     "previewHint": "Comparação entre seu rascunho e o conteúdo proposto. Ao aceitar, a alteração se combina com suas edições locais e para se elas se sobrepuserem.",
     "backToEditor": "Voltar ao editor",
