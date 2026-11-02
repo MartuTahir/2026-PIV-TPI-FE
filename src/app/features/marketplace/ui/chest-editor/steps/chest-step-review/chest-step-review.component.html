@@ -1,0 +1,70 @@
+<div class="step-review">
+  <p class="step-hint">
+    {{
+      (isFrozen()
+        ? 'marketplace.chests.editor.review.hintFrozen'
+        : 'marketplace.chests.editor.review.hint'
+      ) | t
+    }}
+  </p>
+
+  <div class="review">
+    <div class="review-side">
+      <generic-section-card
+        [title]="'marketplace.chests.manage.detail.summaryTitle' | t"
+        [headingLevel]="3"
+      >
+        <generic-data-list dense [items]="facts()" [columns]="2" />
+      </generic-section-card>
+
+      <generic-section-card
+        [title]="'marketplace.chests.manage.detail.groups.averageLabel' | t"
+        [headingLevel]="3"
+      >
+        @if (averageView(); as avg) {
+          <p class="average">
+            <span class="tpi-num average-coins">
+              <generic-icon name="coin" [size]="20" />
+              {{ avg.value }}
+            </span>
+            <span class="average-hint">{{ avg.ofPrice }}</span>
+            @if (avg.abovePrice) {
+              <generic-badge size="sm" tone="gold">
+                {{ 'marketplace.chests.manage.detail.groups.abovePrice' | t }}
+              </generic-badge>
+            }
+          </p>
+        } @else {
+          <p class="average-hint">
+            {{ 'marketplace.chests.manage.detail.groups.noAverage' | t }}
+          </p>
+        }
+      </generic-section-card>
+    </div>
+
+    <generic-section-card
+      fill
+      [title]="'marketplace.chests.editor.review.warningsTitle' | t"
+      [description]="'marketplace.chests.editor.review.warningsHint' | t"
+      [headingLevel]="3"
+    >
+      <ul class="checks">
+        <li class="check is-ok">
+          <generic-icon name="check" [size]="16" />
+          <span>{{ prizesText() }}</span>
+        </li>
+        @for (text of warnings(); track $index) {
+          <li class="check is-warning">
+            <generic-icon name="alert" [size]="16" />
+            <span>{{ text }}</span>
+          </li>
+        } @empty {
+          <li class="check is-ok">
+            <generic-icon name="check" [size]="16" />
+            <span>{{ 'marketplace.chests.editor.review.noWarnings' | t }}</span>
+          </li>
+        }
+      </ul>
+    </generic-section-card>
+  </div>
+</div>

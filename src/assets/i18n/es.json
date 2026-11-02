@@ -8339,9 +8339,6 @@
           "rarities": "Rarezas",
           "review": "Revisar"
         },
-        "pending": {
-          "review": "Acá vas a revisar el cofre antes de guardarlo o publicarlo. Este paso todavía no está disponible."
-        },
         "frozenNotice": "Los premios y pesos de rareza quedan fijos porque este cofre ya fue publicado.",
         "data": {
           "title": "Datos del cofre",
@@ -8454,6 +8451,55 @@
           "prizesRequired": "Elegí al menos un premio para el cofre.",
           "prizesTooMany": "Un cofre puede tener hasta {{ max }} premios.",
           "prizesBlocked": "Quitá {{ names }}: los boosts por tiempo no pueden ser premio."
+        },
+        "review": {
+          "hint": "Revisá el cofre antes de guardarlo o publicarlo. Para cambiar algo, volvé a su paso con los pasos de arriba.",
+          "hintFrozen": "Revisá el cofre antes de guardar los cambios. Para cambiar algo, volvé a su paso con los pasos de arriba.",
+          "statusNew": "Sin guardar",
+          "probabilitiesLabel": "Probabilidades",
+          "probabilitiesShown": "Visibles para los estudiantes",
+          "probabilitiesHidden": "Ocultas para los estudiantes",
+          "warningsTitle": "Avisos",
+          "warningsHint": "No impiden guardar ni publicar el cofre.",
+          "noWarnings": "Sin avisos",
+          "publishConfirmMessage": "El cofre va a aparecer en la tienda del curso. Desde ese momento sus premios y pesos quedan fijos.",
+          "actions": {
+            "saveDraft": "Guardar borrador",
+            "saveChanges": "Guardar cambios",
+            "publish": "Publicar cofre",
+            "deactivate": "Desactivar",
+            "reactivate": "Reactivar",
+            "saving": "Guardando…",
+            "publishing": "Publicando…",
+            "deactivating": "Desactivando…",
+            "reactivating": "Reactivando…",
+            "reloading": "Recargando…"
+          },
+          "reload": "Recargar cofre",
+          "failedTitle": {
+            "saveDraft": "No pudimos guardar el borrador",
+            "saveChanges": "No pudimos guardar los cambios",
+            "publish": "No pudimos publicar el cofre",
+            "deactivate": "No pudimos desactivar el cofre",
+            "reactivate": "No pudimos reactivar el cofre",
+            "reload": "No pudimos recargar el cofre"
+          },
+          "failed": {
+            "saveDraft": "El borrador no se guardó. Probá de nuevo en unos segundos.",
+            "saveChanges": "Los cambios no se guardaron. Probá de nuevo en unos segundos."
+          },
+          "versionConflict": "Alguien guardó cambios en este cofre mientras lo editabas. Recargalo para ver la versión actual: lo que cambiaste acá no se guardó.",
+          "stateConflict": "El estado del cofre cambió mientras lo editabas, y así no se puede guardar. Recargalo para ver cómo quedó: lo que cambiaste acá no se guardó.",
+          "savedNote": "Los cambios sí quedaron guardados.",
+          "fieldsRejected": "El Mercado no aceptó algunos datos. Los marcamos en su paso: corregilos y probá de nuevo.",
+          "fieldRejected": "El Mercado no aceptó este valor. Revisalo y probá de nuevo.",
+          "refusedPrizes": "Premios que no se pueden dar: {{ names }}.",
+          "reloadedTitle": "Cargamos la versión guardada del cofre",
+          "reloadedMessage": "Lo que habías cambiado no se guardó. Revisá el cofre y volvé a guardarlo.",
+          "saved": {
+            "saveDraft": "Guardaste «{{ name }}» como borrador.",
+            "saveChanges": "Guardaste los cambios de «{{ name }}»."
+          }
         }
       }
     }

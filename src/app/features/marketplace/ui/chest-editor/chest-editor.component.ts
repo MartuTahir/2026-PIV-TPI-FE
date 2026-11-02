@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -10,9 +11,17 @@ import {
   linkedSignal,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
-import { GenericButton, GenericCard, GenericStepper, GenericStep } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericCard,
+  GenericConfirmModal,
+  GenericStepper,
+  GenericStep,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ApiFieldErrors, mapOffer } from '../../data-access/catalog-manage.service';
@@ -22,7 +31,10 @@ import {
   ChestPrizeValues,
   addChestEditorCoinsPrize,
   addChestEditorPrize,
+  chestEditorActions,
+  chestEditorFieldStep,
   chestEditorFormFromResponse,
+  chestEditorFormToRequest,
   chestPrizeValues,
   emptyChestEditorForm,
   isChestDataStepValid,
@@ -40,6 +52,14 @@ import {
   chestEditorPrizeItems,
 } from '../../data-access/chest-editor-prizes';
 import { ChestRaritiesView, chestRaritiesView } from '../../data-access/chest-editor-rarities';
+import {
+  ChestEditorBusy,
+  ChestEditorSaveError,
+  ChestEditorSubmit,
+} from '../../data-access/chest-editor-session';
+import { chestEditorWarnings } from '../../data-access/chest-editor-warnings';
+import { ChestEditorAction } from '../../data-access/chest-manage-display';
+import { chestWarningText } from '../../data-access/chest-warning.text';
 import { toChestOfferOptions } from '../../data-access/chest-prize-offers';
 import { ChestResponse } from '../../data-access/chest.models';
 import { publicationState } from '../../data-access/offer-publication';
@@ -51,11 +71,25 @@ import {
   ChestStepPrizesComponent,
 } from './steps/chest-step-prizes/chest-step-prizes.component';
 import { ChestStepRaritiesComponent } from './steps/chest-step-rarities/chest-step-rarities.component';
+import { ChestStepReviewComponent } from './steps/chest-step-review/chest-step-review.component';
 
 /** Index of the "prizes" step. */
 const PRIZES_STEP = CHEST_EDITOR_STEPS.indexOf('prizes');
 /** Index of the "rarities" step. */
 const RARITIES_STEP = CHEST_EDITOR_STEPS.indexOf('rarities');
+/** Index of the "review" step, the last one. */
+const REVIEW_STEP = CHEST_EDITOR_STEPS.indexOf('review');
+
+const ACTIONS = 'marketplace.chests.editor.review.actions';
+
+/** Key of the label of each action button, and of the label it shows while it runs. */
+const ACTION_KEYS: Readonly<Record<ChestEditorAction, { idle: string; busy: string }>> = {
+  saveDraft: { idle: `${ACTIONS}.saveDraft`, busy: `${ACTIONS}.saving` },
+  saveChanges: { idle: `${ACTIONS}.saveChanges`, busy: `${ACTIONS}.saving` },
+  publish: { idle: `${ACTIONS}.publish`, busy: `${ACTIONS}.publishing` },
+  deactivate: { idle: `${ACTIONS}.deactivate`, busy: `${ACTIONS}.deactivating` },
+  reactivate: { idle: `${ACTIONS}.reactivate`, busy: `${ACTIONS}.reactivating` },
+};
 
 /**
  * 4-step wizard editor for creating and editing course chests (US-14145, Task #14153).
@@ -63,7 +97,9 @@ const RARITIES_STEP = CHEST_EDITOR_STEPS.indexOf('rarities');
  * - GenericStepper on top
  * - Current step form in a GenericCard
  * - Live preview on the right (21.25rem)
- * - Navigation actions at bottom: Cancelar / Volver a... and Siguiente: ...
+ * - Navigation actions at bottom: Cancelar / Volver a... and Siguiente: ...; on the review step,
+ *   the actions of the chest status (Taiga #14156), which the page runs through `submitted`
+ * - A failed action shows its callout above the step, with "Reintentar" or "Recargar cofre"
  */
 @Component({
   selector: 'app-chest-editor',
@@ -76,6 +112,9 @@ const RARITIES_STEP = CHEST_EDITOR_STEPS.indexOf('rarities');
     ChestStepDataComponent,
     ChestStepPrizesComponent,
     ChestStepRaritiesComponent,
+    ChestStepReviewComponent,
+    GenericCallout,
+    GenericConfirmModal,
     TPipe,
   ],
   templateUrl: './chest-editor.component.html',
@@ -96,7 +135,18 @@ export class ChestEditorComponent {
   /** Where the professor creates an offer when the course has none to give as a prize. */
   readonly createOfferLink = input<readonly (string | number)[] | null>(null);
 
+  /** What the page is running for the editor; every button waits while it is set. */
+  readonly busy = input<ChestEditorBusy | null>(null);
+  /** Why the last action failed, shown above the step. */
+  readonly saveError = input<ChestEditorSaveError | null>(null);
+  /** The chest was read again after a conflict, so the changes of the professor are gone. */
+  readonly reloaded = input(false);
+
   readonly cancelled = output<void>();
+  /** Save, publish or change the status of the chest; the page runs it. */
+  readonly submitted = output<ChestEditorSubmit>();
+  /** "Recargar cofre" after a conflict. */
+  readonly reloadRequested = output<void>();
 
   /** Pristine state to compute dirtyness. */
   private readonly pristine = computed<ChestEditorFormValue>(() => {
@@ -193,10 +243,65 @@ export class ChestEditorComponent {
       .map(item => item.name),
   );
 
+  /** Offers that are sold out today, which tpi-market warns about when it copies them. */
+  private readonly soldOutOfferIds = computed<ReadonlySet<number>>(
+    () =>
+      new Set(
+        this.pickerOffers()
+          .filter(({ option }) => option.soldOut)
+          .map(({ option }) => option.id),
+      ),
+  );
+
+  /** Offers whose saved prize keeps its copy, sold out or not (`ChestPrizeMerger`, DEC-032). */
+  private readonly savedOfferIds = computed<ReadonlySet<number>>(
+    () => new Set((this.initialChest()?.prizes ?? []).map(prize => prize.sourceOfferId)),
+  );
+
+  /** The warnings tpi-market will answer, in the professor's words and naming their prize (CA5). */
+  readonly warningTexts = computed<readonly string[]>(() => {
+    const items = this.prizeItems();
+    const warnings = chestEditorWarnings(this.value(), {
+      items,
+      summary: this.raritiesView().summary,
+      soldOutOfferIds: this.soldOutOfferIds(),
+      keptOfferIds: this.savedOfferIds(),
+    });
+    const prizes = items.map((item, position) => ({
+      position,
+      name: item.name,
+      rarity: item.rarity,
+    }));
+    return warnings.map(warning => chestWarningText(warning, prizes, this.i18n));
+  });
+
+  /** Status of the saved chest; `null` while it is new. */
+  readonly status = computed(() => this.initialChest()?.status ?? null);
+
+  /** The two buttons of the review step for the status of the chest. */
+  readonly actions = computed(() => chestEditorActions(this.status()));
+
+  /** Whether the page is running an action: every button and step waits. */
+  readonly isBusy = computed<boolean>(() => this.busy() !== null);
+
+  /** What a screen reader hears while an action runs ("Publicando..."). */
+  readonly busyText = computed<string>(() => {
+    const busy = this.busy();
+    if (busy === null) return '';
+    return this.i18n.t(busy === 'reload' ? `${ACTIONS}.reloading` : ACTION_KEYS[busy].busy);
+  });
+
+  readonly publishConfirmOpen = signal(false);
+
+  /** The last action sent, which "Reintentar" sends again. */
+  private readonly lastAction = signal<ChestEditorAction | null>(null);
+
   readonly steps = computed<GenericStep[]>(() =>
     CHEST_EDITOR_STEPS.map(id => ({
       id,
       label: this.i18n.t(`marketplace.chests.editor.steps.${id}`),
+      // The steps wait too while an action runs.
+      locked: this.isBusy(),
     })),
   );
 
@@ -221,6 +326,82 @@ export class ChestEditorComponent {
   });
 
   readonly isLastStep = computed<boolean>(() => this.step() === CHEST_EDITOR_STEPS.length - 1);
+
+  constructor() {
+    // A field tpi-market refused opens its step, the first one when several are refused.
+    effect(() => {
+      const fields = Object.keys(this.serverErrors());
+      if (fields.length === 0) return;
+      const target = Math.min(...fields.map(chestEditorFieldStep));
+      untracked(() => {
+        this.step.set(target);
+        this.focusStep();
+      });
+    });
+  }
+
+  /** Text of an action button: what it does, or what it is doing while it runs. */
+  actionLabel(action: ChestEditorAction): string {
+    const keys = ACTION_KEYS[action];
+    return this.i18n.t(this.busy() === action ? keys.busy : keys.idle);
+  }
+
+  /**
+   * Runs an action of the review step. Every step is checked first, and the first invalid one
+   * opens; publishing asks first, like the chest list (CA2).
+   */
+  act(action: ChestEditorAction): void {
+    if (this.isBusy()) return;
+    for (let index = 0; index < REVIEW_STEP; index++) {
+      if (!this.canLeave(index)) {
+        this.step.set(index);
+        this.focusStep();
+        return;
+      }
+    }
+    if (action === 'publish') {
+      this.publishConfirmOpen.set(true);
+      return;
+    }
+    this.send(action);
+  }
+
+  confirmPublish(): void {
+    this.publishConfirmOpen.set(false);
+    this.send('publish');
+  }
+
+  /** The way out of the failed action: send it again, or read the chest again. */
+  recover(): void {
+    const error = this.saveError();
+    const action = this.lastAction();
+    if (!error || this.isBusy()) return;
+    if (error.recovery === 'reload') {
+      this.reloadRequested.emit();
+    } else if (error.recovery === 'retry' && action !== null) {
+      // The professor already confirmed the publication.
+      this.send(action);
+    }
+  }
+
+  private send(action: ChestEditorAction): void {
+    if (this.isBusy()) return;
+    this.lastAction.set(action);
+    const form = this.value();
+    // `chestEditorFormToRequest` leaves out an item prize without an offer: the names follow it.
+    const prizeNames = this.prizeItems()
+      .filter((_, index) => {
+        const prize = form.prizes[index];
+        return prize.kind === 'COINS' || prize.sourceOfferId != null;
+      })
+      .map(item => item.name);
+    this.submitted.emit({
+      action,
+      request: chestEditorFormToRequest(form),
+      dirty: this.isDirty(),
+      prizeNames,
+    });
+  }
 
   patch(changes: Partial<ChestEditorFormValue>): void {
     // The prizes and the weights of a published or deactivated chest are fixed.
@@ -259,6 +440,7 @@ export class ChestEditorComponent {
   }
 
   next(): void {
+    if (this.isBusy()) return;
     if (!this.canLeave(this.step())) {
       this.focusStep();
       return;
@@ -270,6 +452,7 @@ export class ChestEditorComponent {
   }
 
   back(): void {
+    if (this.isBusy()) return;
     if (this.step() === 0) {
       this.cancelled.emit();
     } else {
@@ -279,7 +462,7 @@ export class ChestEditorComponent {
   }
 
   goTo(targetIndex: number): void {
-    if (targetIndex === this.step()) return;
+    if (this.isBusy() || targetIndex === this.step()) return;
 
     // Moving forward requires every step before the target to be valid: it stops at the first
     // one that is not.
