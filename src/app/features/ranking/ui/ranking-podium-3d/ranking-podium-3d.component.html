@@ -81,6 +81,11 @@
         {{ 'ranking.podium3d.useDance' | t }}
       </button>
     }
+    @if (needsCharacter()) {
+      <p class="podium3d-dance-status" role="status">
+        {{ 'ranking.podium3d.needsCharacter' | t }}
+      </p>
+    }
     @if (danceLoading() || danceError()) {
       <p class="podium3d-dance-status" role="status">
         {{

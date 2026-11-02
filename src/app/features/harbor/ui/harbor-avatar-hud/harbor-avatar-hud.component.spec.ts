@@ -66,6 +66,8 @@ describe('HarborAvatarHudComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(HarborAvatarHudComponent);
     fixture.componentRef.setInput('config', sanitizeModularConfig(null));
+    // The harbor, which plays the dance preview, shows the Emotes tab.
+    fixture.componentRef.setInput('showDances', true);
     fixture.detectChanges();
     await fixture.whenStable();
   });
@@ -83,10 +85,12 @@ describe('HarborAvatarHudComponent', () => {
 
   it('keeps all categories and options inline without a second close button', () => {
     fixture.componentRef.setInput('embedded', true);
+    fixture.componentRef.setInput('showDances', false);
     fixture.detectChanges();
     expect(root().classList.contains('embedded')).toBe(true);
     expect(root().querySelector('.hud-rail.inline')).not.toBeNull();
-    expect(railTabs()).toHaveLength(6);
+    // A host that does not play the preview has no Emotes tab.
+    expect(railTabs()).toHaveLength(5);
     expect(cards().length).toBeGreaterThan(0);
     expect(root().querySelector('.hud-top-bar')).toBeNull();
     expect(root().querySelector('.hud-tab-icon, .hud-item-icon, .hud-title-icon')).toBeNull();

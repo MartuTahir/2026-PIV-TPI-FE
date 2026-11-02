@@ -58,7 +58,11 @@ describe('RankingPodium3dComponent', () => {
   let factory: PodiumSceneFactory;
   let loadAvatar: PodiumAvatarLoader;
   let loadDance: ReturnType<typeof vi.fn>;
-  const preferences = { read: vi.fn(() => sanitizeModularConfig(null)), save: vi.fn() };
+  const preferences = {
+    read: vi.fn(() => sanitizeModularConfig(null)),
+    load: vi.fn(() => Promise.resolve()),
+    save: vi.fn(),
+  };
   const made: PodiumAvatar[] = [];
   const avatarOf = (): PodiumAvatar => {
     const next = {
@@ -326,6 +330,29 @@ describe('RankingPodium3dComponent', () => {
           expect.objectContaining({ danceId: 'samba' }),
         ),
       );
+    });
+
+    it('never saves the stand-in when the student has no character of their own', async () => {
+      preferences.read.mockReturnValueOnce(null as never).mockReturnValueOnce(null as never);
+      render(STEPS);
+      await openWheel('silver');
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(el.querySelectorAll('[data-emote]').length).toBeGreaterThan(8);
+      });
+      el.querySelector<HTMLButtonElement>('[data-emote="samba"]')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(el.querySelector('.podium3d-equip')).not.toBeNull();
+      });
+      preferences.read.mockReturnValue(null as never);
+      el.querySelector<HTMLButtonElement>('.podium3d-equip')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(el.textContent).toContain('Armá tu personaje');
+      });
+      expect(preferences.save).not.toHaveBeenCalled();
+      preferences.read.mockImplementation(() => sanitizeModularConfig(null));
     });
 
     it('shows no emotes on the character of somebody else', async () => {

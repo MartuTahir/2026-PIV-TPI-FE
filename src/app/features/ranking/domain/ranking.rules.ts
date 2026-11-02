@@ -65,9 +65,10 @@ export type PositionGap =
   | { kind: 'behind'; position: number; xp?: number; score?: number };
 
 /**
- * How far a row is from the position above it, read from the same list the ranking shows.
- * `top` for the first place; `tied` when the row above has the same primary metric (the tiebreak decides).
- * Null when the row above is not in the list (it cannot happen with a full cohort).
+ * How far a row is from the closest position above it in the same list the ranking shows. A
+ * student's list is trimmed (1, 2, 3 … 10 … 41), so that may be several places up: the gap names
+ * the place it measures against. `top` for the first place; `tied` when that row has the same
+ * primary metric (the tiebreak decides). Null when no row above is in the list.
  */
 export function positionGap(
   row: Pick<RankingRow, 'position' | 'xpTotal'> & Partial<Pick<RankingRow, 'avgScore'>>,
@@ -76,7 +77,10 @@ export function positionGap(
   order: RankingOrder = 'XP',
 ): PositionGap | null {
   if (row.position <= 1) return { kind: 'top' };
-  const above = rows.find(r => r.position === row.position - 1);
+  const above = rows.reduce<(typeof rows)[number] | null>(
+    (best, r) => (r.position < row.position && (!best || r.position > best.position) ? r : best),
+    null,
+  );
   if (!above) return null;
 
   if (order === 'SCORE') {

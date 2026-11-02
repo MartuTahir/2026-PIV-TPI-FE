@@ -125,6 +125,7 @@ import { HarborCourseSidebarComponent } from '../../ui/harbor-course-sidebar/har
           @if (editorMode() && avatarConfig(); as cfg) {
             <app-harbor-avatar-hud
               [config]="cfg"
+              [showDances]="true"
               [danceState]="danceState()"
               [danceReducedMotion]="danceReducedMotion()"
               (danceRequested)="onDanceRequested($event)"

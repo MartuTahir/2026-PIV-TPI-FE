@@ -24,7 +24,6 @@ import {
   isAvatarDanceId,
   type AvatarDanceId,
 } from '../../../harbor/data-access/avatar-dances';
-import { sanitizeModularConfig } from '../../../harbor/data-access/avatar-config';
 import type { CelebrationLook } from '../../data-access/ranking.models';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -32,7 +31,6 @@ import {
   PODIUM_AVATAR_LOADER,
   PODIUM_SCENE_FACTORY,
   PODIUM_DANCE_LOADER,
-  standInConfig,
   type PodiumSceneHandle,
 } from './podium-scene.loader';
 import type { PodiumAvatar } from './podium-scene/podium-avatar';
@@ -133,6 +131,8 @@ export class RankingPodium3dComponent {
   protected readonly ownDanceReady = signal(false);
   /** The emote on trial: turning the dial only previews, the button equips it. */
   protected readonly previewDance = signal<AvatarDanceId | null>(null);
+  /** The student tried to equip a dance without a character of their own. */
+  protected readonly needsCharacter = signal(false);
   protected readonly danceLoading = signal(false);
   protected readonly danceError = signal(false);
   /** The emotes are only for the student's own character, once it can dance. */
@@ -435,7 +435,13 @@ export class RankingPodium3dComponent {
       await import('../../../harbor/data-access/avatar-modular.service');
     if (this.destroyed) return;
     const avatars = this.injector.get(AvatarModularService);
-    const config = avatars.read() ?? sanitizeModularConfig(standInConfig(step.label!));
+    await avatars.load();
+    const config = avatars.read();
+    // Never save the stand-in the podium draws as if the student had picked it.
+    if (!config) {
+      this.needsCharacter.set(true);
+      return;
+    }
     avatars.save({ ...config, danceId: id });
     this.previewDance.set(null);
   }

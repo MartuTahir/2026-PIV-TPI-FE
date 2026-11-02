@@ -198,7 +198,7 @@ const toSwatches = (colors: ColorSwatch[]): SwatchDef[] =>
     <div class="hud-editor-options" [class.embedded]="embedded()">
       <app-hud-category-rail
         [inline]="embedded()"
-        [categories]="categories"
+        [categories]="categories()"
         [current]="currentCat()"
         [ariaLabel]="'courses.harbor.hud.sectionsAria' | t"
         (selected)="selectCategory($event)"
@@ -474,13 +474,17 @@ export class HarborAvatarHudComponent {
   readonly config = input.required<AvatarModularConfig>();
   readonly danceState = input<'idle' | 'loading' | 'playing' | 'error'>('idle');
   readonly danceReducedMotion = input(false);
+  /** The Emotes tab, only where the host plays the preview (`danceRequested`, `danceState`). */
+  readonly showDances = input(false);
 
   readonly configChange = output<AvatarModularConfig>();
   readonly ready = output<void>();
   readonly categoryFocus = output<HudCategory>();
   readonly danceRequested = output<AvatarDanceId | null>();
 
-  protected readonly categories = CATEGORIES;
+  protected readonly categories = computed(() =>
+    this.showDances() ? CATEGORIES : CATEGORIES.filter(category => category.id !== 'dances'),
+  );
   protected readonly currentCat = signal<EditorCategory>('head');
   protected readonly currentSubtab = signal<keyof AvatarModularConfig>('headStyle');
   protected readonly announcementKey = signal<string | null>(null);
