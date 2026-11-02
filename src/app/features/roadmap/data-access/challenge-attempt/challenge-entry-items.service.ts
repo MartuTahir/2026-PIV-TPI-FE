@@ -1,6 +1,6 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, forkJoin, map, of, timeout } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, timeout } from 'rxjs';
 
 import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
@@ -47,6 +47,11 @@ export interface EntryItem {
 export interface EntryItems {
   items: EntryItem[];
   blocked: EntryItem[];
+  /**
+   * Whether the challenge takes some item at all, as far as the front can tell: false when it
+   * takes none (its intro) or its node allows no effect, so equipping is not the way in.
+   */
+  acceptsItems: boolean;
 }
 
 /** What the caller already knows about the challenge's item rules. */
@@ -94,17 +99,22 @@ export class ChallengeEntryItemsService {
   ): Observable<EntryItems | null> {
     const content = nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL';
     const exam = options.exam === true;
-    return forkJoin({
-      inventory: this.accounting.getMyItems(courseId),
-      // A screen that already shows the intro passes its answer, so it is not read twice.
-      itemsAllowed:
-        options.itemsAllowed === undefined
-          ? this.itemsAllowed(courseId, challengeId)
-          : of(options.itemsAllowed),
-    }).pipe(
-      timeout({ first: ENTRY_ITEMS_TIMEOUT_MS }),
-      map(({ inventory, itemsAllowed }) => {
+    return this.accounting.getMyItems(courseId).pipe(
+      switchMap(inventory => {
         const units = inventory.items ?? [];
+        // The intro only matters when some equipped unit would go in by its row; a screen that
+        // already shows it passes its answer, so it is never read twice.
+        const applies = unitsForChallenge(units, content, exam).length > 0;
+        const itemsAllowed$ =
+          options.itemsAllowed !== undefined
+            ? of(options.itemsAllowed)
+            : applies
+              ? this.itemsAllowed(courseId, challengeId)
+              : of(null);
+        return itemsAllowed$.pipe(map(itemsAllowed => ({ units, itemsAllowed })));
+      }),
+      timeout({ first: ENTRY_ITEMS_TIMEOUT_MS }),
+      map(({ units, itemsAllowed }) => {
         const rules: ChallengeItemRules = {
           itemsAllowed,
           allowedEffects: options.nodeEffects ?? null,
@@ -112,6 +122,7 @@ export class ChallengeEntryItemsService {
         return {
           items: unitsForChallenge(units, content, exam, rules).map(toEntryItem),
           blocked: unitsBlockedByChallenge(units, content, exam, rules).map(toEntryItem),
+          acceptsItems: itemsAllowed !== false && rules.allowedEffects?.length !== 0,
         };
       }),
       catchError(() => of(null)),

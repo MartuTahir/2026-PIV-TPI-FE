@@ -113,6 +113,7 @@
   [open]="entryConfirmation() !== null"
   [items]="entryItems()"
   [blocked]="entryBlocked()"
+  [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

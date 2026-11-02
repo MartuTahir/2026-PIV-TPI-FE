@@ -144,7 +144,12 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         nodeEffects: undefined,
         itemsAllowed: undefined,
       });
-      expect(service.entryConfirmation()).toEqual({ command, items: [shield], blocked: [] });
+      expect(service.entryConfirmation()).toEqual({
+        command,
+        items: [shield],
+        blocked: [],
+        acceptsItems: true,
+      });
       expect(service.isLocked('n-1')).toBe(true);
       httpTesting.expectNone(gateUrl);
       expect(navigate).not.toHaveBeenCalled();
@@ -256,6 +261,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
         command: theoretical,
         items: null,
         blocked: [],
+        acceptsItems: true,
       });
       expect(service.entryConfirmationItems()).toBeNull();
     });
@@ -333,11 +339,16 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(service.isLocked('n-1')).toBe(true);
       expect(service.checkingEntry()).toBe(true);
 
-      reading.next({ items: [], blocked: [] });
+      reading.next({ items: [], blocked: [], acceptsItems: true });
       reading.complete();
       httpTesting.expectNone(gateUrl);
       expect(service.checkingEntry()).toBe(false);
-      expect(service.entryConfirmation()).toEqual({ command, items: [], blocked: [] });
+      expect(service.entryConfirmation()).toEqual({
+        command,
+        items: [],
+        blocked: [],
+        acceptsItems: true,
+      });
     });
 
     it('opens nothing when the student leaves while an open attempt is being looked for', () => {
@@ -361,7 +372,7 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       service.open(command);
 
       service.cancelEntry();
-      reading.next({ items: [shield], blocked: [] });
+      reading.next({ items: [shield], blocked: [], acceptsItems: true });
       reading.complete();
 
       expect(service.entryConfirmation()).toBeNull();
@@ -373,7 +384,12 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     it('asks even without items, and creates the attempt only once confirmed', () => {
       service.open(theoretical);
 
-      expect(service.entryConfirmation()).toEqual({ command: theoretical, items: [], blocked: [] });
+      expect(service.entryConfirmation()).toEqual({
+        command: theoretical,
+        items: [],
+        blocked: [],
+        acceptsItems: true,
+      });
       httpTesting.expectNone(gateUrl);
       expect(navigate).not.toHaveBeenCalled();
 

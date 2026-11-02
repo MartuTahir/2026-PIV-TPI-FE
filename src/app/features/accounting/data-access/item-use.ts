@@ -161,10 +161,9 @@ export function unitsForChallenge<T extends OwnedUnit>(
     .map(({ unit }) => unit)
     .filter(unit => {
       if (!unit.itemEffect) return true;
-      // Aliases of one effect (XP_MULTIPLIER, BOOST_XP) are the same effect for the Motor.
-      const effect = canonicalEffect(unit.itemEffect);
-      if (seen.has(effect)) return false;
-      seen.add(effect);
+      // By the exact code, as Accounting's ChallengeItemSelector does (`seenEffects`).
+      if (seen.has(unit.itemEffect)) return false;
+      seen.add(unit.itemEffect);
       return true;
     });
 }

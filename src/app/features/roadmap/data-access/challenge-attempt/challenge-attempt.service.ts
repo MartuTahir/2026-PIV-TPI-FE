@@ -56,6 +56,8 @@ export interface EntryConfirmation {
   items: EntryItem[] | null;
   /** Equipped items the challenge's rules leave out: they stay equipped and are not spent. */
   blocked: EntryItem[];
+  /** Whether the challenge takes some item at all; absent or true when it cannot be told. */
+  acceptsItems?: boolean;
 }
 
 /** Business code of the Practical preflight when the student has no Git identity for the provider. */
@@ -350,6 +352,7 @@ export class ChallengeAttemptService {
             command,
             items: entry?.items ?? null,
             blocked: entry?.blocked ?? [],
+            acceptsItems: entry?.acceptsItems ?? true,
           });
       });
   }
