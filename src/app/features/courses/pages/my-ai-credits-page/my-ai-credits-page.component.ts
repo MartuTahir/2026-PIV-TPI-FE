@@ -43,6 +43,7 @@ import {
 import { CourseAiCreditsService } from '../../data-access/course-ai-credits.service';
 import {
   MyAiCreditHistoryStore,
+  myCreditDomainKey,
   myCreditKindIcon,
   myCreditKindKey,
   myCreditKindNote,
@@ -144,6 +145,7 @@ export class MyAiCreditsPageComponent {
   readonly kindKey = myCreditKindKey;
   readonly kindIcon = myCreditKindIcon;
   readonly kindNote = myCreditKindNote;
+  readonly domainKey = myCreditDomainKey;
   private readonly format = inject(RegionalFormatService);
   /**
    * The movements grouped by the day they happened, in the order the service sends them, so the

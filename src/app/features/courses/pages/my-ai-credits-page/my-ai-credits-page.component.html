@@ -154,7 +154,13 @@
                     <generic-icon [name]="kindIcon(item.kind, item.direction)" [size]="20" />
                   </span>
                   <div class="row-main">
-                    <p class="name">{{ kindKey(item.kind, item.direction) | t }}</p>
+                    <p class="name">
+                      {{ kindKey(item.kind, item.direction) | t }}
+                      <!-- What the use was for, when the service recorded it. -->
+                      @if (domainKey(item.domain); as domain) {
+                        · {{ domain | t }}
+                      }
+                    </p>
                     <p class="meta">
                       <time [attr.datetime]="item.occurredAt">{{ item.occurredAt | appTime }}</time>
                       <!-- The reason of a correction, on the same line so the row stays short. -->

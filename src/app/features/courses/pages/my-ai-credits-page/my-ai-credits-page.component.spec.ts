@@ -303,6 +303,30 @@ describe('MyAiCreditsPageComponent', () => {
     expect(rows[2]).toContain('Sin cambios en tus créditos');
   });
 
+  it('says what each use was for, and nothing when the service recorded no feature', async () => {
+    await load(
+      summary(),
+      historyPage([
+        { ...movement('a', 'CONSUMPTION', 'DEBIT', '1850'), domain: 'tutor' },
+        { ...movement('b', 'ADJUSTMENT', 'CREDIT', '140'), domain: 'agent' },
+        { ...movement('c', 'CONSUMPTION', 'DEBIT', '300'), domain: 'unattributed' },
+        { ...movement('d', 'TOP_UP', 'CREDIT', '5000'), domain: null },
+        movement('e', 'CONSUMPTION', 'DEBIT', '90'),
+      ]),
+    );
+    const names = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.row .name')].map(
+      name => name.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(names).toEqual([
+      'Uso de asistencia · Tutor',
+      'Reintegro de créditos · Agente',
+      'Uso de asistencia',
+      'Recarga',
+      'Uso de asistencia',
+    ]);
+    expect(text()).not.toContain('Sin funcionalidad informada');
+  });
+
   it('tells the reserved credits only while some are held, and never lists the reservations', async () => {
     await load(summary());
     expect(text()).toContain('Tenés 260 créditos reservados');

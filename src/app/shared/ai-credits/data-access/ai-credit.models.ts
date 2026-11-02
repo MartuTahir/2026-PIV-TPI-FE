@@ -106,6 +106,11 @@ export interface StudentCreditMovement {
   quality: string;
   late: boolean;
   relatedAttemptId: string | null;
+  /**
+   * AI domain that caused the movement, as the service recorded it (OpenAPI 4.45.0): `tutor`,
+   * `agent`, `rag`… or `unattributed`; null for allocations, top-ups and the opening.
+   */
+  domain: string | null;
 }
 
 export interface StudentCreditHistory {

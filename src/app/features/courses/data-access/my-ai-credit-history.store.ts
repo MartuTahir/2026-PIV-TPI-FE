@@ -11,6 +11,7 @@ import {
 } from '@ngrx/signals';
 
 import { httpStatusOf } from '../../../core/models/problem-details.model';
+import { domainLabelKey } from '../../admin/slices/17-ai-consumption/data-access/ai-domain-labels';
 import type {
   CreditDirection,
   StudentCreditMovement,
@@ -121,6 +122,15 @@ const GROUP_NOTES: ReadonlySet<string> = new Set(['refund', 'extraCharge', 'conf
 export function myCreditKindNote(kind: string, direction: CreditDirection): string | null {
   const group = myCreditGroup(kind, direction);
   return GROUP_NOTES.has(group) ? `myAiCredits.history.notes.${group}` : null;
+}
+
+/**
+ * What a movement was used for, named as the professor and admin screens name it. A movement with
+ * no domain (an allocation, a top-up) or with no caller recorded (`unattributed`) says nothing:
+ * "no feature reported" tells the student nothing they can act on.
+ */
+export function myCreditDomainKey(domain: string | null | undefined): string | null {
+  return domain && domain !== 'unattributed' ? domainLabelKey(domain) : null;
 }
 
 /** The icon of each group, so the kind of a movement is recognized before reading it. */
