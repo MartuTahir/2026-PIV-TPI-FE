@@ -62,6 +62,53 @@ describe('LlmProviderDrawerComponent', () => {
     expect(document.querySelector('.foot')?.textContent).not.toContain('Continuar');
   });
 
+  it('internalRadioArrowKeydownSelectsWithoutAdvancingUntilEnter', () => {
+    render('add');
+    const radio = document.querySelector<HTMLElement>('generic-option-cards input[type="radio"]');
+    expect(radio).not.toBeNull();
+    radio!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+    expect(drawer.pickedProtocol()).toBe('onnx-local');
+    expect(drawer.protocolKey()).toBeUndefined();
+    expect(document.querySelector('generic-option-cards')).not.toBeNull();
+    const selected = document.querySelector<HTMLElement>(
+      'generic-option-cards input[type="radio"]:checked',
+    );
+    expect(selected).not.toBeNull();
+    selected!.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowDown', bubbles: true }));
+    selected!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+    expect(drawer.protocolKey()).toBe('onnx-local');
+  });
+
+  it('clickingAnInternalRadioStillAdvancesAfterReturningToStep1', () => {
+    render('add');
+    const radio = document.querySelector<HTMLInputElement>(
+      'generic-option-cards input[type="radio"]',
+    );
+    expect(radio).not.toBeNull();
+    radio!.click();
+    fixture.detectChanges();
+    expect(drawer.protocolKey()).toBe('anthropic');
+
+    drawer.back();
+    fixture.detectChanges();
+    const remounted = document.querySelector<HTMLInputElement>(
+      'generic-option-cards input[type="radio"]',
+    );
+    expect(remounted).not.toBeNull();
+    remounted!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    fixture.detectChanges();
+    expect(drawer.pickedProtocol()).toBe('onnx-local');
+    expect(drawer.protocolKey()).toBeUndefined();
+    remounted!.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowDown', bubbles: true }));
+    remounted!.click();
+    fixture.detectChanges();
+    expect(drawer.protocolKey()).toBe('anthropic');
+  });
+
   it('theArrowsOnlyMoveTheSelection_andEnterGoesOn', () => {
     render('add');
 

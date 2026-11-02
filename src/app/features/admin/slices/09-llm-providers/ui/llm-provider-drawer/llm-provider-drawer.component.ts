@@ -2,11 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
+  ElementRef,
   inject,
   input,
   linkedSignal,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -252,6 +255,25 @@ export class LlmProviderDrawerComponent {
     const textKey = `admin.llm.providers.protocols.${key}`;
     return this.i18n.has(textKey) ? this.i18n.t(textKey) : '';
   }
+
+  private readonly protocolCards = viewChild<unknown, ElementRef<HTMLElement>>('protocolCards', {
+    read: ElementRef,
+  });
+
+  private readonly captureProtocolKeys = effect(onCleanup => {
+    const cards: HTMLElement | undefined = this.protocolCards()?.nativeElement;
+    if (!cards) {
+      return;
+    }
+    // The kit emits valueChange synchronously inside the radio keydown handler.
+    // Capture must run before that handler, not when the event bubbles to the host.
+    const keydown = (event: KeyboardEvent): void => this.onCardsKeydown(event);
+    cards.addEventListener('keydown', keydown, true);
+    onCleanup(() => {
+      cards.removeEventListener('keydown', keydown, true);
+      this.keyboardSelecting = false;
+    });
+  });
 
   /** True while an arrow or the space bar is moving the selection of the cards with the keyboard. */
   private keyboardSelecting = false;

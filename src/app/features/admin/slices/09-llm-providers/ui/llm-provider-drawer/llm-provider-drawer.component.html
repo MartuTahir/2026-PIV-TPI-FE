@@ -9,13 +9,13 @@
   <form class="body" novalidate (submit)="$event.preventDefault(); submit()">
     @if (mode() === 'add' && !protocol()) {
       <generic-option-cards
+        #protocolCards
         name="provider-protocol"
         [label]="'admin.llm.providers.drawer.whichProtocol' | t"
         [options]="protocolOptions()"
         [infoLabel]="'admin.llm.providers.drawer.optionInfo' | t"
         [value]="pickedProtocol()"
         (valueChange)="pickProtocol($event)"
-        (keydown)="onCardsKeydown($event)"
         (keyup)="onCardsKeyup()"
         (keydown.enter)="onCardsEnter($event)"
       />
