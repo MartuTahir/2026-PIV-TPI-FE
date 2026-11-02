@@ -346,6 +346,13 @@ export interface BackendStudentProgress {
   xpTotal: number;
   currentLives: number;
   /**
+   * Lives held by open attempts (Accounting). Optional: an older backend omits it, and then the
+   * front reads the balance as the free amount instead of inventing a reservation.
+   */
+  reservedLives?: number;
+  /** Lives the student can still put in play (`currentLives - reservedLives`). */
+  freeLives?: number;
+  /**
    * Current streak of consecutive days with activity (HU-73, T-73.2). Optional: an older backend
    * (or the streak flag off) may omit it, so the mapper defaults it to 0 instead of leaking
    * `undefined` to the screen.

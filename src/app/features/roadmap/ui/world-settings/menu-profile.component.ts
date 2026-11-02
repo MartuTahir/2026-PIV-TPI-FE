@@ -82,6 +82,15 @@ import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.compone
             }}
           </strong>
         </span>
+        @if (account.hasValue() && account.value().reservedLives > 0) {
+          <!-- La vida es suya pero está retenida: el candado lo dice, no el color. -->
+          <span class="world-menu-profile-stat">
+            <span>
+              <generic-icon name="lock" [size]="16" />
+              {{ 'worldMenu.livesReserved' | t: { count: account.value().reservedLives } }}
+            </span>
+          </span>
+        }
         <span class="world-menu-profile-stat">
           <span>
             <generic-icon name="coin" [size]="16" />

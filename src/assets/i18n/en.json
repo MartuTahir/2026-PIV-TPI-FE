@@ -505,7 +505,8 @@
       "COURSE_INVITATION_NOTHING_TO_RESEND": "None of those invitations can be sent again in their current status. Reload the list.",
       "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "A group with this name already exists. Choose another name.",
       "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "You cannot increase the permission of an issued credential. Create a new one from the challenge.",
-      "GIT_CREDENTIAL_INACTIVE": "The credential is expired or revoked, so its permission cannot be changed."
+      "GIT_CREDENTIAL_INACTIVE": "The credential is expired or revoked, so its permission cannot be changed.",
+      "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Another teacher created that challenge: you can only assign your own."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -1439,14 +1440,24 @@
       "aiAdjustment": "AI usage adjustment ({{ score }}): {{ delta }} XP",
       "capAdjustment": "Challenge cap adjustment: {{ delta }} XP",
       "baseExperience": "Base XP without a rubric split: {{ value }}",
-      "xpBeforeBoost": "XP by criteria before the boost",
+      "streakDailyBoost": "Daily streak of {{ count }} {{ unit }} (+{{ percent }} %)",
+      "streakChallengeBoost": "Challenge streak of {{ count }} {{ unit }} (+{{ percent }} %)",
+      "streakBoostAnnotation": "streak boost",
+      "dailyGoalBonus": "Daily goal ({{ count }}): {{ delta }} XP, +{{ coins }} coins",
+      "dailyStreakBonus": "Daily streak ({{ count }}): {{ delta }} XP, +{{ coins }} coins",
+      "challengeStreakBonus": "Challenge streak ({{ count }}): {{ delta }} XP, +{{ coins }} coins",
+      "streakDayOne": "day",
+      "streakDayOther": "days",
+      "streakChallengeOne": "challenge",
+      "streakChallengeOther": "challenges",
+      "xpBeforeBoost": "XP by criteria before boosts",
       "xpCriterionTotal": "of {{ total }} XP from criteria",
       "xpBoostAnnotation": "item boost, does not add points",
       "xpSegmentAria": "{{ name }}: +{{ xp }} XP",
       "openReview": "Open Delivery review",
       "goToReview": "Go to Delivery review to see {{ name }} (+{{ xp }} XP)",
       "xpBoostName": "Wisdom Elixir ({{ multiplier }}×)",
-      "xpBarAria": "XP earned: {{ awarded }} of {{ max }}. XP by criteria before the boost: {{ base }}. {{ criteria }}",
+      "xpBarAria": "XP earned: {{ awarded }} of {{ max }}. XP by criteria before boosts: {{ base }}. {{ criteria }}",
       "baseCriterion": "Base XP",
       "xpBoostSegment": "Experience boost ({{ multiplier }}×)",
       "xpBoostItem": "Wisdom Elixir ({{ multiplier }}×): {{ delta }} XP",
@@ -12656,7 +12667,6 @@
         "whitelist": "Access requests",
         "parameters": "Course parameters",
         "legalTerms": "Terms and Conditions",
-        "iaGovernance": "AI alerts",
         "providers": "LLM providers",
         "models": "LLM models",
         "calibration": "Calibration",
@@ -16899,6 +16909,12 @@
         "step2": "Available: what they can still use; consumed and reserved credits are already deducted.",
         "step3": "Status: shown only when something needs attention. \"Blocked\" means they cannot use AI until it is solved; \"Activates on first use\" does not stop them."
       },
+      "myAiCredits": {
+        "title": "Your AI credits",
+        "step1": "Available: what you can still use with AI assistance. What you used is already deducted.",
+        "step2": "Allocated: the total the teaching team gave you. Consumed: what you already used.",
+        "step3": "Credits are not money: they are the limit of how much you can use AI in this course."
+      },
       "dashboardSummary": {
         "title": "Cohort summary",
         "step1": "The summary gathers the numbers of the whole cohort in eight blocks: enrollment, attendance, progress, weekly XP, community, academic risk, AI usage and surveys. With the filters you can see the XP and the attendance of one student in the period you choose; the AI usage follows that period too.",
@@ -17098,7 +17114,8 @@
       "level": "Level {{ level }}",
       "chatAria": "Course chat: {{ name }}",
       "chat": "Chat",
-      "xp": "XP"
+      "xp": "XP",
+      "reservedLives": "reserved: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -17428,6 +17445,7 @@
       "participants": "Participants",
       "attendance": "Attendance",
       "wellbeing": "Wellbeing",
+      "myAiCredits": "My AI credits",
       "grades": "Grades",
       "questionBank": "Question bank",
       "groups": "Groups",
@@ -19729,6 +19747,7 @@
         "searchChallenge": "Search challenge",
         "searchChallengePlaceholder": "Search by title...",
         "noChallengesFound": "No challenges found",
+        "submissions": "View submissions",
         "reviewQueue": "Submissions to review",
         "recalculate": "Recalculate grades"
       },
@@ -22395,7 +22414,7 @@
     "answer": "Answer",
     "help": {
       "title": "Open answer grading",
-      "step1": "Here are the open answers of your quizzes, grouped by challenge. Who wrote them is not shown, so the grading stays fair.",
+      "step1": "Open answers are grouped by quiz. Open a quiz to grade one answer at a time, with its question and the available grading criteria.",
       "step2": "Only you see the AI suggestions: the student only sees the grade and the feedback you write."
     },
     "title": "Open answer grading",
@@ -22420,6 +22439,15 @@
     "gradeLabel": "Grade (0 to {{ max }})",
     "saving": "Saving...",
     "settle": "Settle grade",
+    "saveAndContinue": "Save and continue",
+    "saveAndFinish": "Save and finish",
+    "saveChange": "Save change",
+    "leave": {
+      "title": "Leave without saving the correction?",
+      "message": "Some grades or feedback have not been saved. Leaving this section will discard those changes.",
+      "confirm": "Leave without saving",
+      "cancel": "Continue grading"
+    },
     "historyTitle": "Audited grading history",
     "historyLoading": "Loading history...",
     "errorTitle": "We could not complete grading",
@@ -22445,32 +22473,37 @@
     "group": {
       "untitled": "Untitled challenge ({{ position }})",
       "teacherDue": "Your deadline ends {{ timeLeft }}; after that, the answers go to the AI",
-      "teacherDueWithDate": "Your deadline ends {{ timeLeft }} ({{ when }})",
       "closes": "Grading closes {{ timeLeft }}",
-      "closesWithDate": "Grading closes {{ timeLeft }} ({{ when }})",
       "progressLabel": "Grading progress",
       "progress": "{{ done }} of {{ total }} graded"
     },
-    "card": {
-      "pending": "{{ count }} to grade",
-      "period": "Taken from {{ from }} to {{ to }}",
-      "until": "Submissions until {{ to }}",
-      "since": "Open since {{ from }}",
-      "done": "All graded",
-      "start": "Grade",
-      "review": "See graded",
-      "urgent": "Due {{ timeLeft }}",
-      "actionOn": "{{ action }}: {{ subject }}"
-    },
     "focus": {
-      "back": "Back",
+      "backToTracking": "Back to submissions tracking",
+      "backToGrades": "Back to grades",
+      "questionPosition": "Question {{ position }} of {{ total }}",
+      "studentAnswer": "Student answer",
+      "completedAnswers": "Graded answers",
       "criteriaColumn": "How to grade it",
       "rubric": "Your rubric",
       "position": "Answer {{ position }} of {{ total }}",
       "student": "Student: {{ name }}",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
-      "nextChallenge": "Continue with {{ title }}"
+      "nextChallenge": "Continue with {{ title }}",
+      "status": "Answer {{ position }} of {{ total }} · {{ done }} graded · {{ left }} pending",
+      "stripLabel": "Answers of this challenge",
+      "previous": "Previous",
+      "previousLabel": "Previous answer",
+      "next": "Next",
+      "nextLabel": "Next answer",
+      "stripHint": "Select an answer to see it or grade it again.",
+      "chipScore": "{{ points }}/{{ scale }}",
+      "chipPending": "Pending",
+      "chipGradedLabel": "Answer {{ position }}, graded: {{ points }} of {{ scale }}",
+      "chipPendingLabel": "Answer {{ position }}, pending",
+      "savedNext": "Saved: {{ points }} of {{ max }}. Now answer {{ position }} of {{ total }}.",
+      "savedLast": "Saved: {{ points }} of {{ max }}. No pending answers left.",
+      "savedChange": "Change saved: {{ points }} of {{ max }}."
     },
     "row": {
       "suspect": "Suspicious",
@@ -22513,7 +22546,7 @@
       "sent": "What you wrote to the student",
       "none": "No feedback: the student only sees the grade.",
       "label": "Feedback for the student (optional)",
-      "hint": "It is the only part of the correction the student sees.",
+      "hint": "The student will see the grade and this feedback.",
       "useAsBase": "Use the AI justification as a starting point",
       "replaceTitle": "Replace the feedback?",
       "replaceMessage": "What you wrote is deleted and the AI justification is put in its place for you to edit.",
@@ -22543,23 +22576,6 @@
       "max": "Maximum",
       "set": "Set the grade to {{ value }}"
     },
-    "view": {
-      "label": "View of the challenges to grade",
-      "cards": "Cards",
-      "cardsTitle": "Show the challenges as cards",
-      "list": "List",
-      "listTitle": "Show the challenges in a table"
-    },
-    "table": {
-      "challenge": "Challenge",
-      "pending": "Status",
-      "progress": "Graded",
-      "teacherDue": "Your deadline",
-      "closes": "Grading closes",
-      "action": "Action"
-    },
-    "listNoun": "challenges",
-    "listPagination": "Pages of challenges to grade",
     "errors": {
       "forbidden": "You do not have permission to grade this answer.",
       "notAvailable": "This answer is not available for grading from this account.",
@@ -23010,6 +23026,7 @@
     "viewDetail": "View detail",
     "challengeUnavailable": "This challenge is not available yet: your teacher has not assigned one.",
     "towerPassed": "Tower passed ✅",
+    "recoverLife": "Recover a life",
     "repeat": "Repeat",
     "failedScore": "Not passed · score {{ score }}",
     "nextAttemptRisksLife": "Your next attempt risks a life",
@@ -23045,6 +23062,10 @@
     "promptTalkTo": "to talk to {{ name }}",
     "talk": "Talk",
     "worldLoading": "Loading…",
+    "worldLoadingSlow": "Still loading… the 3D world is taking a little longer to open.",
+    "sprintStepLeft": "Left step (A or left arrow)",
+    "sprintStepRight": "Right step (D or right arrow)",
+    "sprintMax": "Full stride!",
     "worldErrorTitle": "The world could not be loaded",
     "toast": {
       "fogBlockedBy": "Locked: complete “{{ title }}” first to unlock this node.",
@@ -23066,7 +23087,11 @@
     "pageHeading": "Roadmap unit",
     "castleBackWorlds": "Back to Archipelago",
     "castleBackCourses": "Back to My Courses",
-    "viewChallenge": "View challenge"
+    "viewChallenge": "View challenge",
+    "reservedLifeOne": "1 life is held by «{{ title }}». Finish that attempt to use it.",
+    "reservedLifeMany": "{{ count }} lives are held by «{{ title }}». Finish those attempts to use them.",
+    "reservedLifeUnknownOne": "1 life is held by an open attempt. Finish it to use it.",
+    "reservedLifeUnknownMany": "{{ count }} lives are held by open attempts. Finish them to use them."
   },
   "roadmapLabels": {
     "biome": {
@@ -23673,7 +23698,8 @@
       "confirmedShort": "Confirmed",
       "typeLabel": "Practical",
       "noChallengeYet": "This node has no challenge yet.",
-      "pickChallenge": "Choose challenge"
+      "pickChallenge": "Choose challenge",
+      "editQuestionsNotAuthor": "Only the author of the challenge can edit its questions. If you just created it, publish it and open the node again."
     },
     "nodeOptions": {
       "heading": "Node options",
@@ -23778,6 +23804,7 @@
     "material": "Material of the unit",
     "mandatory": "Mandatory reading",
     "icon": "Icon",
+    "iconLockedRecovery": "The recovery node always wears the heart: it gives a life back, so its icon is not chosen.",
     "livesPolicy": "Lives policy",
     "lives": {
       "consume": "Consume a life",
@@ -24906,7 +24933,9 @@
     "equipSomeGone": "Some unit was no longer available (for example, it is in use in a challenge) and was not equipped. The rest was saved.",
     "equipTooMany": "Something was equipped from somewhere else in the meantime and your team no longer fits the backpack. Nothing was changed: take an item out and try again.",
     "noneToEquipTitle": "You have no items to equip right now",
-    "noneToEquipBody": "Items that are in use or already spent do not show up here."
+    "noneToEquipBody": "Items that are in use or already spent do not show up here.",
+    "reservedIn": "Held by: {{ titles }}",
+    "reservedUnknown": "Held by open attempts"
   },
   "desktopGate": {
     "title": "This section requires a computer",
@@ -24917,7 +24946,8 @@
     "streak": "{{ n }} day streak",
     "streakBest": "Best streak: {{ n }} days",
     "streakLost": "No streak yet",
-    "lives": "{{ filled }} of {{ max }} lives"
+    "lives": "{{ filled }} of {{ max }} lives",
+    "livesReserved": "reserved: {{ reserved }}"
   },
   "teacherHome": {
     "bar": "TEACHER VIEW",
@@ -30679,50 +30709,6 @@
         "server": "The calibration server is not responding or had an internal problem. Try again in a moment.",
         "generic": "We couldn't get the calibration status of the course. Check your connection and try again."
       }
-    },
-    "alerts": {
-      "title": "AI governance",
-      "subtitle": "Calibration alerts of the courses you are responsible for.",
-      "filterLabel": "Filter by course",
-      "filterPlaceholder": "Course identifier",
-      "loading": "Loading governance alerts...",
-      "loadErrorTitle": "Error loading the alerts",
-      "retry": "Retry",
-      "retryAria": "Retry loading the governance alerts",
-      "emptyRegion": "No governance alerts",
-      "emptyTitle": "There are no governance alerts",
-      "unread": "Unread alert",
-      "course": "Course",
-      "detected": "Detected",
-      "deviation": "Deviation",
-      "openConsole": "Open console",
-      "openConsoleAria": "Open the calibration console of the course {{ course }}",
-      "markRead": "Mark as read",
-      "markReadAria": "Mark the alert of the course {{ course }} as read",
-      "event": {
-        "CURSO_SIN_CALIBRACION": "Course without an approved calibration",
-        "DESVIO_RECALIBRACION": "Deviation in the recalibration"
-      },
-      "severity": {
-        "ADVERTENCIA": "Warning",
-        "CRITICA": "Critical",
-        "label": "Severity: {{ severity }}"
-      },
-      "loadErrors": {
-        "forbidden": "You do not have permission to view the governance alerts of the platform.",
-        "offline": "We couldn't reach the server. Check your internet connection and try again.",
-        "server": "The server could not process the alerts request. Please try again in a moment.",
-        "generic": "We couldn't get the governance alerts from the server. Try again in a moment."
-      },
-      "empty": {
-        "filtered": "No course matches the applied filter.",
-        "none": "There are no courses with pending calibration problems."
-      },
-      "noun": "alerts",
-      "errors": {
-        "markAsReadTitle": "We could not update the alert",
-        "markAsRead": "We could not mark the alert as read. Press \"Mark as read\" again; if it keeps failing, reload the page."
-      }
     }
   },
   "grading": {
@@ -30769,7 +30755,6 @@
     "courseBuilder": "Course builder",
     "badge": "Badge",
     "survey": "Answer survey",
-    "iaAlerts": "AI alerts",
     "iaCalibration": "Course calibration",
     "notificationTriggers": "Notification triggers",
     "chest": "Chest",
@@ -31940,6 +31925,46 @@
       "total": "Total budget in Credits",
       "distributable": "Credits available to distribute",
       "unconfigured": "The course budget is not configured yet. Top-ups are unavailable."
+    }
+  },
+  "myAiCredits": {
+    "title": "My AI credits",
+    "description": "How much you have left to use AI assistance in this course.",
+    "balanceTitle": "Your balance",
+    "available": "Available",
+    "availableHint": "Credits you can still use.",
+    "allocated": "Allocated",
+    "consumed": "Consumed",
+    "debt": "You used {{ amount }} credits more than you were allocated. Ask the teaching team.",
+    "blocked": {
+      "INSUFFICIENT_BUDGET": "While you have no credits, the AI assistance will not answer your questions. Ask your teaching team to assign you more credits. You can keep working and submit as usual.",
+      "PENDING_COURSE_POOL": "While the course has no budget, the AI assistance will not answer your questions. Let your teaching team know. You can keep working and submit as usual."
+    },
+    "updated": "Updated: {{ date }}",
+    "history": {
+      "title": "Your movements",
+      "reserved": "You have {{ amount }} credits reserved while your AI requests are answered. They are not a use: when each request ends, only what was used is deducted.",
+      "empty": "There are no movements yet.",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "unit": "credits",
+      "filters": "Filter movements by date",
+      "emptyRange": "There are no movements in those dates.",
+      "kinds": {
+        "allocation": "Course allocation",
+        "topUp": "Top-up",
+        "usage": "Assistance use",
+        "refund": "Credits refunded",
+        "extraCharge": "Extra charge",
+        "confirmed": "Cost confirmed",
+        "reservation": "Reservation",
+        "other": "Recorded movement"
+      },
+      "notes": {
+        "refund": "The use cost less than estimated",
+        "extraCharge": "The use cost more than estimated",
+        "confirmed": "No change to your credits"
+      }
     }
   },
   "roadmapSetup": {
@@ -34465,7 +34490,8 @@
       "previous": "Previous recommendation",
       "next": "Next recommendation",
       "page": "Recommendation {{page}}"
-    }
+    },
+    "livesReserved": "reserved: {{ count }}"
   },
   "outOfLives": {
     "title": "You ran out of lives",
