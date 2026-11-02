@@ -54,6 +54,7 @@ export type ErrorTypeSlug =
   | 'session-closed'
   | 'session-superseded'
   | 'pending-account'
+  | 'account-suspended'
   | 'password-change-required'
   | 'onboarding-pending'
   | 'terms-pending'
@@ -239,6 +240,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'session-closed': 'Tu sesión se cerró. Iniciá sesión de nuevo.',
   'session-superseded': 'Iniciaste sesión en otro dispositivo, así que cerramos esta sesión.',
   'pending-account': 'Tu cuenta todavía está pendiente de aprobación.',
+  'account-suspended':
+    'Tu cuenta está suspendida. Contactá a la administración de la plataforma para reactivarla.',
   'password-change-required': 'Tenés que cambiar tu contraseña antes de continuar.',
   'onboarding-pending': 'Completá tu perfil antes de continuar.',
   'terms-pending': 'Tenés que aceptar los términos y condiciones vigentes antes de continuar.',
