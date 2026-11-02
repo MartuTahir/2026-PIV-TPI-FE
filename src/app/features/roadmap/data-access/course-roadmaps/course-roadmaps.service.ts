@@ -121,14 +121,21 @@ export class CourseRoadmapsService {
 
   /** Archives it (soft delete with its units and nodes, no undo; the progress is kept). */
   archive(roadmapId: string): Observable<void> {
-    return this.http
-      .post<void>(`${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/archive`, {})
-      .pipe(
-        map(() => undefined),
-        catchError((error: unknown) =>
-          throwError(() => toRoadmapApiError('archiveRoadmap', error)),
-        ),
-      );
+    return (
+      this.http
+        // Like every mutation here, the roadmaps tab explains a failed archive itself.
+        .post<void>(
+          `${ROADMAP_API_PREFIX}/roadmaps/${encodeURIComponent(roadmapId)}/archive`,
+          {},
+          { context: skipErrorToast() },
+        )
+        .pipe(
+          map(() => undefined),
+          catchError((error: unknown) =>
+            throwError(() => toRoadmapApiError('archiveRoadmap', error)),
+          ),
+        )
+    );
   }
 
   /**

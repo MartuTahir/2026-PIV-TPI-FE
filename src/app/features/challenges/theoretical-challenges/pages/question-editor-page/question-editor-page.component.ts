@@ -192,9 +192,6 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   // Existing item details in edit mode (HU59 #3023)
   readonly activeItem = signal<TheoryItem | null>(null);
 
-  /** Version an edit creates when saved, named on the save button instead of explained. */
-  readonly nextVersion = computed(() => (this.activeItem()?.versionNumber ?? 0) + 1);
-
   /** The type being written: a new question starts as the last type created and can change it in the panel. */
   readonly selectedType = signal<TheoryItemType | null>(null);
 

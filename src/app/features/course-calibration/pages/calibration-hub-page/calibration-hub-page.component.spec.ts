@@ -84,7 +84,7 @@ describe('CalibrationHubPageComponent', () => {
     expect(host().querySelector('.none')?.textContent).toContain('No existe calibración');
   });
 
-  it('offers the four ways in, with "Armar a mano" not available yet', () => {
+  it('offers the four ways in, all of them available', () => {
     create(undefined, new HttpErrorResponse({ status: 404 }));
     const titles = [...host().querySelectorAll('.option-title')].map(item =>
       item.textContent?.trim(),
@@ -96,8 +96,8 @@ describe('CalibrationHubPageComponent', () => {
       'Lanzar calibración',
     ]);
     const actions = [...host().querySelectorAll<HTMLButtonElement>('.option-action')];
-    expect(actions.map(action => action.disabled)).toEqual([true, false, false, false]);
-    expect(host().querySelectorAll('.option')[0].textContent).toContain('Todavía no disponible.');
+    expect(actions.map(action => action.disabled)).toEqual([false, false, false, false]);
+    expect(host().textContent).not.toContain('Todavía no disponible');
     expect(host().textContent).not.toMatch(/golden set|preset/i);
   });
 

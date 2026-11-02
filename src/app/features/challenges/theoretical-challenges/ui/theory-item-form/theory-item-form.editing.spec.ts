@@ -605,6 +605,8 @@ describe('TheoryItemFormComponent authoring operations', () => {
       });
       const fixture = TestBed.createComponent(TheoryItemFormComponent);
       fixture.componentRef.setInput('type', 'OPEN_ANSWER');
+      // The criterion, and so its default rubric, is there only when the AI corrects the question.
+      fixture.componentRef.setInput('courseHasAi', true);
       fixture.detectChanges();
       const form = fixture.componentInstance;
 

@@ -126,6 +126,23 @@ describe('SqlSetupWizardComponent', () => {
     expect(textOf(fixture)).toContain('Paso 2 de 3 · Tablas y datos');
   });
 
+  it('names the answer file the desktop app uses, and says the browser stays the default', async () => {
+    buttonWithText('Corrección', 'generic-list-item button').click();
+    await settle();
+
+    const text = textOf(fixture);
+    expect(text).toContain('Archivo de la respuesta en el repositorio');
+    expect(text).toContain('se resuelve en el navegador');
+
+    const field = elementOf(fixture).querySelector<HTMLInputElement>(
+      'input[placeholder="solution.sql"]',
+    );
+    expect(field).not.toBeNull();
+    field!.value = 'sql/solution.sql';
+    field!.dispatchEvent(new Event('input'));
+    expect(keys.at(-1)?.source).toBe('sql/solution.sql');
+  });
+
   it('jumps to a step from the list of steps', async () => {
     buttonWithText('Corrección', 'generic-list-item button').click();
     await settle();

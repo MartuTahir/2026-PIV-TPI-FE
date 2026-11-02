@@ -99,3 +99,62 @@ h3 {
   gap: 0.5rem;
   margin-top: 1.25rem;
 }
+
+/* The runs of a start, one block each, with their difference per criterion. */
+.attempts,
+.attempt-criteria {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attempts {
+  gap: 0.75rem;
+}
+
+.attempt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--tpi-radius-md);
+}
+
+.attempt-criteria {
+  gap: 0.125rem;
+  font-size: var(--fs-small);
+}
+
+.attempt-criteria li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.attempt-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.attempt-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.attempt-numbers strong {
+  color: var(--tpi-text);
+}
+
+/* A limit and its help, side by side like every other help of the screen. */
+.with-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
