@@ -191,3 +191,37 @@ describe('map unsaved changes guard', () => {
     },
   );
 });
+
+@Component({ template: '' })
+class BackpackStub {}
+
+describe('ROADMAP_ROUTES old inventory', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([
+          {
+            path: 'o/:slug',
+            children: [
+              { path: 'roadmap', children: ROADMAP_ROUTES },
+              { path: 'accounting/inventory', component: BackpackStub },
+            ],
+          },
+          { path: 'roadmap', children: ROADMAP_ROUTES },
+          { path: 'accounting/inventory', component: BackpackStub },
+        ]),
+        provideSessionRole('student'),
+      ],
+    });
+  });
+
+  it.each([
+    ['/o/tup/roadmap/student/inventory?course=c-1', '/o/tup/accounting/inventory?course=c-1'],
+    ['/roadmap/student/inventory?course=c-1', '/accounting/inventory?course=c-1'],
+  ])('sends %s to the Economy backpack of the same organization', async (url, target) => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    expect(TestBed.inject(Router).url).toBe(target);
+  });
+});
