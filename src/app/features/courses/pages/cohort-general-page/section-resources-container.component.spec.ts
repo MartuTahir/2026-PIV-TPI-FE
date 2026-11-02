@@ -575,7 +575,7 @@ describe('SectionResourcesContainerComponent', () => {
 
       expect(host.querySelector('.node-title-link')).toBeNull();
       expect(host.querySelector('.node-title')?.textContent).toContain(passedNode.name);
-      expect(host.textContent).toContain('Torre superada');
+      expect(host.textContent).not.toContain('Torre superada');
 
       Array.from(host.querySelectorAll<HTMLButtonElement>('generic-button button'))
         .find(button => button.textContent?.includes('Ver mis intentos'))

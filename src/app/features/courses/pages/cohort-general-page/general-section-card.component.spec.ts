@@ -5,7 +5,12 @@ import { By } from '@angular/platform-browser';
 
 import { vi } from 'vitest';
 
-import { GenericCheckbox, GenericDropdown, GenericMenuItem } from '@2026-p4-fe/ui';
+import {
+  GenericCheckbox,
+  GenericDisclosure,
+  GenericDropdown,
+  GenericMenuItem,
+} from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CourseContent } from '../../data-access/course-content.models';
@@ -81,26 +86,42 @@ describe('GeneralSectionCardComponent', () => {
     expect(text('.section-index').trim()).toBe('01');
   });
 
-  it('frames the unit with the kit card, which changes its look with the appearance', () => {
+  it('draws the unit flat, without the kit card', () => {
     fixture.detectChanges();
     const card = host().querySelector('article.section-card');
 
-    expect(card?.classList).toContain('tpi-card');
-    expect(card?.classList).toContain('tpi-studs');
+    expect(card?.classList).not.toContain('tpi-card');
+    expect(card?.classList).not.toContain('tpi-studs');
   });
 
-  it('frames a locked unit of the student view with the same kit card', () => {
+  it('shows a student the locked unit as a kit disclosure, with what unlocks it', () => {
     fixture.componentRef.setInput('studentView', true);
     fixture.componentRef.setInput('section', { ...SECTION, accessState: 'LOCKED' });
     fixture.detectChanges();
 
-    expect(host().querySelector('article.section-card')?.classList).toContain('tpi-card');
+    expect(host().querySelector('generic-disclosure')).not.toBeNull();
+    expect(host().querySelector('article.section-card')).toBeNull();
+    expect(text('generic-status-label')).toContain('Este contenido todavía no está disponible');
   });
 
-  it('uses the kit arcade studs and numeric treatment without changing disclosure semantics', () => {
+  it('says a student finished a unit, and the one they are on is in progress', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('section', { ...SECTION, isCompleted: true });
+    fixture.detectChanges();
+    expect(text('generic-status-label')).toContain('Completa');
+
+    fixture.componentRef.setInput('section', SECTION);
+    fixture.detectChanges();
+    expect(text('generic-status-label')).toContain('En curso');
+
+    fixture.componentRef.setInput('collapsedForStudent', true);
+    fixture.detectChanges();
+    expect(host().querySelector('generic-status-label')).toBeNull();
+  });
+
+  it('keeps the numeric treatment without changing disclosure semantics', () => {
     fixture.detectChanges();
 
-    expect(host().querySelector('.section-card.tpi-studs')).toBeTruthy();
     expect(host().querySelector('.section-index.tpi-num')).toBeTruthy();
   });
 
@@ -135,7 +156,7 @@ describe('GeneralSectionCardComponent', () => {
     fixture.componentRef.setInput('studentView', true);
     fixture.detectChanges();
 
-    expect(host().querySelectorAll('.section-heading generic-badge').length).toBe(1);
+    expect(host().querySelectorAll('generic-disclosure generic-badge').length).toBe(1);
   });
 
   it('hides the write menus for a read-only role', () => {
@@ -252,7 +273,7 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('generic-checkbox')).toBeNull();
-    expect(text('.locked-message')).toContain('Este contenido todavía no está disponible');
+    expect(text('generic-status-label')).toContain('Este contenido todavía no está disponible');
   });
 
   it('shows a locked subsection without loading its completion control', () => {
@@ -586,6 +607,30 @@ describe('GeneralSectionCardComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.sectionExpanded()).toBe(true);
     expect(host().querySelector('.section-chevron')).toBeNull();
+  });
+
+  it('keeps a non collapsible section open for a student on another section', () => {
+    fixture.componentRef.setInput('studentView', true);
+    fixture.componentRef.setInput('collapsedForStudent', true);
+    fixture.componentRef.setInput('section', {
+      ...SECTION,
+      settings: {
+        ...DEFAULT_SECTION_SETTINGS_RESPONSE,
+        presentation: {
+          ...DEFAULT_SECTION_SETTINGS_RESPONSE.presentation,
+          collapsible: false,
+        },
+      },
+    });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
+
+    const disclosure = fixture.debugElement.query(By.directive(GenericDisclosure))
+      .componentInstance as GenericDisclosure;
+    disclosure.open.set(false);
+
+    expect(disclosure.open()).toBe(true);
+    expect(fixture.componentInstance.sectionExpanded()).toBe(true);
   });
 
   it('prevents summary toggle when mouse was dragged', () => {

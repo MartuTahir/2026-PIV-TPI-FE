@@ -395,75 +395,77 @@
           </generic-card>
         </fieldset>
       }
-      <!-- Saved with the rest like the repository linking, though it lives in the parameters registry
-         (PAR-27, read by users-service): it loads and fails on its own, without the others. -->
-      <fieldset
-        class="group"
-        role="group"
-        data-settings-group="trustedDevices"
-        [attr.aria-labelledby]="trustedDevicesGroup.titleId"
-      >
-        <generic-disclosure
-          #trustedDevicesGroup
-          icon="lock"
-          [title]="'admin.settings.groups.trustedDevices' | t"
-          [summary]="summaries().trustedDevices"
-          [(open)]="trustedDevicesOpen"
+      @if (showTrustedDevices()) {
+        <!-- Saved with the rest like the repository linking, and like it an organization setting of
+         users-service: it loads and fails on its own, without the others. -->
+        <fieldset
+          class="group"
+          role="group"
+          data-settings-group="trustedDevices"
+          [attr.aria-labelledby]="trustedDevicesGroup.titleId"
         >
-          <div class="group-body">
-            <p class="group-description">
-              {{ 'admin.settings.groups.descriptions.trustedDevices' | t }}
-            </p>
+          <generic-disclosure
+            #trustedDevicesGroup
+            icon="lock"
+            [title]="'admin.settings.groups.trustedDevices' | t"
+            [summary]="summaries().trustedDevices"
+            [(open)]="trustedDevicesOpen"
+          >
+            <div class="group-body">
+              <p class="group-description">
+                {{ 'admin.settings.groups.descriptions.trustedDevices' | t }}
+              </p>
 
-            <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
-            @let trustedDevicesField = trustedDevices();
-            @if (trustedDevicesField.status === 'ready') {
-              <!-- An error takes the place of the hint, so the field never grows when it shows one. -->
-              <div class="fields">
-                <generic-input
-                  type="number"
-                  inputmode="numeric"
-                  [min]="0"
-                  [max]="maxTrustedDevices"
-                  [step]="1"
-                  [label]="'admin.settings.fields.trustedDevices.label' | t"
-                  [hint]="
-                    trustedDevicesField.error
-                      ? ''
-                      : ('admin.settings.fields.trustedDevices.hint'
-                        | t: { max: maxTrustedDevices })
-                  "
-                  [error]="
-                    trustedDevicesField.error
-                      ? (trustedDevicesField.error | t: { max: maxTrustedDevices })
-                      : ''
-                  "
-                  [value]="trustedDevicesField.value"
-                  [disabled]="saving() || !trustedDevicesField.editable"
-                  (valueChange)="trustedDevicesChange.emit($event)"
-                  (focusout)="trustedDevicesBlur.emit()"
-                />
-              </div>
-            } @else if (trustedDevicesField.status === 'failed') {
-              <generic-callout tone="danger">
-                {{ 'admin.settings.errors.trustedDevicesLoad' | t }}
-              </generic-callout>
-              <div>
-                <generic-button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  (click)="trustedDevicesRetry.emit()"
-                >
-                  {{ 'admin.settings.load.retry' | t }}
-                </generic-button>
-              </div>
-            } @else {
-              <generic-skeleton variant="text" [lines]="2" />
-            }
-          </div>
-        </generic-disclosure>
-      </fieldset>
+              <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+              @let trustedDevicesField = trustedDevices();
+              @if (trustedDevicesField.status === 'ready') {
+                <!-- An error takes the place of the hint, so the field never grows when it shows one. -->
+                <div class="fields">
+                  <generic-input
+                    type="number"
+                    inputmode="numeric"
+                    [min]="0"
+                    [max]="maxTrustedDevices"
+                    [step]="1"
+                    [label]="'admin.settings.fields.trustedDevices.label' | t"
+                    [hint]="
+                      trustedDevicesField.error
+                        ? ''
+                        : ('admin.settings.fields.trustedDevices.hint'
+                          | t: { max: maxTrustedDevices })
+                    "
+                    [error]="
+                      trustedDevicesField.error
+                        ? (trustedDevicesField.error | t: { max: maxTrustedDevices })
+                        : ''
+                    "
+                    [value]="trustedDevicesField.value"
+                    [disabled]="saving()"
+                    (valueChange)="trustedDevicesChange.emit($event)"
+                    (focusout)="trustedDevicesBlur.emit()"
+                  />
+                </div>
+              } @else if (trustedDevicesField.status === 'failed') {
+                <generic-callout tone="danger">
+                  {{ 'admin.settings.errors.trustedDevicesLoad' | t }}
+                </generic-callout>
+                <div>
+                  <generic-button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    (click)="trustedDevicesRetry.emit()"
+                  >
+                    {{ 'admin.settings.load.retry' | t }}
+                  </generic-button>
+                </div>
+              } @else {
+                <generic-skeleton variant="text" [lines]="2" />
+              }
+            </div>
+          </generic-disclosure>
+        </fieldset>
+      }
       <fieldset
         class="group"
         role="group"
@@ -748,23 +750,25 @@
                   </dd>
                 </div>
               }
-              <div class="preview-row">
-                <dt>{{ 'admin.settings.preview.trustedDevices' | t }}</dt>
-                <dd>
-                  <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
-                  @let trustedDevicesPreview = preview().trustedDevices;
-                  @if (trustedDevicesPreview === null) {
-                    —
-                  } @else if (trustedDevicesPreview === 0) {
-                    {{ 'admin.settings.preview.trustedDevicesOff' | t }}
-                  } @else {
-                    {{
-                      'admin.settings.preview.trustedDevicesValue'
-                        | t: { count: trustedDevicesPreview }
-                    }}
-                  }
-                </dd>
-              </div>
+              @if (showTrustedDevices()) {
+                <div class="preview-row">
+                  <dt>{{ 'admin.settings.preview.trustedDevices' | t }}</dt>
+                  <dd>
+                    <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
+                    @let trustedDevicesPreview = preview().trustedDevices;
+                    @if (trustedDevicesPreview === null) {
+                      —
+                    } @else if (trustedDevicesPreview === 0) {
+                      {{ 'admin.settings.preview.trustedDevicesOff' | t }}
+                    } @else {
+                      {{
+                        'admin.settings.preview.trustedDevicesValue'
+                          | t: { count: trustedDevicesPreview }
+                      }}
+                    }
+                  </dd>
+                </div>
+              }
               <div class="preview-row">
                 <dt>{{ 'admin.settings.preview.language' | t }}</dt>
                 <dd>{{ preview().language }}</dd>
