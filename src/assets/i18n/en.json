@@ -23345,8 +23345,11 @@
     "minutesPerAttempt": "Minutes per attempt.",
     "header": {
       "breadcrumbRoot": "Course map editor",
-      "breadcrumbNode": "Challenge node",
-      "nodeBadge": "Challenge node",
+      "kind": {
+        "section": "Unit",
+        "module": "Subsection",
+        "attachment": "Attachment"
+      },
       "unsavedBadge": "Unsaved changes"
     },
     "overrides": {

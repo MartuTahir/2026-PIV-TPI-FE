@@ -23345,8 +23345,11 @@
     "minutesPerAttempt": "Minutos por intento.",
     "header": {
       "breadcrumbRoot": "Editor de recorrido",
-      "breadcrumbNode": "Nodo de desafío",
-      "nodeBadge": "Nodo de desafío",
+      "kind": {
+        "section": "Unidad",
+        "module": "Subsección",
+        "attachment": "Adjunto"
+      },
       "unsavedBadge": "Cambios sin guardar"
     },
     "overrides": {
