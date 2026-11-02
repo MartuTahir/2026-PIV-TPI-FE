@@ -89,6 +89,10 @@ No hay interruptor para elegir el buzón.
 - Un credential inválido, Google no disponible, o `google-email-unusable` también es un toast. En ese último caso no entra y no abre la pantalla del código.
 - `pending-account` no es un toast de esta pantalla. Termina en `/account-pending`, igual que el login con contraseña. No entra a la cuenta.
 
+**Decisión de producto.** Antes, entrar con Google no pedía segundo factor (pregunta abierta 1 de `docs/SPEC-totp-second-factor.md` en tpi-users). Se cambia el 2026-11-02 porque entrar con Google en un navegador sin dispositivo de confianza era más fácil que entrar con contraseña, incluso con la app de autenticación activa, y la plataforma no puede saber si esa cuenta de Google tiene verificación propia. La regla nueva es que Google nunca pide menos que la contraseña: un dispositivo de confianza entra sin código y cualquier otro lo pide. Se descartó dejarlo como estaba (sigue la diferencia con la contraseña) y pedir el código siempre (molesta en un dispositivo de confianza, donde la contraseña tampoco lo pide). La aprobación de este PR y de tpi-users#246 es la confirmación del equipo: sin ella no se mergea.
+
+**Despliegue.** Este cambio y tpi-users#246 salen en el mismo release, en este orden: primero el front y después el back. El front nuevo entiende las dos respuestas de `/auth/google` (sesión o desafío), así que con el back anterior sigue entrando como hoy. El back nuevo responde un desafío, que un front anterior no sabe leer y tomaría por una sesión: el back no puede salir antes que el front.
+
 ### Código de acceso
 
 En esta pantalla todavía no hay sesión. No llama al perfil.
