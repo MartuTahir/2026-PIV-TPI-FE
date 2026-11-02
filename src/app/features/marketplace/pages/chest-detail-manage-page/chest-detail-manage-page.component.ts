@@ -24,6 +24,7 @@ import {
   GenericTableColumn,
   GenericTableRow,
   GenericTableSeparator,
+  ItemKind,
   Tone,
 } from '@2026-p4-fe/ui';
 
@@ -39,7 +40,9 @@ import {
   ChestRarity,
   ChestStatus,
   formatProbability,
+  isCoinsPrize,
 } from '../../data-access/chest.models';
+import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
 import { ChestPrizeGroup, chestPrizeSummary } from '../../data-access/chest-prize-groups';
 import { chestPrizeCountText } from '../../data-access/chest-count.text';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
@@ -145,7 +148,9 @@ export class ChestDetailManagePageComponent {
   /** Warnings in the professor's own words, naming the prize that causes each one. */
   protected readonly warningTexts = computed(() => {
     const chest = this.chest();
-    return chest ? chest.warnings.map(w => chestWarningText(w, chest.prizes, this.i18n)) : [];
+    if (!chest) return [];
+    const prizes = chest.prizes.map(prize => ({ ...prize, name: this.prizeLabel(prize) }));
+    return chest.warnings.map(w => chestWarningText(w, prizes, this.i18n));
   });
 
   protected readonly pageTitle = computed(
@@ -244,8 +249,10 @@ export class ChestDetailManagePageComponent {
       ...group.prizes.map(prize => ({
         id: `prize-${prize.prizeId}`,
         prizeId: prize.prizeId,
-        name: prize.name,
-        type: this.i18n.t(`marketplace.professor.itemType.${prize.itemType}`),
+        name: this.prizeLabel(prize),
+        type: isCoinsPrize(prize)
+          ? this.i18n.t('marketplace.chests.coinsPrize.type')
+          : this.i18n.t(`marketplace.professor.itemType.${prize.itemType}`),
         value: formatCoinAmount(this.i18n, prize.itemValue),
         probability: this.probabilityText(prize.probability),
       })),
@@ -295,6 +302,16 @@ export class ChestDetailManagePageComponent {
 
   protected prizeOf(row: GenericTableRow): ChestPrizeResponse | undefined {
     return this.prizesById().get(row['prizeId'] as number);
+  }
+
+  /** Sprite of a prize: a coin for a coins prize, its item type's otherwise. */
+  protected prizeKind(prize: ChestPrizeResponse): ItemKind {
+    return chestPrizeKind(prize);
+  }
+
+  /** Name of a prize in the active language; a coins prize is named by its amount. */
+  protected prizeLabel(prize: ChestPrizeResponse): string {
+    return chestPrizeLabel(prize, prize.name, this.i18n);
   }
 
   /** "Peso 25 · 25 % del sorteo", or that a rarity with weight 0 never comes out. */

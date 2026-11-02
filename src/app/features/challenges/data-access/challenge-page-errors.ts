@@ -10,6 +10,7 @@ import { challengeErrorStatus } from './challenge-error-message';
 
 const GIT_AUTHORING_ERROR_KEYS: Readonly<Record<string, string>> = {
   PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED: 'challengeForm.errors.gitNotConfigured',
+  PRACTICAL_COURSE_GIT_NOT_CONFIGURED: 'challengeForm.errors.courseGitNotConfigured',
   PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE: 'challengeForm.errors.gitEligibilityUnavailable',
 };
 

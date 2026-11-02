@@ -208,11 +208,11 @@ function normalize(text: string): string {
         gap: var(--space-1);
       }
 
-      /* The chips centered under the search, the «+N» triggers right after them. */
+      /* The chips start at the left under the heading, the «+N» triggers right after them. */
       .picker-chips {
         display: flex;
         flex-wrap: wrap;
-        justify-content: center;
+        justify-content: flex-start;
         align-items: flex-start;
         gap: var(--space-2);
         min-width: 0;
@@ -266,6 +266,7 @@ function normalize(text: string): string {
         min-width: 0;
       }
 
+      /* Heading and counter on one line: the counter takes the end of the row. */
       .picker-count {
         margin-left: auto;
         font-weight: 600;

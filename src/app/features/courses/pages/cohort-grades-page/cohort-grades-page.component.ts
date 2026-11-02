@@ -19,7 +19,6 @@ import {
   GenericDrawer,
   GenericEmptyState,
   GenericIcon,
-  GenericMenuItem,
   GenericPagination,
   GenericSelectOption,
   GenericSkeleton,
@@ -288,11 +287,28 @@ export class CohortGradesPageComponent {
     return this.canCorrectTheory() && cohortId ? correctionsUrl(cohortId) : null;
   });
 
-  readonly submissionItems = computed<GenericMenuItem[]>(() =>
-    this.canCorrect()
-      ? this.columns().map(column => ({ id: column.challengeId, label: column.title }))
-      : [],
-  );
+  /** The submissions to review of the course, for who may read the evidence of the attempts. */
+  readonly reviewQueueLink = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId && this.permissions.can('viewAttemptEvidence')
+      ? '/courses/' + encodeURIComponent(cohortId) + '/review-queue'
+      : null;
+  });
+
+  /**
+   * Recalculating grades is offered for one practical challenge at a time, the one the toolbar filters: it is
+   * the way into the recalculation page that does not depend on having just edited the challenge.
+   */
+  readonly recalculationLink = computed(() => {
+    const challengeId = this.challengeFilter();
+    const column = this.columns().find(candidate => candidate.challengeId === challengeId);
+    return challengeId &&
+      column &&
+      column.contentType !== 'THEORETICAL' &&
+      this.permissions.can('recalculateGrades')
+      ? '/challenges/practical/recalculation/' + encodeURIComponent(challengeId)
+      : null;
+  });
 
   /** How Motor computed the final grade, so the number can be read without guessing. */
   readonly policy = computed<string | null>(() => {
@@ -474,16 +490,6 @@ export class CohortGradesPageComponent {
       this.i18n.t('courses.grades.export.fileName', { id }),
     );
     this.toast.success(this.i18n.t('courses.grades.export.done', { count: rows.length }));
-  }
-
-  /** Opens the submission tracking of a challenge for this cohort. */
-  openSubmissions(challengeId: string): void {
-    const cohortId = this.cohortId();
-    if (cohortId) {
-      void this.router.navigate(['/challenges', challengeId, 'tracking'], {
-        queryParams: { cohortId },
-      });
-    }
   }
 
   retry(): void {

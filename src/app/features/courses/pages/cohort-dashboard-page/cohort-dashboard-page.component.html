@@ -93,5 +93,24 @@
         (retry)="community.reload()"
       />
     }
+    @if (canReadGrades()) {
+      <app-cohort-grades-summary
+        [state]="grades.state()"
+        [summary]="grades.data()?.summary"
+        [gradebook]="grades.data()?.gradebook ?? null"
+        [gradesLink]="gradesLink()"
+        [forbidden]="grades.forbidden()"
+        (retry)="grades.reload()"
+      />
+    }
+    @if (canReadPractical()) {
+      <app-cohort-practical-summary
+        [state]="practical.state()"
+        [summary]="practical.data()"
+        [titles]="challengeTitles()"
+        [forbidden]="practical.forbidden()"
+        (retry)="practical.reload()"
+      />
+    }
   </div>
 </section>

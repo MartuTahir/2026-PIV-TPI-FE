@@ -17,7 +17,7 @@ import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { BreakdownRow, ResultBreakdown } from '../../data-access/attempt-feedback.rules';
 import { MotorExperienceBreakdown } from '../../data-access/attempt-feedback.models';
-import { breakdownRowName, humanizeCriterionId } from '../../data-access/breakdown-row-name';
+import { breakdownRowName, criterionIdName, rowNamers } from '../../data-access/breakdown-row-name';
 import { breakdownColor } from '../result-breakdown/breakdown-colors';
 
 /** Prefix of every text of the summary. */
@@ -87,6 +87,7 @@ const STATUS_TONES: Readonly<Record<CheckStatus, 'success' | 'danger' | 'warning
 })
 export class ResultSummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly namers = rowNamers(this.i18n);
   private readonly regional = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -297,12 +298,13 @@ export class ResultSummaryComponent {
           ? this.t('baseCriterion')
           : criterion
             ? this.nameOf(criterion)
-            : humanizeCriterionId(
+            : criterionIdName(
                 row.rowId.startsWith('criterion-')
                   ? row.rowId.slice('criterion-'.length)
                   : row.rowId.startsWith('dimension-')
                     ? row.rowId.slice('dimension-'.length)
                     : row.rowId,
+                this.namers,
               );
       const width = Math.max(0, Math.min(100 - offset, (row.xpAwarded / scale) * 100));
       const segment: ExperienceSegmentView = {
@@ -645,9 +647,7 @@ export class ResultSummaryComponent {
   }
 
   private nameOf(row: BreakdownRow): string {
-    return breakdownRowName(row, dimension =>
-      this.i18n.t(`practicalReview.dimension.${dimension}`),
-    );
+    return breakdownRowName(row, this.namers);
   }
 
   private t(key: string, params?: I18nParams): string {

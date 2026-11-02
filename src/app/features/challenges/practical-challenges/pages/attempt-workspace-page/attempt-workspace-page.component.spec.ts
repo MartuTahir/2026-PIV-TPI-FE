@@ -173,6 +173,40 @@ describe('AttemptWorkspacePageComponent', () => {
     });
   });
 
+  describe('mandatory requirement', () => {
+    const withCondition = (condition: unknown): void => {
+      makeReady([{ path: 'Main.java', content: 'class Main {}' }]);
+      serviceStub.attempt.value = (): unknown => ({
+        ...readyAttempt,
+        mandatoryCondition: condition,
+      });
+      fixture = TestBed.createComponent(AttemptWorkspacePageComponent);
+      setNoticeInputs();
+      fixture.detectChanges();
+    };
+    const notice = (): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('app-attempt-requirement-notice');
+
+    it('shows the requirement pinned to the attempt', () => {
+      withCondition({ kind: 'BUG_FIXING', ruleVersion: 1 });
+
+      expect(notice()?.textContent).toContain('Los tests que ya pasaban tienen que seguir pasando');
+    });
+
+    it('does not promise the no-regression check to an attempt under the historical rule', () => {
+      withCondition({ kind: 'BUG_FIXING' });
+
+      expect(notice()?.textContent).toContain('Los tests que fallaban con el código original');
+      expect(notice()?.textContent).not.toContain('Los tests que ya pasaban');
+    });
+
+    it('shows nothing when the attempt has no mandatory condition', () => {
+      withCondition(undefined);
+
+      expect(notice()).toBeNull();
+    });
+  });
+
   describe('tutor panel', () => {
     const files = [{ path: 'src/Main.java', content: 'class Main {}' }];
 

@@ -108,6 +108,21 @@ describe('ResultBreakdownComponent', () => {
     expect(host.textContent).toContain('Bajo el mínimo');
   });
 
+  it('names grading-plan rows without a label through the criterion dictionary', () => {
+    const plan = (id: string): BreakdownRow =>
+      row({ id, dimension: null, label: id, state: 'graded', weight: 10, score: 80 });
+    fixture.componentRef.setInput('breakdown', {
+      ...breakdown,
+      rows: [plan('short_functions'), plan('correctness'), plan('deteccion_de_la_palabra_bombazo')],
+    });
+    fixture.detectChanges();
+    expect(component.views().map(view => view.name)).toEqual([
+      'Funciones cortas y simples',
+      'Correctitud',
+      'Deteccion de la palabra bombazo',
+    ]);
+  });
+
   it('labels missing numbers as unavailable and never styles them as zero', () => {
     fixture.componentRef.setInput('breakdown', {
       ...breakdown,

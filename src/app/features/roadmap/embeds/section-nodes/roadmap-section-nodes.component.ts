@@ -1652,8 +1652,11 @@ export class RoadmapSectionNodesComponent {
               : {}),
             description: draft.form.description || null,
             difficulty: this.motorDifficultyOf(draft.form.difficulty) ?? null,
-            // The node's own "uses AI" switch decides which AI options the next screens offer.
-            ...(draft.form.usesAi === undefined ? {} : { usesAi: String(draft.form.usesAi) }),
+            // The node's own "uses AI" switch decides which AI options the next screens offer; an
+            // untouched switch (`null`) sends no value and the challenge keeps deciding.
+            ...(typeof draft.form.usesAi === 'boolean'
+              ? { usesAi: String(draft.form.usesAi) }
+              : {}),
             ...context,
             ...(draft.nodeId && draft.form.nodeType !== 'boss'
               ? {
@@ -1667,7 +1670,9 @@ export class RoadmapSectionNodesComponent {
             // The challenge data first; from there the professor continues to its content.
             commands: ['/challenges', edit.challengeId, 'edit'],
             queryParams: {
-              ...(draft.form.usesAi === undefined ? {} : { usesAi: String(draft.form.usesAi) }),
+              ...(typeof draft.form.usesAi === 'boolean'
+                ? { usesAi: String(draft.form.usesAi) }
+                : {}),
               ...context,
             },
           }
@@ -1868,7 +1873,8 @@ export class RoadmapSectionNodesComponent {
       allowedRetries: node.allowedRetries,
       timeLimitMinutes: node.timeLimitMinutes ?? undefined,
       allowedItemEffects: node.allowedItemEffects,
-      usesAi: node.usesAi ?? false,
+      usesAi: node.usesAi ?? null,
+      aiRoles: node.aiRoles,
     });
     this.loadRetriesFromMotor(node.challengeId);
   }

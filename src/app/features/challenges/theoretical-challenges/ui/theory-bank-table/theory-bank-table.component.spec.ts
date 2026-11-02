@@ -83,6 +83,20 @@ describe('TheoryBankTableComponent', () => {
     expect(formatBankDate('2026-09-24T15:30:00Z')).not.toBe('Invalid Date');
   });
 
+  it('uses a 24-hour clock in every locale, never AM or PM', () => {
+    // Built from local components, so the expected hour does not depend on the time zone.
+    const afternoon = new Date(2026, 8, 24, 15, 30).toISOString();
+    const midnight = new Date(2026, 8, 24, 0, 5).toISOString();
+    for (const locale of ['es-AR', 'en-US', 'pt-BR']) {
+      const pm = formatBankDate(afternoon, locale);
+      const am = formatBankDate(midnight, locale);
+      expect(pm).toContain('15:30');
+      expect(am).toContain('00:05');
+      expect(am).not.toContain('24:');
+      expect(pm + am).not.toMatch(/\b[ap]\.?\s?m\b\.?/i);
+    }
+  });
+
   it('renders one row per question', () => {
     const fixture = TestBed.createComponent(TheoryBankTableComponent);
     fixture.componentRef.setInput('items', [item(), item({ itemId: 8, type: 'NUMERIC' })]);

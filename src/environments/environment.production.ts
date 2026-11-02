@@ -14,6 +14,8 @@ export const environment = {
   gradingPlanEnabled: true,
   // Step editor of course chests (US-14145). Off until it can save (Taiga #14156).
   chestStepEditorEnabled: false,
+  // Coins prizes in chests (DEC-035 H6). Off until Accounting credits them; on with the backend flag.
+  chestCoinPrizesEnabled: false,
   // Variant pools of a practical challenge. Off until the pool is validated visually (see environment.ts).
   variantsEnabled: false,
 };

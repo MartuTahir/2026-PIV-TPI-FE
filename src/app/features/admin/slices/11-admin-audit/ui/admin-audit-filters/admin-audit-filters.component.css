@@ -10,42 +10,24 @@
   margin-bottom: 0.5rem;
 }
 
+/* Every filter is one cell of the same grid: the same minimum width and gap, aligned on the bottom
+   edge, like the users tab. `min-width: 0` lets a cell shrink instead of pushing over the next. */
 .toolbar-grid {
   display: grid;
-  gap: 1.25rem 1.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space-4);
   align-items: end;
 }
 
-@media (width >= 640px) {
-  .toolbar-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 1.25rem 1.75rem;
-  }
-
-  .toolbar-search {
-    grid-column: 1 / -1;
-  }
-
-  .toolbar-actions {
-    grid-column: 1 / -1;
-  }
+.toolbar-grid > * {
+  min-width: 0;
 }
 
-@media (width >= 960px) {
-  .toolbar-grid {
-    grid-template-columns:
-      minmax(12rem, 1.6fr) minmax(10rem, 1fr) minmax(11rem, 1fr) minmax(9rem, 0.9fr)
-      auto;
-    gap: 1rem 1.25rem;
-  }
-
-  .toolbar-search {
-    grid-column: auto;
-  }
-
-  .toolbar-actions {
-    grid-column: auto;
-  }
+.toolbar-grid generic-search-field,
+.toolbar-grid generic-select,
+.toolbar-grid app-multi-select-dropdown {
+  display: block;
+  width: 100%;
 }
 
 .field-container {
@@ -155,11 +137,11 @@
   cursor: pointer;
 }
 
-/* The actions share the height of a field, so Clear and Export line up with the inputs. */
+/* The action shares the height of a field, so Clear lines up with the inputs. */
 .toolbar-actions {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 0.5rem;
   min-height: var(--control-height);
 }
