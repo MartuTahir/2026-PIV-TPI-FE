@@ -82,6 +82,7 @@ describe('StaffInvitationComponent', () => {
     fragment = 'token=private-token',
     terms: TermsOfServiceDocument | undefined = CURRENT_TERMS,
     termsError: unknown = undefined,
+    url = '/o/tup/staff-invitation',
   ): void {
     location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
     adoptSession = vi.fn(() => of({ expiresIn: 600 }));
@@ -117,6 +118,7 @@ describe('StaffInvitationComponent', () => {
         { provide: StaffInvitationService, useValue: api },
       ],
     });
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(url);
     fixture = TestBed.createComponent(StaffInvitationComponent);
     fixture.detectChanges();
   }
@@ -405,6 +407,10 @@ describe('StaffInvitationComponent', () => {
     component.submitRegistration();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Verificá tu correo');
+    const verify = (fixture.nativeElement as HTMLElement).querySelector(
+      '.verify-actions button[type="submit"]',
+    );
+    expect(verify?.classList).toContain('tpi-btn-block');
     expect(api.register).toHaveBeenCalledWith({
       token: 'private-token',
       firstNames: 'Ana',
@@ -426,6 +432,28 @@ describe('StaffInvitationComponent', () => {
     button?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
     expect(navigate).toHaveBeenCalledWith('/dashboard');
+  });
+
+  it('names the platform instead of an organization role and ends on the platform portal', () => {
+    create(undefined, undefined, undefined, '/platform/staff-invitation');
+    api.peek.mockReturnValue(
+      of({
+        role: 'ADMIN',
+        nextStep: 'register',
+        expiresAt: '2026-10-16T00:00:00Z',
+        email: 'ops@example.edu',
+      }),
+    );
+    continueFromLink();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('generic-badge')?.textContent).toContain(
+      'Invitación para la plataforma',
+    );
+    expect(host.textContent).not.toContain('Administrador');
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    (fixture.componentInstance as unknown as { goToPortal(): void }).goToPortal();
+    expect(navigate).toHaveBeenCalledWith('/platform');
   });
 
   it('resends only with the invitation token and uses a generic response', () => {
@@ -525,7 +553,11 @@ describe('StaffInvitationComponent', () => {
     fixture.detectChanges();
     expect(api.peek).not.toHaveBeenCalled();
     continueFromLink();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('no es válido o venció');
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('no es válido o venció');
+    expect(host.querySelector('h1')?.textContent).toContain('No se pudo validar la invitación');
+    expect(host.querySelector('app-error-state [role="alert"]')).not.toBeNull();
+    expect(host.querySelector('app-error-state a')?.getAttribute('href')).toBe('/login');
   });
 
   it('keeps the link step and offers a retry when the network fails on peek', () => {

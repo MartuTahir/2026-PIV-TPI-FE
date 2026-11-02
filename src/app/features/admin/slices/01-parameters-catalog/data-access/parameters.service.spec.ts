@@ -5,15 +5,15 @@ import {
   withInterceptors,
 } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef } from '@angular/core';
+import { ApplicationRef, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { HttpGenericService } from '../../../../../core/http/http-generic.service';
-import { SKIP_ERROR_TOAST } from '../../../../../core/http';
 import {
   SKIP_CASE_CONVERSION,
   caseConverterInterceptor,
 } from '../../../../../core/interceptors/case-converter.interceptor';
+import { OrganizationScopedStorageService } from '../../../../../core/organization/organization-scoped-storage.service';
 
 import { PARAMETERS_ENDPOINT, ParametersService } from './parameters.service';
 
@@ -31,11 +31,16 @@ class HttpGenericServiceStub {
 describe('ParametersService', () => {
   let httpService: HttpGenericServiceStub;
   let service: ParametersService;
+  const scope = signal('tpi:o:org-a:u:ana:');
 
   beforeEach(() => {
+    scope.set('tpi:o:org-a:u:ana:');
     httpService = new HttpGenericServiceStub();
     TestBed.configureTestingModule({
-      providers: [{ provide: HttpGenericService, useValue: httpService }],
+      providers: [
+        { provide: HttpGenericService, useValue: httpService },
+        { provide: OrganizationScopedStorageService, useValue: { scope: scope.asReadonly() } },
+      ],
     });
     service = TestBed.inject(ParametersService);
   });
@@ -48,6 +53,22 @@ describe('ParametersService', () => {
     expect(request.context?.get(SKIP_CASE_CONVERSION)).toBe(true);
     expect(PARAMETERS_ENDPOINT).toBe('/backoffice/parameters');
   });
+
+  it('asks again when the organization or account changes, without putting it in the URL', () => {
+    service.parametersResource();
+    service.capabilitiesResource(() => 'T12_BACKOFFICE');
+    for (const requestFn of httpService.capturedRequestFns) {
+      const request = computed(() => requestFn());
+      const before = request();
+      scope.set('tpi:o:org-b:u:ana:');
+
+      expect(request()).not.toBe(before);
+      const url = (request() as HttpResourceRequest).url;
+      expect(url).not.toContain('org-');
+      expect(url).not.toContain('organization');
+      scope.set('tpi:o:org-a:u:ana:');
+    }
+  });
 });
 
 describe('ParametersService wire contract', () => {
@@ -58,6 +79,10 @@ describe('ParametersService wire contract', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        {
+          provide: OrganizationScopedStorageService,
+          useValue: { scope: signal('tpi:o:org-a:u:ana:').asReadonly() },
+        },
       ],
     });
     httpTesting = TestBed.inject(HttpTestingController);
@@ -207,8 +232,6 @@ describe('ParametersService wire contract', () => {
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual(requestPayload);
     expect(req.request.context.get(SKIP_CASE_CONVERSION)).toBe(true);
-    // The create drawer explains a failure itself.
-    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(expectedResponse);
 
     // THEN

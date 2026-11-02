@@ -1,8 +1,8 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ApplicationRef, signal } from '@angular/core';
+import { ApplicationRef, ErrorHandler, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { CohortGradesService } from '../../../courses/data-access/cohort-grades.service';
@@ -15,6 +15,7 @@ import {
 const settled = (): Promise<void> => TestBed.inject(ApplicationRef).whenStable();
 
 describe('IntegrityReviewService', () => {
+  const handleError = vi.fn();
   let service: IntegrityReviewService;
   let http: HttpTestingController;
   // The challenges the gradebook of the course lists; the service reads them to filter by course.
@@ -24,8 +25,10 @@ describe('IntegrityReviewService', () => {
 
   beforeEach(() => {
     courseColumns.set([]);
+    handleError.mockReset();
     TestBed.configureTestingModule({
       providers: [
+        { provide: ErrorHandler, useValue: { handleError } },
         {
           provide: CohortGradesService,
           useValue: {
@@ -84,6 +87,44 @@ describe('IntegrityReviewService', () => {
 
     expect(service.list.value()?.items[0]?.studentName).toBe('Ana Pérez');
     expect(service.list.value()?.items[0]?.challengeId).toBe('challenge-1');
+  });
+
+  it('goes back to the last page that exists when a resolution empties the current one', async () => {
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
+      .flush({ items: [], page: 0, size: 10, total: 0 });
+    flushChallenges();
+    await settled();
+
+    service.size.set(6);
+    service.page.set(1);
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=1&size=6&status=OPEN`)
+      .flush({ items: [], page: 1, size: 6, total: 6 });
+    await new Promise(resolve => setTimeout(resolve));
+    TestBed.tick();
+
+    expect(service.page()).toBe(0);
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=6&status=OPEN`)
+      .flush({ items: [], page: 0, size: 6, total: 0 });
+    await settled();
+  });
+
+  it('keeps the failed read for the queue instead of throwing from the paging effect', async () => {
+    TestBed.tick();
+    http
+      .expectOne(`/api${INTEGRITY_REVIEW_PATH}?page=0&size=10&status=OPEN`)
+      .flush({ title: 'Unavailable' }, { status: 503, statusText: 'Service Unavailable' });
+    flushChallenges();
+
+    await expect(settled()).resolves.toBeUndefined();
+    expect(handleError).not.toHaveBeenCalled();
+    expect(service.list.error()).toBeTruthy();
+    expect(service.page()).toBe(0);
   });
 
   it('asks for the quizzes of the course in the URL, so a professor sees the alerts of a course quiz', async () => {

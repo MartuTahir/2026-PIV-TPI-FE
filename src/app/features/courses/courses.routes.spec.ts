@@ -114,16 +114,16 @@ describe('COURSES_ROUTES', () => {
     }
   });
 
-  it('mounts the community as its own full page, outside the cohort layout', async () => {
-    const childPaths = (routeAt(':cohortId').children ?? []).map(child => child.path);
-    const community = routeAt(':cohortId/community');
+  it('mounts the community as a tab under the guarded cohort layout', async () => {
+    const layout = routeAt(':cohortId');
+    const community = (layout.children ?? []).find(child => child.path === 'community');
     const paths = COURSES_ROUTES.map(route => route.path);
 
-    expect(childPaths).not.toContain('community');
-    expect(community.component).toBeUndefined();
-    expect(community.canActivate).toEqual([cohortMembershipGuard, pendingSurveyGuard]);
-    expect(paths.indexOf(':cohortId/community')).toBeLessThan(paths.indexOf(':cohortId'));
-    expect(await community.loadChildren?.()).toBe(COMMUNITY_ROUTES);
+    expect(paths).not.toContain(':cohortId/community');
+    expect(community?.component).toBeUndefined();
+    // Guards come from the layout route: repeating them here would run them twice.
+    expect(community?.canActivate).toBeUndefined();
+    expect(await community?.loadChildren?.()).toBe(COMMUNITY_ROUTES);
   });
 
   it('lazy loads AI consumption inside the professor-only cohort context', async () => {
@@ -422,20 +422,23 @@ describe('COURSES_ROUTES', () => {
     expect(editor('')?.canDeactivate).toBeUndefined();
   });
 
-  it('embeds the course market under a professor guard, handing it the cohort id as courseId', () => {
-    // The cohort also has a student market (matched first); the professor one has no canMatch.
+  it('hands the cohort id as courseId to both market screens, each under its own guard', () => {
+    // Two routes share the path: the managing one (professor) and the embedded student one, which
+    // the `canMatch` on the catalog capability keeps apart.
     const markets = (routeAt(':cohortId').children ?? []).filter(child => child.path === 'market');
-    const market = markets.find(child => child.canActivate?.[0] === cohortProfessorGuard);
-    const resolveCourseId = market?.resolve?.['courseId'] as (
-      route: ActivatedRouteSnapshot,
-    ) => string;
     const route = {
       pathFromRoot: [{ params: {} }, { params: { cohortId: 'c-7' } }, { params: {} }],
     } as unknown as ActivatedRouteSnapshot;
+    const resolveOf = (market: Route | undefined): ((snapshot: ActivatedRouteSnapshot) => string) =>
+      market?.resolve?.['courseId'] as (snapshot: ActivatedRouteSnapshot) => string;
 
-    expect(market?.canActivate).toEqual([cohortProfessorGuard]);
-    expect(market?.canMatch).toBeUndefined();
-    expect(resolveCourseId(route)).toBe('c-7');
+    const managing = markets.find(market => market.canActivate?.includes(cohortProfessorGuard));
+    const embedded = markets.find(market => market.data?.['embedded'] === true);
+
+    expect(managing?.canActivate).toEqual([cohortProfessorGuard]);
+    expect(embedded?.canActivate).toEqual([cohortStudentGuard]);
+    expect(resolveOf(managing)(route)).toBe('c-7');
+    expect(resolveOf(embedded)(route)).toBe('c-7');
   });
 
   it('embeds the course market for students under the student guard, except for catalog managers', () => {

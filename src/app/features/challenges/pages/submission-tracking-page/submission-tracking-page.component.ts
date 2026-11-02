@@ -48,11 +48,13 @@ import {
   TrackingContext,
   TrackingRow,
   canAnnulAttempt,
+  isVariantAttempt,
   trackingRows,
   trackingState,
   trackingSummary,
 } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
+import { variantLabel } from '../../practical-challenges/data-access/challenge-variants.rules';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { EvidenceEntryLinkComponent } from '../../practical-challenges/evidence/ui/evidence-entry-link/evidence-entry-link.component';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -184,13 +186,24 @@ export class SubmissionTrackingPageComponent {
         : userErrorMessage(error, this.i18n, this.i18n.t('submissionTracking.loadError')))
     );
   });
+  /** Hook of the theoretical tracking, which extends this page: whether a row opens its delivery. */
+  readonly showsTeacherReview = computed(() => false);
+  /** The variant column appears only when some attempt of the table ran on a variant. */
+  readonly showsVariants = computed(() =>
+    (this.snapshot()?.attempts ?? []).some(attempt => isVariantAttempt(attempt)),
+  );
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
-    const keys = ['student', 'state', 'started', 'score'];
+    const keys = this.showsVariants()
+      ? ['student', 'variant', 'state', 'started', 'score']
+      : ['student', 'state', 'started', 'score'];
     // Capability-only reviewers need the action column for the evidence hand-off.
-    return (this.canWrite() || this.showsEvidence() ? [...keys, 'action'] : keys).map(key => ({
+    const hasActions = this.canWrite() || this.showsEvidence() || this.showsTeacherReview();
+    return (hasActions ? [...keys, 'action'] : keys).map(key => ({
       key,
-      header: this.i18n.t('submissionTracking.columns.' + key),
+      header: this.i18n.t(
+        key === 'variant' ? 'challengeVariants.columns.label' : 'submissionTracking.columns.' + key,
+      ),
     }));
   });
   readonly tableRows = computed<GenericTableRow[]>(() => this.rows().map(row => ({ id: row.id })));
@@ -216,6 +229,25 @@ export class SubmissionTrackingPageComponent {
 
   stateLabel(row: TrackingRow): string {
     return this.i18n.t('submissionTracking.states.' + trackingState(row.attempt));
+  }
+
+  /**
+   * Variant the attempt ran on: its number in the pool when the pool can be read, else its id
+   * shortened. An attempt on the base itself is named as the base.
+   */
+  variantText(row: TrackingRow): string {
+    const attempt = row.attempt;
+    if (!attempt) return '—';
+    if (!isVariantAttempt(attempt)) return this.i18n.t('challengeVariants.base');
+    const variantId = attempt.variantId ?? '';
+    const pool = this.snapshot()?.variantPool ?? null;
+    if (pool?.some(item => item.id === variantId)) {
+      const label = variantLabel({ id: variantId, challengeId: attempt.challengeId }, pool);
+      if (label.kind === 'variant') {
+        return this.i18n.t('challengeVariants.variantNumber', { number: label.number });
+      }
+    }
+    return this.i18n.t('challengeVariants.review.variantFallback', { id: variantId.slice(0, 8) });
   }
 
   /** Outlined badges mark closures without an academic result, apart from a failed grade. */

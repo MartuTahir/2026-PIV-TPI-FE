@@ -230,23 +230,14 @@ export function getParticipantLastConnection(
 
   const candidate =
     raw['lastConnectionDatetime'] ??
-    raw['last_connection_datetime'] ??
     raw['lastAccessAt'] ??
-    raw['last_access_at'] ??
     raw['lastActivityAt'] ??
-    raw['last_activity_at'] ??
     raw['lastLoginAt'] ??
-    raw['last_login_at'] ??
     raw['lastConnection'] ??
-    raw['last_connection'] ??
     user['lastConnectionDatetime'] ??
-    user['last_connection_datetime'] ??
     user['lastAccessAt'] ??
-    user['last_access_at'] ??
     user['lastActivityAt'] ??
-    user['last_activity_at'] ??
     user['lastLoginAt'] ??
-    user['last_login_at'] ??
     null;
 
   const resolved = resolveDateCandidate(candidate);
@@ -258,19 +249,12 @@ export function getParticipantLastConnection(
   if (!isParticipantInactive(participant.status)) {
     const fallback =
       raw['enrolledDatetime'] ??
-      raw['enrolled_datetime'] ??
       raw['enrolledAt'] ??
-      raw['enrolled_at'] ??
       raw['createdDatetime'] ??
-      raw['created_datetime'] ??
       raw['createdAt'] ??
-      raw['created_at'] ??
       raw['joinedAt'] ??
-      raw['joined_at'] ??
       raw['requestSentDatetime'] ??
-      raw['request_sent_datetime'] ??
       user['createdAt'] ??
-      user['created_at'] ??
       user['createdDatetime'] ??
       null;
 

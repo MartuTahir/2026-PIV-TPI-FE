@@ -57,6 +57,19 @@ describe('IntegrityFlagActionsComponent (HU116)', () => {
     expect(buttonWith(host, 'Anular intento')).toBeTruthy();
   });
 
+  it('shows only the decisions the host asks for, named after their subject', () => {
+    fixture = TestBed.createComponent(IntegrityFlagActionsComponent);
+    fixture.componentRef.setInput('flag', { flagId: 'flag-9', status: 'OPEN' });
+    fixture.componentRef.setInput('decisions', ['DISMISS']);
+    fixture.componentRef.setInput('subject', 'Pegado desde afuera');
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+
+    const buttons = host.querySelectorAll('button');
+    expect(buttons.length).toBe(1);
+    expect(buttons[0].getAttribute('aria-label')).toBe('Descartar: Pegado desde afuera');
+  });
+
   it('offers the decisions while the alert is contacted too', () => {
     const host = render('CONTACTED');
 

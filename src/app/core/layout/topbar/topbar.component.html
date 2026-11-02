@@ -126,6 +126,22 @@
                 }
               </a>
             </li>
+            @if (canEditCharacter()) {
+              <li>
+                <button
+                  type="button"
+                  genericButton
+                  variant="ghost"
+                  class="menu-item character-btn"
+                  (click)="openCharacterModal()"
+                >
+                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                    <use href="#nav-shirt" />
+                  </svg>
+                  {{ 'navbar.account.character' | t }}
+                </button>
+              </li>
+            }
             @if (managesAiKeys()) {
               <li>
                 <a
@@ -199,3 +215,7 @@
   destructive
   (confirmed)="signOut.emit()"
 />
+
+@if (characterModalOpen()) {
+  <app-character-modal [(open)]="characterModalOpen" />
+}

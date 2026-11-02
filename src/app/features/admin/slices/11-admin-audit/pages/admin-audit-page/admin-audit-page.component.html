@@ -37,6 +37,7 @@
         <!-- Export of the filtered history (FX-02): at the top, as on the parameter catalog -->
         <app-admin-audit-export
           filtersAction
+          [formats]="exportFormats()"
           [disabled]="exportDisabled()"
           [exporting]="exporting()"
           (exportRequested)="exportHistory($event)"
@@ -114,14 +115,16 @@
             [names]="personNames()"
             [resolving]="userLookup.pending()"
             (changeRequested)="showChange($event)"
+            (sortRequested)="setSort($event)"
           />
           <!-- The kit pager summary is plain text, so this hidden line is the only live announcement of
              the range: it stays outside the pager branch so a page or filter change is always read. -->
           <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
-          <!-- Only when the records do not fit in one page. Full width on purpose: the kit lays the
-             summary left and the page numbers centred in one row, and stacks them only when its own
-             box is narrow. The summary is the page's own, since the backend may not send a total. -->
-          @if (pagerTotal() > pageSize) {
+          <!-- Always with records, even when they fit in one page, so the rows-per-page select stays
+             in reach: summary left, page numbers centred, select right. Full width on purpose: the
+             kit stacks them only when its own box is narrow. The summary is the page's own, since
+             the backend may not send a total. -->
+          @if (entries().length > 0) {
             <div class="pager-row">
               <generic-pagination
                 appAnnouncePagination
@@ -135,10 +138,11 @@
                 [pageLabel]="'common.pagination.page' | t"
                 [summaryText]="rangeLabel()"
                 [page]="pageIndex()"
-                [pageSize]="pageSize"
-                [pageSizeOptions]="[]"
+                [pageSize]="pageSize()"
+                [pageSizeOptions]="pageSizeOptions"
                 [total]="pagerTotal()"
                 (pageChange)="goToPage($event)"
+                (pageSizeChange)="setPageSize($event)"
               />
             </div>
           }

@@ -152,12 +152,13 @@ export class NotificationFeed {
     mode: 'append' | 'replace',
   ): void {
     const filters = this.filtersState();
-    const items = response.items.filter(
+    const sourceItems = response.items ?? response.notifications ?? [];
+    const items = sourceItems.filter(
       item => !this.options.hides(item) && matchesCategoryFilter(filters, item),
     );
     this.currentPageState.set(response.page);
     this.hasMoreState.set(response.hasNext);
-    this.totalState.set(response.total);
+    this.totalState.set(response.total ?? response.totalElements ?? 0);
     if (requestedPage === 0 || mode === 'replace') {
       this.itemsState.set(items);
       return;

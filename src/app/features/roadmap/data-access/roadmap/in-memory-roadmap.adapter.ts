@@ -1,3 +1,7 @@
+import type {
+  RoadmapLayoutDocument,
+  VersionedRoadmapLayout,
+} from '../../domain/roadmap-layout.models';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, map, of, throwError } from 'rxjs';
 import { RoadmapDataPort, type NewTypedRelation, type RelationPatch } from './roadmap-data.port';
@@ -17,6 +21,8 @@ import {
   NodeMaterial,
   UnlockedNodeDetail,
   NodeRules,
+  CatalogRelationType,
+  NodeEditLogEntry,
   PrerequisiteMode,
   RuleGroup,
   Progress,
@@ -92,6 +98,43 @@ class RoadmapApiError extends Error {
  */
 @Injectable()
 export class InMemoryRoadmapAdapter extends RoadmapDataPort {
+  private readonly layouts = new Map<
+    string,
+    { document: RoadmapLayoutDocument | null; version: number }
+  >();
+
+  loadLayout(id: string): Observable<VersionedRoadmapLayout | null> {
+    const entry = this.layouts.get(id);
+    return of(
+      entry?.document
+        ? { document: structuredClone(entry.document), etag: `"${entry.version}"` }
+        : null,
+    );
+  }
+
+  saveLayout(
+    id: string,
+    document: RoadmapLayoutDocument,
+    etag: string,
+  ): Observable<VersionedRoadmapLayout> {
+    const current = this.layouts.get(id);
+    if (!etag) return throwError(() => new RoadmapApiError('If-Match required', 428));
+    if (current ? etag !== `"${current.version}"` : etag !== '*')
+      return throwError(() => new RoadmapApiError('Stale layout', 412));
+    const entry = { document: structuredClone(document), version: (current?.version ?? 0) + 1 };
+    this.layouts.set(id, entry);
+    return of({ document: structuredClone(entry.document), etag: `"${entry.version}"` });
+  }
+
+  resetLayout(id: string, etag: string): Observable<void> {
+    const current = this.layouts.get(id);
+    if (!etag) return throwError(() => new RoadmapApiError('If-Match required', 428));
+    if (!current || etag !== `"${current.version}"`)
+      return throwError(() => new RoadmapApiError('Stale layout', 412));
+    this.layouts.set(id, { document: null, version: current.version + 1 });
+    return of(undefined);
+  }
+
   private readonly roadmaps = new Map<string, Roadmap>([
     [COURSE_SEED_ID, this.load(COURSE_SEED_ID)!],
   ]);
@@ -260,6 +303,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     sectionId: string,
     dto: NewActivity,
     sortOrder?: number,
+    rule?: RuleGroup,
   ): Observable<Activity> {
     const roadmap = this.roadmapOf(courseCohortId);
     const section = roadmap && this.section(roadmap, sectionId);
@@ -274,12 +318,13 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
       ...this.normalize(dto),
       ...positionDefault(at),
       sortOrder: order,
+      ...(rule ? { rule, prerequisiteMode: rule.op } : {}),
     };
     section.activities.splice(at, 0, activity);
     // Keep the mock's order contiguous, like a renumbered backend.
     section.activities.forEach((a, i) => (a.sortOrder = i + 1));
     this.save(roadmap);
-    return of(structuredClone(activity));
+    return of({ ...structuredClone(activity), sectionId });
   }
 
   updateActivity(
@@ -677,6 +722,19 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
     }
     roadmap.relations = (roadmap.relations ?? []).filter(relation => relation.id !== relationId);
     this.save(roadmap);
+    return of(void 0);
+  }
+
+  /** The in-memory roadmap keeps no edit log. */
+  getNodeEditLog(_nodeId: string): Observable<NodeEditLogEntry[]> {
+    return of([]);
+  }
+
+  /** The in-memory roadmap keeps no hidden types: the call is accepted and changes nothing. */
+  setHiddenRelationTypes(
+    _courseCohortId: string,
+    _types: readonly CatalogRelationType[],
+  ): Observable<void> {
     return of(void 0);
   }
 
@@ -1167,7 +1225,7 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
         ? (previous?.challengeId ?? `desafio-ext-${Date.now().toString(36)}`)
         : undefined,
       description: dto.description?.trim() ? dto.description.trim() : undefined,
-      difficulty: isChallenge ? (dto.difficulty ?? 'BASIC') : undefined,
+      difficulty: isChallenge ? (dto.difficulty ?? 'easy') : undefined,
       resourceUrl: isTheory && dto.resourceUrl?.trim() ? dto.resourceUrl.trim() : undefined,
       resourceType: isTheory ? (dto.resourceType ?? 'pdf') : undefined,
       livesPolicy: isChallenge ? (dto.livesPolicy ?? previous?.livesPolicy) : undefined,

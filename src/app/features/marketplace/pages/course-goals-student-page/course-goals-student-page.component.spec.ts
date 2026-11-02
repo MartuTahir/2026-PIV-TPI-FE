@@ -233,6 +233,7 @@ describe('CourseGoalsStudentPageComponent', () => {
   });
 
   it('sends grouped statuses and all filters to the service and resets the page when they change', () => {
+    vi.useFakeTimers();
     const component = fixture.componentInstance;
     component.onPageChange(35);
     component.setStatus('finished');
@@ -243,6 +244,8 @@ describe('CourseGoalsStudentPageComponent', () => {
     expect(component.query().page).toBe(0);
     component.toggleMode('FIXED', true);
     component.searchQuery.set('escudo');
+    TestBed.tick();
+    vi.advanceTimersByTime(300);
     component.setSort('progress');
     expect(component.query()).toMatchObject({
       size: 3,
@@ -255,11 +258,34 @@ describe('CourseGoalsStudentPageComponent', () => {
     component.setSort('name');
     expect(component.query().page).toBe(0);
     fixture.componentRef.setInput('courseId', 'OTHER');
+    TestBed.tick();
     expect(component.query()).toMatchObject({
       page: 0,
       statuses: ['OPEN', 'SETTLING', 'FORFEITING'],
       search: '',
     });
+    vi.useRealTimers();
+  });
+
+  it('asks the server for a search only once the person stops typing', () => {
+    vi.useFakeTimers();
+    const component = fixture.componentInstance;
+
+    for (const term of ['e', 'es', 'esc', 'escudo']) {
+      component.searchQuery.set(term);
+      TestBed.tick();
+      vi.advanceTimersByTime(100);
+    }
+    expect(component.query().search).toBe('');
+
+    vi.advanceTimersByTime(300);
+    expect(component.query().search).toBe('escudo');
+
+    // Clearing the search applies at once.
+    component.searchQuery.set('');
+    TestBed.tick();
+    expect(component.query().search).toBe('');
+    vi.useRealTimers();
   });
 
   it('queries global benefit totals independently of search, contribution mode and current page', () => {

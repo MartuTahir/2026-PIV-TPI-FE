@@ -1,8 +1,9 @@
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { it } from 'vitest';
 
+import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   fakeLanguageCatalog,
@@ -27,7 +28,7 @@ describe('ChallengeDefinitionCardComponent', () => {
         provideSpanishI18n(),
         provideFakeLanguageCatalog(),
         provideFakeAuthoringParameters(),
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         TechnologySelectionStore,
       ],
@@ -303,6 +304,142 @@ describe('ChallengeDefinitionCardComponent', () => {
 
       expect(boxes().length).toBe(0);
       expect(elementOf(fixture).textContent).toContain('Elegí al menos una tecnología');
+    });
+  });
+
+  describe('web stacks', () => {
+    const STACKS_URL = '/api/practical-challenge/technology-catalog/composition-capabilities';
+
+    /** A catalog entry, so the card can name the technology of each stack. */
+    const backend = (id: string, name: string): TechnologyOption => ({
+      id,
+      name,
+      language: null,
+      kind: 'backend',
+      available: true,
+      reason: null,
+      combinations: [],
+    });
+
+    /** Serves the capability model the platform publishes and lets the card render it. */
+    async function serveStacks(webStacks: readonly object[] | undefined): Promise<void> {
+      fixture.detectChanges();
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne(STACKS_URL).flush({
+        max_components: 3,
+        capabilities: [],
+        ...(webStacks ? { web_stacks: webStacks } : {}),
+      });
+      fixture.detectChanges();
+      await Promise.resolve();
+      fixture.detectChanges();
+    }
+
+    const SPRING = {
+      stack_id: 'java-spring-boot-h2',
+      technology_id: 'java',
+      framework: 'spring-boot',
+      persistence: 'h2',
+      mode: 'server',
+      available: true,
+    };
+    const JAVALIN = {
+      stack_id: 'java-javalin-h2',
+      technology_id: 'java',
+      framework: 'javalin',
+      persistence: 'h2',
+      mode: 'server',
+      available: false,
+      unavailable_reason: 'TEMPLATE_PIN_MISSING',
+    };
+
+    it('offers the backend stacks the platform publishes, below the technology selection', async () => {
+      fakeLanguageCatalog().options.set([backend('java', 'Java')]);
+      await serveStacks([SPRING, JAVALIN]);
+
+      const root = elementOf(fixture);
+      const selector = root.querySelector('app-web-stack-selector');
+      expect(selector).not.toBeNull();
+      expect(selector?.textContent).toContain('Java');
+      expect(selector?.textContent).toContain('Framework: spring-boot');
+      expect(selector?.textContent).toContain('Al stack le falta la plantilla verificada.');
+      expect(
+        root.querySelector('app-technology-selector')!.compareDocumentPosition(selector!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('shows no stack selector when the platform offers none', async () => {
+      await serveStacks(undefined);
+
+      expect(elementOf(fixture).querySelector('app-web-stack-selector')).toBeNull();
+    });
+
+    it('shows no stack selector for a theoretical challenge', () => {
+      component.type.set('THEORETICAL');
+      fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(elementOf(fixture).querySelector('app-web-stack-selector')).toBeNull();
+    });
+
+    it('shows no stack selector for a challenge solved in one file, which has no backend', async () => {
+      await serveStacks([SPRING]);
+      expect(elementOf(fixture).querySelector('app-web-stack-selector')).not.toBeNull();
+
+      TestBed.inject(TechnologySelectionStore).challengeType.set('BUG_HUNTING');
+      fixture.detectChanges();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      expect(elementOf(fixture).querySelector('app-web-stack-selector')).toBeNull();
+    });
+
+    it('tells a failed stack read from a platform that offers none, and lets the professor ask again', async () => {
+      const http = TestBed.inject(HttpTestingController);
+      fixture.detectChanges();
+      http.expectOne(STACKS_URL).flush('boom', { status: 500, statusText: 'Server error' });
+      fixture.detectChanges();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      const notice = elementOf(fixture).querySelector('app-web-stack-catalog-notice');
+      expect(notice?.textContent).toContain('No se pudieron cargar los stacks del backend');
+      expect(elementOf(fixture).querySelector('app-web-stack-selector')).toBeNull();
+
+      notice?.querySelector<HTMLButtonElement>('generic-button button')?.click();
+      fixture.detectChanges();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      // The retry asks once: a failure is not a reason for the card to ask again on its own.
+      http.expectOne(STACKS_URL);
+    });
+
+    it('reads no stack catalog while the card is read only', () => {
+      const http = TestBed.inject(HttpTestingController);
+      // The card created by the setup already asked once; a read-only one must not add a second.
+      http.match(STACKS_URL);
+
+      const readOnly = TestBed.createComponent(ChallengeDefinitionCardComponent);
+      readOnly.componentRef.setInput('readOnly', true);
+      readOnly.detectChanges();
+
+      http.expectNone(STACKS_URL);
+    });
+
+    it('keeps the stack the author picks while its technology is in the selection', async () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      await serveStacks([SPRING, JAVALIN]);
+      store.replace(['java']);
+      fixture.detectChanges();
+
+      const cards = fixture.debugElement.query(debug => debug.name === 'generic-option-cards')
+        .componentInstance as { value: { set: (value: string) => void } };
+      cards.value.set('java-spring-boot-h2');
+      fixture.detectChanges();
+
+      expect(store.chosenStackId()).toBe('java-spring-boot-h2');
     });
   });
 

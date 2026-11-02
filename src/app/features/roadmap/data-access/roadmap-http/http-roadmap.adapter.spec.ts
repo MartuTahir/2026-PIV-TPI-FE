@@ -402,7 +402,7 @@ describe('HttpRoadmapAdapter', () => {
     });
   });
 
-  it('reorders sections sequentially, sending PUT only for sections whose order changed, preserving biome (T-62.5)', () => {
+  it('reorders a root section swap with a single PATCH, preserving other fields (T-23a)', () => {
     const sections: BackendRoadmapResponse = {
       ...ROADMAP,
       sections: [
@@ -417,16 +417,9 @@ describe('HttpRoadmapAdapter', () => {
     adapter.reorderSections('c-1', ['s-2', 's-1', 's-3']).subscribe(() => (done = true));
 
     expect(done).toBe(true);
-    expect(httpService.putCalls).toEqual([
-      {
-        endpoint: '/roadmap/sections/s-2',
-        body: { name: 'Unit 2', sortOrder: 1, biome: 'DESERT' },
-      },
-      {
-        endpoint: '/roadmap/sections/s-1',
-        body: { name: 'Unit 1', sortOrder: 2, biome: 'SNOW' },
-      },
-    ]);
+    expect(httpService.writeEndpoints).toEqual(['/roadmap/sections/s-2']);
+    expect(httpService.lastBody).toEqual({ sortOrder: 1 });
+    expect(httpService.putCalls).toEqual([]);
   });
 
   it('reorderSections sends no requests when order is unchanged (T-62.5)', () => {
@@ -1571,6 +1564,38 @@ describe('HttpRoadmapAdapter', () => {
 
       expect(httpService.lastEndpoint).toBe('/roadmap/roadmaps/r-1/relations/rel-1');
       expect(done).toBe(true);
+    });
+
+    it('replaces the hidden relation types with PUT, in the wire values', () => {
+      readRoadmapFirst();
+      let done = false;
+
+      adapter
+        .setHiddenRelationTypes('c-1', ['REQUIRES', 'RELATED_TO'])
+        .subscribe(() => (done = true));
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/roadmaps/r-1/hidden-relation-types');
+      expect(httpService.lastBody).toEqual({ hiddenTypes: ['requires', 'related_to'] });
+      expect(done).toBe(true);
+    });
+
+    it('reads the edit log of a node from its own endpoint', () => {
+      const entries = [
+        {
+          nodeId: 'n-1',
+          editedBy: 'u-1',
+          editedAt: '2026-10-30T10:00:00Z',
+          changedFields: ['name'],
+          affectedStudents: 3,
+        },
+      ];
+      httpService.getHandler = (): Observable<unknown> => of(wrap(entries));
+      let read: unknown;
+
+      adapter.getNodeEditLog('n-1').subscribe(value => (read = value));
+
+      expect(httpService.lastEndpoint).toBe('/roadmap/nodes/n-1/edit-log');
+      expect(read).toEqual(entries);
     });
 
     it('refuses requires before calling the API: it comes from the rules', () => {

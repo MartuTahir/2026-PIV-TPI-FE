@@ -3,7 +3,7 @@ import { Injectable, type Signal, inject } from '@angular/core';
 
 import type { Observable } from 'rxjs';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import { SKIP_CASE_CONVERSION } from '../../../../core/interceptors/case-converter.interceptor';
 import type {
   ExternalInvitation,
@@ -13,9 +13,14 @@ import type {
 } from '../models/external-invitations.model';
 
 const INVITATIONS_PATH = '/notifications/external-invitations';
-const INVITATIONS_REQUEST_OPTIONS = {
-  context: new HttpContext().set(SKIP_CASE_CONVERSION, true),
-};
+/**
+ * Bodies keep the snake_case of the wire. The invitation list, the manager and the bell show (or
+ * absorb) their own failures, so the global toast is skipped. A new context per call, because the
+ * interceptor writes to it.
+ */
+function invitationsRequestOptions(): { context: HttpContext } {
+  return { context: skipErrorToast(new HttpContext().set(SKIP_CASE_CONVERSION, true)) };
+}
 
 /**
  * Invitation centre: pending course-group invites for a student, and the courses whose
@@ -29,7 +34,7 @@ export class ExternalInvitationsService {
   pending(enabled: Signal<boolean>): HttpResourceRef<readonly ExternalInvitation[] | undefined> {
     return this.http.resource<readonly ExternalInvitation[]>(() =>
       enabled()
-        ? { url: INVITATIONS_PATH, context: INVITATIONS_REQUEST_OPTIONS.context }
+        ? { url: INVITATIONS_PATH, context: invitationsRequestOptions().context }
         : undefined,
     );
   }
@@ -38,7 +43,7 @@ export class ExternalInvitationsService {
   managedCourses(enabled: Signal<boolean>): HttpResourceRef<readonly ManagedCourse[] | undefined> {
     return this.http.resource<readonly ManagedCourse[]>(() =>
       enabled()
-        ? { url: `${INVITATIONS_PATH}/courses`, context: INVITATIONS_REQUEST_OPTIONS.context }
+        ? { url: `${INVITATIONS_PATH}/courses`, context: invitationsRequestOptions().context }
         : undefined,
     );
   }
@@ -51,7 +56,7 @@ export class ExternalInvitationsService {
     return this.http.post<ExternalInvitationAccepted, Record<string, never>>(
       `${INVITATIONS_PATH}/${encodeURIComponent(courseId)}/${channel.toLowerCase()}/accept`,
       {},
-      INVITATIONS_REQUEST_OPTIONS,
+      invitationsRequestOptions(),
     );
   }
 
@@ -60,7 +65,7 @@ export class ExternalInvitationsService {
     return this.http.post<void, Record<string, never>>(
       `${INVITATIONS_PATH}/${encodeURIComponent(courseId)}/${channel.toLowerCase()}/decline`,
       {},
-      INVITATIONS_REQUEST_OPTIONS,
+      invitationsRequestOptions(),
     );
   }
 }
