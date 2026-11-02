@@ -96,16 +96,31 @@
         </div>
 
         @if (!isFrozen()) {
-          <generic-button
-            type="button"
-            variant="secondary"
-            size="sm"
-            (click)="addPrize()"
-            [disabled]="!hasEligibleOffers()"
-          >
-            <generic-icon name="plus" [size]="16" />
-            {{ 'marketplace.chests.manage.form.addPrize' | t }}
-          </generic-button>
+          <div class="prize-actions">
+            <generic-button
+              type="button"
+              variant="secondary"
+              size="sm"
+              (click)="addPrize()"
+              [disabled]="!hasEligibleOffers()"
+            >
+              <generic-icon name="plus" [size]="16" />
+              {{ 'marketplace.chests.manage.form.addPrize' | t }}
+            </generic-button>
+            @if (coinPrizesEnabled) {
+              <!-- Coins need no offer, so this one stays enabled on a course without offers. -->
+              <generic-button
+                class="add-coins-prize"
+                type="button"
+                variant="secondary"
+                size="sm"
+                (click)="addCoinsPrize()"
+              >
+                <generic-icon name="plus" [size]="16" />
+                {{ 'marketplace.chests.manage.form.addCoinsPrize' | t }}
+              </generic-button>
+            }
+          </div>
         }
       </div>
 
@@ -137,7 +152,14 @@
           <table class="prizes-table">
             <thead>
               <tr>
-                <th scope="col">{{ 'marketplace.chests.manage.form.prizeOffer' | t }}</th>
+                <th scope="col">
+                  {{
+                    (coinPrizesEnabled || hasCoinsPrize()
+                      ? 'marketplace.chests.manage.form.prizeColumn'
+                      : 'marketplace.chests.manage.form.prizeOffer'
+                    ) | t
+                  }}
+                </th>
                 <th scope="col">{{ 'marketplace.chests.manage.form.prizeRarity' | t }}</th>
                 <th scope="col">{{ 'marketplace.chests.manage.form.prizeProbability' | t }}</th>
                 @if (!isFrozen()) {
@@ -153,23 +175,45 @@
                   <td class="offer-col">
                     <div class="offer-pick">
                       <span class="offer-art" aria-hidden="true">
-                        @if (prizeKinds().get(entry.sourceOfferId ?? -1); as kind) {
+                        @if (isCoinsEntry(entry)) {
+                          <generic-item-icon kind="coin" [size]="32" />
+                        } @else if (prizeKinds().get(entry.sourceOfferId ?? -1); as kind) {
                           <generic-item-icon [kind]="kind" [size]="32" />
                         } @else {
                           <generic-icon name="plus" [size]="16" />
                         }
                       </span>
-                      <generic-select
-                        [label]="'marketplace.chests.manage.form.prizeOffer' | t"
-                        [ariaLabel]="'marketplace.chests.manage.form.prizeOffer' | t"
-                        [options]="offerSelectOptions()"
-                        [groups]="offerSelectGroups()"
-                        [placeholder]="'marketplace.chests.manage.form.selectOfferPlaceholder' | t"
-                        [value]="entry.sourceOfferId !== null ? String(entry.sourceOfferId) : ''"
-                        [error]="prizeOfferErrors()[entry.id] ?? ''"
-                        (valueChange)="onOfferSelected(entry, $event)"
-                        [disabled]="isFrozen()"
-                      />
+                      @if (isCoinsEntry(entry)) {
+                        <generic-input
+                          class="coin-amount-field tpi-num"
+                          type="text"
+                          inputmode="numeric"
+                          [appCodeField]="digitChar"
+                          [maxlength]="fieldLength.chestCoinPrize"
+                          [label]="'marketplace.chests.manage.form.coinAmountLabel' | t"
+                          [placeholder]="'marketplace.chests.manage.form.pricePlaceholder' | t"
+                          [hint]="'marketplace.chests.manage.form.coinAmountHint' | t"
+                          [value]="coinAmountText(entry)"
+                          (valueChange)="onCoinAmountChange(entry, $event)"
+                          [error]="coinAmountErrors()[entry.id] ?? ''"
+                          [required]="true"
+                          [disabled]="isFrozen()"
+                        />
+                      } @else {
+                        <generic-select
+                          [label]="'marketplace.chests.manage.form.prizeOffer' | t"
+                          [ariaLabel]="'marketplace.chests.manage.form.prizeOffer' | t"
+                          [options]="offerSelectOptions()"
+                          [groups]="offerSelectGroups()"
+                          [placeholder]="
+                            'marketplace.chests.manage.form.selectOfferPlaceholder' | t
+                          "
+                          [value]="entry.sourceOfferId !== null ? String(entry.sourceOfferId) : ''"
+                          [error]="prizeOfferErrors()[entry.id] ?? ''"
+                          (valueChange)="onOfferSelected(entry, $event)"
+                          [disabled]="isFrozen()"
+                        />
+                      }
                     </div>
                   </td>
                   <td class="rarity-col">

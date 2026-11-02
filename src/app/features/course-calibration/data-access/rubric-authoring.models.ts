@@ -5,7 +5,7 @@
  */
 
 /** Who wrote the first draft of the levels and the test cases. */
-export type AuthoringOrigin = 'AI_ASSISTED' | 'EXTERNAL_AI';
+export type AuthoringOrigin = 'AI_ASSISTED' | 'EXTERNAL_AI' | 'MANUAL';
 
 /** A level of a criterion, in the order the bundle and the screens use. */
 export const BUNDLE_LEVELS = ['low', 'medium', 'high'] as const;
@@ -154,9 +154,27 @@ export interface RubricAuthoringLock {
 /** `RubricBundleConfirmationInput`. */
 export interface RubricBundleConfirmationInput {
   origin: AuthoringOrigin;
-  rubric_name: string;
-  user_prompt: string;
+  /** Required for a new rubric; with `base_rubric_version_id` it is left out (if sent, it must be the family's name). */
+  rubric_name?: string;
+  /** Required except with `MANUAL`. */
+  user_prompt?: string;
   bundle: RubricBundle;
+  /** A published rubric of the course: the confirmation saves its next version. */
+  base_rubric_version_id?: string;
+}
+
+/** `GoldenSetConfirmationInput`: new test cases for a published rubric, written by hand. */
+export interface GoldenSetConfirmationInput {
+  origin: 'MANUAL';
+  name: string;
+  golden_cases: RubricBundle['golden_cases'];
+}
+
+/** `GoldenSetConfirmation`. */
+export interface GoldenSetConfirmation {
+  golden_set_version_id: string;
+  calibration_run_id: string;
+  state: string;
 }
 
 /** `RubricBundleConfirmation`. */
@@ -177,5 +195,8 @@ export const AUTHORING_ERROR_CODES = [
   'LLM_IDEMPOTENCY_KEY_REUSED',
   'RUBRIC_BUNDLE_INVALID',
   'RUBRIC_BUNDLE_SCHEMA_UNSUPPORTED',
+  'LLM_RUBRIC_NAME_TAKEN',
+  'LLM_RUBRIC_DUPLICATE_CONTENT',
+  'LLM_GOLDEN_SET_NAME_TAKEN',
 ] as const;
 export type AuthoringErrorCode = (typeof AUTHORING_ERROR_CODES)[number];

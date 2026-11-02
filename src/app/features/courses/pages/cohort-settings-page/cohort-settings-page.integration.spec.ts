@@ -24,6 +24,7 @@ import { CoursesService } from '../../data-access/courses.service';
 import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CohortParametersPageComponent } from '../cohort-parameters-page/cohort-parameters-page.component';
 import { CohortSettingsPageComponent } from './cohort-settings-page.component';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { isDisclosureOpen } from '../../../../testing/disclosure.testing';
 
 /**
@@ -162,6 +163,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
         { provide: CohortFacade, useValue: { reload: vi.fn() } },
+        { provide: RoadmapDataPort, useValue: {} },
         {
           provide: ExternalGroupsService,
           useValue: {
@@ -508,6 +510,7 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
         CohortContextFacade,
         CoursesService,
         { provide: CohortFacade, useValue: { reload: vi.fn() } },
+        { provide: RoadmapDataPort, useValue: {} },
         {
           provide: ExternalGroupsService,
           useValue: {

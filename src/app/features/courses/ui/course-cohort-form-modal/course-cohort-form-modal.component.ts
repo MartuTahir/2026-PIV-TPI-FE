@@ -1643,9 +1643,7 @@ export class CourseCohortFormModalComponent {
       ? normalizeSearch(this.getCohortDisplayName(selected))
       : '';
     const query =
-      selected && normalizedEnteredText === normalizedSelectedName
-        ? ''
-        : normalizedEnteredText;
+      selected && normalizedEnteredText === normalizedSelectedName ? '' : normalizedEnteredText;
     return this.existingCohorts().filter(cohort => {
       const dispName = normalizeSearch(this.getCohortDisplayName(cohort));
       const baseName = normalizeSearch(cohort.courseBaseName || '');

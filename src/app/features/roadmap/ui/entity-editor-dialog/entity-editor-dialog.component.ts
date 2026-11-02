@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   type OnInit,
@@ -11,6 +11,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map } from 'rxjs';
 
 import {
@@ -33,6 +34,7 @@ import {
   GenericModal,
   GenericOptionCards,
   type GenericOptionCard,
+  GenericPopover,
   GenericSearchField,
   GenericSegmented,
   type GenericSegmentedOption,
@@ -149,6 +151,10 @@ import { Icon3dComponent } from '../icon-3d/icon-3d.component';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import {
+  AiCorrectorRubricService,
+  type CorrectorRubricStatus,
+} from '../../data-access/ai-corrector/ai-corrector-rubric.service';
 import { QuizEditActionComponent } from '../../../challenges/ui/quiz-edit-action/quiz-edit-action.component';
 import {
   QuizEditAvailability,
@@ -200,6 +206,13 @@ function normalizeCourseSectionId(value: string | undefined): string | undefined
 }
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
+
+/** How the header names a record that is not a node. */
+const RECORD_KIND_LABEL: Record<Exclude<EditorKind, 'node'>, string> = {
+  section: 'entityEditor.header.kind.section',
+  module: 'entityEditor.header.kind.module',
+  attachment: 'entityEditor.header.kind.attachment',
+};
 
 /** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
 export type NodeEditorTab = 'identity' | 'availability' | 'rules' | 'history';
@@ -363,6 +376,7 @@ interface PublishedResource {
     GenericImportButton,
     GenericModal,
     GenericOptionCards,
+    GenericPopover,
     GenericSearchField,
     GenericSegmented,
     GenericSelect,
@@ -440,8 +454,10 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeDefaults = input<MotorChallengeDefaults | null>(null);
   /** Whether the course has the platform AI on. A course with it off turns the node's AI off. */
   readonly aiEnabled = input(true);
-  /** Whether the saved node already uses the AI (backend `uses_ai`); absent means off. */
-  readonly initialUsesAi = input(false);
+  /** Whether the saved node already uses the AI (backend `uses_ai`); null means it inherits. */
+  readonly initialUsesAi = input<boolean | null>(null);
+  /** Assistants the saved node already asks for (backend `ai_roles`); absent means inherit. */
+  readonly initialAiRoles = input<readonly AiRole[] | null | undefined>(undefined);
   /** Availability window of the node, as ISO-8601 instants; absent means no bound. */
   readonly initialAvailableFrom = input<string | undefined>(undefined);
   readonly initialAvailableUntil = input<string | undefined>(undefined);
@@ -535,6 +551,8 @@ export class EntityEditorDialogComponent implements OnInit {
 
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly correctorRubricService = inject(AiCorrectorRubricService);
+  private readonly document = inject(DOCUMENT);
   private readonly port = inject(RoadmapDataPort, { optional: true });
   private readonly courseContentService = inject(CourseContentService, { optional: true });
   private readonly courseHtmlPageService = inject(CourseHtmlPageService, { optional: true });
@@ -1129,8 +1147,11 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The node editor is split in tabs; the other kinds keep their short form in one column. */
   readonly showTabs = computed(() => this.kind() === 'node');
 
-  /** A node that was never saved has no history, so the tab does not exist for it. */
-  readonly showHistory = computed(() => this.kind() === 'node' && !this.isNew() && !!this.nodeId());
+  /**
+   * TODO: remove the node history (tab, panel, log load) for good. It is hidden on every screen
+   * for now (PR #2058 review); a node never saved has no history either way.
+   */
+  readonly showHistory = computed(() => false);
 
   /**
    * Tabs of the node editor. Rules only exist once the node has something it can require; the
@@ -1242,7 +1263,11 @@ export class EntityEditorDialogComponent implements OnInit {
     // The editor never shows nor saves the LLM policy: a node saved with it falls back to
     // consuming a life, which is the explicit choice the teacher sees here.
     this.livesPolicy.set(this.initialLivesPolicy() === 'RECOVERY' ? 'RECOVERY' : 'STANDARD');
-    this.usesAi.set(this.aiEnabled() && this.initialUsesAi());
+    this.usesAi.set(this.aiEnabled() && this.initialUsesAi() === true);
+    this.aiRoles.set([...(this.initialAiRoles() ?? [])]);
+    // The assistants have their own origin: a node can inherit the flag from its challenge and
+    // still override which assistants it asks for. `null`/`undefined` means no override.
+    this.aiRolesOrigin.set(this.initialAiRoles() == null ? 'inherit' : 'own');
     this.available.set(this.initialAvailable());
     this.iconKey.set(this.initialIconKey());
     this.contentId.set(this.initialContentId() ?? NO_MATERIAL);
@@ -1279,7 +1304,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.retriesOrigin.set(this.initialAllowedRetries() === undefined ? 'inherit' : 'own');
     this.timeLimitOrigin.set(this.initialTimeLimitMinutes() === undefined ? 'inherit' : 'own');
     this.difficultyOrigin.set(this.initialDifficulty() === undefined ? 'inherit' : 'own');
-    this.aiOrigin.set(this.initialUsesAi() ? 'own' : 'inherit');
+    // `null` is the node inheriting the challenge's AI; `false` is a node that turned it off.
+    this.aiOrigin.set(this.initialUsesAi() === null ? 'inherit' : 'own');
     // No list means no override, which the Motor reads as every item allowed: a new challenge
     // and a node saved without one open with everything ticked. A saved or restored list (even an
     // empty one) is kept as it is.
@@ -1289,6 +1315,9 @@ export class EntityEditorDialogComponent implements OnInit {
       this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
     }
     this.initialized.set(true);
+    // A saved node that already asks for the corrector shows whether it can run, without opening
+    // the popover on its own: the teacher opened the node, not the problem.
+    if (this.aiRoles().includes('CORRECTOR')) this.checkCorrectorRubric(false);
     this.formBaseline.set(this.formFingerprint());
     const richContentFormat = this.openRichContentFormat();
     if (richContentFormat) this.openHtmlEditor(richContentFormat);
@@ -1371,7 +1400,7 @@ export class EntityEditorDialogComponent implements OnInit {
           this.title.set(initialChallengeTitle.slice(0, NAME_MAX_LENGTH));
         }
         // A course that turns the AI off turns it off on the node too: it can never be saved on.
-        const allowed = aiEnabled ? initialUsesAi : false;
+        const allowed = aiEnabled && initialUsesAi === true;
         if (this.usesAi() !== allowed) this.usesAi.set(allowed);
       });
     });
@@ -2286,12 +2315,22 @@ export class EntityEditorDialogComponent implements OnInit {
     return this.i18n.t(this.nodeTypeLabel[this.nodeType()] ?? 'roadmapLabels.nodeType.theory');
   });
 
+  /**
+   * What the header calls the record being edited: a node is named by its type (a reading is not a
+   * «challenge node»), any other record by its own kind.
+   */
+  readonly recordLabel = computed(() => {
+    this.i18n.lang();
+    const kind = this.kind();
+    return kind === 'node' ? this.nodeTypeLabelOf() : this.i18n.t(RECORD_KIND_LABEL[kind]);
+  });
+
   /** Trail of the header: where the editor sits, then the kind of record it edits. */
   readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
     this.i18n.lang();
     return [
       { id: 'editor', label: this.i18n.t('entityEditor.header.breadcrumbRoot') },
-      { id: 'node', label: this.i18n.t('entityEditor.header.breadcrumbNode') },
+      { id: 'node', label: this.recordLabel() },
     ];
   });
 
@@ -2352,7 +2391,10 @@ export class EntityEditorDialogComponent implements OnInit {
           ),
         });
       case 'ai':
-        return this.aiOrigin() === 'inherit'
+        if (this.correctorRubricMissing()) {
+          return this.i18n.t('entityEditor.overrides.aiCorrectorNoRubric');
+        }
+        return this.aiOrigin() === 'inherit' && this.aiRolesOrigin() === 'inherit'
           ? this.i18n.t('entityEditor.overrides.aiInherited')
           : this.aiRoles().length === 0
             ? this.i18n.t('entityEditor.overrides.aiOwnEmpty')
@@ -2383,7 +2425,7 @@ export class EntityEditorDialogComponent implements OnInit {
       case 'difficulty':
         return this.difficultyOrigin() === 'own';
       case 'ai':
-        return this.aiOrigin() === 'own';
+        return this.aiOrigin() === 'own' || this.aiRolesOrigin() === 'own';
     }
   }
 
@@ -2441,8 +2483,23 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly difficultyOrigin = signal<SettingOrigin>('inherit');
   /** Whether the node uses the AI of its challenge, or turns it on for itself. */
   readonly aiOrigin = signal<SettingOrigin>('inherit');
+  /** Where the assistants come from: `null` inherits the challenge's own, a list overrides them. */
+  readonly aiRolesOrigin = signal<SettingOrigin>('inherit');
   /** Assistants an AI-enabled node asks for; empty while it inherits the challenge's AI. */
   readonly aiRoles = signal<readonly AiRole[]>([]);
+  /** Rubric the AI corrector needs, as it was read for the linked challenge. */
+  readonly correctorRubric = signal<CorrectorRubricStatus | 'idle' | 'checking'>('idle');
+  /** Whether the popover that explains the missing rubric is open. */
+  readonly correctorPopoverOpen = signal(false);
+  /**
+   * Whether the node asks for the corrector and the challenge cannot grade with it: no rubric yet,
+   * or the read that would have told could not answer.
+   */
+  readonly correctorRubricMissing = computed(
+    () =>
+      this.aiRoles().includes('CORRECTOR') &&
+      (this.correctorRubric() === 'missing' || this.correctorRubric() === 'failed'),
+  );
 
   /** Every assistant the node can turn on, as the cards of the AI section list them. */
   readonly aiRoleChoices = computed<
@@ -2556,14 +2613,74 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Turns the AI of the node on for itself, or back to whatever the challenge says. */
   setAiOrigin(origin: SettingOrigin): void {
     this.aiOrigin.set(origin);
+    // Choosing an origin for the group covers the assistants too: the switch and the checkboxes
+    // the teacher sees are saved as they are, never half inherited.
+    this.aiRolesOrigin.set(origin);
     if (origin === 'inherit') this.aiRoles.set([]);
   }
 
   /** Turns one assistant on or off for an AI-enabled node. */
   toggleAiRole(role: AiRole): void {
+    const turningOn = !this.aiRoles().includes(role);
+    this.aiRolesOrigin.set('own');
     this.aiRoles.update(roles =>
       roles.includes(role) ? roles.filter(item => item !== role) : [...roles, role],
     );
+    if (role === 'CORRECTOR') {
+      if (turningOn) this.checkCorrectorRubric();
+      else this.correctorRubric.set('idle');
+    }
+  }
+
+  /**
+   * Asks whether the linked challenge already has a rubric the AI corrector can use. A challenge
+   * without one opens the popover that offers to set it up; a read that fails keeps the warning and
+   * lets the teacher retry.
+   * @param openWhenMissing whether to open the popover when the corrector cannot run
+   */
+  private checkCorrectorRubric(openWhenMissing = true): void {
+    const challengeId = this.challengeId();
+    if (this.nodeType() !== 'practical-challenge' || !challengeId) {
+      this.correctorRubric.set('idle');
+      return;
+    }
+    this.correctorRubric.set('checking');
+    this.correctorRubricService
+      .hasRubric(challengeId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(status => {
+        this.correctorRubric.set(status);
+        if (openWhenMissing && status !== 'ready') this.correctorPopoverOpen.set(true);
+      });
+  }
+
+  /** Reads the rubric again after the teacher set it up in the other tab. */
+  recheckCorrectorRubric(): void {
+    this.checkCorrectorRubric();
+  }
+
+  /** Keeps editing the node after reading why the corrector cannot run yet. */
+  keepEditingCorrector(): void {
+    this.correctorPopoverOpen.set(false);
+  }
+
+  /**
+   * Sends the teacher to the rubric of the linked challenge, in a new tab so the node being edited
+   * is not lost. The rubric belongs to the practical challenge, not to the node.
+   */
+  openCorrectorRubric(): void {
+    const challengeId = this.challengeId();
+    if (!challengeId) return;
+    const view = this.document.defaultView;
+    const query = new URLSearchParams({ tab: 'rubric' });
+    if (this.courseCohortId()) {
+      query.set('origin', 'course');
+      query.set('courseCohortId', this.courseCohortId() ?? '');
+    }
+    if (view?.location) query.set('returnUrl', `${view.location.pathname}${view.location.search}`);
+    const url = `/challenges/practical/edit/${encodeURIComponent(challengeId)}?${query.toString()}`;
+    view?.open(url, '_blank', 'noopener');
+    this.correctorPopoverOpen.set(false);
   }
 
   /** Whether the node asks that assistant for this node only. */
@@ -2588,6 +2705,9 @@ export class EntityEditorDialogComponent implements OnInit {
         break;
       case 'ai':
         this.aiOrigin.set('own');
+        // Turning the switch on makes the visible assistants the node's own, so an empty set is
+        // saved as «none» instead of inheriting a list the teacher never saw.
+        this.aiRolesOrigin.set('own');
         break;
       case 'items':
       case 'lives':
@@ -2858,6 +2978,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.initialAvailableFrom() ?? '',
     this.initialAvailableUntil() ?? '',
     this.initialUsesAi(),
+    this.initialAiRoles()?.slice().sort().join(',') ?? null,
     this.initialItemEffects()?.slice().sort().join(',') ?? null,
   ]);
 
@@ -2877,7 +2998,8 @@ export class EntityEditorDialogComponent implements OnInit {
     this.timeLimitField().trim() === '' ? null : (countOf(this.timeLimitField()) ?? null),
     this.availableFromIso() ?? '',
     this.availableUntilIso() ?? '',
-    this.usesAi(),
+    this.aiOrigin() === 'own' ? this.usesAi() : null,
+    this.aiRolesOrigin() === 'own' ? this.aiRoles().slice().sort().join(',') : null,
     this.itemEffectsInherited() ? null : this.itemEffects().slice().sort().join(','),
   ]);
 
@@ -2935,6 +3057,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.difficultyOrigin.set('own');
     this.difficulty.set(this.highestDifficulty());
     this.aiOrigin.set('own');
+    this.aiRolesOrigin.set('own');
     this.usesAi.set(false);
     this.aiRoles.set([]);
     this.itemEffects.set([]);
@@ -3453,15 +3576,18 @@ export class EntityEditorDialogComponent implements OnInit {
           ? undefined
           : [...this.itemEffects()]
         : undefined,
-      // A course with the AI off never gets it on: the switch is locked off in that case.
-      usesAi: this.aiAllowed() ? (this.aiOrigin() === 'own' ? this.usesAi() : null) : false,
-      // Only when the node asks for assistants of its own. A backend that does not know `ai_roles`
-      // closes the node schema and rejects the whole create, and «absent» already means «the
-      // challenge's own assistants»: sending an empty list or a `null` there broke every save.
-      aiRoles:
-        this.supportsChallengeConfig() && this.aiRoles().length > 0
-          ? [...this.aiRoles()]
-          : undefined,
+      // `null` gives the decision back to the challenge (the course still forbids it); a node saved
+      // with the AI off keeps `false`, which is not the same as inheriting. A course without AI
+      // sends nothing, so saving the node never pins it off for good.
+      usesAi: this.aiAllowed() ? (this.aiOrigin() === 'own' ? this.usesAi() : null) : undefined,
+      // Always explicit for a challenge: `null` inherits the challenge's assistants and `[]`
+      // allows none. The assistants have their own origin, so a node that inherits the flag keeps
+      // the override it already saved instead of erasing it.
+      aiRoles: this.supportsChallengeConfig()
+        ? this.aiRolesOrigin() === 'inherit'
+          ? null
+          : [...this.aiRoles()]
+        : undefined,
     };
   }
 

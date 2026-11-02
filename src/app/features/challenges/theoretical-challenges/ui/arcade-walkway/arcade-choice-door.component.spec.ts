@@ -22,4 +22,11 @@ describe('ArcadeChoiceDoorComponent', () => {
     fixture.detectChanges();
     expect(host.querySelector('.gap-tag')).toBeNull();
   });
+
+  it('draws no letter sign when nobody picks the chest by hand (autopilot)', () => {
+    fixture.componentRef.setInput('letter', null);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.door-sign')).toBeNull();
+  });
 });

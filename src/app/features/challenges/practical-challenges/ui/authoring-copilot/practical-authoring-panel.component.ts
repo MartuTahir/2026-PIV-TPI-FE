@@ -22,6 +22,7 @@ import {
 import { TPipe } from '../../../../../core/i18n';
 
 import { PRACTICAL_AUTHORING_USER_INSTRUCTION_MAX_CHARS } from '../../data-access/practical-authoring.service';
+import { normalizeAuthoringText } from '../../data-access/normalize-authoring-text';
 
 import { AuthoringFileChange } from './practical-authoring-acceptance';
 
@@ -115,7 +116,7 @@ export class PracticalAuthoringPanelComponent {
   );
   /** Summary with the proposal's known full paths replaced literally by their basename. */
   readonly displaySummary = computed(() => {
-    const summary = this.proposal()?.summary ?? '';
+    const summary = normalizeAuthoringText(this.proposal()?.summary ?? '');
     const paths = (this.proposal()?.operations ?? [])
       .map(change => change.path)
       .filter(Boolean)
@@ -183,11 +184,6 @@ export class PracticalAuthoringPanelComponent {
 
   setFileIncluded(path: string, included: boolean): void {
     this.fileIncludedChange.emit({ path, included });
-  }
-
-  /** The file name opens the editor diff for its full path, even when basenames repeat. */
-  preview(path: string): void {
-    this.previewFile.emit(path);
   }
 
   selectAllFiles(): void {

@@ -25,7 +25,9 @@ describe('CourseStudentAiCreditsPageComponent', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<CourseStudentAiCreditsPageComponent>>;
   let http: HttpTestingController;
   let params: Subject<ParamMap>;
+  const canWrite = signal(false);
   beforeEach(async () => {
+    canWrite.set(false);
     params = new Subject<ParamMap>();
     const part = {
       paramMap: params.asObservable(),
@@ -66,7 +68,7 @@ describe('CourseStudentAiCreditsPageComponent', () => {
           useValue: {
             cohort: signal({ id: student.course_cohort_id, aiEnabled: true }),
             isStudent: signal(false),
-            canWrite: signal(false),
+            canWrite,
           },
         },
         { provide: TokenStoreService, useValue: { userId: signal('teacher') } },
@@ -126,6 +128,28 @@ describe('CourseStudentAiCreditsPageComponent', () => {
     expect(text()).toContain('Reserva sin cargo contabilizado');
     http.expectNone(req => req.url === DETAIL);
   });
+  it('takes a professor who can write to the Credits list with this student chosen', async () => {
+    canWrite.set(true);
+    tick();
+    request(DETAIL).flush(student);
+    flushHistory();
+    await settle();
+    const link = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a')].find(
+      anchor => anchor.textContent?.trim() === 'Cargar créditos',
+    );
+    expect(link?.getAttribute('href')).toBe(
+      `/courses/${student.course_cohort_id}/ai-consumption/credits?student=${student.student_id}`,
+    );
+  });
+
+  it('offers no credit action to a professor who cannot write', async () => {
+    tick();
+    request(DETAIL).flush(student);
+    flushHistory();
+    await settle();
+    expect(text()).not.toContain('Cargar créditos');
+  });
+
   it('uses one date range for tokens, movements and reservations and keeps the current balance independent', async () => {
     tick();
     request(DETAIL).flush(student);

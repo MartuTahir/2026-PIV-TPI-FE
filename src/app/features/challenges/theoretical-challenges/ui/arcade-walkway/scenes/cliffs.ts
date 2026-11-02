@@ -40,6 +40,9 @@ export const MEADOW_SCENE: SceneArt = {
       boardSlice: 12,
       ribbon: `${ART}/cliffs/props/sign-ribbon.png`,
       ribbonSlice: 20,
+      // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
+      ribbonInk: '#10141c',
+      ribbonOutline: '#ffffff',
     },
   },
   props: {
@@ -75,17 +78,22 @@ export const MEADOW_SCENE: SceneArt = {
       above: '#a1f2ec',
     },
   },
-  // A magic door cut in the rock, on the ground, like the meadow's house.
+  // A mossy wooden mailbox on a post, on the ground: a mailbox reads as "send it" at a glance, where
+  // the door of before read as "leave the level". Its slot glows once the quiz is handed in.
   finale: {
     image: `${ART}/cliffs/props/finale.png`,
-    // The 72 px door at 2 background pixels per art pixel: 72 × 100 / 304 × 2.
-    size: 47.4,
-    // The door stands on the floor line, so nothing goes under it.
+    imageLit: `${ART}/cliffs/props/finale-lit.png`,
+    // The 128 px picture at 1 background pixel per art pixel: 128 × 100 / 304.
+    size: 42.1,
+    // The post stands on the floor line, so nothing goes under it.
     sink: 0,
-    // The door stands on the ground, like a big door.
+    // The mailbox stands on the ground.
     deckLevel: 0,
-    // The door starts at its left wall, and the player submits in front of it, in the middle.
+    // The picture starts at its left edge, and the player submits just before the mailbox.
     deckFrom: 0,
-    helmAt: 0.5,
+    helmAt: 0.2,
+    // The envelope is 22 art pixels wide, as many background pixels: 22 × 100 / 304. The slot is
+    // in the middle of the box, a little over half way up.
+    envelope: { image: `${ART}/cliffs/props/envelope.png`, width: 7.2, slotX: 0.49, slotY: 0.63 },
   },
 };
