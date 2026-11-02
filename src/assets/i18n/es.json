@@ -267,6 +267,7 @@
       "USERS_INVITATION_LOCKED": "Se agotaron los intentos de esta invitación. Pedí una invitación nueva para volver a intentar.",
       "USERS_SECONDARY_EMAIL_TAKEN": "Ese email de respaldo ya pertenece a otra cuenta. Usá otro.",
       "USERS_INSTITUTIONAL_EMAIL": "El email de respaldo tiene que ser personal, no institucional. Ingresá otro.",
+      "USERS_SAME_AS_MAIN_EMAIL": "El email de respaldo tiene que ser distinto de tu email principal. Ingresá otro.",
       "USERS_SECONDARY_ALREADY_VERIFIED": "Ese email de respaldo ya está verificado, no hace falta repetirlo.",
       "USERS_SECONDARY_NOT_FOUND": "Tu cuenta no tiene un email de respaldo. Agregá uno desde tu perfil.",
       "USERS_PENDING_MISMATCH": "Ese no es el email al que enviamos el código. Ingresá el mismo que usaste al pedirlo.",
@@ -580,6 +581,7 @@
       "whitelist-request-expired": "Esta solicitud venció antes de resolverse, así que ya no se puede procesar. Si todavía hace falta, hay que crear una nueva.",
       "secondary-email-taken": "Ese email de respaldo ya pertenece a otra cuenta. Usá otro.",
       "institutional-email": "El email de respaldo tiene que ser personal, no institucional. Ingresá otro.",
+      "same-as-main-email": "El email de respaldo tiene que ser distinto de tu email principal. Ingresá otro.",
       "secondary-already-verified": "Ese email de respaldo ya está verificado, no hace falta repetirlo.",
       "secondary-not-found": "Tu cuenta no tiene un email de respaldo. Agregá uno desde tu perfil.",
       "pending-mismatch": "Ese no es el email al que enviamos el código. Ingresá el mismo que usaste al pedirlo.",
@@ -4651,7 +4653,7 @@
       "pending": "Pendiente",
       "verified": "Verificado",
       "modalTitle": "Correo secundario",
-      "emailLabel": "Correo personal",
+      "emailLabel": "Correo de respaldo",
       "codeLabel": "Código",
       "confirm": "Confirmar",
       "cancel": "Cancelar",
@@ -4670,6 +4672,7 @@
       "errors": {
         "taken": "Ese correo ya está usado",
         "institutional": "Tiene que ser un correo personal",
+        "sameAsMain": "Tiene que ser distinto de tu correo principal",
         "notVerified": "No hay un correo secundario verificado",
         "alreadyVerified": "Ese correo ya está verificado",
         "notFound": "No hay un correo secundario",
@@ -4680,7 +4683,7 @@
         "tooManyAttempts": "Esperá unos segundos y volvé a intentar",
         "unknown": "No pudimos procesar el pedido para tu correo secundario. Revisá tu conexión o probá más tarde."
       },
-      "emptyDescription": "Agregá un correo personal de respaldo.",
+      "emptyDescription": "Agregá un correo de respaldo.",
       "emptyTitle": "Sin correo secundario"
     },
     "identity": {
@@ -5251,7 +5254,7 @@
       },
       "secondaryEmail": {
         "title": "Correo secundario",
-        "step1": "Agregá un correo personal de respaldo.",
+        "step1": "Agregá un correo de respaldo.",
         "step2": "Es un correo alternativo donde también podés recibir avisos de la plataforma. Si vinculás Google, su correo pasa a ser tu correo secundario.",
         "step3": "Te mandamos un enlace o un código para verificarlo; hasta que lo uses queda Pendiente. Ya verificado, en el inicio de sesión podés pedir ahí el código y el restablecimiento si no entrás al institucional."
       },

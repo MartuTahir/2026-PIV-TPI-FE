@@ -112,6 +112,7 @@ export type ErrorTypeSlug =
   | 'provider-unavailable'
   | 'secondary-email-taken'
   | 'institutional-email'
+  | 'same-as-main-email'
   | 'secondary-already-verified'
   | 'secondary-not-found'
   | 'pending-mismatch'
@@ -310,6 +311,8 @@ export const ERROR_MESSAGES: Partial<Record<ErrorTypeSlug, string>> = {
   'secondary-email-taken': 'Ese email de respaldo ya pertenece a otra cuenta. Usá otro.',
   'institutional-email':
     'El email de respaldo tiene que ser personal, no institucional. Ingresá otro.',
+  'same-as-main-email':
+    'El email de respaldo tiene que ser distinto de tu email principal. Ingresá otro.',
   'secondary-already-verified':
     'Ese email de respaldo ya está verificado, no hace falta repetirlo.',
   'secondary-not-found': 'Tu cuenta no tiene un email de respaldo. Agregá uno desde tu perfil.',
