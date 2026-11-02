@@ -1051,7 +1051,7 @@ describe('BadgesCatalogPageComponent', () => {
       const bronze = {
         ...SAMPLE_BADGE,
         name: 'Hito de XP · Bronce',
-        valueCriterion: 600,
+        valueCriterion: 800,
       };
       const comp = await open([bronze]);
       const actions = harness.routeNativeElement!.querySelector('.badge-actions');
@@ -1064,6 +1064,12 @@ describe('BadgesCatalogPageComponent', () => {
       expect(comp.suggestedAvailable()).toBe(6);
       expect(comp.suggestedCount()).toBe(6);
       expect(comp.suggestedItems().find(item => item.key === 'xpBronze')?.exists).toBe(true);
+      expect(comp.suggestedItems().find(item => item.key === 'xpBronze')?.rule).toContain('800 XP');
+      harness.detectChanges();
+      const savedValue = harness.routeNativeElement!.querySelector<HTMLInputElement>(
+        '.suggested-choice generic-input input',
+      );
+      expect(savedValue?.value).toBe('800');
     });
 
     it('lets the teacher review suggested badges when all seven already exist', async () => {

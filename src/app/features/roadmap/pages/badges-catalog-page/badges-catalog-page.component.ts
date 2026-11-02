@@ -1052,7 +1052,16 @@ export class BadgesCatalogPageComponent {
     const picked = this.suggestedPicked();
     const prepared = SUGGESTED_BADGES.map(s => {
       const defaultName = this.i18n.t(`badges.suggested.items.${s.key}`);
-      const rawValue = values[s.key] ?? String(s.value);
+      const savedBadge =
+        existing.find(
+          b => b.criterion === s.criterion && b.name.toLowerCase() === defaultName.toLowerCase(),
+        ) ??
+        existing.find(b => b.criterion === s.criterion && b.valueCriterion === s.value) ??
+        existing.find(b => b.name.toLowerCase() === defaultName.toLowerCase());
+      const rawValue =
+        savedBadge?.criterion === s.criterion && savedBadge.valueCriterion != null
+          ? String(savedBadge.valueCriterion)
+          : (values[s.key] ?? String(s.value));
       const parsed = this.toPositiveNumber(rawValue);
       const value = parsed !== null && Number.isInteger(parsed) ? parsed : null;
       const max =
@@ -1062,9 +1071,10 @@ export class BadgesCatalogPageComponent {
             ? STREAK_MAX
             : (this.levelCount() ?? LEVELS_MAX);
       const name =
-        s.criterion === 'MAX_STREAK' && value !== null
+        savedBadge?.name ??
+        (s.criterion === 'MAX_STREAK' && value !== null
           ? this.i18n.t('badges.suggested.streakName', { value })
-          : defaultName;
+          : defaultName);
       return {
         key: s.key,
         name,
@@ -1075,11 +1085,7 @@ export class BadgesCatalogPageComponent {
         max,
         valueLabel: this.i18n.t(`badges.suggested.valueLabel.${s.criterion}`),
         rule: this.i18n.t(`badges.rule.${s.criterion}`, { value: value ?? '…', node: '' }),
-        exists: existing.some(
-          b =>
-            b.name.toLowerCase() === defaultName.toLowerCase() ||
-            (b.criterion === s.criterion && b.valueCriterion === s.value),
-        ),
+        exists: savedBadge !== undefined,
       };
     });
     return prepared.map(item => {
