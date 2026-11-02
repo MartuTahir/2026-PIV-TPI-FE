@@ -2,7 +2,7 @@
  * Shared fixtures and helpers of the teacher roadmap browser checks
  * (`learning-map-*.spec.ts`, `prerequisites-screen.spec.ts`).
  *
- * The specs log in as the auth mock's PROFESSOR and intercept every other `/api/**` request with
+ * The specs sign in as the identity fake's PROFESSOR and intercept every other `/api/**` request with
  * `page.route`, so no roadmap, Courses or notifications backend is ever called. The roadmap fake is
  * stateful: a rule PATCH changes what the next `GET /api/roadmap/courses/{id}` answers, as the real
  * service does, and every rule write is recorded with its exact wire body (snake_case, the shape
@@ -13,6 +13,7 @@
  * `BackendRuleTreeRequest`) and `roadmap-wire.testing.ts` (`envelope`).
  */
 import { expect, test as base, type Locator, type Page, type Route } from '@playwright/test';
+import { installSession } from './fixtures/session';
 
 /**
  * How long the first render of a screen may take. Every test opens a fresh browser context, so the
@@ -204,7 +205,7 @@ function leavesOf(rule: WireRule): string[] {
 
 /**
  * Stateful fake of the services the teacher screens read: roadmap (`/api/roadmap/**`), Courses
- * (`/api/course/**`) and notifications. Anything else under `/api/` except the auth mock's
+ * (`/api/course/**`) and notifications. Anything else under `/api/` except the identity fake's
  * `/api/users/**` is answered 404 and listed in `unexpected`, so a new call never reaches a real
  * backend silently.
  */
@@ -229,7 +230,7 @@ export class FakeBackend {
       const url = new URL(request.url());
       const path = url.pathname;
       const method = request.method();
-      // The auth mock (npm run mock:auth) owns the session: login, 2FA, /me and logout.
+      // The identity fake (`fixtures/session.ts`) owns the session: login, 2FA, /me and logout.
       if (path.startsWith('/api/users')) {
         await route.fallback();
         return;
@@ -377,21 +378,9 @@ function readRuleBody(
   };
 }
 
-/**
- * Logs in through the auth mock as its PROFESSOR (`profesor@utn.edu.ar`, 2FA bypass `000000`), the
- * same two calls as `parameter-creation.spec.ts`. The session cookie lands in the page's context.
- */
+/** Signs in as the PROFESSOR through the browser-side identity fake (`fixtures/session.ts`). */
 export async function loginAsTeacher(page: Page): Promise<void> {
-  const login = await page.request.post('/api/users/public/auth/login', {
-    data: { email: 'profesor@utn.edu.ar', password: 'profesor123' },
-  });
-  expect(login.ok(), await login.text()).toBeTruthy();
-  const challenge = (await login.json()) as { challengeId?: string };
-  expect(challenge.challengeId, JSON.stringify(challenge)).toBeTruthy();
-  const verified = await page.request.post('/api/users/public/auth/2fa/verify', {
-    data: { challengeId: challenge.challengeId, code: '000000' },
-  });
-  expect(verified.ok(), await verified.text()).toBeTruthy();
+  await installSession(page, { role: 'PROFESSOR' });
 }
 
 /**

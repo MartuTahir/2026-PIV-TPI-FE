@@ -1,12 +1,13 @@
 /**
  * Browser fixtures of the profile's Git credentials screen.
  *
- * The auth mock owns `/api/users/**` (login, 2FA, me, capabilities); this fake answers the new
+ * The identity fake (`../session.ts`) owns `/api/users/**` (login, 2FA, me, capabilities); this fake answers the new
  * `practical-challenge.git-local` v1 routes with exact snake_case wire payloads and records every
  * mutation. Any other `/api/**` request is answered 404 and listed, so a new backend call shows up
  * here first. These are contract fixtures, not an integrated gateway: see the report.
  */
 import { expect, test as base, type Page, type Route } from '@playwright/test';
+import { installSession } from '../session';
 
 export const ORG_SLUG = process.env['E2E_ORG_SLUG'] ?? 'tup';
 export const CHALLENGE_ID = '1dcfc0d2-aa38-4962-a1a3-dcafb626e219';
@@ -275,22 +276,6 @@ export class FakeGitProfileBackend {
       const path = url.pathname;
       const method = request.method();
 
-      if (path === '/api/users/me/capabilities') {
-        const response = await route.fetch();
-        const body = (await response.json()) as { permissions?: string[] };
-        await route.fulfill({
-          response,
-          json: {
-            ...body,
-            permissions: [
-              ...(body.permissions ?? []),
-              'practical-challenge.git-authorization.read',
-              'practical-challenge.git-authorization.write',
-            ],
-          },
-        });
-        return;
-      }
       if (path.startsWith('/api/users')) {
         await route.fallback();
         return;
@@ -664,22 +649,14 @@ function shellAnswer(
 }
 
 export async function loginAsTeacher(page: Page): Promise<void> {
-  const login = await page.request.post('/api/users/public/auth/login', {
-    data: {
-      email: 'profesor@utn.edu.ar',
-      password: 'profesor123',
-      organization_slug: ORG_SLUG,
-    },
+  await installSession(page, {
+    role: 'PROFESSOR',
+    organizationSlug: ORG_SLUG,
+    extraPermissions: [
+      'practical-challenge.git-authorization.read',
+      'practical-challenge.git-authorization.write',
+    ],
   });
-  expect(login.ok(), await login.text()).toBeTruthy();
-  const challenge = (await login.json()) as { challengeId?: string };
-  expect(challenge.challengeId, JSON.stringify(challenge)).toBeTruthy();
-  const verified = await page.request.post('/api/users/public/auth/2fa/verify', {
-    data: { challengeId: challenge.challengeId, code: '000000' },
-  });
-  expect(verified.ok(), await verified.text()).toBeTruthy();
-  const me = await page.request.get('/api/users/me');
-  expect(me.ok(), await me.text()).toBeTruthy();
   await page.goto(`/o/${ORG_SLUG}/dashboard`);
   await expect(page.getByRole('button', { name: /Menú de cuenta/ })).toBeVisible();
 }

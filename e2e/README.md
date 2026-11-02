@@ -1,12 +1,12 @@
 # Dynamic parameter browser check
 
 Run `npm run test:e2e:parameters` after `npm install`. The Playwright runner starts
-the Angular development server and the repository's authentication mock when
-they are not already running. It uses the bundled Chromium by default; set
+the Angular development servers when they are not already running (a second one,
+`npm run dev:grading-plan` on port 4201, serves only the grading-plan spec). It uses the bundled Chromium by default; set
 `E2E_BROWSER_CHANNEL` (for example `msedge` or `chrome`) to use an installed browser,
-and `E2E_BASE_URL` / `E2E_AUTH_MOCK_URL` to point at servers on other hosts or ports.
+and `E2E_BASE_URL` / `E2E_GRADING_PLAN_URL` to point at servers on other hosts or ports.
 
-The test logs in as the mock ADMIN, opens `/admin/parameters`, confirms that
+The test signs in as an ADMIN (the identity fake in `fixtures/session.ts`), opens `/admin/parameters`, confirms that
 the Courses `develop` catalog is received but empty, then selects a Roadmap
 capability and creates it with a changed initial value. Browser requests to
 Backoffice are intercepted with contract fixtures derived from the `develop`
@@ -27,9 +27,8 @@ npx playwright test e2e/learning-map-editor.spec.ts e2e/learning-map-relate.spec
 ```
 
 Same runner as above: it reuses a dev server already listening on port 4200 (or
-starts one) and starts the authentication mock (`npm run mock:auth`, port 8001)
-when it is not running. The specs log in as the mock PROFESSOR
-(`profesor@utn.edu.ar`, 2FA bypass `000000`).
+starts one). The specs sign in as a PROFESSOR through the identity fake in
+`fixtures/session.ts`, which answers `/api/users/**` in the browser.
 
 | Spec                           | Screen and flows                                                                                                                                                                         |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

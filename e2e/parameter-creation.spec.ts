@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const authBaseUrl = process.env['E2E_BASE_URL'] ?? 'http://127.0.0.1:4200';
+import { installSession } from './fixtures/session';
 
 // Synthetic COURSE capabilities exercise the course-parameter catalog and supplied metadata.
 // The production T10 rules are SYSTEM capabilities, created from system settings instead.
@@ -74,36 +74,7 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
     });
   });
 
-  const login = await page.request.post(
-    new URL('/api/users/public/auth/login', authBaseUrl).toString(),
-    {
-      data: { email: 'admin@utn.edu.ar', password: 'admin123' },
-    },
-  );
-  expect(login.ok(), await login.text()).toBeTruthy();
-  const challenge = await login.json();
-  expect(challenge.challengeId, JSON.stringify(challenge)).toBeTruthy();
-  const verified = await page.request.post(
-    new URL('/api/users/public/auth/2fa/verify', authBaseUrl).toString(),
-    { data: { challengeId: challenge.challengeId, code: '000000' } },
-  );
-  expect(verified.ok(), await verified.text()).toBeTruthy();
-  const sessionCookie = (await verified.headersArray()).find(
-    header => header.name.toLowerCase() === 'set-cookie',
-  )?.value;
-  expect(sessionCookie).toBeTruthy();
-  const [cookiePair] = sessionCookie!.split(';');
-  const cookieSeparator = cookiePair.indexOf('=');
-  await page.context().addCookies([
-    {
-      name: cookiePair.slice(0, cookieSeparator),
-      value: cookiePair.slice(cookieSeparator + 1),
-      domain: new URL(authBaseUrl).hostname,
-      path: '/',
-      httpOnly: true,
-      sameSite: 'Lax',
-    },
-  ]);
+  await installSession(page, { role: 'ADMIN' });
 
   await page.goto('/admin/parameters');
   await page

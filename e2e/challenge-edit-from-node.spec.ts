@@ -2,8 +2,8 @@
  * Editing a practical challenge from its roadmap node: the data of the challenge first, then its
  * content, and the way back to the node.
  *
- * Browser flow with a simulated backend boundary: `/api/users/**` goes to the repository's auth
- * mock (login as PROFESSOR) and every other `/api/**` request is answered with `page.route`
+ * Browser flow with a simulated backend boundary: `/api/users/**` is answered by the identity fake
+ * (login as PROFESSOR) and every other `/api/**` request is answered with `page.route`
  * fixtures, so no Motor, practical-challenge or Courses service is called. The roadmap dialog that
  * opens this screen is covered by its unit spec; this spec starts from the URL it navigates to.
  */
@@ -85,7 +85,7 @@ const PRACTICAL = {
   course_cohort_id: COHORT_ID,
 };
 
-/** What the screens under test read; anything else under `/api/` (except the auth mock) is a 404. */
+/** What the screens under test read; anything else under `/api/` (except the identity fake) is a 404. */
 async function installBackend(page: Page, courseAi: boolean): Promise<{ updates: unknown[] }> {
   const updates: unknown[] = [];
   const json = (body: unknown, status = 200) => ({

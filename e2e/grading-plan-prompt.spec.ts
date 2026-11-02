@@ -2,8 +2,8 @@
  * The prompt of the AI criteria in the grading plan: one document, the platform rules editable and
  * the rest locked, and an explicit approval that is only open for a saved prompt.
  *
- * Browser flow with a simulated backend (auth mock plus `page.route`); it needs the dev server with
- * the grading plan on (`npm run dev:grading-plan`-style configuration).
+ * Browser flow with a simulated backend (identity fake plus `page.route`); it needs the dev server with
+ * the grading plan on (`npm run dev:grading-plan`), which Playwright starts for it.
  */
 import { expect, test, type Page } from '@playwright/test';
 
