@@ -1288,8 +1288,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         );
       }, fail);
     const saveAi = (): void => {
-      if (result.usesAi === undefined || result.usesAi === (current.usesAi ?? false)) finish();
-      else this.store.updateAiUsage(current.id, result.usesAi, finish, fail);
+      // The flag is a tri-state: `null` gives the decision back to the challenge, and an absent
+      // result means the drawer did not touch it (the course forbids the AI).
+      const nextUsesAi = result.usesAi === undefined ? (current.usesAi ?? null) : result.usesAi;
+      if (nextUsesAi === (current.usesAi ?? null)) finish();
+      else this.store.updateAiUsage(current.id, nextUsesAi, finish, fail);
     };
     const saveEffects = (): void => {
       const effects = result.allowedItemEffects;
@@ -2042,7 +2045,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         queryParams: {
           description: wizard.description || null,
           difficulty: wizard.difficulty,
-          usesAi: String(wizard.usesAi),
+          // An untouched switch (`null`) sends no value: the challenge keeps deciding.
+          ...(typeof wizard.usesAi === 'boolean' ? { usesAi: String(wizard.usesAi) } : {}),
           origin: 'course',
           courseCohortId: this.store.courseCohortId(),
           nodeUnitId: unitId,
