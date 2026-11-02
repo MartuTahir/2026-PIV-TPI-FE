@@ -15640,8 +15640,6 @@
     },
     "cinematic": {
       "title": "Presentación del podio",
-      "sound": "Activar música",
-      "mute": "Silenciar música",
       "skip": "Omitir presentación",
       "replay": "Ver presentación del podio",
       "level": "Nivel {{ level }}",

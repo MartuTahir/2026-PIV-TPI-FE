@@ -40,15 +40,6 @@
   z-index: 1;
 }
 
-.podium-cinema-sound {
-  position: absolute;
-  inset-inline-start: var(--space-4);
-  top: calc(clamp(2.75rem, 7vh, 4rem) / 2);
-  pointer-events: auto;
-  transform: translateY(-50%);
-  z-index: 1;
-}
-
 .podium-cinema-caption {
   position: absolute;
   inset-inline-start: clamp(1rem, 5vw, 5rem);
