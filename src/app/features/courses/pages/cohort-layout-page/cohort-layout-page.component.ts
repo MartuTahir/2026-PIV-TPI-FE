@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
@@ -330,6 +331,7 @@ export class CohortLayoutPageComponent {
     return {
       lives: balance.lives,
       maxLives: balance.maxLives,
+      ...(balance.reservedLives === undefined ? {} : { reservedLives: balance.reservedLives }),
       coins: balance.coins,
       xp: null,
     };
@@ -341,6 +343,8 @@ export class CohortLayoutPageComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   constructor() {
+    // The panel of this page shows the lives: returning from the world must not show the old ones.
+    afterNextRender(() => this.accounting.refresh());
     inject(BreadcrumbService).bindPageCrumbs(() => {
       const cohort = this.cohort();
       return cohort

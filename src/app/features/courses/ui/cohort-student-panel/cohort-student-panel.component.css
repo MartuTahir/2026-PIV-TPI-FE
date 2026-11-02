@@ -98,3 +98,12 @@
     justify-content: space-between;
   }
 }
+
+/* Vidas retenidas por un intento abierto: el candado y el texto lo dicen, no el color. */
+.hud-reserved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}

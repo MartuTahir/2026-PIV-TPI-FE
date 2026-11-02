@@ -14,6 +14,14 @@
         />
         <span class="hud-val">{{ current.lives }}/{{ current.maxLives }}</span>
       </div>
+      @if (current.reservedLives) {
+        <!-- Una vida retenida por un intento abierto: no se puede jugar, y se dice con texto y
+             candado, no solo con color. -->
+        <span class="hud-reserved">
+          <generic-icon name="lock" [size]="12" />
+          {{ 'courses.studentCard.reservedLives' | t: { count: current.reservedLives } }}
+        </span>
+      }
     </generic-tooltip>
 
     <generic-tooltip class="hud-item" [text]="'courses.studentCard.coinsTitle' | t">
