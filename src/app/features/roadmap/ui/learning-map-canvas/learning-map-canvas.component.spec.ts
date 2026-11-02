@@ -167,6 +167,17 @@ describe('LearningMapCanvasComponent', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
+  it('keeps automatic packing unchanged when the viewport changes', () => {
+    const canvas = fixture.componentInstance as unknown as {
+      viewportSize: { set(size: { width: number; height: number }): void };
+      automaticLayout(): LayoutResult;
+    };
+    canvas.viewportSize.set({ width: 1200, height: 600 });
+    const before = canvas.automaticLayout();
+    canvas.viewportSize.set({ width: 500, height: 900 });
+    expect(canvas.automaticLayout()).toBe(before);
+  });
+
   // Rule: every unit is a region, empty ones too, and every node a compact card
   // (learning-map-editor.md › What the map shows).
   // Given three units, one without nodes,
@@ -1096,6 +1107,25 @@ describe('manual relation routing', () => {
     const moved = layout().nodes.get('A')!;
     expect([moved.x, moved.x + moved.width]).toContain(read.drawn()[0].route.points[0].x);
     expect(read.drawn()[0].route.points[0].y).toBe(before.y);
+  });
+
+  it('moves a previously displaced region from its drawn position', () => {
+    fixture = mount(UNITS, [REQUIRES_A_E], { manualEditing: true });
+    const canvas = fixture.componentInstance as unknown as {
+      writeRegionOffset(id: string, offset: { x: number; y: number }): void;
+      moveRegionWithKey(event: KeyboardEvent, id: string): void;
+    };
+    const a = layout().regions.get('u1')!;
+    const b = layout().regions.get('u3')!;
+    canvas.writeRegionOffset('u1', { x: b.x - a.x, y: b.y - a.y });
+    const before = layout().regions.get('u3')!;
+    const displacedX = before.x !== b.x;
+    canvas.moveRegionWithKey(
+      new KeyboardEvent('keydown', { key: displacedX ? 'ArrowRight' : 'ArrowDown' }),
+      'u3',
+    );
+    expect(layout().regions.get('u3')!.x).toBe(before.x + (displacedX ? 10 : 0));
+    expect(layout().regions.get('u3')!.y).toBe(before.y + (displacedX ? 0 : 10));
   });
 
   it('previews a region move without invalidating its layout or routed edges', () => {

@@ -38,6 +38,7 @@ import {
 import { SpatialGrid } from '../../domain/map-layout/spatial-grid';
 import { DagreLayoutEngine } from '../../domain/map-layout/dagre-layout.engine';
 import { offsetMapRegions, type RegionOffset } from '../../domain/map-layout/manual-map-layout';
+import { resolveMapCollisions } from '../../domain/map-layout/resolve-map-collisions';
 import {
   ARROW_GAP,
   routeBoundedEdges,
@@ -667,15 +668,6 @@ export class LearningMapCanvasComponent {
   );
 
   /**
-   * Viewport proportion the packing aims at, rounded so small resizes do not reflow the map; 1.6
-   * until the viewport is measured.
-   */
-  private readonly aspect = computed(() => {
-    const size = this.viewportSize();
-    return size.width > 0 && size.height > 0 ? Math.round((size.width / size.height) * 5) / 5 : 1.6;
-  });
-
-  /**
    * One pipeline: inner layout of every region (from its full graph, showing the current view),
    * measured regions packed into the map, then relations routed on the reserved channels.
    */
@@ -699,12 +691,15 @@ export class LearningMapCanvasComponent {
         kind: relation.kind,
       })),
       regionLinks: this.regionLinks(),
-      aspect: this.aspect(),
+      aspect: 1.6,
       labelWidth: this.labelWidth(),
     });
   });
   protected readonly layout = computed(() =>
-    offsetMapRegions(this.automaticLayout(), this.regionOffsets()),
+    resolveMapCollisions(
+      offsetMapRegions(this.automaticLayout(), this.regionOffsets()),
+      new Set(this.regionOffsets().keys()),
+    ),
   );
 
   private readonly spatial = computed(() => {
@@ -722,6 +717,7 @@ export class LearningMapCanvasComponent {
 
   private writeRegionOffset(id: string, offset: RegionOffset): void {
     const next = new Map(this.regionOffsets());
+    next.delete(id);
     next.set(id, offset);
     this.layoutStore.setOffsets(next);
   }
@@ -740,6 +736,30 @@ export class LearningMapCanvasComponent {
     void this.layoutStore.reset();
   }
 
+  /** Converts a delta from the resolved frame back into a raw persisted offset. */
+  private resolvedRegionOffset(
+    id: string,
+    offset: RegionOffset,
+    delta: RegionOffset,
+  ): RegionOffset {
+    const rawRegions = offsetMapRegions(this.automaticLayout(), this.regionOffsets()).regions;
+    const drawnRegions = this.layout().regions;
+    const raw = rawRegions.get(id);
+    const drawn = drawnRegions.get(id);
+    if (!raw || !drawn) return { x: offset.x + delta.x, y: offset.y + delta.y };
+    const parentRaw = raw.parentId ? rawRegions.get(raw.parentId) : undefined;
+    const parentDrawn = raw.parentId ? drawnRegions.get(raw.parentId) : undefined;
+    const parentX =
+      parentRaw && parentDrawn
+        ? (parentDrawn.columnX[0] ?? parentDrawn.x) - (parentRaw.columnX[0] ?? parentRaw.x)
+        : 0;
+    const parentY = parentRaw && parentDrawn ? parentDrawn.topLaneY - parentRaw.topLaneY : 0;
+    return {
+      x: offset.x + delta.x + (drawn.columnX[0] ?? drawn.x) - (raw.columnX[0] ?? raw.x) - parentX,
+      y: offset.y + delta.y + drawn.topLaneY - raw.topLaneY - parentY,
+    };
+  }
+
   private moveRegionBy(id: string, offset: RegionOffset, dx: number, dy: number): void {
     const region = this.layout().regions.get(id);
     if (!region) return;
@@ -750,7 +770,10 @@ export class LearningMapCanvasComponent {
     const maxY = parent ? parent.y + parent.height - region.height : Number.POSITIVE_INFINITY;
     const nextX = Math.max(minimumX, Math.min(maxX, region.x + dx));
     const nextY = Math.max(minimumY, Math.min(maxY, region.y + dy));
-    const nextOffset = { x: offset.x + nextX - region.x, y: offset.y + nextY - region.y };
+    const nextOffset = this.resolvedRegionOffset(id, offset, {
+      x: nextX - region.x,
+      y: nextY - region.y,
+    });
     this.writeRegionOffset(id, nextOffset);
     this.announcement.set(
       this.i18n.t('graphEditor.canvas.sectionPosition', {
@@ -1007,21 +1030,17 @@ export class LearningMapCanvasComponent {
     this.flushRegionMove();
     const drag = this.regionMove;
     if (!drag) return;
-    const overlaps = drag.moved && this.overlapsUnrelatedRegion(drag.id, drag.delta);
     this.regionMove = null;
     if (!drag.moved) {
       if (activate) this.activateSection(drag.id);
-    } else if (overlaps) {
-      this.clearRegionPreview(drag, true);
-      this.announcement.set(this.i18n.t('graphEditor.canvas.sectionOverlapReverted'));
     } else {
       for (const element of drag.elements) element.style.willChange = '';
       const commit = (): void => {
         this.pendingRegionCommit = null;
-        this.writeRegionOffset(drag.id, {
-          x: drag.offset.x + drag.delta.x,
-          y: drag.offset.y + drag.delta.y,
-        });
+        this.writeRegionOffset(
+          drag.id,
+          this.resolvedRegionOffset(drag.id, drag.offset, drag.delta),
+        );
         if (this.regionDestroyed) {
           this.clearRegionPreview(drag, false);
         } else {
@@ -1060,31 +1079,6 @@ export class LearningMapCanvasComponent {
     const pending = this.pendingRegionMove;
     this.pendingRegionMove = null;
     if (pending) this.applyRegionMove(pending);
-  }
-
-  /** Whether the section covers another one that is neither its ancestor nor its descendant. */
-  private overlapsUnrelatedRegion(id: string, delta: RegionOffset = { x: 0, y: 0 }): boolean {
-    const regions = this.layout().regions;
-    const original = regions.get(id);
-    if (!original) return false;
-    const region = { ...original, x: original.x + delta.x, y: original.y + delta.y };
-    const related = (a: string, b: string): boolean => {
-      for (let cur = regions.get(a)?.parentId; cur; cur = regions.get(cur)?.parentId)
-        if (cur === b) return true;
-      return false;
-    };
-    for (const other of this.spatial().regions.queryRect(region)) {
-      const otherId = other.id;
-      if (otherId === id || related(id, otherId) || related(otherId, id)) continue;
-      if (
-        region.x < other.x + other.width &&
-        other.x < region.x + region.width &&
-        region.y < other.y + other.height &&
-        other.y < region.y + region.height
-      )
-        return true;
-    }
-    return false;
   }
 
   protected moveRegionWithKey(event: KeyboardEvent, id: string): void {
