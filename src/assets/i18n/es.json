@@ -8018,6 +8018,11 @@
         "EPIC": "Épica",
         "LEGENDARY": "Legendaria"
       },
+      "coinsPrize": {
+        "nameOne": "{{ amount }} moneda",
+        "nameMany": "{{ amount }} monedas",
+        "type": "Monedas"
+      },
       "manage": {
         "title": "Cofres",
         "create": "Nuevo cofre",
@@ -8135,7 +8140,13 @@
           "noPrizesError": "El cofre necesita al menos un premio.",
           "weightRangeError": "Ingresá un número de 0 a 1000.",
           "priceHint": "De 1 a 999.999 monedas.",
-          "limitMaxHint": "De 1 a 999."
+          "limitMaxHint": "De 1 a 999.",
+          "addCoinsPrize": "Agregar premio de monedas",
+          "prizeColumn": "Premio",
+          "coinAmountLabel": "Cantidad de monedas",
+          "coinAmountHint": "De 1 a 999.999 monedas.",
+          "coinAmountError": "Ingresá un número entero de 1 a 999.999.",
+          "coinsUnavailable": "Los premios de monedas todavía no están habilitados. Quitá este premio o elegí una oferta."
         },
         "list": {
           "countOne": "1 cofre",
@@ -8265,7 +8276,9 @@
         "announcementWon": "¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.",
         "confirmedTitle": "¡Compra confirmada!",
         "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
-        "retryLoadPrize": "Reintentar cargar premio"
+        "retryLoadPrize": "Reintentar cargar premio",
+        "coinsCreditedSoon": "Las monedas se acreditan en tu saldo en unos segundos.",
+        "coinsCreditLate": "Las monedas todavía no se acreditaron. Revisá tu saldo en unos minutos."
       },
       "editor": {
         "titleCreate": "Armar cofre",
@@ -8332,7 +8345,12 @@
           "blocked": "No se puede elegir: {{ reason }}.",
           "repeated": "Está {{ count }} veces en el cofre.",
           "keptCopy": "Está en el cofre con su copia guardada. Si lo quitás, no lo vas a poder volver a elegir.",
-          "emptyTitle": "El curso no tiene ofertas para dar como premio"
+          "emptyTitle": "El curso no tiene ofertas para dar como premio",
+          "coins": {
+            "title": "Monedas",
+            "description": "Un premio que suma monedas al saldo del alumno, sin oferta del catálogo.",
+            "add": "Agregar monedas"
+          }
         },
         "help": {
           "showProbabilities": {
