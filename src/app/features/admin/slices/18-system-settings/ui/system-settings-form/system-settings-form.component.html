@@ -1,25 +1,27 @@
 <form class="settings-form" novalidate (submit)="onSubmit($event)">
   <div class="groups">
     @if (showSystemSettings()) {
-      <fieldset class="group" role="group" aria-labelledby="h-settings-organization">
-        <generic-card padding="md">
+      <!-- Each collapsible group is named by the disclosure's title and not by a legend: a help
+         button inside the legend would join the group's name. The help sits beside the title, out
+         of its button, and stays reachable while the group is closed. -->
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="organization"
+        [attr.aria-labelledby]="organizationGroup.titleId"
+      >
+        <generic-disclosure
+          #organizationGroup
+          icon="home"
+          [title]="'admin.settings.groups.organization' | t"
+          [summary]="summaries().organization"
+          [(open)]="organizationOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().organization" />
           <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="home" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-organization" [level]="2">
-                    {{ 'admin.settings.groups.organization' | t }}
-                  </generic-title>
-                  <app-help-hint [topic]="help().organization" />
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.organization' | t }}
-                </p>
-              </div>
-            </header>
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.organization' | t }}
+            </p>
 
             @if (logoEnabled) {
               <div class="logo-fields">
@@ -205,7 +207,7 @@
               </div>
             </div>
           </div>
-        </generic-card>
+        </generic-disclosure>
       </fieldset>
     }
 
@@ -395,24 +397,23 @@
       }
       <!-- Saved with the rest like the repository linking, though it lives in the parameters registry
          (PAR-27, read by users-service): it loads and fails on its own, without the others. -->
-      <fieldset class="group" role="group" aria-labelledby="h-settings-trusted-devices">
-        <generic-card padding="md">
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="trustedDevices"
+        [attr.aria-labelledby]="trustedDevicesGroup.titleId"
+      >
+        <generic-disclosure
+          #trustedDevicesGroup
+          icon="lock"
+          [title]="'admin.settings.groups.trustedDevices' | t"
+          [summary]="summaries().trustedDevices"
+          [(open)]="trustedDevicesOpen"
+        >
           <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="lock" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-trusted-devices" [level]="2">
-                    {{ 'admin.settings.groups.trustedDevices' | t }}
-                  </generic-title>
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.trustedDevices' | t }}
-                </p>
-              </div>
-            </header>
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.trustedDevices' | t }}
+            </p>
 
             <!-- ui-review: @let declares local Angular state; it is not visible interface text. -->
             @let trustedDevicesField = trustedDevices();
@@ -461,29 +462,26 @@
               <generic-skeleton variant="text" [lines]="2" />
             }
           </div>
-        </generic-card>
+        </generic-disclosure>
       </fieldset>
-      <!-- Each group is named by its heading and not by a legend: a help button inside the legend
-         would join the group's name ("… Ayuda: Idioma y región"). The button sits beside it. -->
-      <fieldset class="group" role="group" aria-labelledby="h-settings-region">
-        <generic-card padding="md">
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="region"
+        [attr.aria-labelledby]="regionGroup.titleId"
+      >
+        <generic-disclosure
+          #regionGroup
+          icon="map"
+          [title]="'admin.settings.groups.region' | t"
+          [summary]="summaries().region"
+          [(open)]="regionOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().region" />
           <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="map" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-region" [level]="2">
-                    {{ 'admin.settings.groups.region' | t }}
-                  </generic-title>
-                  <app-help-hint [topic]="help().region" />
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.region' | t }}
-                </p>
-              </div>
-            </header>
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.region' | t }}
+            </p>
 
             <div class="fields">
               <generic-select
@@ -507,32 +505,31 @@
               />
             </div>
           </div>
-        </generic-card>
+        </generic-disclosure>
       </fieldset>
     }
   </div>
 
   @if (showSystemSettings()) {
     <div class="groups groups-wide">
-      <fieldset class="group" role="group" aria-labelledby="h-settings-formats">
-        <generic-card padding="md">
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="formats"
+        [attr.aria-labelledby]="formatsGroup.titleId"
+      >
+        <generic-disclosure
+          #formatsGroup
+          icon="calendar"
+          [title]="'admin.settings.groups.formats' | t"
+          [summary]="summaries().formats"
+          [(open)]="formatsOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().formats" />
           <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="calendar" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-formats" [level]="2">
-                    {{ 'admin.settings.groups.formats' | t }}
-                  </generic-title>
-                  <app-help-hint [topic]="help().formats" />
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.formats' | t }}
-                </p>
-              </div>
-            </header>
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.formats' | t }}
+            </p>
 
             <div class="fields">
               <generic-select
@@ -564,27 +561,26 @@
               />
             </div>
           </div>
-        </generic-card>
+        </generic-disclosure>
       </fieldset>
-      <fieldset class="group" role="group" aria-labelledby="h-settings-reports">
-        <generic-card padding="md">
+      <fieldset
+        class="group"
+        role="group"
+        data-settings-group="reports"
+        [attr.aria-labelledby]="reportsGroup.titleId"
+      >
+        <generic-disclosure
+          #reportsGroup
+          icon="numeric"
+          [title]="'admin.settings.groups.reports' | t"
+          [summary]="summaries().reports"
+          [(open)]="reportsOpen"
+        >
+          <app-help-hint disclosureBadges [topic]="help().reportPeriod" />
           <div class="group-body">
-            <header class="group-head">
-              <span class="group-icon" aria-hidden="true">
-                <generic-icon name="numeric" [size]="20" />
-              </span>
-              <div class="group-heading">
-                <div class="title-row">
-                  <generic-title id="h-settings-reports" [level]="2">
-                    {{ 'admin.settings.groups.reports' | t }}
-                  </generic-title>
-                  <app-help-hint [topic]="help().reportPeriod" />
-                </div>
-                <p class="group-description">
-                  {{ 'admin.settings.groups.descriptions.reports' | t }}
-                </p>
-              </div>
-            </header>
+            <p class="group-description">
+              {{ 'admin.settings.groups.descriptions.reports' | t }}
+            </p>
 
             <!-- An error takes the place of its field's hint, so a field never grows when it shows one. -->
             <div class="fields fields-days">
@@ -641,7 +637,7 @@
               </generic-callout>
             }
           </div>
-        </generic-card>
+        </generic-disclosure>
       </fieldset>
     </div>
 

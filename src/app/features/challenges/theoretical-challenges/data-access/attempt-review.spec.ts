@@ -214,5 +214,28 @@ describe('attempt review', () => {
       expect(review.questions.every(q => q.outcome === 'pending')).toBe(true);
       expect(review.questions[0].pointsPossible).toBe('5,00');
     });
+
+    it('never shows the weighted criteria of an open answer to the student (D24)', () => {
+      // Even if a payload leaked the criterion, the review only reads the answer and the points.
+      const leaked = {
+        ...view,
+        questions: view.questions.map(question => ({
+          ...question,
+          criterion: {
+            gradingInstructions: 'General instruction',
+            criteria: [
+              { key: 'concept', name: 'Secret criterion', description: 'Hidden', weight: 100 },
+            ],
+          },
+        })),
+      } as StudentContent;
+
+      const review = buildAttemptReview(leaked, result(), new FakeI18nPort());
+
+      const shown = JSON.stringify(review);
+      expect(shown).not.toContain('Secret criterion');
+      expect(shown).not.toContain('Hidden');
+      expect(shown).not.toContain('General instruction');
+    });
   });
 });

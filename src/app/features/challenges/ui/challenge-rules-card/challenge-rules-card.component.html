@@ -104,6 +104,20 @@
         [error]="errors()['xp'] || ''"
         (valueChange)="updateXp($event)"
       />
+      @if (xpUnavailable()) {
+        <div class="hint hint-notice xp-unavailable" role="status">
+          <span>{{ 'challengeCreate.rules.xpUnavailable' | t }}</span>
+          <button
+            genericButton
+            variant="link"
+            type="button"
+            class="xp-retry"
+            (click)="xpRetry.emit()"
+          >
+            {{ 'challengeCreate.rules.xpRetry' | t }}
+          </button>
+        </div>
+      }
       @if (xpHint(); as hint) {
         <!-- Read with the field; the visible help of the field is its "i". -->
         <span class="tpi-sr-only" id="xpStdLabel">{{ hint }}</span>

@@ -1,0 +1,107 @@
+<generic-modal
+  [(open)]="open"
+  size="lg"
+  [title]="title()"
+  [subtitle]="'theoretical.rubric.library.pickHint' | t"
+  [closeLabel]="'theoretical.rubric.library.close' | t"
+  (closed)="reset()"
+>
+  <div class="picker">
+    <generic-search-field
+      [label]="'theoretical.rubric.library.searchLabel' | t"
+      [showLabel]="true"
+      [placeholder]="'theoretical.rubric.library.searchPlaceholder' | t"
+      [clearLabel]="'theoretical.rubric.library.clearSearch' | t"
+      [value]="typed()"
+      (valueChange)="search($event)"
+    />
+
+    @if (results.isLoading()) {
+      <div aria-busy="true">
+        <generic-skeleton variant="text" [lines]="4" />
+        <p class="visually-hidden" role="status">
+          {{ 'theoretical.rubric.library.loading' | t }}
+        </p>
+      </div>
+    } @else if (failure()) {
+      <generic-callout tone="danger" density="compact">
+        <p>{{ failure() }}</p>
+        <button genericButton variant="secondary" size="sm" type="button" (click)="retry()">
+          {{ 'theoretical.rubric.library.retry' | t }}
+        </button>
+      </generic-callout>
+    } @else if (entries().length === 0) {
+      <generic-empty-state
+        [title]="
+          (kind() === 'rubric'
+            ? 'theoretical.rubric.library.emptyRubrics'
+            : 'theoretical.rubric.library.emptyCriteria'
+          ) | t
+        "
+        [description]="'theoretical.rubric.library.emptyHint' | t"
+      />
+    } @else {
+      <ul class="results">
+        @for (entry of entries(); track entry.id) {
+          <li class="result">
+            <div class="result-text">
+              <strong class="result-name">{{ entry.name }}</strong>
+              @if (entry.description) {
+                <p class="result-description">{{ entry.description }}</p>
+              }
+              @if (rubricOf(entry); as rubric) {
+                <ul
+                  class="result-criteria"
+                  [attr.aria-label]="
+                    'theoretical.rubric.library.criteriaOf' | t: { name: rubric.name }
+                  "
+                >
+                  @for (criterion of rubric.criteria; track criterion.key) {
+                    <li>
+                      {{
+                        'theoretical.rubric.library.criterionWeight'
+                          | t: { name: criterion.name, weight: criterion.weight }
+                      }}
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+            @if (taken(entry)) {
+              <span class="result-taken">{{ 'theoretical.rubric.library.alreadyAdded' | t }}</span>
+            } @else {
+              <button
+                genericButton
+                variant="secondary"
+                size="sm"
+                type="button"
+                [attr.aria-label]="'theoretical.rubric.library.useNamed' | t: { name: entry.name }"
+                (click)="pick(entry)"
+              >
+                {{ 'theoretical.rubric.library.use' | t }}
+              </button>
+            }
+          </li>
+        }
+      </ul>
+      @if (total() > pageSize) {
+        <generic-pagination
+          appAnnouncePagination
+          [noun]="'theoretical.rubric.library.noun' | t"
+          [total]="total()"
+          [pageSize]="pageSize"
+          [pageSizeOptions]="noPageSizeChoices"
+          [page]="page()"
+          [showingLabel]="'common.pagination.showing' | t"
+          [ofLabel]="'common.pagination.of' | t"
+          [pageSizeLabel]="'common.pagination.pageSize' | t"
+          [navLabel]="'common.pagination.nav' | t"
+          [previousLabel]="'common.pagination.previous' | t"
+          [nextLabel]="'common.pagination.next' | t"
+          [pageLabel]="'common.pagination.page' | t"
+          (pageChange)="page.set($event)"
+        />
+      }
+    }
+  </div>
+</generic-modal>

@@ -11,7 +11,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 import { API } from '../config/api.config';
 import { provideFakeI18n } from '../i18n/i18n-testing';
-import { BOOT_SESSION_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
+import {
+  BOOT_SESSION_CHECK,
+  SILENT_AUTH_CHECK,
+  SKIP_ERROR_TOAST,
+} from '../interceptors/auth.interceptor';
 import { MeResponse, Role } from '../models/auth.model';
 import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
@@ -421,6 +425,23 @@ describe('AuthService.restoreSessionOnBoot', () => {
     const scheduled = httpMock.expectOne(API.refresh);
     expect(scheduled.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     scheduled.flush({}, unauthorized);
+  });
+
+  it('skips only the error toast of a quiet refresh, never the session check', () => {
+    auth.refresh({ quiet: true }).subscribe({ error: () => undefined });
+
+    const req = httpMock.expectOne(API.refresh);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(req.request.context.get(SILENT_AUTH_CHECK)).toBe(false);
+    req.flush({}, { status: 503, statusText: 'Unavailable' });
+  });
+
+  it('confirms the onboarding without the error toast: the page explains a failure', () => {
+    auth.patchOnboarding({ tourOk: true }).subscribe({ error: () => undefined });
+
+    const req = httpMock.expectOne(API.onboarding);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(null);
   });
 
   it('does not flag the scheduled background refresh as a boot check', () => {

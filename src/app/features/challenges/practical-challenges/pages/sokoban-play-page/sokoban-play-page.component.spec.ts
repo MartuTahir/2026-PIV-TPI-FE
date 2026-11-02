@@ -51,6 +51,7 @@ describe('SokobanPlayPageComponent', () => {
     level: signal<SokobanLevel | null>(level),
     attempt: signal<SokobanAttemptState | null>(attempt()),
     actionErrorKey: signal<string | null>(null),
+    syncNoticeKey: signal<string | null>(null),
     busy: signal(false),
     overlayOpen: signal(false),
     pendingGate: signal<SokobanPendingGate | null>(null),
@@ -93,6 +94,7 @@ describe('SokobanPlayPageComponent', () => {
     store.level.set(level);
     store.attempt.set(attempt());
     store.actionErrorKey.set(null);
+    store.syncNoticeKey.set(null);
     store.overlayOpen.set(false);
     store.pendingGate.set(null);
     store.resetConfirmOpen.set(false);
@@ -276,6 +278,18 @@ describe('SokobanPlayPageComponent', () => {
 
       expect(host().querySelector('.action-error')!.textContent).toContain(
         'No pudimos procesar tu movimiento',
+      );
+    });
+
+    it('tells the student, on screen, that the game was synced with the server', () => {
+      render();
+      expect(host().querySelector('.sync-notice')).toBeNull();
+
+      store.syncNoticeKey.set('sokoban.log.mismatch');
+      fixture.detectChanges();
+
+      expect(host().querySelector('.sync-notice')!.textContent).toContain(
+        'sincronizamos tu partida',
       );
     });
 

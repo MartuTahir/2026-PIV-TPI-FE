@@ -88,6 +88,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewAttemptEvidence',
     'viewCourseAttempts',
     'configureAutoGrading',
+    'viewTeacherPanel',
+    'openTeacherPanel',
     'pickTeacherPanelCourse',
     'readCohortById',
     'manageBadges',
@@ -1154,7 +1156,15 @@ describe('PermissionsService · teacher panel entry', () => {
     for (const state of ['loading', 'error'] as const) {
       expect(permissionsFor('ADMIN', state).can('openTeacherPanel')).toBe(true);
       TestBed.resetTestingModule();
-      expect(permissionsFor('PROFESSOR', state).can('openTeacherPanel')).toBe(false);
+      // The panel of their courses, never the one of every course
+      const professor = permissionsFor('PROFESSOR', state);
+      expect(professor.can('openTeacherPanel')).toBe(true);
+      expect(professor.can('viewTeacherPanel')).toBe(true);
+      expect(professor.can('viewPlatformTeacherPanel')).toBe(false);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('GESTOR', state).can('viewTeacherPanel')).toBe(false);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('STUDENT', state).can('openTeacherPanel')).toBe(false);
       TestBed.resetTestingModule();
     }
   });

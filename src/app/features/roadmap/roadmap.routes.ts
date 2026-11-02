@@ -63,6 +63,8 @@ export const ROADMAP_ROUTES: Routes = [
         path: 'teacher/course/:id',
         canMatch: TEACHER_ONLY,
         title: () => inject(I18nPort).t('breadcrumb.courseBuilder'),
+        // Unsaved changes of the guide tab: the page asks to discard them or stay before leaving.
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/course-editor-page/course-editor-page.component').then(
             m => m.CourseEditorPageComponent,

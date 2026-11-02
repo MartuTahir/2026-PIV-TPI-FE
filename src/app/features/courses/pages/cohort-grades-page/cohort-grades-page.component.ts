@@ -33,6 +33,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -100,6 +101,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
+    ErrorStateComponent,
     CohortGradeBreakdownComponent,
     GenericButton,
     GenericButtonStyle,

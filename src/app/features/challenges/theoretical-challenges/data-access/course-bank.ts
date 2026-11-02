@@ -3,6 +3,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { combineLatest, map } from 'rxjs';
 
+import { I18nPort } from '../../../../core/i18n';
+import {
+  BreadcrumbService,
+  PageCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
+
 /**
  * HU111: the bank lives inside a course. Its pages are mounted under
  * `/courses/:cohortId/question-bank`, so the course comes from a parent route.
@@ -41,6 +47,28 @@ export const routeCohortId = (): Signal<string | undefined> => {
  */
 export const bankUrl = (cohortId: string | undefined): string[] =>
   cohortId ? ['/courses', cohortId, COURSE_BANK_PATH] : NO_COURSE;
+
+/**
+ * The generator is reached from the bank of a course, though its URL sits under the challenges:
+ * its trail says the way the professor came. Call in an injection context.
+ * @param cohortId the course, once it is known
+ * @param courseName its name, once it is known
+ */
+export const bindCourseBankCrumbs = (
+  cohortId: () => string | undefined,
+  courseName: () => string | undefined,
+): void => {
+  const i18n = inject(I18nPort);
+  inject(BreadcrumbService).bindPageCrumbs((): PageCrumb[] => {
+    const id = cohortId();
+    const name = courseName();
+    return [
+      { label: i18n.t('navbar.items.courses'), path: '/courses' },
+      ...(id && name ? [{ label: name, path: `/courses/${id}/general` }] : []),
+      ...(id ? [{ label: i18n.t('theoryBankUi.title'), path: bankUrl(id).join('/') }] : []),
+    ];
+  }, 'section');
+};
 
 /** The query param that carries the course of the generator (HU111). */
 export const GENERATOR_COURSE_PARAM = 'course';

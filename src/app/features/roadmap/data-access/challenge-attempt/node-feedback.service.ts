@@ -48,10 +48,14 @@ export class NodeFeedbackService {
     );
   }
 
-  summary(attemptId: string): Observable<AttemptFeedbackSummary> {
+  /** @param options `quiet` skips the global toast, for a screen that shows the failure itself. */
+  summary(attemptId: string, options?: { quiet?: boolean }): Observable<AttemptFeedbackSummary> {
+    const headers = new HttpHeaders({ 'Accept-Language': this.i18n.lang() });
     return this.http.get<AttemptFeedbackSummary>(
       `/engine-challenge/attempts/${encodeURIComponent(attemptId)}/summary`,
-      { headers: new HttpHeaders({ 'Accept-Language': this.i18n.lang() }) },
+      options?.quiet
+        ? { headers, context: new HttpContext().set(SKIP_ERROR_TOAST, true) }
+        : { headers },
     );
   }
 }

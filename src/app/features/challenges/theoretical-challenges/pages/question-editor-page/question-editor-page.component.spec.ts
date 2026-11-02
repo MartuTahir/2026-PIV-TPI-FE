@@ -1933,6 +1933,54 @@ describe('QuestionEditorPageComponent', () => {
     });
   });
 
+  describe('weighted criteria of an open answer (D24)', () => {
+    const CRITERIA_ITEM: TheoryItem = {
+      ...EXISTING_ITEM,
+      statement: 'Explain dependency inversion',
+      type: 'OPEN_ANSWER',
+      payload: {},
+      criterion: {
+        gradingInstructions: 'Be lenient with spelling',
+        criteria: [
+          { key: 'concept', name: 'Concept', description: 'Explains it', weight: 50 },
+          { key: 'example', name: 'Example', description: 'Gives one', weight: 50 },
+        ],
+      },
+    };
+    const SAVED = { ...CRITERIA_ITEM, itemVersionId: 71, versionNumber: 2, totalVersions: 2 };
+    const dialog = (): HTMLElement | null =>
+      host().querySelector('app-recalculation-confirm [role="dialog"]');
+    const weightBoxes = (): HTMLInputElement[] =>
+      Array.from(host().querySelectorAll<HTMLInputElement>('.criterion-weight input'));
+
+    it('changing the weights is a recalculation: it asks with the impact dialog before saving (HU51)', () => {
+      getItem.mockReturnValue(of(CRITERIA_ITEM));
+      previewImpact.mockReturnValue(of(RECALCULATION));
+      updateItem.mockReturnValue(of(SAVED));
+      render('7');
+
+      typeInto(weightBoxes()[0], '60.5');
+      typeInto(weightBoxes()[1], '39.5');
+      submitForm();
+
+      expect(dialog()).not.toBeNull();
+      expect(updateItem).not.toHaveBeenCalled();
+      expect(previewImpact.mock.calls.at(-1)?.[1]).toMatchObject({
+        criterion: {
+          gradingInstructions: 'Be lenient with spelling',
+          criteria: [
+            expect.objectContaining({ key: 'concept', weight: 60.5 }),
+            expect.objectContaining({ key: 'example', weight: 39.5 }),
+          ],
+        },
+      });
+
+      clickButton('Recalcular y guardar', dialog()!);
+
+      expect(sentRequest(updateItem)).toMatchObject({ recalculationConfirmed: true });
+    });
+  });
+
   describe('short answer and numeric questions', () => {
     const SHORT_ITEM: TheoryItem = {
       itemId: 8,

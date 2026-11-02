@@ -66,6 +66,19 @@ describe('MentorEditorComponent (T-69.2)', () => {
     expect(el.textContent).toContain('Personaje guía');
   });
 
+  it('tells the page whether the form holds unsaved changes', () => {
+    const { state } = render({ name: 'Marta', look: null });
+    const dirty: boolean[] = [];
+    fixture.componentInstance.dirtyChange.subscribe(value => dirty.push(value));
+
+    state.name.set('Rosa');
+    fixture.detectChanges();
+    state.name.set('Marta');
+    fixture.detectChanges();
+
+    expect(dirty).toEqual([true, false]);
+  });
+
   it('fills the form with what the course saved', () => {
     const { el, state } = render({ name: 'Marta', look: { ...DEFAULT_MENTOR_LOOK, hair: 'long' } });
     expect(el.querySelector<HTMLInputElement>('generic-input input')!.value).toBe('Marta');
