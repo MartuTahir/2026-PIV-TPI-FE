@@ -67,6 +67,8 @@ describe('CourseMentorService (T-69.2)', () => {
       const req = http.expectOne(URL);
       expect(req.request.method).toBe('PUT');
       expect(req.request.body).toEqual({ name: 'Marta', look });
+      // The guide editor shows a failed save under its form: no global toast on top.
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       req.flush({ success: true, data: { name: 'Marta', look } });
 
       expect(await saved).toEqual({ name: 'Marta', look });

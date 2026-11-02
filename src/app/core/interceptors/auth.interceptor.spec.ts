@@ -189,6 +189,28 @@ describe('authInterceptor', () => {
       expect(errorResponse).toBeInstanceOf(ApiError);
     });
 
+    it('sends a suspended account straight to the login, never to the account-pending screen', () => {
+      httpClient.get('/api/users/profile/123').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/users/profile/123').flush(
+        {
+          type: 'https://tpi.utn.frc/errors/account-suspended',
+          status: 403,
+          title: 'Account suspended',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledOnce();
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'account-suspended', returnUrl: '/some-page' },
+        fragment: undefined,
+      });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalledWith(
+        expect.stringContaining('account-pending'),
+      );
+    });
+
     it('sends a second 401 on an unscoped page to the organization login after the session was cleared', () => {
       // The first 401 already cleared the claims: only the remembered slug is left.
       tokenStoreSpy.organizationSlug = vi.fn(() => null);

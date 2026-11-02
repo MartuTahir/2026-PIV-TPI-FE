@@ -7,10 +7,12 @@ import {
   signal,
   input,
   model,
+  output,
   untracked,
 } from '@angular/core';
 
 import {
+  GenericButtonStyle,
   GenericCard,
   GenericCheckbox,
   GenericInput,
@@ -78,7 +80,15 @@ const optionLabel = (list: GenericSelectOption[], value: string | null): string 
  */
 @Component({
   selector: 'app-challenge-settings-form',
-  imports: [TPipe, GenericCard, GenericInput, GenericSelect, GenericCheckbox, FieldHelpComponent],
+  imports: [
+    TPipe,
+    GenericButtonStyle,
+    GenericCard,
+    GenericInput,
+    GenericSelect,
+    GenericCheckbox,
+    FieldHelpComponent,
+  ],
   templateUrl: './challenge-settings-form.component.html',
   styleUrl: './challenge-settings-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -86,6 +96,11 @@ const optionLabel = (list: GenericSelectOption[], value: string | null): string 
 })
 export class ChallengeSettingsFormComponent {
   private readonly i18n = inject(I18nPort);
+
+  /** The base XP could not be loaded, so its field is blocked: the form says so and can retry. */
+  readonly xpUnavailable = input(false);
+  /** Asks the page to read the XP values again. */
+  readonly xpRetry = output<void>();
 
   private readonly xpEdited = signal(false);
   private readonly loadedXpRange = signal<XpRange | null>(null);
