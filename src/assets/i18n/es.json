@@ -16462,8 +16462,7 @@
       "aiConsumption": "IA",
       "market": "Mercado",
       "parameters": "Parámetros",
-      "community": "Comunidad",
-      "integrity": "Integridad"
+      "community": "Comunidad"
     },
     "attempts": {
       "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
@@ -16602,9 +16601,9 @@
         "title": "Editor de rúbrica del desafío",
         "description": "Dimensiones, pesos y publicación de la rúbrica propia de un desafío"
       },
-      "integrity": {
-        "title": "Integridad de las entregas",
-        "description": "Qué intentos conviene abrir primero en un desafío del curso."
+      "reviewQueue": {
+        "title": "Entregas a revisar",
+        "description": "Qué entregas de un desafío conviene mirar primero."
       }
     },
     "archiveErrors": {
@@ -18709,7 +18708,7 @@
         "searchChallenge": "Buscar desafío",
         "searchChallengePlaceholder": "Buscar por nombre...",
         "noChallengesFound": "No se encontraron desafíos",
-        "submissions": "Ver entregas"
+        "reviewQueue": "Entregas a revisar"
       },
       "table": {
         "caption": "Calificaciones de los alumnos por desafío",
@@ -20316,47 +20315,57 @@
         "failed": "No pudimos cargar los cursos de esta materia."
       }
     },
-    "integrity": {
-      "title": "Integridad de las entregas",
-      "notice": "Ordena los intentos por cuántas señales para revisar tienen. No es un puntaje ni un veredicto: una señal es un motivo para mirar, y que no haya ninguna no prueba que el trabajo sea propio.",
+    "reviewQueue": {
+      "title": "Entregas a revisar",
+      "description": "Las entregas de un desafío ordenadas por cuál conviene mirar primero. El nivel sale de las señales de revisión que dejó el intento y de la similitud con otras entregas del curso. Sirve para ordenar la revisión: no es un veredicto y no cambia la nota.",
       "challenge": "Desafío",
       "choose": "Elegí un desafío",
-      "pick": {
-        "title": "Elegí un desafío",
-        "description": "Se listan los intentos del desafío que elijas, ordenados por lo que conviene abrir primero."
+      "level": {
+        "label": "Mostrar",
+        "options": {
+          "review": "Para revisar (grave y crítico)",
+          "critical": "Crítico",
+          "grave": "Grave"
+        }
+      },
+      "levels": {
+        "normal": "Normal",
+        "grave": "Grave",
+        "critical": "Crítico"
       },
       "noChallenges": {
         "title": "Este curso no tiene desafíos prácticos",
-        "description": "Cuando haya un desafío práctico con intentos, vas a poder revisarlo acá."
+        "description": "Acá aparecen las entregas de los desafíos prácticos del curso."
+      },
+      "pick": {
+        "title": "Elegí un desafío",
+        "description": "Vas a ver sus entregas ordenadas por cuál conviene revisar primero."
       },
       "error": {
-        "title": "No se pudo cargar el tablero",
-        "description": "Probá de nuevo en unos segundos."
+        "title": "No se pudo cargar la lista",
+        "description": "Probá de nuevo en unos instantes."
       },
       "empty": {
-        "title": "No hay intentos para mostrar",
-        "description": "Nadie del curso empezó este desafío todavía, o la búsqueda no encontró nada."
+        "title": "Este desafío no tiene intentos",
+        "description": "Cuando haya intentos, van a aparecer acá."
       },
-      "count": "{{ count }} intentos cargados",
-      "caption": "Intentos del desafío, ordenados por lo que conviene abrir primero",
-      "search": "Buscar por alumno",
+      "nothingToReview": {
+        "title": "Ningún intento necesita revisión",
+        "description": "Ninguna entrega tiene señales de revisión ni se parece a otra del curso."
+      },
+      "count": "{{ shown }} para revisar de {{ total }} intentos",
+      "countLoading": "{{ shown }} para revisar de {{ total }} intentos. Se siguen leyendo más…",
+      "pageFailed": "No se pudieron leer todos los intentos. La lista puede estar incompleta.",
+      "caption": "Entregas del desafío ordenadas por cuál conviene revisar primero",
+      "search": "Buscar alumno",
       "actions": "Acciones",
-      "open": "Abrir el intento",
-      "loadMore": "Cargar más intentos",
-      "pageFailed": "No se pudo cargar la siguiente página. Podés reintentar con \"Cargar más intentos\".",
+      "open": "Ver entrega",
       "columns": {
         "student": "Alumno",
-        "priority": "Para revisar",
-        "review": "Señales de comportamiento",
-        "integrity": "Señales de la evidencia",
-        "similarity": "Similitud máxima (%)",
-        "origin": "Dónde se hizo",
+        "level": "Nivel",
+        "signals": "Señales",
+        "similarity": "Similitud",
         "status": "Estado"
-      },
-      "origin": {
-        "environment": "En el entorno de evaluación",
-        "legacy": "Fuera del entorno",
-        "unknown": "Sin determinar"
       },
       "status": {
         "submitted": "Entregado",

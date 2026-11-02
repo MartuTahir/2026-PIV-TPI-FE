@@ -121,7 +121,6 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
           [hiddenTabs]="hiddenTabs()"
           [isArchived]="isArchived()"
           [canViewDashboard]="canViewDashboard()"
-          [canViewIntegrity]="canViewIntegrity()"
         />
 
         <main class="cohort-main-body" id="cohort-main-content" tabindex="-1">
@@ -239,10 +238,6 @@ export class CohortLayoutPageComponent {
   readonly error = this.facade.error;
   readonly canWrite = this.facade.canWrite;
   readonly canViewDashboard = this.facade.canViewDashboard;
-  /** The integrity board is the evidence of the attempts of the course: teachers only. */
-  readonly canViewIntegrity = computed(
-    () => !this.facade.isStudent() && this.permissions.can('viewAttemptEvidence'),
-  );
   readonly isStudent = this.facade.isStudent;
   readonly isReadOnly = this.facade.isReadOnly;
   readonly isArchived = this.facade.isArchived;

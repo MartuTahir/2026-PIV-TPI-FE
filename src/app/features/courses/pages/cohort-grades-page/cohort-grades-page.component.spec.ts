@@ -447,18 +447,12 @@ describe('CohortGradesPageComponent', () => {
     expect(page.selectedStudentId()).toBe('u9');
   });
 
-  it('lets a professor reach the correction queue and the submissions of each challenge', async () => {
+  it('lets a professor reach the correction queue and the submissions to review', async () => {
     await render();
     const page = fixture.componentInstance;
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     expect(page.correctionsLink()).toBe('/courses/cohort-1/grades/corrections');
-    expect(page.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
-    page.openSubmissions('c1');
-
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c1', 'tracking'], {
-      queryParams: { cohortId: 'cohort-1' },
-    });
+    expect(page.reviewQueueLink()).toBe('/courses/cohort-1/review-queue');
   });
 
   it('keeps the challenge filter and the challengeId query param in step', async () => {
@@ -491,7 +485,6 @@ describe('CohortGradesPageComponent', () => {
 
     expect(fixture.componentInstance.correctionsLink()).toBeNull();
     expect(fixture.componentInstance.canCorrectTheory()).toBe(false);
-    expect(fixture.componentInstance.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
   });
 
   it('hides the correction shortcuts from a course manager', async () => {
@@ -499,7 +492,6 @@ describe('CohortGradesPageComponent', () => {
     await render();
 
     expect(fixture.componentInstance.correctionsLink()).toBeNull();
-    expect(fixture.componentInstance.submissionItems()).toEqual([]);
   });
 
   it('exports the filtered students, every page, as a CSV file', async () => {

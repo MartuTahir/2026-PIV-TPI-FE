@@ -79,16 +79,16 @@ describe('CohortGradesToolbarComponent', () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('a[href]')).toBeNull();
-    expect(host.querySelector('.dropdown-trigger-btn')).toBeNull();
 
     fixture.componentRef.setInput('correctionsLink', '/challenges/theoretical/corrections');
-    fixture.componentRef.setInput('submissionItems', [{ id: 'c1', label: 'Loops TP' }]);
+    fixture.componentRef.setInput('reviewQueueLink', '/courses/c1/review-queue');
     fixture.detectChanges();
 
-    const link = host.querySelector('a[href]');
-    expect(link?.getAttribute('href')).toBe('/challenges/theoretical/corrections');
+    const queue = host.querySelector('a[href="/courses/c1/review-queue"]');
+    expect(queue?.textContent).toContain('Entregas a revisar');
+    expect(queue?.classList.contains('tpi-btn-gold')).toBe(true);
+    const link = host.querySelector('a[href="/challenges/theoretical/corrections"]');
     expect(link?.textContent).toContain('Corregir pendientes');
-    expect(host.querySelector('.dropdown-trigger-btn')?.textContent).toContain('Ver entregas');
   });
 
   it('asks the page to export, and only when there is something to export', () => {

@@ -16462,8 +16462,7 @@
       "aiConsumption": "AI",
       "market": "Market",
       "parameters": "Parameters",
-      "community": "Community",
-      "integrity": "Integrity"
+      "community": "Community"
     },
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
@@ -16602,9 +16601,9 @@
         "title": "Challenge rubric editor",
         "description": "Dimensions, weights and publishing of the own rubric of a challenge"
       },
-      "integrity": {
-        "title": "Submission integrity",
-        "description": "Which attempts are worth opening first in a challenge of the course."
+      "reviewQueue": {
+        "title": "Submissions to review",
+        "description": "Which submissions of a challenge to look at first."
       }
     },
     "archiveErrors": {
@@ -18709,7 +18708,7 @@
         "searchChallenge": "Search challenge",
         "searchChallengePlaceholder": "Search by title...",
         "noChallengesFound": "No challenges found",
-        "submissions": "View submissions"
+        "reviewQueue": "Submissions to review"
       },
       "table": {
         "caption": "Student grades per challenge",
@@ -20316,47 +20315,57 @@
         "failed": "We couldn't load the courses of this subject."
       }
     },
-    "integrity": {
-      "title": "Submission integrity",
-      "notice": "It orders the attempts by how many signals to review they have. It is not a score or a verdict: a signal is a reason to look, and having none does not prove the work is the student's own.",
+    "reviewQueue": {
+      "title": "Submissions to review",
+      "description": "The submissions of a challenge ordered by which to look at first. The level comes from the review signals the attempt left and its similarity with other submissions of the course. It orders the review: it is not a verdict and it does not change the grade.",
       "challenge": "Challenge",
       "choose": "Choose a challenge",
-      "pick": {
-        "title": "Choose a challenge",
-        "description": "The attempts of the challenge you choose are listed, ordered by what is worth opening first."
+      "level": {
+        "label": "Show",
+        "options": {
+          "review": "To review (grave and critical)",
+          "critical": "Critical",
+          "grave": "Grave"
+        }
+      },
+      "levels": {
+        "normal": "Normal",
+        "grave": "Grave",
+        "critical": "Critical"
       },
       "noChallenges": {
         "title": "This course has no practical challenges",
-        "description": "When there is a practical challenge with attempts you will be able to review it here."
+        "description": "The submissions of the practical challenges of the course appear here."
+      },
+      "pick": {
+        "title": "Choose a challenge",
+        "description": "You will see its submissions ordered by which to review first."
       },
       "error": {
-        "title": "The board could not be loaded",
-        "description": "Try again in a few seconds."
+        "title": "The list could not be loaded",
+        "description": "Try again in a moment."
       },
       "empty": {
-        "title": "No attempts to show",
-        "description": "Nobody in the course has started this challenge yet, or the search found nothing."
+        "title": "This challenge has no attempts",
+        "description": "When there are attempts, they will appear here."
       },
-      "count": "{{ count }} attempts loaded",
-      "caption": "Attempts of the challenge, ordered by what is worth opening first",
-      "search": "Search by student",
+      "nothingToReview": {
+        "title": "No attempt needs a review",
+        "description": "No submission has review signals or looks like another of the course."
+      },
+      "count": "{{ shown }} to review out of {{ total }} attempts",
+      "countLoading": "{{ shown }} to review out of {{ total }} attempts. More are still being read…",
+      "pageFailed": "Not every attempt could be read. The list may be incomplete.",
+      "caption": "Submissions of the challenge ordered by which to review first",
+      "search": "Search student",
       "actions": "Actions",
-      "open": "Open the attempt",
-      "loadMore": "Load more attempts",
-      "pageFailed": "The next page could not be loaded. You can retry with \"Load more attempts\".",
+      "open": "View submission",
       "columns": {
         "student": "Student",
-        "priority": "To review",
-        "review": "Behavior signals",
-        "integrity": "Evidence signals",
-        "similarity": "Highest similarity (%)",
-        "origin": "Where it ran",
+        "level": "Level",
+        "signals": "Signals",
+        "similarity": "Similarity",
         "status": "Status"
-      },
-      "origin": {
-        "environment": "In the assessment environment",
-        "legacy": "Outside the environment",
-        "unknown": "Undetermined"
       },
       "status": {
         "submitted": "Submitted",

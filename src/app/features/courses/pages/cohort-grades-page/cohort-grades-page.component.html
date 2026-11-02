@@ -60,9 +60,8 @@
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
         [correctionsLink]="correctionsLink()"
-        [submissionItems]="submissionItems()"
+        [reviewQueueLink]="reviewQueueLink()"
         (challengeChange)="setChallengeFilter($event)"
-        (submissionsRequested)="openSubmissions($event)"
         (exportRequested)="exportCsv()"
       />
 
