@@ -55,6 +55,12 @@ export const gatesGuard: CanActivateFn = () => {
     return router.parseUrl(authScopedPath(routeRouter, path));
   };
 
+  // AuthService never stores a suspended account; if one slips through, the session ends here and
+  // the login explains it. A suspension is never a pending validation.
+  if (tokenStore.accountStatus() === 'SUSPENDED') {
+    tokenStore.clear();
+    return router.parseUrl(`${authScopedPath(routeRouter, 'login')}?reason=account-suspended`);
+  }
   if (tokenStore.accountStatus() !== 'ACTIVE') {
     return redirect('/account-pending');
   }

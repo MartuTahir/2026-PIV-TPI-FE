@@ -61,11 +61,12 @@ interface VariantTableRow extends GenericTableRow {
   isBase: boolean;
   status: ChallengeProvisioningStatus;
   statusLabel: string;
+  /** Why a FAILED row failed and what to do; empty on any other row. */
+  reason: string;
   created: string;
   retryable: boolean;
   editLabel: string;
   retryLabel: string;
-  recalculateLabel: string;
 }
 
 /**
@@ -114,15 +115,11 @@ export class ChallengeVariantsPanelComponent {
   readonly actionError = input<VariantErrorKind | null>(null);
   /** Id of the row an add just created: focus moves to its edit link. */
   readonly focusRowId = input<string | null>(null);
-  /** Whether the page lets this teacher recalculate grades: the READY rows then offer the action. */
-  readonly canRecalculate = input(false);
 
   /** The teacher confirmed the add dialog; the name is trimmed and empty when none was typed. */
   readonly addRequested = output<string>();
   readonly retryRequested = output<string>();
   readonly reloadRequested = output<void>();
-  /** A READY row asked to recalculate its grades; the page opens the recalculation screen for its id. */
-  readonly recalculateRequested = output<string>();
 
   readonly pageSize = TABLE_PAGE_SIZE;
   readonly nameMaxLength = VARIANT_NAME_MAX_LENGTH;
@@ -175,11 +172,11 @@ export class ChallengeVariantsPanelComponent {
         isBase: row.isBase,
         status: row.provisioningStatus,
         statusLabel: this.i18n.t(provisioningBadgeKey(row.provisioningStatus)),
+        reason: row.provisioningStatus === 'FAILED' ? this.failureReason(row) : '',
         created: this.format.dateTime(row.creationDatetime),
         retryable: row.retryable && row.provisioningStatus === 'FAILED',
         editLabel: this.i18n.t('challengeVariants.editAria', { label }),
         retryLabel: this.i18n.t('challengeVariants.retryAria', { label }),
-        recalculateLabel: this.i18n.t('challengeVariants.recalculation.openAria', { label }),
       };
     });
   });
@@ -195,6 +192,17 @@ export class ChallengeVariantsPanelComponent {
       .querySelector<HTMLElement>(`[data-variant-focus="${CSS.escape(id)}"]`)
       ?.focus();
   });
+
+  /** The sentence under a FAILED badge: what failed, the code when there is one, and what to do. */
+  private failureReason(row: ChallengeVariantRow): string {
+    const what = row.errorCode
+      ? this.i18n.t('challengeVariants.failure.withCode', { code: row.errorCode })
+      : this.i18n.t('challengeVariants.failure.withoutCode');
+    const next = this.i18n.t(
+      row.retryable ? 'challengeVariants.failure.retryable' : 'challengeVariants.failure.final',
+    );
+    return what + ' ' + next;
+  }
 
   /** Opens the dialog with an empty name. */
   openNameDialog(): void {
@@ -227,10 +235,5 @@ export class ChallengeVariantsPanelComponent {
   /** Forwards a retry for the row id the table template holds as an untyped value. */
   requestRetry(id: unknown): void {
     if (typeof id === 'string') this.retryRequested.emit(id);
-  }
-
-  /** Forwards a recalculation for the row id the table template holds as an untyped value. */
-  requestRecalculate(id: unknown): void {
-    if (typeof id === 'string') this.recalculateRequested.emit(id);
   }
 }

@@ -119,7 +119,8 @@ export class BreadcrumbService {
 
     trail.push(...sources.filter(s => s.leading).flatMap(s => s.crumbs()));
 
-    const routes = this.withPageParent(this.routeCrumbs(this.router.routerState.snapshot.root));
+    const root = this.router.routerState.snapshot.root;
+    const routes = this.withPageParent(this.routeCrumbs(root));
     trail.push(...this.withoutSectionRoute(routes, sectionCrumb));
     trail.push(...sources.filter(s => !s.leading).flatMap(s => s.crumbs()));
 
@@ -221,6 +222,17 @@ export class BreadcrumbService {
     if (path) void this.router.navigateByUrl(path);
   }
 
+  /**
+   * Whether a route below starts the trail with `data: { breadcrumbRoot: true }`: a screen whose URL
+   * sits in one place and whose hierarchy is another, which it binds with `bindPageCrumbs`.
+   */
+  private trailStartsBelow(node: ActivatedRouteSnapshot): boolean {
+    for (let child = node.firstChild; child; child = child.firstChild) {
+      if (child.routeConfig?.data?.['breadcrumbRoot']) return true;
+    }
+    return false;
+  }
+
   private routeCrumbs(
     node: ActivatedRouteSnapshot,
     parent = '',
@@ -238,7 +250,9 @@ export class BreadcrumbService {
     // hidden group above it: that inherited title must stay out of the trail too.
     const inherited = !node.routeConfig?.title && !!title && title === hiddenTitle;
     const own =
-      title && !hidden && !inherited ? [{ label: title, path: target ?? `/${path}` }] : [];
+      title && !hidden && !inherited && !this.trailStartsBelow(node)
+        ? [{ label: title, path: target ?? `/${path}` }]
+        : [];
     const nextHidden = hidden ? title : hiddenTitle;
     return node.firstChild ? [...own, ...this.routeCrumbs(node.firstChild, path, nextHidden)] : own;
   }

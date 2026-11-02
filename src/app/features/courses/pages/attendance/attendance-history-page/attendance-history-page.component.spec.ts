@@ -164,6 +164,14 @@ describe('AttendanceHistoryPageComponent', () => {
         },
       ],
     }).compileComponents();
+    TestBed.inject(CohortContextFacade).setCohort({
+      id: 'cohort-1',
+      courseBaseId: 'base-1',
+      courseBaseName: 'Course',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
+    });
     TestBed.inject(CohortContextFacade).setMembership({
       courseCohortId: 'cohort-1',
       role: 'PROFESSOR',

@@ -4,6 +4,7 @@ import type { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
+import { DesktopOnlyOutletComponent } from '../../core/ui/desktop-gate/desktop-only-outlet.component';
 import { RoadmapRoleService } from './data-access/session/roadmap-role.service';
 import { RoadmapShellComponent } from './pages/roadmap-shell/roadmap-shell.component';
 import { ROADMAP_PROVIDERS } from './roadmap.providers';
@@ -126,29 +127,37 @@ export const ROADMAP_ROUTES: Routes = [
       { path: 'teacher/map/:id', redirectTo: 'teacher/course/:id/map' },
       // The student enters a course from My courses (/courses); this former home only redirects.
       { path: 'student', pathMatch: 'full', redirectTo: '/courses' },
-      // Worlds hub of the course
+      // The 3D views, not created outside a desktop. The shell shows the notice.
       {
-        path: 'play/:id',
-        title: () => inject(I18nPort).t('hexWorld.worlds'),
-        loadComponent: () =>
-          import('./pages/worlds-page/worlds-page.component').then(m => m.WorldsPageComponent),
-      },
-      // 3D hexagon map per section
-      {
-        path: 'play/:id/:sectionId',
-        title: () => inject(I18nPort).t('hexWorld.contents'),
-        loadComponent: () =>
-          import('./pages/hex-world-page/hex-world-page.component').then(
-            m => m.HexWorldPageComponent,
-          ),
-      },
-      {
-        path: 'student/play/:sectionId',
-        title: () => inject(I18nPort).t('hexWorld.contents'),
-        loadComponent: () =>
-          import('./pages/hex-world-page/hex-world-page.component').then(
-            m => m.HexWorldPageComponent,
-          ),
+        path: '',
+        component: DesktopOnlyOutletComponent,
+        data: { gateInParent: true },
+        children: [
+          // Worlds hub of the course
+          {
+            path: 'play/:id',
+            title: () => inject(I18nPort).t('hexWorld.worlds'),
+            loadComponent: () =>
+              import('./pages/worlds-page/worlds-page.component').then(m => m.WorldsPageComponent),
+          },
+          // 3D hexagon map per section
+          {
+            path: 'play/:id/:sectionId',
+            title: () => inject(I18nPort).t('hexWorld.contents'),
+            loadComponent: () =>
+              import('./pages/hex-world-page/hex-world-page.component').then(
+                m => m.HexWorldPageComponent,
+              ),
+          },
+          {
+            path: 'student/play/:sectionId',
+            title: () => inject(I18nPort).t('hexWorld.contents'),
+            loadComponent: () =>
+              import('./pages/hex-world-page/hex-world-page.component').then(
+                m => m.HexWorldPageComponent,
+              ),
+          },
+        ],
       },
       {
         path: 'badges/:id',

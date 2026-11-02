@@ -1,35 +1,102 @@
-:host {
+/* Global sheet (ViewEncapsulation.None): every rule starts with the tag of this component. */
+app-count-field {
   display: block;
   min-width: 0;
 }
 
-/*
- * The field, its share and ✕ on one line, level with the input; the description sits to the
- * right while it fits and drops below on a narrow screen.
- */
-.row {
+/* The name at the left; the stepper, its share and ✕ line up at the right of every row. */
+app-count-field .row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   gap: var(--space-2) var(--space-3);
 }
 
-.field {
-  flex: 0 1 14rem;
-  min-width: 9rem;
+app-count-field .text {
+  display: grid;
+  flex: 1 1 12rem;
+  min-width: 0;
 }
 
-.note {
-  flex: none;
-  min-inline-size: 3rem;
-  padding-block-end: var(--space-2);
-  font-variant-numeric: tabular-nums;
+app-count-field .name {
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+app-count-field .hint {
   color: var(--tpi-text-secondary);
 }
 
-.hint {
-  flex: 1 1 14rem;
-  margin: 0;
-  padding-block-end: var(--space-2);
+/* The same width for every name, so the steppers of a line start at the same distance. */
+app-count-field .row.compact {
+  flex-wrap: nowrap;
+}
+
+app-count-field .row.compact .text {
+  flex: 0 0 4rem;
+}
+
+app-count-field .row.bare .text {
+  display: none;
+}
+
+@media (width <= 40rem) {
+  app-count-field .row.bare .text {
+    display: grid;
+  }
+}
+
+/* One piece: the buttons and the field share a single border. */
+app-count-field .stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+}
+
+app-count-field .stepper .tpi-icon-btn {
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 0;
+  background: var(--tpi-surface-alt);
+  color: var(--tpi-text-secondary);
+}
+
+app-count-field .stepper .field {
+  width: 44px;
+}
+
+app-count-field .stepper .tpi-control {
+  --control-height: 34px;
+  --control-padding-x: 0;
+  --control-radius: 0;
+  --control-bg: var(--tpi-bg);
+
+  border: 0;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* The piece clips what goes past its border, so the focus is drawn inside it (WCAG 2.4.7). */
+app-count-field .stepper .tpi-icon-btn:focus-visible,
+app-count-field .stepper .tpi-control:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+app-count-field .stepper .tpi-icon-btn:hover:not(:disabled) {
+  background: var(--tpi-border);
+  color: var(--tpi-text);
+}
+
+app-count-field .note {
+  flex: none;
+  min-inline-size: 3rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
   color: var(--tpi-text-secondary);
 }

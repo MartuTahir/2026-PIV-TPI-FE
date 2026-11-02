@@ -35,6 +35,12 @@ const RULES = {
    */
   manageChallengeGitAuthorizations: ['PROFESSOR'],
   /**
+   * Reading one's own personal Git credentials in the profile
+   * (`practical-challenge.git-authorization.read`, legacy PROFESSOR). Issuing a key stays with
+   * `manageChallengeGitAuthorizations`; this read code never opens a mutation.
+   */
+  viewPersonalGitCredentials: ['PROFESSOR'],
+  /**
    * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
    * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
    */
@@ -170,6 +176,8 @@ const RULES = {
    * `GET /reports/platform/overview`, `backoffice.overview.read`, legacy role ADMIN).
    */
   viewPlatformOverview: ['ADMIN'],
+  /** Academic summary across all courses of the organization. */
+  viewAcademicSummary: ['ADMIN'],
   /** The dynamic report builder and its exports. */
   useReportBuilder: ['ADMIN'],
   /**
@@ -466,6 +474,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
   manageChallengeGitAuthorizations: ['practical-challenge.git-authorization.write'],
+  viewPersonalGitCredentials: ['practical-challenge.git-authorization.read'],
   manageChallengeVariants: ['practical-challenge.challenge.write'],
   readChallengeVariants: ['practical-challenge.challenge.read'],
   recalculateGrades: ['practical-challenge.rubric.write'],
@@ -603,6 +612,9 @@ export class PermissionsService {
         this.can('writeCourseGoldenSets') &&
         this.can('startCourseCalibration')
       );
+    }
+    if (capability === 'viewAcademicSummary') {
+      return this.can('viewPlatformOverview') && this.can('useReportBuilder');
     }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));
