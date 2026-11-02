@@ -23986,6 +23986,7 @@
     "retiredBody": "Deixam de aparecer no percurso, junto com seus nós. Os alunos mantêm o progresso que tinham nelas, e se a unidade for reativada em Disciplinas, volta com seus nós.",
     "nodeOne": "1 nó",
     "nodeMany": "{{ n }} nós",
+    "pickedNodeCount": "{{ n }} nós selecionados",
     "understood": "Entendido",
     "editInCourse": "↗ Editar os nós na disciplina",
     "tabNodes": "Grafo",
@@ -24549,8 +24550,8 @@
       "xpLabel": "XP mínimo (opcional)",
       "xpHint": "Deixe vazio se não pedir um mínimo. É um número inteiro, 0 ou mais.",
       "xpInvalid": "Escreva um número inteiro igual a 0 ou mais, sem sinais ou decimais.",
-      "unsupportedTitle": "Esta regra tem grupos",
-      "unsupportedBody": "As regras de unidade são montadas com unidades e um XP mínimo. A regra salva é mostrada, mas não pode ser alterada daqui."
+      "unsupportedTitle": "Esta regra precisa de outro editor",
+      "unsupportedBody": "Esta regra inclui grupos ou nós. A regra salva é mostrada, mas não pode ser alterada aqui."
     },
     "combinedHint": "Este nó possui regras combinadas (com grupos): edite-as no editor de regras do nó.",
     "xpUnsupportedTitle": "Esta regra pede XP mínimo",
@@ -24712,17 +24713,12 @@
       "groupMissing": "O grupo ativo já não existe. Escolha outro grupo e aplique novamente."
     },
     "backToMap": "Voltar ao mapa",
-    "candidatesUnits": "Unidades disponíveis",
-    "candidatesNodes": "Nós disponíveis",
-    "searchUnit": "Pesquisar unidade",
-    "searchUnitPlaceholder": "Pesquisar unidade…",
-    "searchNode": "Pesquisar nó",
-    "searchNodePlaceholder": "Pesquisar nó…",
+    "candidatesUnits": "Unidades e nós disponíveis",
+    "searchUnit": "Pesquisar unidade ou nó",
+    "searchUnitPlaceholder": "Pesquisar unidade ou nó…",
     "filter": {
       "label": "Mostrar",
-      "all": "Todas",
       "available": "Disponíveis",
-      "picked": "Selecionadas",
       "allNodes": "Todos",
       "pickedNodes": "Selecionados"
     },
@@ -24756,11 +24752,9 @@
       "auto": "Automaticamente",
       "rules": "Com pré-requisitos",
       "match": "Cumprimento",
-      "all": "Todas",
       "allNodes": "Todos",
       "any": "Qualquer",
-      "matchHelpUnit": "Todas: deve concluir cada unidade escolhida. Qualquer: basta concluir uma.",
-      "matchHelpNode": "Todos: deve concluir cada nó escolhido. Qualquer: basta concluir um."
+      "matchHelpUnit": "Todos: deve concluir cada elemento escolhido. Qualquer: basta concluir um."
     },
     "pickedUnits": "Unidades selecionadas",
     "pickedNodes": "Nós selecionados",
@@ -24779,6 +24773,8 @@
       "xpToo": "Também precisa de {{ xp }} XP.",
       "none": "Sem pré-requisitos",
       "one": "Requer {{ name }}",
+      "allElements": "Requer os {{ n }} elementos selecionados",
+      "anyElements": "Requer qualquer um dos {{ n }} elementos",
       "allUnits": "Requer as {{ n }} unidades selecionadas",
       "anyUnits": "Requer qualquer uma das {{ n }} unidades",
       "allNodes": "Requer os {{ n }} nós selecionados",
@@ -24793,6 +24789,9 @@
       "title": "Configurações de acesso",
       "noneUnits": "Nenhuma unidade selecionada",
       "noneNodes": "Nenhum nó selecionado",
+      "noneElements": "Nenhum elemento selecionado",
+      "oneElement": "1 elemento selecionado",
+      "manyElements": "{{ n }} elementos selecionados",
       "oneUnit": "1 unidade selecionada",
       "manyUnits": "{{ n }} unidades selecionadas",
       "oneNode": "1 nó selecionado",
@@ -33087,6 +33086,7 @@
     "nodeActions": {
       "menu": "Ações de {{ name }}",
       "edit": "Editar nó",
+      "rule": "Regra do nó",
       "change": "Alterar tipo",
       "changeHeading": "Alterar tipo de nó",
       "move": "Mover para seção",
@@ -33307,23 +33307,18 @@
       "createShort": "Criar"
     },
     "panel": {
-      "tabData": "Dados",
       "tabRule": "Regra de desbloqueio",
       "empty": "Escolha um nó do mapa para ver sua regra.",
-      "otherDrafts": "Alterações não salvas em: {{ names }}.",
-      "tabUnlock": "Desbloqueio"
+      "otherDrafts": "Alterações não salvas em: {{ names }}."
     },
     "data": {
       "name": "Nome",
       "mandatory": "Obrigatório para concluir a unidade",
       "editHint": "Os demais dados do nó são editados no mapa do curso.",
       "nameHint": "Entre {{ min }} e {{ max }} caracteres.",
-      "nameTooShort": "O nome precisa de pelo menos {{ n }} caracteres.",
-      "nameTooLong": "O nome admite até {{ n }} caracteres.",
       "mandatoryHint": "Só um nó obrigatório pode ser pré-requisito de outro.",
       "mandatoryFixed": "Este tipo de nó mantém seu valor de obrigatório.",
       "errorTitle": "Os dados não foram salvos",
-      "saveFailed": "Os dados não foram salvos. Tente novamente; o que você escreveu continua aqui.",
       "save": "Salvar dados",
       "saving": "Salvando…",
       "moveSection": {
@@ -33379,15 +33374,10 @@
       "connectOn": "Modo relacionar: escolha a origem e depois o destino.",
       "connectOff": "Modo selecionar.",
       "selected": "«{{ name }}», {{ unit }}. Desbloqueia com: {{ rule }}.",
-      "leafRemoved": "«{{ name }}» removido da regra (não salvo).",
       "subgroupAdded": "{{ group }} criado e ativo.",
-      "discarded": "Alterações descartadas.",
-      "saved": "Regra de «{{ name }}» salva.",
       "pending": "Relação proposta: «{{ source }}» → «{{ target }}». Escolha o tipo.",
       "pendingCancelled": "Relação cancelada; nada foi criado.",
-      "requiresDrafted": "«{{ source }}» adicionado à regra de «{{ target }}». Salve a regra para confirmar.",
-      "dataSaved": "Dados de «{{ name }}» salvos.",
-      "leafAdded": "{{ name }} adicionado a {{ group }}."
+      "requiresSaved": "«{{ source }}» adicionado como requisito de «{{ target }}»."
     },
     "edge": {
       "title": "Relação",
@@ -33424,10 +33414,8 @@
       "infoExplain": "Relação informativa: não bloqueia o acesso.",
       "removeRelation": "Excluir relação",
       "belongsOrigin": "Esta relação faz parte da regra de desbloqueio do nó de origem.",
-      "pendingTitle": "Exclusão pendente",
       "pendingBody": "A relação será excluída quando você salvar as alterações da regra.",
-      "undo": "Desfazer",
-      "undone": "A relação foi restaurada."
+      "undo": "Desfazer"
     },
     "leave": {
       "title": "Sair sem salvar as regras?",
@@ -33441,7 +33429,6 @@
       "subsection": "Subseção",
       "optional": "Opcional",
       "add": "Adicionar",
-      "connect": "Conectar",
       "edit": "Editar",
       "change": "Alterar",
       "resetRoute": "Redefinir trajeto",
@@ -33506,40 +33493,56 @@
       "title": "Conexões ({{ n }})",
       "label": "Conexões",
       "incoming": "De entrada",
-      "outgoing": "De saída"
+      "outgoing": "De saída",
+      "needs": "Precisa",
+      "unlocks": "Desbloqueia",
+      "empty": "Ainda não há conexões aqui.",
+      "sectionNeeds": "Requisitos para entrar"
     },
     "inspector": {
       "open": "Inspetor",
+      "visibility": "Visibilidade",
+      "window": "Janela",
+      "unbounded": "Sem limite",
+      "windowFrom": "Desde",
+      "windowUntil": "Até",
+      "visible": "Visível",
+      "hidden": "Oculta",
+      "content": "Conteúdo",
       "close": "Ocultar o inspetor",
-      "pick": "Escolher requisitos no mapa",
-      "pickInstructions": "Selecione requisitos no mapa. Enter confirma e Esc cancela.",
       "prerequisites": "Requisitos",
       "dependents": "Dependentes",
       "empty": "Sem conexões.",
       "node": "Nó",
       "section": "Seção",
-      "removeAria": "Remover conexão com {{ name }}",
-      "remove": "Remover",
-      "confirm": "Remover a conexão com {{ name }}?",
-      "confirmAria": "Confirmar remoção da conexão com {{ name }}",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "assignedChallenge": "Desafio atribuído",
+      "attempts": "Tentativas",
+      "contentKind": "Tipo de conteúdo",
+      "editHint": "Para editar, use o menu ⋮ do mapa.",
+      "fromChallenge": "Do desafio",
+      "fromNode": "Do nó",
+      "information": "Informações",
+      "mandatory": "Obrigatório",
+      "maxAttempts": "Máximo de tentativas",
+      "optional": "Opcional",
+      "order": "Ordem",
+      "retriesAllowed": "Novas tentativas permitidas",
+      "retrySource": "Configuração",
+      "type": "Tipo",
+      "unknown": "Não disponível",
+      "xpReward": "Recompensa de XP"
     },
     "unlock": {
       "stateLabel": "Estado",
-      "stateAuto": "Desbloqueia automaticamente",
-      "stateEmpty": "Ainda sem requisitos",
       "stateAll": "Requer todos os requisitos",
       "stateAny": "Requer qualquer um dos requisitos",
       "question": "Como é desbloqueado?",
-      "auto": "Automático",
-      "rules": "Com requisitos",
       "autoNote": "Disponível automaticamente",
       "group": "Grupo de requisitos",
       "active": "Ativo",
       "match": "Cumprimento",
       "matchHelp": "Todos: o aluno cumpre cada requisito (E). Qualquer: basta um (OU).",
-      "all": "Todos",
-      "any": "Qualquer",
       "xp": "XP mínimo",
       "optional": "Opcional",
       "xpAria": "XP mínimo (opcional)",
@@ -33552,10 +33555,7 @@
       "addSubgroup": "Subgrupo",
       "noRequirements": "Ainda não há requisitos. Use «+ Adicionar».",
       "leafKind": "Nó exigido",
-      "subgroupMeta": "{{ mode }} · {{ n }} elementos",
       "addSelected": "Adicionar ({{ n }})",
-      "countOne": "{{ n }} requisito",
-      "countMany": "{{ n }} requisitos",
       "info": "Mais informações",
       "pickerTitle": "Adicionar requisito",
       "searchLabel": "Pesquisar nó",
@@ -33572,7 +33572,6 @@
       "results": "Resultados"
     },
     "footer": {
-      "unsaved": "Não salvo",
       "saved": "Salvo",
       "saving": "Salvando…",
       "discard": "Descartar",
@@ -33647,6 +33646,12 @@
     "emptyMap": {
       "title": "Este mapa ainda não tem seções",
       "body": "Crie a primeira seção para começar a adicionar nós e regras."
+    },
+    "dialogs": {
+      "biome": "Alterar bioma da seção",
+      "moveNode": "Mover nó",
+      "newZone": "Criar subseção",
+      "rename": "Renomear seção"
     }
   },
   "organization": {

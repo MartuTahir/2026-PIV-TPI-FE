@@ -2,7 +2,11 @@ import { I18nPort } from '../../../../core/i18n';
 import type { Activity } from '../../data-access/roadmap/roadmap.models';
 import { activitiesOf, prerequisiteModeOf } from '../../data-access/roadmap/roadmap.models';
 import { combinedRuleOf, describeRuleTree } from '../../domain/rule-tree';
-import { connectionsWithoutBoundary, prerequisitesOf } from '../../domain/unlock-rules';
+import {
+  connectionsWithoutBoundary,
+  prerequisitesOf,
+  ruleElementNames,
+} from '../../domain/unlock-rules';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { describeRule } from '../../ui/rules-wizard/rules-wizard.component';
 
@@ -29,9 +33,7 @@ export function nodeRequirementsOf(
   const combined = combinedRuleOf(node);
   let ruleText: string;
   if (combined) {
-    const names = new Map(
-      activitiesOf(store.sections()).map(activity => [activity.id, activity.name]),
-    );
+    const names = ruleElementNames(store.sections());
     ruleText = describeRuleTree(
       combined,
       id => names.get(id) ?? id,
