@@ -185,6 +185,8 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           editActivity,
           updateRelation,
           removeRelation,
+          // The real store words the error from its code; here the screen's own text is enough.
+          failureMessage: (_err: unknown, fallback: string): string => fallback,
         },
       },
     ],
@@ -962,6 +964,8 @@ describe('Learning map inspector · tabs and footer', () => {
       { mode: 'AND', prerequisiteIds: ['B', 'E'] },
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
     expect(editActivity).not.toHaveBeenCalled();
   });
@@ -996,6 +1000,8 @@ describe('Learning map inspector · tabs and footer', () => {
       },
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
   });
 
@@ -1016,6 +1022,8 @@ describe('Learning map inspector · tabs and footer', () => {
       { mode: 'AND', prerequisiteIds: [] },
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
   });
 
@@ -1038,6 +1046,8 @@ describe('Learning map inspector · tabs and footer', () => {
       editedNodeWith(savedActivity('E'), { name: 'Entrega integradora', isMandatory: true }),
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
     expect(saveRules).not.toHaveBeenCalled();
   });
@@ -1768,6 +1778,8 @@ describe('Learning map inspector · relation view', () => {
       { label: null, visible: false },
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
     expect(page.edgeSaving()).toBe(true);
     callbackOf(updateRelation, 2)();
@@ -1798,6 +1810,8 @@ describe('Learning map inspector · relation view', () => {
       'r1',
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
 
     callbackOf(removeRelation, 2)();

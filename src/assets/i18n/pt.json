@@ -14452,10 +14452,6 @@
         }
       }
     },
-    "avatar": {
-      "title": "Escolha seu avatar",
-      "lead": "Escolha um avatar para o seu perfil."
-    },
     "tour": {
       "title": "Bem-vindo à plataforma!",
       "lead": "Vamos fazer um tour rápido para você saber onde está tudo.",
@@ -22074,9 +22070,7 @@
     "finish": "Concluir ✅",
     "finishHint": "Abra o material para poder finalizar.",
     "challengeTitle": "Desafio: {{ title }}",
-    "tryAgain": "Tente novamente! 💪",
     "keepExploring": "continuar explorando",
-    "wrong": "❌ Não é essa.",
     "contentLoading": "Carregando conteúdo",
     "contentErrorTitle": "Não foi possível carregar o conteúdo",
     "contentNotYours": "Este conteúdo não pertence ao seu curso.",
@@ -22089,6 +22083,7 @@
     "backTo": "← Voltar com {{ name }}",
     "challengeBtn": "Desafio ⚔️",
     "viewDetail": "Ver detalhes",
+    "challengeUnavailable": "Este desafio ainda não está disponível: seu professor ainda não atribuiu um.",
     "towerPassed": "Torre superada ✅",
     "repeat": "Repetir",
     "failedScore": "Reprovado · nota {{ score }}",
@@ -22134,8 +22129,6 @@
       "effectsOff": "⏸️ Efeitos desativados",
       "newStretch": "🌫️ Novo trecho liberado!",
       "librarianSaved": "📚 {{ name }} guardou na Biblioteca",
-      "practiceCorrect": "✅ Correto! (prática)",
-      "towerPassed": "✅Torre superada!",
       "unitDone": "🏆 Unidade concluída!",
       "deleted": "⚠️ Esta unidade foi excluída pelo professor",
       "unitUpdated": "📝 Unidade atualizada: {{ name }}",
@@ -22317,6 +22310,12 @@
     "goToInUnit": "Ir para {{ name }} ({{ unit }})"
   },
   "nodeWizard": {
+    "discard": {
+      "title": "Descartar o que você preencheu?",
+      "message": "O nó ou a unidade que você estava montando ainda não foi criado. Se fechar o assistente, o que você escolheu e escreveu será perdido.",
+      "confirm": "Descartar",
+      "cancel": "Continuar no assistente"
+    },
     "title": "Assistente de nó",
     "subtitle": "Unidade, tipo, detalhe, pré-requisitos e revisão antes de salvar",
     "step": {
@@ -22847,6 +22846,12 @@
     "reenableHint": "Marque «Disponível» para que os alunos voltem a ver o nó com o desafio novo.",
     "retries": "Vazio = usa o do desafio ({{ n }})",
     "cancel": "Cancelar",
+    "discard": {
+      "title": "Descartar as alterações do nó?",
+      "message": "O que você alterou neste nó ainda não foi salvo. Se fechar, será perdido.",
+      "confirm": "Descartar alterações",
+      "cancel": "Continuar editando"
+    },
     "save": "Salvar",
     "noMaterial": "Sem materiais",
     "materialMissing": "Material não disponível em Disciplinas",
@@ -23034,6 +23039,14 @@
     },
     "noRoadmapTitle": "Você não tem um roteiro atribuído",
     "noRoadmapDescription": "Ainda não há um roteiro visível para você nesta disciplina.",
+    "loadErrorTitle": "Não conseguimos ler o roteiro da disciplina",
+    "loadErrorBody": "Os nós de cada seção não podem ser exibidos nem editados até que ele seja lido. Verifique sua conexão e toque em Tentar novamente.",
+    "guideDiscard": {
+      "title": "Descartar as alterações do guia?",
+      "message": "Você mudou o nome ou a aparência do guia e não salvou. Se continuar, as alterações serão perdidas.",
+      "discard": "Descartar alterações",
+      "stay": "Continuar editando"
+    },
     "syncErrorTitle": "As unidades não foram atualizadas a partir de Disciplinas",
     "retry": "Tentar novamente",
     "retiredTitle": "Unidades desativadas em Disciplinas",
@@ -23153,6 +23166,10 @@
       "title": "Não foi possível carregar os roteiros"
     },
     "edit": {
+      "discardTitle": "Descartar as alterações do roteiro?",
+      "discardMessage": "Você mudou o nome, o alcance de XP ou quem o vê e não salvou. Se fechar, será perdido.",
+      "discardConfirm": "Descartar alterações",
+      "discardCancel": "Continuar editando",
       "title": "Editar roteiro"
     },
     "columns": {
@@ -23546,6 +23563,12 @@
     "templateFailed": "Não foi possível criar o roteiro a partir do template. Atualize a página para verificar se foi criado antes de tentar de novo."
   },
   "rulesWizard": {
+    "discard": {
+      "title": "Descartar as alterações da regra?",
+      "message": "O que você escolheu nesta regra ainda não foi salvo. Se fechar, fica a regra salva.",
+      "confirm": "Descartar alterações",
+      "cancel": "Continuar editando"
+    },
     "misplaced": "Já não vem antes deste nó: desmarque-o para tirá-lo da regra.",
     "modeQuestion": "Tem que ser todos ou basta um?",
     "modeAll": "Todos os marcados",
@@ -31005,6 +31028,8 @@
     "done": "atribuído",
     "pendingAssignment": "pendente de atribuição",
     "pendingCreate": "criação pendente",
+    "remove": "Remover",
+    "removeAria": "Remover o roteiro {{ n }}",
     "add": "Adicionar roteiro",
     "saving": "Salvando…",
     "confirm": "Confirmar",

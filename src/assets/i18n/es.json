@@ -14452,10 +14452,6 @@
         }
       }
     },
-    "avatar": {
-      "title": "Elegí tu avatar",
-      "lead": "Elegí un avatar para tu perfil."
-    },
     "tour": {
       "title": "¡Bienvenido/a a la plataforma!",
       "lead": "Hagamos un recorrido rápido para que sepas dónde está todo.",
@@ -22103,9 +22099,7 @@
     "finish": "Finalizar ✅",
     "finishHint": "Abrí el material para poder finalizar.",
     "challengeTitle": "Desafío: {{ title }}",
-    "tryAgain": "¡Inténtalo de nuevo! 💪",
     "keepExploring": "seguir explorando",
-    "wrong": "❌ Esa no es.",
     "contentLoading": "Cargando contenido",
     "contentErrorTitle": "No se pudo cargar el contenido",
     "contentNotYours": "Este contenido no pertenece a tu curso.",
@@ -22118,6 +22112,7 @@
     "backTo": "← Volver con {{ name }}",
     "challengeBtn": "Desafío ⚔️",
     "viewDetail": "Ver detalle",
+    "challengeUnavailable": "Este desafío todavía no está disponible: tu docente no le asignó uno.",
     "towerPassed": "Torre superada ✅",
     "repeat": "Repetir",
     "failedScore": "Desaprobado · nota {{ score }}",
@@ -22163,8 +22158,6 @@
       "effectsOff": "⏸️ Efectos desactivados",
       "newStretch": "🌫️ ¡Nuevo tramo despejado!",
       "librarianSaved": "📚 {{ name }} lo guardó en la Biblioteca",
-      "practiceCorrect": "✅ ¡Correcto! (práctica)",
-      "towerPassed": "✅ ¡Torre superada!",
       "unitDone": "🏆 ¡Unidad completada!",
       "deleted": "⚠️ Esta unidad fue eliminada por el profesor",
       "unitUpdated": "📝 Unidad actualizada: {{ name }}",
@@ -22346,6 +22339,12 @@
     "goToInUnit": "Ir a {{ name }} ({{ unit }})"
   },
   "nodeWizard": {
+    "discard": {
+      "title": "¿Descartar lo que cargaste?",
+      "message": "El nodo o la unidad que estabas armando todavía no se creó. Si cerrás el asistente, se pierde lo que elegiste y escribiste.",
+      "confirm": "Descartar",
+      "cancel": "Seguir en el asistente"
+    },
     "title": "Asistente de nodo",
     "subtitle": "Unidad, tipo, detalle, prerrequisitos y revisión antes de guardar",
     "step": {
@@ -22887,6 +22886,12 @@
     "reenableHint": "Marcá «Disponible» para que los alumnos vuelvan a ver el nodo con el desafío nuevo.",
     "retries": "Vacío = usa el del desafío ({{ n }})",
     "cancel": "Cancelar",
+    "discard": {
+      "title": "¿Descartar los cambios del nodo?",
+      "message": "Lo que cambiaste en este nodo todavía no se guardó. Si cerrás, se pierde.",
+      "confirm": "Descartar cambios",
+      "cancel": "Seguir editando"
+    },
     "save": "Guardar",
     "noMaterial": "Sin material",
     "materialMissing": "Material no disponible en Materias",
@@ -23063,6 +23068,14 @@
     },
     "noRoadmapTitle": "No tenés un roadmap asignado",
     "noRoadmapDescription": "Todavía no hay un roadmap visible para vos en esta materia.",
+    "loadErrorTitle": "No pudimos leer el roadmap de la materia",
+    "loadErrorBody": "Los nodos de cada sección no se pueden mostrar ni editar hasta leerlo. Revisá tu conexión y tocá Reintentar.",
+    "guideDiscard": {
+      "title": "¿Descartar los cambios de la guía?",
+      "message": "Cambiaste el nombre o el aspecto de la guía y no los guardaste. Si seguís, se pierden.",
+      "discard": "Descartar cambios",
+      "stay": "Seguir editando"
+    },
     "syncErrorTitle": "No se actualizaron las unidades desde Materias",
     "retry": "Reintentar",
     "retiredTitle": "Unidades dadas de baja en Materias",
@@ -23182,6 +23195,10 @@
       "title": "No se pudieron cargar los roadmaps"
     },
     "edit": {
+      "discardTitle": "¿Descartar los cambios del roadmap?",
+      "discardMessage": "Cambiaste el nombre, el alcance de XP o quiénes lo ven y no lo guardaste. Si cerrás, se pierde.",
+      "discardConfirm": "Descartar cambios",
+      "discardCancel": "Seguir editando",
       "title": "Editar roadmap"
     },
     "columns": {
@@ -23575,6 +23592,12 @@
     "templateFailed": "No se pudo crear el roadmap a partir de la plantilla. Actualizá la página para verificar si se creó antes de volver a intentarlo."
   },
   "rulesWizard": {
+    "discard": {
+      "title": "¿Descartar los cambios de la regla?",
+      "message": "Lo que elegiste en esta regla todavía no se guardó. Si cerrás, queda la regla guardada.",
+      "confirm": "Descartar cambios",
+      "cancel": "Seguir editando"
+    },
     "misplaced": "Ya no va antes de este nodo: destildalo para sacarlo de la regla.",
     "modeQuestion": "¿Tienen que ser todos o alcanza con uno?",
     "modeAll": "Todos los marcados",
@@ -30901,6 +30924,8 @@
     "done": "asignado",
     "pendingAssignment": "pendiente de asignación",
     "pendingCreate": "pendiente de creación",
+    "remove": "Quitar",
+    "removeAria": "Quitar el roadmap {{ n }}",
     "add": "Agregar roadmap",
     "saving": "Guardando…",
     "confirm": "Confirmar",
