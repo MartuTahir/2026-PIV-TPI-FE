@@ -1094,6 +1094,45 @@ describe('RankingPageComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/dashboard']);
     });
 
+    it('keeps the plain page inside a course tab, whatever view staff picked', () => {
+      localStorage.setItem('tpi.view.ranking.scene', 'true');
+      try {
+        signedInRole = 'TEACHER';
+        TestBed.configureTestingModule({
+          imports: [RankingPageComponent],
+          providers: [
+            provideSystemSettingsTesting(),
+            provideRouter([]),
+            provideSpanishI18n(),
+            ...IN_COURSE,
+            {
+              provide: ActivatedRoute,
+              useValue: {
+                snapshot: { data: { embedded: true } },
+                paramMap: of(convertToParamMap({ courseId: 'c-1' })),
+                queryParamMap: of(convertToParamMap({})),
+              },
+            },
+            ...signedIn(),
+            {
+              provide: RankingDataPort,
+              useValue: { getRanking: (): Observable<StaffRankingView> => of(staffOf(3)) },
+            },
+          ],
+        });
+        const fixture = TestBed.createComponent(RankingPageComponent);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+
+        expect(el.classList).not.toContain('immersive');
+        expect(el.querySelector('app-ranking-podium-3d')).toBeNull();
+        expect(el.querySelector('.scene-btn')).toBeNull();
+        expect(el.querySelector('.staff-table')).not.toBeNull();
+      } finally {
+        localStorage.removeItem('tpi.view.ranking.scene');
+      }
+    });
+
     it('keeps the classic page when nobody is ranked yet', () => {
       const el = create(staffOf(0));
 

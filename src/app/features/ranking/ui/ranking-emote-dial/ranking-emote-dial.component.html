@@ -10,6 +10,8 @@
   @for (slot of slots(); track slot.value) {
     <button
       type="button"
+      genericButton
+      variant="quiet"
       class="emote"
       [class.current]="slot.current"
       [class.hidden]="!slot.visible"
@@ -25,6 +27,8 @@
   <div class="hub">
     <button
       type="button"
+      genericButton
+      variant="quiet"
       class="arrow"
       [attr.aria-label]="'ranking.podium3d.previousEmotes' | t"
       (click)="turn(-1)"
@@ -34,6 +38,8 @@
     <span>{{ 'ranking.podium3d.emotes' | t }}</span>
     <button
       type="button"
+      genericButton
+      variant="quiet"
       class="arrow"
       [attr.aria-label]="'ranking.podium3d.nextEmotes' | t"
       (click)="turn(1)"

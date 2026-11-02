@@ -1533,7 +1533,8 @@ export class RankingPageComponent {
    * the whole viewport and the list lives in a panel over it.
    */
   protected readonly immersive = computed(
-    () => this.sceneAvailable() && (this.isStudent() || this.staffScene()),
+    // Inside a course tab the page has no height of its own: the plain page only.
+    () => !this.embedded && this.sceneAvailable() && (this.isStudent() || this.staffScene()),
   );
 
   protected setStaffScene(scene: boolean): void {

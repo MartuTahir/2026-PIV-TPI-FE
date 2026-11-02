@@ -9,6 +9,8 @@ import {
   signal,
 } from '@angular/core';
 
+import { GenericButtonStyle } from '@2026-p4-fe/ui';
+
 import { TPipe } from '../../../../core/i18n';
 
 /** Degrees between two emotes on the rim, and how many fit on each side of the chosen one. */
@@ -31,7 +33,7 @@ export interface EmoteOption {
  */
 @Component({
   selector: 'app-ranking-emote-dial',
-  imports: [TPipe],
+  imports: [GenericButtonStyle, TPipe],
   templateUrl: './ranking-emote-dial.component.html',
   styleUrls: ['../scene-palette.css', './ranking-emote-dial.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,

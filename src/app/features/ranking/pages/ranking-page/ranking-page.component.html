@@ -183,7 +183,7 @@
               (valueChange)="onGroupsMode($event)"
             />
           }
-          @if (staff() && sceneAvailable() && !immersive()) {
+          @if (staff() && !embedded && sceneAvailable() && !immersive()) {
             <generic-button
               class="scene-btn"
               variant="secondary"
