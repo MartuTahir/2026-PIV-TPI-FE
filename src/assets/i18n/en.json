@@ -32516,6 +32516,12 @@
       "saved": "Node changes saved.",
       "deleted": "Node removed from the map."
     },
+    "dialogs": {
+      "biome": "Change section biome",
+      "rename": "Rename section",
+      "newZone": "Create subsection",
+      "moveNode": "Move node"
+    },
     "sectionActions": {
       "biome": "Theme / biome",
       "rule": "Section rule",

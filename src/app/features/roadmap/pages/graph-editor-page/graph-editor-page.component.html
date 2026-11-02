@@ -971,6 +971,148 @@
   />
 }
 
+<generic-modal
+  [open]="biomeDialogOpen()"
+  [dismissable]="!sectionActionBusy()"
+  [title]="'graphEditor.dialogs.biome' | t"
+  [closeLabel]="'common.actions.cancel' | t"
+  (openChange)="!$event && closeEditDialog('biome')"
+>
+  <generic-select
+    [ariaLabel]="'roadmapNodes.biome' | t"
+    [options]="sectionBiomeOptions()"
+    [value]="biomeDraft()"
+    [disabled]="sectionActionBusy()"
+    (valueChange)="biomeDraft.set($event)"
+  />
+  <div footer>
+    <generic-button
+      variant="ghost"
+      [disabled]="sectionActionBusy()"
+      (click)="closeEditDialog('biome')"
+    >
+      {{ 'common.actions.cancel' | t }}
+    </generic-button>
+    <generic-button
+      variant="primary"
+      [disabled]="
+        sectionActionBusy() ||
+        biomeDraft() === (store.sectionById(selectedUnitId() ?? '')?.biome ?? 'Forest')
+      "
+      (click)="changeSectionBiome(biomeDraft())"
+    >
+      {{ 'graphEditor.sectionActions.save' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
+<generic-modal
+  [open]="!!renamingSectionId()"
+  [dismissable]="!sectionActionBusy()"
+  [title]="'graphEditor.dialogs.rename' | t"
+  [closeLabel]="'common.actions.cancel' | t"
+  (openChange)="!$event && closeEditDialog('rename')"
+>
+  <generic-input
+    [label]="'graphEditor.sectionActions.rename' | t"
+    [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
+    [value]="sectionNameDraft()"
+    (valueChange)="sectionNameDraft.set($event)"
+  />
+  <div footer>
+    <generic-button
+      variant="ghost"
+      [disabled]="sectionActionBusy()"
+      (click)="closeEditDialog('rename')"
+    >
+      {{ 'common.actions.cancel' | t }}
+    </generic-button>
+    <generic-button
+      variant="primary"
+      [disabled]="
+        sectionActionBusy() ||
+        sectionNameDraft().trim().length < 3 ||
+        sectionNameDraft().trim().length > 80
+      "
+      (click)="saveSectionName()"
+    >
+      {{ 'graphEditor.sectionActions.save' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
+<generic-modal
+  [open]="zoneFormOpen()"
+  [dismissable]="!zoneSaving()"
+  [title]="'graphEditor.dialogs.newZone' | t"
+  [closeLabel]="'common.actions.cancel' | t"
+  (openChange)="!$event && closeEditDialog('zone')"
+>
+  <generic-input
+    [label]="'graphEditor.wizard.zoneName' | t"
+    [hint]="'graphEditor.wizard.zoneNameHint' | t: { min: 3, max: 80 }"
+    [value]="zoneName()"
+    (valueChange)="zoneName.set($event)"
+  />
+  <div footer>
+    <generic-button variant="ghost" [disabled]="zoneSaving()" (click)="closeEditDialog('zone')">
+      {{ 'common.actions.cancel' | t }}
+    </generic-button>
+    <generic-button
+      variant="primary"
+      [disabled]="
+        zoneSaving() ||
+        creationSaving() ||
+        !!pendingCreated() ||
+        selectedSectionManaged() ||
+        selectedSectionDepth() < 1 ||
+        selectedSectionDepth() >= 5 ||
+        zoneName().trim().length < 3 ||
+        zoneName().trim().length > 80
+      "
+      (click)="createZone()"
+    >
+      {{ 'graphEditor.wizard.createZone' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
+<generic-modal
+  [open]="moveDialogOpen()"
+  [dismissable]="!moveSectionBusy()"
+  [title]="'graphEditor.dialogs.moveNode' | t"
+  [closeLabel]="'common.actions.cancel' | t"
+  (openChange)="!$event && closeEditDialog('move')"
+>
+  <generic-select
+    id="move-dialog-select"
+    [label]="'graphEditor.data.moveSection.label' | t"
+    [options]="moveSectionOptions()"
+    [value]="moveSectionTarget()"
+    [disabled]="moveSectionBusy()"
+    (valueChange)="setMoveSection($event)"
+  />
+  @if (moveSectionReason()) {
+    <p role="alert">{{ moveSectionReason() }}</p>
+  }
+  <div footer>
+    <generic-button
+      variant="ghost"
+      [disabled]="moveSectionBusy()"
+      (click)="closeEditDialog('move')"
+    >
+      {{ 'common.actions.cancel' | t }}
+    </generic-button>
+    <generic-button
+      variant="primary"
+      [disabled]="moveSectionBusy() || !!moveSectionPreflight()"
+      (click)="moveSelectedToSection()"
+    >
+      {{ 'graphEditor.data.moveSection.action' | t }}
+    </generic-button>
+  </div>
+</generic-modal>
+
 <generic-confirm-modal
   [destructive]="true"
   [open]="confirmRemoveRelation()"

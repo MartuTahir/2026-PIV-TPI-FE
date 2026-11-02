@@ -1252,9 +1252,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.deletingNodeId.set(node.id);
       if (this.deleteDependents().length) this.showNodeDeleteDialog.set(true);
       else this.deleteNode();
-    } else if (request.action === 'move')
-      this.focusAfterRender('app-node-inspector .move-section select');
-    else this.moveSelectedActivity(request.action === 'up' ? -1 : 1);
+    } else if (request.action === 'move') {
+      this.captureDialogOrigin();
+      this.moveSectionError.set('');
+      this.moveDialogOpen.set(true);
+    } else this.moveSelectedActivity(request.action === 'up' ? -1 : 1);
   }
 
   cancelNodeEdit(): void {
@@ -1405,6 +1407,27 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
+  readonly biomeDialogOpen = signal(false);
+  readonly biomeDraft = signal('Forest');
+  readonly moveDialogOpen = signal(false);
+  private dialogOrigin: HTMLElement | null = null;
+
+  private captureDialogOrigin(): void {
+    this.dialogOrigin =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+
+  closeEditDialog(kind: 'biome' | 'rename' | 'zone' | 'move'): void {
+    if (this.sectionActionBusy() || this.zoneSaving() || this.moveSectionBusy()) return;
+    if (kind === 'biome') this.biomeDialogOpen.set(false);
+    else if (kind === 'rename') this.renamingSectionId.set(null);
+    else if (kind === 'zone') this.zoneFormOpen.set(false);
+    else this.moveDialogOpen.set(false);
+    const origin = this.dialogOrigin;
+    this.dialogOrigin = null;
+    afterNextRender(() => origin?.isConnected && origin.focus(), { injector: this.injector });
+  }
+
   readonly sectionActionBusy = signal(false);
   readonly renamingSectionId = signal<string | null>(null);
   readonly sectionNameDraft = signal('');
@@ -1451,7 +1474,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedUnitId.set(request.id);
     this.openContextualPanel();
     if (request.action === 'biome') {
-      this.focusAfterRender('#section-biome select');
+      this.captureDialogOrigin();
+      this.biomeDraft.set(section.biome ?? 'Forest');
+      this.biomeDialogOpen.set(true);
       return;
     }
     if (request.action === 'rule') {
@@ -1464,14 +1489,14 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     }
     switch (request.action) {
       case 'add':
+        this.captureDialogOrigin();
         this.zoneName.set('');
         this.zoneFormOpen.set(true);
-        this.focusAfterRender('#section-zone-name input');
         break;
       case 'rename':
+        this.captureDialogOrigin();
         this.sectionNameDraft.set(section.name);
         this.renamingSectionId.set(section.id);
-        this.focusAfterRender('#section-rename input');
         break;
       case 'delete':
         this.deletingSectionId.set(section.id);
@@ -1527,7 +1552,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.store.editSection(
       section.id,
       { name: section.name, xpThreshold: section.xpThreshold, biome: value as Biome },
-      () => this.sectionActionComplete(section.id),
+      () => this.sectionActionComplete(section.id, this.biomeDialogOpen() ? 'biome' : undefined),
       () => this.sectionActionFailed(),
     );
   }
@@ -1822,8 +1847,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       section.id,
       { name, xpThreshold: section.xpThreshold, biome: section.biome },
       () => {
-        this.renamingSectionId.set(null);
-        this.sectionActionComplete(section.id);
+        this.sectionActionComplete(section.id, 'rename');
       },
       () => this.sectionActionFailed(),
     );
@@ -1844,11 +1868,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     );
   }
 
-  private sectionActionComplete(id: string): void {
+  private sectionActionComplete(id: string, dialog?: 'biome' | 'rename'): void {
     this.store.reloadConfirmed(
       () => {
         this.sectionActionBusy.set(false);
         this.announce('graphEditor.sectionActions.saved');
+        if (dialog) {
+          this.closeEditDialog(dialog);
+          return;
+        }
         this.focusAfterRender(
           `[data-section="${CSS.escape(id)}"], [data-tree-id="${CSS.escape(id)}"], .tree-toggle`,
         );
@@ -1888,6 +1916,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.zoneSaving() ||
       this.creationSaving() ||
       this.pendingCreated() ||
+      this.selectedSectionManaged() ||
+      this.selectedSectionDepth() < 1 ||
       this.selectedSectionDepth() >= 5 ||
       name.length < 3 ||
       name.length > 80
@@ -1900,9 +1930,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       name,
       section => {
         this.zoneSaving.set(false);
-        this.zoneFormOpen.set(false);
+        const returnFocus = this.dialogOrigin;
+        this.closeEditDialog('zone');
         this.zoneName.set('');
-        this.createdEntity(section.id, 'section', origin);
+        this.createdEntity(section.id, 'section', origin, returnFocus);
       },
       {
         onError: () => {
@@ -2132,8 +2163,9 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     id: string,
     kind: 'node' | 'section',
     origin: ReturnType<GraphEditorPageComponent['creationSnapshot']>,
+    returnFocus?: HTMLElement | null,
   ): void {
-    this.pendingCreated.set({ id, kind, origin });
+    this.pendingCreated.set({ id, kind, origin, returnFocus });
     this.reconcileCreatedEntity();
   }
 
@@ -2178,6 +2210,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         this.selectedId.set(pending.kind === 'node' ? pending.id : null);
         this.openContextualPanel();
         this.announce('graphEditor.save.saved');
+        if (pending.returnFocus?.isConnected) {
+          afterNextRender(() => pending.returnFocus?.focus(), { injector: this.injector });
+          return;
+        }
         afterNextRender(
           () => {
             const stillSelected =
@@ -2619,6 +2655,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           () => {
             this.moveSectionBusy.set(false);
             this.announce('graphEditor.data.moveSection.saved');
+            if (fromSelector && this.moveDialogOpen()) {
+              this.closeEditDialog('move');
+              return;
+            }
             afterNextRender(() => this.graphCanvas()?.focusElement({ id: nodeId, kind: 'node' }), {
               injector: this.injector,
             });
@@ -2636,7 +2676,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           roadmapErrorMessage(error, this.i18n.t('graphEditor.data.moveSection.failed'), this.i18n),
         );
         this.liveAlert.set(this.moveSectionError());
-        if (fromSelector) this.focusAfterRender('app-node-inspector .move-section select');
+        if (fromSelector)
+          this.focusAfterRender(
+            this.moveDialogOpen()
+              ? '#move-dialog-select select'
+              : 'app-node-inspector .move-section select',
+          );
         else
           afterNextRender(() => this.graphCanvas()?.focusElement({ id: nodeId, kind: 'node' }), {
             injector: this.injector,
@@ -2942,6 +2987,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     id: string;
     kind: 'node' | 'section';
     origin: ReturnType<GraphEditorPageComponent['creationSnapshot']>;
+    returnFocus?: HTMLElement | null;
   } | null>(null);
   private creationTrigger: HTMLElement | null = null;
   readonly collapsedFrames = signal<readonly string[]>([]);

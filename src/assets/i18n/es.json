@@ -32516,6 +32516,12 @@
       "saved": "Cambios del nodo guardados.",
       "deleted": "Nodo quitado del mapa."
     },
+    "dialogs": {
+      "biome": "Cambiar bioma de la sección",
+      "rename": "Renombrar sección",
+      "newZone": "Crear subsección",
+      "moveNode": "Mover nodo"
+    },
     "sectionActions": {
       "biome": "Tema / bioma",
       "rule": "Regla de sección",
