@@ -3,6 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { Role } from '../../../../core/models/auth.model';
@@ -111,6 +113,7 @@ describe('SalesSummaryPageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
         courseMarketContextDouble(),

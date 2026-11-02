@@ -7,6 +7,8 @@ import { Router, provideRouter } from '@angular/router';
 import { it, vi } from 'vitest';
 
 import { RegionalFormatService } from '../../../../core/format';
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -41,6 +43,7 @@ describe('GoalDetailManagePageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideHttpClient(),
         provideHttpClientTesting(),
         courseMarketContextDouble(courseClosed, {

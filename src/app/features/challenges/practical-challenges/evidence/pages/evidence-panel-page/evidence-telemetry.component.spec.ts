@@ -1,4 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { SystemSettingsService } from '../../../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -65,6 +67,7 @@ describe('EvidenceTelemetryComponent authorization lifecycle', () => {
       providers: [
         provideHttpClient(withInterceptors([caseConverterInterceptor])),
         provideHttpClientTesting(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideSpanishI18n(),
         {
           provide: TokenStoreService,

@@ -903,7 +903,9 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       const deadline = query('[data-testid="deadline"]');
-      expect(deadline?.textContent).toMatch(/^\d{2}\/\d{2}, \d{2}:\d{2} · faltan 17 días 4 h$/);
+      expect(deadline?.textContent).toMatch(
+        /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · faltan 17 días 4 h$/,
+      );
       expect(deadline?.querySelector('generic-countdown-timer')).toBeNull();
     });
 

@@ -209,7 +209,7 @@ describe('ManualCorrectionPageComponent', () => {
         expect(cards.length).toBe(2);
         expect(cards[0]?.textContent).toContain('Parcial 1');
         expect(cards[0]?.textContent).toContain('1 por corregir');
-        expect(cards[0]?.textContent).toContain('Se tomó del 8/10 al 9/10');
+        expect(cards[0]?.textContent).toContain('Se tomó del 08/10/2026 al 09/10/2026');
         expect(cards[0]?.textContent).toContain('La corrección cierra en 5 h');
         expect(cards[1]?.textContent).toContain('Trabajo práctico 2');
         expect(cards[1]?.textContent).not.toContain('Se tomó');

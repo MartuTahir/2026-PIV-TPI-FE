@@ -183,6 +183,6 @@ describe('EvidenceChallengeInfoComponent', () => {
     expect(root.textContent).not.toContain('Versioned challenge');
     expect(root.textContent).toContain('No se pudo consultar el desafío');
     expect(root.textContent).toContain('Corrección no disponible');
-    expect(root.textContent).toContain('21 oct');
+    expect(root.textContent).toContain('21/10/2026 09:00');
   });
 });

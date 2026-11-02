@@ -9,6 +9,8 @@ import { expect, vi } from 'vitest';
 
 import { GenericPagination } from '@2026-p4-fe/ui';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { RegionalFormatService } from '../../../../core/format';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../core/models/auth.model';
@@ -61,6 +63,7 @@ describe('CourseGoalsManagePageComponent', () => {
       providers: [
         provideRouter([]),
         i18n,
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
         provideHttpClient(),
         provideHttpClientTesting(),
         courseMarketContextDouble(courseClosed, {
