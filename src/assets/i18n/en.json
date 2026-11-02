@@ -20838,6 +20838,7 @@
     "tutorBlocked": "The question was blocked by the moderation policies.",
     "tutorSessionNotReady": "The tutor session is not available yet for this attempt.",
     "tutorConnection": "Check your connection and try sending the question again.",
+    "tutorInvalidMaterial": "The material selection is not valid. Review it and send your question again.",
     "resetFailed": "The original files of the challenge could not be retrieved.",
     "saveBusy": "Another save is in progress. Wait a few seconds and try again.",
     "saveFailedAction": "Could not save",
@@ -20930,7 +20931,12 @@
       "hintSubmitted": "The submitted attempt stays available in read-only mode.",
       "hintLimit": "The tutor limit was reached for this attempt.",
       "hintSending": "The tutor is processing your question…",
-      "hintDefault": "You can also send with Ctrl + Enter."
+      "hintDefault": "You can also send with Ctrl + Enter.",
+      "materialsTitle": "Tutor material",
+      "materialsHint": "Choose which material the tutor can use. Your choice applies to every question in this attempt.",
+      "materialsLimitHint": "You reached the limit of {{ max }} materials. Uncheck one to free a slot.",
+      "materialsAll": "All allowed material",
+      "materialsSelected": "Only the chosen material"
     },
     "resolution": {
       "title": "Solution workspace",
