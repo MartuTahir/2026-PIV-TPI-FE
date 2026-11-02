@@ -85,6 +85,7 @@ import {
 } from '../../domain/unlock-rules';
 import { unitOverviewsOf } from '../../domain/unit-overview';
 import {
+  guidesChangedObjective,
   UnlockCelebrationRunner,
   type UnlockSnapshot,
   type UnlockTarget,
@@ -366,6 +367,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     readBaseline: (context): UnlockSnapshot | null => this.unlockBaselines.read('node', context),
     writeBaseline: (snapshot): void => this.unlockBaselines.write('node', snapshot),
   });
+  /**
+   * Nodes already celebrated right after the reading that opened them. The ordinary unlock diff
+   * must not play them again when its state finally arrives.
+   */
+  private readonly completionGuidedNodes = new Set<string>();
   readonly near = signal<AttachmentMarker | null>(null);
   readonly nearTower = signal<ModulePlaced | null>(null);
   readonly nearMarket = signal<ModulePlaced | null>(null);
@@ -1209,6 +1215,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       }));
       untracked(() => {
         this.celebrations.update({ roadmapId, groupId, unitId }, states, id => {
+          if (this.completionGuidedNodes.has(id)) return null;
           const entry = entries.find(candidate => candidate.id === id);
           const name = this.activityOf(id)?.name ?? entry?.title ?? '';
           return name ? { id, kind: 'node' as const, name, unitName: unitName || null } : null;
@@ -2047,6 +2054,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
 
   finishReading(): void {
     const m = this.reading();
+    const objectiveBeforeRead = this.nextObjective()?.nodeId ?? null;
     // A teacher preview reads nothing: closing it must not register a reading in the backend, nor
     // say it was saved. On the moon it still brings them back to the character that handed it.
     if (!this.isStudentSession()) {
@@ -2082,12 +2090,14 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
           }
         }
         this.checkNewClearSegment();
+        this.guideChangedObjective(objectiveBeforeRead, attachmentId);
         this.maybeCelebrate();
       });
     }
     this.reading.set(null);
     this.world3d.finishReading();
     this.checkNewClearSegment();
+    if (m) this.guideChangedObjective(objectiveBeforeRead, m.attachmentId);
     this.maybeCelebrate();
     // Space: an annex a character handed brings the student back to that character
     if (m && this.handedAnnex()?.annex.attachmentId === m.attachmentId) this.backToTalk(m.title);
@@ -2364,6 +2374,43 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     this.audio.playFanfare();
     this.showToast(this.i18n.t('hexWorld.toast.unitDone'));
     this.world3d.startCelebration();
+  }
+
+  /**
+   * Celebrates the objective a finished reading opened when the ordinary unlock diff cannot see it
+   * (the backend still reports the node as pending instead of locked). The target goes through the
+   * runner's queue, so it never races a celebration that is already on screen.
+   *
+   * @param previousObjectiveId objective the student had before finishing the reading
+   * @param completedId node whose reading was just finished
+   */
+  private guideChangedObjective(previousObjectiveId: string | null, completedId: string): void {
+    const next = this.nextObjective();
+    const openNow = next ? this.isOpenNode(next.nodeId) : false;
+    if (
+      !guidesChangedObjective(
+        previousObjectiveId,
+        completedId,
+        next ? { nodeId: next.nodeId, ready: next.status === 'ready' } : null,
+        openNow,
+        next ? this.completionGuidedNodes.has(next.nodeId) : false,
+        this.celebrations.isBusy,
+      )
+    ) {
+      return;
+    }
+    const activity = this.activityOf(next!.nodeId);
+    if (!activity) return;
+    const target: UnlockTarget = {
+      id: next!.nodeId,
+      kind: 'node',
+      name: activity.name,
+      unitName: this.title() || null,
+    };
+    this.completionGuidedNodes.add(target.id);
+    if (!this.celebrations.enqueueDirect(target)) {
+      this.completionGuidedNodes.delete(target.id);
+    }
   }
 
   /**

@@ -95,6 +95,39 @@ export function unlockTargetsOf<T extends UnlockTarget>(
 }
 
 /**
+ * Whether finishing a reading must guide the celebration of the objective it opened.
+ *
+ * Some backends report the next item as pending before its fog opens, so its status never
+ * transitions from `locked` and the ordinary diff sees nothing to celebrate. The reading still
+ * moved the student's objective, so the screen celebrates that target directly, through the
+ * runner's queue.
+ *
+ * It never repeats a target, never celebrates while another celebration is on screen, never
+ * celebrates the node that was just read or the objective the student already had, and requires the
+ * target to be startable now: the generic navigation objective is not an unlock.
+ *
+ * @param previousObjectiveId objective the student had before finishing the reading
+ * @param completedId node whose reading was just finished
+ * @param nextObjective objective after the reading, with whether it is ready
+ * @param openNow whether that objective is startable in the world right now
+ * @param alreadyGuided whether that node was already celebrated for this completion
+ * @param busy whether another celebration is playing or waiting
+ */
+export function guidesChangedObjective(
+  previousObjectiveId: string | null,
+  completedId: string,
+  nextObjective: { nodeId: string; ready: boolean } | null,
+  openNow: boolean,
+  alreadyGuided: boolean,
+  busy: boolean,
+): boolean {
+  if (busy || alreadyGuided || !openNow || !nextObjective?.ready) {
+    return false;
+  }
+  return nextObjective.nodeId !== previousObjectiveId && nextObjective.nodeId !== completedId;
+}
+
+/**
  * Queue of celebrations: one at a time, in the order the unlocks were detected. It is plain data
  * on purpose, so the order and the cancellation are tested without a browser.
  */

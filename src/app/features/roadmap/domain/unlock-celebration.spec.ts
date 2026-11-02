@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   UnlockCelebrationRunner,
   UnlockQueue,
+  guidesChangedObjective,
   sameUnlockContext,
   takeUnlockSnapshot,
   unlockBaselineKey,
@@ -291,5 +292,31 @@ describe('UnlockCelebrationRunner', () => {
     runner.update(CONTEXT, [{ id: 'a', locked: false }], target);
     expect(played).toEqual(['a']);
     expect(runner.isBusy).toBe(false);
+  });
+});
+
+describe('guidesChangedObjective', () => {
+  const next = (nodeId: string): { nodeId: string; ready: boolean } => ({ nodeId, ready: true });
+
+  it('guides the objective a reading opened when it is startable now', () => {
+    expect(guidesChangedObjective('old', 'read', next('opened'), true, false, false)).toBe(true);
+  });
+
+  it('ignores a target that is not ready or not reachable in the world yet', () => {
+    expect(
+      guidesChangedObjective('old', 'read', { nodeId: 'opened', ready: false }, true, false, false),
+    ).toBe(false);
+    expect(guidesChangedObjective('old', 'read', next('opened'), false, false, false)).toBe(false);
+  });
+
+  it('never celebrates the node just read, the previous objective or the same target twice', () => {
+    expect(guidesChangedObjective('old', 'read', next('read'), true, false, false)).toBe(false);
+    expect(guidesChangedObjective('old', 'read', next('old'), true, false, false)).toBe(false);
+    expect(guidesChangedObjective('old', 'read', next('opened'), true, true, false)).toBe(false);
+  });
+
+  it('stays out of the way of a celebration already on screen', () => {
+    expect(guidesChangedObjective('old', 'read', next('opened'), true, false, true)).toBe(false);
+    expect(guidesChangedObjective('old', 'read', null, true, false, false)).toBe(false);
   });
 });
