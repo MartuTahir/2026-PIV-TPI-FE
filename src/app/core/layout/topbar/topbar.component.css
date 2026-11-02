@@ -53,6 +53,7 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  height: 2.25rem;
   min-width: 0;
   max-width: min(18rem, 28vw);
   color: var(--text-primary);
