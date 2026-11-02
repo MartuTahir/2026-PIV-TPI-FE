@@ -10,6 +10,7 @@ import {
   input,
   ResourceRef,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -30,12 +31,16 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import type { MultiSelectOption } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
-import { todayIsoDate } from '../../../../utils/date-range.util';
+import { defaultPeriodStartIsoDate, todayIsoDate } from '../../../../utils/date-range.util';
 import { RegionalFormatService } from '../../../../../../core/format';
 import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error-state.component';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CsvColumn, ExportService } from '../../../../../../core/services/export.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
 import {
   AUDIT_PAGE_SIZE_OPTIONS,
   AuditExportFormat,
@@ -67,7 +72,7 @@ import {
   PERIOD_OPTIONS,
   calculatePeriodBounds,
   customRangeError,
-  lastWeekRange,
+  defaultCustomRange,
 } from '../../ui/admin-audit-filters/admin-audit-filters.component';
 import {
   PreviousStateStatus,
@@ -123,6 +128,11 @@ export class UsersAuditPanelComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly tokenStore = inject(TokenStoreService);
+  private readonly systemSettings = inject(SystemSettingsService, { optional: true });
+
+  readonly reportLimits = computed(
+    () => this.systemSettings?.settings().reportLimits ?? DEFAULT_SYSTEM_SETTINGS.reportLimits,
+  );
 
   /**
    * Whether the tab is the one on screen. The page keeps this panel mounted while another tab is
@@ -154,6 +164,23 @@ export class UsersAuditPanelComponent {
   readonly customFrom = signal('');
   readonly customTo = signal('');
   readonly page = linkedSignal({ source: this.scope, computation: () => 0 });
+
+  private lastDefaultCustomFrom = '';
+
+  private readonly syncDefaultCustomRange = effect(() => {
+    const defaultFrom = defaultPeriodStartIsoDate(new Date(), this.reportLimits().defaultDays);
+    untracked(() => {
+      if (
+        this.period() === 'custom' &&
+        this.lastDefaultCustomFrom !== '' &&
+        this.customFrom() === this.lastDefaultCustomFrom
+      ) {
+        this.customFrom.set(defaultFrom);
+      }
+      this.lastDefaultCustomFrom = defaultFrom;
+    });
+  });
+
   /** Account id of the responsible person chosen, or '' for anyone. */
   readonly actorId = linkedSignal({ source: this.scope, computation: () => '' });
   /** Account id whose own changes are chosen, or '' for any. */
@@ -215,7 +242,7 @@ export class UsersAuditPanelComponent {
   /** i18n key of what is wrong with the custom range, or '' (the same rules as the other tab). */
   readonly rangeError = computed(() =>
     this.period() === 'custom'
-      ? customRangeError(this.customFrom(), this.customTo(), todayIsoDate())
+      ? customRangeError(this.customFrom(), this.customTo(), todayIsoDate(), this.reportLimits())
       : '',
   );
 
@@ -368,7 +395,8 @@ export class UsersAuditPanelComponent {
 
   /**
    * A preset drops the days of the custom range, so they are never sent by mistake. The custom
-   * range opens as the last week, like the other tab, so its fields start filled in and valid.
+   * range opens with the configured SYS-05 default reporting period, like the other tab, so its
+   * fields start filled in and valid.
    */
   setPeriod(period: string): void {
     this.period.set(period);
@@ -376,9 +404,10 @@ export class UsersAuditPanelComponent {
       this.customFrom.set('');
       this.customTo.set('');
     } else {
-      const week = lastWeekRange();
-      this.customFrom.update(from => from || week.from);
-      this.customTo.update(to => to || week.to);
+      const range = defaultCustomRange(new Date(), this.reportLimits().defaultDays);
+      this.lastDefaultCustomFrom = range.from;
+      this.customFrom.update(from => from || range.from);
+      this.customTo.update(to => to || range.to);
     }
     this.restart();
   }

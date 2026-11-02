@@ -149,7 +149,9 @@
         />
       </div>
       @if (rangeError()) {
-        <span id="customRangeError" class="range-error" role="alert">{{ rangeError() | t }}</span>
+        <span id="customRangeError" class="range-error" role="alert">
+          {{ rangeError() | t: { min: reportLimits().minDays, max: reportLimits().maxDays } }}
+        </span>
       }
     </div>
   }

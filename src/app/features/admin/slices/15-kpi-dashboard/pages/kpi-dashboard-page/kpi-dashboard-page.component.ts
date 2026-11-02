@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -26,8 +27,6 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
 import { CoursePickerComponent } from '../../../../ui/course-picker/course-picker.component';
 import {
-  MAX_PERIOD_DAYS,
-  MIN_PERIOD_DAYS,
   defaultPeriodStartIsoDate,
   periodDays as countPeriodDays,
   todayIsoDate,
@@ -35,6 +34,10 @@ import {
 import { formatCount, formatNps, formatPercent } from '../../../../utils/kpi-format.util';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { ExportService } from '../../../../../../core/services/export.service';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
 import { REPORT_CONFIG_ERROR_KEYS } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi, CsatKpiStatus, csatKpiStatus } from '../../data-access/csat-kpi.models';
 import {
@@ -93,9 +96,18 @@ export class KpiDashboardPageComponent {
   private readonly toastService = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly systemSettings = inject(SystemSettingsService, { optional: true });
 
   /** Help of the heading of the page and of the distribution. */
   protected readonly help = KPI_DASHBOARD_HELP_TOPICS;
+
+  readonly reportLimits = computed(
+    () => this.systemSettings?.settings().reportLimits ?? DEFAULT_SYSTEM_SETTINGS.reportLimits,
+  );
+
+  private readonly defaultFromDate = computed(() =>
+    defaultPeriodStartIsoDate(new Date(), this.reportLimits().defaultDays),
+  );
 
   /** Star keys of the distribution. */
   readonly stars = STAR_KEYS;
@@ -143,8 +155,16 @@ export class KpiDashboardPageComponent {
       : (this.service.courseKpis().find(entry => entry.courseId === course) ?? null);
   });
 
-  /** Start of the period selector: the last 30 days by default (S3-24). The KPIs have no period. */
-  readonly fromDate = signal<string>(defaultPeriodStartIsoDate());
+  /** Start of the period selector: the last N configured days by default (SYS-05 / S3-24). */
+  readonly fromDate = linkedSignal<string, string>({
+    source: this.defaultFromDate,
+    computation: (defaultFrom, previous) => {
+      if (previous && previous.value !== previous.source) {
+        return previous.value;
+      }
+      return defaultFrom;
+    },
+  });
 
   /** End of the period selector. */
   readonly toDate = signal<string>(todayIsoDate());
@@ -155,6 +175,7 @@ export class KpiDashboardPageComponent {
   /** Validation error message for the selected period, or null when valid. */
   readonly periodError = computed<string | null>(() => {
     this.i18n.lang();
+    const limits = this.reportLimits();
     if (!this.fromDate() || !this.toDate()) {
       return this.i18n.t('admin.kpiDashboard.period.missing');
     }
@@ -162,14 +183,14 @@ export class KpiDashboardPageComponent {
       // ISO dates (yyyy-MM-dd) order lexicographically like the calendar.
       return this.i18n.t('admin.kpiDashboard.period.reversed');
     }
-    if (this.periodDays() < MIN_PERIOD_DAYS) {
+    if (this.periodDays() < limits.minDays) {
       return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_SHORT, {
-        min: MIN_PERIOD_DAYS,
+        min: limits.minDays,
       });
     }
-    if (this.periodDays() > MAX_PERIOD_DAYS) {
+    if (this.periodDays() > limits.maxDays) {
       return this.i18n.t(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_LONG, {
-        max: MAX_PERIOD_DAYS,
+        max: limits.maxDays,
       });
     }
     return null;

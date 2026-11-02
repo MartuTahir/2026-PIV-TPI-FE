@@ -1,5 +1,5 @@
 import { HttpResourceRef } from '@angular/common/http';
-import { Provider, signal } from '@angular/core';
+import { Provider, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,6 +15,11 @@ import {
   periodDays,
   todayIsoDate,
 } from '../../../../utils/date-range.util';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettings,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
 import { validateReportConfig } from '../../../15-report-builder/data-access/report-config.validation';
 import { CsatKpi } from '../../data-access/csat-kpi.models';
 import { KpiDashboardService } from '../../data-access/kpi-dashboard.service';
@@ -56,12 +61,18 @@ function firstDayOf(days: number, lastDay: string = LAST_DAY): string {
 describe('KpiDashboardPageComponent · S3-24 period (cross-testing Joaquin)', () => {
   let fixture: ComponentFixture<KpiDashboardPageComponent>;
   let component: KpiDashboardPageComponent;
+  let settingsSignal: WritableSignal<SystemSettings>;
 
   async function setup(i18n: Provider): Promise<void> {
+    settingsSignal = signal<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
     await TestBed.configureTestingModule({
       imports: [KpiDashboardPageComponent],
       providers: [
         i18n,
+        {
+          provide: SystemSettingsService,
+          useValue: { settings: settingsSignal.asReadonly() },
+        },
         {
           provide: KpiDashboardService,
           useValue: {
@@ -237,6 +248,30 @@ describe('KpiDashboardPageComponent · S3-24 period (cross-testing Joaquin)', ()
       // THEN the period is the same one, not the default again
       expect(component.fromDate()).toBe('2026-09-01');
       expect(component.toDate()).toBe('2026-09-30');
+    });
+
+    it('updates default fromDate and min/max validation live when SYS-05 changes without reload', async () => {
+      await setup(provideSpanishI18n());
+
+      settingsSignal.set({
+        ...DEFAULT_SYSTEM_SETTINGS,
+        reportLimits: { minDays: 10, defaultDays: 14, maxDays: 90 },
+      });
+      fixture.detectChanges();
+
+      expect(component.fromDate()).toBe(defaultPeriodStartIsoDate(new Date(), 14));
+      expect(component.periodDays()).toBe(14);
+      expect(component.isPeriodInvalid()).toBe(false);
+
+      component.fromDate.set(firstDayOf(9));
+      component.toDate.set(LAST_DAY);
+      expect(component.isPeriodInvalid()).toBe(true);
+      expect(component.periodError()).toContain('10');
+
+      component.fromDate.set(firstDayOf(91));
+      component.toDate.set(LAST_DAY);
+      expect(component.isPeriodInvalid()).toBe(true);
+      expect(component.periodError()).toContain('90');
     });
   });
 

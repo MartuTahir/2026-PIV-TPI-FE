@@ -1,3 +1,4 @@
+import { signal, WritableSignal } from '@angular/core';
 import { outputToObservable } from '@angular/core/rxjs-interop';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -7,6 +8,12 @@ import { expect, vi } from 'vitest';
 import { GenericButton, GenericSearchField } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettings,
+  SystemSettingsService,
+} from '../../../../../../core/config/system-settings';
+import { REPORT_CONFIG_ERROR_KEYS } from '../../../15-report-builder/data-access/report-config.validation';
 import { AuditFilters } from '../../data-access/admin-audit.models';
 import {
   AdminAuditFiltersComponent,
@@ -24,11 +31,19 @@ describe('AdminAuditFiltersComponent', () => {
   let emitted: AuditFilters[];
   /** What the bar emitted on start, before any test touched it. */
   let initial: AuditFilters[];
+  let settingsSignal: WritableSignal<SystemSettings>;
 
   beforeEach(async () => {
+    settingsSignal = signal<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
     await TestBed.configureTestingModule({
       imports: [AdminAuditFiltersComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        {
+          provide: SystemSettingsService,
+          useValue: { settings: settingsSignal.asReadonly() },
+        },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(AdminAuditFiltersComponent);
     component = fixture.componentInstance;
@@ -287,23 +302,22 @@ describe('AdminAuditFiltersComponent', () => {
     return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`#${id}`);
   }
 
-  it('customPeriod_chosen_prefillsTheLastWeekAndAppliesIt', () => {
+  it('customPeriod_chosen_prefillsTheConfiguredDefaultPeriodAndAppliesIt', () => {
     // GIVEN the bar on its default period, whose days are empty
 
     // WHEN the ADMIN picks "Rango de fechas"
     component.setPeriod('custom');
     settle();
 
-    // THEN both days are filled in: from a week ago up to today, which are the bounds of "7 días"
-    expect(component.customFrom()).toBe(dayOf(-7));
+    // THEN both days are filled in with the last N configured days (30 by default, SYS-05)
+    expect(component.customFrom()).toBe(dayOf(-29));
     expect(component.customTo()).toBe(dayOf(0));
-    expect(dateInput('customFrom')?.value).toBe(dayOf(-7));
+    expect(dateInput('customFrom')?.value).toBe(dayOf(-29));
     expect(dateInput('customTo')?.value).toBe(dayOf(0));
-    expect(defaultBounds().from.slice(0, 10)).toBe(dayOf(-7));
     // AND the range is valid, so it applies at once
     expect((fixture.nativeElement as HTMLElement).querySelector('#customRangeError')).toBeNull();
     expect(emitted.at(-1)).toEqual(
-      expect.objectContaining({ from: `${dayOf(-7)}T00:00`, to: `${dayOf(0)}T23:59` }),
+      expect.objectContaining({ from: `${dayOf(-29)}T00:00`, to: `${dayOf(0)}T23:59` }),
     );
   });
 
@@ -329,9 +343,23 @@ describe('AdminAuditFiltersComponent', () => {
     // WHEN the custom range is chosen again
     component.setPeriod('custom');
 
-    // THEN it starts from the last week again, not from the old days
-    expect(component.customFrom()).toBe(dayOf(-7));
+    // THEN it starts from the configured default period again, not from the old days
+    expect(component.customFrom()).toBe(dayOf(-29));
     expect(component.customTo()).toBe(dayOf(0));
+  });
+
+  it('customPeriod_updatesDefaultFromReactivelyWhenSys05DefaultDaysChangesWithoutReload', () => {
+    component.setPeriod('custom');
+    settle();
+    expect(component.customFrom()).toBe(dayOf(-29));
+
+    settingsSignal.set({
+      ...DEFAULT_SYSTEM_SETTINGS,
+      reportLimits: { minDays: 7, defaultDays: 14, maxDays: 180 },
+    });
+    settle();
+
+    expect(component.customFrom()).toBe(dayOf(-13));
   });
 
   it('clear_afterACustomRange_goesBackToTheDefaultPeriodWithNoDays', () => {
@@ -428,20 +456,46 @@ describe('AdminAuditFiltersComponent', () => {
     expect(emitted).toEqual([]);
   });
 
-  it('rangeError_fixed_queriesTheFixedRange', () => {
-    // GIVEN an inverted range, which queried nothing
+  it('rangeError_customPeriodShorterThanMinDays_queriesNothingAndShowsClearError', () => {
     component.period.set('custom');
-    component.customFrom.set('2026-09-28');
+    component.customFrom.set('2026-09-25');
     component.customTo.set('2026-09-27');
     settle();
 
-    // WHEN the end date is fixed
+    expect(component.rangeError()).toBe(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_SHORT);
+    expect(component.currentFilters()).toBeNull();
+    expect(emitted).toEqual([]);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('#customRangeError')?.textContent?.trim()).toContain('7');
+  });
+
+  it('rangeError_customPeriodLongerThanMaxDays_queriesNothingAndShowsClearError', () => {
+    component.period.set('custom');
+    component.customFrom.set('2026-01-01');
+    component.customTo.set('2026-09-27');
+    settle();
+
+    expect(component.rangeError()).toBe(REPORT_CONFIG_ERROR_KEYS.PERIOD_TOO_LONG);
+    expect(component.currentFilters()).toBeNull();
+    expect(emitted).toEqual([]);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('#customRangeError')?.textContent?.trim()).toContain('180');
+  });
+
+  it('rangeError_fixed_queriesTheFixedRange', () => {
+    // GIVEN an inverted range, which queried nothing
+    component.period.set('custom');
+    component.customFrom.set('2026-09-20');
+    component.customTo.set('2026-09-19');
+    settle();
+
+    // WHEN the end date is fixed to a valid >=7 day range
     component.customTo.set('2026-09-30');
     settle();
 
     // THEN
     expect(emitted).toEqual([
-      expect.objectContaining({ from: '2026-09-28T00:00', to: '2026-09-30T23:59' }),
+      expect.objectContaining({ from: '2026-09-20T00:00', to: '2026-09-30T23:59' }),
     ]);
   });
 

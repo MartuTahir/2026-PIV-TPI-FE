@@ -128,7 +128,7 @@ describe('AdminAuditFiltersComponent query building', () => {
   it('periodSelect_changingToAPreset_clearsTheCustomDates', () => {
     // GIVEN a custom range already typed
     component.period.set('custom');
-    component.customFrom.set('2026-03-15');
+    component.customFrom.set('2026-03-10');
     component.customTo.set('2026-03-20');
 
     // WHEN the ADMIN switches to a preset
@@ -235,7 +235,7 @@ describe('AdminAuditFiltersComponent query building', () => {
     // GIVEN a custom range that was applied
     vi.useFakeTimers();
     component.setPeriod('custom');
-    component.customFrom.set('2026-03-15');
+    component.customFrom.set('2026-03-10');
     component.customTo.set('2026-03-20');
     fixture.detectChanges();
 
