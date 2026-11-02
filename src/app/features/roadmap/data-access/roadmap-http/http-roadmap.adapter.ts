@@ -1550,13 +1550,6 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
     );
   }
 
-  /**
-   * HU-05: detail of a content node, visible only if its unit is unlocked for the student.
-   * The backend takes the student from the Gateway principal (`hasRole('STUDENT')` only).
-   * A locked node comes back as `{ id, status: 'LOCKED' }`; a node of another course answers
-   * 403 `node.out-of-course` and a non-content node 409 `node.not-content`. Quiet: both readers
-   * (the world's reading panel and its content list) explain a failure, a 403 included.
-   */
   /** GET /nodes/{nodeId}/edit-log: the edits of the node, the most recent first (HU-41 CA6). */
   override getNodeEditLog(nodeId: string): Observable<NodeEditLogEntry[]> {
     return this.http
@@ -1567,6 +1560,13 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
       );
   }
 
+  /**
+   * HU-05: detail of a content node, visible only if its unit is unlocked for the student.
+   * The backend takes the student from the Gateway principal (`hasRole('STUDENT')` only).
+   * A locked node comes back as `{ id, status: 'LOCKED' }`; a node of another course answers
+   * 403 `node.out-of-course` and a non-content node 409 `node.not-content`. Quiet: both readers
+   * (the world's reading panel and its content list) explain a failure, a 403 included.
+   */
   override getNodeDetail(courseCohortId: string, nodeId: string): Observable<NodeDetail> {
     return this.http
       .get<ApiResponse<BackendNodeDetail>>(

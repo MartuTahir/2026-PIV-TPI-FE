@@ -142,7 +142,7 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
     const nodes = page.querySelector<HTMLElement>('#course-editor-panel-nodes');
     expect(page.querySelector('app-mentor-editor')).not.toBeNull();
     // Quiet: the tab shows a failed read in its own callout.
-    expect(mentors.fetch).toHaveBeenCalledWith(COURSE_SEED_ID, true);
+    expect(mentors.fetch).toHaveBeenCalledWith(COURSE_SEED_ID, { quiet: true });
     expect(page.querySelector<HTMLInputElement>('app-mentor-editor input')?.value).toBe('Marta');
     // Hidden, not destroyed: back on the nodes view the map keeps its zoom and position
     expect(nodes?.hidden).toBe(true);
@@ -265,6 +265,20 @@ describe('CourseEditorPageComponent (map of the course roadmap)', () => {
 
       await expect(answer).resolves.toBe(true);
       expect(editor.canLeave()).toBe(true);
+    });
+
+    it('lets a navigation away win over a tab change waiting on the same confirmation', async () => {
+      const { page, editor } = await openDirtyGuide();
+
+      page.querySelectorAll<HTMLElement>('[role="tab"]')[2].click();
+      await settle();
+      const answer = editor.canLeave();
+      editor.resolveGuideDiscard(true);
+      await settle();
+
+      await expect(answer).resolves.toBe(true);
+      // Only the navigation goes on: the tab asked for first is not opened on top of it.
+      expect(TestBed.inject(Router).url).toContain('tab=guia');
     });
   });
 

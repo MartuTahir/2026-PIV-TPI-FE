@@ -218,7 +218,7 @@ export class CourseEditorPageComponent implements LeaveConfirmable {
    */
   readonly mentorResource = rxResource({
     params: () => (this.guideOpened() && this.courseCohortId()) || undefined,
-    stream: ({ params }) => this.mentors.fetch(params, true),
+    stream: ({ params }) => this.mentors.fetch(params, { quiet: true }),
   });
 
   /**
@@ -249,6 +249,9 @@ export class CourseEditorPageComponent implements LeaveConfirmable {
    */
   canLeave(): boolean | Promise<boolean> {
     if (!this.guideDirty()) return true;
+    // A navigation away supersedes a tab change waiting on the same confirmation: discarding then
+    // leaves, instead of opening that tab and leaving too.
+    this.pendingTab = null;
     this.confirmGuideDiscard.set(true);
     this.leaveDecision ??= new Promise<boolean>(resolve => {
       this.leaveResolver = resolve;
