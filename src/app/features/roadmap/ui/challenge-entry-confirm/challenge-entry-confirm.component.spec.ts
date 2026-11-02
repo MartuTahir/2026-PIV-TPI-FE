@@ -31,8 +31,13 @@ describe('ChallengeEntryConfirmComponent', () => {
     fixture = TestBed.createComponent(ChallengeEntryConfirmComponent);
   });
 
-  function render(items: readonly EntryItem[] | null, blocked: readonly EntryItem[] = []): void {
+  function render(
+    items: readonly EntryItem[] | null,
+    blocked: readonly EntryItem[] = [],
+    acceptsItems = true,
+  ): void {
     fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('acceptsItems', acceptsItems);
     fixture.componentRef.setInput('courseId', 'c-1');
     fixture.componentRef.setInput('items', items);
     fixture.componentRef.setInput('blocked', blocked);
@@ -105,8 +110,8 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(text()).toContain('siguen equipados y no se gastan');
   });
 
-  it('says the student enters without items when the challenge blocks every equipped one', () => {
-    render([], [booster]);
+  it('says the student enters without items when the challenge takes none of them', () => {
+    render([], [booster], false);
 
     expect(text()).toContain('¿Entrás al desafío?');
     expect(text()).toContain('Tus ítems equipados no entran en este desafío');
@@ -114,6 +119,27 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(dialog()?.querySelector('generic-badge')).not.toBeNull();
     // Equipping is not the way in here: the hint would contradict the blocked list.
     expect(text()).not.toContain('equipalos en tu inventario');
+  });
+
+  it('still offers to equip items when the challenge takes other ones', () => {
+    render([], [booster], true);
+
+    expect(text()).toContain('Tus ítems equipados no entran en este desafío');
+    expect(text()).toContain('equipalos en tu inventario');
+  });
+
+  it('warns that the challenge may still take fewer items than listed', () => {
+    render([shield]);
+
+    expect(text()).toContain('El desafío puede aceptar menos ítems');
+  });
+
+  it('marks a blocked item as idle, not as a failure', () => {
+    render([shield], [booster]);
+
+    const badge = dialog()?.querySelector('generic-badge');
+    expect(badge?.getAttribute('tone')).toBe('neutral');
+    expect(badge?.querySelector('generic-icon')).not.toBeNull();
   });
 
   it('shows no blocked list when the challenge leaves nothing out', () => {

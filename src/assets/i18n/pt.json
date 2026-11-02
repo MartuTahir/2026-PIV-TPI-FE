@@ -24955,6 +24955,7 @@
     "message": "Você tem itens equipados que servem neste desafio. Se entrar, eles ficam reservados para a tentativa e, ao terminar, são gastos conforme o resultado.",
     "listLabel": "Itens com que você entra",
     "count": "×{{ count }}",
+    "note": "O desafio pode aceitar menos itens: na tela da tentativa você vê com quais entrou.",
     "unequipHint": "Se não quiser usá-los, desequipe-os no seu inventário antes de entrar.",
     "confirm": "Entrar com os itens",
     "cancel": "Agora não",

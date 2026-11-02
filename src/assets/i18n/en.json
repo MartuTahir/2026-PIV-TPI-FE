@@ -24955,6 +24955,7 @@
     "message": "You have equipped items that work in this challenge. If you enter, they are reserved for the attempt and spent by its result when it ends.",
     "listLabel": "Items you enter with",
     "count": "×{{ count }}",
+    "note": "The challenge may accept fewer items: the attempt screen shows which ones you entered with.",
     "unequipHint": "If you do not want to use them, unequip them in your inventory before entering.",
     "confirm": "Enter with the items",
     "cancel": "Not now",

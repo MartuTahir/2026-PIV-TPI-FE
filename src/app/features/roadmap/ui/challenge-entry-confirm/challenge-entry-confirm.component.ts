@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
-import { GenericBadge, GenericConfirmModal, GenericItemIcon } from '@2026-p4-fe/ui';
+import { GenericBadge, GenericConfirmModal, GenericIcon, GenericItemIcon } from '@2026-p4-fe/ui';
 
 import { TPipe } from '../../../../core/i18n';
 import type { ItemArt } from '../../../accounting/data-access/item-art';
@@ -25,7 +25,14 @@ interface EntryItemGroup {
  */
 @Component({
   selector: 'app-challenge-entry-confirm',
-  imports: [GenericBadge, GenericConfirmModal, GenericItemIcon, InventoryLinkComponent, TPipe],
+  imports: [
+    GenericBadge,
+    GenericConfirmModal,
+    GenericIcon,
+    GenericItemIcon,
+    InventoryLinkComponent,
+    TPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <generic-confirm-modal
@@ -38,48 +45,69 @@ interface EntryItemGroup {
       (cancelled)="cancelled.emit()"
     >
       @if (hasItems()) {
-        <ul class="items" [attr.aria-label]="'attemptEntry.listLabel' | t">
-          @for (group of groups(); track group.name) {
-            <li class="item">
-              <generic-item-icon
-                [kind]="group.art.kind"
-                [tier]="group.art.tier"
-                [variant]="group.art.variant ?? 'default'"
-                [size]="28"
-              />
-              <span>{{ group.name }}</span>
-              @if (group.count > 1) {
-                <span class="count">{{ 'attemptEntry.count' | t: { count: group.count } }}</span>
-              }
-            </li>
-          }
-        </ul>
-        <p class="note">{{ 'attemptEntry.unequipHint' | t }}</p>
-      } @else if (!unknown() && blockedGroups().length === 0) {
-        <!-- With every equipped item blocked, equipping is not the way in: the hint would contradict the list. -->
-        <p class="note">{{ 'attemptEntry.noItems.inventoryHint' | t }}</p>
+        <div class="group">
+          <ul class="items" [attr.aria-label]="'attemptEntry.listLabel' | t">
+            @for (group of groups(); track group.name) {
+              <li class="item">
+                <generic-item-icon
+                  [kind]="group.art.kind"
+                  [tier]="group.art.tier"
+                  [variant]="group.art.variant ?? 'default'"
+                  [size]="28"
+                />
+                <span>{{ group.name }}</span>
+                @if (group.count > 1) {
+                  <span class="count">{{ 'attemptEntry.count' | t: { count: group.count } }}</span>
+                }
+              </li>
+            }
+          </ul>
+          <!-- The front sees the node's rules, not the challenge's own effects and cap: the Motor
+             may still take fewer items than listed. -->
+          <div class="notes">
+            <p>{{ 'attemptEntry.note' | t }}</p>
+            <p>{{ 'attemptEntry.unequipHint' | t }}</p>
+          </div>
+        </div>
+      } @else if (!unknown() && acceptsItems()) {
+        <!-- Only when the challenge takes some item: otherwise equipping is not the way in. -->
+        <div class="notes">
+          <p>{{ 'attemptEntry.noItems.inventoryHint' | t }}</p>
+        </div>
       }
       @if (blockedGroups().length > 0) {
-        <ul class="items" [attr.aria-label]="'attemptEntry.blocked.listLabel' | t">
-          @for (group of blockedGroups(); track group.name) {
-            <li class="item blocked">
-              <generic-item-icon
-                [kind]="group.art.kind"
-                [tier]="group.art.tier"
-                [variant]="group.art.variant ?? 'default'"
-                [size]="28"
-              />
-              <span>{{ group.name }}</span>
-              @if (group.count > 1) {
-                <span class="count">{{ 'attemptEntry.count' | t: { count: group.count } }}</span>
-              }
-              <generic-badge tone="danger" size="sm">
-                {{ 'attemptEntry.blocked.badge' | t }}
-              </generic-badge>
-            </li>
-          }
-        </ul>
-        <p class="note">{{ 'attemptEntry.blocked.note' | t }}</p>
+        <div class="group blocked-group">
+          <ul class="items" [attr.aria-label]="'attemptEntry.blocked.listLabel' | t">
+            @for (group of blockedGroups(); track group.name) {
+              <li class="item blocked">
+                <generic-item-icon
+                  [kind]="group.art.kind"
+                  [tier]="group.art.tier"
+                  [variant]="group.art.variant ?? 'default'"
+                  [size]="28"
+                />
+                <!-- The badge sits next to the name, or under it when the name is long. -->
+                <span class="blocked-text">
+                  <span class="name">
+                    {{ group.name }}
+                    @if (group.count > 1) {
+                      <span class="count">
+                        {{ 'attemptEntry.count' | t: { count: group.count } }}
+                      </span>
+                    }
+                  </span>
+                  <generic-badge tone="neutral" appearance="outline" size="sm">
+                    <generic-icon name="lock" [size]="14" />
+                    {{ 'attemptEntry.blocked.badge' | t }}
+                  </generic-badge>
+                </span>
+              </li>
+            }
+          </ul>
+          <div class="notes">
+            <p>{{ 'attemptEntry.blocked.note' | t }}</p>
+          </div>
+        </div>
       }
       <!-- Always there, to unequip items or to equip some before entering. Leaving for the
            inventory declines the entry, so nothing stays waiting for an answer. -->
@@ -101,6 +129,11 @@ export class ChallengeEntryConfirmComponent {
    * their effect): they are shown as blocked, stay equipped and are not spent.
    */
   readonly blocked = input<readonly EntryItem[]>([]);
+  /**
+   * Whether the challenge takes some item at all: when it takes none, the hint to equip items in
+   * the inventory is not shown, since equipping is not the way in.
+   */
+  readonly acceptsItems = input(true);
   /** Cohort id of the course, for the link to the inventory. */
   readonly courseId = input.required<string>();
 
