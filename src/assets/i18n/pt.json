@@ -12633,7 +12633,6 @@
         "whitelist": "Solicitações de acesso",
         "parameters": "Parâmetros do curso",
         "legalTerms": "Termos e Condições",
-        "iaGovernance": "Alertas de IA",
         "providers": "Fornecedores LLM",
         "models": "Modelos LLM",
         "calibration": "Calibração",
@@ -30759,50 +30758,6 @@
         "server": "O servidor de calibração não está respondendo ou teve um problema interno. Tente novamente em alguns instantes.",
         "generic": "Não foi possível obter o status de calibração do curso. Verifique sua conexão e tente novamente."
       }
-    },
-    "alerts": {
-      "title": "Governança de IA",
-      "subtitle": "Alertas de calibração para os cursos pelos quais você é responsável.",
-      "filterLabel": "Filtrar por curso",
-      "filterPlaceholder": "Identificador do curso",
-      "loading": "Carregando alertas de governança...",
-      "loadErrorTitle": "Erro ao carregar alertas",
-      "retry": "Tentar novamente",
-      "retryAria": "Tentar carregar de novo os alertas de governança",
-      "emptyRegion": "Sem alertas de governança",
-      "emptyTitle": "Nenhum alerta de governança",
-      "unread": "Alerta não lido",
-      "course": "Curso",
-      "detected": "Detectado",
-      "deviation": "Desvio",
-      "openConsole": "Abrir console",
-      "openConsoleAria": "Abrir o console de calibração do curso {{ course }}",
-      "markRead": "Marcar como lido",
-      "markReadAria": "Marcar como lido o alerta do curso {{ course }}",
-      "event": {
-        "CURSO_SIN_CALIBRACION": "Curso sem calibração aprovada",
-        "DESVIO_RECALIBRACION": "Desvio na recalibração"
-      },
-      "severity": {
-        "ADVERTENCIA": "Aviso",
-        "CRITICA": "Crítica",
-        "label": "Gravidade: {{ severity }}"
-      },
-      "loadErrors": {
-        "forbidden": "Você não tem permissão para consultar alertas de governança da plataforma.",
-        "offline": "Não foi possível conectar ao servidor. Verifique sua conexão com a Internet e tente novamente.",
-        "server": "O servidor não pôde processar a solicitação de alerta. Tente novamente em alguns instantes.",
-        "generic": "Falha ao obter alertas de governança do servidor. Tente novamente em alguns instantes."
-      },
-      "empty": {
-        "filtered": "Nenhum curso corresponde ao filtro aplicado.",
-        "none": "Não há cursos com problemas de calibração pendentes."
-      },
-      "noun": "alertas",
-      "errors": {
-        "markAsReadTitle": "Não foi possível atualizar o alerta",
-        "markAsRead": "Não conseguimos marcar o alerta como lido. Pressione «Marcar como lido» de novo; se continuar falhando, recarregue a página."
-      }
     }
   },
   "grading": {
@@ -30849,7 +30804,6 @@
     "courseBuilder": "Construtor de Curso",
     "badge": "Insígnia",
     "survey": "Responder à pesquisa",
-    "iaAlerts": "Alertas de IA",
     "iaCalibration": "Calibração do Curso",
     "notificationTriggers": "Gatilhos de notificação",
     "chest": "Baú",

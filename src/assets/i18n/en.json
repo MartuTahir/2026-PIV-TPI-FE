@@ -12633,7 +12633,6 @@
         "whitelist": "Access requests",
         "parameters": "Course parameters",
         "legalTerms": "Terms and Conditions",
-        "iaGovernance": "AI alerts",
         "providers": "LLM providers",
         "models": "LLM models",
         "calibration": "Calibration",
@@ -30627,50 +30626,6 @@
         "server": "The calibration server is not responding or had an internal problem. Try again in a moment.",
         "generic": "We couldn't get the calibration status of the course. Check your connection and try again."
       }
-    },
-    "alerts": {
-      "title": "AI governance",
-      "subtitle": "Calibration alerts of the courses you are responsible for.",
-      "filterLabel": "Filter by course",
-      "filterPlaceholder": "Course identifier",
-      "loading": "Loading governance alerts...",
-      "loadErrorTitle": "Error loading the alerts",
-      "retry": "Retry",
-      "retryAria": "Retry loading the governance alerts",
-      "emptyRegion": "No governance alerts",
-      "emptyTitle": "There are no governance alerts",
-      "unread": "Unread alert",
-      "course": "Course",
-      "detected": "Detected",
-      "deviation": "Deviation",
-      "openConsole": "Open console",
-      "openConsoleAria": "Open the calibration console of the course {{ course }}",
-      "markRead": "Mark as read",
-      "markReadAria": "Mark the alert of the course {{ course }} as read",
-      "event": {
-        "CURSO_SIN_CALIBRACION": "Course without an approved calibration",
-        "DESVIO_RECALIBRACION": "Deviation in the recalibration"
-      },
-      "severity": {
-        "ADVERTENCIA": "Warning",
-        "CRITICA": "Critical",
-        "label": "Severity: {{ severity }}"
-      },
-      "loadErrors": {
-        "forbidden": "You do not have permission to view the governance alerts of the platform.",
-        "offline": "We couldn't reach the server. Check your internet connection and try again.",
-        "server": "The server could not process the alerts request. Please try again in a moment.",
-        "generic": "We couldn't get the governance alerts from the server. Try again in a moment."
-      },
-      "empty": {
-        "filtered": "No course matches the applied filter.",
-        "none": "There are no courses with pending calibration problems."
-      },
-      "noun": "alerts",
-      "errors": {
-        "markAsReadTitle": "We could not update the alert",
-        "markAsRead": "We could not mark the alert as read. Press \"Mark as read\" again; if it keeps failing, reload the page."
-      }
     }
   },
   "grading": {
@@ -30717,7 +30672,6 @@
     "courseBuilder": "Course builder",
     "badge": "Badge",
     "survey": "Answer survey",
-    "iaAlerts": "AI alerts",
     "iaCalibration": "Course calibration",
     "notificationTriggers": "Notification triggers",
     "chest": "Chest",

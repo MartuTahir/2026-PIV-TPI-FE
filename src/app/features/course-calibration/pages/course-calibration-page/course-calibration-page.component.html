@@ -20,9 +20,11 @@
         >
           {{ 'courses.calibration.aiStatusLink' | t }}
         </a>
-        <a genericButton variant="secondary" size="sm" routerLink="/admin/alerts">
-          {{ 'courses.calibration.aiAlertsLink' | t }}
-        </a>
+        @if (canSeeAlerts()) {
+          <a genericButton variant="secondary" size="sm" routerLink="/admin/alerts">
+            {{ 'courses.calibration.aiAlertsLink' | t }}
+          </a>
+        }
       </nav>
     }
   </header>

@@ -1,6 +1,23 @@
 import { inject } from '@angular/core';
-import { Routes } from '@angular/router';
+import { RedirectFunction, Router, Routes } from '@angular/router';
 import { I18nPort } from '../../core/i18n';
+import { organizationSlugFromUrl } from '../../core/organization/organization-slug.util';
+
+/**
+ * The old alerts screen is gone; its address and the console's root land on the alerts screen, inside
+ * the organization the person was in. An absolute `/admin/alerts` would drop the `/o/<slug>` prefix.
+ * A role that cannot open that screen is sent to its dashboard by the screen's own guard.
+ */
+const redirectToAlerts: RedirectFunction = route => {
+  const router = inject(Router);
+  const navigation = router.currentNavigation();
+  const attempted = navigation?.finalUrl ?? navigation?.initialUrl;
+  const slug = attempted ? organizationSlugFromUrl(router.serializeUrl(attempted)) : null;
+  return router.createUrlTree(slug ? ['/o', slug, 'admin', 'alerts'] : ['/admin', 'alerts'], {
+    queryParams: route.queryParams,
+    fragment: route.fragment ?? undefined,
+  });
+};
 
 /**
  * AI-governance console (G02 HU2/6, T06).
@@ -24,8 +41,8 @@ export const IA_GOVERNANCE_ROUTES: Routes = [
             m => m.CourseCalibrationPageComponent,
           ),
       },
-      { path: 'alerts', redirectTo: '/admin/alerts', pathMatch: 'full' },
-      { path: '', redirectTo: '/admin/alerts', pathMatch: 'full' },
+      { path: 'alerts', redirectTo: redirectToAlerts, pathMatch: 'full' },
+      { path: '', redirectTo: redirectToAlerts, pathMatch: 'full' },
     ],
   },
 ];

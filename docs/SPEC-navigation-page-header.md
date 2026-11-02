@@ -374,7 +374,6 @@ Reference the issue numbers in the `TODO(ui-kit#N)` comments.
 - `dashboard/pages/dashboard-page/dashboard-page.component.ts`
 - `harbor/pages/harbor-page/harbor-page.component.ts` · back-link
 - `ia-governance/pages/course-calibration-page/course-calibration-page.component.ts`
-- `ia-governance/pages/governance-alerts-page/governance-alerts-page.component.ts`
 - `notifications/pages/notifications-page/notifications-page.component.ts` · tabs
 - `onboarding/pages/avatar-selection-page/avatar-selection-page.component.ts`
 - `onboarding/pages/git-link-callback-page/git-link-callback-page.component.ts`

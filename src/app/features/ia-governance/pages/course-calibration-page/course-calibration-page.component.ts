@@ -22,6 +22,7 @@ import {
 import { LocalDateTimePipe, LocalDayPipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { valueOr } from '../../../../core/http';
+import { PermissionsService } from '../../../../core/services/permissions.service';
 import { CourseLookupService } from '../../../admin/data-access/course-lookup.service';
 import { UserLookupService } from '../../../admin/data-access/user-lookup.service';
 import { joinedPersonName } from '../../../chat/data-access/person-name';
@@ -84,14 +85,16 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
           </h1>
           <p class="course-name">{{ courseName() }}</p>
         </div>
-        <generic-button
-          variant="ghost"
-          size="sm"
-          routerLink="/admin/alerts"
-          [attr.aria-label]="'iaGovernance.calibration.seeAllAria' | t"
-        >
-          {{ 'iaGovernance.calibration.seeAll' | t }}
-        </generic-button>
+        @if (canSeeAlerts()) {
+          <generic-button
+            variant="ghost"
+            size="sm"
+            routerLink="/admin/alerts"
+            [attr.aria-label]="'iaGovernance.calibration.seeAllAria' | t"
+          >
+            {{ 'iaGovernance.calibration.seeAll' | t }}
+          </generic-button>
+        }
       </header>
 
       @if (calibrationResource.isLoading()) {
@@ -305,6 +308,10 @@ export class CourseCalibrationPageComponent {
   private readonly courseLookup = inject(CourseLookupService);
   private readonly userLookup = inject(UserLookupService);
   private readonly i18n = inject(I18nPort);
+  private readonly permissions = inject(PermissionsService);
+
+  /** The alerts screen is admin-only: a teacher following their own alert must not be sent to it. */
+  readonly canSeeAlerts = computed(() => this.permissions.can('manageAlertThresholds'));
 
   /** Locale of the language, for the numbers of the template. */
   protected readonly locale = computed(() => this.i18n.locale());
