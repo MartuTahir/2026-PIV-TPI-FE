@@ -22,6 +22,11 @@
       }
     }
   },
+  "legalText": {
+    "newTab": "(abre en otra pestaña)",
+    "table": "Tabla",
+    "footnotes": "Notas"
+  },
   "termsAcceptance": {
     "loading": "Cargando los términos vigentes…",
     "loadError": "No pudimos cargar los términos vigentes. Probá de nuevo en unos segundos.",
@@ -89,6 +94,7 @@
       "action": "Volver al inicio"
     },
     "byCode": {
+      "PAYLOAD_TOO_LARGE": "El contenido que enviaste supera el tamaño máximo permitido. Reducilo y volvé a intentar.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "Para crear o guardar un práctico necesitás vincular tu cuenta de GitHub y completar tu usuario y correo de autor. Vinculalos desde tu perfil y volvé a intentar.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Ese formato no conserva todas las preguntas o sus criterios. Elegí JSON para descargar el banco completo.",
@@ -11059,6 +11065,10 @@
         "showingRange": "Mostrando {{ from }}–{{ to }} de {{ total }} movimientos",
         "filterAction": "Movimiento",
         "allActions": "Todos",
+
+        "filterRole": "Rol",
+
+        "allRoles": "Todos",
         "filterVersion": "Versión",
         "filterVersionPlaceholder": "Ej. 1.0.4",
         "filterUser": "Persona",
@@ -11132,6 +11142,7 @@
       "cancelScheduleConfirmText": "La versión volverá a estar en estado borrador y no entrará en vigencia automáticamente. También se les avisa a los usuarios que ya habían visto el aviso de esta versión que el lanzamiento se canceló.",
       "errors": {
         "validation": "Revisá el contenido: falta algo en el idioma de resguardo (fallback).",
+        "tooLarge": "El contenido es demasiado largo: entre todos los roles e idiomas supera el máximo de {{ maxKb }} KB. Acortá el texto y volvé a guardar.",
         "saveFailed": "No pudimos guardar el borrador. Probá de nuevo en unos segundos.",
         "scheduleFailed": "No pudimos programar la versión. Probá de nuevo en unos segundos.",
         "cancelScheduleFailed": "No pudimos cancelar la programación. Probá de nuevo en unos segundos.",

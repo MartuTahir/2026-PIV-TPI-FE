@@ -22,6 +22,11 @@
       }
     }
   },
+  "legalText": {
+    "newTab": "(opens in another tab)",
+    "table": "Table",
+    "footnotes": "Notes"
+  },
   "termsAcceptance": {
     "loading": "Loading the current terms…",
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
@@ -89,6 +94,7 @@
       "action": "Back to start"
     },
     "byCode": {
+      "PAYLOAD_TOO_LARGE": "What you sent exceeds the maximum allowed size. Reduce it and try again.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
@@ -11059,6 +11065,10 @@
         "showingRange": "Showing {{ from }}–{{ to }} of {{ total }} entries",
         "filterAction": "Entry",
         "allActions": "All",
+
+        "filterRole": "Role",
+
+        "allRoles": "All",
         "filterVersion": "Version",
         "filterVersionPlaceholder": "E.g. 1.0.4",
         "filterUser": "Person",
@@ -11132,6 +11142,7 @@
       "cancelScheduleConfirmText": "The version will return to draft status and will not take effect automatically. Users who already saw this version's notice will also be told the launch was cancelled.",
       "errors": {
         "validation": "Check the content: something is missing in the fallback language.",
+        "tooLarge": "The content is too long: across all roles and languages it exceeds the {{ maxKb }} KB limit. Shorten the text and save again.",
         "saveFailed": "We couldn't save the draft. Try again in a few seconds.",
         "scheduleFailed": "We couldn't schedule the version. Try again in a few seconds.",
         "cancelScheduleFailed": "We couldn't cancel the schedule. Try again in a few seconds.",
