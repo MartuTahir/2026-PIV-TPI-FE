@@ -16457,10 +16457,6 @@
         "percentile": "Percentil",
         "ofTotal": "{{ position }} de {{ total }}"
       },
-      "agenda": {
-        "title": "Próximos desafíos",
-        "soon": "Muy pronto vas a poder ver acá tus fechas límite y entregas."
-      },
       "staff": {
         "routeTitle": "Progreso del alumno",
         "practical": {

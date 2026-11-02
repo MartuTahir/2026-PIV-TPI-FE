@@ -354,20 +354,6 @@
       </section>
     </div>
   </generic-section-card>
-
-  @if (!isStaff()) {
-    <generic-section-card
-      [title]="'dashboard.studentProgress.agenda.title' | t"
-      icon="calendar"
-      [headingLevel]="2"
-    >
-      <div class="agenda">
-        <generic-callout tone="info" density="compact" [live]="false">
-          {{ 'dashboard.studentProgress.agenda.soon' | t }}
-        </generic-callout>
-      </div>
-    </generic-section-card>
-  }
 </section>
 
 <!-- One way to fail for every block: what happened and the way to try again. -->
