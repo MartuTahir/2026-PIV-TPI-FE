@@ -42,7 +42,7 @@ import type {
   ItemScope,
   ItemScopeSection,
 } from '../../data-access/accounting.models';
-import { loadRowPreferences, saveRowPreferences } from '../../data-access/bag-row-preferences';
+import type { BackendEquipSelectionItem } from '../../data-access/accounting-http/backend-accounting.dto';
 import {
   BAG_ROWS,
   SLOTS_PER_ROW,
@@ -50,10 +50,11 @@ import {
   canEquipIn,
   firstFreeSlot,
   freeSlotFrom,
-  layoutPreferences,
+  layoutIds,
   layoutSelection,
   placeUnit,
   removeUnit,
+  scopeOfRow,
   slotOf,
   unitIds,
 } from '../../data-access/equip-layout';
@@ -72,6 +73,7 @@ import {
 } from '../../data-access/inventory-filters';
 import type { InventoryFilters, InventorySort } from '../../data-access/inventory-filters';
 import { tileScope } from '../../data-access/item-art';
+import type { ItemLedgerEntry } from '../../data-access/item-ledger';
 import { AccountingItemSlotComponent } from '../accounting-item-slot/accounting-item-slot.component';
 import { InventoryFiltersComponent } from '../inventory-filters/inventory-filters.component';
 import type { FilterMenu } from '../inventory-filters/inventory-filters.component';
@@ -81,6 +83,7 @@ import type {
   SuitcaseDragData,
   SuitcaseRow,
 } from '../inventory-suitcase/inventory-suitcase.component';
+import { ItemLedgerComponent } from '../item-ledger/item-ledger.component';
 import type { StashMove } from '../item-viewer-3d/item-viewer-3d.component';
 import type { ItemModelBuilder } from '../item-viewer-3d/item-viewer-3d.component';
 import { buildBackpackModel } from '../accounting-backpack/backpack-model';
@@ -155,6 +158,7 @@ type Picked = { from: 'pool'; itemId: string } | { from: 'slot'; instanceId: str
     InventoryFiltersComponent,
     InventoryItemPopupComponent,
     InventorySuitcaseComponent,
+    ItemLedgerComponent,
     HelpHintComponent,
     HelpHintBesideTitleDirective,
   ],
@@ -171,8 +175,15 @@ export class EconomyInventoryComponent {
   /** Key of the message about the last save, when it did not go through. */
   readonly saveError = input<string | null>(null);
 
-  /** Emitted with every instance that must stay EQUIPPED after a change of the backpack. */
-  readonly selectionChange = output<string[]>();
+  /** Item movements of the ledger beside the list; the map menu does not show it. */
+  readonly ledgerEntries = input<readonly ItemLedgerEntry[]>([]);
+  readonly ledgerLoading = input(false);
+  readonly ledgerError = input(false);
+
+  /** Emitted with every instance that must stay EQUIPPED, and its row, after a change of the backpack. */
+  readonly selectionChange = output<BackendEquipSelectionItem[]>();
+  /** Asks to read the item ledger again after a failure. */
+  readonly ledgerRetry = output<void>();
 
   /** Definition of the item statuses, in the help button beside the title. */
   protected readonly help = ACCOUNTING_HELP_TOPICS;
@@ -194,13 +205,13 @@ export class EconomyInventoryComponent {
   /** A computed so the resets below only follow the id, not every refresh of the course. */
   private readonly courseId = computed(() => this.course().courseId);
 
-  /** Row the student put each unit in, kept by this browser for the course. */
-  private readonly preferences = linkedSignal(() => loadRowPreferences(this.courseId()));
-
-  /** The backpack: what Accounting reports as EQUIPPED, changed by the student until it saves. */
+  /**
+   * The backpack: what Accounting reports as EQUIPPED, each unit in the row Accounting keeps for
+   * it, changed by the student until it saves.
+   */
   protected readonly layout = linkedSignal<readonly AccountingItem[], BagLayout>({
     source: () => this.course().equippedItems,
-    computation: equipped => buildLayout(equipped, untracked(this.preferences)),
+    computation: equipped => buildLayout(equipped),
   });
 
   /** What the student picked; it resets when the student moves to another course. */
@@ -323,7 +334,7 @@ export class EconomyInventoryComponent {
 
   /** Every item the student can move, by id: the available and the equipped units together. */
   private readonly stock = computed(() => {
-    const placed = new Set(layoutSelection(this.layout()));
+    const placed = new Set(layoutIds(this.layout()));
     const { unlockedItems, equippedItems } = this.course();
     const entries = new Map<string, StockEntry>();
     for (const item of [...unlockedItems, ...equippedItems]) {
@@ -358,7 +369,7 @@ export class EconomyInventoryComponent {
     return byUnit;
   });
 
-  protected readonly placedCount = computed(() => layoutSelection(this.layout()).length);
+  protected readonly placedCount = computed(() => layoutIds(this.layout()).length);
   protected readonly capacity = BAG_ROWS.length * SLOTS_PER_ROW;
 
   protected readonly equippedLabel = computed(() => {
@@ -375,7 +386,7 @@ export class EconomyInventoryComponent {
     const items = this.unitItems();
     return BAG_ROWS.map(row => ({
       row,
-      section: sectionOfScope(row),
+      section: sectionOfScope(scopeOfRow(row)),
       filled: layout[row].some(id => id !== null),
       cells: layout[row].map((id, index) => {
         const item = id === null ? null : (items.get(id) ?? null);
@@ -559,7 +570,7 @@ export class EconomyInventoryComponent {
     this.i18n.lang();
     return {
       ...target,
-      scope: this.i18n.t(sectionOfScope(target.row).labelKey),
+      scope: this.i18n.t(sectionOfScope(scopeOfRow(target.row)).labelKey),
     };
   });
 
@@ -777,7 +788,7 @@ export class EconomyInventoryComponent {
 
   protected slotLabel(row: BagRow, item: AccountingItem | null, index = -1): string {
     this.i18n.lang();
-    const scope = this.i18n.t(sectionOfScope(row).labelKey);
+    const scope = this.i18n.t(sectionOfScope(scopeOfRow(row)).labelKey);
     if (item) return this.i18n.t('accounting.inventory.slotWith', { item: item.name, scope });
     return this.i18n.t(
       this.isTarget(row, index)
@@ -844,9 +855,6 @@ export class EconomyInventoryComponent {
 
   private commit(next: BagLayout): void {
     this.layout.set(next);
-    const preferences = { ...this.preferences(), ...layoutPreferences(next) };
-    this.preferences.set(preferences);
-    saveRowPreferences(this.courseId(), preferences);
     this.selectionChange.emit(layoutSelection(next));
   }
 }

@@ -37,6 +37,8 @@ export class HttpGroupProgressAdapter extends GroupProgressDataPort {
           ? {
               url: `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(course)}/groups/${encodeURIComponent(group)}/progress`,
               params: { page: page(), size: pageSize() },
+              // The page shows a failed read as its error state, with a retry: no toast on top.
+              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
             }
           : undefined;
       },

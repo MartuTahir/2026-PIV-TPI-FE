@@ -265,6 +265,34 @@ describe('AiCreditsCoursePageComponent', () => {
     expect(text()).toContain('42.000');
   });
 
+  it('puts the ghost clear before the primary apply in the period filter', async () => {
+    // The period filter lives in the usage detail; the budget screen has none.
+    setup(
+      {},
+      {
+        snapshot: {
+          data: { usageDetail: true },
+          paramMap: convertToParamMap({ courseId: COURSE }),
+          queryParamMap: convertToParamMap({}),
+        },
+        paramMap: new BehaviorSubject(convertToParamMap({ courseId: COURSE })),
+      },
+    );
+    expectOne(SUMMARY_URL).flush(course);
+    await settle();
+
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.filters generic-button'),
+    );
+
+    expect(buttons.map(button => button.textContent?.trim())).toEqual([
+      'admin.aiConsumption.credits.period.clear',
+      'admin.aiConsumption.credits.period.apply',
+    ]);
+    expect(buttons[0].querySelector('button')?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(buttons[1].querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(true);
+  });
+
   it('rejects half a period and sends a valid one', async () => {
     setup({ course: COURSE });
     expectOne(SUMMARY_URL).flush(course);

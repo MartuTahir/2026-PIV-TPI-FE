@@ -12,6 +12,7 @@ import { TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { CourseAccountingService } from '../../../accounting/data-access/course-accounting.service';
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import { BackendEquipSelectionItem } from '../../../accounting/data-access/accounting-http/backend-accounting.dto';
 import {
   equipmentRejectionKey,
   equipmentSaveErrorKey,
@@ -58,14 +59,17 @@ export class MenuEquipmentComponent {
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
 
-  /** Apply only the server's accepted equipment and ignore replies for a previous course. */
-  protected save(ids: string[]): void {
+  /**
+   * Saves the whole selection, each instance with its row. Applies only the server's accepted
+   * equipment and ignores replies for a previous course.
+   */
+  protected save(items: BackendEquipSelectionItem[]): void {
     const course = this.courseId();
     if (!course || this.saving()) return;
     this.saving.set(true);
     this.saveError.set(null);
     this.api
-      .replaceMyEquipment(course, ids)
+      .replaceMyEquipment(course, items)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -74,7 +78,7 @@ export class MenuEquipmentComponent {
           this.saveError.set(
             result.rejected.length ? equipmentRejectionKey(result.rejected) : null,
           );
-          this.accounting.applyEquipped(result.equipped);
+          this.accounting.applyEquipped(result.items);
         },
         error: (error: unknown) => {
           this.saving.set(false);

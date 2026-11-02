@@ -42,4 +42,23 @@ describe('GradingPlanItemPanelComponent', () => {
   it('keeps an explicitly empty styleChecks selection empty', () => {
     expect(checkboxes(render(styleItem({ styleChecks: [] })))).toEqual([false, false]);
   });
+
+  it('does not show the internal identifier of an AI criterion to the teacher', () => {
+    const fixture = render({
+      itemId: 'criterion_new_2',
+      source: 'NON_DETERMINISTIC',
+      refType: 'LLM_CRITERION',
+      refId: 'criterion_new_2',
+      weight: 20,
+      priority: 1,
+      minimum: null,
+      configuration: {
+        label: 'Nombres claros',
+        description: 'Las variables dicen qué guardan.',
+        params: {},
+      },
+    });
+
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('criterion_new_2');
+  });
 });

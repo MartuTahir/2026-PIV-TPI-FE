@@ -179,6 +179,40 @@ describe('TopbarComponent', () => {
     });
   });
 
+  it('offers "Mis credenciales de Git" right after the AI keys for a professor', () => {
+    trigger().click();
+    fixture.detectChanges();
+
+    const hrefs = Array.from(menu()!.querySelectorAll('a.menu-item')).map(item =>
+      item.getAttribute('href'),
+    );
+    const aiKeys = hrefs.indexOf('/profile/ai-keys');
+    const gitCredentials = hrefs.indexOf('/profile/git-credentials');
+
+    expect(aiKeys).toBeGreaterThanOrEqual(0);
+    expect(gitCredentials).toBe(aiKeys + 1);
+    expect(menu()!.textContent).toContain('navbar.account.gitCredentials');
+  });
+
+  it('hides the Git credentials for a student without the read capability', () => {
+    TestBed.inject(TokenStoreService).setFromMe({
+      ...meWithRole('STUDENT'),
+      organizationId: 'org-tup',
+      organizationSlug: 'tup',
+    });
+    fixture.componentRef.setInput('user', {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      role: 'STUDENT',
+    });
+    fixture.detectChanges();
+    trigger().click();
+    fixture.detectChanges();
+
+    expect(menu()!.querySelector('a[href="/profile/git-credentials"]')).toBeNull();
+    expect(menu()!.querySelector('a[href="/profile/ai-keys"]')).toBeNull();
+  });
+
   it('offers the light and dark theme in the account menu, with no color blind or dyslexia switch', () => {
     trigger().click();
     fixture.detectChanges();
@@ -373,6 +407,21 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('a[href^="/accounting"]')).toBeNull();
   });
 
+  it('offers the character modal button to professors and opens it when clicked', () => {
+    trigger().click();
+    fixture.detectChanges();
+
+    const charBtn = menu()?.querySelector<HTMLButtonElement>('.character-btn');
+    expect(charBtn).not.toBeNull();
+    expect(charBtn?.textContent).toContain('navbar.account.character');
+    expect(host().querySelector('app-character-modal')).toBeNull();
+
+    charBtn?.click();
+    fixture.detectChanges();
+
+    expect(host().querySelector('app-character-modal')).not.toBeNull();
+  });
+
   it('offers the character and inventory shortcuts to students', () => {
     fixture.componentRef.setInput('user', {
       firstName: 'Matías',
@@ -384,6 +433,7 @@ describe('TopbarComponent', () => {
     fixture.detectChanges();
 
     expect(menu()?.querySelector('a[href="/harbor?editor=true"]')).not.toBeNull();
+    expect(menu()?.querySelector('.character-btn')).toBeNull();
     expect(menu()?.querySelector('a[href="/accounting/inventory"]')).not.toBeNull();
     expect(menu()?.querySelector('a[href="/accounting"]')).toBeNull();
     expect(menu()?.querySelector('.legajo')).not.toBeNull();

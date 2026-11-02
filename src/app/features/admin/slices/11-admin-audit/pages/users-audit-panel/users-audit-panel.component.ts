@@ -22,9 +22,11 @@ import {
   GenericComboboxOption,
   GenericInput,
   GenericPagination,
-  GenericSelect,
+  GenericSearchField,
   GenericSelectOption,
   GenericSkeleton,
+  GenericViewToggle,
+  ViewMode,
 } from '@2026-p4-fe/ui';
 
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
@@ -36,7 +38,11 @@ import { ErrorStateComponent } from '../../../../../../core/ui/error-state/error
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { CsvColumn, ExportService } from '../../../../../../core/services/export.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
-import { AuditExportFormat, MAX_EXPORT_ROWS } from '../../data-access/admin-audit.models';
+import {
+  AUDIT_PAGE_SIZE_OPTIONS,
+  AuditExportFormat,
+  MAX_EXPORT_ROWS,
+} from '../../data-access/admin-audit.models';
 import { MISSING_VALUE } from '../../data-access/audit-entry.view';
 import { AdminAuditExportComponent } from '../../ui/admin-audit-export/admin-audit-export.component';
 import { UserLookupService } from '../../../../data-access/user-lookup.service';
@@ -52,8 +58,10 @@ import {
 import {
   UserAuditExportRow,
   toUserAuditExportRow,
+  userAuditActionLabel,
   userAuditActorLabel,
   userAuditKindLabel,
+  userAuditSubjectLabel,
 } from '../../data-access/users-audit.labels';
 import { refreshWhileVisible } from '../../data-access/audit-live-refresh';
 import { UsersAuditService } from '../../data-access/users-audit.service';
@@ -99,8 +107,9 @@ const PEOPLE_SEARCH_MIN_CHARS = 2;
     GenericCombobox,
     GenericInput,
     GenericPagination,
-    GenericSelect,
+    GenericSearchField,
     GenericSkeleton,
+    GenericViewToggle,
     MultiSelectDropdownComponent,
     TPipe,
     UsersAuditDrawerComponent,
@@ -140,10 +149,17 @@ export class UsersAuditPanelComponent {
   private readonly exportTruncated = signal(false);
   private readonly exportError = signal<unknown>(null);
 
-  readonly pageSize = USERS_AUDIT_PAGE_SIZE;
+  /** Whether the page shows as a table or as cards. */
+  readonly view = signal<ViewMode>('list');
+
+  /** Rows per page the ADMIN picked; users-service pages by number, so changing it starts over. */
+  readonly pageSize = signal(USERS_AUDIT_PAGE_SIZE);
+  readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
   /** Modules chosen; none means every module. */
   readonly kinds = signal<string[]>([]);
   readonly period = signal(DEFAULT_PERIOD);
+  /** Period the filter falls back to if its dropdown reports no choice. */
+  protected readonly defaultPeriod = DEFAULT_PERIOD;
   /** Days of the custom range (`yyyy-MM-dd`, local), used only when the period is `custom`. */
   readonly customFrom = signal('');
   readonly customTo = signal('');
@@ -160,6 +176,13 @@ export class UsersAuditPanelComponent {
   private readonly accountPicker = viewChild('accountPicker', { read: GenericCombobox });
   private readonly actorSearch = this.peopleSearch(() => this.actorPicker());
   private readonly accountSearch = this.peopleSearch(() => this.accountPicker());
+  /**
+   * The first accounts of the directory, asked once for both pickers: until a text is typed they
+   * list these, so the ADMIN picks a name instead of guessing one.
+   */
+  private readonly directory = rxResource({
+    stream: () => this.service.searchPeople(''),
+  });
   /** The people chosen, kept so their names stay on screen after a new search. */
   private readonly actorPerson = linkedSignal<number, AuditPerson | null>({
     source: this.scope,
@@ -171,10 +194,16 @@ export class UsersAuditPanelComponent {
   });
 
   readonly actorOptions = computed(() =>
-    this.personOptions(this.actorSearch.value() ?? [], this.actorPerson()),
+    this.personOptions(
+      this.actorSearch.value() ?? this.directory.value() ?? [],
+      this.actorPerson(),
+    ),
   );
   readonly accountOptions = computed(() =>
-    this.personOptions(this.accountSearch.value() ?? [], this.accountPerson()),
+    this.personOptions(
+      this.accountSearch.value() ?? this.directory.value() ?? [],
+      this.accountPerson(),
+    ),
   );
 
   readonly kindOptions = computed<MultiSelectOption[]>(() => {
@@ -213,6 +242,7 @@ export class UsersAuditPanelComponent {
       from,
       to,
       page: this.page(),
+      pageSize: this.pageSize(),
       actor: this.actorId(),
       account: this.accountId(),
     };
@@ -244,6 +274,33 @@ export class UsersAuditPanelComponent {
   );
   readonly entries = computed(() => this.loadedPage()?.items ?? []);
   readonly total = computed(() => this.loadedPage()?.total ?? 0);
+
+  /**
+   * Text typed in the search box. users-service has no text search over its audit, so it narrows
+   * the rows of the page on screen only (by who, what, module, record, date and time); a new
+   * session starts without it.
+   */
+  readonly search = linkedSignal({ source: this.scope, computation: () => '' });
+
+  /** The rows of the page whose texts (as the table shows them) contain the search. */
+  readonly visibleEntries = computed<UserAuditEntry[]>(() => {
+    const wanted = this.search().trim().toLocaleLowerCase();
+    if (wanted === '') {
+      return this.entries();
+    }
+    this.i18n.lang();
+    const naming = { names: this.names(), resolving: this.userLookup.pending() };
+    return this.entries().filter(entry =>
+      [
+        userAuditActorLabel(this.i18n, entry, naming),
+        userAuditActionLabel(this.i18n, entry),
+        userAuditKindLabel(this.i18n, entry.entityType),
+        userAuditSubjectLabel(this.i18n, entry),
+        // The date and time as the table shows them, so "14:05" or "31/10" find their rows.
+        this.format.dateTime(entry.changedAt),
+      ].some(text => text.toLocaleLowerCase().includes(wanted)),
+    );
+  });
 
   readonly failure = computed<AuditErrorView | null>(() => {
     const error: unknown = this.auditResource.error();
@@ -287,7 +344,7 @@ export class UsersAuditPanelComponent {
     if (count === 0) {
       return '';
     }
-    const first = this.page() * this.pageSize + 1;
+    const first = this.page() * this.pageSize() + 1;
     this.i18n.lang();
     if (this.total() === 1) {
       return this.i18n.t('admin.backoffice.audit.table.rangeSingle');
@@ -365,14 +422,16 @@ export class UsersAuditPanelComponent {
 
   /** Filters by who wrote the states; '' for anyone. */
   setActor(id: string): void {
-    this.actorPerson.set(this.findPerson(this.actorSearch.value(), id));
+    this.actorPerson.set(this.findPerson(this.actorSearch.value() ?? this.directory.value(), id));
     this.actorId.set(id);
     this.restart();
   }
 
   /** Filters by the account whose own changes are wanted; '' for any. */
   setAccount(id: string): void {
-    this.accountPerson.set(this.findPerson(this.accountSearch.value(), id));
+    this.accountPerson.set(
+      this.findPerson(this.accountSearch.value() ?? this.directory.value(), id),
+    );
     this.accountId.set(id);
     this.restart();
   }
@@ -433,6 +492,16 @@ export class UsersAuditPanelComponent {
   goToPage(index: number): void {
     this.openRowId.set(null);
     this.page.set(Math.max(0, index));
+  }
+
+  /** Changes the rows per page and goes back to the first page: the old page number has no meaning. */
+  setPageSize(size: number): void {
+    if (!AUDIT_PAGE_SIZE_OPTIONS.includes(size) || size === this.pageSize()) {
+      return;
+    }
+    this.openRowId.set(null);
+    this.pageSize.set(size);
+    this.page.set(0);
   }
 
   showDetail(rowId: string): void {
@@ -511,6 +580,7 @@ export class UsersAuditPanelComponent {
     picker: () => GenericCombobox | undefined,
   ): ResourceRef<AuditPerson[] | undefined> {
     return rxResource({
+      // Only a text long enough asks: before it, the picker lists the shared directory.
       params: () => {
         const text = picker()?.query().trim() ?? '';
         return text.length >= PEOPLE_SEARCH_MIN_CHARS ? text : undefined;

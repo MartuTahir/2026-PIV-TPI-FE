@@ -3,7 +3,7 @@ import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, map, Observable, of, switchMap, throwError } from 'rxjs';
 
-import { HttpGenericService, errorStatus } from '../../../core/http';
+import { HttpGenericService, SafeResource, errorStatus, safeResource } from '../../../core/http';
 import { mapBlobProblem } from '../../../core/http/blob-problem';
 import { I18nPort } from '../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -306,14 +306,22 @@ export class CoursesService {
    * answers students too (their enrolled cohorts), not only professors and managers.
    * A student's cohorts come without `professorRole`, `settings` or `invitationCode`.
    * Returns the first page, up to `size` cohorts, optionally filtered by `status`.
+   * `quiet` skips the global toast for a caller that shows the failure itself.
    */
-  getMyCohorts(status?: CohortStatus, size = 100): Observable<MyCohortSummary[]> {
+  getMyCohorts(
+    status?: CohortStatus,
+    size = 100,
+    options: { quiet?: boolean } = {},
+  ): Observable<MyCohortSummary[]> {
     const params = new URLSearchParams({ page: '0', size: size.toString() });
     if (status) {
       params.set('status', status);
     }
     return this.httpService
-      .get<CourseCohortPageResponse>(`/course/course-cohorts/me?${params.toString()}`)
+      .get<CourseCohortPageResponse>(
+        `/course/course-cohorts/me?${params.toString()}`,
+        options.quiet ? inlineErrorOptions() : undefined,
+      )
       .pipe(map(page => page.content ?? []));
   }
 
@@ -344,6 +352,24 @@ export class CoursesService {
         ...quietOptions(options.quiet),
       };
     });
+  }
+
+  /**
+   * Active cohorts of the authenticated user for the shell's course switcher. It loads only
+   * while `enabled` answers true, and a failure stays silent: `value()` stays undefined instead of
+   * throwing, so the rest of the shell keeps working without the courses.
+   */
+  getMyActiveCohortsResource(enabled: () => boolean): SafeResource<CourseCohortPageResponse> {
+    return safeResource(
+      this.httpService.resource<CourseCohortPageResponse>(() =>
+        enabled()
+          ? {
+              url: '/course/course-cohorts/me?page=0&size=100&status=ACTIVE',
+              context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+            }
+          : undefined,
+      ),
+    );
   }
 
   /**

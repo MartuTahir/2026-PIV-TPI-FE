@@ -369,7 +369,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
     cohortResponse$ = of({
       id: 'course-1',
       courseBaseName: '',
-      settings: { display_name: 'Progamacion III' },
+      settings: { displayName: 'Progamacion III' },
     });
     const namedFixture = TestBed.createComponent(ChallengeStudentAttemptsPageComponent);
     namedFixture.detectChanges();
@@ -1035,7 +1035,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       component.courseName.set('Programación IV');
       const crumbs = bound?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/course-1/general' },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');

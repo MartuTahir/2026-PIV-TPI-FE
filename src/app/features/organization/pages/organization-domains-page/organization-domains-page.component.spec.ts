@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { of, throwError } from 'rxjs';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import { OrganizationScopedStorageService } from '../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { UserCapabilitiesService } from '../../../../core/services/user-capabilities.service';
@@ -23,6 +24,7 @@ describe('OrganizationDomainsPageComponent', () => {
   };
   const canRead = signal(true);
   const canWrite = signal(false);
+  const scope = signal('tpi:o:org-a:u:ana:');
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   const updateDomains = vi.fn(() => of(undefined));
 
@@ -33,6 +35,7 @@ describe('OrganizationDomainsPageComponent', () => {
     resource.reload.mockClear();
     canRead.set(true);
     canWrite.set(false);
+    scope.set('tpi:o:org-a:u:ana:');
     toast.success.mockClear();
     toast.error.mockClear();
     toast.info.mockClear();
@@ -42,6 +45,7 @@ describe('OrganizationDomainsPageComponent', () => {
       imports: [OrganizationDomainsPageComponent],
       providers: [
         provideSpanishI18n(),
+        { provide: OrganizationScopedStorageService, useValue: { scope: scope.asReadonly() } },
         {
           provide: PermissionsService,
           useValue: {
@@ -76,6 +80,12 @@ describe('OrganizationDomainsPageComponent', () => {
     fixture.detectChanges();
   }
 
+  function removeDomainChip(): void {
+    const remove = root().querySelector<HTMLElement>('app-allowed-domain-list generic-button');
+    remove?.dispatchEvent(new Event('click', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
   function clickByText(parent: ParentNode, selector: string, text: string): void {
     const control = Array.from(parent.querySelectorAll<HTMLElement>(selector)).find(element =>
       element.textContent?.includes(text),
@@ -84,7 +94,7 @@ describe('OrganizationDomainsPageComponent', () => {
     fixture.detectChanges();
   }
 
-  it('keeps the domain policy read-only without users.organization.write', () => {
+  it('keeps the domain policy read-only without the settings write grant (backoffice.settings.write)', () => {
     resource.value.set({ organizationId: 'org-1', allowedEmailDomains: ['frc.utn.edu.ar'] });
     resource.hasValue.set(true);
     fixture.detectChanges();
@@ -175,5 +185,40 @@ describe('OrganizationDomainsPageComponent', () => {
     clickByText(root(), 'generic-button', 'Reintentar');
     expect(root().textContent).toContain('No pudimos cargar los dominios permitidos');
     expect(resource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('saves an empty list: removing the last domain lifts the restriction', () => {
+    canWrite.set(true);
+    resource.value.set({ organizationId: 'org-1', allowedEmailDomains: ['frc.utn.edu.ar'] });
+    resource.hasValue.set(true);
+    fixture.detectChanges();
+
+    removeDomainChip();
+
+    expect(updateDomains).toHaveBeenCalledWith([]);
+    expect(resource.reload).toHaveBeenCalledOnce();
+    expect(toast.success).toHaveBeenCalledOnce();
+  });
+
+  it('drops the input typed for organization A when the scope changes to B', () => {
+    canWrite.set(true);
+    resource.value.set({ organizationId: 'org-a', allowedEmailDomains: ['a.edu'] });
+    resource.hasValue.set(true);
+    fixture.detectChanges();
+
+    fixture.componentInstance.domainInput.set('https://typed-for-a.example');
+    submitForm();
+    expect(root().textContent).toContain('Ingresá dominios válidos');
+
+    resource.value.set({ organizationId: 'org-b', allowedEmailDomains: ['b.edu'] });
+    scope.set('tpi:o:org-b:u:ana:');
+    fixture.detectChanges();
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.domainInput()).toBe('');
+    expect(root().textContent).not.toContain('Ingresá dominios válidos');
+    expect(root().textContent).toContain('b.edu');
+    expect(root().textContent).not.toContain('typed-for-a.example');
   });
 });

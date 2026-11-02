@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
@@ -8,11 +8,13 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericSpinner,
   GenericTabs,
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import { injectCourseName } from '../../data-access/course-name';
@@ -30,13 +32,10 @@ import { StreakComponent } from '../../ui/streak/streak.component';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /** Tabs of the course editor (T-69.2), plus the roadmaps of the course (T-57.3). */
-type EditorTab = 'nodes' | 'graph' | 'roadmaps' | 'guide' | 'badges';
+type EditorTab = 'nodes' | 'roadmaps' | 'guide' | 'badges';
 
 /** Child route of the roadmaps tab (T-57.3). */
 const ROADMAPS_PATH = 'roadmaps';
-
-/** Child route of the unified graph editor tab. */
-const GRAPH_PATH = 'graph';
 
 /** Child route of the badges tab; it reuses the existing badge catalog page. */
 const BADGES_PATH = 'badges';
@@ -44,7 +43,6 @@ const BADGES_PATH = 'badges';
 /** Child route of each tab that has its own page in the outlet; the nodes map is `map`. */
 const TAB_PATHS: Readonly<Record<string, string>> = {
   roadmaps: ROADMAPS_PATH,
-  graph: GRAPH_PATH,
   badges: BADGES_PATH,
 };
 
@@ -53,7 +51,7 @@ const GUIDE_TAB_PARAM = 'guia';
 
 /** Tabs that show one roadmap of the course, and so keep the picked one (`?roadmap=`, REPO-03). */
 function isRoadmapTab(id: string): boolean {
-  return id === 'nodes' || id === 'graph';
+  return id === 'nodes';
 }
 
 /**
@@ -81,6 +79,7 @@ function isRoadmapTab(id: string): boolean {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericConfirmModal,
     GenericSpinner,
     GenericTabs,
     TPipe,
@@ -88,7 +87,7 @@ function isRoadmapTab(id: string): boolean {
   templateUrl: './course-editor-page.component.html',
   styleUrl: './course-editor-page.component.css',
 })
-export class CourseEditorPageComponent {
+export class CourseEditorPageComponent implements LeaveConfirmable {
   readonly store = inject(RoadmapStore);
   private readonly route = inject(ActivatedRoute);
 
@@ -138,12 +137,11 @@ export class CourseEditorPageComponent {
 
   /**
    * Tab whose page the child route holds: the nodes map (default, as «Ver mapa» always opened),
-   * the roadmaps of the course (T-57.3), the learning map or the badges. The guide opens over it
+   * the roadmaps of the course (T-57.3) or the badges. The guide opens over it
    * without changing the route.
    */
   private readonly routedTab = computed<Exclude<EditorTab, 'guide'>>(() => {
     if (this.childPath() === ROADMAPS_PATH) return 'roadmaps';
-    if (this.childPath() === GRAPH_PATH) return 'graph';
     if (this.childPath() === BADGES_PATH) return 'badges';
     return 'nodes';
   });
@@ -152,7 +150,7 @@ export class CourseEditorPageComponent {
   readonly activeTab = computed<EditorTab>(() => (this.guideQuery() ? 'guide' : this.routedTab()));
 
   /**
-   * A non-primary roadmap is open on a tab that edits it (nodes or graph): the page says so and
+   * A non-primary roadmap is open on a tab that edits it (map): the page says so and
    * offers the way back to the list of roadmaps.
    */
   readonly showOtherRoadmap = computed(() => !!this.roadmapId() && isRoadmapTab(this.activeTab()));
@@ -164,10 +162,9 @@ export class CourseEditorPageComponent {
   readonly outletTab = this.routedTab;
 
   readonly tabs = computed(() => [
-    { id: 'nodes', label: this.i18n.t('courseEditor.tabNodes') },
+    { id: 'nodes', label: this.i18n.t('courseEditor.tabGraph') },
     { id: 'guide', label: this.i18n.t('courseEditor.tabGuide') },
     { id: 'roadmaps', label: this.i18n.t('courseEditor.tabRoadmaps') },
-    { id: 'graph', label: this.i18n.t('courseEditor.tabGraph') },
     { id: 'badges', label: this.i18n.t('courseEditor.tabBadges') },
   ]);
 
@@ -177,6 +174,16 @@ export class CourseEditorPageComponent {
    * @param id tab to open
    */
   selectTab(id: string): void {
+    // Leaving the guide tab unmounts its form: unsaved changes would be lost without a word.
+    if (this.activeTab() === 'guide' && id !== 'guide' && this.guideDirty()) {
+      this.pendingTab = id;
+      this.confirmGuideDiscard.set(true);
+      return;
+    }
+    this.openTab(id);
+  }
+
+  private openTab(id: string): void {
     if (id === 'guide') {
       void this.router.navigate([], {
         relativeTo: this.route,
@@ -186,9 +193,8 @@ export class CourseEditorPageComponent {
       });
       return;
     }
-    // The nodes and graph tabs edit the same roadmap, so a non-primary one (`?roadmap=`) stays
-    // open between them (REPO-03). The roadmaps tab drops it, and leaving that tab opens the
-    // primary roadmap.
+    // The map edits one roadmap (`?roadmap=`); the roadmaps tab drops it, and leaving that tab
+    // opens the primary roadmap.
     const keepRoadmap = isRoadmapTab(id) && this.childPath() !== ROADMAPS_PATH;
     const path = TAB_PATHS[id] ?? 'map';
     void this.router.navigate([path], {
@@ -206,10 +212,13 @@ export class CourseEditorPageComponent {
   /** The guide is only asked for once its tab is opened. */
   private readonly guideOpened = computed(() => this.activeTab() === 'guide');
 
-  /** The course's guide (T-69.2): name and look its teacher chose. */
+  /**
+   * The course's guide (T-69.2): name and look its teacher chose. Read quietly: the tab shows a
+   * failed read as its own callout, with a retry.
+   */
   readonly mentorResource = rxResource({
     params: () => (this.guideOpened() && this.courseCohortId()) || undefined,
-    stream: ({ params }) => this.mentors.fetch(params),
+    stream: ({ params }) => this.mentors.fetch(params, { quiet: true }),
   });
 
   /**
@@ -223,6 +232,62 @@ export class CourseEditorPageComponent {
 
   readonly mentorSaving = signal(false);
   readonly mentorError = signal('');
+
+  /** The guide form differs from what is saved: changing tab or leaving asks first. */
+  readonly guideDirty = signal(false);
+  /** Opens the «discard the guide changes?» confirmation. */
+  readonly confirmGuideDiscard = signal(false);
+  /** Tab asked for while the guide had unsaved changes; opened if the teacher discards them. */
+  private pendingTab: string | null = null;
+  /** The answer the router waits for, shared by repeated guard calls while the modal is open. */
+  private leaveDecision?: Promise<boolean>;
+  private leaveResolver?: (leave: boolean) => void;
+
+  /**
+   * Asked by `unsavedChangesGuard` on any navigation away from the course editor: with unsaved
+   * guide changes the teacher discards them or stays.
+   */
+  canLeave(): boolean | Promise<boolean> {
+    if (!this.guideDirty()) return true;
+    // A navigation away supersedes a tab change waiting on the same confirmation: discarding then
+    // leaves, instead of opening that tab and leaving too.
+    this.pendingTab = null;
+    this.confirmGuideDiscard.set(true);
+    this.leaveDecision ??= new Promise<boolean>(resolve => {
+      this.leaveResolver = resolve;
+    });
+    return this.leaveDecision;
+  }
+
+  /**
+   * Answer of the discard confirmation: discarding opens the tab that was asked for, or lets the
+   * navigation through; staying keeps the guide tab and what was typed.
+   */
+  resolveGuideDiscard(discard: boolean): void {
+    this.confirmGuideDiscard.set(false);
+    const tab = this.pendingTab;
+    this.pendingTab = null;
+    if (discard) {
+      this.guideDirty.set(false);
+      if (tab) this.openTab(tab);
+    }
+    this.leaveResolver?.(discard);
+    this.leaveResolver = undefined;
+    this.leaveDecision = undefined;
+  }
+
+  constructor() {
+    // Closing or reloading the browser tab with unsaved guide changes: the browser asks.
+    effect(onCleanup => {
+      if (!this.guideDirty() || typeof window === 'undefined') return;
+      const handler = (event: BeforeUnloadEvent): void => {
+        event.preventDefault();
+        event.returnValue = '';
+      };
+      window.addEventListener('beforeunload', handler);
+      onCleanup(() => window.removeEventListener('beforeunload', handler));
+    });
+  }
 
   /**
    * Saves the guide. Only the course's owner professor, ADMIN or GESTOR can: anyone else gets a

@@ -223,11 +223,11 @@
               [(value)]="toDraft"
               [error]="rangeError() ? ('admin.aiConsumption.credits.period.invalid' | t) : ''"
             />
-            <generic-button type="submit" variant="primary">
-              {{ 'admin.aiConsumption.credits.period.apply' | t }}
-            </generic-button>
             <generic-button variant="ghost" (click)="clearRange()">
               {{ 'admin.aiConsumption.credits.period.clear' | t }}
+            </generic-button>
+            <generic-button type="submit" variant="primary">
+              {{ 'admin.aiConsumption.credits.period.apply' | t }}
             </generic-button>
           </form>
         </div>

@@ -9,6 +9,7 @@ import {
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import { rxResource } from '@angular/core/rxjs-interop';
@@ -65,6 +66,7 @@ import { CodeLinePickerComponent } from '../../ui/code-line-picker/code-line-pic
 import { AttemptEntryComponent } from '../attempt-entry/attempt-entry.component';
 import { SqlAttemptComponent } from '../sql-attempt/sql-attempt.component';
 import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
+import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 
 /**
  * Debounce of the autosave, in milliseconds: each edit restarts it, so the answer is saved once
@@ -136,6 +138,7 @@ interface CodeSegment {
     GenericTitle,
     SqlAttemptComponent,
     TPipe,
+    AttemptItemsComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -144,6 +147,16 @@ interface CodeSegment {
       [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
     />
     <tpi-grade-review-notice [attemptId]="attemptId()" />
+    <!-- With which equipped items the student entered, and once graded which were spent. -->
+    @if (attemptId(); as id) {
+      <app-attempt-items
+        class="entry-items"
+        [courseId]="entryCourseId"
+        [challengeId]="entryChallengeId"
+        [attemptId]="id"
+        [settled]="settled()"
+      />
+    }
     @if (attemptResource.error()) {
       <generic-callout tone="danger" [title]="'inlineAttempt.loadFailedTitle' | t">
         <p>{{ 'inlineAttempt.loadFailedBody' | t }}</p>
@@ -166,7 +179,7 @@ interface CodeSegment {
       </generic-callout>
     } @else if (isSql()) {
       <!-- An SQL attempt reads its statement, schema and script from /sql, not from /inline. -->
-      <app-sql-attempt [attemptId]="attemptId()" />
+      <app-sql-attempt #sql [attemptId]="attemptId()" />
     } @else if (view(); as attempt) {
       <section class="attempt" aria-labelledby="inline-title">
         <header class="attempt-header">
@@ -663,7 +676,10 @@ export class PracticalAttemptPageComponent {
   });
   private readonly resultPolls = signal(0);
 
-  /** A result read follows the current attempt and is cancelled when its id changes. */
+  /**
+   * A result read follows the current attempt and is cancelled when its id changes. Quiet: its
+   * failure is the "result failed" callout with Retry.
+   */
   readonly resultResource = this.api.resultResource(() => {
     const id = this.attemptId();
     const attempt = this.view();
@@ -678,7 +694,7 @@ export class PracticalAttemptPageComponent {
     return attempt.status === 'SUBMITTED' || this.timeUp() || this.saveState() === 'closed'
       ? id
       : undefined;
-  });
+  }, true);
 
   /** Grade belonging to this attempt, from submission or the authoritative result resource. */
   readonly result = computed(() => {
@@ -691,6 +707,14 @@ export class PracticalAttemptPageComponent {
         : undefined)
     );
   });
+
+  /** The SQL attempt, which reads its own result: the page leaves it to it. */
+  private readonly sqlAttempt = viewChild<Pick<SqlAttemptComponent, 'result'>>('sql');
+
+  /** Whether the attempt has its grade, read by the page or, for an SQL attempt, by its screen. */
+  readonly settled = computed(
+    () => this.result() !== undefined || this.sqlAttempt()?.result() !== undefined,
+  );
 
   readonly resultUnavailable = computed(
     () =>
@@ -819,6 +843,11 @@ export class PracticalAttemptPageComponent {
     const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
     return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
   }
+
+  /** Course the attempt was opened from, when the entry point provided it. */
+  protected readonly entryCourseId = this.route.snapshot.queryParamMap.get('courseId');
+  /** Challenge of the attempt, as the roadmap opens it. */
+  protected readonly entryChallengeId = this.route.snapshot.queryParamMap.get('desafioId');
 
   /** Options still in the pool, without the chosen one. */
   poolOf(blank: InlineBlank): readonly string[] {
@@ -950,7 +979,7 @@ export class PracticalAttemptPageComponent {
     this.submitError.set(undefined);
     const send = (): void => {
       this.attemptRequests.add(
-        this.api.submit(id).subscribe({
+        this.api.submit(id, true).subscribe({
           next: graded => {
             if (id !== this.attemptId()) return;
             this.submitting.set(false);
@@ -1042,7 +1071,7 @@ export class PracticalAttemptPageComponent {
     this.saveInFlight = true;
     this.saveState.set('saving');
     this.attemptRequests.add(
-      this.api.saveAnswer(id, this.revision(), this.answer()).subscribe({
+      this.api.saveAnswer(id, this.revision(), this.answer(), true).subscribe({
         next: saved => {
           if (id !== this.attemptId()) return;
           this.saveInFlight = false;

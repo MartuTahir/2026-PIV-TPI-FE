@@ -1,3 +1,4 @@
+import { provideHttpClient } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -14,6 +15,8 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { isEditableActivity } from '../../data-access/roadmap/roadmap.models';
+import { CourseRoadmapsService } from '../../data-access/course-roadmaps/course-roadmaps.service';
+import { CohortGroupsService } from '../../../courses/data-access/cohort-groups.service';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
 import { editedNodeWith } from '../../ui/entity-editor-dialog/editor-mappers';
 import { GraphEditorPageComponent } from './graph-editor-page.component';
@@ -114,7 +117,7 @@ interface Mounted {
   sectionsSignal: ReturnType<typeof signal<Section[]>>;
 }
 
-function mount(query: Record<string, string> = {}): Mounted {
+function mount(query: Record<string, string> = { node: 'E' }): Mounted {
   const { sections, connections, relations } = fixture();
   const roadmap: Roadmap = {
     courseCohortId: 'course-1',
@@ -135,7 +138,22 @@ function mount(query: Record<string, string> = {}): Mounted {
     imports: [GraphEditorPageComponent],
     providers: [
       provideRouter([]),
+      provideHttpClient(),
       provideSpanishI18n(),
+      {
+        provide: CourseRoadmapsService,
+        useValue: {
+          listResource: () => ({
+            value: signal([]),
+            error: signal(null),
+            isLoading: signal(false),
+          }),
+        },
+      },
+      {
+        provide: CohortGroupsService,
+        useValue: { listGroups: () => ({ value: signal([]), error: signal(null) }) },
+      },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -153,6 +171,13 @@ function mount(query: Record<string, string> = {}): Mounted {
           sections: sectionsSignal,
           connections: signal(connections),
           courseCohortId: signal('course-1'),
+          roadmapId: signal(null),
+          selectedGroupId: signal(null),
+          availableGroups: signal([]),
+          loadMaterials: vi.fn(),
+          materialChoicesOf: vi.fn(() => ({ status: 'unmatched', materials: [] })),
+          sectionById: (id: string): Section | undefined =>
+            sectionsSignal().find(section => section.id === id),
           ensureOpen: vi.fn(),
           reload: vi.fn(),
           saveRules,
@@ -160,6 +185,8 @@ function mount(query: Record<string, string> = {}): Mounted {
           editActivity,
           updateRelation,
           removeRelation,
+          // The real store words the error from its code; here the screen's own text is enough.
+          failureMessage: (_err: unknown, fallback: string): string => fallback,
         },
       },
     ],
@@ -937,6 +964,8 @@ describe('Learning map inspector · tabs and footer', () => {
       { mode: 'AND', prerequisiteIds: ['B', 'E'] },
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
     expect(editActivity).not.toHaveBeenCalled();
   });
@@ -971,6 +1000,8 @@ describe('Learning map inspector · tabs and footer', () => {
       },
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
   });
 
@@ -991,6 +1022,8 @@ describe('Learning map inspector · tabs and footer', () => {
       { mode: 'AND', prerequisiteIds: [] },
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
   });
 
@@ -1013,6 +1046,8 @@ describe('Learning map inspector · tabs and footer', () => {
       editedNodeWith(savedActivity('E'), { name: 'Entrega integradora', isMandatory: true }),
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
     expect(saveRules).not.toHaveBeenCalled();
   });
@@ -1743,6 +1778,8 @@ describe('Learning map inspector · relation view', () => {
       { label: null, visible: false },
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
     expect(page.edgeSaving()).toBe(true);
     callbackOf(updateRelation, 2)();
@@ -1773,6 +1810,8 @@ describe('Learning map inspector · relation view', () => {
       'r1',
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
 
     callbackOf(removeRelation, 2)();
@@ -2006,8 +2045,7 @@ describe('Learning map inspector · pending relation', () => {
    */
   it('moves the pending relation to the inspector with every type', () => {
     const { page } = mount();
-    page.toggleInspector();
-    expect(page.inspectorOpen()).toBe(false);
+    expect(page.inspectorOpen()).toBe(true);
     page.onConnect({ from: 'F', to: 'E' });
 
     page.openPendingInInspector();

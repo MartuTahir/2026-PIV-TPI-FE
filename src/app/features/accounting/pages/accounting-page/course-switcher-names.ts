@@ -9,18 +9,18 @@ function calendarDay(isoDate: string): Date {
 }
 
 /**
- * The courses of the switcher, named after their subject. A student can be enrolled in two
- * cohorts of the same subject, which would read alike, so those get their dates too
- * ("Gestión de Desarrollo de Software · 13/10 – 11/12"), with the year when the cohorts of that
- * subject do not all start the same year; a name used once, or a course without dates, stays
- * as it is.
+ * The courses of the switcher, named after their cohort (or their subject, for a cohort without
+ * a name of its own). Two cohorts can still read alike (two unnamed cohorts of one subject), so
+ * those get their dates too ("Gestión de Desarrollo de Software · 13/10 – 11/12"), with the year
+ * when the cohorts of that name do not all start the same year; a name used once, or a course
+ * without dates, stays as it is.
  * @param i18n translation port, read in the active language and locale
  * @param courses the student's courses, in Course order
  * @returns one entry per course, in the same order
  */
 export function courseSwitcherNames(
   i18n: I18nPort,
-  courses: readonly CourseRef[],
+  courses: readonly Pick<CourseRef, 'courseId' | 'courseName' | 'startDate' | 'endDate'>[],
 ): SwitchableCourse[] {
   const uses = new Map<string, number>();
   const startYears = new Map<string, Set<string>>();

@@ -15,6 +15,7 @@ try {
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
   ChatPanelDataService,
@@ -181,6 +182,7 @@ class ChatPanelDataServiceStub {
   readonly conversationsLoading = signal(false);
   readonly courses = signal<readonly PanelCourse[]>([]);
   readonly conversations = signal<readonly Conversation[]>([]);
+  readonly roomNames = signal<ReadonlyMap<string, string>>(new Map());
   readonly rosters = signal<ReadonlyMap<string, readonly PanelDirectoryPerson[]>>(new Map());
   readonly searchLoadingState = signal(false);
   readonly searchResults = signal<readonly PanelSearchResult[]>([]);
@@ -237,6 +239,21 @@ const GROUP_ROW_FIXTURE: PanelRow = {
   muted: false,
   courseTag: 'MAT',
 };
+
+/** A 403 as the interceptor delivers it: every problem+json answer becomes an `ApiError`. */
+function forbidden(): ApiError {
+  return new ApiError(
+    {
+      type: 'about:blank',
+      title: 'Forbidden',
+      status: 403,
+      detail: '',
+      instance: '',
+      requestId: 'r-1',
+    },
+    'access-denied',
+  );
+}
 
 /** Empty states of the panel itself, not the ones the results and requests views draw inside. */
 function panelEmptyStates(root: HTMLElement): Element[] {
@@ -962,9 +979,7 @@ describe('ChatPanelPageComponent', () => {
     });
 
     it('keeps the form and says why when a block stops the group', async () => {
-      chat.createFriendGroup.mockReturnValueOnce(
-        throwError(() => new HttpErrorResponse({ status: 403 })),
-      );
+      chat.createFriendGroup.mockReturnValueOnce(throwError(() => forbidden()));
       await openGroupTab();
       fixture.componentInstance.openNewGroup();
 
@@ -1104,9 +1119,13 @@ describe('ChatPanelPageComponent', () => {
 
   describe('pending target from a notification', () => {
     const DIRECT_ID = '3f2b8c1e-7d4a-4b6e-9a10-5c2d8e7f1a30';
-    const conversation = (id: string, courseId: string | null): Conversation => ({
+    const conversation = (
+      id: string,
+      courseId: string | null,
+      kind: Conversation['kind'] = 'STUDENT_PAIR',
+    ): Conversation => ({
       id,
-      kind: 'STUDENT_PAIR',
+      kind,
       courseId,
       access: 'OPEN',
       canWrite: true,
@@ -1142,6 +1161,54 @@ describe('ChatPanelPageComponent', () => {
       expect(state.tab()).toBe('individual');
       expect(state.target()).toEqual({ kind: 'direct', conversationId: DIRECT_ID });
       expect(state.pendingTarget()).toBeNull();
+    });
+
+    it('opens a global direct chat, bound to no course, without changing the course', async () => {
+      data.courses.set(COURSES);
+      data.conversations.set([conversation(DIRECT_ID, null, 'DIRECT')]);
+      data.status.set('ready');
+      state.selectCourse('c1');
+      state.openFromUrl(`/chat/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.courseId()).toBe('c1');
+      expect(state.tab()).toBe('individual');
+      expect(state.target()).toEqual({ kind: 'direct', conversationId: DIRECT_ID });
+      expect(state.pendingTarget()).toBeNull();
+    });
+
+    it('opens a friend group on the group tab with its name', async () => {
+      data.courses.set(COURSES);
+      data.conversations.set([conversation(DIRECT_ID, null, 'FRIEND_GROUP')]);
+      data.roomNames.set(new Map([[DIRECT_ID, 'Estudio de Física']]));
+      data.status.set('ready');
+      state.openFromUrl(`/chat/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.tab()).toBe('group');
+      expect(state.target()).toEqual({
+        kind: 'friend',
+        conversationId: DIRECT_ID,
+        title: 'Estudio de Física',
+      });
+    });
+
+    it('shows the list, not the chat open before, when the target cannot be found', async () => {
+      data.courses.set(COURSES);
+      data.conversations.set([conversation('other-room', 'c1')]);
+      data.status.set('ready');
+      state.openTarget({ kind: 'direct', conversationId: 'other-room' });
+      state.openFromUrl(`/chat/${DIRECT_ID}`);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      data.status.set('ready');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(state.pendingTarget()).toBeNull();
+      expect(state.target()).toBeNull();
     });
 
     it('opens a course room on the group tab', async () => {

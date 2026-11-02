@@ -36,6 +36,8 @@ import {
   customWindow,
   hasChallengeMovements,
   isMovementResourceFilter,
+  itemsToWalletMovements,
+  mergeMovements,
   isMovementScope,
   periodMonths,
   periodStart,
@@ -48,7 +50,10 @@ import type {
   MovementScope,
   WalletMovement,
 } from '../../data-access/accounting-movements';
-import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
+import type {
+  BackendEquipSelectionItem,
+  BackendHistoryPage,
+} from '../../data-access/accounting-http/backend-accounting.dto';
 import {
   equipmentRejectionKey,
   equipmentSaveErrorKey,
@@ -63,13 +68,9 @@ import { CourseAccountingService } from '../../data-access/course-accounting.ser
 import { RoadmapXpApiService } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import type { BackendXpMovement } from '../../data-access/roadmap-http/roadmap-xp-api.service';
 import { courseSwitcherNames } from './course-switcher-names';
+import { toItemLedgerEntries } from '../../data-access/item-ledger';
 import { MovementChallengeService, toChallengeTitles } from '../../data-access/movement-challenge';
-import {
-  MovementItemService,
-  matchPurchaseOrders,
-  toMovementItem,
-} from '../../data-access/movement-item';
-import type { BackendMarketOrder } from '../../data-access/movement-item';
+import { MovementItemService, toMovementItem } from '../../data-access/movement-item';
 import { AccountingLoadErrorComponent } from '../../ui/accounting-load-error/accounting-load-error.component';
 import { EconomyInventoryComponent } from '../../ui/economy-inventory/economy-inventory.component';
 import { EconomyNavComponent } from '../../../../core/layout/economy-nav/economy-nav.component';
@@ -193,8 +194,8 @@ export class AccountingPageComponent {
   private readonly logger = inject(LoggerService);
   private readonly storage = inject(OrganizationScopedStorageService);
 
-  /** Enrollments of the student in Course: the list of courses the page offers. */
-  protected readonly enrollments = this.data.enrollments;
+  /** Cohorts of the student in Course: the list of courses the page offers. */
+  protected readonly cohorts = this.data.cohorts;
 
   /**
    * Section of the route: the wallet, the full list of movements or the inventory. One route
@@ -395,12 +396,12 @@ export class AccountingPageComponent {
 
   /** Why the list of courses could not be read, explained without the backend message. */
   protected readonly coursesError = computed(() => {
-    const error = this.enrollments.error();
+    const error = this.cohorts.error();
     return error ? toAccountingLoadError(error) : undefined;
   });
   /** Why the picked course could not be read: no account yet, forbidden or unavailable. */
   protected readonly courseError = computed(() => {
-    // Enrollment failures are already logged through `coursesError`; do not log them twice.
+    // Course cohorts failures are already logged through `coursesError`; do not log them twice.
     const error = this.accounting.accountingError();
     return error ? toAccountingLoadError(error) : undefined;
   });
@@ -460,6 +461,19 @@ export class AccountingPageComponent {
   private readonly livesResource = this.api.myLivesMovementsResource(() => this.movementsQuery());
 
   /**
+   * Item ledger, read only where it shows: the whole of it beside the equipment, the picked period
+   * in the full list. Auctions are coins only, so that list does not ask for it.
+   */
+  protected readonly itemMovements = this.api.myItemsMovementsResource(() => {
+    const courseId = this.courseId();
+    if (courseId && this.isInventory()) return { courseId, size: MOVEMENTS_PAGE_SIZE };
+    return this.isMovements() && this.scope() !== 'auctions' ? this.movementsQuery() : undefined;
+  });
+  protected readonly itemLedger = computed(() =>
+    toItemLedgerEntries(valueOr(this.itemMovements, undefined)?.content ?? []),
+  );
+
+  /**
    * The own XP movements, from Roadmap. Its history takes no period, so the whole page is read
    * once per course and narrowed here. A failure leaves the XP out of the list instead of breaking
    * it: the two ledgers are Accounting's.
@@ -487,16 +501,32 @@ export class AccountingPageComponent {
   });
 
   /**
-   * The own attempts of Motor, read only when the period holds a challenge movement: the ledgers
-   * and the XP history keep the attempt id and no name. Its failure answers an empty page, so the
+   * Whether the titles of the challenges are needed. It is decided once both ledgers and the XP
+   * history answered, and it stays true once it was: they clear while they read again (another
+   * course or period), and a flip to false would restart the read of the attempts and cancel the
+   * one in flight. The attempts are the student's own, not of a course, so one read per visit to
+   * the page serves every course and period.
+   */
+  private readonly needsChallengeTitles = linkedSignal<boolean, boolean>({
+    source: () =>
+      !this.coinsResource.isLoading() &&
+      !this.livesResource.isLoading() &&
+      !this.xpResource.isLoading() &&
+      hasChallengeMovements(
+        valueOr(this.coinsResource, undefined)?.content ?? [],
+        valueOr(this.livesResource, undefined)?.content ?? [],
+        this.xpMovements(),
+      ),
+    computation: (needed, previous) => needed || (previous?.value ?? false),
+  });
+
+  /**
+   * The own attempts of Motor, read only when a challenge movement was seen: the ledgers and the
+   * XP history keep the attempt id and no name. Its failure answers an empty page, so the
    * movements keep the name of their kind.
    */
   private readonly attemptsResource = this.movementChallenges.attemptsResource(() =>
-    hasChallengeMovements(
-      valueOr(this.coinsResource, undefined)?.content ?? [],
-      valueOr(this.livesResource, undefined)?.content ?? [],
-      this.xpMovements(),
-    ),
+    this.needsChallengeTitles(),
   );
   private readonly challengeTitles = computed(() =>
     toChallengeTitles(this.attemptsResource.value()?.content ?? []),
@@ -511,9 +541,12 @@ export class AccountingPageComponent {
       this.xpMovements(),
     ),
   );
-  /** Movements of the full list: every one, or only the auctions won. */
+  /** Movements of the full list: every one with the items, or only the auctions won. */
   protected readonly listedMovements = computed(() =>
-    scopeMovements(this.movements(), this.scope()),
+    mergeMovements(
+      scopeMovements(this.movements(), this.scope()),
+      itemsToWalletMovements(this.itemLedger(), (key, params) => this.label(key, params)),
+    ),
   );
   /** Latest movements of the wallet, newest first. */
   protected readonly recentMovements = computed(() => this.movements().slice(0, RECENT_COUNT));
@@ -541,10 +574,12 @@ export class AccountingPageComponent {
     const coins = valueOr(this.coinsResource, undefined);
     const lives = valueOr(this.livesResource, undefined);
     const xp = valueOr(this.xpResource, undefined);
+    const items = valueOr(this.itemMovements, undefined);
     const xpCut = xp && xp.pagination.totalItems > xp.data.length ? xp.data.length : 0;
     const cuts = [
       isCut(coins) ? coins!.content.length : 0,
       isCut(lives) ? lives!.content.length : 0,
+      isCut(items) ? items!.content.length : 0,
       xpCut,
     ].filter(len => len > 0);
     return cuts.length > 0 ? Math.max(...cuts) : null;
@@ -552,6 +587,10 @@ export class AccountingPageComponent {
   /** The XP is not waited for: it loads beside the ledgers and the list grows when it lands. */
   protected readonly movementsLoading = computed(
     () => this.coinsResource.isLoading() || this.livesResource.isLoading(),
+  );
+  /** Waits for the items too, so the full list does not move when they arrive. */
+  protected readonly listLoading = computed(
+    () => this.movementsLoading() || this.itemMovements.isLoading(),
   );
   /**
    * Only the two ledgers can break the list. A failed XP read is not an error of this screen:
@@ -574,30 +613,19 @@ export class AccountingPageComponent {
   }
   /** Movement whose detail is open in the full list. */
   private readonly openMovement = signal<WalletMovement | null>(null);
-  /** True once a purchase was opened: the Mercado orders are only read from then on. */
-  private readonly ordersWanted = signal(false);
-  private readonly ordersResource = this.movementItems.ordersResource(() =>
-    this.ordersWanted() ? this.courseId() : undefined,
+  /** Mercado order of the open purchase, read when it opens. */
+  private readonly openOrder = this.movementItems.orderResource(
+    () => this.openMovement()?.orderId ?? undefined,
   );
-  /** Mercado order of each purchase of the period, by movement id. */
-  private readonly purchaseOrders = computed(() =>
-    this.ordersResource.hasValue()
-      ? matchPurchaseOrders(this.movements(), this.ordersResource.value().content)
-      : new Map<string, BackendMarketOrder>(),
-  );
-  /** Item the open purchase bought; null while it loads, or when no order matches it. */
+  /** Item the open purchase bought; null while it loads, or when Mercado does not find it. */
   protected readonly openItem = computed(() => {
-    const movement = this.openMovement();
-    const order = movement ? this.purchaseOrders().get(movement.id) : undefined;
+    const order = this.openOrder.hasValue() ? this.openOrder.value() : undefined;
     return order ? toMovementItem(order) : null;
   });
-  protected readonly openItemLoading = computed(() => this.ordersResource.isLoading());
+  protected readonly openItemLoading = computed(() => this.openOrder.isLoading());
 
   protected onMovementOpened(movement: WalletMovement | null): void {
     this.openMovement.set(movement);
-    if (movement?.orderId) {
-      this.ordersWanted.set(true);
-    }
   }
 
   /** Translation that follows the active language. */
@@ -661,17 +689,17 @@ export class AccountingPageComponent {
   }
 
   /**
-   * Saves the whole equipment selection of the backpack. The answer says which instances are
-   * equipped now, so only the items change state, through their signals: rejected ones go back
-   * to their group. A failed save asks for the inventory again, keeping the page on screen.
+   * Saves the whole equipment selection of the backpack, each instance with its row. The answer
+   * says which instances are equipped now and in which row, so only the items change state,
+   * through their signals: rejected ones go back to their group. A failed save asks for the inventory again, keeping the page on screen.
    */
-  protected saveEquipment(itemInstanceIds: string[]): void {
+  protected saveEquipment(items: BackendEquipSelectionItem[]): void {
     const courseId = this.courseId();
     if (!courseId) return;
     this.savingEquipment.set(true);
     this.equipmentError.set(null);
     this.api
-      .replaceMyEquipment(courseId, itemInstanceIds)
+      .replaceMyEquipment(courseId, items)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -679,7 +707,7 @@ export class AccountingPageComponent {
           if (result.rejected.length > 0) {
             this.equipmentError.set(equipmentRejectionKey(result.rejected));
           }
-          this.accounting.applyEquipped(result.equipped);
+          this.accounting.applyEquipped(result.items);
         },
         error: (error: unknown) => {
           this.savingEquipment.set(false);

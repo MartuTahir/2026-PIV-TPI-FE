@@ -30,6 +30,17 @@ const RULES = {
    */
   authorChallenges: ['PROFESSOR'],
   /**
+   * Generating a one-use local Git command (`git-local/authorizations`). It has its own
+   * `practical-challenge.git-authorization.write` code: authoring the challenge is not enough.
+   */
+  manageChallengeGitAuthorizations: ['PROFESSOR'],
+  /**
+   * Reading one's own personal Git credentials in the profile
+   * (`practical-challenge.git-authorization.read`, legacy PROFESSOR). Issuing a key stays with
+   * `manageChallengeGitAuthorizations`; this read code never opens a mutation.
+   */
+  viewPersonalGitCredentials: ['PROFESSOR'],
+  /**
    * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
    * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
    */
@@ -53,10 +64,9 @@ const RULES = {
    */
   previewChallenges: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
-   * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`). The backend
-   * decides it by role — ADMIN, GESTOR or the professor in charge of the cohort — and there is no
-   * permission code to ask for: `roadmap.challenge.read` is not in the catalogue, so requiring it
-   * left the picker asking for nothing. Students never ask for it.
+   * The Motor challenge pool a roadmap node picks from (roadmap `challenge-pool`). The catalogue
+   * code is `roadmap.challenge-pool.read`, the same one `ChallengePoolController` requires; the
+   * role stays as the fallback for a snapshot that has not loaded. Students never ask for it.
    */
   readChallengePool: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** Correcting attempts stays with the professor even when staff may author challenges. */
@@ -132,11 +142,11 @@ const RULES = {
    */
   manageOrganizationGit: [],
   /**
-   * The Users platform-wide git-link onboarding switch (`PlatformSettingsController`,
-   * `users.platform-settings.write`, held only by the platform pack). Platform-only: an
-   * organization session never gets it, and there is no role fallback.
+   * The git-link onboarding switch of the person's own organization (`git_link_required`, Users,
+   * `users.organization.write`). The ADMIN of the organization holds it; a platform account has no
+   * organization, so it never gets it.
    */
-  managePlatformGitLinkSettings: [],
+  manageOrganizationGitLinkSettings: ['ADMIN'],
   /**
    * Organization alerts and the manual alerts list. Backoffice reads both with organization-wide
    * scope (`ReportScopeResolver`), which only ADMIN and GESTOR get: a PROFESSOR holds
@@ -218,10 +228,33 @@ const RULES = {
    * at all (DEC-T07), so the ADMIN role stays on top of the codes.
    */
   manageTerms: ['ADMIN'],
+  /**
+   * Course calibration (Curso → IA → Calibración). llm-service asks the code and, besides, that
+   * the person teaches the course (`requireCourseTeacher` to read, `requireCourseMutation` to
+   * write, never on an archived cohort): the screens also check `canWrite` of the cohort. An ADMIN
+   * enters a cohort as a read-only teacher and its pack has none of the write codes.
+   */
+  viewCourseCalibration: ['PROFESSOR', 'ADMIN'],
+  readCourseRubrics: ['PROFESSOR', 'ADMIN'],
+  readCourseGoldenSets: ['PROFESSOR', 'ADMIN'],
+  /** Writing a rubric of the course: the prompt and the copy-and-paste template. */
+  authorCourseRubric: ['PROFESSOR'],
+  /** Completing authoring also saves golden cases and starts calibration. */
+  createCourseRubric: ['PROFESSOR'],
+  /** Writing the test cases of the course; the confirmation of a rubric asks it as well. */
+  writeCourseGoldenSets: ['PROFESSOR'],
+  /** Platform AI proposals, the confirmation that saves and calibrates, and launching a run. */
+  startCourseCalibration: ['PROFESSOR'],
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
-  /** The teacher panel; T02 checks course membership for each request. */
-  viewTeacherPanel: ['ADMIN'],
+  /**
+   * The teacher panel of one course: Backoffice `GET /reports/courses/{id}/teacher` is
+   * `@RequirePermission(backoffice.reports.read, legacyRoles = {ADMIN, PROFESSOR})`, and the
+   * catalogue gives that code to the ADMIN and PROFESSOR packs. The front only opens the door: the
+   * Backoffice asks T02 whether the PROFESSOR teaches that course (403 when not) and its row-level
+   * security keeps the rest out. A GESTOR is left out, as in the endpoint's legacy roles.
+   */
+  viewTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
    * The teacher panel of every course of the organization together (Backoffice
    * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
@@ -237,7 +270,7 @@ const RULES = {
    * left without the panel it can read. A course (`reports/teacher/:courseId`) still needs
    * `viewTeacherPanel`. This role table is only their union.
    */
-  openTeacherPanel: ['ADMIN'],
+  openTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
    * The badge catalogue of a course (roadmap `/courses/{id}/badges`, `roadmap.badges.read`). The
    * GESTOR pack holds no badge code, so a GESTOR acting as teacher would only get 403s.
@@ -375,7 +408,6 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'managePlatformPacks',
   'manageBasePacks',
   'managePlatformOrganizationDomains',
-  'managePlatformGitLinkSettings',
   'viewPlatformUserStats',
 ];
 
@@ -434,6 +466,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   editGlobalConfig: ['backoffice.org-reports.read'],
   viewAiRubricTemplates: ['llm.rubric-template.read', 'llm.rubric-template.write'],
   readUsers: ['users.users.read'],
+  readChallengePool: ['roadmap.challenge-pool.read'],
   manageUsers: ['users.users.write'],
   openBackoffice: ['users.users.write'],
   editRoadmap: ['roadmap.graph.write'],
@@ -443,6 +476,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageWhitelist: ['users.whitelist.read', 'users.whitelist-requests.read'],
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
+  manageChallengeGitAuthorizations: ['practical-challenge.git-authorization.write'],
+  viewPersonalGitCredentials: ['practical-challenge.git-authorization.read'],
   manageChallengeVariants: ['practical-challenge.challenge.write'],
   readChallengeVariants: ['practical-challenge.challenge.read'],
   recalculateGrades: ['practical-challenge.rubric.write'],
@@ -466,7 +501,9 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readOrganizationAccess: ['users.access.read'],
   manageOrganizationAccess: ['users.access.write'],
   readOrganizationEmailDomains: ['users.organization.read'],
-  manageOrganizationEmailDomains: ['users.organization.write'],
+  // The domains are saved in the Backoffice (SYS-06 of the organization), so that service's
+  // settings write is the grant it checks, not the Users organization write.
+  manageOrganizationEmailDomains: ['backoffice.settings.write'],
   viewIaGovernanceAlerts: ['notifications.ia-governance.read'],
   viewTeacherPanel: ['backoffice.reports.read'],
   viewPlatformTeacherPanel: ['backoffice.org-reports.read'],
@@ -474,6 +511,12 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readCohortRiskSummary: ['backoffice.reports.read'],
   readCohortSurveyKpis: ['backoffice.csat.read'],
   readCohortAiConsumption: ['llm.budget.read'],
+  viewCourseCalibration: ['llm.calibrations.read'],
+  readCourseRubrics: ['llm.rubric.read'],
+  readCourseGoldenSets: ['llm.golden-set.read'],
+  authorCourseRubric: ['llm.rubric.write'],
+  writeCourseGoldenSets: ['llm.golden-set.write'],
+  startCourseCalibration: ['llm.calibration.write'],
   readPlatformAccounts: ['platform.account.read'],
   managePlatformAccounts: ['platform.account.write'],
   readPlatformAccess: ['platform.access.read'],
@@ -514,7 +557,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageSystemSettings: ['backoffice.settings.write'],
   openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
   manageOrganizationGit: ['backoffice.git.write'],
-  managePlatformGitLinkSettings: ['users.platform-settings.write'],
+  manageOrganizationGitLinkSettings: ['users.organization.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
   readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],
@@ -567,6 +610,13 @@ export class PermissionsService {
    * (fail closed). A composed capability is true when any of its delegates is.
    */
   can(capability: Capability): boolean {
+    if (capability === 'createCourseRubric') {
+      return (
+        this.can('authorCourseRubric') &&
+        this.can('writeCourseGoldenSets') &&
+        this.can('startCourseCalibration')
+      );
+    }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));
     const permissions = PERMISSION_CODES[capability];

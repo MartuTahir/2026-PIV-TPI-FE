@@ -47,6 +47,19 @@ describe('SystemSettingsService', () => {
     await flushList([]);
   });
 
+  it('drops the settings of organization A and fetches the ones of B when the scope changes', async () => {
+    await flushList([{ key: 'SYS-03', value: 'yyyy-MM-dd', version: 2 }]);
+    expect(service.settings().dateTimeFormat).toBe('yyyy-MM-dd');
+
+    organizationId.set('org-2');
+    TestBed.tick();
+
+    expect(service.isLoaded()).toBe(false);
+    expect(service.settings()).toEqual(DEFAULT_SYSTEM_SETTINGS);
+    await flushList([{ key: 'SYS-03', value: 'dd.MM.yyyy', version: 1 }]);
+    expect(service.settings().dateTimeFormat).toBe('dd.MM.yyyy');
+  });
+
   it('does not ask for the settings while signed out', () => {
     isAuthenticated.set(false);
     TestBed.tick();

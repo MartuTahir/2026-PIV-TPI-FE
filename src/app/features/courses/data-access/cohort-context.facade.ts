@@ -197,7 +197,9 @@ export class CohortContextFacade {
    * Applies a saved configuration to the active cohort so the layout reflects it
    * right away. Keeps the professor role, which the update response does not carry.
    * Turning AI on can record a request and move the calibration back to PENDING, so
-   * both travel with the AI flag.
+   * both travel with the AI flag. A response without subject keeps the current one.
+   * Moving to another subject takes its descriptions too and reads the course again, so
+   * nothing inherited from the previous subject stays behind.
    */
   applyConfiguration(updated: CourseCohortDetail): void {
     if (this.inFlightCohortId === updated.id) {
@@ -205,10 +207,23 @@ export class CohortContextFacade {
       this.inFlightCohortId = null;
       this.isLoading.set(false);
     }
+    const active = this.cohort();
+    const subjectMoved =
+      active?.id === updated.id &&
+      !!updated.courseBaseId &&
+      updated.courseBaseId !== active.courseBaseId;
     this.cohort.update(current =>
       current?.id === updated.id
         ? {
             ...current,
+            courseBaseId: updated.courseBaseId || current.courseBaseId,
+            courseBaseName: updated.courseBaseName || current.courseBaseName,
+            ...(subjectMoved
+              ? {
+                  courseBaseShortDescription: updated.courseBaseShortDescription,
+                  courseBaseLongDescription: updated.courseBaseLongDescription,
+                }
+              : {}),
             startDate: updated.startDate,
             endDate: updated.endDate,
             settings: updated.settings,
@@ -221,6 +236,9 @@ export class CohortContextFacade {
           }
         : current,
     );
+    if (subjectMoved) {
+      this.refresh();
+    }
   }
 
   /** Reloads the current cohort. */

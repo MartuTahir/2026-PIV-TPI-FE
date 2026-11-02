@@ -192,11 +192,12 @@ export class NotificationsService {
    */
   createFeed(): NotificationFeed {
     const feed = new NotificationFeed({
+      // The bell and the history page show the feed's own load error, so no global toast.
       load: (page, size, filters): Observable<UserNotificationsPage> =>
-        this.http.get<UserNotificationsPage>(
-          NOTIFICATIONS_API,
-          this.requestOptions({ page, size, ...toFilterParams(filters) }),
-        ),
+        this.http.get<UserNotificationsPage>(NOTIFICATIONS_API, {
+          ...this.quietOptions,
+          params: { page, size, ...toFilterParams(filters) },
+        }),
       hides: (notification): boolean => this.isBlockedChatNotification(notification),
       loadErrorMessage: LOAD_ERROR_KEY,
     });
@@ -521,10 +522,6 @@ export class NotificationsService {
       return;
     }
     this.toast.warning(error instanceof ApiError ? error.message : this.i18n.t(key));
-  }
-
-  private requestOptions(params?: RequestOptions['params']): RequestOptions {
-    return params ? { params } : {};
   }
 
   private isBroadcastMessage(value: unknown): value is NotificationBroadcastMessage {

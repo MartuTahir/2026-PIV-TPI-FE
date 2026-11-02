@@ -46,14 +46,12 @@
         }
       </div>
     } @else if (resource.error()) {
-      <div class="feedback">
-        <generic-callout tone="danger" [title]="'challengeLibrary.errorTitle' | t">
-          {{ errorKey() | t }}
-        </generic-callout>
-        <generic-button variant="ghost" (click)="resource.reload()">
-          {{ 'challengeLibrary.retry' | t }}
-        </generic-button>
-      </div>
+      <app-error-state
+        [title]="'challengeLibrary.errorTitle' | t"
+        [description]="errorKey() | t"
+        [retryLabel]="'challengeLibrary.retry' | t"
+        (retry)="resource.reload()"
+      />
     } @else if (snapshot(); as response) {
       @if (rows().length) {
         @if (viewMode() === 'cards') {

@@ -2,6 +2,7 @@
      the same place of moderation, or the community feed with its forum, filters and page. -->
 <app-page
   [title]="pageTitle()"
+  [titleLevel]="2"
   [backLink]="back().link"
   [backLabel]="back().label"
   [backQueryParams]="back().query"
@@ -775,6 +776,17 @@
       [destructive]="true"
       (confirmed)="confirmDelete()"
       (cancelled)="cancelDelete()"
+    />
+
+    <generic-confirm-modal
+      [open]="confirmLeave()"
+      [title]="'community.thread.leaveConfirm.title' | t"
+      [message]="'community.thread.leaveConfirm.message' | t"
+      [confirmLabel]="'community.thread.leaveConfirm.confirm' | t"
+      [cancelLabel]="'community.thread.leaveConfirm.cancel' | t"
+      [destructive]="true"
+      (confirmed)="resolveLeave(true)"
+      (cancelled)="resolveLeave(false)"
     />
   </div>
 </app-page>

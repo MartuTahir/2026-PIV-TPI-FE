@@ -546,6 +546,18 @@ describe('ThreadPageComponent', () => {
     expect(compiled.querySelector('.thread-main-card h1')).toBeNull();
   });
 
+  it('titles the thread with an h2: the course header owns the only h1', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelectorAll('h1, [aria-level="1"]')).toHaveLength(0);
+    expect(compiled.querySelector('app-page [aria-level="2"]')?.textContent?.trim()).toBe(
+      '¿Cómo funciona la recursión?',
+    );
+  });
+
   describe('thread as conversation', () => {
     const render = async (post: PostDetail = mockPost): Promise<HTMLElement> => {
       communityService.getPostThread.mockReturnValue(of(post));
@@ -581,6 +593,16 @@ describe('ThreadPageComponent', () => {
       expect(back?.getAttribute('href')).toBe(
         '/courses/c-100/community/moderation?status=RESOLVED&page=1&search=spam',
       );
+    });
+
+    it('leaves the course crumb to the course layout', () => {
+      const bind = vi.spyOn(BreadcrumbService.prototype, 'bindPageCrumbs');
+      TestBed.createComponent(ThreadPageComponent);
+      const placements = bind.mock.calls.map(([, placement]) => placement);
+      bind.mockRestore();
+
+      // The course layout already puts the course in front of the trail.
+      expect(placements).not.toContain('before');
     });
 
     it('ends the breadcrumb in the post title', async () => {
@@ -1633,6 +1655,32 @@ describe('ThreadPageComponent', () => {
     beforeEach(async () => {
       fixture.detectChanges();
       await fixture.whenStable();
+    });
+
+    it('lets the person leave right away when nothing is typed', () => {
+      expect(component.canLeave()).toBe(true);
+    });
+
+    it('asks before leaving with an answer draft, and stays when the person goes back', async () => {
+      component.answerText.set('Mi respuesta a medio escribir');
+
+      const decision = component.canLeave();
+      expect(decision).toBeInstanceOf(Promise);
+      expect(component.confirmLeave()).toBe(true);
+
+      component.resolveLeave(false);
+      await expect(decision).resolves.toBe(false);
+      expect(component.confirmLeave()).toBe(false);
+      expect(component.answerText()).toBe('Mi respuesta a medio escribir');
+    });
+
+    it('asks before leaving with an answer draft, and leaves once confirmed', async () => {
+      component.answerText.set('Mi respuesta a medio escribir');
+
+      const decision = component.canLeave();
+      component.resolveLeave(true);
+
+      await expect(decision).resolves.toBe(true);
     });
 
     it('navigates to the unified editor route when Edit is selected', () => {

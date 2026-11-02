@@ -9,6 +9,9 @@ describe('Monaco setup', () => {
       true,
     );
   });
+  it('registers C#, so the language registry monacoId colors C# sources and tests', () => {
+    expect(monaco.languages.getLanguages().some(language => language.id === 'csharp')).toBe(true);
+  });
   it('registers HTML and CSS, so a pasted page is colored as code and not as plain text', () => {
     const ids = monaco.languages.getLanguages().map(language => language.id);
     expect(ids).toContain('html');
