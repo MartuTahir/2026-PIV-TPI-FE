@@ -7222,7 +7222,7 @@
         "store": "Tienda",
         "goals": "Metas colaborativas",
         "auctions": "Subastas",
-        "analysis": "Análisis",
+        "movements": "Movimientos",
         "filters": "Filtros",
         "filtersActive": "Filtros ({{ count }} activos)",
         "filtersDone": "Listo",
@@ -7281,28 +7281,6 @@
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de monedas",
         "LIFE": "Vida extra"
-      },
-      "analysis": {
-        "title": "Análisis de ventas",
-        "subtitle": "El catálogo de hoy y lo que se vendió en el período elegido.",
-        "catalogTitle": "Catálogo",
-        "catalogHint": "Totales desde que abrió la tienda. No cambian con el período.",
-        "catalogFailed": "No pudimos cargar los totales del catálogo.",
-        "periodTitle": "Ventas en el período",
-        "wholeCourse": "Toda la cursada.",
-        "range": "Del {{ from }} al {{ to }}.",
-        "start": "inicio",
-        "today": "día de hoy",
-        "averagePerOrder": "Promedio por pedido",
-        "byType": "Unidades por tipo de ítem",
-        "byTypeUnavailable": "No pudimos leer el catálogo, así que no podemos separar las unidades por tipo.",
-        "unitsOf": "Unidades de {{ type }}",
-        "preset": {
-          "week": "Últimos 7 días",
-          "month": "Últimos 30 días",
-          "course": "Toda la cursada",
-          "custom": "Personalizado"
-        }
       },
       "auctions": {
         "title": "Subastas",
@@ -7607,6 +7585,18 @@
         "dayUnit": "d",
         "hourUnit": "h",
         "minuteUnit": "min"
+      },
+      "catalogHelp": {
+        "catalog": {
+          "title": "Catálogo",
+          "step1": "Son las ofertas de la tienda del curso y lo que se vendió.",
+          "step2": "Cuenta desde que se abrió la tienda, sin importar el período elegido."
+        },
+        "catalogSpent": {
+          "title": "Monedas gastadas en la tienda",
+          "step1": "Son las monedas que se gastaron en la tienda del curso.",
+          "step2": "No incluye subastas ni metas colectivas, por eso puede ser menor que Gastadas."
+        }
       }
     },
     "chests": {
@@ -14501,100 +14491,6 @@
     "enterCta": "Entrar a la tienda",
     "openCta": "Ir al Mercado"
   },
-  "salesSummary": {
-    "open": "Resumen de ventas",
-    "title": "Resumen de ventas",
-    "subtitle": "Monedas gastadas y pedidos del curso en el período elegido.",
-    "loading": "Cargando resumen de ventas...",
-    "period": {
-      "legend": "Período",
-      "from": "Desde",
-      "to": "Hasta",
-      "clear": "Quitar período",
-      "invalid": "La fecha “Desde” no puede ser posterior a “Hasta”."
-    },
-    "error": {
-      "title": "No pudimos cargar el resumen de ventas",
-      "fallback": "No pudimos cargar el resumen de ventas del curso.",
-      "retry": "Reintentar"
-    },
-    "stats": {
-      "totalCoinsSpent": "Monedas gastadas",
-      "confirmedOrders": "Pedidos confirmados",
-      "failedOrders": "Pedidos fallidos"
-    },
-    "offers": {
-      "title": "Ventas por oferta",
-      "offer": "Oferta",
-      "unitsSold": "Unidades vendidas",
-      "coinsSpent": "Monedas gastadas",
-      "empty": "No hubo ventas en este período.",
-      "noMatch": "Ninguna oferta coincide con tu búsqueda.",
-      "search": {
-        "label": "Buscar oferta",
-        "placeholder": "Buscá por nombre de oferta",
-        "clear": "Borrar búsqueda"
-      },
-      "pager": {
-        "noun": "ofertas"
-      },
-      "unnamed": "Oferta sin nombre",
-      "countOne": "1 oferta",
-      "countMany": "{{ count }} ofertas"
-    },
-    "failures": {
-      "title": "Pedidos fallidos por motivo",
-      "reason": "Motivo",
-      "count": "Pedidos",
-      "empty": "No hubo pedidos fallidos en este período.",
-      "reasons": {
-        "INSUFFICIENT_FUNDS": "Saldo insuficiente",
-        "ITEM_PROVISION_FAILED": "No se pudo entregar el ítem",
-        "HOLD_NOT_SETTLED": "No se pudo cobrar la reserva de monedas",
-        "EXPIRED": "El pedido venció",
-        "REJECTED": "La reserva de monedas fue rechazada"
-      }
-    },
-    "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista.",
-    "history": {
-      "title": "Historial de compras",
-      "hint": "Quién compró qué y cuándo. Filtrá por persona o por ítem para ver cuánto gastó y cuántas unidades compró.",
-      "filters": {
-        "student": "Persona",
-        "item": "Ítem",
-        "sort": "Ordenar por",
-        "allStudents": "Todas las personas",
-        "allItems": "Todos los ítems",
-        "clear": "Limpiar filtros",
-        "optionWithCoins": "{{ label }} · {{ coins }} monedas"
-      },
-      "sort": {
-        "newest": "Más recientes primero",
-        "oldest": "Más antiguas primero",
-        "mostCoins": "Más monedas primero",
-        "fewestCoins": "Menos monedas primero"
-      },
-      "totals": {
-        "orders": "Compras",
-        "units": "Unidades",
-        "coins": "Monedas gastadas"
-      },
-      "columns": {
-        "purchasedAt": "Fecha y hora",
-        "student": "Persona",
-        "item": "Ítem",
-        "units": "Unidades",
-        "coins": "Monedas"
-      },
-      "chestItem": "Cofre: {{ name }}",
-      "empty": "Todavía no hay compras en este período.",
-      "noMatch": "Ninguna compra coincide con los filtros.",
-      "error": "No pudimos cargar el historial de compras.",
-      "pager": {
-        "noun": "compras"
-      }
-    }
-  },
   "ranking": {
     "groups": {
       "viewLabel": "Ver",
@@ -15465,7 +15361,8 @@
           "AUCTION_WIN_DEBIT": "Subasta ganada en Mercado",
           "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
           "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
-          "COINS_REVERSAL": "Reversión de un movimiento"
+          "COINS_REVERSAL": "Reversión de un movimiento",
+          "CHEST_REWARD_CREDIT": "Recompensa de un cofre"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciales",
@@ -15555,6 +15452,139 @@
         "useOther": "usos"
       },
       "seeMore": "Ver todos los movimientos de ítems"
+    },
+    "staffEconomy": {
+      "title": "Economía del curso",
+      "subtitle": "Toda la actividad de monedas, vidas e ítems de la cohorte",
+      "screensLabel": "Pantallas de movimientos",
+      "screens": {
+        "economy": "Economía",
+        "ranking": "Ranking"
+      },
+      "period": {
+        "month": "Este mes",
+        "week": "Esta semana",
+        "course": "Toda la cursada",
+        "custom": "Personalizado"
+      },
+      "reload": "Actualizar",
+      "filtersLabel": "Filtros de los movimientos",
+      "searchPlaceholder": "Buscar alumno por nombre o legajo…",
+      "filterLabel": "Tipo",
+      "filter": {
+        "all": "Todos los tipos",
+        "coins": "Monedas (todas)",
+        "challenge": "Desafíos",
+        "purchase": "Compras",
+        "auction": "Subasta",
+        "goal": "Meta colectiva",
+        "lives": "Vidas",
+        "items": "Ítems",
+        "reversal": "Reversiones"
+      },
+      "rosterFailed": "No pudimos cargar el padrón: los nombres de los alumnos y la búsqueda no están disponibles.",
+      "searchCut": "Hay más de 100 alumnos que coinciden: afiná la búsqueda para verlos a todos.",
+      "loadErrorTitle": "No pudimos cargar los movimientos",
+      "unknownStudent": "Alumno",
+      "purchaseTitle": "{{ item }} ×{{ units }}",
+      "revertedMark": "revertido",
+      "tableCaption": "Movimientos del curso",
+      "col": {
+        "date": "Fecha",
+        "student": "Alumno",
+        "type": "Tipo",
+        "detail": "Detalle",
+        "amount": "Monto"
+      },
+      "chip": {
+        "challenge": "Desafío",
+        "adjustment": "Ajuste",
+        "purchase": "Compra",
+        "auction": "Subasta",
+        "goal": "Meta",
+        "chest": "Cofre",
+        "reversal": "Reversión",
+        "life": "Vida",
+        "item": "Ítem",
+        "coins": "Monedas"
+      },
+      "itemTitle": {
+        "ACQUIRED": "{{ item }} recibido",
+        "RESOLVED": "{{ item }} usado en un desafío",
+        "CHARGE_RESTORED": "Carga devuelta: {{ item }}",
+        "RECTIFICATION_SPENT": "Carga de {{ item }} gastada por cambio de nota",
+        "RECTIFICATION_RESTORED": "Carga de {{ item }} devuelta por cambio de nota",
+        "REVOKED": "{{ item }} revocado"
+      },
+      "detail": {
+        "challenge": "Desafío",
+        "outcome": "Resultado",
+        "approved": "Aprobado",
+        "disapproved": "Desaprobado",
+        "charges": "Cargas restantes",
+        "chargesOf": "{{ left }} de {{ max }}",
+        "reason": "Motivo",
+        "requestedBy": "Pedida por",
+        "role": {
+          "PROFESSOR": "Profesor",
+          "ADMIN": "Administrador",
+          "GESTOR": "Gestor"
+        },
+        "balanceAfter": "Saldo después",
+        "livesAfter": "Vidas después",
+        "active": "Vigente"
+      },
+      "linked": {
+        "reversed": "Este movimiento se revirtió.",
+        "reversedAt": "Este movimiento se revirtió el {{ date }}.",
+        "reverts": "Compensa un movimiento anterior.",
+        "revertsAt": "Compensa un movimiento del {{ date }}.",
+        "seeReversal": "Ver la reversión",
+        "seeOriginal": "Ver el movimiento original"
+      },
+      "summary": {
+        "title": "Resumen del período",
+        "failed": "No pudimos cargar estas cifras.",
+        "inCirculation": "En circulación",
+        "earned": "Ganadas",
+        "spent": "Gastadas",
+        "reserved": "Reservadas",
+        "average": "Promedio por alumno",
+        "lost": "Perdidas",
+        "withoutLives": "Alumnos sin vidas",
+        "available": "Disponibles",
+        "equipped": "Equipados",
+        "inUse": "En uso en un desafío",
+        "consumed": "Consumidos",
+        "revoked": "Revocados",
+        "seeCoins": "Ver movimientos de monedas",
+        "seeLives": "Ver movimientos de vidas",
+        "seeItems": "Ver movimientos de ítems",
+        "seeMarket": "Ver compras de Mercado"
+      },
+      "help": {
+        "spent": {
+          "title": "Gastadas",
+          "step1": "Son las monedas que los alumnos gastaron en el período elegido.",
+          "step2": "Suman las compras en la tienda, las subastas ganadas y lo aportado a metas colectivas.",
+          "step3": "Si una compra se revierte, se descuenta de este total."
+        },
+        "reserved": {
+          "title": "Reservadas",
+          "step1": "Son monedas apartadas para una compra o una puja que todavía no se confirmó.",
+          "step2": "No cuentan como gastadas: si la compra no se concreta, vuelven al alumno."
+        },
+        "lost": {
+          "title": "Vidas perdidas",
+          "step1": "Son las vidas que los alumnos perdieron en el período elegido.",
+          "step2": "Si se anula un intento o la nota se corrige a aprobado, esa pérdida se descuenta."
+        },
+        "items": {
+          "title": "Ítems",
+          "step1": "Son los ítems que tienen hoy los alumnos activos, según su estado.",
+          "step2": "No dependen del período elegido: muestran cómo están ahora."
+        }
+      }
     }
   },
   "challengePool": {

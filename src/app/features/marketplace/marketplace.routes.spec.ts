@@ -218,7 +218,7 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
   it.each([
     ['/marketplace/manage/c-1/publish', '/courses/c-1/market/publish'],
     ['/marketplace/manage/c-1/edit/o-1', '/courses/c-1/market/edit/o-1'],
-    ['/marketplace/manage/c-1/sales', '/courses/c-1/market/sales'],
+    ['/marketplace/manage/c-1/sales', '/courses/c-1/market/movements'],
     ['/marketplace/manage/c-1/auctions', '/courses/c-1/market/auctions'],
     ['/marketplace/manage/c-1/auctions/new', '/courses/c-1/market/auctions/new'],
     ['/marketplace/manage/c-1/auctions/a-1', '/courses/c-1/market/auctions/a-1'],
@@ -229,7 +229,7 @@ describe('MARKETPLACE_ROUTES · manage cohort-picker route', () => {
     ['/marketplace/manage/42/goals/1/edit', '/courses/42/market/goals/1/edit'],
     [
       '/marketplace/manage/c-1/sales?period=30d&tab=items#summary',
-      '/courses/c-1/market/sales?period=30d&tab=items#summary',
+      '/courses/c-1/market/movements?period=30d&tab=items#summary',
     ],
   ])('redirects legacy %s to %s preserving the nested path', async (legacyUrl, redirectedUrl) => {
     const router = setup(['PROFESSOR']);
@@ -432,7 +432,7 @@ describe('MARKETPLACE_ROUTES · breadcrumb of the management screens', () => {
       '/marketplace/manage/c-1/goals/g-1/edit',
       ['Cursos', 'Mercado', 'Metas colectivas', 'Detalle de la meta', 'Editar meta colectiva'],
     ],
-    ['/marketplace/manage/c-1/sales', ['Cursos', 'Mercado', 'Análisis']],
+    ['/marketplace/manage/c-1/sales', ['Cursos', 'Mercado', 'Movimientos']],
     ['/marketplace/manage/c-1/auctions', ['Cursos', 'Mercado', 'Subastas']],
     ['/marketplace/manage/c-1/auctions/new', ['Cursos', 'Mercado', 'Subastas', 'Nueva subasta']],
     [
