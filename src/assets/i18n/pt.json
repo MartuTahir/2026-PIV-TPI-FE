@@ -10323,6 +10323,8 @@
         "idLabel": "Identificador (ID do gatilho)",
         "idPlaceholder": "Ex: NUEVO_DESAFIO_PUBLICADO",
         "idHint": "O identificador não pode ser modificado depois de criado.",
+        "nameHint": "O nome não pode ser modificado depois de criado.",
+        "createDefaultsHint": "O gatilho é criado ativo e com o canal In-App. Você pode mudar o status depois de criá-lo.",
         "nameLabel": "Nome Descritivo",
         "namePlaceholder": "Ex.: Aviso de novo desafio disponível",
         "nameRequired": "O nome do gatilho é obrigatório.",

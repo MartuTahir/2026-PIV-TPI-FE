@@ -92,6 +92,8 @@ export interface ChallengeQueryFilters {
 
 /**
  * Payload required to create a new challenge in the engine-challenge microservice.
+ * It carries no due date or opening date: Motor's create body (`ChallengeCreateRequest`) has
+ * neither and drops them. Both are set afterwards with {@link UpdateChallengeRequest}.
  */
 export interface CreateChallengeRequest {
   title: string;
@@ -100,10 +102,6 @@ export interface CreateChallengeRequest {
   difficulty: ChallengeDifficulty;
   retries: number;
   approvalThreshold: number;
-  /** Optional submission deadline (`YYYY-MM-DDTHH:mm`, no zone); null clears it. */
-  dueDate?: string | null;
-  /** Optional opening date (`YYYY-MM-DDTHH:mm`, no zone); before it nobody can start the challenge. */
-  opensAt?: string | null;
   settings?: ChallengeSettings;
 }
 
