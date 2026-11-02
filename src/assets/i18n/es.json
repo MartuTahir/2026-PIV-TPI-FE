@@ -14798,7 +14798,13 @@
         "countCol": "Cantidad de cursos",
         "totalEnrollments": "Total de inscripciones",
         "activeEnrollments": "Inscripciones activas",
-        "totalProfessors": "Total de profesores"
+        "totalProfessors": "Total de profesores",
+        "activeEnrollmentRate": "Tasa de inscripciones activas",
+        "avgEnrollmentsPerCourse": "Promedio de alumnos por curso",
+        "studentsPerProfessor": "Carga Docente (Alumnos por Profesor)",
+        "enrollmentStatusChart": "Inscripciones Activas vs Inactivas",
+        "activeEnrollmentsLabel": "Inscripciones Activas",
+        "inactiveEnrollmentsLabel": "Inscripciones Inactivas"
       },
       "userStatuses": {
         "ACTIVE": "Activo",
@@ -14833,7 +14839,19 @@
         "error": "No se pudieron cargar las métricas de usuarios.",
         "activeLast24h": "Activos en las últimas 24h",
         "activeLast7d": "Activos en los últimos 7 días",
-        "twoFactorEnabledPct": "Usuarios con 2FA habilitado"
+        "twoFactorEnabledPct": "Usuarios con 2FA habilitado",
+        "activeLast30d": "Activos en los últimos 30 días",
+        "studentsCount": "Total de estudiantes",
+        "professorsCount": "Total de docentes",
+        "gestorsCount": "Total de gestores",
+        "adminsCount": "Total de administradores",
+        "stickinessRatio": "Tasa de Adopción Diaria (DAU/MAU)",
+        "signupsChart": "Nuevos Usuarios Registrados por Mes",
+        "activityWindowChart": "Actividad de Usuarios (24h / 7d / 30d)",
+        "active24hLabel": "Últimas 24 horas",
+        "active7dLabel": "Últimos 7 días",
+        "active30dLabel": "Últimos 30 días",
+        "registeredUsersUnit": "usuarios registrados"
       },
       "accounting": {
         "title": "Métricas de Economía",
@@ -14849,7 +14867,12 @@
         "coinsSpent": "Monedas consumidas",
         "cohortsWithAccounts": "Cohortes con cuentas activas",
         "studentsWithoutLives": "Estudiantes sin vidas",
-        "error": "No se pudieron cargar las métricas de economía."
+        "error": "No se pudieron cargar las métricas de economía.",
+        "coinsReserved": "Monedas reservadas",
+        "avgCoinsPerStudent": "Promedio de monedas por alumno",
+        "livesLost": "Total de vidas perdidas",
+        "studentsWithoutLivesPct": "% Alumnos en Riesgo (Sin Vidas)",
+        "coinsVelocity": "Ratio Gastado / Ganado"
       },
       "filters": {
         "label": "Filtrado por fecha",
@@ -14901,7 +14924,11 @@
         "grossRevenue": "Ingresos brutos",
         "activeOffers": "Ofertas activas",
         "orderStatusChart": "Distribución por estado de órdenes",
-        "error": "No se pudieron cargar las métricas de mercado."
+        "error": "No se pudieron cargar las métricas de mercado.",
+        "confirmedOrders": "Órdenes confirmadas",
+        "failedOrders": "Órdenes fallidas",
+        "orderSuccessRate": "Tasa de éxito de órdenes",
+        "avgTicket": "Ticket Promedio por Venta"
       },
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmada",
