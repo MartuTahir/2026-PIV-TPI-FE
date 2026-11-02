@@ -33,6 +33,10 @@ export interface WalkLayout {
    * is one spot gap after the previous one.
    */
   spotOffsets?: readonly (readonly number[])[];
+  /** How close the player has to be to a character or the door; `TALK_RANGE` without it. */
+  reach?: number;
+  /** How far from a character the player stands to talk to it; half `TALK_RANGE` without it. */
+  stand?: number;
 }
 
 /** How wide a hole's stretch of bridge is, in spot gaps: a spot is 1, a hole is this many. */
@@ -44,25 +48,6 @@ export const HOLE_SPAN = 2.5;
  * @returns {@link HOLE_SPAN} for a hole, 1 for any other spot
  */
 export const spanOfSpot = (spot: Spot): number => (spot.kind === 'hole' ? HOLE_SPAN : 1);
-
-/** How wide one character of a plank's word is, in cqh: the retro font is as wide as it is tall (3 cqh), measured at 3.05. */
-export const PLANK_CHAR_CQH = 3.1;
-
-/** What a plank takes besides its word, in cqh: its gap number, its padding and a little air. */
-export const PLANK_FRAME_CQH = 11;
-
-/**
- * How wide a plank is, in spot gaps: a long word takes more than one, so the plank next to it
- * does not lie over it.
- * @param label the word on the plank
- * @param spotGap the distance between two ordinary spots, in px
- * @param cqhPx how many px one cqh of the scene is
- * @returns the span, never less than 1
- */
-export function plankSpanOf(label: string, spotGap: number, cqhPx: number): number {
-  const width = (label.length * PLANK_CHAR_CQH + PLANK_FRAME_CQH) * cqhPx;
-  return Math.max(1, width / spotGap);
-}
 
 /**
  * Where each spot of a question stands from its character: the first one a spot gap away,
@@ -201,11 +186,12 @@ export function nearbyCharacter(
     return null;
   }
   const doorX = npcXAt(layout, layout.spotCounts.length);
-  if (Math.abs(playerX - doorX) <= TALK_RANGE && atLevel(doorX)) {
+  const reach = layout.reach ?? TALK_RANGE;
+  if (Math.abs(playerX - doorX) <= reach && atLevel(doorX)) {
     return 'door';
   }
   const index = layout.spotCounts.findIndex(
-    (_, i) => Math.abs(playerX - npcXAt(layout, i)) <= TALK_RANGE && atLevel(npcXAt(layout, i)),
+    (_, i) => Math.abs(playerX - npcXAt(layout, i)) <= reach && atLevel(npcXAt(layout, i)),
   );
   return index === -1 ? null : index;
 }
@@ -267,7 +253,9 @@ export function nextWalkTarget(
   playerX: number,
   navigation: WalkNavigation,
 ): number | 'door' {
-  const ahead = pending.find(index => npcXAt(layout, index) > playerX + TALK_RANGE / 2);
+  // The player stands `stand` away from the character they talk to: that one is not ahead.
+  const stand = layout.stand ?? TALK_RANGE / 2;
+  const ahead = pending.find(index => npcXAt(layout, index) > playerX + stand);
   const target = ahead ?? (navigation === 'FREE' ? pending[0] : undefined);
   return target ?? 'door';
 }

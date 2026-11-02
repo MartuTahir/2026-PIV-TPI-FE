@@ -40,6 +40,7 @@ import cookieParser from 'cookie-parser';
 import { registerAiConsumptionMock } from './ai-consumption-api.mjs';
 import { registerLlmKeysMock } from './llm-keys-api.mjs';
 import { registerLlmCalibrationMock } from './llm-calibration-api.mjs';
+import { registerCourseCohortMock } from './course-cohort-mock-api.mjs';
 import { registerPracticalLaunchMock } from './practical-launch-api.mjs';
 import { registerPracticalAuthoringMock } from './practical-authoring-api.mjs';
 import { registerCreateChallengePreview } from './create-challenge-preview.mjs';
@@ -83,7 +84,8 @@ function saveUser(user) {
 
 function toMeResponse(user) {
   const { password: _password, ...rest } = user;
-  return rest;
+  // Organization capabilities need an organization: the calibration mock gives every user one.
+  return CALIBRATION_MOCK ? { ...rest, organization_id: 'org-mock' } : rest;
 }
 
 function toAdminUser(user) {
@@ -150,6 +152,9 @@ app.use(cookieParser());
 
 // Opt-in: `--sql-attempts` (npm run mock:sql), see mock-server/sql-attempt-api.mjs and DEV_MODE.md.
 const SQL_ATTEMPTS_MOCK = process.argv.includes('--sql-attempts');
+// Opt-in: `--calibration` (npm run mock:calibration): a demo cohort and an organization on every
+// user, so Curso → IA → Calibración opens with no other backend.
+const CALIBRATION_MOCK = process.argv.includes('--calibration');
 if (SQL_ATTEMPTS_MOCK) {
   // The student of the mock signs in by themselves, so a screen opens from its URL with no login.
   app.use('/api', (req, res, next) => {
@@ -189,7 +194,7 @@ const deepKeys = (value, rename) =>
 // so this middleware must not rename them in either direction. The evaluator models answer in
 // snake_case too: the runs page reads them raw and the models page lets the front convert them.
 const CALIBRATION_WIRE =
-  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
+  /^\/api\/llm\/(admin\/(audit-events|calibration-verification-policy|calibration-limits|golden-sets|evaluator-models|institutional-calibration|rubric-authoring|rubric-templates\/[^/]+\/golden-set-confirmations)|rubric-templates|evaluator-skills|evaluator-skill-context|evaluation-presets|courses\/[^/]+\/(evaluator-skills|rubric-authoring|rubric-packs|shadow-runs|rubrics|golden-sets|calibrations|calibration-history|active-calibration|challenge-calibrations|challenge-calibration-assignments|pending-evaluations|golden-set-imports|calibration-drafts|calibration-verifications|calibration-limits))(\/|$)/;
 // The prompts of the grading plan carry free JSON (input and schema) that the front reads raw.
 const PLAN_PROMPTS_WIRE = /\/grading-plan\/versions\/[^/]+\/prompts$/;
 // The Sandbox grading profiles are mapped from their snake_case wire by the front (skipCaseConversion).
@@ -239,7 +244,7 @@ const handleMockLogin = (req, res) => {
   });
 };
 app.post('/api/users/public/auth/login', handleMockLogin);
-if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
+if (process.env.CREATE_CHALLENGE_PREVIEW === '1' || CALIBRATION_MOCK) {
   app.post('/api/users/public/platform/login', handleMockLogin);
 }
 
@@ -260,7 +265,7 @@ const handleMockVerify = (req, res) => {
   res.status(200).json({ expires_in: SESSION_TTL_SECONDS, trusted_device: remembered });
 };
 app.post('/api/users/public/auth/2fa/verify', handleMockVerify);
-if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
+if (process.env.CREATE_CHALLENGE_PREVIEW === '1' || CALIBRATION_MOCK) {
   app.post('/api/users/public/platform/2fa/verify', handleMockVerify);
 }
 
@@ -271,7 +276,7 @@ const handleMockRefresh = (req, res) => {
   res.status(200).json({ expires_in: SESSION_TTL_SECONDS });
 };
 app.post('/api/users/public/auth/refresh', handleMockRefresh);
-if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
+if (process.env.CREATE_CHALLENGE_PREVIEW === '1' || CALIBRATION_MOCK) {
   app.post('/api/users/public/platform/refresh', handleMockRefresh);
 }
 
@@ -453,6 +458,8 @@ const PROFESSOR_PERMISSIONS = [
   'backoffice.reports.read',
   'backoffice.csat.read',
   'llm.budget.read',
+  'engine-challenge.grade-roster.read',
+  'practical-challenge.course-attempt-summary.read',
   'sandbox.grading-profile.read',
   'course.content.read',
   'course.attendances.read',
@@ -1033,6 +1040,8 @@ if (process.env.CREATE_CHALLENGE_PREVIEW === '1') {
 
 // --- AI usage (llm-service of Tema 07), for the Backoffice screens ------
 
+// The calibration demo cohort goes first: the community mock answers any cohort id as a student.
+if (CALIBRATION_MOCK) registerCourseCohortMock(app, { requireSession });
 registerCommunityMock(app, { requireSession });
 registerAiConsumptionMock(app, { requireSession });
 registerLlmKeysMock(app, { requireSession });

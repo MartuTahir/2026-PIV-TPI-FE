@@ -1,8 +1,8 @@
 <generic-table
   [columns]="tableColumns()"
   [rows]="tableRows()"
-  [caption]="'courses.attempts.table.caption' | t"
-  [scrollLabel]="'courses.attempts.table.ariaLabel' | t"
+  [caption]="'courses.attempts.cohortTable.caption' | t"
+  [scrollLabel]="'courses.attempts.cohortTable.ariaLabel' | t"
   [searchable]="false"
   [pageSize]="singlePage"
   rowKey="id"
@@ -64,7 +64,7 @@
         <span class="submission">{{ lastSubmission }}</span>
       } @else {
         <span class="submission missing" aria-hidden="true">—</span>
-        <span class="visually-hidden">{{ 'courses.attempts.table.noSubmission' | t }}</span>
+        <span class="visually-hidden">{{ 'courses.attempts.cohortTable.noSubmission' | t }}</span>
       }
     }
   </ng-template>
@@ -92,8 +92,10 @@
           size="sm"
           iconOnly
           aria-haspopup="dialog"
-          [attr.aria-label]="'courses.attempts.table.viewAttempts' | t: { challenge: item.title }"
-          [attr.title]="'courses.attempts.table.viewAttempts' | t: { challenge: item.title }"
+          [attr.aria-label]="
+            'courses.attempts.cohortTable.viewAttempts' | t: { challenge: item.title }
+          "
+          [attr.title]="'courses.attempts.cohortTable.viewAttempts' | t: { challenge: item.title }"
           (click)="openHistory(item.challengeId, $event)"
         >
           <generic-icon name="clock" [size]="16" label="" />

@@ -21,7 +21,7 @@ describe('WalletFlightService', () => {
     const flight = {} as Animation;
     const animate = vi.fn(() => flight);
     Element.prototype.animate = animate;
-    document.body.innerHTML = '<app-sidebar><a href="/accounting"></a></app-sidebar>';
+    document.body.innerHTML = '<nav class="cohort-nav"><a href="/courses/c-1/inventory"></a></nav>';
     const wallet = document.querySelector('a') as HTMLElement;
     vi.spyOn(wallet, 'getBoundingClientRect').mockReturnValue({
       left: 10,

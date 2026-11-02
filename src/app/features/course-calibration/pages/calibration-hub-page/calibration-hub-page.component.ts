@@ -173,7 +173,6 @@ export class CalibrationHubPageComponent {
       void this.router.navigate(this.base('launch'));
       return;
     }
-    if (option.id === 'manual') return;
     this.startMode.set(option.id);
     this.startOpen.set(true);
   }

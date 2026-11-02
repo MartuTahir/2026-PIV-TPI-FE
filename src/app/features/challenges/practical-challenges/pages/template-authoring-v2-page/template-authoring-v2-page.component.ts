@@ -238,6 +238,7 @@ interface SaveRequest {
 }
 
 const STATEMENT_FILE_NAME = 'consigna.md';
+const README_FILE_NAME = 'readme.md';
 const PREVIEW_DEBOUNCE_MS = 400;
 
 interface CopilotDecisionContext {
@@ -352,6 +353,15 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
                       ) | t: { count: headerPending() }
                     }}
                   </span>
+                  @if (statementPendingPublish()) {
+                    <generic-badge
+                      tone="gold"
+                      appearance="outline"
+                      data-testid="statement-missing-badge"
+                    >
+                      {{ 'practicalAuthoringV2.statementNotPublished' | t }}
+                    </generic-badge>
+                  }
                 </div>
               </div>
             </div>
@@ -1653,6 +1663,32 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       file => (file.path.split('/').pop() ?? '').toLowerCase() === STATEMENT_FILE_NAME,
     ),
   );
+  /** The backend derives the statement from this file when the template has no consigna of its own. */
+  private readonly statementSource = computed(() =>
+    this.draftFiles().find(file =>
+      [STATEMENT_FILE_NAME, README_FILE_NAME].includes(
+        (file.path.split('/').pop() ?? '').toLowerCase(),
+      ),
+    ),
+  );
+  /**
+   * The challenge still has no statement. An empty statement is allowed end to end, so it is only
+   * the base of {@link #statementPendingPublish}: it never warns on its own.
+   */
+  private readonly statementMissing = computed(
+    () =>
+      this.service.challenge.hasValue() &&
+      !(this.service.challenge.value()?.statement ?? '').trim(),
+  );
+  /**
+   * The stored statement is empty and the working copy already carries the text it is derived
+   * from (`consigna.md` or, as the flow works today, the template README that came with it):
+   * saving the content is what publishes the statement, even when the README did not change, so
+   * the header offers that one action and explains it until it lands.
+   */
+  readonly statementPendingPublish = computed(
+    () => this.statementMissing() && !!this.statementSource()?.content.trim(),
+  );
   /** Debounced copy of the statement working copy that feeds the preview tab. */
   readonly previewSource = signal('');
   private seededStatementPath: string | undefined;
@@ -2701,7 +2737,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       !this.autoGrading.canSaveGradingConfig(),
   );
   readonly canSave = computed(
-    () => this.isDirty() && !this.saving() && !this.saveBlockedKey() && !this.gradingBlocksSave(),
+    () =>
+      (this.isDirty() || this.statementPendingPublish()) &&
+      !this.saving() &&
+      !this.saveBlockedKey() &&
+      !this.gradingBlocksSave(),
   );
   readonly dirtyPaths = computed(() =>
     this.draftFiles()
@@ -2760,7 +2800,9 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
    * the tab order with `aria-disabled` and its tooltip explains why it cannot save.
    */
   readonly saveNativeDisabled = computed(
-    () => this.headerSaving() || (!this.headerDirty() && !this.saveBlocked()),
+    () =>
+      this.headerSaving() ||
+      (!this.headerDirty() && !this.statementPendingPublish() && !this.saveBlocked()),
   );
 
   readonly pendingChanges = computed(() => {
@@ -2783,6 +2825,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
   });
 
   constructor() {
+    // `?tab=rubric` opens the rubric directly: the roadmap node editor links here when the AI
+    // corrector it asks for still has no rubric to grade with.
+    if (this.route.snapshot.queryParamMap.get('tab') === 'rubric') {
+      this.selectTab('rubric');
+    }
     // The way back is the course the challenge belongs to, not the catalog: the entry link's own
     // return URL when it carried one, else the course home. Until the course answers (or when the
     // challenge has none) the route's "Desafíos" crumb stays.

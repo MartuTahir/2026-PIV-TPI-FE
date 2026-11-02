@@ -245,7 +245,7 @@
               genericButton
               variant="ghost"
               size="sm"
-              [routerLink]="['/courses', cohortId(), 'my-attempts']"
+              [routerLink]="['/courses', cohortId(), 'progress', 'attempts']"
             >
               {{ 'dashboard.studentProgress.grade.open' | t }}
             </a>
@@ -299,7 +299,7 @@
               genericButton
               variant="ghost"
               size="sm"
-              [routerLink]="['/courses', cohortId(), 'my-attendance']"
+              [routerLink]="['/courses', cohortId(), 'progress', 'attendance']"
             >
               {{ 'dashboard.studentProgress.attendance.open' | t }}
             </a>
@@ -347,7 +347,7 @@
               genericButton
               variant="ghost"
               size="sm"
-              [routerLink]="['/courses', cohortId(), 'my-attendance', 'ranking']"
+              [routerLink]="['/courses', cohortId(), 'progress', 'attendance', 'ranking']"
             >
               {{ 'dashboard.studentProgress.ranking.open' | t }}
             </a>

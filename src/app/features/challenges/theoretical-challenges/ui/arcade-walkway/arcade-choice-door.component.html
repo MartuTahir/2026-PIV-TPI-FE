@@ -1,4 +1,19 @@
-<span class="door-sign">{{ letter() }}</span>
+@if (letter(); as sign) {
+  <span class="door-sign">{{ sign }}</span>
+}
 @if (gapLabel(); as label) {
   <span class="gap-tag">{{ label }}</span>
+}
+@if (gold()) {
+  <span class="gold" aria-hidden="true">
+    <i class="glint"></i>
+    @for (coin of coins; track $index) {
+      <i
+        class="coin"
+        [style.--dx.cqh]="coin.dx"
+        [style.--rise.cqh]="coin.rise"
+        [style.--delay.s]="coin.delay"
+      ></i>
+    }
+  </span>
 }

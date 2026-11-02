@@ -91,11 +91,22 @@ export interface SceneSign {
 /** A board and a title ribbon of pixel art, stretched from their edges (`border-image`). */
 export interface SignArt {
   board: string;
+  /** Optional reading panel, distinct from the results board. */
+  question?: string;
+  /** A dedicated question header when results retain a different banner. */
+  questionRibbon?: string;
+  /** Results can use their own ceremonial frame without changing the delivery panel. */
+  resultsBoard?: string;
+  resultsRibbon?: string;
   /** How many pixels of each side of `board` are its frame. */
   boardSlice: number;
   ribbon: string;
   /** How many pixels of each end of `ribbon` are its tails. */
   ribbonSlice: number;
+  /** The ink of a title written on the ribbon, readable on its colors. */
+  ribbonInk: string;
+  /** The outline of that title, the opposite of the ink, for the ribbon's mixed colors. */
+  ribbonOutline: string;
 }
 
 /** The art of the mechanics, when the scene has its own; without it they are drawn in CSS. */
@@ -139,6 +150,8 @@ export interface SceneTerrain {
  */
 export interface SceneFinale {
   image: string;
+  /** The same picture lit, shown once the quiz is handed in (a mailbox whose slot glows). */
+  imageLit?: string;
   /** Width and height of `image` on screen, in cqh (it is square). */
   size: number;
   /** How far the image goes below the floor line, in cqh (a hull sits in the water). */
@@ -152,8 +165,23 @@ export interface SceneFinale {
   water?: boolean;
   /** Drawn where the player submits (the ship's helm), and shown in the exit dialog. */
   helm?: string;
+  /** The envelope the player posts into the finale's slot, instead of walking through it. */
+  envelope?: SceneEnvelope;
   /** One seal per question over the finale, lit when answered; dots without it. */
   seal?: string;
+}
+
+/**
+ * The envelope of a delivery to a mailbox: it leaves the player, arcs into the slot and is gone,
+ * and then the finale lights up (`SceneFinale.imageLit`).
+ */
+export interface SceneEnvelope {
+  image: string;
+  /** Width of the picture on screen, in cqh. */
+  width: number;
+  /** Where the slot is, as a share of the finale picture: from its left and from its bottom. */
+  slotX: number;
+  slotY: number;
 }
 
 /**
