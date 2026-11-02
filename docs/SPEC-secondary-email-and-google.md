@@ -83,7 +83,8 @@ No hay interruptor para elegir el buzón.
 
 **Continuar con Google** está siempre, en un componente aparte consumido por la página de login. No va armado dentro del formulario de contraseña.
 
-- Si el Google está vinculado, entra y sigue el mismo camino que un código de acceso correcto.
+- Si el Google está vinculado y el navegador es un dispositivo de confianza de la cuenta, entra y sigue el mismo camino que un código de acceso correcto.
+- Si el Google está vinculado y el navegador no es de confianza, guarda el desafío en `LoginFlowState` y abre la pantalla del código, igual que después de la contraseña.
 - Si no está vinculado, un toast dice que entre con el correo institucional y lo vincule desde el perfil. No se crea una cuenta.
 - Un credential inválido, Google no disponible, o `google-email-unusable` también es un toast. En ese último caso no entra y no abre la pantalla del código.
 - `pending-account` no es un toast de esta pantalla. Termina en `/account-pending`, igual que el login con contraseña. No entra a la cuenta.
@@ -110,7 +111,7 @@ Si `alternateAvailable` es false, esos pedidos no se muestran.
 
 `secondary-not-verified` muestra el toast de esa fila y deja la máscara como estaba.
 
-Entrar con Google no abre esta pantalla.
+Entrar con Google abre esta pantalla cuando el navegador no es un dispositivo de confianza de la cuenta, con los mismos datos del desafío que la contraseña: `maskedEmail`, `channel`, `alternateAvailable`, `secondFactor` y `rememberDeviceAllowed`. `email` queda vacío, porque no se tipeó nada.
 
 ### Restablecer contraseña
 
@@ -234,7 +235,9 @@ Página de perfil:
 Login:
 
 - **Continuar con Google** se ve junto al formulario, en su componente
-- un Google vinculado navega igual que el código correcto
+- un Google vinculado en un dispositivo de confianza navega igual que el código correcto
+- un Google vinculado en un dispositivo que no es de confianza guarda el desafío y abre la pantalla del código; con una app de autenticación guarda `secondFactor` `TOTP`
+- un Google que falla no deja un desafío pendiente
 - `google-not-linked` muestra el toast de entrar con el institucional y no navega adentro
 - `invalid-google-credential` y `google-unavailable` muestran su toast
 - `google-email-unusable` muestra su toast, no navega adentro y no abre la pantalla del código

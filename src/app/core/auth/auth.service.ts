@@ -155,15 +155,19 @@ export class AuthService {
   }
 
   /**
-   * Signs in with a Google account that is already linked. No code is sent: the
-   * session is the same one a correct second-factor code opens. The button explains its failure.
+   * Signs in with a Google account that is already linked. Google replaces the password, not the
+   * second factor: like the password step, it answers with a challenge, or with a session when a
+   * trusted-device cookie skipped it (the claims are loaded then). The button explains its failure.
    */
-  loginWithGoogle(credential: string): Observable<SessionResponse> {
+  loginWithGoogle(credential: string): Observable<LoginResponse> {
     const url = isPlatformNamespace(this.router) ? API.platformGoogleLogin : API.googleLogin;
-    return this.http.post<SessionResponse>(url, { credential }, { context: skipErrorToast() }).pipe(
-      tap(session => this.scheduleSilentRefresh(session.expiresIn)),
-      switchMap(session => this.populateClaims(session)),
-    );
+    return this.http
+      .post<LoginResponse>(url, { credential }, { context: skipErrorToast() })
+      .pipe(
+        switchMap(response =>
+          isLoginChallenge(response) ? of(response) : this.adoptSession(response),
+        ),
+      );
   }
 
   /** Shares one refresh request between concurrent callers in this tab. */
