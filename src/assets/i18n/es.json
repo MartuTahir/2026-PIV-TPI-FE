@@ -6298,6 +6298,7 @@
       "cohortFailedPublish": "Sin eso no sabemos si podés publicar ofertas acá.",
       "cohortFailedEdit": "Sin eso no sabemos si podés editar ofertas acá.",
       "cohortFailedStore": "Sin eso no sabemos si podés publicar, pausar o editar ofertas acá.",
+      "cohortFailedAuctions": "Sin eso no sabemos si podés crear o editar subastas acá.",
       "loadingTemplates": "Cargando plantillas...",
       "loadingCohort": "Cargando el curso...",
       "templatesFailedTitle": "No pudimos cargar las plantillas",

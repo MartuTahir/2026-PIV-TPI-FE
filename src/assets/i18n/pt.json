@@ -6298,6 +6298,7 @@
       "cohortFailedPublish": "Sem isso não sabemos se você pode publicar ofertas aqui.",
       "cohortFailedEdit": "Sem isso não sabemos se você pode editar ofertas aqui.",
       "cohortFailedStore": "Sem isso não sabemos se você pode publicar, pausar ou editar ofertas aqui.",
+      "cohortFailedAuctions": "Sem isso não sabemos se você pode criar ou editar leilões aqui.",
       "loadingTemplates": "Carregando modelos...",
       "loadingCohort": "Carregando o curso...",
       "templatesFailedTitle": "Não conseguimos carregar os templates",

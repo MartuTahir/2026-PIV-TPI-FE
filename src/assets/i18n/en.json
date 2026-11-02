@@ -6298,6 +6298,7 @@
       "cohortFailedPublish": "Without it we do not know whether you can publish offers here.",
       "cohortFailedEdit": "Without it we do not know whether you can edit offers here.",
       "cohortFailedStore": "Without it we do not know whether you can publish, pause or edit offers here.",
+      "cohortFailedAuctions": "Without it we do not know whether you can create or edit auctions here.",
       "loadingTemplates": "Loading templates...",
       "loadingCohort": "Loading the cohort...",
       "templatesFailedTitle": "We could not load the templates",
