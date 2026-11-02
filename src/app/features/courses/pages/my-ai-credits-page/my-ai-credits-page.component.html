@@ -1,0 +1,205 @@
+<section class="page">
+  <app-course-tab-header
+    headingId="my-ai-credits-title"
+    [heading]="'myAiCredits.title' | t"
+    [description]="'myAiCredits.description' | t"
+  />
+  @if (summary.error(); as error) {
+    <app-error-state
+      [title]="'aiCredits.errors.title' | t"
+      [description]="errorMessage(error)"
+      [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+      (retry)="summary.reload()"
+    />
+  } @else if (data(); as mine) {
+    @if (showBalance()) {
+      <section class="balance" aria-labelledby="my-credits-balance">
+        <div class="title-help">
+          <h2 id="my-credits-balance">{{ 'myAiCredits.balanceTitle' | t }}</h2>
+          <app-help-hint [topic]="help.myAiCredits" />
+        </div>
+        <div class="main">
+          <generic-stat
+            [label]="'myAiCredits.available' | t"
+            [value]="credits(mine.balance.available)"
+            [hint]="'myAiCredits.availableHint' | t"
+          />
+        </div>
+        <div class="secondary">
+          <generic-stat
+            [label]="'myAiCredits.allocated' | t"
+            [value]="credits(mine.balance.allocated)"
+          />
+          <generic-stat
+            [label]="'myAiCredits.consumed' | t"
+            [value]="credits(mine.balance.consumed)"
+          />
+        </div>
+      </section>
+    }
+    @if (debt(); as amount) {
+      <p class="debt" role="status">{{ 'myAiCredits.debt' | t: { amount: amount } }}</p>
+    }
+    @if (showAvailability()) {
+      <app-credit-availability [availability]="mine.availability" [showInitialization]="false" />
+      @if (blockedHelp(); as key) {
+        <p class="blocked">{{ key | t }}</p>
+      }
+    }
+    <p class="updated">{{ 'myAiCredits.updated' | t: { date: updated() } }}</p>
+    <!-- Same ledger as the coin movements of Accounting, so both histories read alike. -->
+    <section class="ledger" aria-labelledby="my-credits-history">
+      <header class="head">
+        <h2 id="my-credits-history" class="title" tabindex="-1">
+          <generic-icon name="star" [size]="18" />
+          {{ 'myAiCredits.history.title' | t }}
+        </h2>
+      </header>
+      <!-- Reservations are not listed: the student only hears of them while some credits are held. -->
+      @if (reserved(); as amount) {
+        <p class="notice">{{ 'myAiCredits.history.reserved' | t: { amount: amount } }}</p>
+      }
+      <!-- One filter bar above the list, as the UI standard and the Accounting movements use. -->
+      @if (history.items().length > 0 || filtered()) {
+        <div class="filters">
+          <app-list-filter-bar
+            [label]="'myAiCredits.history.filters' | t"
+            [activeCount]="filtered() ? 1 : 0"
+            (cleared)="clearRange()"
+          >
+            <generic-input
+              filters
+              type="date"
+              [label]="'aiCredits.period.from' | t"
+              [value]="context.from()"
+              (valueChange)="setRangeDay('from', $event)"
+              [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
+            />
+            <generic-input
+              filters
+              type="date"
+              [label]="'aiCredits.period.to' | t"
+              [value]="context.to()"
+              (valueChange)="setRangeDay('to', $event)"
+              [error]="context.rangeError() ? ('aiCredits.period.invalid' | t) : ''"
+            />
+          </app-list-filter-bar>
+        </div>
+      }
+      <div class="body" [attr.aria-busy]="!historyCurrent() || history.page.isLoading()">
+        @if (!historyCurrent() || (history.page.isLoading() && history.asOf() === null)) {
+          <div class="state">
+            <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
+            <generic-skeleton variant="text" [lines]="5" aria-hidden="true" />
+          </div>
+        } @else {
+          @if (history.page.error(); as error) {
+            @if (history.items().length > 0) {
+              <!-- What was already loaded stays; only the next page failed. -->
+              <div class="state">
+                <generic-callout
+                  tone="danger"
+                  density="compact"
+                  [title]="'aiCredits.errors.title' | t"
+                >
+                  <p>{{ errorMessage(error) }}</p>
+                  @if (canRetry(error)) {
+                    <generic-button action variant="ghost" size="sm" (click)="history.retry()">
+                      {{ 'aiCredits.retry' | t }}
+                    </generic-button>
+                  }
+                </generic-callout>
+              </div>
+            } @else {
+              <div class="state">
+                <app-error-state
+                  [title]="'aiCredits.errors.title' | t"
+                  [description]="errorMessage(error)"
+                  [retryLabel]="canRetry(error) ? ('aiCredits.retry' | t) : null"
+                  (retry)="history.retry()"
+                />
+              </div>
+            }
+          } @else if (history.items().length === 0) {
+            <div class="state">
+              <generic-empty-state
+                [title]="'aiCredits.history.emptyTitle' | t"
+                [description]="
+                  (history.nextCursor()
+                    ? 'aiCredits.history.emptyPage'
+                    : filtered()
+                      ? 'myAiCredits.history.emptyRange'
+                      : 'myAiCredits.history.empty'
+                  ) | t
+                "
+              />
+            </div>
+          }
+          <!-- One day label, then its movements; each keeps the amount the service sent. -->
+          @for (day of visibleDays(); track day.key) {
+            <div class="day">
+              <h3 class="day-label">{{ day.label }}</h3>
+            </div>
+            <ul class="list">
+              @for (item of day.items; track item.id) {
+                <!-- Focusable only by code: the first row "Ver más" brings receives the focus. -->
+                <li class="row" tabindex="-1" [attr.data-movement]="item.id">
+                  <span class="ico" aria-hidden="true">
+                    <generic-icon [name]="kindIcon(item.kind, item.direction)" [size]="20" />
+                  </span>
+                  <div class="row-main">
+                    <p class="name">
+                      {{ kindKey(item.kind, item.direction) | t }}
+                      <!-- What the use was for, when the service recorded it. -->
+                      @if (domainKey(item.domain); as domain) {
+                        · {{ domain | t }}
+                      }
+                    </p>
+                    <p class="meta">
+                      <time [attr.datetime]="item.occurredAt">{{ item.occurredAt | appTime }}</time>
+                      <!-- The reason of a correction, on the same line so the row stays short. -->
+                      @if (kindNote(item.kind, item.direction); as note) {
+                        · {{ note | t }}
+                      }
+                    </p>
+                  </div>
+                  @if (item.direction !== 'NOT_POSTED') {
+                    <p
+                      class="amount"
+                      [class.up]="item.direction === 'CREDIT' && !!item.postedDelta"
+                    >
+                      <!-- The sign already tells it; the words are for screen readers. -->
+                      <span class="tpi-sr-only">
+                        {{ 'aiCredits.direction.' + item.direction | t }}:
+                      </span>
+                      {{ movementAmount(item) }}
+                      <small>{{ 'myAiCredits.history.unit' | t }}</small>
+                    </p>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          @if (canLoadMore()) {
+            <div class="foot">
+              <generic-button
+                #moreButton
+                variant="secondary"
+                size="sm"
+                [disabled]="history.page.isLoading()"
+                (click)="loadMore()"
+              >
+                {{
+                  (history.page.isLoading() ? 'aiCredits.loading' : 'aiCredits.history.more') | t
+                }}
+              </generic-button>
+            </div>
+          }
+        }
+      </div>
+    </section>
+  } @else {
+    <span class="tpi-sr-only" role="status">{{ 'aiCredits.loading' | t }}</span>
+    <generic-skeleton variant="card" aria-hidden="true" />
+  }
+</section>

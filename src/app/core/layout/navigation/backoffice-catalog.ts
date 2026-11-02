@@ -81,12 +81,6 @@ export const GROUPS: readonly BackofficeGroup[] = [
         // the sections each one may not change.
         capability: 'openSystemSettings',
       },
-      {
-        id: 'legal-terms',
-        labelKey: `${NAV}.legalTerms`,
-        route: '/admin/legal/terms',
-        capability: 'manageTerms',
-      },
     ],
   },
   {
@@ -177,15 +171,6 @@ export const GROUPS: readonly BackofficeGroup[] = [
         labelKey: `${NAV}.alerts`,
         route: '/admin/alerts',
         capability: 'manageAlertThresholds',
-      },
-      {
-        // Outside the Backoffice shell (it is also the professor's console): the prefix keeps the
-        // group lit on the calibration screen of a course.
-        id: 'ia-governance',
-        labelKey: `${NAV}.iaGovernance`,
-        route: '/admin/ia-governance/alerts',
-        match: '/admin/ia-governance',
-        capability: 'viewIaGovernanceAlerts',
       },
       {
         id: 'ingestion',

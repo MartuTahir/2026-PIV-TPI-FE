@@ -1,4 +1,4 @@
-﻿/* src/app/features/ranking/pages/ranking-page/ranking-page.component.css */
+/* src/app/features/ranking/pages/ranking-page/ranking-page.component.css */
 .title-row {
   display: flex;
   align-items: center;
@@ -12,8 +12,7 @@
 }
 
 .ranking-page {
-  display: grid;
-  gap: var(--page-gap);
+  display: block;
 }
 
 .page-header {
@@ -46,14 +45,23 @@
   grid-template-columns: 1fr auto;
 }
 
+.me-callout {
+  display: block;
+  margin-block: var(--space-4);
+}
+
 .me-card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-5);
+  padding: var(--space-2) var(--space-3) var(--space-1);
 }
 
+/* The place stands apart from the numbers, as the headline of the card. */
 .me-pos {
+  padding-inline-end: var(--space-5);
+  border-inline-end: var(--border-width) solid var(--tpi-border);
   font-size: var(--fs-h1);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -62,7 +70,7 @@
 .me-summary {
   display: grid;
   flex: 1 1 16rem;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -172,267 +180,165 @@
   }
 }
 
-.podium-section {
-  margin: var(--space-2) 0 var(--space-4);
-}
-
-/* The stage: the three steps rest on one floor. */
-.podium-stage {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: var(--space-4);
-  padding: var(--space-6) var(--space-4) 0;
-  border-radius: var(--radius-card);
-  background:
-    radial-gradient(
-      ellipse at 50% 100%,
-      color-mix(in srgb, var(--accent-gold-fill) 18%, transparent),
-      transparent 70%
-    ),
-    color-mix(in srgb, var(--tpi-primary) 5%, var(--tpi-surface));
-  border: 1px solid var(--tpi-border);
-  overflow: hidden;
-}
-
-/*
- * A podium: silver, gold, bronze, with gold in the middle and taller, the steps resting on one
- * line. Narrow screens keep the three steps side by side, smaller.
- */
-.podium-strip {
+/* The body is the whole page, or, over the scene, the panel with the list. */
+.ranking-body {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: end;
-  gap: var(--space-2);
-  flex: 1 1 auto;
-  max-width: 44rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: var(--page-gap);
 }
 
-.podium-step.step-silver {
-  order: 1;
-}
-
-.podium-step.step-gold {
-  order: 2;
-}
-
-.podium-step.step-bronze {
-  order: 3;
-}
-
-/* The whole step is the button that opens the detail (K-01): it resets the kit control box. */
-.podium-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  gap: 0;
+/* The tab is the scene: the shell gives this page the whole viewport (fullbleed). */
+:host(.immersive) {
+  flex: 1;
   width: 100%;
-  height: auto;
-  min-width: 0;
+  height: 100%;
   min-height: 0;
-  padding: 0;
-  white-space: normal;
-  border: none;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: inherit;
-  font: inherit;
-  text-align: inherit;
-  cursor: pointer;
 }
 
-.podium-card:disabled {
-  cursor: default;
-}
-
-.podium-card:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: var(--focus-ring-offset);
-}
-
-/* The character, alone above its step. */
-.podium-character {
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  min-height: 5.5rem;
-  padding-bottom: var(--space-2);
-  transition: transform 0.2s ease;
-}
-
-.podium-card.me .podium-character {
-  padding-bottom: 0;
-  transform: translateY(var(--space-1));
-}
-
-/* The central character can use the free air above the neighboring steps for its pet. */
-.podium-card.gold app-ranking-own-character {
-  flex: 0 0 180%;
-  width: 180%;
-}
-
-.podium-card:not(:disabled, .me):hover .podium-character {
-  transform: translateY(-4px);
-}
-
-.podium-name {
+.ranking-page.immersive {
+  position: relative;
   display: block;
-  max-width: 100%;
-  margin: auto 0 0;
-  padding-top: var(--space-3);
-  font-size: var(--fs-body);
-  font-weight: 700;
-  color: var(--tpi-text);
+  height: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  background: var(--bg-app);
 }
 
-.podium-shared {
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
+/* One spinner, centred, until everything of the page has arrived. */
+.page-loading {
+  display: grid;
+  place-items: center;
+  min-height: 60vh;
 }
 
-.podium-xp-pill {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2);
+/* Over the scene, the title and the panel, so nothing of them shows before the rest. */
+.page-loading-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: var(--bg-app);
+}
+
+.scene-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.scene-layer app-ranking-podium-3d {
+  position: absolute;
+  inset: 0;
+}
+
+/* Title, course and position float over the scene, on the surface of the theme. */
+.hud-top {
+  position: absolute;
+  z-index: 4;
+  inset-inline: 0;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  pointer-events: none;
+}
+
+.hud-top > * {
+  pointer-events: auto;
+}
+
+.hud-head,
+.hud-me {
+  border: 1px solid var(--tpi-border);
+  background: color-mix(in srgb, var(--tpi-surface) 90%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.hud-head {
+  max-width: min(46rem, 100%);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-card);
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.hud-me {
+  padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--tpi-text) 8%, transparent);
+  color: var(--tpi-text);
+  font-size: var(--fs-small);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.podium-xp-num {
-  font-size: var(--fs-body);
-  font-weight: 700;
-  color: var(--tpi-text);
-}
-
-.podium-xp-unit {
-  font-size: var(--fs-small);
-  font-weight: 600;
-  color: var(--tpi-text-secondary);
-}
-
 /*
- * The step: a block whose height tells the place. The medal and the place sit at its top; who
- * holds it, the XP and the button sit at its bottom, so the three steps read on the same lines.
+ * The title, the course and the position are drawn in the scene now; the DOM header and the
+ * button of the panel stay for screen readers and the keyboard, out of sight until focused.
  */
-.podium-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-1);
-  min-width: 0;
-  padding: var(--space-3) var(--space-2);
-  text-align: center;
-  border: 1px solid var(--tpi-border);
-  border-bottom: none;
-  border-radius: var(--radius-control) var(--radius-control) 0 0;
-  background: color-mix(in srgb, var(--tpi-border) 30%, var(--tpi-surface));
-  box-shadow: inset 0 4px 0 color-mix(in srgb, var(--tpi-text) 10%, transparent);
+.hud-head:not(:focus-within),
+.hud-actions:not(:focus-within) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-.podium-card.gold .podium-block {
-  min-height: 15rem;
-  border-color: color-mix(in srgb, var(--accent-gold-fill) 60%, var(--tpi-border));
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent-gold-fill) 45%, var(--tpi-surface)),
-    color-mix(in srgb, var(--accent-gold-fill) 15%, var(--tpi-surface))
-  );
+/* The list: a panel over the right of the scene, inert and invisible while it is closed. */
+.ranking-body.panel {
+  position: absolute;
+  z-index: 3;
+  inset-block: 4rem 0;
+  inset-inline-end: 0;
+  align-content: start;
+  width: min(48rem, 100%);
+  padding: var(--space-4) var(--space-5) var(--space-6);
+  overflow-y: auto;
+  border-inline-start: 1px solid var(--tpi-border);
+  background: var(--bg-app);
+  box-shadow: var(--tpi-shadow-modal);
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(2rem);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0s linear 0.2s;
 }
 
-.podium-card.silver .podium-block {
-  min-height: 13rem;
-  border-color: color-mix(in srgb, var(--tpi-text-secondary) 45%, var(--tpi-border));
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--tpi-text-secondary) 30%, var(--tpi-surface)),
-    color-mix(in srgb, var(--tpi-text-secondary) 10%, var(--tpi-surface))
-  );
+.ranking-body.panel.open {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
 }
 
-.podium-card.bronze .podium-block {
-  min-height: 11.5rem;
-  border-color: color-mix(in srgb, var(--tpi-warning) 50%, var(--tpi-border));
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--tpi-warning) 35%, var(--tpi-surface)),
-    color-mix(in srgb, var(--tpi-warning) 10%, var(--tpi-surface))
-  );
+.ranking-body.panel:focus-visible {
+  outline: none;
 }
 
-.podium-medal-icon {
-  font-size: var(--fs-h3);
-  line-height: 1;
-}
-
-.podium-place {
-  font-family: var(--font-display);
-  font-size: var(--fs-h1);
-  font-weight: 700;
-  line-height: 1;
-  color: var(--tpi-text);
-}
-
-/* The own step stands out with the focus color of the platform. */
-.podium-card.me .podium-block {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: -2px;
-}
-
-/* A place nobody reached yet keeps its step, quiet. */
-.podium-card.empty .podium-block {
-  border-style: dashed;
-  opacity: 0.75;
-}
-
-.podium-empty {
-  display: block;
-  margin: auto 0 0;
-  text-align: center;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-small);
-}
-
-.podium-action-btn {
-  margin-top: var(--space-3);
-}
-
-@media (width <= 40rem) {
-  .podium-card.gold app-ranking-own-character {
-    flex-basis: 100%;
-    width: 100%;
+@media (width <= 50rem) {
+  .hud-top {
+    padding: var(--space-2) var(--space-3);
   }
 
-  .podium-stage {
-    padding-inline: var(--space-2);
+  .hud-head .subtitle {
+    display: none;
   }
 
-  .podium-name {
-    font-size: var(--fs-small);
-  }
-
-  .podium-place {
-    font-size: var(--fs-h2);
+  .ranking-body.panel {
+    padding: var(--space-3) var(--space-3) calc(var(--space-6) + 4.5rem);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .podium-character {
+  .ranking-body.panel {
     transition: none;
-  }
-
-  .podium-card:hover .podium-character {
     transform: none;
   }
 }
@@ -538,4 +444,139 @@
   gap: var(--space-2);
   min-width: 0;
   flex-wrap: wrap;
+}
+
+/* The side of the sheet goes dark and out of focus, the board with it, so the sheet stands in
+   front of it; the character stays lit. Clicks go through to the scene. */
+.character-scrim {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  background: var(--scene-scrim);
+  backdrop-filter: blur(4px);
+  mask-image: linear-gradient(90deg, transparent 30%, var(--scene-black) 60%);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .character-scrim {
+    animation: character-scrim-in 400ms ease-out both;
+  }
+}
+
+@keyframes character-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The character sheet over the scene, a sign like the board beside it: a nailed wooden frame, a
+   header on dark wood with its gold line and the sheet on parchment. Same colors as board.ts. */
+.character-inspection {
+  --wood-grain: repeating-linear-gradient(
+    92deg,
+    transparent 0 7px,
+    var(--scene-grain-dark) 7px 8px,
+    transparent 8px 19px,
+    var(--scene-grain-light) 19px 20px
+  );
+  --nail: radial-gradient(circle, #e0bd78 0 1.5px, #3b2414 2.5px, transparent 3.5px);
+
+  position: absolute;
+  z-index: 5;
+  inset-inline-end: var(--space-5);
+  top: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - 2 * var(--space-5));
+  width: min(36%, 28rem);
+  padding: 0.6rem;
+  border-radius: 6px;
+  background:
+    var(--nail) top 1px left 1px / 0.6rem 0.6rem no-repeat,
+    var(--nail) top 1px right 1px / 0.6rem 0.6rem no-repeat,
+    var(--nail) bottom 1px left 1px / 0.6rem 0.6rem no-repeat,
+    var(--nail) bottom 1px right 1px / 0.6rem 0.6rem no-repeat,
+    var(--wood-grain),
+    var(--scene-wood-dark);
+  box-shadow:
+    0 6px 0 var(--scene-wood-deep),
+    0 12px 24px var(--scene-shadow-strong);
+}
+
+.character-inspection-top {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 3px solid var(--scene-gold);
+  background: var(--wood-grain), var(--scene-wood);
+  color: var(--scene-cream);
+  font-family: var(--font-display);
+  font-size: var(--fs-body);
+  font-weight: 800;
+}
+
+/* The kit reads its colors from these, so what it draws here is also ink on parchment. */
+.character-parchment {
+  --tpi-text: #3b2f22;
+  --text-primary: #3b2f22;
+  --text-muted: #7a6a4c;
+  --tpi-text-secondary: #7a6a4c;
+  --border-subtle: #5e3c2059;
+  --bg-surface: #e9d9ae;
+  --accent-secondary-fill: #6b4423;
+  --on-accent-secondary: #f6ecd2;
+
+  overflow: auto;
+  scrollbar-width: none;
+  padding: var(--space-4);
+  background: var(--scene-parchment);
+  color: var(--scene-ink);
+}
+
+@media (width <= 48rem) {
+  .character-scrim {
+    mask-image: linear-gradient(180deg, transparent 35%, var(--scene-black) 60%);
+  }
+
+  .character-inspection {
+    inset-inline: var(--space-3);
+    top: auto;
+    bottom: var(--space-3);
+    width: auto;
+    max-height: 42%;
+  }
+
+  .character-parchment {
+    padding: var(--space-3);
+  }
+}
+
+/* The plain page of every role but the student. */
+.standing-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+
+.standing-summary generic-stat {
+  display: block;
+  min-width: 0;
+}
+
+.standing-summary ::ng-deep button {
+  width: 100%;
+}
+
+.who-name {
+  color: var(--tpi-text);
+  font-weight: 600;
+}
+
+.staff-table ::ng-deep tbody tr {
+  cursor: pointer;
 }

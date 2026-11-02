@@ -131,6 +131,7 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
           '/platform/accounts',
           '/platform/permissions',
           '/platform/base-packs',
+          '/platform/legal/terms',
           '/platform/access-denied',
         ],
       },
@@ -153,6 +154,14 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
         match: ['/platform/base-packs'],
       },
       capability: 'readPlatformAccess',
+    },
+    {
+      item: {
+        path: '/platform/legal/terms',
+        labelKey: 'organization.platform.navigation.legalTerms',
+        icon: 'report',
+      },
+      capability: 'manageTerms',
     },
   ];
 

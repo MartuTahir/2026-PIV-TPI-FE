@@ -429,11 +429,11 @@ describe('AccountingPageComponent', () => {
 
       const picker = harness.fixture.debugElement.query(By.directive(GenericDropdown))
         .componentInstance as GenericDropdown;
-      expect(picker.label()).toBe('Gestión de Desarrollo de Software · 14/10 – 14/11');
+      expect(picker.label()).toBe('Gestión de Desarrollo de Software · 14/10/2026 – 14/11/2026');
       expect(picker.items().map(item => item.label)).toEqual([
-        'Gestión de Desarrollo de Software · 13/10 – 11/12',
+        'Gestión de Desarrollo de Software · 13/10/2026 – 11/12/2026',
       ]);
-      expect(crumb(host)).toContain('Gestión de Desarrollo de Software · 14/10 – 14/11');
+      expect(crumb(host)).toContain('Gestión de Desarrollo de Software · 14/10/2026 – 14/11/2026');
     });
 
     describe('cohorts of the mesh (2026-10-28)', () => {

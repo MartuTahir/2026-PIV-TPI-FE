@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { expect, vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { AuthService } from '../../../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../../../core/logger/logger.service';
@@ -146,6 +147,7 @@ describe('LlmFunctionsPanelComponent', () => {
       imports: [LlmFunctionsPanelComponent],
       providers: [
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         { provide: LlmProvidersService, useValue: providers },
         { provide: FunctionModelsService, useValue: models },
         { provide: ToastService, useValue: toast },

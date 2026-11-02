@@ -296,10 +296,15 @@ export class TechnologySelectionStore {
       }
     } else {
       next.delete(id);
-      if (sql?.id === id && this.previousSqlChallengeType !== null) {
-        this.challengeType.set(this.previousSqlChallengeType);
+      // The SQL row also stands for the H2 persistence of a Java project: unticking it drops both,
+      // and the modality it moved to when SQL was picked alone comes back.
+      if (sql?.id === id) {
+        if (h2) next.delete(h2.id);
+        if (this.previousSqlChallengeType !== null) {
+          this.challengeType.set(this.previousSqlChallengeType);
+        }
+        this.previousSqlChallengeType = null;
       }
-      if (sql?.id === id) this.previousSqlChallengeType = null;
       if (option?.language === 'JAVA' && h2 && next.delete(h2.id)) {
         this.h2RemovedWithJava.set(true);
       }

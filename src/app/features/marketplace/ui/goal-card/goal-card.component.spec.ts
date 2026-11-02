@@ -4,6 +4,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { describe, expect, it, beforeEach } from 'vitest';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
 import { GoalCardComponent } from './goal-card.component';
@@ -195,13 +196,7 @@ describe('GoalCardComponent', () => {
   });
 
   it('shows the closing date read as UTC, next to the time left on the given clock', () => {
-    const expectedDate = new Date(Date.UTC(2026, 11, 1, 23, 59, 59)).toLocaleDateString('es-AR', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
+    const expectedDate = TestBed.inject(RegionalFormatService).dateTime('2026-12-01T23:59:59Z');
     const native = fixture.nativeElement as HTMLElement;
 
     expect(native.textContent).toContain(expectedDate);

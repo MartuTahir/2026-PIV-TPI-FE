@@ -307,8 +307,7 @@
             }
             <p class="meta">
               {{
-                'admin.aiConsumption.credits.summary.asOf'
-                  | t: { date: (data.asOf | date: 'medium' : 'UTC' : i18n.locale()) ?? '' }
+                'admin.aiConsumption.credits.summary.asOf' | t: { date: (data.asOf | appDateTime) }
               }}
             </p>
           </section>

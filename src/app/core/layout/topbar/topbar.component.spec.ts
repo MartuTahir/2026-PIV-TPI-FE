@@ -129,6 +129,17 @@ describe('TopbarComponent', () => {
     expect(menu()?.querySelector('a[href="/platform/profile"]')).not.toBeNull();
   });
 
+  describe('brand in topbar', () => {
+    it('renders the organization brand with route prefix', () => {
+      fixture.componentRef.setInput('routePrefix', '/o/tup');
+      fixture.componentRef.setInput('brandName', 'Tecnicatura Universitaria en Programación');
+      fixture.detectChanges();
+
+      const brand = host().querySelector('app-organization-brand.brand');
+      expect(brand).not.toBeNull();
+    });
+  });
+
   describe('profile photo', () => {
     const URL_A = 'https://files.example/fabio-a.png';
     const withPhoto = (url: string | null): void => {

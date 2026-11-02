@@ -16,7 +16,7 @@ import {
   GenericMenuItem,
 } from '@2026-p4-fe/ui';
 
-import { formatIsoDay } from '../../../../core/format';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 
@@ -115,6 +115,7 @@ export class CohortProfessorHeaderComponent {
   protected readonly help = COURSES_HELP_TOPICS;
 
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly settings = computed(() => readCohortSettings(this.cohort().settings));
   readonly displayName = computed(() => cohortDisplayName(this.cohort()));
@@ -223,6 +224,6 @@ export class CohortProfessorHeaderComponent {
 
   private formatDate(dateStr: string): string {
     if (!dateStr) return '—';
-    return formatIsoDay(dateStr, this.i18n.locale()) ?? dateStr;
+    return this.regionalFormat.date(dateStr, 'UTC') || dateStr;
   }
 }

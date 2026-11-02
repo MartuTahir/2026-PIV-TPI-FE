@@ -355,16 +355,6 @@ export const ADMIN_ROUTES: Routes = [
             m => m.AlertsPageComponent,
           ),
       },
-      // 18-legal-terms: publish/schedule terms-of-service versions. ADMIN only — a
-      // GESTOR has no access at all here (DEC-T07), unlike most other /admin routes.
-      {
-        path: 'legal/terms',
-        canMatch: [permissionGuard('manageTerms')],
-        loadComponent: () =>
-          import('./slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component').then(
-            m => m.LegalTermsPageComponent,
-          ),
-      },
       // Account screens live inside the shell so the Backoffice navigation stays visible
       {
         path: 'users',
@@ -434,6 +424,8 @@ export const ADMIN_ROUTES: Routes = [
       { path: 'admins', redirectTo: 'users', pathMatch: 'full' },
       // Deleting a user happens in a modal on the list now
       { path: 'users/:id/delete', redirectTo: 'users', pathMatch: 'full' },
+      // The terms are platform-wide now: an old link or bookmark lands on the platform screen
+      { path: 'legal/terms', redirectTo: '/platform/legal/terms', pathMatch: 'full' },
       // Wildcard catch-all for unknown backoffice sub-routes
       { path: '**', redirectTo: '', pathMatch: 'full' },
     ],

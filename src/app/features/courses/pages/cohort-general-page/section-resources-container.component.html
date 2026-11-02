@@ -60,11 +60,22 @@
               [class.node-resolved]="studentNodeState(node) === 'resolved'"
               [class.node-available]="studentNodeState(node) === 'available'"
               [class.node-blocked]="studentNodeState(node) === 'blocked'"
+              [class.node-loading]="studentNodeState(node) === 'loading'"
+              [attr.aria-busy]="studentNodeState(node) === 'loading'"
             >
               <span class="node-icon" aria-hidden="true">
                 <generic-icon [name]="challengeIconName(node)" [size]="20" />
               </span>
               <span class="node-copy">
+                @if (node.type === 'boss') {
+                  <span
+                    class="exam-cloud"
+                    role="img"
+                    [attr.aria-label]="'roadmapLabels.nodeType.boss' | t"
+                  >
+                    <app-exam-cloud aria-hidden="true" />
+                  </span>
+                }
                 @if (studentNodeState(node) === 'resolved') {
                   <span class="node-title">{{ node.name }}</span>
                 } @else if (studentNodeState(node) === 'available') {
@@ -77,7 +88,7 @@
                   >
                     <span class="node-name">{{ node.name }}</span>
                   </generic-button>
-                } @else {
+                } @else if (studentNodeState(node) === 'blocked') {
                   <span class="node-state-heading-blocked">
                     <generic-icon
                       class="node-state-icon"
@@ -87,6 +98,8 @@
                     />
                     <span class="node-name">{{ node.name }}</span>
                   </span>
+                } @else {
+                  <span class="node-name">{{ node.name }}</span>
                 }
                 @if (challengeDetails(node); as details) {
                   <span class="node-details">{{ details }}</span>
@@ -104,6 +117,11 @@
                   <generic-status-label
                     tone="warning"
                     [label]="'roadmapNodes.studentStatus.blocked' | t"
+                  />
+                } @else if (studentNodeState(node) === 'loading') {
+                  <generic-status-label
+                    tone="neutral"
+                    [label]="'roadmapNodes.studentStatus.loading' | t"
                   />
                 } @else if (challengeStatus(node); as status) {
                   <generic-status-label

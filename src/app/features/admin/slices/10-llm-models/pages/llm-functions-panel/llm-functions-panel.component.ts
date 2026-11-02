@@ -10,7 +10,6 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { formatDate } from '@angular/common';
 import { HttpResourceRef } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -36,6 +35,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../../../core/auth/auth.service';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { valueOr } from '../../../../../../core/http';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -139,6 +139,7 @@ interface OpenFunctionChat {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LlmFunctionsPanelComponent {
+  private readonly format = inject(RegionalFormatService);
   readonly introHelpOpen = signal(false);
 
   private readonly providers = inject(LlmProvidersService);
@@ -918,7 +919,7 @@ export class LlmFunctionsPanelComponent {
     if (!assignment.assignedAt) {
       return '';
     }
-    const when = formatDate(assignment.assignedAt, 'dd/MM/yyyy', this.i18n.locale());
+    const when = this.format.date(assignment.assignedAt);
     const mine = assignment.assignedByUserId === this.auth.currentUser()?.id;
     return this.i18n.t(
       mine ? 'admin.llm.functions.assignedByMe' : 'admin.llm.functions.assignedByOther',
