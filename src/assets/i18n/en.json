@@ -21379,6 +21379,7 @@
     "settle": "Settle grade",
     "saveAndContinue": "Save and continue",
     "saveAndFinish": "Save and finish",
+    "saveChange": "Save change",
     "leave": {
       "title": "Leave without saving the correction?",
       "message": "Some grades or feedback have not been saved. Leaving this section will discard those changes.",
@@ -21438,7 +21439,19 @@
       "student": "Student: {{ name }}",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
-      "nextChallenge": "Continue with {{ title }}"
+      "nextChallenge": "Continue with {{ title }}",
+      "status": "Answer {{ position }} of {{ total }} · {{ done }} graded · {{ left }} pending",
+      "stripLabel": "Answers of this challenge",
+      "previous": "Previous",
+      "previousLabel": "Previous answer",
+      "next": "Next",
+      "nextLabel": "Next answer",
+      "chipGraded": "{{ position }} · {{ points }}/{{ scale }}",
+      "chipGradedLabel": "Answer {{ position }}, graded: {{ points }} of {{ scale }}",
+      "chipPendingLabel": "Answer {{ position }}, pending",
+      "savedNext": "Saved: {{ points }} of {{ max }}. Now answer {{ position }} of {{ total }}.",
+      "savedLast": "Saved: {{ points }} of {{ max }}. No pending answers left.",
+      "savedChange": "Change saved: {{ points }} of {{ max }}."
     },
     "row": {
       "suspect": "Suspicious",

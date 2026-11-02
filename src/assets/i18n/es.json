@@ -21379,6 +21379,7 @@
     "settle": "Asentar nota",
     "saveAndContinue": "Guardar y continuar",
     "saveAndFinish": "Guardar y finalizar",
+    "saveChange": "Guardar cambio",
     "leave": {
       "title": "¿Salir sin guardar la corrección?",
       "message": "Hay notas o devoluciones sin guardar. Si sales de esta sección se perderán esos cambios.",
@@ -21438,7 +21439,19 @@
       "student": "Alumno: {{ name }}",
       "gradedBadge": "Corregida",
       "doneTitle": "¡Listo! Corregiste todas las respuestas de este desafío",
-      "nextChallenge": "Seguir con {{ title }}"
+      "nextChallenge": "Seguir con {{ title }}",
+      "status": "Respuesta {{ position }} de {{ total }} · {{ done }} corregidas · {{ left }} pendientes",
+      "stripLabel": "Respuestas de este desafío",
+      "previous": "Anterior",
+      "previousLabel": "Respuesta anterior",
+      "next": "Siguiente",
+      "nextLabel": "Respuesta siguiente",
+      "chipGraded": "{{ position }} · {{ points }}/{{ scale }}",
+      "chipGradedLabel": "Respuesta {{ position }}, corregida: {{ points }} de {{ scale }}",
+      "chipPendingLabel": "Respuesta {{ position }}, pendiente",
+      "savedNext": "Guardada: {{ points }} de {{ max }}. Ahora respuesta {{ position }} de {{ total }}.",
+      "savedLast": "Guardada: {{ points }} de {{ max }}. No quedan respuestas pendientes.",
+      "savedChange": "Cambio guardado: {{ points }} de {{ max }}."
     },
     "row": {
       "suspect": "Sospechosa",
