@@ -28,10 +28,9 @@ import type {
   Section,
 } from '../../data-access/roadmap/roadmap.models';
 import { ChallengeAttemptService } from '../../data-access/challenge-attempt/challenge-attempt.service';
+import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
 import { ChallengeEntryItemsService } from '../../data-access/challenge-attempt/challenge-entry-items.service';
 import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
-import { ChallengesService } from '../../../challenges/data-access/challenges.service';
-import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
 import { NodeFeedbackService } from '../../../challenges/data-access/node-feedback.service';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
@@ -209,15 +208,15 @@ describe('PlayComponent', () => {
       challengeId: 'challenge-exam',
     } as never);
     const read = vi
-      .spyOn(TestBed.inject(ChallengesService), 'getChallenge')
-      .mockReturnValue(of({ type: 'PRACTICAL' } as unknown as ChallengeCatalog));
+      .spyOn(TestBed.inject(ChallengeIntroService), 'modality')
+      .mockReturnValue(of('PRACTICAL'));
     const open = vi
       .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
       .mockImplementation(() => undefined);
 
     comp.openChallenge(tower);
 
-    expect(read).toHaveBeenCalledWith('challenge-exam', expect.anything());
+    expect(read).toHaveBeenCalledWith(expect.any(String), 'challenge-exam');
     expect(open).toHaveBeenCalledWith(
       expect.objectContaining({ nodeType: 'practical-challenge', isExam: true }),
     );
@@ -232,8 +231,8 @@ describe('PlayComponent', () => {
       type: 'boss',
       challengeId: 'challenge-exam',
     } as never);
-    vi.spyOn(TestBed.inject(ChallengesService), 'getChallenge').mockReturnValue(
-      throwError(() => new Error('403')),
+    vi.spyOn(TestBed.inject(ChallengeIntroService), 'modality').mockReturnValue(
+      throwError(() => new Error('503')),
     );
     const open = vi
       .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
