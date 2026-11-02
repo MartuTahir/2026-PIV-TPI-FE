@@ -152,7 +152,8 @@
         }
         @if (
           (view() === 'hidden' || view() === 'notCorrected') &&
-          !(tab.id === 'technical' && canInspectSubmission())
+          !(tab.id === 'technical' && canInspectSubmission()) &&
+          tab.id !== 'telemetry'
         ) {
           <generic-empty-state
             [title]="

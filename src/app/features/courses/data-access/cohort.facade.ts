@@ -27,6 +27,15 @@ export class CohortFacade {
   /** Active lifecycle status filter tab. */
   readonly selectedTab = signal<CohortStatus | 'ALL'>('ACTIVE');
 
+  /** Free-text search resolved by the server before pagination. */
+  readonly search = signal('');
+
+  /** Short queries leave the listing unfiltered and do not trigger a search request. */
+  private readonly appliedSearch = computed(() => {
+    const query = this.search().trim();
+    return query.length >= 3 ? query : '';
+  });
+
   /** Zero-based pagination page index. */
   readonly page = signal<number>(0);
 
@@ -41,6 +50,7 @@ export class CohortFacade {
     () => this.selectedTab(),
     () => this.page(),
     () => this.pageSize(),
+    () => this.appliedSearch(),
     { quiet: true },
   );
 

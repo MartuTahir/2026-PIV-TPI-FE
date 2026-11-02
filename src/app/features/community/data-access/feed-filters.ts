@@ -26,7 +26,7 @@ export function statusOfQuery(query: FeedQuery): FeedView {
 export function activeFilters(query: FeedQuery): ActiveFilter[] {
   const filters: ActiveFilter[] = [];
   if (query.q) filters.push({ kind: 'q', value: query.q });
-  if (query.tag) filters.push({ kind: 'tag', value: query.tag });
+  for (const tag of query.tags) filters.push({ kind: 'tag', value: tag });
   const status = statusOfQuery(query);
   if (status !== 'all') filters.push({ kind: 'status', value: status });
   return filters;
@@ -62,11 +62,17 @@ const FEED_CONTEXT_PARAMS = [
  */
 export function feedContextParams(params: {
   get(name: string): string | null;
-}): Record<string, string> {
-  const context: Record<string, string> = {};
+  getAll(name: string): string[];
+}): Record<string, string | string[]> {
+  const context: Record<string, string | string[]> = {};
   for (const key of FEED_CONTEXT_PARAMS) {
-    const value = params.get(key);
-    if (value) context[key] = value;
+    if (key === 'tag') {
+      const tags = params.getAll(key).filter(Boolean);
+      if (tags.length) context[key] = tags;
+    } else {
+      const value = params.get(key);
+      if (value) context[key] = value;
+    }
   }
   return context;
 }

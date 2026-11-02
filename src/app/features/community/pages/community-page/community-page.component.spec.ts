@@ -532,6 +532,17 @@ describe('CommunityPageComponent', () => {
       expect(params.get('tag')).toBe('java');
       expect(params.get('foro')).toBe('f-1');
     });
+
+    it('adds a second popular tag to the filter instead of replacing the first', async () => {
+      sideBlocks().tagSelected.emit('parcial');
+      await fixture.whenStable();
+      sideBlocks().tagSelected.emit('java');
+      await fixture.whenStable();
+
+      const params = new URLSearchParams(router.url.split('?')[1] ?? '');
+      expect(params.getAll('tag')).toEqual(['parcial', 'java']);
+      expect(params.get('foro')).toBe('f-1');
+    });
   });
 
   describe('management links', () => {

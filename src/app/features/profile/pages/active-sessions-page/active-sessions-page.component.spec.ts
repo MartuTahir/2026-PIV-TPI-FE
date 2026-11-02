@@ -162,6 +162,35 @@ describe('ActiveSessionsPageComponent', () => {
     expect(host.querySelector('.loading')).toBeNull();
   });
 
+  it('shows skeletons, not a spinner, on the first load, and says it is loading', () => {
+    hasValue.set(false);
+    isLoading.set(true);
+    fixture.detectChanges();
+
+    const region = host.querySelector('.loading');
+    expect(region?.getAttribute('aria-busy')).toBe('true');
+    expect(region?.querySelector('[role="status"]')?.textContent).toContain(
+      'Cargando sesiones activas',
+    );
+    expect(region?.querySelectorAll('generic-skeleton').length).toBeGreaterThan(1);
+    expect(host.querySelector('generic-spinner')).toBeNull();
+    expect(host.querySelector('generic-table')).toBeNull();
+  });
+
+  it('gives each remote session a ghost destructive Close, and keeps the main danger action', () => {
+    const closeRow = Array.from(
+      host.querySelectorAll<HTMLButtonElement>('generic-table button'),
+    ).find(button => button.textContent?.includes('Cerrar Android · Chrome'));
+    const closeAll = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).find(button =>
+      button.textContent?.includes('Cerrar todas las demás'),
+    );
+
+    expect(closeRow?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(closeRow?.classList.contains('tpi-danger')).toBe(true);
+    expect(closeRow?.classList.contains('tpi-btn-danger')).toBe(false);
+    expect(closeAll?.classList.contains('tpi-btn-danger')).toBe(true);
+  });
+
   it('shows no data for epoch dates', () => {
     const component = fixture.componentInstance as unknown as {
       formatDateTime(value: string): string;

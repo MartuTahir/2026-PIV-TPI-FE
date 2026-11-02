@@ -128,7 +128,7 @@ describe('Community breadcrumb trails inside the course layout', () => {
 
   it('shows Comunidad before the question editor', async () => {
     expect(await trailAt('/courses/cohort-100/community/new')).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Algoritmos I',
       'Comunidad',
       'Hacer una pregunta',
@@ -137,7 +137,7 @@ describe('Community breadcrumb trails inside the course layout', () => {
 
   it('shows Comunidad before the post edit screen', async () => {
     expect(await trailAt('/courses/cohort-100/community/posts/post-1/edit')).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Algoritmos I',
       'Comunidad',
       'Editar publicación',
@@ -146,7 +146,7 @@ describe('Community breadcrumb trails inside the course layout', () => {
 
   it('shows Comunidad before access denied', async () => {
     expect(await trailAt('/courses/cohort-100/community/access-denied')).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Algoritmos I',
       'Comunidad',
       'Acceso denegado',

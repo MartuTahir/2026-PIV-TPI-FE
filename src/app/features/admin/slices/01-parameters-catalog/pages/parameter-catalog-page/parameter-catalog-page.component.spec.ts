@@ -14,6 +14,7 @@ import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { OrganizationScopedStorageService } from '../../../../../../core/organization/organization-scoped-storage.service';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
+import { ToastService } from '../../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
 
 import {
@@ -147,6 +148,7 @@ describe('ParameterCatalogPageComponent', () => {
   let historyKeyAsked: () => string;
   let organizationScope: ReturnType<typeof signal<string>>;
   let sessionOrganizationId: ReturnType<typeof signal<string | null>>;
+  let toast: { success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let http: HttpTestingController;
   let exportService: {
     exportToJson: ReturnType<typeof vi.fn>;
@@ -179,6 +181,7 @@ describe('ParameterCatalogPageComponent', () => {
           provide: TokenStoreService,
           useValue: { organizationId: sessionOrganizationId.asReadonly() },
         },
+        { provide: ToastService, useValue: toast },
         {
           provide: ParametersService,
           useValue: {
@@ -248,6 +251,7 @@ describe('ParameterCatalogPageComponent', () => {
     role = signal<string | undefined>('admin');
     organizationScope = signal('tpi:o:org-a:u:ana:');
     sessionOrganizationId = signal<string | null>('org-a');
+    toast = { success: vi.fn(), error: vi.fn() };
     updateCalls = [];
     updateResult = of({ key: 'PAR-01', value: 12, version: 2 });
     deleteCalls = [];
@@ -315,10 +319,15 @@ describe('ParameterCatalogPageComponent', () => {
 
     // THEN: the page owns the only h1 under the Backoffice tabs (AD-07), and it is on screen
     const title = element().querySelector('generic-title [role="heading"]');
-    expect(title?.textContent?.trim()).toBe('Parámetros globales');
+    expect(title?.textContent?.trim()).toBe('Parámetros globales de cursos');
     expect(title?.getAttribute('aria-level')).toBe('1');
     expect(element().querySelectorAll('[aria-level="1"]').length).toBe(1);
     expect(element().querySelector('.visually-hidden')).toBeNull();
+
+    // Switching to system tab updates page title
+    fixture.componentInstance.selectTab('system');
+    fixture.detectChanges();
+    expect(title?.textContent?.trim()).toBe('Parámetros de sistema');
 
     const createHelp = element().querySelector<HTMLButtonElement>(
       '.head-actions app-help-hint button[aria-haspopup]',
@@ -330,6 +339,8 @@ describe('ParameterCatalogPageComponent', () => {
 
   it('loads capabilities from the page container only while the create drawer is open', async () => {
     await createFixture();
+    fixture.componentInstance.activeTab.set('system');
+    fixture.detectChanges();
 
     expect(capabilityOwnerQuery?.()).toBeUndefined();
     fixture.componentInstance.openCreateDrawer();
@@ -343,6 +354,10 @@ describe('ParameterCatalogPageComponent', () => {
 
   it('waits for the selected owner instead of reporting a stale response as a transport failure', async () => {
     await createFixture();
+    const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     capabilitiesResource.setValue({
       owner_microservice: 'T12_BACKOFFICE',
       catalog_version: 1,
@@ -350,7 +365,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 'backoffice.legacy',
           name: 'Legacy setting',
-          parameter_type: 'COURSE',
+          parameter_type: 'SYSTEM',
           value_type: 'STRING',
           default_value: '',
           readiness: 'READY',
@@ -359,7 +374,6 @@ describe('ParameterCatalogPageComponent', () => {
         },
       ],
     });
-    const page = fixture.componentInstance;
     page.openCreateDrawer();
 
     expect(page.capabilities()).toHaveLength(1);
@@ -374,6 +388,9 @@ describe('ParameterCatalogPageComponent', () => {
   it('offers only current capabilities and preserves the snapshot state', async () => {
     await createFixture();
     const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     page.openCreateDrawer();
     capabilitiesResource.setValue({
       owner_microservice: 'T12_BACKOFFICE',
@@ -382,7 +399,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 't12.current',
           name: 'Current',
-          parameter_type: 'COURSE',
+          parameter_type: 'SYSTEM',
           value_type: 'INTEGER',
           default_value: 1,
           readiness: 'READY',
@@ -392,7 +409,7 @@ describe('ParameterCatalogPageComponent', () => {
         {
           param_key: 't12.old',
           name: 'Old',
-          parameter_type: 'COURSE',
+          parameter_type: 'SYSTEM',
           value_type: 'INTEGER',
           default_value: 1,
           readiness: 'READY',
@@ -413,9 +430,12 @@ describe('ParameterCatalogPageComponent', () => {
     expect(page.capabilityCatalogVersion()).toBeNull();
   });
 
-  it('leaves out the system capabilities: the catalog is for course parameters', async () => {
+  it('filters capabilities according to the active tab', async () => {
     await createFixture();
     const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     page.openCreateDrawer();
     const capability = (param_key: string, parameter_type: 'COURSE' | 'SYSTEM'): object => ({
       param_key,
@@ -436,12 +456,15 @@ describe('ParameterCatalogPageComponent', () => {
       ],
     } as never);
 
-    expect(page.capabilities().map(item => item.param_key)).toEqual(['t12.course.limit']);
+    expect(page.capabilities().map(item => item.param_key)).toEqual(['t12.system.flag']);
   });
 
   it('reports a capabilities lookup failure when the transport fails', async () => {
     await createFixture();
     const page = fixture.componentInstance;
+    page.activeTab.set('system');
+    fixture.detectChanges();
+
     page.openCreateDrawer();
     capabilitiesResource.setError(new Error('network unavailable'));
     fixture.detectChanges();
@@ -624,13 +647,42 @@ describe('ParameterCatalogPageComponent', () => {
     expect(rowKeys()).toEqual(['PAR-01']);
   });
 
-  it('should offer no filter by status, only the search', async () => {
-    await createFixture();
+  it('should filter by status using generic-segmented, defaulting to ACTIVE', async () => {
+    // GIVEN
+    await createFixture({
+      value: [
+        ...apiParameters,
+        {
+          key: 'PAR-30',
+          value: 'old',
+          version: 1,
+          status: 'DEPRECATED',
+          parameterType: 'COURSE',
+        },
+      ],
+    });
 
-    expect(element().querySelector('generic-segmented')).toBeNull();
-    expect(element().querySelector('generic-search-field')).not.toBeNull();
-    expect(element().textContent).not.toContain('Candidatos');
-    expect(element().textContent).not.toContain('Confirmados');
+    const segmented = element().querySelector('generic-segmented');
+    expect(segmented).not.toBeNull();
+    // Default is ACTIVE: PAR-30 (DEPRECATED) is not in the rows
+    expect(fixture.componentInstance.statusFilter()).toBe('ACTIVE');
+    expect(rowKeys()).toContain('PAR-01');
+    expect(rowKeys()).not.toContain('PAR-30');
+
+    // WHEN: filtering by INACTIVE
+    fixture.componentInstance.setStatusFilter('INACTIVE');
+    fixture.detectChanges();
+
+    // THEN: only DEPRECATED is listed
+    expect(rowKeys()).toEqual(['PAR-30']);
+
+    // WHEN: filtering by ALL
+    fixture.componentInstance.setStatusFilter('ALL');
+    fixture.detectChanges();
+
+    // THEN: all parameters are listed
+    expect(rowKeys()).toContain('PAR-01');
+    expect(rowKeys()).toContain('PAR-30');
   });
 
   it('should list every parameter, the candidates too, whatever its status', async () => {
@@ -1157,6 +1209,9 @@ describe('ParameterCatalogPageComponent', () => {
       await settle();
 
       expect(document.activeElement).toBe(kebabOf('PAR-01'));
+      expect(toast.success).toHaveBeenCalledWith(
+        'El parámetro PAR-01 fue actualizado exitosamente.',
+      );
     });
   });
 
@@ -1470,6 +1525,8 @@ describe('ParameterCatalogPageComponent', () => {
     it('opens create drawer when openCreateDrawer is called and closes on closeCreateDrawer', async () => {
       // GIVEN
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
 
       // WHEN
@@ -1488,18 +1545,28 @@ describe('ParameterCatalogPageComponent', () => {
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
     });
 
-    it('passes the registered keys to the drawer so existing definitions are not offered again', async () => {
+    it('disables create parameter button when active tab is course', async () => {
       // GIVEN
       await createFixture();
-      const expected = (fixture.componentInstance.parametersResource.value() ?? []).map(p => p.key);
-
-      // WHEN
-      fixture.componentInstance.openCreateDrawer();
+      fixture.componentInstance.activeTab.set('course');
       fixture.detectChanges();
 
-      // THEN
-      expect(expected.length).toBeGreaterThan(0);
-      expect(fixture.componentInstance.registeredKeys()).toEqual(expected);
+      // WHEN / THEN
+      const createBtn = element().querySelector<HTMLButtonElement>(
+        '.head-actions generic-button button',
+      );
+      expect(createBtn?.disabled).toBe(true);
+      expect(createBtn?.textContent).toContain('Crear parámetro');
+
+      // openCreateDrawer does not open when tab is course
+      fixture.componentInstance.openCreateDrawer();
+      expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(false);
+
+      // Switching to system tab enables it
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
+      expect(createBtn?.disabled).toBe(false);
+      expect(createBtn?.textContent).toContain('Crear parámetro');
     });
 
     it('submits create parameter definition and reloads catalog on success', async () => {
@@ -1539,6 +1606,8 @@ describe('ParameterCatalogPageComponent', () => {
           }),
       );
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
       fixture.componentInstance.openCreateDrawer();
       fixture.detectChanges();
 
@@ -1546,7 +1615,7 @@ describe('ParameterCatalogPageComponent', () => {
         param_key: 'test.dup',
         name: 'Duplicate',
         owner_microservice: 'T12_BACKOFFICE',
-        parameter_type: 'COURSE',
+        parameter_type: 'SYSTEM',
         value_type: 'INTEGER',
         default_value: 1,
       };
@@ -1570,6 +1639,8 @@ describe('ParameterCatalogPageComponent', () => {
           }),
       );
       await createFixture();
+      fixture.componentInstance.activeTab.set('system');
+      fixture.detectChanges();
       fixture.componentInstance.openCreateDrawer();
       fixture.detectChanges();
 
@@ -1577,7 +1648,7 @@ describe('ParameterCatalogPageComponent', () => {
         param_key: 'test.forbidden',
         name: 'Forbidden',
         owner_microservice: 'T12_BACKOFFICE',
-        parameter_type: 'COURSE',
+        parameter_type: 'SYSTEM',
         value_type: 'INTEGER',
         default_value: 1,
       };
@@ -1587,7 +1658,7 @@ describe('ParameterCatalogPageComponent', () => {
       fixture.detectChanges();
 
       // THEN
-      expect(fixture.componentInstance.createError()).toContain('Verificá tus permisos');
+      expect(fixture.componentInstance.createError()).toContain('permisos');
       expect(fixture.componentInstance.isCreateDrawerOpen()).toBe(true);
     });
   });
@@ -1753,6 +1824,8 @@ describe('ParameterCatalogPageComponent', () => {
     it('displays deprecated badge and disables edit/delete actions after reload with DEPRECATED status', async () => {
       // GIVEN
       await createFixture();
+      fixture.componentInstance.setStatusFilter('ALL');
+      fixture.detectChanges();
       pickAction('PAR-01', 'Eliminar');
       fixture.detectChanges();
 
@@ -1797,6 +1870,7 @@ describe('ParameterCatalogPageComponent', () => {
         },
       ];
       await createFixture();
+      fixture.componentInstance.setStatusFilter('ALL');
       resource.setValue(updatedParams);
       fixture.detectChanges();
 
@@ -1814,6 +1888,90 @@ describe('ParameterCatalogPageComponent', () => {
       expect(menu.find(i => i.id === 'delete')?.disabled).toBe(true);
       expect(menu.find(i => i.id === 'edit')?.disabled).toBe(true);
       expect(fixture.componentInstance.openDeleteConfirm('PAR-03')).toBe(false);
+    });
+  });
+
+  describe('Tabs and Pagination', () => {
+    it('initializes on course tab with course parameters and course columns', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+
+      // THEN
+      expect(comp.activeTab()).toBe('course');
+      expect(comp.columns().map(c => c.key)).toEqual(['key', 'name', 'value', 'actions']);
+      expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
+      // All filtered parameters in course tab are not system parameters
+      expect(
+        comp.filteredParameters().every(p => !['PAR-06', 'PAR-07', 'PAR-24'].includes(p.key)),
+      ).toBe(true);
+    });
+
+    it('switches to system tab and renders system parameters without key column', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+
+      // WHEN
+      comp.selectTab('system');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.activeTab()).toBe('system');
+      expect(comp.columns().map(c => c.key)).toEqual(['name', 'value', 'actions']);
+      expect(comp.columns().every(c => c.key === 'actions' || c.sortable)).toBe(true);
+      expect(comp.filteredParameters().some(p => p.key === 'PAR-06')).toBe(true);
+      expect(comp.filteredParameters().every(p => p.key !== 'PAR-01')).toBe(true);
+    });
+
+    it('resets page to 0 when tab changes or search query changes', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.onPageChange(2);
+      expect(comp.page()).toBe(2);
+
+      // WHEN - tab changes
+      comp.selectTab('system');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.page()).toBe(0);
+
+      // WHEN - page changed again and search query typed
+      comp.onPageChange(1);
+      expect(comp.page()).toBe(1);
+      comp.searchQuery.set('precio');
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.page()).toBe(0);
+    });
+
+    it('updates page size and resets page to 0 onPageSizeChange', async () => {
+      // GIVEN
+      await createFixture();
+      const comp = fixture.componentInstance;
+      comp.onPageChange(1);
+
+      // WHEN
+      comp.onPageSizeChange(25);
+      fixture.detectChanges();
+
+      // THEN
+      expect(comp.pageSize()).toBe(25);
+      expect(comp.page()).toBe(0);
+    });
+
+    it('renders generic-tabs and generic-pagination in template', async () => {
+      // GIVEN
+      await createFixture();
+
+      // THEN
+      const tabsEl = element().querySelector('generic-tabs');
+      const paginationEl = element().querySelector('generic-pagination');
+      expect(tabsEl).not.toBeNull();
+      expect(paginationEl).not.toBeNull();
     });
   });
 });

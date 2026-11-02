@@ -211,6 +211,98 @@ describe('UsersAuditPanelComponent', () => {
     expect(text).toContain('Actualización de rol');
   });
 
+  describe('search', () => {
+    const SECOND_WIRE = {
+      ...ROLE_CHANGE_WIRE,
+      entity_id: OTHER_ADMIN,
+      version: 8,
+      changed_at: '2026-10-28T15:00:00Z',
+      snapshot: { first_names: 'Carla', last_names: 'López', role: 'STUDENT' },
+    };
+
+    /** Both rows on screen, with the search empty. */
+    async function twoRows(): Promise<void> {
+      await answer({ items: [ROLE_CHANGE_WIRE, SECOND_WIRE], total: 2 });
+    }
+
+    const text = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    it('search_empty_keepsEveryRowOfThePage', async () => {
+      await twoRows();
+
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(2);
+    });
+
+    it('search_onlySpaces_keepsEveryRowOfThePage', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('   ');
+
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(2);
+    });
+
+    it('search_byTheRecord_narrowsTheRowsAndTheTable', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('carla');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(1);
+      expect(text()).toContain('Carla López');
+      expect(text()).not.toContain('Beto Gómez');
+    });
+
+    it('search_otherCaseAndSurroundingSpaces_stillMatches', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('  BETO GÓMEZ ');
+
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(1);
+    });
+
+    it('search_byTheAction_matchesTheTextTheTableShows', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('actualización de rol');
+
+      // Both rows are a role update: the action label is searched, not only the record
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(2);
+    });
+
+    it('search_byTheDayAsTheTableShowsIt_findsThatRowOnly', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('28/10');
+
+      expect(fixture.componentInstance.visibleEntries()).toHaveLength(1);
+      expect(fixture.componentInstance.visibleEntries()[0]?.entityId).toBe(OTHER_ADMIN);
+    });
+
+    it('search_nothingMatches_leavesNoRowsAndKeepsThePageTotal', async () => {
+      await twoRows();
+
+      fixture.componentInstance.search.set('zzz-no-such-text');
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.visibleEntries()).toEqual([]);
+      // The search narrows the page on screen; the history total is the server's
+      expect(fixture.componentInstance.total()).toBe(2);
+    });
+
+    it('sessionMovesToAnotherOrganization_clearsTheSearch', async () => {
+      await twoRows();
+      fixture.componentInstance.search.set('carla');
+      const tokenStore = TestBed.inject(TokenStoreService);
+
+      tokenStore.setFromMe({ ...meWithRole('ADMIN'), organizationId: 'org-tup-2w2' });
+      TestBed.tick();
+
+      expect(fixture.componentInstance.search()).toBe('');
+      // The panel asks the history again for the new organization
+      await answer({ items: [], total: 0 });
+    });
+  });
+
   it('severalModulesChosen_asksOnlyThoseKindsFromTheFirstPage', async () => {
     // GIVEN
     await answer();

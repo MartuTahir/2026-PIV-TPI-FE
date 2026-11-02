@@ -173,7 +173,7 @@ describe('GradingPlanPromptComponent', () => {
     };
 
     it('keeps the whole prompt in one document and locks what the system completes', () => {
-      renderOne(true);
+      renderOne(false);
 
       expect(root().querySelectorAll('.frame').length).toBe(1);
       expect(root().querySelector('.frame .rules')?.textContent).toContain(
@@ -188,7 +188,7 @@ describe('GradingPlanPromptComponent', () => {
     });
 
     it('opens only the rules for editing, with the text the model receives', () => {
-      renderOne(true);
+      renderOne(false);
 
       button('prompt-edit').click();
       fixture.detectChanges();
@@ -242,16 +242,15 @@ describe('GradingPlanPromptComponent', () => {
       );
     });
 
-    it('does not offer to approve a draft: it says the changes have to be saved first', () => {
+    it('offers to approve a draft at once, without asking to save first, and hides the locked part', () => {
       renderOne(true);
 
       const approve = button('prompt-approve');
-      expect(approve.disabled).toBe(true);
-      expect(root().querySelector('[data-testid="prompt-approve-hint"]')?.textContent).toContain(
-        'Guardá los cambios',
-      );
+      expect(approve.disabled).toBe(false);
+      expect(root().querySelector('[data-testid="prompt-approve-hint"]')).toBeNull();
+      expect(root().querySelector('.locked')).toBeNull();
       approve.click();
-      expect(fixture.componentInstance.confirmOpen()).toBe(false);
+      expect(fixture.componentInstance.confirmOpen()).toBe(true);
     });
 
     it('offers to approve a saved prompt, and asks before approving it for good', () => {

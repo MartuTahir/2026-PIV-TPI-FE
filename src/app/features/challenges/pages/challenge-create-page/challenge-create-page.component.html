@@ -176,6 +176,8 @@
             retries: retriesError(),
             itemsAllowed: itemsRefusalMessage(),
           }"
+          [xpUnavailable]="xpUnavailable()"
+          (xpRetry)="retryXpParameters()"
           [aiPermission]="aiPermission()"
           [aiHidden]="aiHidden()"
           [(aiEvaluator)]="aiEvaluator"

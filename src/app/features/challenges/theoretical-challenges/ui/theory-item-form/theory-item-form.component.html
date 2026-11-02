@@ -7,7 +7,12 @@
     </legend>
     <generic-textarea
       class="statement-input"
-      [placeholder]="'theoryForm.statementPlaceholder' | t"
+      [placeholder]="
+        (type() === 'TRUE_FALSE'
+          ? 'theoryForm.tfStatementPlaceholder'
+          : 'theoryForm.statementPlaceholder'
+        ) | t
+      "
       [rows]="statementRows"
       [value]="statement()"
       (valueChange)="statement.set($event)"
@@ -85,49 +90,36 @@
       <!-- HU122: the same layout as multiple choice; the answer is one of two big choices. -->
       <fieldset class="form-section answer-section">
         <legend class="section-legend">
-          <app-question-header [type]="type()" [label]="'theoryForm.answers' | t" />
+          <app-question-header [type]="type()" [label]="'theoryForm.correctAnswer' | t" />
         </legend>
         @if (getFieldError('payload')) {
           <generic-callout class="field-error-banner" tone="danger" density="compact">
             <p>{{ getFieldError('payload') }}</p>
           </generic-callout>
         }
-        <div
+        <!--
+          Two equal, neutral options: neither answer is "good" or "bad", the professor only picks one.
+          The group is given no `label`: the kit renders it as a visible legend of its inner fieldset, which
+          would repeat the title of this section. So that inner group has no accessible name of its own; the
+          legend of the outer fieldset above only names the section around it.
+          // ui-kit#TBD: GenericRadioGroup needs a visually hidden label (or an aria-label/aria-labelledby
+          // input forwarded to its inner fieldset) so the group can be named without repeating the title.
+        -->
+        <generic-radio-group
           class="tf-choices"
-          role="radiogroup"
-          [attr.aria-label]="'theoryForm.correctAnswer' | t"
-        >
-          <button
-            genericButton
-            type="button"
-            role="radio"
-            class="tf-choice tf-true"
-            [variant]="tfCorrectValue() ? 'success' : 'ghost'"
-            [attr.aria-checked]="tfCorrectValue()"
-            (click)="tfCorrectValue.set(true)"
-          >
-            <generic-icon name="check" [size]="32" />
-            {{ 'theoryForm.true' | t }}
-          </button>
-          <button
-            genericButton
-            type="button"
-            role="radio"
-            class="tf-choice tf-false"
-            [variant]="tfCorrectValue() ? 'ghost' : 'danger'"
-            [attr.aria-checked]="!tfCorrectValue()"
-            (click)="tfCorrectValue.set(false)"
-          >
-            <generic-icon name="close" [size]="32" />
-            {{ 'theoryForm.false' | t }}
-          </button>
-        </div>
+          name="tf-correct-value"
+          orientation="horizontal"
+          distribute="equal"
+          [options]="tfOptions()"
+          [value]="tfCorrectValue() ? 'true' : 'false'"
+          (valueChange)="tfCorrectValue.set($event === 'true')"
+        />
         @if (
           getFieldError('criterion.correct_value') ||
           getFieldError('criterion.scoring.floor') ||
           getFieldError('criterion')
         ) {
-          <generic-callout class="field-error-banner" tone="danger" density="compact">
+          <generic-callout class="field-error-banner" tone="danger" density="compact" [live]="true">
             <p>
               {{
                 getFieldError('criterion.correct_value') ||
@@ -137,8 +129,8 @@
             </p>
           </generic-callout>
         }
-        <!-- The grading rule in the bottom right corner, as in every type. -->
-        <div class="check-help-row grading-rules">
+        <!-- The grading rule is not an answer: a quiet line under the choices. -->
+        <div class="check-help-row tf-penalty">
           <generic-checkbox
             [label]="'theoryForm.penaltyShort' | t"
             [checked]="penalty()"
@@ -452,10 +444,22 @@
           [(text)]="openGradingInstructions"
           [(rubricRef)]="openRubricRef"
           (defaultApplied)="onDefaultCriterion()"
+          [withCriteria]="openCriteria().length > 0"
           [error]="
-            getFieldError('criterion.grading_instructions') || getFieldError('criterion.rubric_ref')
+            getFieldError('criterion.grading_instructions') ||
+            getFieldError('criterion.rubric_ref') ||
+            getFieldError('criterion.criteria')
           "
-        />
+        >
+          <!-- D24: weighted criteria, with the course library (T-R4) to load and save them. -->
+          <app-open-answer-criteria-library
+            [(criteria)]="openCriteria"
+            [(generalInstructions)]="openGradingInstructions"
+            [(rubricRef)]="openRubricRef"
+            [(savedRubricRef)]="openSavedRubricRef"
+            [errors]="fieldErrors()"
+          />
+        </app-open-answer-criterion>
         <!-- Only a course with AI has a corrector to ask; a new question starts with it on. -->
         @if (courseHasAi()) {
           <generic-switch

@@ -122,6 +122,15 @@ describe('GradingPlanService', () => {
     expect(body.expectedCandidateVersionId).toBeNull();
   });
 
+  it('asks the backend to approve the prompts only when told to', async () => {
+    await firstValueFrom(service().save('c-1', 'cand-1', document, true));
+    expect(last?.body).toEqual({
+      expectedCandidateVersionId: 'cand-1',
+      document,
+      approvePrompts: true,
+    });
+  });
+
   it('simulates the unsaved plan and hypothetical cases without exposing backend errors', async () => {
     const cases = [
       {

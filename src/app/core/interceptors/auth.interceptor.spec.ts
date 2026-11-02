@@ -40,6 +40,8 @@ describe('authInterceptor', () => {
   let toastSpy: { error: ReturnType<typeof vi.fn> };
   let tokenStoreSpy: {
     patchClaims: ReturnType<typeof vi.fn>;
+    claims: ReturnType<typeof vi.fn>;
+    termsReacceptanceRequired: ReturnType<typeof vi.fn>;
     organizationSlug: ReturnType<typeof vi.fn>;
     rememberedOrganizationSlug: ReturnType<typeof vi.fn>;
   };
@@ -71,6 +73,8 @@ describe('authInterceptor', () => {
     };
     tokenStoreSpy = {
       patchClaims: vi.fn(),
+      claims: vi.fn(() => ({})),
+      termsReacceptanceRequired: vi.fn(() => false),
       organizationSlug: vi.fn(() => null),
       rememberedOrganizationSlug: vi.fn(() => null),
     };
@@ -183,6 +187,28 @@ describe('authInterceptor', () => {
       });
       expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
       expect(errorResponse).toBeInstanceOf(ApiError);
+    });
+
+    it('sends a suspended account straight to the login, never to the account-pending screen', () => {
+      httpClient.get('/api/users/profile/123').subscribe({ error: () => undefined });
+      httpTestingController.expectOne('/api/users/profile/123').flush(
+        {
+          type: 'https://tpi.utn.frc/errors/account-suspended',
+          status: 403,
+          title: 'Account suspended',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(authServiceSpy.clearLocalSession).toHaveBeenCalledOnce();
+      expect(routerSpy.createUrlTree).toHaveBeenCalledWith(['/platform', 'login'], {
+        queryParams: { reason: 'account-suspended', returnUrl: '/some-page' },
+        fragment: undefined,
+      });
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledOnce();
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalledWith(
+        expect.stringContaining('account-pending'),
+      );
     });
 
     it('sends a second 401 on an unscoped page to the organization login after the session was cleared', () => {
@@ -324,6 +350,104 @@ describe('authInterceptor', () => {
       expect(routerSpy.navigate).not.toHaveBeenCalled();
       expect(errorResponse).toBeInstanceOf(ApiError);
       expect((errorResponse as ApiError).slug).toBe('onboarding-pending');
+    });
+
+    it('sends an account that also owes the terms to them, not to the onboarding', () => {
+      routerSpy.url = '/dashboard';
+      tokenStoreSpy.termsReacceptanceRequired.mockReturnValue(true);
+
+      httpClient.get('/api/notifications/unread-count').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/accept-terms');
+    });
+
+    const flushOnboardingPending = (): void => {
+      httpClient.get('/api/backoffice/system-settings').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/backoffice/system-settings').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    };
+
+    it.each([
+      '/login',
+      '/o/tup/login',
+      '/verify-code',
+      '/o/tup/verify-code',
+      '/o/tup/forgot-password',
+      '/platform/verify-code',
+      '/forgot-password',
+      '/reset',
+      '/activate',
+      '/invitation/abc',
+      '/staff-invitation/abc',
+    ])(
+      'stays on %s while signing in: the claims are not loaded to pick between terms and onboarding',
+      url => {
+        routerSpy.url = url;
+
+        flushOnboardingPending();
+
+        expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+      },
+    );
+
+    it('does not take /login-foo for the sign-in screen', () => {
+      routerSpy.url = '/login-foo';
+
+      flushOnboardingPending();
+
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/onboarding');
+    });
+
+    it('guesses nothing while the claims are not loaded (hard reload), so gatesGuard decides', () => {
+      routerSpy.url = '/dashboard';
+      tokenStoreSpy.claims.mockReturnValue(null);
+      tokenStoreSpy.termsReacceptanceRequired.mockReturnValue(true);
+
+      flushOnboardingPending();
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('does not announce the terms again on /accept-terms with a query string', () => {
+      routerSpy.url = '/accept-terms?returnUrl=%2Fdashboard';
+      tokenStoreSpy.termsReacceptanceRequired.mockReturnValue(true);
+
+      flushOnboardingPending();
+
+      expect(routerSpy.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('sends an account with no terms owed to the onboarding', () => {
+      routerSpy.url = '/dashboard';
+
+      httpClient.get('/api/notifications/unread-count').subscribe({ error: () => undefined });
+
+      httpTestingController.expectOne('/api/notifications/unread-count').flush(
+        {
+          type: 'https://api.example.com/errors/onboarding-pending',
+          status: 403,
+          title: 'Onboarding Pending',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(routerSpy.navigateByUrl).toHaveBeenCalledExactlyOnceWith('/onboarding');
     });
 
     it('does not leave /accept-terms for /onboarding: the terms come first', () => {
@@ -1322,6 +1446,8 @@ describe('authInterceptor gate notices', () => {
           provide: TokenStoreService,
           useValue: {
             patchClaims: vi.fn(),
+            claims: vi.fn(() => ({})),
+            termsReacceptanceRequired: vi.fn(() => false),
             organizationSlug: vi.fn(() => null),
             rememberedOrganizationSlug: vi.fn(() => null),
           },
@@ -1387,6 +1513,8 @@ describe('authInterceptor with the case converter', () => {
           provide: TokenStoreService,
           useValue: {
             patchClaims: vi.fn(),
+            claims: vi.fn(() => ({})),
+            termsReacceptanceRequired: vi.fn(() => false),
             organizationSlug: vi.fn(() => null),
             rememberedOrganizationSlug: vi.fn(() => null),
           },

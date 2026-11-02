@@ -225,6 +225,24 @@ describe('RulesWizardComponent: more cases of groups (HU-59)', () => {
     expect(results).toEqual([{ mode: 'AND', prerequisiteIds: [] }]);
   });
 
+  it('asks before «Cancelar» drops a change, and keeps it when the teacher stays', () => {
+    const component = open();
+    let cancelled = 0;
+    component.cancelled.subscribe(() => cancelled++);
+    component.toggle('a', true);
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(true);
+    expect(cancelled).toBe(0);
+    component.discardConfirmationOpen.set(false);
+    expect(component.selectedIds()).toEqual(['a']);
+
+    component.requestCancel();
+    component.confirmDiscard();
+    expect(cancelled).toBe(1);
+  });
+
   it('emits «cancelled» from the first step', () => {
     const component = open();
     let cancelled = 0;

@@ -4,6 +4,7 @@ import { Routes } from '@angular/router';
 import { platformGuard } from '../../core/auth/auth.guard';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { platformAccessDeniedGuard } from '../../core/guards/platform-access-denied.guard';
+import { platformGatesGuard } from '../../core/guards/platform-gates.guard';
 import { MainLayoutComponent } from '../../core/layout/main-layout/main-layout.component';
 import { I18nPort } from '../../core/i18n';
 import { platformContextGuard } from '../../core/organization/organization-context.guard';
@@ -24,6 +25,7 @@ export const PLATFORM_ROUTES: Routes = [
       },
       {
         path: '',
+        canMatch: [platformGatesGuard],
         canActivate: [platformGuard],
         component: MainLayoutComponent,
         children: [
@@ -86,15 +88,6 @@ export const PLATFORM_ROUTES: Routes = [
             loadComponent: () =>
               import('./pages/platform-base-packs-page/platform-base-packs-page.component').then(
                 m => m.PlatformBasePacksPageComponent,
-              ),
-          },
-          {
-            path: 'audit',
-            title: () => inject(I18nPort).t('admin.backoffice.sections.audit'),
-            canMatch: [permissionGuard('readPlatformAccess', '/platform/access-denied')],
-            loadComponent: () =>
-              import('../admin/slices/11-admin-audit/pages/admin-audit-page/admin-audit-page.component').then(
-                m => m.AdminAuditPageComponent,
               ),
           },
           {

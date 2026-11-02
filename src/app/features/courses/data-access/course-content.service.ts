@@ -1,9 +1,9 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { Injectable, ResourceRef, inject } from '@angular/core';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { Observable, catchError, forkJoin, from, map, of, switchMap, throwError } from 'rxjs';
+import { Observable, catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, putFileToPresignedUrl } from '../../../core/http';
 import { ContentRelinkService } from '../../roadmap/data-access/content-relink/content-relink.service';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 
@@ -172,20 +172,7 @@ export class CourseContentService {
    * @param contentType The exact Content-Type returned by {@link create}.
    */
   uploadBytes(uploadUrl: string, file: File, contentType: string): Observable<void> {
-    return from(
-      fetch(uploadUrl, {
-        method: 'PUT',
-        body: file,
-        headers: { 'Content-Type': contentType },
-        credentials: 'omit',
-      }),
-    ).pipe(
-      map(response => {
-        if (!response.ok) {
-          throw new Error(`File upload failed with status ${response.status}`);
-        }
-      }),
-    );
+    return putFileToPresignedUrl(uploadUrl, file, contentType);
   }
 
   /**

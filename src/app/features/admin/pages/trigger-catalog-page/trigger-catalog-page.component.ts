@@ -461,7 +461,7 @@ export class TriggerCatalogPageComponent {
     this.triggerService
       .updateTrigger(target.triggerId, {
         status: nextStatus,
-        modificationReason: reason,
+        reason,
       })
       .subscribe({
         next: () => {
