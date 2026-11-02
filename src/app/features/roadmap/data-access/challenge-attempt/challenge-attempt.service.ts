@@ -157,9 +157,11 @@ function failureKey(
   | 'validation'
   | 'missing'
   | 'contentPending'
-  | 'preparing' {
+  | 'preparing'
+  | 'courseGitNotConfigured' {
   if (error.slug === 'attempts-exhausted') return 'exhausted';
   if (error.slug === 'attempt-cooldown-active') return 'cooldown';
+  if (error.problem.code === 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED') return 'courseGitNotConfigured';
   if (
     error.slug === 'refactoring-baseline-not-ready' ||
     error.slug === 'bug-fix-baseline-not-ready'

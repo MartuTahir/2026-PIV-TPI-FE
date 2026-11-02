@@ -1610,7 +1610,8 @@
       "forbidden": "No tienes permisos para realizar esta acción sobre el desafío.",
       "conflict": "El desafío cambió mientras lo editabas. Actualiza la página y revisa los cambios antes de volver a intentarlo.",
       "gitNotConfigured": "Para crear o guardar un práctico necesitás vincular tu cuenta de GitHub y completar tu usuario y correo de autor. Vinculalos desde tu perfil y volvé a intentar.",
-      "gitEligibilityUnavailable": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo."
+      "gitEligibilityUnavailable": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo.",
+      "courseGitNotConfigured": "Este curso no tiene una organización de Git vinculada. Pedile a quien administra el curso que la vincule y volvé a intentar."
     },
     "saveSuccess": "Los cambios se guardaron exitosamente.",
     "saveBlocked": "Para guardar, corregí los campos marcados.",
@@ -24732,6 +24733,7 @@
       "unavailable": "El servicio de desafíos no responde en este momento. Probá de nuevo en unos segundos.",
       "generic": "Ocurrió un problema al preparar tu intento. Intentá de nuevo en unos instantes.",
       "gitNotConfigured": "Debés configurar tu cuenta de {{ provider }} primero.",
+      "courseGitNotConfigured": "Este curso no tiene una organización de Git vinculada. Pedile a quien administra el curso que la vincule y volvé a intentar.",
       "preparing": "Este desafío todavía se está preparando. Probá de nuevo en uno o dos minutos."
     }
   },
@@ -33089,8 +33091,6 @@
       "delete": "Eliminado"
     },
     "preview": "Vista previa",
-    "previewOf": "Ver el cambio de {{ path }}",
-    "includeFile": "Incluir {{ name }}",
     "previewTitle": "Versión propuesta",
     "previewHint": "Comparación entre tu borrador y el contenido propuesto. Al aceptar, el cambio se combina con tus ediciones locales y se detiene si se pisan.",
     "backToEditor": "Volver al editor",

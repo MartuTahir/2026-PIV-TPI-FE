@@ -291,12 +291,14 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(text).not.toContain('src/main/Main.java');
     expect(text).not.toContain('main/Main.java');
     const names = Array.from(
-      host().querySelectorAll<HTMLElement>('[data-testid="copilot-file-preview"]'),
-    ).map(button => button.textContent?.trim());
+      host().querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    ).map(input =>
+      input.closest('label')?.querySelector('.tpi-check-text > span')?.textContent?.trim(),
+    );
     expect(names).toEqual(['Main.java', 'Main.java']);
   });
 
-  it('opens each file diff from a keyboard-focusable kit button named with its full path', () => {
+  it('changes selection from the checkbox and opens the diff from the filename', () => {
     const duplicateChanges: readonly AuthoringFileChange[] = [
       {
         path: 'src/main/Main.java',
@@ -330,17 +332,17 @@ describe('PracticalAuthoringPanelComponent', () => {
 
     rows[1].querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
+    expect(previewed).toEqual([]);
 
-    const preview = rows[1].querySelector<HTMLButtonElement>(
-      '[data-testid="copilot-file-preview"] button',
-    )!;
-    expect(preview.tagName).toBe('BUTTON');
-    expect(preview.disabled).toBe(false);
-    expect(preview.getAttribute('aria-label')).toBe('Ver el cambio de src/test/Main.java');
-    preview.focus();
-    expect(document.activeElement).toBe(preview);
-    preview.click();
+    rows[1].querySelector<HTMLElement>('.tpi-check-text > span')!.click();
+    expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
     expect(previewed).toEqual(['src/test/Main.java']);
+    expect(rows[1].querySelector('[data-testid="copilot-file-preview"]')).toBeNull();
+
+    const checkbox = rows[1].querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    checkbox.focus();
+    checkbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(previewed).toEqual(['src/test/Main.java', 'src/test/Main.java']);
   });
 
   it('blocks accepting an empty selection and explains it', () => {

@@ -68,6 +68,7 @@ import { supportsStatementPreview } from '../../data-access/statement-preview';
 import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
 import { monacoLanguageForPath, validLanguageTestPath } from '../../data-access/language-registry';
 import { httpStatus } from '../../data-access/attempt-workspace.state';
+import { normalizeAuthoringText } from '../../data-access/normalize-authoring-text';
 import {
   authoringTemplatePaths,
   AuthoringTemplate,
@@ -1826,7 +1827,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
             : (this.copilotGenerationBaseFiles?.find(file => file.path === path)?.content ??
               this.draftFiles().find(file => file.path === path)?.content ??
               ''),
-        modified: change.afterContent ?? '',
+        modified: normalizeAuthoringText(change.afterContent ?? ''),
       };
     }
     const saved = this.baseline().find(file => file.path === path);

@@ -1610,7 +1610,8 @@
       "forbidden": "You do not have permission to perform this action on the challenge.",
       "conflict": "The challenge changed while you were editing it. Refresh the page and review the changes before trying again.",
       "gitNotConfigured": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
-      "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept."
+      "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
+      "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again."
     },
     "saveSuccess": "Changes saved successfully.",
     "saveBlocked": "To save, fix the highlighted fields.",
@@ -24732,6 +24733,7 @@
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
       "generic": "There was a problem preparing your attempt. Try again in a few moments.",
       "gitNotConfigured": "You must set up your {{ provider }} account first.",
+      "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again.",
       "preparing": "This challenge is still being prepared. Try again in a minute or two."
     }
   },
@@ -33089,8 +33091,6 @@
       "delete": "Deleted"
     },
     "preview": "Preview",
-    "previewOf": "View the change to {{ path }}",
-    "includeFile": "Include {{ name }}",
     "previewTitle": "Proposed version",
     "previewHint": "Comparison between your draft and the proposed content. On accept, the change merges with your local edits and stops if they overlap.",
     "backToEditor": "Back to editor",
