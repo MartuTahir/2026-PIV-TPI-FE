@@ -728,7 +728,11 @@ export class AiCreditsCoursePageComponent {
     }
     const change = this.budgetChange();
     if (read.purpose === 'reconciling') {
-      if (change && current.version > 0 && sameUsdAmount(current.totalUsd, change.totalUsd)) {
+      if (
+        change &&
+        current.version > change.previousVersion &&
+        sameUsdAmount(current.totalUsd, change.totalUsd)
+      ) {
         this.resetBudgetEditor(true);
         this.toast.info(this.i18n.t('admin.aiConsumption.credits.budget.reconciled'));
         this.reloadSummary();
