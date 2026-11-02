@@ -156,15 +156,9 @@ export const ROADMAP_ROUTES: Routes = [
             m => m.BadgesCatalogPageComponent,
           ),
       },
-      // Student inventory and equip (HU-35, T-35.4).
-      {
-        path: 'student/inventory',
-        title: () => inject(I18nPort).t('navbar.account.inventory'),
-        loadComponent: () =>
-          import('./pages/my-inventory-page/my-inventory-page.component').then(
-            m => m.MyInventoryPageComponent,
-          ),
-      },
+      // The student's backpack lives in Economy, with its rows (practical, theory, exercises
+      // only). A saved link to the old Roadmap inventory lands there; `?course=` is kept.
+      { path: 'student/inventory', redirectTo: '/accounting/inventory' },
       { path: '**', redirectTo: homeOfCurrentRole },
     ],
   },
