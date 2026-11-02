@@ -182,6 +182,8 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           editActivity,
           updateRelation,
           removeRelation,
+          // The real store words the error from its code; here the screen's own text is enough.
+          failureMessage: (_err: unknown, fallback: string): string => fallback,
         },
       },
     ],
@@ -426,6 +428,8 @@ describe('Learning map inspector · relation view', () => {
       { label: null, visible: false },
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
     expect(page.edgeSaving()).toBe(true);
     callbackOf(updateRelation, 2)();
@@ -456,6 +460,8 @@ describe('Learning map inspector · relation view', () => {
       'r1',
       expect.any(Function),
       expect.any(Function),
+      // The screen words the failure itself: the store adds no toast.
+      { inlineError: true },
     );
 
     callbackOf(removeRelation, 2)();

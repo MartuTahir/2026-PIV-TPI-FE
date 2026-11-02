@@ -9,7 +9,7 @@ describe('ManageMarketHeaderComponent', () => {
   let fixture: ComponentFixture<ManageMarketHeaderComponent>;
 
   async function render(
-    section: 'store' | 'goals' | 'auctions' | 'chests' | 'analysis',
+    section: 'store' | 'goals' | 'auctions' | 'chests' | 'movements',
     options: { courseName?: string | null } = {},
   ): Promise<void> {
     await TestBed.configureTestingModule({
@@ -39,14 +39,14 @@ describe('ManageMarketHeaderComponent', () => {
       'Metas colaborativas',
       'Subastas',
       'Cofres',
-      'Análisis',
+      'Movimientos',
     ]);
     expect(tabs().map(tab => tab.getAttribute('href'))).toEqual([
       '/courses/C1/market',
       '/courses/C1/market/goals',
       '/courses/C1/market/auctions',
       '/courses/C1/market/chests',
-      '/courses/C1/market/sales',
+      '/courses/C1/market/movements',
     ]);
   });
 
@@ -65,8 +65,8 @@ describe('ManageMarketHeaderComponent', () => {
   }
 
   it('falls back to a generic course name while its own name loads', async () => {
-    await render('analysis', { courseName: null });
-    expect(heading()).toBe('Análisis · Curso');
+    await render('movements', { courseName: null });
+    expect(heading()).toBe('Movimientos · Curso');
   });
 
   it('puts the title and the tabs on one row, with no course switcher', async () => {

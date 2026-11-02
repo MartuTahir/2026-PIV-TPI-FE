@@ -26,7 +26,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { authScopedPath, isPlatformNamespace } from '../../../../core/auth/auth-navigation.util';
+import {
+  authScopedPath,
+  defaultAuthenticatedPath,
+  isPlatformNamespace,
+} from '../../../../core/auth/auth-navigation.util';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -37,6 +41,7 @@ import { AuthStageController } from '../../ui/auth-stage/auth-stage.controller';
 import { AuthSteps, InvitationStep } from '../../ui/auth-steps/auth-steps';
 import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
+import { NAMES_MAX_LENGTH, passwordFitsLimit } from '../../data-access/account-field-limits';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
 import {
@@ -145,6 +150,7 @@ export class StaffInvitationComponent {
   /** The account exists and its code was sent: going back only reviews, it never registers again. */
   protected readonly registered = signal(false);
   protected readonly codeLength = VERIFICATION_CODE_LENGTH;
+  protected readonly namesMaxLength = NAMES_MAX_LENGTH;
   /** A lost verification response may arrive after the account was already activated. */
   protected readonly verificationUncertain = signal(false);
   /** The new code could not be asked for (no connection, server failure): not the generic answer. */
@@ -159,6 +165,7 @@ export class StaffInvitationComponent {
           Validators.required,
           Validators.minLength(12),
           Validators.pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/),
+          passwordFitsLimit,
         ],
       ],
       passwordConfirmation: ['', Validators.required],
@@ -242,6 +249,8 @@ export class StaffInvitationComponent {
     if (!field.invalid || !field.touched) return '';
     if (control === 'firstNames') return this.i18n.t('auth.staffInvitation.errors.firstNames');
     if (control === 'lastNames') return this.i18n.t('auth.staffInvitation.errors.lastNames');
+    if (field.hasError('passwordTooLong'))
+      return this.i18n.t('auth.invitationFlow.passwordTooLong');
     return this.i18n.t('auth.staffInvitation.errors.password');
   }
 
@@ -501,7 +510,7 @@ export class StaffInvitationComponent {
   }
 
   protected goToPortal(): void {
-    void this.router.navigateByUrl(this.onPlatform ? '/platform' : '/dashboard');
+    void this.router.navigateByUrl(defaultAuthenticatedPath(this.router));
   }
 
   protected resendOtp(): void {

@@ -84,6 +84,14 @@
             />
             <div class="file-actions">
               <generic-button
+                variant="ghost"
+                [disabled]="exporting()"
+                (click)="closeExport()"
+                (keydown.escape)="closeExport($event)"
+              >
+                {{ 'theoryBankUi.export.cancel' | t }}
+              </generic-button>
+              <generic-button
                 variant="primary"
                 [disabled]="exporting()"
                 (click)="downloadBank()"
@@ -93,14 +101,6 @@
                   (exporting() ? 'theoryBankUi.export.downloading' : 'theoryBankUi.export.download')
                     | t
                 }}
-              </generic-button>
-              <generic-button
-                variant="ghost"
-                [disabled]="exporting()"
-                (click)="closeExport()"
-                (keydown.escape)="closeExport($event)"
-              >
-                {{ 'theoryBankUi.export.cancel' | t }}
               </generic-button>
             </div>
           </section>

@@ -1,5 +1,5 @@
 import { Location } from '@angular/common';
-import { HttpContext } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import {
@@ -7,23 +7,28 @@ import {
   Observable,
   Subscription,
   catchError,
+  defer,
   finalize,
   forkJoin,
   map,
   of,
+  retry,
   switchMap,
   tap,
+  throwError,
   timeout,
+  timer,
 } from 'rxjs';
 
 import { HttpGenericService } from '../../../../core/http';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import {
+  MAX_RETRY_AFTER_SECONDS,
   SILENT_AUTH_CHECK,
   SKIP_ERROR_TOAST,
 } from '../../../../core/interceptors/auth.interceptor';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ApiError, httpStatusOf } from '../../../../core/models/problem-details.model';
 import { I18nPort } from '../../../../core/i18n';
 import { ToastService } from '../../../../core/services/toast.service';
 import {
@@ -88,6 +93,31 @@ const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
  * requested anyway, typed from the node's lives policy.
  */
 export const GATE_PRECHECK_TIMEOUT_MS = 3000;
+
+/**
+ * Longest the opening of a practical attempt keeps asking again after a 503. The Practical service
+ * answers 503 while it still prepares the attempt's repository, and the backend dedupes the
+ * request by (student, node), so asking again returns the attempt it already started, which is
+ * what the student would do by hand. The client sends no attempt id or Idempotency-Key.
+ */
+export const MAX_AUTO_RETRY_WINDOW_MS = 60_000;
+
+/** Wait before asking again when the 503 names no usable `Retry-After`. */
+export const AUTO_RETRY_INTERVAL_MS = 3000;
+
+/** The wait a 503 asks for (`Retry-After` header, or the contract body), or the fixed interval. */
+function autoRetryDelayMs(error: unknown): number {
+  const raw =
+    error instanceof ApiError
+      ? error.problem.retryAfterSeconds
+      : error instanceof HttpErrorResponse
+        ? error.headers.get('Retry-After')
+        : null;
+  const seconds = raw === null || raw === undefined || raw === '' ? Number.NaN : Number(raw);
+  return Number.isFinite(seconds) && seconds > 0 && seconds <= MAX_RETRY_AFTER_SECONDS
+    ? seconds * 1000
+    : AUTO_RETRY_INTERVAL_MS;
+}
 
 /** Gate decision as it arrives after the wire/snake_case conversion; `reason` may be unknown. */
 interface GateDecision {
@@ -189,6 +219,12 @@ export class ChallengeAttemptService {
   readonly opening = this._opening.asReadonly();
   /** True while the equipped items are read, before the attempt is asked for. */
   private readonly _checkingEntry = signal(false);
+  /**
+   * The read in flight. The screen that asked must not ask again while it runs: a second
+   * command would never be the one the answer names ({@link entryConfirmation}), and the
+   * question would belong to no screen.
+   */
+  readonly checkingEntry = this._checkingEntry.asReadonly();
   /**
    * The read of the items and of an open attempt, while it is in flight. The screen that asked can
    * be left before it answers: {@link cancelEntry} drops it then, so nothing opens behind the
@@ -375,7 +411,11 @@ export class ChallengeAttemptService {
           };
           if (practical) this.followChallenge(command, challengeId);
           this.request = { challengeId, payload, entryItems };
-          return this.createAttempt(this.request, command.courseId);
+          return this.createAttempt(
+            this.request,
+            command.courseId,
+            practical ? studentId : undefined,
+          );
         }),
       ),
       command,
@@ -391,8 +431,10 @@ export class ChallengeAttemptService {
       entryItems: readonly EntryItem[];
     },
     courseId: string,
+    retryFor?: string,
   ): Observable<StartAttemptResponse> {
-    return this.startAttempt(request.challengeId, request.payload).pipe(
+    const attempt$ = this.startAttempt(request.challengeId, request.payload);
+    return (retryFor ? this.retryWhileUnavailable(attempt$, retryFor) : attempt$).pipe(
       tap(attempt => this.keepEntryItems(attempt, courseId, request.entryItems)),
     );
   }
@@ -418,6 +460,41 @@ export class ChallengeAttemptService {
     saveAttemptItems(attempt.attemptId, { items, courseId, challengeId: attempt.challengeId });
   }
 
+  /**
+   * Asks again, with the very same request, while the Motor answers 503: the Practical service is
+   * still preparing the attempt, and the student sees the preparing screen meanwhile instead of an
+   * error. It gives up when the window is spent, the student left the screen or the session is
+   * another student's (the attempt is then announced if the pending request succeeds, not
+   * chased); any other error is passed on untouched.
+   */
+  private retryWhileUnavailable<T>(source: Observable<T>, studentId: string): Observable<T> {
+    return defer(() => {
+      const startedAt = Date.now();
+      // The student left, or another one signed in: the request is no longer theirs to repeat.
+      const abandoned = (): boolean =>
+        this._detached() || this.auth.currentUser()?.id !== studentId;
+      return source.pipe(
+        retry({
+          delay: (error: unknown) => {
+            const wait = autoRetryDelayMs(error);
+            const spent = Date.now() - startedAt;
+            if (
+              httpStatusOf(error) !== 503 ||
+              abandoned() ||
+              spent + wait > MAX_AUTO_RETRY_WINDOW_MS
+            ) {
+              return throwError(() => error);
+            }
+            // Checked again after the wait: the student can leave while the timer runs.
+            return timer(wait).pipe(
+              switchMap(() => (abandoned() ? throwError(() => error) : of(undefined))),
+            );
+          },
+        }),
+      );
+    });
+  }
+
   private setPending(
     pending: { command: OpenAttemptCommand; studentId: string; challengeId: string } | undefined,
   ): void {
@@ -427,7 +504,12 @@ export class ChallengeAttemptService {
     );
   }
 
-  /** Subscribes to a round-trip; it always runs to its end, wherever the student is by then. */
+  /**
+   * Subscribes to a round-trip. It runs to its end wherever the student is by then, except that
+   * the automatic retries of a 503 ({@link retryWhileUnavailable}) stop once the student leaves
+   * the screen or the session changes: a late attempt is announced only when the request still
+   * pending at that moment succeeds.
+   */
   private run(
     source: Observable<StartAttemptResponse>,
     command: OpenAttemptCommand,
@@ -523,7 +605,7 @@ export class ChallengeAttemptService {
         this.setPending({ command, studentId, challengeId: request.challengeId });
         this.handoff.resume();
         // The retry creates the attempt the student already agreed to enter with those items.
-        this.run(this.createAttempt(request, command.courseId), command, studentId);
+        this.run(this.createAttempt(request, command.courseId, studentId), command, studentId);
       },
       leave: () => {
         this._detached.set(true);
@@ -538,7 +620,8 @@ export class ChallengeAttemptService {
    * The student came back and clicked again while the attempt was still being created: returns to
    * the preparing screen of that same request, whose outcome then opens the attempt or shows its
    * refusal there. It never sends a second Motor creation: the first may already have consumed a
-   * life and the Motor's idempotency is not guaranteed.
+   * life. (The first open and the manual retry do repeat their request on a 503 for up to ~60 s,
+   * because the backend dedupes by (student, node); this click never does, it only re-attaches.)
    */
   private reattach(command: OpenAttemptCommand): void {
     const pending = this.pending;

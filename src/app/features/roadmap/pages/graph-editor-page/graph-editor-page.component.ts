@@ -1252,6 +1252,15 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       this.liveAlert.set(this.editingNodeError());
       this.toast.show('error', this.editingNodeError());
     };
+    const failInline = (err: unknown): void => {
+      this.editingNodeSaving.set(false);
+      const message = this.store.failureMessage(
+        err,
+        this.i18n.t('graphEditor.nodeActions.saveFailed'),
+      );
+      this.editingNodeError.set(message);
+      this.liveAlert.set(message);
+    };
     const finish = (): void =>
       this.store.reloadConfirmed(() => {
         this.editingNodeSaving.set(false);
@@ -1288,7 +1297,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           ...(result.rule ? { rule: result.rule } : {}),
         },
         saveEffects,
-        fail,
+        failInline,
+        { inlineError: true },
       );
     };
     const saveAvailability = (): void => {
@@ -1301,7 +1311,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       current.id,
       editedNodeFromEditor(result, current),
       saveAvailability,
-      fail,
+      failInline,
+      { inlineError: true },
     );
   }
 
@@ -3699,9 +3710,11 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
           this.selectedId.set(pending.to);
           this.announce('graphEditor.announce.requiresSaved', names);
         },
-        () => {
+        (err: unknown) => {
           this.pendingBusy.set(false);
-          this.rejectPending(this.i18n.t('graphEditor.status.saveFailed'));
+          this.rejectPending(
+            this.store.failureMessage(err, this.i18n.t('graphEditor.status.saveFailed')),
+          );
         },
       );
       return;
@@ -3725,8 +3738,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         this.pending.set(null);
         this.announce('courseMap.connected');
       },
-      () => {
-        this.rejectPending(this.i18n.t('courseMap.cannotConnect'));
+      (err: unknown) => {
+        this.rejectPending(this.store.failureMessage(err, this.i18n.t('courseMap.cannotConnect')));
       },
     );
   }
@@ -3879,8 +3892,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
       () => {
         this.announce('graphEditor.edge.saved');
       },
-      () => {
-        this.failEdge('graphEditor.edge.saveFailed');
+      (err: unknown) => {
+        this.failEdge('graphEditor.edge.saveFailed', err);
       },
     );
   }
@@ -3913,8 +3926,8 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
         // moves focus nowhere.
         this.focusAfterRender('#graph-relations-heading');
       },
-      () => {
-        this.failEdge('graphEditor.edge.removeFailed');
+      (err: unknown) => {
+        this.failEdge('graphEditor.edge.removeFailed', err);
       },
     );
   }
@@ -3933,9 +3946,12 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     afterNextRender(() => this.entityEditor()?.activeTab.set('rules'), { injector: this.injector });
   }
 
-  /** Shows a failed save or removal of a relation under its fields and in the alert region. */
-  private failEdge(key: string): void {
-    const message = this.i18n.t(key);
+  /**
+   * Shows a failed save or removal of a relation under its fields and in the alert region, with
+   * the reason the store resolves from the error (the store adds no toast for these saves).
+   */
+  private failEdge(key: string, err: unknown): void {
+    const message = this.store.failureMessage(err, this.i18n.t(key));
     this.edgeError.set(message);
     this.liveAlert.set(message);
   }

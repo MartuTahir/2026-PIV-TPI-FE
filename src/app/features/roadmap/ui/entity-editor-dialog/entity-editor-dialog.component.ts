@@ -66,6 +66,15 @@ import {
   sanitizeHtmlPage,
 } from '../../../courses/data-access/html-page';
 import type { ContentPreview } from '../../../courses/data-access/content-preview';
+import {
+  canonicalYouTubeWatchUrl,
+  parseYouTubeUrl,
+  syncYouTubeLink,
+  youTubeNoticeBodyKey,
+  youTubeNoticeTitleKey,
+  resolveExternalContent,
+  type YouTubeLinkNotice,
+} from '../../../courses/data-access/youtube-url';
 import { ContentPreviewComponent } from '../../../courses/ui/content-preview/content-preview.component';
 import { HtmlPageFrameComponent } from '../../../courses/ui/html-page-frame/html-page-frame.component';
 import type { CourseCatalogManageOffer } from '../../../marketplace/data-access/catalog-manage.models';
@@ -620,6 +629,10 @@ export class EntityEditorDialogComponent implements OnInit {
   private readonly replacingResource = signal<PublishedResource | null>(null);
   readonly externalResourceType = signal<ExternalResourceType>('LINK');
   readonly externalUrl = signal('');
+  readonly externalUrlNotice = signal<YouTubeLinkNotice | null>(null);
+  readonly youtubeNoticeTitle = youTubeNoticeTitleKey;
+  readonly youtubeNoticeBody = youTubeNoticeBodyKey;
+  private autoSwitched = false;
   readonly externalError = signal('');
   readonly htmlEditorOpen = signal(false);
   readonly richContentFormat = signal<RichContentFormat>('html');
@@ -646,14 +659,18 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly htmlSaveError = signal('');
   readonly htmlFileError = signal('');
   readonly htmlFileAccept = '.html,.htm,.md,.markdown,text/html,text/markdown';
-  readonly htmlTooLarge = computed(
-    () =>
-      htmlPageBytes(
-        this.richContentFormat() === 'markdown'
-          ? this.richContentSource()
-          : sanitizeHtmlPage(this.richContentSource()).html,
-      ) > HTML_PAGE_MAX_BYTES,
+  /** Size of what would be published: the Markdown as written, or the sanitized HTML. */
+  private readonly htmlBytes = computed(() =>
+    htmlPageBytes(
+      this.richContentFormat() === 'markdown'
+        ? this.richContentSource()
+        : sanitizeHtmlPage(this.richContentSource()).html,
+    ),
   );
+  readonly htmlTooLarge = computed(() => this.htmlBytes() > HTML_PAGE_MAX_BYTES);
+  /** The counter under the code, in KB like the course HTML page editor's. */
+  readonly htmlSizeKb = computed(() => Math.max(1, Math.ceil(this.htmlBytes() / 1024)));
+  readonly htmlMaxKb = Math.round(HTML_PAGE_MAX_BYTES / 1024);
   readonly htmlIsEmpty = computed(() =>
     this.richContentFormat() === 'markdown'
       ? !this.richContentSource().trim()
@@ -722,6 +739,15 @@ export class EntityEditorDialogComponent implements OnInit {
   );
   /** Set once the initial values are applied, so linking on the way back is not overwritten. */
   private readonly initialized = signal(false);
+  /** What the form held when it opened; closing asks before discarding anything changed since. */
+  private readonly formBaseline = signal<string | null>(null);
+  /** Something was changed and not saved: closing the drawer asks first. */
+  readonly formDirty = computed(() => {
+    const baseline = this.formBaseline();
+    return baseline !== null && baseline !== this.formFingerprint();
+  });
+  /** Opens the «discard the node changes?» confirmation. */
+  readonly discardConfirmationOpen = signal(false);
 
   /** Offers every resource source when the hosting Courses section can publish it. */
   readonly offerResourceChoice = computed(
@@ -1263,6 +1289,7 @@ export class EntityEditorDialogComponent implements OnInit {
       this.timeLimitField.set(String(this.defaultExamTimeLimitMinutes()));
     }
     this.initialized.set(true);
+    this.formBaseline.set(this.formFingerprint());
     const richContentFormat = this.openRichContentFormat();
     if (richContentFormat) this.openHtmlEditor(richContentFormat);
   }
@@ -1379,6 +1406,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.resourceLimitError.set('');
     // Keep the card selection in sync with the kit while its flow is open.
     // The close/cancel handlers clear it, which lets the same card emit again.
+    this.autoSwitched = false;
     this.materialSource.set(value);
     if (value === 'new') {
       this.openUploadModal();
@@ -1391,6 +1419,7 @@ export class EntityEditorDialogComponent implements OnInit {
     if (value === 'link' || value === 'video') {
       this.externalResourceType.set(value === 'link' ? 'LINK' : 'VIDEO_EXTERNAL');
       this.externalUrl.set('');
+      this.externalUrlNotice.set(null);
       this.externalError.set('');
       this.externalModalOpen.set(true);
     }
@@ -1430,11 +1459,13 @@ export class EntityEditorDialogComponent implements OnInit {
   editResource(resource: PublishedResource): void {
     if (!this.canEditResource(resource)) return;
     if (this.url().trim()) {
+      this.autoSwitched = false;
       this.editingResource.set(resource);
       this.externalResourceType.set('LINK');
-      this.externalUrl.set(this.url().trim());
       this.externalError.set('');
+      this.externalUrlNotice.set(null);
       this.externalModalOpen.set(true);
+      this.onExternalUrlChange(this.url().trim());
       return;
     }
     this.openHtmlEditor(this.richContentFormat());
@@ -1480,11 +1511,30 @@ export class EntityEditorDialogComponent implements OnInit {
     this.closeHtmlEditor();
   }
 
-  /** Handles the drawer close button, backdrop, Escape and the regular cancel action. */
+  /**
+   * Handles the drawer close button, backdrop, Escape and the regular cancel action. With changes
+   * not saved yet it asks before discarding them, as the HTML editor already did for its code. The
+   * drawer hands it the close decision (`confirmClose`), so it is still open while this asks.
+   */
   requestCancel(): void {
-    if (this.htmlSaving()) return;
+    if (this.htmlSaving() || this.saving()) return;
     if (this.htmlEditorOpen() && this.requestRichContentExit('dialog')) return;
+    if (this.formDirty()) {
+      this.discardConfirmationOpen.set(true);
+      return;
+    }
     this.cancelled.emit();
+  }
+
+  /** The teacher discards the node changes: the drawer closes without saving. */
+  confirmDiscardForm(): void {
+    this.discardConfirmationOpen.set(false);
+    this.cancelled.emit();
+  }
+
+  /** The teacher keeps editing: the drawer stays as it was. */
+  keepEditingForm(): void {
+    this.discardConfirmationOpen.set(false);
   }
 
   confirmDiscardRichContent(): void {
@@ -1652,13 +1702,28 @@ export class EntityEditorDialogComponent implements OnInit {
   closeExternalModal(): void {
     if (this.uploadingResource()) return;
     this.externalModalOpen.set(false);
+    this.autoSwitched = false;
     this.editingResource.set(null);
+    this.externalUrlNotice.set(null);
     this.clearMaterialSourceSelection();
   }
 
   onExternalModalOpenChange(open: boolean): void {
-    if (open) this.externalModalOpen.set(true);
-    else this.closeExternalModal();
+    if (open) {
+      this.autoSwitched = false;
+      this.externalModalOpen.set(true);
+    } else this.closeExternalModal();
+  }
+
+  /** Reads a pasted address: a YouTube video switches the type. */
+  onExternalUrlChange(value: string): void {
+    this.externalUrl.set(value);
+    this.externalError.set('');
+    this.syncExternalUrlNotice('change');
+  }
+
+  onExternalUrlFocusout(): void {
+    this.syncExternalUrlNotice('focusout');
   }
 
   submitExternalResource(): void {
@@ -1669,7 +1734,17 @@ export class EntityEditorDialogComponent implements OnInit {
         this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
         return;
       }
-      this.url.set(edited);
+      const parsed = parseYouTubeUrl(edited);
+      if (parsed.kind === 'youtube-not-a-video') {
+        this.externalUrlNotice.set({ kind: 'not-a-video' });
+        this.externalError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
+        return;
+      }
+      this.url.set(
+        parsed.kind === 'video' && parsed.needsCanonicalUrl
+          ? canonicalYouTubeWatchUrl(parsed)
+          : edited,
+      );
       this.externalError.set('');
       this.closeExternalModal();
       return;
@@ -1684,11 +1759,19 @@ export class EntityEditorDialogComponent implements OnInit {
       this.externalError.set(this.i18n.t('entityEditor.externalResourceError'));
       return;
     }
+    const resolution = resolveExternalContent(this.externalResourceType(), url);
+    if (resolution.kind === 'blocked') {
+      this.externalUrlNotice.set({ kind: 'not-a-video' });
+      this.externalError.set(this.i18n.t('courses.content.youtube.notAVideoBody'));
+      return;
+    }
+    this.externalResourceType.set(resolution.type);
+    this.externalUrl.set(resolution.url);
 
     this.uploadingResource.set(true);
     this.externalError.set('');
     service
-      .publish(cohortId, { type: this.externalResourceType(), title, url }, sectionId)
+      .publish(cohortId, { type: resolution.type, title, url: resolution.url }, sectionId)
       .pipe(finalize(() => this.uploadingResource.set(false)))
       .subscribe({
         next: content => {
@@ -1698,10 +1781,36 @@ export class EntityEditorDialogComponent implements OnInit {
           this.url.set('');
           this.recordPublishedResource(content.id, content.title);
           this.externalModalOpen.set(false);
+          this.autoSwitched = false;
           this.clearMaterialSourceSelection();
         },
         error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
       });
+  }
+
+  /** Keeps the notice, the modal title and the visible source card in sync with the address. */
+  private syncExternalUrlNotice(trigger: 'change' | 'focusout'): void {
+    if (this.editingResource()) {
+      this.externalUrlNotice.set(
+        trigger === 'focusout' && parseYouTubeUrl(this.externalUrl()).kind === 'youtube-not-a-video'
+          ? { kind: 'not-a-video' }
+          : null,
+      );
+      return;
+    }
+    const type = this.externalResourceType();
+    const result = syncYouTubeLink({
+      type,
+      url: this.externalUrl(),
+      autoSwitched: this.autoSwitched,
+      trigger,
+    });
+    this.externalResourceType.set(result.type);
+    if (type !== result.type && this.materialSource() !== undefined) {
+      this.materialSource.set(result.type === 'LINK' ? 'link' : 'video');
+    }
+    this.autoSwitched = result.autoSwitched;
+    this.externalUrlNotice.set(result.notice);
   }
 
   private isValidExternalUrl(value: string): boolean {
@@ -1822,7 +1931,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.removingResourceId.set(resource.id);
     this.resourceRemovalError.set('');
     service
-      .deleteContent(resource.id)
+      .deleteContent(resource.id, { quiet: true })
       .pipe(finalize(() => this.removingResourceId.set(null)))
       .subscribe({
         next: () => {
@@ -3259,7 +3368,7 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   save(): void {
-    if (this.saveBlocked()) return;
+    if (this.saveBlocked() || this.saving()) return;
     if (!this.canSave()) {
       this.submitted.set(true);
       // A reading without material only says so once its field was left: leaving is trying.
@@ -3289,6 +3398,14 @@ export class EntityEditorDialogComponent implements OnInit {
     if (!countIsInvalid(value)) return '';
     this.i18n.lang();
     return this.i18n.t('entityEditor.countInvalid');
+  }
+
+  /**
+   * What the form holds, to tell a changed form from the one that opened. The content is the raw
+   * choice: the snapshot words it by the state of the materials list, which is not an edit.
+   */
+  private formFingerprint(): string {
+    return JSON.stringify({ ...this.snapshot(), contentId: this.contentId() });
   }
 
   /** What the form holds right now, as the host saves it. */

@@ -5,8 +5,6 @@ import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
-import { unsavedSettingsGuard } from './slices/18-system-settings/data-access/unsaved-settings.guard';
-
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
   // Screens rendered outside the Backoffice shell. They are listed before it on purpose:
@@ -62,7 +60,7 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'settings',
         canMatch: [permissionGuard('openSystemSettings')],
-        canDeactivate: [unsavedSettingsGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./slices/18-system-settings/pages/system-settings-page/system-settings-page.component').then(
             m => m.SystemSettingsPageComponent,
@@ -273,6 +271,15 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
+          ),
+      },
+      // 22-academic-summary: consolidated course indicators for administration (ADMIN-only)
+      {
+        path: 'reports/academic-summary',
+        canMatch: [permissionGuard('viewAcademicSummary')],
+        loadComponent: () =>
+          import('./slices/22-academic-summary/pages/academic-summary-page/academic-summary-page.component').then(
+            m => m.AcademicSummaryPageComponent,
           ),
       },
       // 15-kpi-dashboard (HU13, ADMIN-only platform view)

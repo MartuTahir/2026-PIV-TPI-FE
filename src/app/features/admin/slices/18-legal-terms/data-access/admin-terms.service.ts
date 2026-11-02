@@ -70,6 +70,7 @@ export class AdminTermsService {
       if (filters.action) params['action'] = filters.action;
       if (filters.version.trim()) params['version'] = filters.version.trim();
       if (filters.user.trim()) params['user'] = filters.user.trim();
+      if (filters.role) params['role'] = filters.role;
       if (filters.from) params['from'] = `${filters.from}T00:00:00Z`;
       if (filters.to) params['to'] = `${nextDay(filters.to)}T00:00:00Z`;
       return { url: API.adminTermsAudit, params, context: quietContext() };

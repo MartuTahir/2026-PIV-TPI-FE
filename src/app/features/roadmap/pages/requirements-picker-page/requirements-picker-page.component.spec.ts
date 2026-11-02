@@ -79,6 +79,7 @@ function mount(): {
           open,
           saveRules,
           saveUnitRules: vi.fn(),
+          failureMessage: (_err: unknown, fallback: string): string => fallback,
         },
       },
     ],
@@ -110,6 +111,7 @@ describe('RequirementsPickerPageComponent route reuse', () => {
       { mode: 'AND', prerequisiteIds: ['b'] },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
   });
 
@@ -170,6 +172,7 @@ describe('RequirementsPickerPageComponent selector', () => {
       { mode: 'OR', prerequisiteIds: ['a', 'e'] },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
   });
 
@@ -230,6 +233,7 @@ describe('RequirementsPickerPageComponent selector', () => {
       { mode: 'AND', prerequisiteIds: ['b', 'e'] },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
   });
 });
@@ -274,6 +278,7 @@ describe('RequirementsPickerPageComponent combine conditions', () => {
       }),
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
   });
 

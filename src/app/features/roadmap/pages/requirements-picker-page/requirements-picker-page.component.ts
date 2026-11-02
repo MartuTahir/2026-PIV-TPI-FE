@@ -1166,13 +1166,17 @@ export class RequirementsPickerPageComponent implements LeaveConfirmable {
       if (this.ownerKey() !== ownerKey) return;
       this.leave(true);
     };
-    const onError = (): void => {
+    // The footer says why the save failed, with the reason the store resolves: no toast on top.
+    const onError = (err: unknown): void => {
       this.saving.set(false);
       if (this.ownerKey() !== ownerKey) return;
-      this.saveError.set(this.i18n.t('requirementsPicker.saveError'));
+      this.saveError.set(
+        this.store.failureMessage(err, this.i18n.t('requirementsPicker.saveError')),
+      );
     };
-    if (this.owner() === 'node') this.store.saveRules(id, choice, onOk, onError);
-    else this.store.saveUnitRules(id, choice, onOk, onError);
+    const failure = { inlineError: true };
+    if (this.owner() === 'node') this.store.saveRules(id, choice, onOk, onError, failure);
+    else this.store.saveUnitRules(id, choice, onOk, onError, failure);
   }
 
   /**

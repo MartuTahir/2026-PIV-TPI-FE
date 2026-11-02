@@ -1035,7 +1035,7 @@ describe('ChallengeStudentAttemptsPageComponent', () => {
       component.courseName.set('Programación IV');
       const crumbs = bound?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/course-1/general' },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');

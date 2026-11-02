@@ -225,6 +225,9 @@ function mount(query: Record<string, string> = { node: 'E' }): Mounted {
           moveActivityToSection,
           updateRelation,
           removeRelation,
+          // The real store words the error from its code; here the screen's own text is enough.
+          failureMessage: (err: unknown, fallback: string): string =>
+            (err as { reason?: string } | null)?.reason ?? fallback,
         },
       },
     ],
@@ -334,6 +337,7 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
       { mode: 'AND', prerequisiteIds: ['A', 'E'] },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
     expect(page.pending()).not.toBeNull();
     expect(page.pendingBusy()).toBe(true);
@@ -349,10 +353,11 @@ describe('GraphEditorPageComponent (six-node fixture)', () => {
     page.onConnect({ from: 'A', to: 'F' });
     page.setPendingType('REQUIRES');
     page.confirmPending();
-    (saveRules.mock.calls[0][3] as () => void)();
+    (saveRules.mock.calls[0][3] as (err: unknown) => void)({ reason: 'Cycle detected' });
     expect(page.pending()).not.toBeNull();
     expect(page.pendingBusy()).toBe(false);
-    expect(page.pendingError()).not.toBe('');
+    expect(page.pendingError()).toBe('Cycle detected');
+    expect(page.liveAlert()).toBe('Cycle detected');
   });
 
   it('does not create a subsection without a valid section and name', () => {
@@ -593,9 +598,10 @@ describe('GraphEditorPageComponent edge editor', () => {
       { label: 'Conviene antes', visible: false },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
-    const onError = updateRelation.mock.calls[0][3] as () => void;
-    onError();
+    const onError = updateRelation.mock.calls[0][3] as (err: unknown) => void;
+    onError(new Error('save failed'));
     expect(page.edgeLabel()).toBe('  Conviene antes ');
     expect(page.edgeError()).toContain('La relación no se guardó');
   });
@@ -610,7 +616,9 @@ describe('GraphEditorPageComponent edge editor', () => {
     expect(removeRelation).not.toHaveBeenCalled();
 
     page.removeRelation();
-    expect(removeRelation).toHaveBeenCalledWith('r2', expect.any(Function), expect.any(Function));
+    expect(removeRelation).toHaveBeenCalledWith('r2', expect.any(Function), expect.any(Function), {
+      inlineError: true,
+    });
     const onOk = removeRelation.mock.calls[0][1] as () => void;
     onOk();
     expect(page.selectedRelation()).toBeNull();

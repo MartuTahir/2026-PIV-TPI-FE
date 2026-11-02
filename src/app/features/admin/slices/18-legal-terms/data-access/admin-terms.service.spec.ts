@@ -144,7 +144,7 @@ describe('AdminTermsService', () => {
     const ask = (filters: object, page = 0): URLSearchParams => {
       const resource = TestBed.runInInjectionContext(() =>
         service.auditResource(() => ({
-          filters: { action: '', version: '', user: '', from: '', to: '', ...filters },
+          filters: { action: '', version: '', user: '', role: '', from: '', to: '', ...filters },
           page,
           size: 10,
         })),
@@ -167,6 +167,7 @@ describe('AdminTermsService', () => {
           action: 'REJECTED',
           version: ' 1.0.4 ',
           user: 'sol',
+          role: 'STUDENT',
           from: '2026-10-01',
           to: '2026-10-31',
         },
@@ -179,6 +180,7 @@ describe('AdminTermsService', () => {
         action: 'REJECTED',
         version: '1.0.4',
         user: 'sol',
+        role: 'STUDENT',
         from: '2026-10-01T00:00:00Z',
         // The last day counts whole: the log is read up to the start of the next one.
         to: '2026-11-01T00:00:00Z',

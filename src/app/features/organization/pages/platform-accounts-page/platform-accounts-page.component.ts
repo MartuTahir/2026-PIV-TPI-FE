@@ -160,7 +160,8 @@ export class PlatformAccountsPageComponent {
   });
   /**
    * Platform packs the invitation can carry. Only who can change access picks one; anyone else
-   * invites without a pack and the backend gives the new account the read-only one.
+   * invites without a pack and the backend gives the new account the read-only one. A failed read
+   * shows a callout with a retry and holds the invitation (packsFailed).
    */
   protected readonly packs = this.accessAdmin.packs(() =>
     this.canReadAccess() && this.canManageAccess() ? 'platform' : undefined,
@@ -209,7 +210,8 @@ export class PlatformAccountsPageComponent {
   });
   protected readonly invitationsResource = this.accountsService.invitations(() => this.canRead());
   protected readonly invitations = computed(() => this.invitationsResource.value() ?? []);
-  protected readonly page = this.accountsService.all(() => this.canRead());
+  /** Quiet: the page shows a failed read in its own error state, with a retry. */
+  protected readonly page = this.accountsService.all(() => this.canRead(), { quiet: true });
   protected readonly items = computed(() => this.page.value()?.items ?? []);
   /** More rows exist than the screen could read: it says so instead of showing a partial list as whole. */
   protected readonly incomplete = computed(() => isIncomplete(this.page.value()));
