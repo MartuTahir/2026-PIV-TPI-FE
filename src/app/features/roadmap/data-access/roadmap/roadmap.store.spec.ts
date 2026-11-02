@@ -99,6 +99,33 @@ describe('RoadmapStore', () => {
     expect(addSectionSpy).not.toHaveBeenCalled();
   });
 
+  it('hands every save back through onError when no course is open, so no saving flag stays on', () => {
+    expect(store.courseCohortId()).toBeNull();
+    const failed = vi.fn();
+    const ok = vi.fn();
+
+    store.editActivity(
+      'unit',
+      'node',
+      { name: 'Nodo', type: 'theory', isMandatory: true },
+      ok,
+      failed,
+    );
+    store.updateRules('node', 'AND', [], ok, failed);
+    store.updateAvailability('node', true, ok, failed);
+    store.updateAiUsage('node', true, ok, failed);
+    store.updateItemEffects('node', [], ok, failed);
+    store.addRelation('a', 'b', 'REQUIRES', ok, failed);
+    store.updateRelation('relation', { label: null, visible: true }, ok, failed);
+    store.removeRelation('relation', ok, failed);
+    store.addActivity('unit', { name: 'Nodo', type: 'theory', isMandatory: true }, ok, {
+      onError: failed,
+    });
+
+    expect(failed).toHaveBeenCalledTimes(9);
+    expect(ok).not.toHaveBeenCalled();
+  });
+
   it('open(COURSE_SEED_ID) loads its roadmap, like any other course screen', () => {
     store.open(COURSE_SEED_ID);
 

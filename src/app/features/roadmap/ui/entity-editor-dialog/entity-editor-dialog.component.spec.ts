@@ -3419,7 +3419,8 @@ describe('EntityEditorDialogComponent — nothing typed is lost or saved twice (
 
   /** The drawer itself, as X, Escape and the backdrop reach it (GenericDrawer.close()). */
   function drawer(): GenericDrawer {
-    return fixture.debugElement.query(By.directive(GenericDrawer)).componentInstance as GenericDrawer;
+    return fixture.debugElement.query(By.directive(GenericDrawer))
+      .componentInstance as GenericDrawer;
   }
 
   it('keeps the drawer open while it asks, when the teacher closes it with changes', async () => {

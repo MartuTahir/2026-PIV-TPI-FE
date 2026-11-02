@@ -818,7 +818,10 @@ export class RoadmapStore {
     onError: () => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     const siblings = dto.parentSectionId
       ? (this.sectionById(dto.parentSectionId)?.subsections ?? [])
       : this.sections();
@@ -887,7 +890,10 @@ export class RoadmapStore {
     onError: () => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     this.port.updateSection(courseCohortId, sectionId, dto).subscribe({
       next: () => {
         this.reload();
@@ -909,7 +915,10 @@ export class RoadmapStore {
     onError: (error: unknown) => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateSectionVisibility(courseCohortId, sectionId, isVisible).subscribe({
       next: () => {
         this.reload();
@@ -938,7 +947,10 @@ export class RoadmapStore {
       return;
     }
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     this.port.removeSection(courseCohortId, sectionId).subscribe({
       next: () => {
         this.reload();
@@ -967,7 +979,10 @@ export class RoadmapStore {
 
   reorderSections(orderedIds: string[], onOk: () => void = noop, onError: () => void = noop): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError();
+      return;
+    }
     this.port.reorderSections(courseCohortId, orderedIds).subscribe({
       next: () => {
         this.reload();
@@ -1018,7 +1033,10 @@ export class RoadmapStore {
     } = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      callbacks.onError?.(undefined);
+      return;
+    }
     this.port
       .addActivity(courseCohortId, sectionId, dto, callbacks.sortOrder, callbacks.rule)
       .subscribe({
@@ -1260,7 +1278,10 @@ export class RoadmapStore {
       return;
     }
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     const before = activitiesOf(this.sections()).find(activity => activity.id === activityId);
     this.port.updateActivity(courseCohortId, sectionId, activityId, dto).subscribe({
       next: saved => {
@@ -1331,7 +1352,10 @@ export class RoadmapStore {
       return;
     }
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.removeActivity(courseCohortId, sectionId, activityId).subscribe({
       next: () => {
         this.reload();
@@ -1578,7 +1602,10 @@ export class RoadmapStore {
     onError?: (err: unknown) => void,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError?.(undefined);
+      return;
+    }
     this.port.addConnection(courseCohortId, nodeOriginId, nodeDestinationId).subscribe({
       next: () => {
         this.reload();
@@ -1619,7 +1646,10 @@ export class RoadmapStore {
     options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError?.(undefined);
+      return;
+    }
     this.port
       .addRelation(courseCohortId, {
         sourceId: nodeOriginId,
@@ -1648,7 +1678,10 @@ export class RoadmapStore {
     options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError?.(undefined);
+      return;
+    }
     this.port.updateRelation(courseCohortId, relationId, patch).subscribe({
       next: () => {
         this.reload();
@@ -1670,7 +1703,10 @@ export class RoadmapStore {
     options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError?.(undefined);
+      return;
+    }
     this.port.removeRelation(courseCohortId, relationId).subscribe({
       next: () => {
         this.reload();
@@ -1691,7 +1727,10 @@ export class RoadmapStore {
     onError?: (err: unknown) => void,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError?.(undefined);
+      return;
+    }
     this.port.setHiddenRelationTypes(courseCohortId, types).subscribe({
       next: () => onOk?.(),
       error: err => {
@@ -1714,7 +1753,10 @@ export class RoadmapStore {
     options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateRules(courseCohortId, nodeId, mode, prerequisiteNodeIds).subscribe({
       next: () => {
         this.reload();
@@ -1740,7 +1782,10 @@ export class RoadmapStore {
     options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateRuleTree(courseCohortId, nodeId, rule).subscribe({
       next: () => {
         this.reload();
@@ -1779,7 +1824,10 @@ export class RoadmapStore {
     options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.finishUnitRules(
       this.port.updateSectionRules(courseCohortId, sectionId, mode, prerequisiteSectionIds),
       onOk,
@@ -1800,7 +1848,10 @@ export class RoadmapStore {
     options: SaveFailureOptions = {},
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.finishUnitRules(
       this.port.updateSectionRuleTree(courseCohortId, sectionId, rule),
       onOk,
@@ -1859,7 +1910,10 @@ export class RoadmapStore {
     onError: (err: unknown) => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateAvailability(courseCohortId, nodeId, available).subscribe({
       next: () => {
         this.reload();
@@ -1885,7 +1939,10 @@ export class RoadmapStore {
     onError: (err: unknown) => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateAiUsage(courseCohortId, nodeId, usesAi).subscribe({
       next: () => {
         this.reload();
@@ -1912,7 +1969,10 @@ export class RoadmapStore {
     onError: (err: unknown) => void = noop,
   ): void {
     const courseCohortId = this.courseCohortId();
-    if (!courseCohortId) return;
+    if (!courseCohortId) {
+      onError(undefined);
+      return;
+    }
     this.port.updateItemEffects(courseCohortId, nodeId, effects).subscribe({
       next: () => {
         this.reload();
