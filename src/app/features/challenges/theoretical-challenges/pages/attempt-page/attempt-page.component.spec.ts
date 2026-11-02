@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree, convertToParamMap, provideRouter } from '@angular/router';
 import { Observable, map, of, Subject, throwError, timer } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -456,6 +456,33 @@ describe('AttemptPageComponent', () => {
 
         page.leaveDelivered();
         expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+      });
+
+      it('goes back to the world an attempts list kept, with the selected roadmap', () => {
+        const world = '/roadmap/play/c1/s1?roadmap=map-2';
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: { snapshot: { queryParamMap: convertToParamMap({ returnUrl: world }) } },
+        });
+        const router = TestBed.inject(Router);
+        const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+        render(false);
+
+        leaveButton()?.click();
+
+        const [tree] = navigateByUrl.mock.calls[0] as [UrlTree];
+        expect(router.serializeUrl(tree)).toBe(world);
+      });
+
+      it('goes back to the worlds of the course when it does not know the unit', () => {
+        TestBed.overrideProvider(ActivatedRoute, {
+          useValue: { snapshot: { queryParamMap: convertToParamMap({ courseId: 'c1' }) } },
+        });
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        render(false);
+
+        leaveButton()?.click();
+
+        expect(navigate).toHaveBeenCalledWith(['/roadmap/play', 'c1']);
       });
 
       it('leaves a delivered attempt to the unit it came from', () => {
