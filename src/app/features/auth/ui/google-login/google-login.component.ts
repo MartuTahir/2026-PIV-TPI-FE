@@ -17,6 +17,7 @@ const ERROR_KEYS: Record<string, string> = {
   'google-unavailable': 'auth.google.errors.unavailable',
   'google-email-unusable': 'auth.google.errors.emailUnusable',
   'too-many-attempts': 'auth.google.errors.tooManyAttempts',
+  'account-suspended': 'auth.login.errors.accountSuspended',
 };
 
 /**

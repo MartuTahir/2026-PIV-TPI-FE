@@ -97,6 +97,16 @@ describe('GoogleLoginComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('says the account is suspended and does not enter', () => {
+    create();
+    auth.loginWithGoogle.mockReturnValue(throwError(() => problem('account-suspended', 403)));
+    pick();
+    expect(toast.error).toHaveBeenCalledWith(
+      'Tu cuenta está suspendida. Contactá a la administración de la plataforma para reactivarla.',
+    );
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('shows a toast for a token that does not verify', () => {
     create();
     auth.loginWithGoogle.mockReturnValue(
