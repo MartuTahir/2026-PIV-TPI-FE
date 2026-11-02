@@ -1071,6 +1071,68 @@ describe('ChallengeMarketplacePageComponent', () => {
       expect(component.copyState()?.phase).toBe('pending');
     });
 
+    it('keeps the key of an abandoned copy while another challenge is copied in between', async () => {
+      await respond();
+      vi.useFakeTimers();
+      const buttons = (): HTMLElement[] =>
+        Array.from(root.querySelectorAll('app-challenge-marketplace-card button[genericbutton]'));
+      buttons()[0].click();
+      let firstKey: string | null = null;
+      for (let failure = 1; failure <= MARKETPLACE_COPY_MAX_TRANSIENT_FAILURES; failure++) {
+        const request = http.expectOne(req => req.url === copyEndpointOf('c1'));
+        firstKey ??= request.request.headers.get('Idempotency-Key');
+        request.flush(null, { status: 0, statusText: '' });
+        vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+      }
+      fixture.detectChanges();
+      expect(component.copyState()?.phase).toBe('failed');
+
+      buttons()[1].click();
+      http
+        .expectOne(req => req.url === copyEndpointOf('c2'))
+        .flush(wireOperation('c2', 'COMPLETED', { challenge_id: 'draft-2' }), {
+          status: 201,
+          statusText: 'Created',
+        });
+      fixture.detectChanges();
+      buttons()[0].click();
+
+      const again = http.expectOne(req => req.url === copyEndpointOf('c1'));
+      expect(firstKey).toBeTruthy();
+      expect(again.request.headers.get('Idempotency-Key')).toBe(firstKey);
+      again.flush(wireOperation('c1', 'PENDING'));
+    });
+
+    it('uses a new key once the engine answered the abandoned copy', async () => {
+      await respond();
+      vi.useFakeTimers();
+      const buttons = (): HTMLElement[] =>
+        Array.from(root.querySelectorAll('app-challenge-marketplace-card button[genericbutton]'));
+      buttons()[0].click();
+      let firstKey: string | null = null;
+      for (let failure = 1; failure <= MARKETPLACE_COPY_MAX_TRANSIENT_FAILURES; failure++) {
+        const request = http.expectOne(req => req.url === copyEndpointOf('c1'));
+        firstKey ??= request.request.headers.get('Idempotency-Key');
+        request.flush(null, { status: 0, statusText: '' });
+        vi.advanceTimersByTime(MARKETPLACE_COPY_POLL_MS);
+      }
+      fixture.detectChanges();
+      buttons()[0].click();
+      http
+        .expectOne(req => req.url === copyEndpointOf('c1'))
+        .flush(wireOperation('c1', 'COMPLETED', { challenge_id: 'draft-1' }), {
+          status: 201,
+          statusText: 'Created',
+        });
+      fixture.detectChanges();
+
+      buttons()[0].click();
+
+      const next = http.expectOne(req => req.url === copyEndpointOf('c1'));
+      expect(next.request.headers.get('Idempotency-Key')).not.toBe(firstKey);
+      next.flush(wireOperation('c1', 'PENDING'));
+    });
+
     it('gives up polling an operation that keeps failing, and keeps its key for the next try', async () => {
       await respond();
       vi.useFakeTimers();

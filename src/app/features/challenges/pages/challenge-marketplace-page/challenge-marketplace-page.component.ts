@@ -181,10 +181,12 @@ export class ChallengeMarketplacePageComponent {
   /** The attempt in flight, so giving up can keep its key. */
   private attempt: { challengeId: string; sharingId: string; key: string } | undefined;
   /**
-   * The attempt that gave up with an ambiguous outcome: the engine may have created the copy. The
-   * next try of the same challenge replays its key, so it gets that operation, not a second draft.
+   * The attempts that gave up with an ambiguous outcome, by challenge: the engine may have created
+   * the copy. The next try of the same challenge replays its key, so it gets that operation, not a
+   * second draft, even if other challenges were copied in between. An answer from the engine for
+   * the challenge ends its entry.
    */
-  private abandoned: { challengeId: string; sharingId: string; key: string } | undefined;
+  private readonly abandoned = new Map<string, { sharingId: string; key: string }>();
 
   /** Copy flow of the challenge being copied; only one attempt runs at a time. */
   readonly copyState = signal<CopyFlowState | undefined>(undefined);
@@ -403,8 +405,9 @@ export class ChallengeMarketplacePageComponent {
   }
 
   /**
-   * Starts one logical copy attempt. Each click generates a fresh idempotency
-   * key, so a deliberate new attempt never replays an old operation (G09-HU46).
+   * Starts one logical copy attempt. Each click generates a fresh idempotency key, so a deliberate
+   * new attempt never replays an old operation (G09-HU46); the one exception is a challenge whose
+   * last attempt gave up without an answer, which replays its key so it cannot create two drafts.
    */
   copyChallenge(item: MarketplaceChallenge): void {
     const phase = this.copyState()?.phase;
@@ -412,8 +415,7 @@ export class ChallengeMarketplacePageComponent {
       return;
     }
     clearTimeout(this.copyTimer);
-    const replay = this.abandoned?.challengeId === item.id ? this.abandoned.key : undefined;
-    this.abandoned = undefined;
+    const replay = this.abandoned.get(item.id)?.key;
     this.transientFailures = 0;
     const key = replay ?? crypto.randomUUID();
     this.attempt = { challengeId: item.id, sharingId: item.sharingId, key };
@@ -459,6 +461,7 @@ export class ChallengeMarketplacePageComponent {
   /** Moves the flow to the state the engine reported, polling while pending. */
   private applyOperation(challengeId: string, operation: CopyOperation): void {
     this.transientFailures = 0;
+    this.abandoned.delete(challengeId);
     if (operation.status === 'COMPLETED') {
       clearTimeout(this.copyTimer);
       this.copyState.set({
@@ -533,7 +536,7 @@ export class ChallengeMarketplacePageComponent {
     clearTimeout(this.copyTimer);
     const current = this.attempt;
     if (current) {
-      this.abandoned = current;
+      this.abandoned.set(current.challengeId, current);
       this.copyState.set({
         challengeId: current.challengeId,
         phase: 'failed',
@@ -546,6 +549,7 @@ export class ChallengeMarketplacePageComponent {
   /** Ends the flow with a functional reason, never an HTTP-code placeholder. */
   private failCopy(challengeId: string, error: unknown): void {
     clearTimeout(this.copyTimer);
+    this.abandoned.delete(challengeId);
     const status = challengeErrorStatus(error);
     const fallback =
       status === 401 || status === 403
