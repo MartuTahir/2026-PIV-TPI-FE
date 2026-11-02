@@ -21001,7 +21001,7 @@
     "answers": "Answers",
     "correctOptionN": "Option {{ n }} is right",
     "statementAndAnswer": "Statement and answer",
-    "tfStatementPlaceholder": "Write the statement...",
+    "tfStatementPlaceholder": "Write a claim. E.g.: A class can inherit from two classes in Java",
     "correctAnswer": "Correct answer",
     "true": "True",
     "false": "False",
@@ -24512,6 +24512,13 @@
     "countOne": "{{ n }} question",
     "countMany": "{{ n }} questions",
     "pageStatus": "Page {{ page }} of {{ pages }}",
+    "countFilteredOne": "{{ n }} question with these filters",
+    "countFilteredMany": "{{ n }} questions with these filters",
+    "createdNotice": {
+      "message": "The question was created in {{ where }}, but the current filters hide it.",
+      "show": "Show",
+      "dismiss": "Dismiss notice"
+    },
     "generate": "Generate with AI",
     "newQuestion": "New question",
     "newQuestionByHand": "Write it by hand",
@@ -24567,6 +24574,8 @@
       "saving": "Saving...",
       "saveAs": "Save as v{{ number }}",
       "create": "Create question",
+      "createAndNew": "Save and create another",
+      "saveShortcut": "Shortcut: {{ keys }}",
       "discardConfirm": {
         "title": "Retire this question?",
         "message": "It is no longer available for new quizzes. Its previous versions and the students' submissions are kept.",
@@ -24695,7 +24704,12 @@
       "discard": "Retire"
     },
     "preview": {
-      "title": "Question",
+      "version": "Version {{ number }}",
+      "navLabel": "Move between questions",
+      "position": "Question {{ current }} of {{ total }}",
+      "moreActions": "More actions",
+      "previous": "Previous question",
+      "next": "Next question",
       "studentView": "How the student sees it",
       "loading": "Loading the question...",
       "failed": "We could not load the question"
