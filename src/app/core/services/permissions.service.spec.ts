@@ -175,6 +175,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewInstitutionalGoldenSet',
     // `manageInstitutionalGoldenSet` has no role fallback: see 'institutional GoldenSet permissions'.
     'viewAiRubricTemplates',
+    'authorInstitutionalRubric',
     'manageAiProviders',
     'manageAiModels',
     'manageAiFunds',
@@ -937,6 +938,7 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['manageAiFunds', 'llm.consumption.write'],
     ['startInstitutionalCalibration', 'llm.calibration-admin.write'],
     ['viewAiRubricTemplates', 'llm.rubric-template.read'],
+    ['authorInstitutionalRubric', 'llm.rubric-template.write'],
     ['manageTerms', 'users.legal-terms.write'],
     // GESTOR holds the code in its pack, develop keeps the organization-wide scope to ADMIN.
     ['editGlobalConfig', 'backoffice.org-reports.read'],
