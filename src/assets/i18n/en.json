@@ -30025,6 +30025,23 @@
     "save": "Save rubric",
     "saving": "Saving…",
     "discard": "Discard changes",
+    "confirm": {
+      "discard": {
+        "title": "Discard the changes?",
+        "message": "You lose the changes you made to the rubric since you last saved it.",
+        "confirm": "Discard"
+      },
+      "criterion": {
+        "title": "Remove the criterion?",
+        "message": "The criterion leaves the rubric and what you wrote in it is lost.",
+        "confirm": "Remove"
+      },
+      "section": {
+        "title": "Remove the section?",
+        "message": "The section leaves the instructions and what you wrote in it is lost.",
+        "confirm": "Remove"
+      }
+    },
     "notConfiguredTitle": "This challenge has no LLM rubric yet",
     "notConfiguredBody": "The editable system template is loaded below. Review it and save it to create the first version.",
     "evaluator": {

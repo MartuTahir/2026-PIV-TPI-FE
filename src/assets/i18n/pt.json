@@ -30129,6 +30129,23 @@
     "save": "Salvar rubrica",
     "saving": "Salvando…",
     "discard": "Descartar alterações",
+    "confirm": {
+      "discard": {
+        "title": "Descartar as alterações?",
+        "message": "Você perde as alterações feitas na rubrica desde a última vez que a salvou.",
+        "confirm": "Descartar"
+      },
+      "criterion": {
+        "title": "Remover o critério?",
+        "message": "O critério sai da rubrica e o que você escreveu nele é perdido.",
+        "confirm": "Remover"
+      },
+      "section": {
+        "title": "Remover a seção?",
+        "message": "A seção sai das instruções e o que você escreveu nela é perdido.",
+        "confirm": "Remover"
+      }
+    },
     "notConfiguredTitle": "Este desafio ainda não tem uma rubrica LLM",
     "notConfiguredBody": "Partimos do template editável do sistema. Revise-o e salve para criar a primeira versão.",
     "evaluator": {
