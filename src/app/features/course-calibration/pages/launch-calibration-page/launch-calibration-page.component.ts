@@ -30,6 +30,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { userErrorMessage } from '../../../../core/http/user-error-message';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -47,7 +48,15 @@ import {
   runStatus,
   StatusTone,
 } from '../../data-access/calibration-history-view';
-import { calibrationErrorCode, HistoryRun, isFinalRun } from '../../data-access/calibration.models';
+import {
+  ActivationPreview,
+  CalibrationErrorCode,
+  calibrationErrorCode,
+  HistoryRun,
+  isFinalRun,
+  RunMetric,
+  StabilityGroup,
+} from '../../data-access/calibration.models';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import {
   ChallengeCalibrationService,
@@ -57,11 +66,49 @@ import {
   QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 import { CALIBRATION_HELP } from '../../help-topics';
+import {
+  ActivationModalComponent,
+  ActivationPhase,
+} from '../../ui/activation-modal/activation-modal.component';
 import { NewCasesModalComponent } from '../../ui/new-cases-modal/new-cases-modal.component';
 import {
   RunDetail,
   RunDetailDrawerComponent,
 } from '../../ui/run-detail-drawer/run-detail-drawer.component';
+
+/** Codes of a rejected activation the teacher can act on; the first two ask a new preview. */
+const ACTIVATION_ERRORS: Partial<Record<CalibrationErrorCode, string>> = {
+  CALIBRATION_PREVIEW_INVALID: 'courses.calibration.errors.previewInvalid',
+  CALIBRATION_ACTIVATION_CONFLICT: 'courses.calibration.errors.activationConflict',
+  CALIBRATION_RUN_NOT_PASSED: 'courses.calibration.errors.runNotPassed',
+  CALIBRATION_RECALIBRATION_REQUIRED: 'courses.calibration.errors.recalibrationRequired',
+};
+const RETRY_WITH_NEW_PREVIEW: readonly CalibrationErrorCode[] = [
+  'CALIBRATION_PREVIEW_INVALID',
+  'CALIBRATION_ACTIVATION_CONFLICT',
+];
+
+/** @returns the run that stands for a start: a passed one, else the first */
+function leadRun(group: StabilityGroup): HistoryRun | null {
+  return group.runs.find(run => run.state === 'PASSED') ?? group.runs[0] ?? null;
+}
+
+/** @returns the average difference of the finished runs of a start, or null while there is none */
+function averageDifference(group: StabilityGroup): number | null {
+  const values = group.runs
+    .map(run => run.mae_final)
+    .filter((value): value is number => value !== undefined);
+  return values.length
+    ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10
+    : null;
+}
+
+/** @returns how far the 3 runs of a start went, on average */
+function averageProgress(group: StabilityGroup): number | null {
+  if (!group.runs.length) return null;
+  const done = group.runs.map(run => (isFinalRun(run.state) ? 100 : (run.progress ?? 0)));
+  return Math.round(done.reduce((sum, value) => sum + value, 0) / done.length);
+}
 
 /** Rows of the history per page: the teachers dislike scrolling. */
 const PAGE_SIZE = 5;
@@ -76,6 +123,7 @@ const REFRESH_MS = 10_000;
 @Component({
   selector: 'app-launch-calibration-page',
   imports: [
+    ActivationModalComponent,
     CourseAiSectionNavComponent,
     GenericBadge,
     GenericButton,
@@ -122,10 +170,8 @@ export class LaunchCalibrationPageComponent {
   private readonly active = this.runs.activeResource(this.courseId, QUIET_WIRE);
 
   readonly page = signal(1);
-  readonly history = this.runs.historyResource(() => {
-    const courseId = this.courseId();
-    return courseId ? { courseId, page: this.page() - 1, size: PAGE_SIZE } : undefined;
-  }, QUIET_WIRE);
+  /** Every start runs 3 times: the history shows one row per start, with its 3 runs inside. */
+  readonly groups = this.runs.groupsResource(this.courseId, QUIET_WIRE);
 
   // ---- Choosing ---------------------------------------------------------------------------
 
@@ -191,7 +237,7 @@ export class LaunchCalibrationPageComponent {
         next: run => {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
           this.page.set(1);
-          this.history.reload();
+          this.groups.reload();
           this.openRun(run.id);
         },
         error: (failure: unknown) => {
@@ -207,6 +253,14 @@ export class LaunchCalibrationPageComponent {
       });
   }
 
+  /** P3: the new test cases of the chosen rubric are written by hand in their own screen. */
+  writeCases(count: number): void {
+    void this.router.navigate(['..', 'cases'], {
+      relativeTo: this.route,
+      queryParams: { rubric: this.rubricId(), count },
+    });
+  }
+
   // ---- History ---------------------------------------------------------------------------
 
   private readonly activeRun = inject(ChallengeCalibrationService).runResource(() => {
@@ -218,8 +272,14 @@ export class LaunchCalibrationPageComponent {
     () => this.activeRun.value()?.rubric_version_id ?? null,
   );
 
-  readonly total = computed(() => this.history.value()?.total_elements ?? 0);
-  readonly firstLoad = computed(() => !this.history.value() && this.history.isLoading());
+  /** The starts of the course, newest first. */
+  private readonly allGroups = computed(() =>
+    [...(this.groups.value()?.items ?? [])].sort((a, b) =>
+      (b.created_at ?? '').localeCompare(a.created_at ?? ''),
+    ),
+  );
+  readonly total = computed(() => this.allGroups().length);
+  readonly firstLoad = computed(() => !this.groups.value() && this.groups.isLoading());
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -238,18 +298,23 @@ export class LaunchCalibrationPageComponent {
 
   readonly rows = computed<GenericTableRow[]>(() => {
     this.i18n.lang();
-    const activeId = this.active.value()?.calibration_run_id ?? null;
-    return (this.history.value()?.items ?? []).map(run => ({
-      id: run.id,
-      date: this.date(run.created_at),
-      rubric: this.rubricLabel(run),
-      status: runStatus(run, activeId),
-      difference:
-        run.mae_final === undefined
-          ? '—'
-          : this.i18n.t('calibrationFlow.history.points', { n: this.number(run.mae_final) }),
-      detail: '',
-    }));
+    const page = this.allGroups().slice((this.page() - 1) * PAGE_SIZE, this.page() * PAGE_SIZE);
+    return page.map(group => {
+      const lead = leadRun(group);
+      const difference = averageDifference(group);
+      return {
+        // The row opens the start through one of its runs, like `?run=` does.
+        id: lead?.id ?? group.id,
+        date: this.date(group.created_at ?? lead?.created_at),
+        rubric: lead ? this.rubricLabel(lead) : '—',
+        status: this.groupStatus(group),
+        difference:
+          difference === null
+            ? '—'
+            : this.i18n.t('calibrationFlow.history.points', { n: this.number(difference) }),
+        detail: '',
+      };
+    });
   });
 
   /** @returns the badge tone of a status of the table */
@@ -257,62 +322,95 @@ export class LaunchCalibrationPageComponent {
     return RUN_STATUS_TONE[status as RunStatus] ?? 'neutral';
   }
 
+  /** A start reads as one: running until its 3 runs end, passed only if the 3 agree. */
+  private groupStatus(group: StabilityGroup): RunStatus {
+    const activeId = this.active.value()?.calibration_run_id ?? null;
+    if (group.runs.some(run => run.id === activeId)) return 'active';
+    if (group.state === 'STABLE_PASSED') return 'passed';
+    if (group.state === 'RUNNING') return 'running';
+    const statuses = group.runs.map(run => runStatus(run, null));
+    if (statuses.includes('serverFailed')) return 'serverFailed';
+    if (statuses.every(status => status === 'cancelled')) return 'cancelled';
+    return 'notPassed';
+  }
+
   // ---- Detail ----------------------------------------------------------------------------
 
   readonly detailOpen = signal(false);
   readonly selectedId = signal<string | null>(null);
-  private readonly onPage = computed(
-    () => this.history.value()?.items.find(item => item.id === this.selectedId()) ?? null,
-  );
-  /** A run asked for by `?run=` that is not on the page on display is read on its own. */
-  private readonly offPage = inject(ChallengeCalibrationService).runResource(() => {
-    const courseId = this.courseId();
+  /** The start the selected run belongs to. */
+  private readonly selectedGroup = computed(() => {
     const id = this.selectedId();
-    return courseId && id && this.history.value() && !this.onPage()
-      ? { courseId, runId: id }
-      : undefined;
-  }, QUIET_WIRE);
-  private readonly selected = computed<HistoryRun | null>(
-    () => this.onPage() ?? this.offPage.value() ?? null,
-  );
+    return this.allGroups().find(group => group.runs.some(run => run.id === id)) ?? null;
+  });
   /** The run of `?run=` does not exist (any more) in this course. */
-  readonly runNotFound = computed(() => !!this.offPage.error() && !this.onPage());
+  readonly runNotFound = computed(
+    () => !!this.selectedId() && !!this.groups.value() && !this.selectedGroup(),
+  );
   private openedFromQuery: string | null = null;
-  private readonly metrics = this.runs.metricsResource(() => {
-    const courseId = this.courseId();
-    const run = this.selected();
-    return courseId && run && isFinalRun(run.state) ? { courseId, runId: run.id } : undefined;
-  }, QUIET_WIRE);
+
+  /** The per-case numbers of each finished run of the open start, by run id. */
+  private readonly runMetrics = signal<ReadonlyMap<string, RunMetric[]>>(new Map());
 
   readonly detail = computed<RunDetail | null>(() => {
     this.i18n.lang();
-    const run = this.selected();
-    const courseId = this.courseId();
-    if (!run || !courseId) return null;
-    const pack = this.packs.value()?.items.find(item => item.id === run.rubric_version_id);
+    const group = this.selectedGroup();
+    const lead = group ? leadRun(group) : null;
+    if (!group || !lead) return null;
+    const pack = this.packs.value()?.items.find(item => item.id === lead.rubric_version_id);
     const labels = new Map((pack?.dimensions ?? []).map(item => [item.key, item.label]));
-    const metrics = this.metrics.value()?.metrics ?? [];
-    const set = this.sets.value()?.items.find(item => item.id === run.golden_set_version_id);
-    return {
-      id: run.id,
-      status: runStatus(run, this.active.value()?.calibration_run_id ?? null),
-      rubric: this.rubricLabel(run),
-      date: this.date(run.created_at),
-      difference: run.mae_final ?? null,
-      progress: run.progress ?? null,
-      caseCount: set?.cases?.length ?? null,
-      criteria: (pack?.dimensions ?? []).map(item => item.label),
-      byCriterion: differenceByCriterion(metrics).map(item => ({
+    const named = (metrics: RunMetric[]) =>
+      differenceByCriterion(metrics).map(item => ({
         ...item,
         name: labels.get(item.key) ?? item.key,
-      })),
-      byCase: comparisonByCase(metrics),
-      runLink: ['/courses', courseId, 'ai-consumption', 'calibration', 'runs', run.id],
+      }));
+    const all = group.runs.flatMap(run => this.runMetrics().get(run.id) ?? []);
+    const set = this.sets.value()?.items.find(item => item.id === lead.golden_set_version_id);
+    // "Caso 2" is the second case of the golden set, as the teacher wrote them.
+    const caseOrder = [...(set?.cases ?? [])]
+      .sort((a, b) => a.order - b.order)
+      .map(item => item.id);
+    return {
+      id: lead.id,
+      status: this.groupStatus(group),
+      rubric: this.rubricLabel(lead),
+      date: this.date(group.created_at ?? lead.created_at),
+      difference: averageDifference(group),
+      progress: averageProgress(group),
+      caseCount: set?.cases?.length ?? null,
+      criteria: (pack?.dimensions ?? []).map(item => item.label),
+      byCriterion: named(all),
+      byCase: comparisonByCase(all),
+      runs: group.runs.map(run => {
+        const metrics = this.runMetrics().get(run.id) ?? [];
+        return {
+          id: run.id,
+          status: runStatus(run, null),
+          difference: run.mae_final ?? null,
+          maxError: run.max_individual_error ?? null,
+          byCriterion: named(metrics),
+          rows: metrics.map(metric => {
+            const key = metric.dimension ?? metric.subcriterion_id ?? '';
+            return {
+              key: `${metric.case_id}|${key}`,
+              caseLabel: this.i18n.t('calibrationFlow.cases.caseNumber', {
+                n: caseOrder.indexOf(metric.case_id) + 1 || '?',
+              }),
+              criterion: labels.get(key) ?? key,
+              teacher: metric.human_score,
+              evaluator: metric.model_score,
+              error: metric.absolute_error,
+              over: metric.absolute_error > metric.threshold,
+            };
+          }),
+        };
+      }),
+      runLink: null,
     };
   });
 
   constructor() {
-    // `?run=` opens that run once, wherever it is in the history.
+    // `?run=` opens the start of that run once, wherever it is in the history.
     effect(() => {
       const wanted = this.query().get('run');
       if (wanted && wanted !== this.openedFromQuery) {
@@ -323,12 +421,25 @@ export class LaunchCalibrationPageComponent {
     effect(() => {
       if (this.runNotFound()) untracked(() => this.detailOpen.set(false));
     });
-    // A run takes minutes: the history follows it while one is going.
+    // The numbers of each run of the open start, once it ends.
+    effect(() => {
+      const courseId = this.courseId();
+      const group = this.selectedGroup();
+      if (!courseId || !group) return;
+      const known = untracked(this.runMetrics);
+      for (const run of group.runs) {
+        if (!isFinalRun(run.state) || known.has(run.id)) continue;
+        this.runs.metrics(courseId, run.id).subscribe({
+          next: answer =>
+            this.runMetrics.update(map => new Map(map).set(run.id, answer.metrics ?? [])),
+          error: () => undefined,
+        });
+      }
+    });
+    // A start takes minutes: the history follows it while one is going.
     const refresh = interval(REFRESH_MS).subscribe(() => {
-      const running = this.history
-        .value()
-        ?.items.some(item => item.state === 'QUEUED' || item.state === 'RUNNING');
-      if (running && !this.history.isLoading()) this.history.reload();
+      const running = this.allGroups().some(group => group.state === 'RUNNING');
+      if (running && !this.groups.isLoading()) this.groups.reload();
     });
     inject(DestroyRef).onDestroy(() => refresh.unsubscribe());
   }
@@ -336,6 +447,117 @@ export class LaunchCalibrationPageComponent {
   openRun(id: string): void {
     this.selectedId.set(id);
     this.detailOpen.set(true);
+  }
+
+  // ---- Activation ------------------------------------------------------------------------
+
+  // Only a start whose 3 runs agree (STABLE_PASSED) can become the course's.
+
+  readonly canActivate = computed(
+    () =>
+      this.canLaunch() &&
+      this.detail()?.status === 'passed' &&
+      this.selectedGroup()?.state === 'STABLE_PASSED',
+  );
+  readonly activateNote = computed(() => {
+    this.i18n.lang();
+    return this.canLaunch() && this.selectedGroup()?.state !== 'STABLE_PASSED'
+      ? this.i18n.t('calibrationFlow.history.activateNotStable')
+      : '';
+  });
+
+  readonly activationOpen = signal(false);
+  readonly activationPhase = signal<ActivationPhase>('loading');
+  readonly activationPreview = signal<ActivationPreview | null>(null);
+  readonly activationChoice = signal<ReadonlySet<string>>(new Set());
+  readonly activationMessage = signal('');
+
+  /** Step 1: ask the server which challenges move to this calibration. */
+  startActivation(message = '', kept?: ReadonlySet<string>): void {
+    const courseId = this.courseId();
+    const runId = this.selectedId();
+    if (!courseId || !runId) return;
+    this.activationOpen.set(true);
+    this.activationPhase.set('loading');
+    this.activationPreview.set(null);
+    this.activationMessage.set(message);
+    this.runs.preview(courseId, runId).subscribe({
+      next: preview => {
+        this.activationPreview.set(preview);
+        // Every migrable challenge starts checked, unless the teacher had already chosen.
+        this.activationChoice.set(
+          new Set(
+            kept
+              ? preview.migrable_challenge_ids.filter(id => kept.has(id))
+              : preview.migrable_challenge_ids,
+          ),
+        );
+        this.activationPhase.set('review');
+      },
+      error: (failure: unknown) => {
+        this.activationPhase.set('review');
+        this.activationMessage.set(
+          this.activationError(failure, 'courses.calibration.errors.previewFailed'),
+        );
+      },
+    });
+  }
+
+  toggleChallenge(change: { id: string; checked: boolean }): void {
+    this.activationChoice.update(current => {
+      const next = new Set(current);
+      if (change.checked) next.add(change.id);
+      else next.delete(change.id);
+      return next;
+    });
+  }
+
+  /** Step 2: confirm with the preview's single-use token. */
+  confirmActivation(): void {
+    const courseId = this.courseId();
+    const runId = this.selectedId();
+    const preview = this.activationPreview();
+    if (!courseId || !runId || !preview || this.activationPhase() !== 'review') return;
+    const chosen = preview.migrable_challenge_ids.filter(id => this.activationChoice().has(id));
+    this.activationPhase.set('confirming');
+    this.activationMessage.set('');
+    this.runs.activate(courseId, runId, preview.preview_token, chosen).subscribe({
+      next: () => {
+        this.activationOpen.set(false);
+        this.detailOpen.set(false);
+        this.toast.success(
+          this.i18n.t('courses.calibration.activation.success', { count: chosen.length }),
+        );
+        this.active.reload();
+        this.groups.reload();
+      },
+      error: (failure: unknown) => {
+        const message = this.activationError(
+          failure,
+          'courses.calibration.errors.activationFailed',
+        );
+        const code = calibrationErrorCode(failure);
+        if (code && RETRY_WITH_NEW_PREVIEW.includes(code)) {
+          // The token is used up: the course changed, so ask for the list again.
+          this.startActivation(message, this.activationChoice());
+          return;
+        }
+        this.activationPhase.set('review');
+        this.activationMessage.set(message);
+      },
+    });
+  }
+
+  private activationError(failure: unknown, fallbackKey: string): string {
+    const code = calibrationErrorCode(failure);
+    const key = code ? ACTIVATION_ERRORS[code] : undefined;
+    return key ? this.i18n.t(key) : userErrorMessage(failure, this.i18n, this.i18n.t(fallbackKey));
+  }
+
+  /** The run that stands for the open start. */
+  private selected(): HistoryRun | null {
+    const group = this.selectedGroup();
+    return group ? leadRun(group) : null;
   }
 
   relaunchSelected(): void {

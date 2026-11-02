@@ -12,6 +12,7 @@ import {
   weightTotal,
 } from './authoring-criteria';
 import {
+  blankDraft,
   BundleDraft,
   CaseDraft,
   draftFromBundle,
@@ -24,7 +25,7 @@ import { AUTHORING_LIMITS, AuthoringOrigin, RubricBundle } from './rubric-author
 import { emptyHistory, recordChange, undoChange, UndoHistory } from './undo-history';
 
 /** Who writes the first draft of the levels and the test cases. */
-export type AuthoringMode = 'ai' | 'external';
+export type AuthoringMode = 'ai' | 'external' | 'manual';
 
 /** The screens of the flow, in order. `request` is the prompt dialog or the copy-and-paste step. */
 export type AuthoringStep = 'criteria' | 'request' | 'levels' | 'cases';
@@ -51,6 +52,7 @@ const blankCriterion = (weight: number): Criterion => ({ name: '', weight, descr
 const ORIGIN: Record<AuthoringMode, AuthoringOrigin> = {
   ai: 'AI_ASSISTED',
   external: 'EXTERNAL_AI',
+  manual: 'MANUAL',
 };
 
 /**
@@ -309,6 +311,18 @@ export class AuthoringFlowStore {
     this.draft.set(draftFromBundle(bundle, this.criteria()));
     this.draftFor.set(this.signature());
     this.userPrompt.set(userPrompt);
+    this.confirmKey.set(crypto.randomUUID());
+    this.serverProblems.set([]);
+    this.levelIndex.set(0);
+    this.caseIndex.set(0);
+  }
+
+  /** By hand: blank levels and cases for the current criteria, unless they are already there. */
+  startManualDraft(): void {
+    if (this.draftReady()) return;
+    this.draft.set(blankDraft(this.criteria().length, this.caseCount()));
+    this.draftFor.set(this.signature());
+    this.userPrompt.set('');
     this.confirmKey.set(crypto.randomUUID());
     this.serverProblems.set([]);
     this.levelIndex.set(0);

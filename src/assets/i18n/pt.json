@@ -6537,7 +6537,10 @@
       "minHintShortOne": "Mínimo: 1 moeda",
       "bidActiveShort": "Total: {{ total }} moedas",
       "bidActiveShortOne": "Total: 1 moeda",
-      "listColumns": { "item": "Item", "status": "Seu status" },
+      "listColumns": {
+        "item": "Item",
+        "status": "Seu status"
+      },
       "minHintOne": "Oferta mínima: 1 moeda",
       "bidActiveOne": "Total do lance: 1 moeda",
       "raiseActiveOne": "Será descontada 1 moeda adicional",
@@ -11985,8 +11988,7 @@
       },
       "screens": {
         "parameterHistory": "Histórico de {{ name }}",
-        "goldenSetRuns": "Execuções de calibração",
-        "goldenSetCases": "Golden Set institucional",
+        "goldenSetCases": "Casos de teste",
         "aiDomain": "{{ name }}",
         "course": "{{ name }}",
         "userCreate": "Novo administrador",
@@ -14102,7 +14104,7 @@
     },
     "goldenSetCases": {
       "readOnlyPermission": "Seu acesso permite consultar os casos de referência, mas não criar, editar, excluir nem publicar versões.",
-      "title": "Golden Set institucional",
+      "title": "Casos de teste",
       "subtitle": "Os casos com os quais o avaliador da plataforma é calibrado: conversas de exemplo com a nota que um docente daria nas cinco dimensões institucionais. Cada curso pode copiar uma versão publicada como base.",
       "rule": "Publica-se com 3 a 5 casos, todos com suas cinco notas. Uma versão publicada não se edita: para alterá-la, crie a seguinte.",
       "noun": "golden sets",
@@ -14316,6 +14318,17 @@
         "CONFIRMED": "Confirmada",
         "FAILED": "Falha"
       }
+    },
+    "institutionalCalibration": {
+      "evaluator": "Avaliador em uso:",
+      "noEvaluator": "nenhum ainda",
+      "launchIntro": "Escolha um modelo de rubrica, seus casos de teste e o modelo a calibrar. A calibração leva alguns minutos; se for aprovada, esse modelo passa a avaliar a plataforma.",
+      "model": "Modelo a calibrar",
+      "noModels": "Não há modelos com cartão",
+      "noRubrics": "Ainda não há modelos de rubrica publicados",
+      "noCases": "Ainda não há casos de teste publicados",
+      "promoted": "Ao ser aprovado, este modelo passou a ser o avaliador de todos os cursos sem calibração própria.",
+      "promoteFailed": "Foi aprovado, mas o modelo não pôde ser ativado como avaliador. Verifique em Modelos LLM."
     }
   },
   "onboarding": {
@@ -29880,7 +29893,6 @@
     "reviewed": "Revisada",
     "allReviewed": {
       "title": "Tentativa revisada",
-
       "back": "Voltar à revisão de integridade"
     },
     "flagsExplanation": "Alertas de integridade abertos nesta resposta, como texto colado de fora ou saídas da prova. Não mudam a nota: revise-os em Revisão de integridade.",
@@ -33492,6 +33504,10 @@
       "external": {
         "title": "Com IA externa",
         "intro": "Você informa os critérios, copia um texto na IA que usa e cola aqui a resposta."
+      },
+      "manual": {
+        "title": "Montar à mão",
+        "intro": "Você carrega os critérios e escreve os níveis e os casos de teste."
       }
     },
     "start": {
@@ -33511,7 +33527,8 @@
       "criteria": "Critérios",
       "request": {
         "ai": "Pedido à IA",
-        "external": "Copiar e colar"
+        "external": "Copiar e colar",
+        "manual": "Montar à mão"
       },
       "levels": "Níveis",
       "cases": "Casos de teste"
@@ -33581,7 +33598,8 @@
       },
       "next": {
         "ai": "Criar prompt",
-        "external": "Gerar texto para copiar"
+        "external": "Gerar texto para copiar",
+        "manual": "Escrever os níveis"
       }
     },
     "proposal": {
@@ -33795,7 +33813,9 @@
       "unavailable": "Não há um modelo pronto para calibrar; avise o administrador.",
       "blocked": "Você tentou 3 vezes seguidas sem informação suficiente; espere alguns minutos.",
       "failed": "Algo falhou no servidor.",
-      "nothingSaved": "Nada foi salvo: você pode tentar de novo."
+      "nothingSaved": "Nada foi salvo: você pode tentar de novo.",
+      "nameTaken": "Já existe uma rubrica com esse nome no curso. Mude o nome.",
+      "duplicate": "Já existe uma rubrica com estes mesmos critérios e níveis. Mude algo ou use essa."
     },
     "leave": {
       "title": "Sair sem terminar?",
@@ -33836,7 +33856,7 @@
     },
     "newCases": {
       "title": "Casos de teste novos",
-      "intro": "Para «{{ name }}». São usados seus critérios e níveis tal como estão publicados; a rubrica não muda.",
+      "intro": "Casos novos para «{{ name }}». A rubrica não muda.",
       "count": "Quantos casos?",
       "whoLabel": "Quem monta as conversas?",
       "who": {
@@ -33845,7 +33865,12 @@
         "ai": "IA da plataforma",
         "aiHint": "Propõe conversas a partir dos níveis. Você as revisa."
       },
-      "notYet": "Ainda não disponível: o servidor ainda não salva casos de teste novos para uma rubrica que já existe."
+      "notYet": "Ainda não disponível: o servidor ainda não salva casos de teste novos para uma rubrica que já existe.",
+      "defaultName": "Casos de {{ name }} · v{{ version }} · {{ date }}",
+      "nameLabel": "Nome dos casos",
+      "missing": "Faltam {{ n }} dados nos casos.",
+      "noRubric": "A rubrica publicada não foi encontrada. Volte a Lançar calibração e escolha-a de novo.",
+      "nameTaken": "Já existem casos de teste com esse nome no curso. Mude o nome."
     },
     "history": {
       "title": "Histórico",
@@ -33896,7 +33921,7 @@
       "explain": {
         "active": "É a calibração vigente: o avaliador corrige com esta rubrica.",
         "running": "Está rodando. Quando terminar, você vai ver aqui o quanto se parece com as suas notas.",
-        "passed": "O avaliador coincidiu o suficiente com as suas notas. Abra a execução completa para ativá-la no curso.",
+        "passed": "O avaliador coincidiu o suficiente com suas notas. Ative-a no curso para que comece a corrigir.",
         "notPassed": "O avaliador se afastou demais das suas notas (mais de 5 pontos em média), então não pode ser ativada. Veja abaixo qual critério se afastou mais: costuma ajudar ajustar seus níveis ou seus casos.",
         "serverFailed": "Não foi a sua rubrica: o servidor falhou enquanto rodava. Você pode lançá-la de novo tal como está.",
         "cancelled": "Foi cancelada antes de terminar. Não tem a ver com a sua rubrica; você pode lançá-la de novo.",
@@ -33910,7 +33935,19 @@
         "serverFailed": "não tem a ver com a sua rubrica; você pode lançá-la de novo.",
         "cancelled": "parou antes de terminar; você pode lançá-la de novo."
       },
-      "notFound": "Não encontramos essa calibração no curso. Pode ser de outro curso ou não existir mais."
+      "notFound": "Não encontramos essa calibração no curso. Pode ser de outro curso ou não existir mais.",
+      "activate": "Ativar no curso",
+      "activateNotStable": "Pode ser ativada quando as 3 execuções desta calibração terminarem e coincidirem.",
+      "runsTitle": "As {{ n }} execuções",
+      "runLabel": "Execução {{ n }} de {{ total }}",
+      "runTitle": "A execução",
+      "runSingle": "Execução única",
+      "maxError": "Maior erro individual",
+      "maxErrorAllowed": "Erro individual máximo permitido",
+      "averageDifference": "Diferença média das execuções",
+      "attemptDetail": "Ver rubrica: sua nota, a da IA e a diferença",
+      "criterion": "Critério",
+      "onlyByCriterion": "Para esta execução o servidor só informa a diferença por critério."
     },
     "help": {
       "calibration": {
@@ -33986,6 +34023,16 @@
         "title": "Casos de teste novos",
         "step1": "Serve para medir de novo uma rubrica que você já tem com outras conversas de exemplo.",
         "step2": "A rubrica não muda: só são criados casos de teste novos para ela."
+      },
+      "maxToPass": {
+        "title": "Máximo para aprovar",
+        "step1": "É a maior diferença média aceita entre suas notas e as da IA, somando todos os casos e critérios.",
+        "step2": "Se a diferença da execução ficar em 5 pontos ou menos, essa parte é aprovada."
+      },
+      "maxError": {
+        "title": "Erro individual máximo",
+        "step1": "É a maior diferença aceita em uma única nota: um caso em um critério.",
+        "step2": "Mesmo com uma boa média, se alguma nota se afastar mais de 10 pontos, a execução não é aprovada."
       }
     }
   },

@@ -1,0 +1,179 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { afterEach, describe, expect, it, Mock, vi } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import {
+  fakeHttpResource,
+  fakeResource,
+} from '../../../09-llm-providers/data-access/fake-resource.testing';
+import { InstitutionalGoldenSetsService } from '../../../12-golden-set-cases/data-access/institutional-golden-sets.service';
+import { CalibrationProfileService } from '../../../12-golden-set-profile/data-access/calibration-profile.service';
+import { CalibrationRunsService } from '../../../13-golden-set-runs/data-access/calibration-runs.service';
+import { RubricTemplatesService } from '../../../21-rubric-templates/data-access/rubric-templates.service';
+import { InstitutionalLaunchPageComponent } from './institutional-launch-page.component';
+
+const TEMPLATES = [
+  {
+    id: 't1',
+    name: 'Institucional',
+    version: 2,
+    state: 'PUBLISHED',
+    dimensions: [
+      { key: 'CLARITY', label: 'Claridad' },
+      { key: 'AUTONOMY', label: 'Autonomía' },
+    ],
+  },
+  { id: 't2', name: 'Borrador', version: 1, state: 'DRAFT', dimensions: [] },
+  { id: 't3', name: 'Otra', version: 1, state: 'PUBLISHED', dimensions: [] },
+];
+const SETS = [
+  { id: 'g1', name: 'Casos base', version: 1, state: 'PUBLISHED', cases: [{}, {}] },
+  { id: 'g2', name: 'Casos nuevos', version: 2, state: 'PUBLISHED', cases: [{}] },
+];
+const run = (id: string, state: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  state,
+  rubric_version_id: 't1',
+  golden_set_version_id: 'g1',
+  model_deployment_id: 'd1',
+  created_at: '2026-10-30T12:00:00Z',
+  ...extra,
+});
+
+describe('InstitutionalLaunchPageComponent', () => {
+  let fixture: ComponentFixture<InstitutionalLaunchPageComponent>;
+  let page: InstitutionalLaunchPageComponent;
+  let runs: { startRun: Mock; selectForCalibration: Mock; [key: string]: unknown };
+  let profileApi: { configure: Mock; profileResource: () => unknown };
+  let calls: string[];
+
+  function render(history: unknown[] = []): HTMLElement {
+    calls = [];
+    runs = {
+      runsResource: () => fakeHttpResource<unknown>({ items: history }),
+      runResource: () =>
+        fakeHttpResource<unknown>({
+          ...run('r1', 'PASSED'),
+          errors_by_dimension: { CLARITY: 1.24, AUTONOMY: 3.1 },
+        }),
+      candidatesResource: () =>
+        fakeHttpResource<unknown>({
+          items: [
+            { id: 'd1', credential_name: 'Anthropic', model_id: 'claude-sonnet-5-5' },
+            { id: 'd2', credential_name: 'Groq', model_id: 'llama' },
+          ],
+        }),
+      calibrationTargetResource: () => fakeHttpResource<unknown>({ id: 'd1' }),
+      startRun: vi.fn(() => {
+        calls.push('start');
+        return of(run('r9', 'QUEUED'));
+      }),
+      selectForCalibration: vi.fn(() => {
+        calls.push('select');
+        return of(null);
+      }),
+    };
+    profileApi = {
+      profileResource: () =>
+        fakeHttpResource<unknown>({ rubric_version_id: 't1', golden_set_version_id: 'g1' }),
+      configure: vi.fn(() => {
+        calls.push('profile');
+        return of(undefined);
+      }),
+    };
+    TestBed.configureTestingModule({
+      imports: [InstitutionalLaunchPageComponent],
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        { provide: CalibrationRunsService, useValue: runs },
+        { provide: CalibrationProfileService, useValue: profileApi },
+        {
+          provide: RubricTemplatesService,
+          useValue: { templatesResource: () => fakeResource({ items: TEMPLATES }) },
+        },
+        {
+          provide: InstitutionalGoldenSetsService,
+          useValue: { goldenSetsResource: () => fakeResource({ items: SETS }) },
+        },
+      ],
+    });
+    fixture = TestBed.createComponent(InstitutionalLaunchPageComponent);
+    page = fixture.componentInstance;
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('offers the published templates and cases and starts on the saved profile and model', () => {
+    render();
+
+    expect(page.rubricOptions().map(option => option.value)).toEqual(['t1', 't3']);
+    expect(page.caseOptions().map(option => option.label)).toEqual([
+      'Casos nuevos · v2 · 1 casos',
+      'Casos base · v1 · 2 casos',
+    ]);
+    expect([page.rubricId(), page.casesId(), page.modelId()]).toEqual(['t1', 'g1', 'd1']);
+  });
+
+  it('launches straight away when the profile and the model did not change', () => {
+    render();
+
+    page.launch();
+
+    expect(calls).toEqual(['start']);
+    expect(page.detailOpen()).toBe(true);
+  });
+
+  it('saves the profile and the model first when the admin changed them', () => {
+    render();
+    page.rubricId.set('t3');
+    page.modelId.set('d2');
+
+    page.launch();
+
+    expect(profileApi.configure).toHaveBeenCalledWith({
+      rubricVersionId: 't3',
+      goldenSetVersionId: 'g1',
+    });
+    expect(runs.selectForCalibration).toHaveBeenCalledWith('d2');
+    expect(calls).toEqual(['profile', 'select', 'start']);
+  });
+
+  it('explains a refused launch in plain words', () => {
+    render();
+    runs.startRun.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 422,
+            error: { code: 'CALIBRATION_VERSIONS_NOT_PUBLISHED' },
+          }),
+      ),
+    );
+
+    page.launch();
+
+    expect(page.launchError()).toContain('ya no están publicados');
+  });
+
+  it('pages the history by five and opens a run with its error per criterion', () => {
+    const history = Array.from({ length: 7 }, (_, index) =>
+      run(`r${index + 1}`, 'PASSED', { mae_final: 2.4 }),
+    );
+    render(history);
+
+    expect(page.rows()).toHaveLength(5);
+    expect(page.rows()[0]['rubric']).toBe('Institucional · v2');
+    page.openRun('r1');
+    expect(page.detail()?.byCriterion).toEqual([
+      { key: 'AUTONOMY', points: 3.1, name: 'Autonomía' },
+      { key: 'CLARITY', points: 1.2, name: 'Claridad' },
+    ]);
+    expect(page.detail()?.runLink).toBeNull();
+  });
+});

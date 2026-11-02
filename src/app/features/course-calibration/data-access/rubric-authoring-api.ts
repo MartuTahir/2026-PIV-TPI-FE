@@ -8,6 +8,8 @@ import {
   AUTHORING_ERROR_CODES,
   AuthoringDimensionInput,
   AuthoringErrorCode,
+  GoldenSetConfirmation,
+  GoldenSetConfirmationInput,
   PreflightResult,
   RubricAssistInput,
   RubricAssistJob,
@@ -124,6 +126,23 @@ export class RubricAuthoringService {
   ): Observable<RubricBundleConfirmation> {
     return this.http.post<RubricBundleConfirmation>(
       this.path(courseId, 'confirmations'),
+      input,
+      idempotent(idempotencyKey, QUIET_WIRE),
+    );
+  }
+
+  /**
+   * New test cases written by hand for a published rubric: they are published prepared for it and
+   * its calibration starts (`POST rubric-packs/{versionId}/golden-set-confirmations`).
+   */
+  confirmCases(
+    courseId: string,
+    rubricVersionId: string,
+    input: GoldenSetConfirmationInput,
+    idempotencyKey: string,
+  ): Observable<GoldenSetConfirmation> {
+    return this.http.post<GoldenSetConfirmation>(
+      `${coursePath(courseId)}/rubric-packs/${encodeURIComponent(rubricVersionId)}/golden-set-confirmations`,
       input,
       idempotent(idempotencyKey, QUIET_WIRE),
     );

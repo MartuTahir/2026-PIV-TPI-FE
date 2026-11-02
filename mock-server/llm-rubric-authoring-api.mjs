@@ -495,11 +495,32 @@ export function registerRubricAuthoringMock(
       if (replay(req, res)) return;
       const key = req.get('Idempotency-Key');
       if (!key) return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
-      const { origin, rubric_name: name, user_prompt: prompt, bundle } = req.body ?? {};
-      if (!['AI_ASSISTED', 'EXTERNAL_AI'].includes(origin))
+      const {
+        origin,
+        rubric_name: asked,
+        user_prompt: prompt,
+        bundle,
+        base_rubric_version_id: baseId,
+      } = req.body ?? {};
+      if (!['AI_ASSISTED', 'EXTERNAL_AI', 'MANUAL'].includes(origin))
         return problem(res, 422, 'validation_error', 'origin');
-      if (!String(name ?? '').trim() || String(name).length > 160 || !String(prompt ?? '').trim())
-        return problem(res, 422, 'validation_error', 'rubric_name / user_prompt');
+      // Like llm-service (OpenAPI after PR 380): with a base the rubric keeps the family's name,
+      // and MANUAL needs no prompt.
+      const baseVersion = baseId ? (state.packs ?? []).find(item => item.id === baseId) : null;
+      if (baseId && !baseVersion)
+        return problem(res, 404, 'LLM_RESOURCE_NOT_FOUND', 'La rúbrica base no existe.');
+      const name = baseVersion ? baseVersion.name : asked;
+      if (!String(name ?? '').trim() || String(name).length > 160)
+        return problem(res, 422, 'validation_error', 'rubric_name');
+      if (origin !== 'MANUAL' && !String(prompt ?? '').trim())
+        return problem(res, 422, 'validation_error', 'user_prompt');
+      if (
+        !baseVersion &&
+        (state.packs ?? []).some(
+          item => item.name.toLowerCase() === String(name).trim().toLowerCase(),
+        )
+      )
+        return problem(res, 409, 'LLM_RUBRIC_NAME_TAKEN', 'Ya hay una rúbrica con ese nombre.');
       if (origin === 'AI_ASSISTED' && authoringOf(state).blockedUntil > Date.now())
         return problem(res, 429, 'EVALUATION_AUTHORING_BLOCKED', 'Bloqueado.', {
           retry_after: 60,
@@ -526,8 +547,14 @@ export function registerRubricAuthoringMock(
       const packs = (state.packs ??= []);
       const pack = {
         id: randomUUID(),
-        family_id: randomUUID(),
-        version: 1,
+        family_id: baseVersion?.family_id ?? randomUUID(),
+        version: baseVersion
+          ? Math.max(
+              ...(state.packs ?? [])
+                .filter(item => item.family_id === baseVersion.family_id)
+                .map(item => item.version),
+            ) + 1
+          : 1,
         name: String(name).trim(),
         state: 'PUBLISHED',
         revision: 1,
@@ -552,7 +579,7 @@ export function registerRubricAuthoringMock(
       const goldenSet = {
         id: randomUUID(),
         family_id: randomUUID(),
-        name: `Casos · ${pack.name}`,
+        name: `Casos · ${pack.name} · v${pack.version}`,
         version: 1,
         state: 'PUBLISHED',
         based_on_version_id: null,
@@ -579,6 +606,59 @@ export function registerRubricAuthoringMock(
         calibration_run_id: run.id,
         state: run.state,
         links: { calibration_run: `/api/llm/courses/${state.id}/calibrations/${run.id}` },
+      };
+      remember(req, 201, body);
+      return send(res, 201, body);
+    }),
+  );
+
+  // New test cases by hand for a published rubric (OpenAPI after PR 380): they are published
+  // prepared for the pack and the calibration starts.
+  app.post(
+    '/api/llm/courses/:courseId/rubric-packs/:versionId/golden-set-confirmations',
+    on((req, res, state) => {
+      if (replay(req, res)) return;
+      if (!req.get('Idempotency-Key'))
+        return problem(res, 400, 'validation_error', 'Falta Idempotency-Key.');
+      const pack = (state.packs ?? []).find(item => item.id === req.params.versionId);
+      if (!pack) return problem(res, 404, 'LLM_RESOURCE_NOT_FOUND', 'La rúbrica no existe.');
+      const { origin, name, golden_cases: cases } = req.body ?? {};
+      if (origin !== 'MANUAL') return problem(res, 422, 'validation_error', 'origin');
+      if (!String(name ?? '').trim()) return problem(res, 422, 'validation_error', 'name');
+      if (!Array.isArray(cases) || cases.length < 3 || cases.length > 5)
+        return problem(res, 422, 'RUBRIC_BUNDLE_INVALID', 'Entre 3 y 5 casos.', {
+          errors: [{ path: 'golden_cases', code: 'CASE_COUNT', message: 'Entre 3 y 5 casos.' }],
+        });
+      if (state.goldenSets.some(item => item.name === String(name).trim()))
+        return problem(res, 409, 'LLM_GOLDEN_SET_NAME_TAKEN', 'Ya hay casos con ese nombre.');
+      const goldenSet = {
+        id: randomUUID(),
+        family_id: randomUUID(),
+        name: String(name).trim(),
+        version: 1,
+        state: 'PUBLISHED',
+        based_on_version_id: null,
+        prepared_for_rubric_version_id: pack.id,
+        prepared_dimension_keys: pack.dimensions.map(item => item.key),
+        created_at: new Date().toISOString(),
+        cases: cases.map((item, order) => ({
+          id: randomUUID(),
+          order,
+          transcript: item.transcript.map((message, position) => ({ ...message, position })),
+          reference_scores: item.reference_scores,
+          score_justifications: item.score_justifications,
+          challengeContext: null,
+          metadata: { level_hint: item.level_hint },
+          author: 'docente',
+          review_state: 'REVIEWED',
+        })),
+      };
+      state.goldenSets.push(goldenSet);
+      const run = startCalibration(state, pack.id, goldenSet.id);
+      const body = {
+        golden_set_version_id: goldenSet.id,
+        calibration_run_id: run.id,
+        state: run.state,
       };
       remember(req, 201, body);
       return send(res, 201, body);

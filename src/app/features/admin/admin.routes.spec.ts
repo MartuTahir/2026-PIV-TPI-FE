@@ -31,8 +31,8 @@ import { ParameterCatalogPageComponent } from './slices/01-parameters-catalog/pa
 import { ParameterHistoryPageComponent } from './slices/04-parameter-history/pages/parameter-history-page/parameter-history-page.component';
 import { AdminDashboardHomeComponent } from './slices/07-admin-dashboard-shell/admin-dashboard-home.component';
 import { AlertsPageComponent } from './slices/14-alerts/pages/alerts-page/alerts-page.component';
-import { GoldenSetProfilePageComponent } from './slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component';
-import { GoldenSetRunsPageComponent } from './slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component';
+import { InstitutionalCalibrationHubPageComponent } from './slices/22-institutional-calibration/pages/institutional-calibration-hub-page/institutional-calibration-hub-page.component';
+import { InstitutionalLaunchPageComponent } from './slices/22-institutional-calibration/pages/institutional-launch-page/institutional-launch-page.component';
 import { RubricTemplateEditorPageComponent } from './slices/21-rubric-templates/pages/rubric-template-editor-page/rubric-template-editor-page.component';
 import { RubricTemplatesPageComponent } from './slices/21-rubric-templates/pages/rubric-templates-page/rubric-templates-page.component';
 import { KpiDashboardPageComponent } from './slices/15-kpi-dashboard/pages/kpi-dashboard-page/kpi-dashboard-page.component';
@@ -62,8 +62,8 @@ const REAL_ROUTE_PATHS = [
   'alerts',
   'llm/providers',
   'llm/models',
-  'llm/golden-set/profile',
-  'llm/golden-set/runs',
+  'llm/golden-set',
+  'llm/golden-set/launch',
   'llm/golden-set/cases',
   'llm/golden-set/cases/:versionId',
   'llm/golden-set/cases/:versionId/cases/:caseId',
@@ -89,7 +89,9 @@ const PLACEHOLDER_ROUTES: readonly (readonly [string, string])[] = [];
 
 const REDIRECT_ROUTES: readonly (readonly [string, string])[] = [
   ['llm-providers', 'llm/providers'],
-  ['calibration', 'llm/golden-set/runs'],
+  ['calibration', 'llm/golden-set'],
+  ['llm/golden-set/profile', 'llm/golden-set'],
+  ['llm/golden-set/runs', 'llm/golden-set/launch'],
   ['users/:id/delete', 'users'],
 ];
 
@@ -175,8 +177,8 @@ describe('ADMIN_ROUTES', () => {
     ['parameters', ParameterCatalogPageComponent],
     ['parameters/:key/history', ParameterHistoryPageComponent],
     ['alerts', AlertsPageComponent],
-    ['llm/golden-set/profile', GoldenSetProfilePageComponent],
-    ['llm/golden-set/runs', GoldenSetRunsPageComponent],
+    ['llm/golden-set', InstitutionalCalibrationHubPageComponent],
+    ['llm/golden-set/launch', InstitutionalLaunchPageComponent],
     ['llm/golden-set/rubric-templates', RubricTemplatesPageComponent],
     ['llm/golden-set/rubric-templates/:id', RubricTemplateEditorPageComponent],
     ['ai-consumption/timeseries', AiConsumptionTimeseriesPageComponent],
@@ -286,8 +288,8 @@ describe('ADMIN_ROUTES', () => {
       'llm/golden-set/cases',
       'llm/golden-set/cases/:versionId',
       'llm/golden-set/cases/:versionId/cases/:caseId',
-      'llm/golden-set/profile',
-      'llm/golden-set/runs',
+      'llm/golden-set',
+      'llm/golden-set/launch',
       'llm/golden-set/rubric-templates',
       'llm/golden-set/rubric-templates/:id',
       'reports/kpis',

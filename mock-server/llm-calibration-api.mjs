@@ -726,6 +726,102 @@ export function registerLlmCalibrationMock(app, { requireSession }) {
     }),
   );
 
+  // ---- Institutional calibration (ADMIN): the profile and the runs of the evaluator model ----
+  // The profile pairs a published template with a published institutional golden set; a run
+  // calibrates the selected candidate with that pair (no body), like llm-service.
+  const institutional = { profile: null, runs: [] };
+  const institutionalRun = run => {
+    const view = runView(run);
+    delete view.course_id;
+    return { ...view, stage: 'INSTITUTIONAL' };
+  };
+  app.get(
+    '/api/llm/admin/institutional-calibration/profile',
+    templateAdminRoute((req, res) =>
+      institutional.profile
+        ? send(res, 200, institutional.profile)
+        : problem(
+            res,
+            409,
+            'LLM_INSTITUTIONAL_PROFILE_NOT_CONFIGURED',
+            'Todavía no hay un perfil de calibración institucional',
+          ),
+    ),
+  );
+  app.post(
+    '/api/llm/admin/institutional-calibration/profile',
+    templateAdminRoute((req, res) => {
+      const goldenSetId = req.body?.golden_set_version_id;
+      const rubricId = req.body?.rubric_version_id;
+      if (
+        findPlatformSet(goldenSetId)?.state !== 'PUBLISHED' ||
+        findTemplate(rubricId)?.state !== 'PUBLISHED'
+      )
+        return problem(
+          res,
+          422,
+          'CALIBRATION_VERSIONS_NOT_PUBLISHED',
+          'La plantilla y los casos de prueba tienen que estar publicados',
+        );
+      institutional.profile = {
+        golden_set_version_id: goldenSetId,
+        rubric_version_id: rubricId,
+        configured_at: now(),
+      };
+      return res.status(204).end();
+    }),
+  );
+  app.get(
+    '/api/llm/admin/institutional-calibration/runs',
+    templateAdminRoute((req, res) =>
+      send(res, 200, { items: [...institutional.runs].reverse().map(institutionalRun) }),
+    ),
+  );
+  app.post(
+    '/api/llm/admin/institutional-calibration/runs',
+    templateAdminRoute((req, res) => {
+      if (replay(req, res)) return;
+      const profile = institutional.profile;
+      if (!profile)
+        return problem(res, 409, 'CALIBRATION_PROFILE_MISSING', 'Falta el perfil institucional');
+      const run = {
+        id: randomUUID(),
+        courseId: null,
+        rubricId: profile.rubric_version_id,
+        goldenSetId: profile.golden_set_version_id,
+        createdAt: now(),
+        startedAt: Date.now(),
+        seed: institutional.runs.length % 3,
+        outOfTolerance: false,
+      };
+      institutional.runs.push(run);
+      const body = institutionalRun(run);
+      remember(req, 202, body);
+      return send(res, 202, body);
+    }),
+  );
+  app.get(
+    '/api/llm/admin/institutional-calibration/runs/:runId',
+    templateAdminRoute((req, res) => {
+      const run = institutional.runs.find(item => item.id === req.params.runId);
+      if (!run) return problem(res, 404, 'not-found', 'La corrida no existe');
+      const view = institutionalRun(run);
+      const done = view.state === 'PASSED' || view.state === 'FAILED';
+      return send(res, 200, {
+        run: view,
+        dimension_errors: done
+          ? Object.fromEntries(
+              DIMENSIONS.map((key, index) => [key, 1.5 + index * 0.6 + run.seed * 0.2]),
+            )
+          : {},
+        evaluator_promotion:
+          view.state === 'PASSED'
+            ? { state: 'PROMOTED', reason_code: null, at: view.finished_at }
+            : null,
+      });
+    }),
+  );
+
   app.get(
     '/api/llm/courses/:courseId/golden-sets',
     route((req, res, state) => send(res, 200, { items: state.goldenSets.map(summary) })),

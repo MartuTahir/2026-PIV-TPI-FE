@@ -758,6 +758,19 @@ export const COURSES_ROUTES: Routes = [
                 },
               },
               {
+                // P3: new test cases written by hand for a published rubric.
+                path: 'cases',
+                title: titleOf('calibrationFlow.newCases.title'),
+                canActivate: [
+                  cohortCapabilityGuard('startCourseCalibration', 'ai-consumption/calibration'),
+                ],
+                loadComponent: () =>
+                  import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(
+                    m => m.NewCasesPageComponent,
+                  ),
+                data: { title: 'calibrationFlow.newCases.title' },
+              },
+              {
                 path: 'history',
                 title: titleOf('courses.routes.calibrationHistory.title'),
                 loadComponent: () =>

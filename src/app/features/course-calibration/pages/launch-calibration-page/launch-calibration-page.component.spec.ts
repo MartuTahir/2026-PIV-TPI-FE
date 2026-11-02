@@ -118,6 +118,7 @@ describe('LaunchCalibrationPageComponent', () => {
           provide: CourseCalibrationRunsService,
           useValue: {
             activeResource: () => resource(undefined, new HttpErrorResponse({ status: 404 })),
+            groupsResource: () => resource({ items: [] }),
             historyResource: (query: () => unknown) => {
               historyQuery = query;
               return historyResource;

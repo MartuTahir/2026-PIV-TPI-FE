@@ -105,7 +105,7 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       // 12-golden-set-cases (ADMIN-only): the institutional golden set, llm-service
-      // /api/llm/admin/golden-sets. Has its own "Golden set institucional" tab, apart from "Calibración".
+      // /api/llm/admin/golden-sets. The test cases of the "Calibración" tab.
       {
         path: 'llm/golden-set/cases',
         canMatch: [permissionGuard('viewInstitutionalGoldenSet')],
@@ -131,24 +131,28 @@ export const ADMIN_ROUTES: Routes = [
             m => m.GoldenSetCasePageComponent,
           ),
       },
-      // 12-golden-set-profile (ADMIN-only; the admin picks the pair, T07 owns the profile)
+      // 22-institutional-calibration (ADMIN-only): the single "Calibración" tab, the teacher's hub
+      // for the platform. "Lanzar calibración" saves the profile (template and golden set) and the
+      // model to calibrate, then starts the run; it replaced the profile and runs screens.
       {
-        path: 'llm/golden-set/profile',
+        path: 'llm/golden-set',
+        pathMatch: 'full',
         canMatch: [permissionGuard('viewAiCalibration')],
         loadComponent: () =>
-          import('./slices/12-golden-set-profile/pages/golden-set-profile-page/golden-set-profile-page.component').then(
-            m => m.GoldenSetProfilePageComponent,
+          import('./slices/22-institutional-calibration/pages/institutional-calibration-hub-page/institutional-calibration-hub-page.component').then(
+            m => m.InstitutionalCalibrationHubPageComponent,
           ),
       },
-      // 13-golden-set-runs (ADMIN-only)
       {
-        path: 'llm/golden-set/runs',
+        path: 'llm/golden-set/launch',
         canMatch: [permissionGuard('viewAiCalibration')],
         loadComponent: () =>
-          import('./slices/13-golden-set-runs/pages/golden-set-runs-page/golden-set-runs-page.component').then(
-            m => m.GoldenSetRunsPageComponent,
+          import('./slices/22-institutional-calibration/pages/institutional-launch-page/institutional-launch-page.component').then(
+            m => m.InstitutionalLaunchPageComponent,
           ),
       },
+      { path: 'llm/golden-set/profile', redirectTo: 'llm/golden-set', pathMatch: 'full' },
+      { path: 'llm/golden-set/runs', redirectTo: 'llm/golden-set/launch', pathMatch: 'full' },
       // 21-rubric-templates (ADMIN-only): institutional rubric templates, llm-service
       // /api/llm/admin/rubric-templates. Under golden-set so the "Calibración" tab stays selected.
       {
@@ -377,7 +381,7 @@ export const ADMIN_ROUTES: Routes = [
       },
       // Legacy paths kept as redirects to their new locations
       { path: 'llm-providers', redirectTo: 'llm/providers', pathMatch: 'full' },
-      { path: 'calibration', redirectTo: 'llm/golden-set/runs', pathMatch: 'full' },
+      { path: 'calibration', redirectTo: 'llm/golden-set', pathMatch: 'full' },
       // Accounts live on the single users list now; /admin/admins is a legacy deep link
       { path: 'admins', redirectTo: 'users', pathMatch: 'full' },
       // Deleting a user happens in a modal on the list now

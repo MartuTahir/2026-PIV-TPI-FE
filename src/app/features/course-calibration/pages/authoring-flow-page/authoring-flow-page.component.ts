@@ -59,6 +59,7 @@ import {
 } from '../../data-access/rubric-authoring-api';
 import {
   AUTHORING_LIMITS,
+  AuthoringErrorCode,
   RubricBundleConfirmation,
   RubricBundleConfirmationInput,
 } from '../../data-access/rubric-authoring.models';
@@ -88,6 +89,15 @@ const STEP_TEXT: Record<AuthoringStep, { title: string; help: CalibrationHelpId 
 };
 /** How many problems the bottom bar names before "y N más". */
 const SHOWN_PROBLEMS = 2;
+
+/** What the teacher reads when the confirmation is refused with a known code. */
+const CONFIRM_ERRORS: Partial<Record<AuthoringErrorCode, string>> = {
+  AUTHORING_CALIBRATION_UNAVAILABLE: 'calibrationFlow.confirm.unavailable',
+  EVALUATION_AUTHORING_BLOCKED: 'calibrationFlow.confirm.blocked',
+  LLM_RUBRIC_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
+  LLM_RUBRIC_DUPLICATE_CONTENT: 'calibrationFlow.confirm.duplicate',
+  LLM_GOLDEN_SET_NAME_TAKEN: 'calibrationFlow.confirm.nameTaken',
+};
 
 /**
  * Creating a rubric with the platform AI or with another AI, in focused mode (the course tabs step
@@ -141,9 +151,10 @@ export class AuthoringFlowPageComponent {
   protected readonly limits = AUTHORING_LIMITS;
   protected readonly shownProblems = SHOWN_PROBLEMS;
   readonly courseId = computed(() => this.facade.cohort()?.id);
-  readonly mode = computed<AuthoringMode>(() =>
-    this.query().get('mode') === 'external' ? 'external' : 'ai',
-  );
+  readonly mode = computed<AuthoringMode>(() => {
+    const mode = this.query().get('mode');
+    return mode === 'external' || mode === 'manual' ? mode : 'ai';
+  });
 
   private readonly packs = inject(CourseRubricPacksService).packsResource(this.courseId);
   private readonly templates = inject(CourseRubricsService).templatesResource(
@@ -238,7 +249,11 @@ export class AuthoringFlowPageComponent {
 
   // ---- Steps -----------------------------------------------------------------------------
 
-  readonly stepIndex = computed(() => AUTHORING_STEPS.indexOf(this.store.step()));
+  /** By hand there is nothing to ask an AI: the flow goes from the criteria to the levels. */
+  private readonly visibleSteps = computed(() =>
+    AUTHORING_STEPS.filter(step => step !== 'request' || this.mode() !== 'manual'),
+  );
+  readonly stepIndex = computed(() => this.visibleSteps().indexOf(this.store.step()));
 
   readonly steps = computed<GenericStep[]>(() => {
     this.i18n.lang();
@@ -248,7 +263,7 @@ export class AuthoringFlowPageComponent {
       if (step === 'request') return this.mode() === 'external' && !this.store.block();
       return this.store.draftReady();
     };
-    return AUTHORING_STEPS.map((step, index) => ({
+    return this.visibleSteps().map((step, index) => ({
       id: step,
       label: this.i18n.t(
         step === 'request'
@@ -381,6 +396,11 @@ export class AuthoringFlowPageComponent {
     if (this.store.block()) return;
     if (this.store.changes().length && !this.store.changesAccepted()) {
       this.changesOpen.set(true);
+      return;
+    }
+    if (this.mode() === 'manual') {
+      this.store.startManualDraft();
+      this.store.step.set('levels');
       return;
     }
     if (this.mode() === 'ai') {
@@ -574,17 +594,18 @@ export class AuthoringFlowPageComponent {
     const draft = this.store.draft();
     if (!courseId || !draft || !this.store.draftReady() || this.store.problems().length) return;
     if (this.confirming()) return;
-    if (this.store.base()) {
-      // P2: the server cannot save a next version yet; the flow never gets here meanwhile.
-      this.confirmError.set(this.i18n.t('calibrationFlow.common.notYet'));
-      return;
-    }
     this.confirming.set(true);
     this.confirmError.set('');
+    const base = this.store.base();
+    const prompt = this.store.userPrompt().trim();
     const body: RubricBundleConfirmationInput = {
       origin: this.store.origin(),
-      rubric_name: this.store.rubricName().trim(),
-      user_prompt: this.store.userPrompt(),
+      // A next version (P2) keeps the family's name; a new rubric names itself.
+      ...(base
+        ? { base_rubric_version_id: base.id }
+        : { rubric_name: this.store.rubricName().trim() }),
+      // By hand there may be no prompt: the server takes MANUAL without one.
+      ...(prompt ? { user_prompt: prompt } : {}),
       bundle: bundleFromDraft(this.store.criteria(), draft),
     };
     this.confirmRequest(courseId, body, this.store.confirmKey())
@@ -635,11 +656,7 @@ export class AuthoringFlowPageComponent {
     }
     this.confirmError.set(
       this.i18n.t(
-        code === 'AUTHORING_CALIBRATION_UNAVAILABLE'
-          ? 'calibrationFlow.confirm.unavailable'
-          : code === 'EVALUATION_AUTHORING_BLOCKED'
-            ? 'calibrationFlow.confirm.blocked'
-            : 'calibrationFlow.confirm.failed',
+        code && CONFIRM_ERRORS[code] ? CONFIRM_ERRORS[code] : 'calibrationFlow.confirm.failed',
       ) +
         ' ' +
         this.i18n.t('calibrationFlow.confirm.nothingSaved'),

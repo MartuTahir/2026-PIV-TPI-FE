@@ -29,4 +29,6 @@ export const CALIBRATION_HELP_SOURCES: Readonly<Record<CalibrationHelpId, HelpSo
   launch: [PROTOTYPE],
   history: [PROTOTYPE, CALIBRATION],
   newCases: [PROTOTYPE],
+  maxToPass: [CALIBRATION],
+  maxError: [CALIBRATION],
 };
