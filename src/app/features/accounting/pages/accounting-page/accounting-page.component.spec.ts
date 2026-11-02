@@ -855,6 +855,26 @@ describe('AccountingPageComponent', () => {
       expect(asked.items()).toBeUndefined();
     });
 
+    it('offers the way back to the challenge the student came from, in the inventory only', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1?roadmap=r-2&group=g-1');
+      const { host, harness } = await open(`/accounting/inventory?returnTo=${back}`);
+
+      const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
+      expect(link?.textContent).toContain('Volver al desafío');
+      expect(link?.getAttribute('href')).toBe('/o/tup/roadmap/play/c-1?roadmap=r-2&group=g-1');
+
+      await harness.navigateByUrl(`/accounting?returnTo=${back}`);
+      expect(host.textContent).not.toContain('Volver al desafío');
+    });
+
+    it('follows no address outside the app on the way back', async () => {
+      const { host } = await open(
+        `/accounting/inventory?returnTo=${encodeURIComponent('https://evil.example')}`,
+      );
+
+      expect(host.textContent).not.toContain('Volver al desafío');
+    });
+
     it('shows the full inventory at /accounting/inventory', async () => {
       const { host } = await open('/accounting/inventory');
 

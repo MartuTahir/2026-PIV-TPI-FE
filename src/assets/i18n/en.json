@@ -15176,7 +15176,8 @@
       "noCoursesDescription": "Once you enroll in a course, its economy shows up here.",
       "movements": "Movements",
       "auctions": "Auctions",
-      "backToWallet": "Back to the inventory"
+      "backToWallet": "Back to the inventory",
+      "backToChallenge": "Back to the challenge"
     },
     "recent": {
       "movementsTitle": "Latest movements",

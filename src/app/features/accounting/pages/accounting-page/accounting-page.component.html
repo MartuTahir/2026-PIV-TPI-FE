@@ -1,4 +1,7 @@
 <section class="page">
+  @if (returnTo(); as back) {
+    <app-back-link [to]="back" [label]="'accounting.page.backToChallenge' | t" />
+  }
   <header class="page-header">
     <!-- The course picker sits on the row of the title; the subtitle goes below both. In the full
          list of movements the way back takes the place of the title and its subtitle on purpose:

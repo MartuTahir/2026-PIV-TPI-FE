@@ -17,10 +17,11 @@ import {
 export const STUDENT_INVENTORY_PATH = '/accounting/inventory';
 
 /**
- * Entry point to "My inventory" for the course on screen. The inventory page cannot work out the
- * course by itself and shows "pick a course" without `?course=`, so this link always carries it.
- * It renders nothing while the course id is unknown instead of opening that empty state. Hiding it
- * from non-students is up to the consumer, which knows the session role.
+ * Entry point to "My inventory" for the course on screen. The link always carries the course
+ * (`?course=`): without it the Economy page opens the last course seen, or the first one. It also
+ * carries the screen it was opened from (`?returnTo=`), so the backpack offers the way back to the
+ * challenge. It renders nothing while the course id is unknown. Hiding it from non-students is up
+ * to the consumer, which knows the session role.
  */
 @Component({
   selector: 'app-inventory-link',
@@ -34,7 +35,7 @@ export const STUDENT_INVENTORY_PATH = '/accounting/inventory';
         size="sm"
         class="inventory-link"
         [routerLink]="inventoryPath()"
-        [queryParams]="inventoryQuery()"
+        [queryParams]="{ course: courseId(), returnTo: currentUrl() }"
       >
         <generic-icon name="bag" [size]="18" />
         <span>{{ 'inventoryLink.label' | t }}</span>
@@ -46,8 +47,7 @@ export class InventoryLinkComponent {
   /** Cohort id of the course whose inventory opens; the `course` query param of the page. */
   readonly courseId = input.required<string>();
 
-  protected readonly inventoryQuery = computed(() => ({ course: this.courseId() }));
-  private readonly currentUrl = injectCurrentUrl();
+  protected readonly currentUrl = injectCurrentUrl();
   protected readonly inventoryPath = computed(() =>
     scopeOrganizationPath(organizationPathPrefix(this.currentUrl()), STUDENT_INVENTORY_PATH),
   );

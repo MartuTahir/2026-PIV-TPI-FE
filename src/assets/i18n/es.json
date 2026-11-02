@@ -15176,7 +15176,8 @@
       "noCoursesDescription": "Cuando te matricules en un curso vas a ver acá su economía.",
       "movements": "Movimientos",
       "auctions": "Subastas",
-      "backToWallet": "Volver al inventario"
+      "backToWallet": "Volver al inventario",
+      "backToChallenge": "Volver al desafío"
     },
     "recent": {
       "movementsTitle": "Últimos movimientos",

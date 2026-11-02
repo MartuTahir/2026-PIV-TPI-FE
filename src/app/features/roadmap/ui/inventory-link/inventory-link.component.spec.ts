@@ -36,13 +36,21 @@ describe('InventoryLinkComponent', () => {
     );
   }
 
+  /** Path and query of the link, decoded. */
+  function target(): { path: string; query: URLSearchParams } {
+    const href = link()!.getAttribute('href')!;
+    const at = href.indexOf('?');
+    return { path: href.slice(0, at), query: new URLSearchParams(href.slice(at)) };
+  }
+
   describe('with a course', () => {
     beforeEach(() => setUp());
 
     it('points to the Economy backpack carrying the course as the `course` query param', () => {
       render('cohort-7');
 
-      expect(link()?.getAttribute('href')).toBe('/accounting/inventory?course=cohort-7');
+      expect(target().path).toBe('/accounting/inventory');
+      expect(target().query.get('course')).toBe('cohort-7');
     });
 
     it('keeps the active organization when entering the inventory', () => {
@@ -51,7 +59,18 @@ describe('InventoryLinkComponent', () => {
       );
       render('cohort-7');
 
-      expect(link()?.getAttribute('href')).toBe('/o/tup/accounting/inventory?course=cohort-7');
+      expect(target().path).toBe('/o/tup/accounting/inventory');
+    });
+
+    it('carries the screen it was opened from, so the backpack can go back to the challenge', () => {
+      vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue(
+        '/o/tup/roadmap/play/cohort-7?roadmap=r-2&group=g-1',
+      );
+      render('cohort-7');
+
+      expect(target().query.get('returnTo')).toBe(
+        '/o/tup/roadmap/play/cohort-7?roadmap=r-2&group=g-1',
+      );
     });
 
     it('encodes a course id with reserved characters so the page reads it back intact', () => {
@@ -69,7 +88,7 @@ describe('InventoryLinkComponent', () => {
       fixture.componentRef.setInput('courseId', 'cohort-9');
       fixture.detectChanges();
 
-      expect(link()?.getAttribute('href')).toBe('/accounting/inventory?course=cohort-9');
+      expect(target().query.get('course')).toBe('cohort-9');
     });
 
     it('navigates to the inventory of that course when activated', async () => {
@@ -78,7 +97,12 @@ describe('InventoryLinkComponent', () => {
       link()!.click();
       await fixture.whenStable();
 
-      expect(TestBed.inject(Router).url).toBe('/accounting/inventory?course=cohort-7');
+      const url = TestBed.inject(Router).parseUrl(TestBed.inject(Router).url);
+      expect(url.root.children['primary']?.segments.map(segment => segment.path)).toEqual([
+        'accounting',
+        'inventory',
+      ]);
+      expect(url.queryParams['course']).toBe('cohort-7');
     });
   });
 
@@ -129,7 +153,7 @@ describe('InventoryLinkComponent', () => {
       fixture.componentRef.setInput('courseId', 'cohort-7');
       fixture.detectChanges();
 
-      expect(link()?.getAttribute('href')).toBe('/accounting/inventory?course=cohort-7');
+      expect(target().query.get('course')).toBe('cohort-7');
     });
   });
 });
