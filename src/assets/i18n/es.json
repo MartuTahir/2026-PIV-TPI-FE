@@ -9310,12 +9310,19 @@
         "touchUp": "Subir por la escalera",
         "touchDown": "Bajar por la escalera",
         "scene": "Pasarela con {{count}} personajes, en el escenario {{scene}}. Caminá con las flechas o con A y D, y hablá con E. Subí y bajá escaleras con las flechas ↑ y ↓.",
+        "sceneAuto": "Pasarela con {{count}} personajes, en el escenario {{scene}}. Tu personaje camina solo de un personaje al siguiente: respondé cada pregunta en su cuadro.",
         "character": "Personaje {{number}}",
         "question": "Pregunta {{number}}",
         "speed": "Velocidad del personaje: {{speed}}. Cambiar",
         "deliver": "Entregar",
+        "skip": "Omitir",
+        "skipFreeHint": "Pasá a la siguiente: podés volver a esta cuando quieras.",
+        "skipWarning": "Si omitís esta pregunta, queda sin completar y vale 0. No vas a poder volver a responderla.",
+        "skipConfirm": "Omitir igual",
+        "skipBack": "Volver a la pregunta",
         "sent": "Respuesta enviada",
-        "questionNamed": "Pregunta {{number}}: {{statement}}"
+        "questionNamed": "Pregunta {{number}}: {{statement}}",
+        "questionRibbon": "Pregunta {{number}} de {{total}}"
       },
       "calculator": {
         "label": "Calculadora",
@@ -22170,22 +22177,37 @@
     "gapN": "Espacio {{ n }}",
     "soundOn": "Sonido: sí",
     "soundOff": "Sonido: no",
+    "exitTitle": "¿Entregar?",
     "exitQuestion": "¿Estás seguro de que querés entregar?",
     "exitMissingOne": "Te falta 1 pregunta por responder.",
     "exitMissingMany": "Te faltan {{ count }} preguntas por responder.",
     "exitNote": "Después no vas a poder cambiar las respuestas.",
+    "chipsLabel": "Preguntas",
+    "chipAnswered": "Pregunta {{ number }}, respondida",
+    "chipPending": "Pregunta {{ number }}, sin responder",
+    "chipOutcome": {
+      "correct": "Pregunta {{ number }}, correcta",
+      "partial": "Pregunta {{ number }}, parcial",
+      "incorrect": "Pregunta {{ number }}, incorrecta",
+      "penalized": "Pregunta {{ number }}, con penalización",
+      "pending": "Pregunta {{ number }}, por corregir"
+    },
     "exitConfirm": "Entregar",
+    "exitConfirmAnyway": "Entregar así",
     "exitCancel": "Seguir jugando",
     "speedTitle": "Cambiar la velocidad del personaje",
     "answered": "Respondidas {{ answered }}/{{ total }}",
     "talk": "Hablar",
+    "finishEmptyTitle": "No respondiste ninguna pregunta",
+    "finishEmptyMessage": "El intento se entregó sin respuestas. Podés ver el resultado o volver.",
+    "finishEmptyResult": "Ver resultado",
     "finishTitle": "¡Cuestionario completado!",
     "finishScore": "{{ correct }} de {{ total }} correctas",
     "finishGrade": "Nota {{ grade }}",
     "finishReviewTitle": "¡Cuestionario entregado!",
     "finishReviewOne": "Falta corregir 1 respuesta abierta: la corrige tu docente.",
     "finishReviewMany": "Faltan corregir {{ count }} respuestas abiertas: las corrige tu docente.",
-    "seeDetail": "Ver detalle",
+    "seeDetail": "Mostrar corrección",
     "finishHome": "Ir al inicio",
     "tourDone": "¡Cuestionario completado! {{ correct }} de {{ total }} correctas.",
     "tourLook": "Mirá cómo te fue con cada personaje",
@@ -22199,6 +22221,8 @@
       "typewriter": "E: usar la máquina de escribir",
       "calculator": "E: usar la calculadora",
       "doorChosen": "Elegiste {{ letter }}: {{ label }}",
+      "checkpointOpen": "Abrir el cofre y elegir (E)",
+      "checkpointChange": "Abrir el cofre y cambiar la respuesta (E)",
       "doorEnter": "Entrar por {{ letter }}: {{ label }} (E)",
       "plankDrop": "Dejar «{{ label }}» (E)",
       "plankGrab": "Agarrar «{{ label }}» (E)",
@@ -25669,6 +25693,7 @@
     }
   },
   "theoryQuestion": {
+    "clearAnswer": "Quitar respuesta",
     "true": "Verdadero",
     "false": "Falso",
     "points": "{{ points }} pts",
@@ -25691,6 +25716,37 @@
     "unsupportedType": "Tipo de pregunta no disponible"
   },
   "attemptResult": {
+    "summary": {
+      "correct": "Correctas",
+      "ofLimit": "de {{ limit }}",
+      "xp": "Experiencia",
+      "map": "Tus preguntas",
+      "verdict": {
+        "passed": {
+          "title": "¡Aprobaste!",
+          "message": "Superaste el mínimo de este desafío."
+        },
+        "failed": {
+          "title": "No alcanzaste el mínimo",
+          "message": "Revisá tus respuestas para ver qué podés mejorar."
+        }
+      },
+      "title": "Resultado del desafío",
+      "score": "Puntaje",
+      "inReview": "En corrección",
+      "noAnswers": "Sin respuestas",
+      "noGrade": "Sin nota",
+      "answered": "Preguntas respondidas",
+      "answeredValue": "{{ answered }} de {{ total }}",
+      "time": "Tiempo",
+      "coins": "Monedas",
+      "lives": "Vidas",
+      "calculating": "Calculando…",
+      "noData": "Sin datos",
+      "pending": "Pendiente",
+      "backToRoadmap": "Volver al roadmap",
+      "backToCourse": "Volver al curso"
+    },
     "outcome": {
       "pending": "Pendiente de corrección",
       "correct": "Correcta",
@@ -25799,8 +25855,7 @@
     "classicDescription": "Las preguntas de a una, en una pantalla simple.",
     "arcadeLabel": "Arcade",
     "arcadeDescription": "Una pasarela 2D: su mascota camina y los personajes le hacen las preguntas.",
-    "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?",
-    "arcadeBlocked": "Este cuestionario tiene preguntas largas o con código: solo se puede resolver en modo Clásico."
+    "sampleQuestion": "{{ n }}. ¿Qué protocolo es orientado a conexión?"
   },
   "typewriter": {
     "saved": "Respuesta guardada: {{ text }}",
