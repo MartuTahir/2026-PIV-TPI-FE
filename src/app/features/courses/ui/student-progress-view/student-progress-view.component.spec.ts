@@ -492,9 +492,9 @@ describe('StudentProgressViewComponent', () => {
 
     expect(links()).toEqual([
       '/courses/cohort-1/general',
-      '/courses/cohort-1/my-attempts',
-      '/courses/cohort-1/my-attendance',
-      '/courses/cohort-1/my-attendance/ranking',
+      '/courses/cohort-1/progress/attempts',
+      '/courses/cohort-1/progress/attendance',
+      '/courses/cohort-1/progress/attendance/ranking',
     ]);
     for (const link of Array.from(root().querySelectorAll('a'))) {
       expect(link.classList).toContain('tpi-btn');
@@ -588,9 +588,9 @@ describe('StudentProgressViewComponent', () => {
     expect(root().querySelector('.row-head generic-badge')).toBeNull();
     // The links to the tabs stay: they do not depend on the reads.
     expect(links()).toEqual([
-      '/courses/cohort-1/my-attempts',
-      '/courses/cohort-1/my-attendance',
-      '/courses/cohort-1/my-attendance/ranking',
+      '/courses/cohort-1/progress/attempts',
+      '/courses/cohort-1/progress/attendance',
+      '/courses/cohort-1/progress/attendance/ranking',
     ]);
   });
 

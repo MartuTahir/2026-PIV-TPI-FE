@@ -168,6 +168,35 @@ describe('EvidenceTimelineComponent', () => {
     expect(text()).toContain('Se muestran los 2 eventos del sistema');
   });
 
+  it('hides the starter loaded when the session opened, and shows it with the switch', () => {
+    const file = (eventId: string, op: string, serverTs: string): TimelineItem =>
+      item({
+        eventId,
+        type: 'FILE_CHANGED',
+        serverTs,
+        preview: { ...preview, detail: op },
+      });
+    render([
+      file('starter', 'CREATE', '2026-10-31T16:20:41Z'),
+      file('typed', 'MODIFY', '2026-10-31T16:21:30Z'),
+      file('later', 'CREATE', '2026-10-31T16:25:00Z'),
+    ]);
+    fixture.componentRef.setInput('sessions', [
+      {
+        sessionId: 's-1',
+        state: 'CLOSED',
+        startedAt: '2026-10-31T16:20:39Z',
+        endedAt: null,
+        chainVerdict: 'OK',
+      },
+    ]);
+    fixture.detectChanges();
+    expect(component.visibleItems().map(row => row.eventId)).toEqual(['typed', 'later']);
+
+    component.showTechnical.set(true);
+    expect(component.visibleItems().map(row => row.eventId)).toEqual(['starter', 'typed', 'later']);
+  });
+
   it('keeps a technical type visible when the professor narrows the list to it', () => {
     render([item({ eventId: 'work' }), item({ eventId: 'beat', type: 'HEARTBEAT' })]);
     fixture.componentRef.setInput('typeSelections', ['HEARTBEAT']);

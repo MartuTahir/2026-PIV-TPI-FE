@@ -901,7 +901,7 @@ describe('PracticalReviewPageComponent', () => {
     http.expectOne(REVIEW('a1')).flush(review({ score: null, verdict: null }));
     await answerList();
     await tick();
-    expect(fixture.componentInstance.backUrl()).toBe('/courses/course/my-attempts');
+    expect(fixture.componentInstance.backUrl()).toBe('/courses/course/progress/attempts');
     expect(fixture.componentInstance.backQuery()).toEqual({ challengeId: 'c1' });
   });
 
@@ -1900,7 +1900,7 @@ describe('PracticalReviewPageComponent', () => {
     it('resolves a hidden-tab link to summary, keeps SQL feedback and course context', async () => {
       await openSql('review');
       expect(fixture.componentInstance.activeTab()).toBe('summary');
-      expect(fixture.componentInstance.backUrl()).toBe('/courses/course/my-attempts');
+      expect(fixture.componentInstance.backUrl()).toBe('/courses/course/progress/attempts');
       expect(
         (fixture.nativeElement as HTMLElement).querySelector(
           '#student-review-panel-summary app-inline-result',
@@ -3162,7 +3162,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
         { label: 'Ana Gómez', path: '/courses/cohort-1/grades?studentId=student-1&challengeId=c1' },
       ]);
@@ -3180,7 +3180,7 @@ describe('PracticalReviewPageComponent', () => {
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
         {
           label: 'practicalReview.teacher.crumbTracking',
@@ -3199,9 +3199,9 @@ describe('PracticalReviewPageComponent', () => {
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programación IV', path: '/courses/cohort-1/general' },
-        { label: 'Mis intentos', path: '/courses/cohort-1/my-attempts' },
+        { label: 'Mis intentos', path: '/courses/cohort-1/progress/attempts' },
       ]);
     });
 
@@ -3227,7 +3227,7 @@ describe('PracticalReviewPageComponent', () => {
 
       expect(boundParentFactory).toBeDefined();
       const crumbs = boundParentFactory?.();
-      expect(crumbs).toEqual([{ label: 'Cursos', path: '/courses' }]);
+      expect(crumbs).toEqual([{ label: 'Mis cursos', path: '/courses' }]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');
     });
   });

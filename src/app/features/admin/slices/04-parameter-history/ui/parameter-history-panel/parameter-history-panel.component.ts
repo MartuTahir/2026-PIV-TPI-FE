@@ -1,6 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 
-import { GenericButton, GenericCallout, GenericDrawer, GenericSkeleton } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericCallout,
+  GenericDrawer,
+  GenericEmptyState,
+  GenericSkeleton,
+} from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../../../core/a11y/overlay-focus.directive';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
@@ -20,6 +26,7 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
     GenericButton,
     GenericCallout,
     GenericDrawer,
+    GenericEmptyState,
     GenericSkeleton,
     OverlayFocusDirective,
     ParameterHistoryListComponent,
@@ -53,9 +60,13 @@ import { ParameterHistoryListComponent } from '../parameter-history-list/paramet
           </generic-button>
         </generic-callout>
       } @else if (versions().length === 0) {
-        <generic-callout tone="info" [title]="'admin.backoffice.parameters.history.emptyTitle' | t">
-          <p>{{ 'admin.backoffice.parameters.history.emptyBody' | t: { key: parameterKey() } }}</p>
-        </generic-callout>
+        <generic-empty-state
+          appearance="plain"
+          [title]="'admin.backoffice.parameters.history.emptyTitle' | t"
+          [description]="
+            'admin.backoffice.parameters.history.emptyBody' | t: { key: parameterKey() }
+          "
+        />
       } @else {
         <app-parameter-history-list [versions]="versions()" [parameterKey]="parameterKey()" />
       }

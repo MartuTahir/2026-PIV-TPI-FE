@@ -276,6 +276,8 @@
                         approvalThreshold: form.approvalThresholdError(),
                         retries: form.retriesError(),
                       }"
+                      [xpUnavailable]="xpUnavailable()"
+                      (xpRetry)="retryXpParameters()"
                       [aiPermission]="aiPermission()"
                       [aiHidden]="aiHidden()"
                       [(aiEvaluator)]="form.aiEvaluator"
@@ -595,6 +597,25 @@
                             </generic-button>
                           }
                         </div>
+                      }
+
+                      <!-- The web stack of the backend, when the platform offers any: what runs it
+                           and where it persists, or nothing specific. -->
+                      @if (offersStacks()) {
+                        @if (form.selection.stackOptions().length) {
+                          <app-web-stack-selector
+                            [stacks]="form.selection.stackOptions()"
+                            [value]="form.selection.chosenStackId()"
+                            [disabled]="saving() || challengeLocked()"
+                            (chosen)="form.selection.chooseStack($event)"
+                          />
+                        }
+                        <app-web-stack-catalog-notice
+                          class="cn-catalog-notice"
+                          [state]="form.selection.stacksState()"
+                          [count]="form.selection.stackOptions().length"
+                          (retry)="form.selection.retryStacks()"
+                        />
                       }
                     </div>
 

@@ -216,6 +216,23 @@ describe('QuestionImportPageComponent (HU108)', () => {
     expect(importFile).not.toHaveBeenCalled();
   });
 
+  it('puts the ghost cancel before the primary download in the export options', () => {
+    render();
+    const root = fixture.nativeElement as HTMLElement;
+    Array.from(root.querySelectorAll('button'))
+      .find(button => button.textContent?.trim() === 'Exportar')
+      ?.click();
+    refresh();
+
+    const buttons = Array.from(
+      root.querySelectorAll<HTMLButtonElement>('#question-export-options button'),
+    );
+
+    expect(buttons.map(button => button.textContent?.trim())).toEqual(['Cancelar', 'Descargar']);
+    expect(buttons[0].classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(buttons[1].classList.contains('tpi-btn-primary')).toBe(true);
+  });
+
   it('returns to the course bank with the previous search and page', () => {
     render();
 

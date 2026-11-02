@@ -245,7 +245,7 @@ interface ArchipelagoPrivate {
   setupTreasureRoutes(): void;
   setupRouteEnds(): void;
   buildIslandOrderBadges(sections: unknown[]): void;
-  buildIslandFog(sections: unknown[]): void;
+  buildIslandLocks(sections: unknown[]): void;
   setupBoat(): Promise<void>;
   setupWildlife(): void;
   setupEvents(): void;
@@ -287,7 +287,7 @@ describe('Archipelago3dService teardown and reentrance during boat load', () => 
       'setupTreasureRoutes',
       'setupRouteEnds',
       'buildIslandOrderBadges',
-      'buildIslandFog',
+      'buildIslandLocks',
       'setupWildlife',
       'setupEvents',
       'loop',

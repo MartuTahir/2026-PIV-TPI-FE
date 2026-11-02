@@ -83,6 +83,31 @@ export function draftFromBundle(bundle: RubricBundle, criteria: readonly Criteri
   return { dimensions, cases };
 }
 
+/** Starting scores of a blank draft: one per zone, low to high. */
+const BLANK_SCORES = [20, 55, 85] as const;
+
+/** @returns empty levels and cases to write by hand, a short chat started in each case */
+export function blankDraft(criteria: number, cases: number): BundleDraft {
+  return {
+    dimensions: Array.from({ length: criteria }, () => ({
+      levels: BLANK_SCORES.map(score => ({
+        behavior: '',
+        example: '',
+        score,
+      })) as DimensionDraft['levels'],
+    })),
+    cases: Array.from({ length: cases }, (_, index) => ({
+      hint: HINTS[index % HINTS.length],
+      messages: [
+        { role: 'STUDENT' as const, text: '' },
+        { role: 'TUTOR' as const, text: '' },
+      ],
+      scores: Array.from({ length: criteria }, () => null),
+      justifications: Array.from({ length: criteria }, () => ''),
+    })),
+  };
+}
+
 /** @returns the draft as the confirmation takes it (`schema_version` 1) */
 export function bundleFromDraft(criteria: readonly Criterion[], draft: BundleDraft): RubricBundle {
   const inputs = toDimensionInputs(criteria);

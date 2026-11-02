@@ -58,28 +58,12 @@ describe('CohortProfessorNavComponent', () => {
     fixture.detectChanges();
   });
 
-  it('shows the integrity tab only to a user who may read attempt evidence', () => {
-    const hrefs = (): (string | null)[] =>
-      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a.nav-link')).map(link =>
-        link.getAttribute('href'),
-      );
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/integrity');
-
-    fixture.componentRef.setInput('canViewIntegrity', true);
-    fixture.detectChanges();
-    expect(hrefs()).toContain('/courses/test-cohort-123/integrity');
-
-    fixture.componentRef.setInput('isStudent', true);
-    fixture.detectChanges();
-    expect(hrefs()).not.toContain('/courses/test-cohort-123/integrity');
-  });
-
   it('renders the main navigation with the administration screens removed from tabs', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     const links = compiled.querySelectorAll('a.nav-link');
     const hrefs = Array.from(links).map(link => link.getAttribute('href'));
 
-    expect(links.length).toBe(7);
+    expect(links.length).toBe(8);
     expect(hrefs).toContain('/courses/test-cohort-123/general');
     expect(hrefs).toContain('/courses/test-cohort-123/participants');
     expect(hrefs).toContain('/courses/test-cohort-123/community');
@@ -117,21 +101,6 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs()).not.toContain('/courses/test-cohort-123/market');
   });
 
-  it('shows the course name and separator only in sticky mode', () => {
-    fixture.componentRef.setInput('courseName', 'Arquitectura de Sistemas Operativos');
-    fixture.componentRef.setInput('isSticky', false);
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).querySelector('.nav-course-identity')).toBeNull();
-
-    fixture.componentRef.setInput('isSticky', true);
-    fixture.detectChanges();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.nav-course-name')?.textContent?.trim()).toBe(
-      'Arquitectura de Sistemas Operativos',
-    );
-    expect(compiled.querySelector('.nav-separator')?.textContent?.trim()).toBe('|');
-  });
-
   it('keeps the navigation accessible and shows AI when disabled', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('nav')?.getAttribute('aria-label')).toBe('Navegación del curso');
@@ -163,7 +132,7 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).toContain('/courses/test-cohort-123/grades');
   });
 
-  it('shows student navigation with community and wellbeing', () => {
+  it('shows student navigation with progress, ranking, market and community', () => {
     fixture.componentRef.setInput('isStudent', true);
     fixture.detectChanges();
 
@@ -175,16 +144,13 @@ describe('CohortProfessorNavComponent', () => {
     expect(hrefs).toEqual([
       '/courses/test-cohort-123/general',
       '/courses/test-cohort-123/progress',
+      '/courses/test-cohort-123/ranking',
       '/courses/test-cohort-123/market',
-      '/courses/test-cohort-123/my-attempts',
-      '/courses/test-cohort-123/my-attendance',
+      '/courses/test-cohort-123/inventory',
       '/courses/test-cohort-123/community',
-      '/courses/test-cohort-123/wellbeing',
     ]);
-    expect(compiled.textContent).toContain('Asistencias');
-    expect(compiled.textContent).toContain('Mis intentos');
+    expect(compiled.textContent).toContain('Mi progreso');
     expect(compiled.textContent).toContain('Comunidad');
-    expect(compiled.textContent).toContain('Bienestar');
     expect(hrefs.some(href => href?.endsWith('/ai-consumption'))).toBe(false);
   });
 

@@ -127,7 +127,7 @@
               <a
                 genericButton
                 [routerLink]="row.actionUrl"
-                [queryParams]="roadmapReturn.actionQuery(row.actionChallengeId)"
+                [queryParams]="roadmapReturn.actionQuery(row.actionChallengeId, row.actionCourseId)"
                 variant="secondary"
                 size="sm"
                 [attr.aria-label]="row.actionLabel"
@@ -180,7 +180,10 @@
                     genericButton
                     [routerLink]="row['actionUrl']?.toString()"
                     [queryParams]="
-                      roadmapReturn.actionQuery(row['actionChallengeId']?.toString() ?? null)
+                      roadmapReturn.actionQuery(
+                        row['actionChallengeId']?.toString() ?? null,
+                        row['actionCourseId']?.toString() ?? null
+                      )
                     "
                     variant="secondary"
                     size="sm"

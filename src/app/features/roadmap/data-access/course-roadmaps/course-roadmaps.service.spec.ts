@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Observable } from 'rxjs';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { RoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
 import type { ClonedRoadmap, CourseRoadmap } from './course-roadmaps.models';
 import { cloneErrorKey, isNameError, roadmapErrorKey } from './course-roadmaps.models';
@@ -278,6 +279,36 @@ describe('CourseRoadmapsService', () => {
     expect(failure).toBeInstanceOf(RoadmapApiError);
     expect(failure?.code).toBe(code);
     expect(failure?.status).toBe(status);
+  });
+
+  it('sends every change without the global toast: each screen explains its failure', () => {
+    service.updateSettings('c-1', true).subscribe();
+    service.create('c-1', 'Roadmap').subscribe();
+    service.update('r-1', { name: 'Roadmap' }).subscribe();
+    service.assignGroups('r-1', true, []).subscribe();
+    service.clone('r-1', 'c-2', 'Copia').subscribe();
+
+    const requests = http.match(() => true);
+    expect(requests).toHaveLength(5);
+    for (const request of requests) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush(envelope(PRIMARY));
+    }
+  });
+
+  it('reads the settings quietly only for a screen that shows the failure', () => {
+    runInInjectionContext(TestBed.inject(Injector), () => {
+      service.settingsResource(() => 'c-1', { quiet: true });
+      service.settingsResource(() => 'c-2');
+    });
+    flushEffects();
+
+    const quiet = http.expectOne('/api/roadmap/courses/c-1/settings');
+    const loud = http.expectOne('/api/roadmap/courses/c-2/settings');
+    expect(quiet.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(loud.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    quiet.flush(envelope({ multipleRoadmapsAllowed: false }));
+    loud.flush(envelope({ multipleRoadmapsAllowed: false }));
   });
 });
 

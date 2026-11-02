@@ -107,15 +107,10 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'viewAiModels',
       },
       {
-        id: 'golden-set-cases',
-        labelKey: 'admin.backoffice.screens.goldenSetCases',
-        route: '/admin/llm/golden-set/cases',
-        capability: 'viewInstitutionalGoldenSet',
-      },
-      {
+        // One tab, like the teacher's: the template, the test cases and the runs hang from it.
         id: 'calibration',
         labelKey: `${NAV}.calibration`,
-        route: '/admin/llm/golden-set/profile',
+        route: '/admin/llm/golden-set',
         match: '/admin/llm/golden-set',
         capability: 'viewAiCalibration',
       },
@@ -199,6 +194,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'followSourcesFreshness',
       },
       {
+        id: 'academic-summary',
+        labelKey: `${NAV}.academicSummary`,
+        route: '/admin/reports/academic-summary',
+        capability: 'viewAcademicSummary',
+      },
+      {
         id: 'teacher-panel',
         labelKey: `${NAV}.teacherPanel`,
         route: '/admin/reports/teacher',
@@ -266,23 +267,33 @@ export const SUB_SCREENS: readonly {
     labelKey: 'admin.backoffice.screens.parameterHistory',
   },
   {
-    segments: ['admin', 'llm', 'golden-set', 'runs'],
+    segments: ['admin', 'llm', 'golden-set', 'create'],
     sectionId: 'calibration',
-    labelKey: 'admin.backoffice.screens.goldenSetRuns',
+    labelKey: 'calibrationFlow.routes.create',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'new-cases'],
+    sectionId: 'calibration',
+    labelKey: 'calibrationFlow.newCases.title',
+  },
+  {
+    segments: ['admin', 'llm', 'golden-set', 'launch'],
+    sectionId: 'calibration',
+    labelKey: 'calibrationFlow.launch.title',
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases'],
-    sectionId: 'golden-set-cases',
+    sectionId: 'calibration',
     labelKey: 'admin.backoffice.screens.goldenSetCases',
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId'],
-    sectionId: 'golden-set-cases',
+    sectionId: 'calibration',
     labelKey: 'admin.goldenSetCases.version.title',
   },
   {
     segments: ['admin', 'llm', 'golden-set', 'cases', ':versionId', 'cases', ':caseId'],
-    sectionId: 'golden-set-cases',
+    sectionId: 'calibration',
     labelKey: 'admin.goldenSetCases.case.title',
   },
   {
@@ -294,6 +305,12 @@ export const SUB_SCREENS: readonly {
     segments: ['admin', 'llm', 'golden-set', 'rubric-templates', ':id'],
     sectionId: 'calibration',
     labelKey: 'admin.rubricTemplates.editor.title',
+  },
+  {
+    segments: ['admin', 'ai-consumption', 'users', 'course', ':courseId'],
+    sectionId: 'ai-users',
+    labelKey: 'admin.backoffice.screens.course',
+    paramIsCourse: true,
   },
   {
     segments: ['admin', 'ai-consumption', 'domains', ':domain'],

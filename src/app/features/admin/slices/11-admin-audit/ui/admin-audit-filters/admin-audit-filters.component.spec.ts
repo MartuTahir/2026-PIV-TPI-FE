@@ -82,8 +82,10 @@ describe('AdminAuditFiltersComponent', () => {
     // THEN
     expect(element.querySelector('generic-search-field')).not.toBeNull();
     expect(element.querySelector('.dropdown-trigger')).not.toBeNull();
-    // Only the period: with a single theme, a theme select would offer no real choice
-    expect(element.querySelectorAll('generic-select').length).toBe(1);
+    // Only the period, drawn like the event type dropdown: with a single theme, a theme select
+    // would offer no real choice
+    expect(element.querySelectorAll('generic-select').length).toBe(0);
+    expect(element.querySelectorAll('app-multi-select-dropdown').length).toBe(1);
     // No "Aplicar" and no "Actualizar": the filters apply as they change, the page refreshes the
     // history by itself, and "Limpiar filtros" waits for a filter
     expect(buttons()).toEqual([]);

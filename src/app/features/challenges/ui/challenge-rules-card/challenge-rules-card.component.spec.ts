@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { provideFakeAuthoringParameters } from '../../data-access/authoring-parameters.testing';
@@ -23,6 +24,22 @@ describe('ChallengeRulesCardComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput('settings', settings());
     fixture.detectChanges();
+  });
+
+  it('says why the experience field is blocked when its values failed to load, and retries', () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const retried = vi.fn();
+    component.xpRetry.subscribe(retried);
+
+    expect(host.querySelector('.xp-unavailable')).toBeNull();
+
+    fixture.componentRef.setInput('xpUnavailable', true);
+    fixture.detectChanges();
+    const notice = host.querySelector('.xp-unavailable');
+
+    expect(notice?.textContent).toContain('No pudimos cargar los valores de experiencia');
+    notice?.querySelector('button')?.click();
+    expect(retried).toHaveBeenCalledTimes(1);
   });
 
   it('translates retries to attempts and back', () => {

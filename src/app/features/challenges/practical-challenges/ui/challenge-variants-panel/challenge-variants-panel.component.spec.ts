@@ -17,6 +17,10 @@ const DICTIONARY: Record<string, string> = {
   'challengeVariants.status.PROVISIONING': 'Creándose',
   'challengeVariants.status.READY': 'Lista',
   'challengeVariants.status.FAILED': 'Falló',
+  'challengeVariants.failure.withCode': 'No se pudo crear (código {{ code }}).',
+  'challengeVariants.failure.withoutCode': 'No se pudo crear y no se informó el motivo.',
+  'challengeVariants.failure.retryable': 'Podés reintentar.',
+  'challengeVariants.failure.final': 'Consultá con soporte.',
   'challengeVariants.add': 'Agregar variante',
   'challengeVariants.adding': 'Agregando variante…',
   'challengeVariants.addBlocked.baseNotReady': 'La base todavía se está creando.',
@@ -35,8 +39,6 @@ const DICTIONARY: Record<string, string> = {
   'challengeVariants.columns.status': 'Estado',
   'challengeVariants.columns.created': 'Creada',
   'challengeVariants.columns.actions': 'Acciones',
-  'challengeVariants.recalculation.open': 'Recalcular notas',
-  'challengeVariants.recalculation.openAria': 'Recalcular las notas de {{ label }}',
 };
 
 const BASE: ChallengeVariantRow = {
@@ -47,6 +49,7 @@ const BASE: ChallengeVariantRow = {
   provisioningStatus: 'READY',
   creationDatetime: '2026-10-30T12:00:00Z',
   retryable: false,
+  errorCode: null,
 };
 
 const READY_VARIANT: ChallengeVariantRow = {
@@ -57,6 +60,7 @@ const READY_VARIANT: ChallengeVariantRow = {
   provisioningStatus: 'READY',
   creationDatetime: '2026-10-30T12:05:00Z',
   retryable: false,
+  errorCode: null,
 };
 
 const FAILED_VARIANT: ChallengeVariantRow = {
@@ -67,6 +71,7 @@ const FAILED_VARIANT: ChallengeVariantRow = {
   provisioningStatus: 'FAILED',
   creationDatetime: '2026-10-30T12:10:00Z',
   retryable: true,
+  errorCode: 'git-unavailable',
 };
 
 describe('ChallengeVariantsPanelComponent', () => {
@@ -240,6 +245,25 @@ describe('ChallengeVariantsPanelComponent', () => {
     expect(retried).toHaveBeenCalledWith('variant-b');
   });
 
+  it('says why a row failed, with the code when there is one, and what to do next', () => {
+    mount({ rows: [BASE, FAILED_VARIANT] });
+    expect(host().querySelector('.variant-reason')?.textContent).toContain(
+      'No se pudo crear (código git-unavailable). Podés reintentar.',
+    );
+  });
+
+  it('says the reason was not reported when the failed row has no code, and points to support when it is final', () => {
+    mount({ rows: [BASE, { ...FAILED_VARIANT, errorCode: null, retryable: false }] });
+    expect(host().querySelector('.variant-reason')?.textContent).toContain(
+      'No se pudo crear y no se informó el motivo. Consultá con soporte.',
+    );
+  });
+
+  it('gives no reason to a row that did not fail', () => {
+    mount({ rows: [BASE, READY_VARIANT] });
+    expect(host().querySelector('.variant-reason')).toBeNull();
+  });
+
   it('hides the retry when the failure cannot be retried', () => {
     mount({ rows: [BASE, { ...FAILED_VARIANT, retryable: false }] });
 
@@ -291,33 +315,5 @@ describe('ChallengeVariantsPanelComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('[role="alert"]')?.textContent).toContain('Sin permiso.');
-  });
-
-  it('offers the recalculation only on READY rows and only when the page allows it', () => {
-    mount({ rows: [BASE, READY_VARIANT, FAILED_VARIANT] });
-    expect(button('Recalcular notas')).toBeUndefined();
-
-    fixture.componentRef.setInput('canRecalculate', true);
-    fixture.detectChanges();
-    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).filter(item =>
-      item.textContent?.includes('Recalcular notas'),
-    );
-    expect(buttons).toHaveLength(2);
-    expect(buttons[0].getAttribute('aria-label')).toBe('Recalcular las notas de Base');
-    expect(buttons[1].getAttribute('aria-label')).toBe('Recalcular las notas de Variante 1');
-  });
-
-  it('emits the row id when the teacher asks to recalculate a READY row', () => {
-    mount({ rows: [BASE, READY_VARIANT] });
-    fixture.componentRef.setInput('canRecalculate', true);
-    fixture.detectChanges();
-    const requested = vi.fn();
-    fixture.componentInstance.recalculateRequested.subscribe(requested);
-
-    const buttons = Array.from(host().querySelectorAll<HTMLButtonElement>('button')).filter(item =>
-      item.textContent?.includes('Recalcular notas'),
-    );
-    buttons[1].click();
-    expect(requested).toHaveBeenCalledWith('variant-a');
   });
 });

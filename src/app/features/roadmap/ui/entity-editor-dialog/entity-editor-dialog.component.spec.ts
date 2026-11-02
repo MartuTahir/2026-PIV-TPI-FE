@@ -1,7 +1,10 @@
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { describe, expect, it, vi } from 'vitest';
+
+import { GenericDrawer } from '@2026-p4-fe/ui';
 import es from '../../../../../assets/i18n/es.json';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -12,12 +15,17 @@ import type {
   ChallengePoolCatalog,
   MotorChallengeDefaults,
 } from '../../data-access/challenge-pool/challenge-pool.models';
+import {
+  AiCorrectorRubricService,
+  type CorrectorRubricStatus,
+} from '../../data-access/ai-corrector/ai-corrector-rubric.service';
 import type { MaterialChoices } from '../../data-access/roadmap/roadmap.models';
 import { dateTimeFieldValue } from './editor-mappers';
 import {
   EntityEditorDialogComponent,
   type EditChallengeRequest,
   type EditorResult,
+  type NodeEditorTab,
 } from './entity-editor-dialog.component';
 
 const READY: MaterialChoices = {
@@ -27,6 +35,16 @@ const READY: MaterialChoices = {
     { contentId: 'mat-2', title: 'Apunte teórico' },
   ],
 };
+
+/** Rubric status the dialog reads; each test sets what its linked challenge answers. */
+let rubricStatus: CorrectorRubricStatus = 'ready';
+const rubricService = { hasRubric: vi.fn(() => of(rubricStatus)) };
+const RUBRIC_PROVIDER = { provide: AiCorrectorRubricService, useValue: rubricService };
+
+beforeEach(() => {
+  rubricStatus = 'ready';
+  rubricService.hasRubric.mockClear();
+});
 
 const CHALLENGE_POOL: ChallengePoolCatalog = {
   PRACTICAL: {
@@ -95,6 +113,7 @@ describe('EntityEditorDialogComponent — material of a reading node (T-04.3)', 
       imports: [EntityEditorDialogComponent],
       providers: [
         provideSpanishI18n(),
+        RUBRIC_PROVIDER,
         { provide: CourseContentService, useValue: { publish: publishContent } },
         { provide: CourseHtmlPageService, useValue: { publish: publishHtml } },
       ],
@@ -763,7 +782,7 @@ describe('EntityEditorDialogComponent — zombie biome of a section', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -940,7 +959,7 @@ describe('EntityEditorDialogComponent — Motor challenge pool (HU-47)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1599,7 +1618,7 @@ describe('EntityEditorDialogComponent — challenge archived by the Motor (HU-01
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1694,7 +1713,7 @@ describe('EntityEditorDialogComponent — challenge handed back by the authoring
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1752,7 +1771,7 @@ describe('EntityEditorDialogComponent — cemetery biome of a section', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1806,7 +1825,7 @@ describe('EntityEditorDialogComponent — pirate biome of a section', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1842,7 +1861,7 @@ describe('EntityEditorDialogComponent — node whose rule has groups (HU-59)', (
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -1930,7 +1949,7 @@ describe('EntityEditorDialogComponent — a challenge node needs a challenge to 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2110,7 +2129,7 @@ describe('EntityEditorDialogComponent — name length the backend accepts', () =
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2151,7 +2170,7 @@ describe('EntityEditorDialogComponent — node type hidden when the challenge se
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2194,7 +2213,7 @@ describe('EntityEditorDialogComponent — configuration of a resource node', () 
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2220,7 +2239,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
   async function openChallenge(
     options: {
       aiEnabled?: boolean;
-      initialUsesAi?: boolean;
+      initialUsesAi?: boolean | null;
+      initialAiRoles?: readonly ('TUTOR' | 'CORRECTOR')[];
       retriesFromMotor?: number | null;
     } = {},
   ): Promise<void> {
@@ -2234,7 +2254,10 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     fixture.componentRef.setInput('challengePool', CHALLENGE_POOL);
     fixture.componentRef.setInput('canCreateChallenge', true);
     fixture.componentRef.setInput('aiEnabled', options.aiEnabled ?? true);
-    fixture.componentRef.setInput('initialUsesAi', options.initialUsesAi ?? false);
+    fixture.componentRef.setInput('initialUsesAi', options.initialUsesAi ?? null);
+    if (options.initialAiRoles) {
+      fixture.componentRef.setInput('initialAiRoles', options.initialAiRoles);
+    }
     fixture.componentRef.setInput('retriesFromMotor', options.retriesFromMotor ?? null);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -2255,7 +2278,7 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2370,7 +2393,8 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
     expect(component.aiAllowed()).toBe(false);
     expect(component.usesAi()).toBe(false);
-    expect(saved().usesAi).toBe(false);
+    // Nothing is sent: a course that turns the AI off must not pin the node off for good.
+    expect(saved().usesAi).toBeUndefined();
     // The explanation lives in the group tooltip now, not as a hint under the switch.
     expect(component.usesAiHint()).toBe(es.entityEditor.usesAiDisabledHint);
   });
@@ -2393,19 +2417,17 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
 
     // `null` is «no override», not «off»: the challenge and the cohort decide again.
     expect(saved().usesAi).toBeNull();
-    // `ai_roles` is sent only when the node asks for assistants: «absent» is already «inherit»,
-    // and a backend without the field rejects the whole node if it travels empty.
-    expect(saved().aiRoles).toBeUndefined();
+    // The assistants go back with it: `null` is what the backend reads as «the challenge's own».
+    expect(saved().aiRoles).toBeNull();
   });
 
-  it('does not send the assistants of the node when it asks for none', async () => {
+  it('sends an empty list when the node asks for no assistant', async () => {
     await openChallenge({ aiEnabled: true });
     component.setAiOrigin('own');
     component.usesAi.set(true);
 
-    // A node with no assistant picks: the body must not carry `ai_roles`, which a deployed
-    // roadmap-service does not know and rejects as `ROADMAP_PROPERTY_UNKNOWN`.
-    expect(saved().aiRoles).toBeUndefined();
+    // An explicit «none» is not the same as inheriting: the backend reads an empty list as none.
+    expect(saved().aiRoles).toEqual([]);
   });
 
   it('saves the assistants the node asks for', async () => {
@@ -2421,6 +2443,87 @@ describe('EntityEditorDialogComponent — lives, AI and retries of a challenge n
     component.toggleAiRole('TUTOR');
 
     expect(saved().aiRoles).toEqual(['CORRECTOR']);
+  });
+
+  it('reads the assistants the saved node already asks for', async () => {
+    await openChallenge({ aiEnabled: true, initialUsesAi: true, initialAiRoles: ['CORRECTOR'] });
+
+    expect(component.aiOrigin()).toBe('own');
+    expect(component.hasAiRole('CORRECTOR')).toBe(true);
+    expect(saved().aiRoles).toEqual(['CORRECTOR']);
+  });
+
+  it('keeps the assistants of a node whose AI flag still inherits', async () => {
+    await openChallenge({ aiEnabled: true, initialUsesAi: null, initialAiRoles: ['TUTOR'] });
+
+    // `null` flag plus a roles override is a valid saved state: opening and saving untouched
+    // gives the flag back to the challenge without erasing the assistants.
+    expect(component.aiOrigin()).toBe('inherit');
+    expect(component.aiRolesOrigin()).toBe('own');
+    expect(component.isGroupOwn('ai')).toBe(true);
+    expect(saved().usesAi).toBeNull();
+    expect(saved().aiRoles).toEqual(['TUTOR']);
+  });
+
+  it('keeps an empty assistant override distinct from inheriting them', async () => {
+    await openChallenge({ aiEnabled: true, initialUsesAi: null, initialAiRoles: [] });
+
+    expect(component.aiRolesOrigin()).toBe('own');
+    expect(saved().aiRoles).toEqual([]);
+  });
+
+  it('explains a corrector without a rubric and keeps the role when the teacher keeps editing', async () => {
+    rubricStatus = 'missing';
+    await openChallenge({ aiEnabled: true });
+    component.activeTab.set('availability');
+    component.setAiOrigin('own');
+    component.usesAi.set(true);
+
+    component.toggleAiRole('CORRECTOR');
+    fixture.detectChanges();
+
+    expect(component.correctorRubric()).toBe('missing');
+    expect(component.correctorPopoverOpen()).toBe(true);
+    expect(text()).toContain(es.entityEditor.ai.correctorRubric.missingShort);
+
+    component.keepEditingCorrector();
+    fixture.detectChanges();
+
+    expect(component.correctorPopoverOpen()).toBe(false);
+    expect(component.correctorRubricMissing()).toBe(true);
+    // The teacher is not blocked: the role stays and the attempt opens with the internal grader.
+    expect(saved().aiRoles).toEqual(['CORRECTOR']);
+  });
+
+  it('does not warn when the challenge already has a rubric', async () => {
+    await openChallenge({ aiEnabled: true });
+    component.setAiOrigin('own');
+    component.usesAi.set(true);
+
+    component.toggleAiRole('CORRECTOR');
+    fixture.detectChanges();
+
+    expect(component.correctorRubric()).toBe('ready');
+    expect(component.correctorPopoverOpen()).toBe(false);
+  });
+
+  it('opens the rubric of the linked challenge in a new tab', async () => {
+    rubricStatus = 'missing';
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    await openChallenge({ aiEnabled: true });
+    component.setAiOrigin('own');
+    component.usesAi.set(true);
+    component.toggleAiRole('CORRECTOR');
+
+    component.openCorrectorRubric();
+
+    expect(open).toHaveBeenCalledWith(
+      expect.stringContaining('/challenges/practical/edit/11111111-1111-1111-1111-111111111111'),
+      '_blank',
+      'noopener',
+    );
+    expect(open.mock.calls[0][0]).toContain('tab=rubric');
+    open.mockRestore();
   });
 
   it('explains the retries the chosen challenge brings, and hides it without a challenge', async () => {
@@ -2537,7 +2640,7 @@ describe('EntityEditorDialogComponent — quiz questions of the chosen theoretic
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
   });
 
@@ -2628,7 +2731,7 @@ describe('EntityEditorDialogComponent — exam time limit', () => {
   ): Promise<ComponentFixture<EntityEditorDialogComponent>> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     const fixture = TestBed.createComponent(EntityEditorDialogComponent);
     fixture.componentRef.setInput('kind', 'node');
@@ -2687,7 +2790,7 @@ describe('EntityEditorDialogComponent — settings the node inherits from its ch
   ): Promise<void> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -2813,7 +2916,7 @@ describe('EntityEditorDialogComponent — unsaved changes badge', () => {
   it('is clean until a field moves away from what the node had', async () => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     const fixture = TestBed.createComponent(EntityEditorDialogComponent);
     const component = fixture.componentInstance;
@@ -2841,7 +2944,7 @@ describe('EntityEditorDialogComponent — the challenge pick is staged', () => {
   beforeEach(async () => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -2916,7 +3019,7 @@ describe('EntityEditorDialogComponent — exam inside the node options', () => {
   it('turns the node into an exam without dropping its challenge', async () => {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     const fixture = TestBed.createComponent(EntityEditorDialogComponent);
     const component = fixture.componentInstance;
@@ -2951,7 +3054,7 @@ describe('EntityEditorDialogComponent — icon of the node', () => {
   async function open(initialIconKey?: string): Promise<void> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -3045,7 +3148,7 @@ describe('EntityEditorDialogComponent — resources already published for a read
   async function open(initialContentId: string): Promise<void> {
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
-      providers: [provideSpanishI18n()],
+      providers: [provideSpanishI18n(), RUBRIC_PROVIDER],
     });
     fixture = TestBed.createComponent(EntityEditorDialogComponent);
     component = fixture.componentInstance;
@@ -3225,20 +3328,15 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     return fixture;
   }
 
-  it('loads the log only when the tab opens and lists the edit', async () => {
+  it('hides the history tab and never loads the log, even for a saved node', async () => {
     getNodeEditLog.mockClear();
     const fixture = await open(false);
-    expect(getNodeEditLog).not.toHaveBeenCalled();
 
+    expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
     fixture.componentInstance.activeTab.set('history');
     fixture.detectChanges();
     await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(getNodeEditLog).toHaveBeenCalledWith('n-1');
-    const text = (fixture.nativeElement as HTMLElement).textContent;
-    expect(text).toContain('u-1');
-    expect(text).toContain('name');
+    expect(getNodeEditLog).not.toHaveBeenCalled();
   });
 
   it('has no history tab on a new node', async () => {
@@ -3381,5 +3479,140 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
       { type: 'VIDEO_EXTERNAL', title: 'Lectura de prueba', url: 'https://web.telegram.org/a/' },
       undefined,
     );
+  });
+});
+
+describe('EntityEditorDialogComponent — nothing typed is lost or saved twice (audit 2026-10-27, theme 05)', () => {
+  let fixture: ComponentFixture<EntityEditorDialogComponent>;
+  let component: EntityEditorDialogComponent;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EntityEditorDialogComponent],
+      providers: [provideSpanishI18n()],
+    });
+  });
+
+  async function open(isNew = false): Promise<void> {
+    fixture = TestBed.createComponent(EntityEditorDialogComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput('kind', 'node');
+    fixture.componentRef.setInput('isNew', isNew);
+    fixture.componentRef.setInput('initialTitle', 'Lectura 1');
+    fixture.componentRef.setInput('initialNodeType', 'theory');
+    fixture.componentRef.setInput('initialUrl', 'https://example.org/guia');
+    fixture.componentRef.setInput('materials', { status: 'ready', materials: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  function cancelCount(): () => number {
+    let count = 0;
+    component.cancelled.subscribe(() => (count += 1));
+    return () => count;
+  }
+
+  /** The drawer itself, as X, Escape and the backdrop reach it (GenericDrawer.close()). */
+  function drawer(): GenericDrawer {
+    return fixture.debugElement.query(By.directive(GenericDrawer))
+      .componentInstance as GenericDrawer;
+  }
+
+  it('keeps the drawer open while it asks, when the teacher closes it with changes', async () => {
+    await open();
+    const cancelled = cancelCount();
+    component.title.set('Lectura 1 revisada');
+
+    drawer().close();
+    fixture.detectChanges();
+
+    expect(drawer().open()).toBe(true);
+    expect(component.discardConfirmationOpen()).toBe(true);
+    expect(cancelled()).toBe(0);
+
+    component.keepEditingForm();
+    fixture.detectChanges();
+    expect(drawer().open()).toBe(true);
+    expect(component.title()).toBe('Lectura 1 revisada');
+  });
+
+  it('closes through the drawer at once when nothing changed', async () => {
+    await open();
+    const cancelled = cancelCount();
+
+    drawer().close();
+
+    expect(component.discardConfirmationOpen()).toBe(false);
+    expect(cancelled()).toBe(1);
+  });
+
+  it('ignores the drawer close while the host is saving', async () => {
+    await open();
+    const cancelled = cancelCount();
+    fixture.componentRef.setInput('saving', true);
+    fixture.detectChanges();
+
+    drawer().close();
+    fixture.detectChanges();
+
+    expect(drawer().open()).toBe(true);
+    expect(cancelled()).toBe(0);
+  });
+
+  it('closes at once when nothing was changed', async () => {
+    await open();
+    const cancelled = cancelCount();
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(false);
+    expect(cancelled()).toBe(1);
+  });
+
+  it('asks before discarding a change, and keeps it when the teacher stays', async () => {
+    await open();
+    const cancelled = cancelCount();
+    component.title.set('Lectura 1 revisada');
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(true);
+    expect(cancelled()).toBe(0);
+    component.keepEditingForm();
+    expect(component.title()).toBe('Lectura 1 revisada');
+    expect(cancelled()).toBe(0);
+
+    component.requestCancel();
+    component.confirmDiscardForm();
+    expect(cancelled()).toBe(1);
+  });
+
+  it('does not emit a second save while the host is saving the first one', async () => {
+    await open(true);
+    let saves = 0;
+    component.saveResult.subscribe(() => (saves += 1));
+
+    component.save();
+    fixture.componentRef.setInput('saving', true);
+    // A new node is a wizard: «Guardar» is on its last step only.
+    component.activeTab.set(component.tabs().at(-1)!.id as NodeEditorTab);
+    fixture.detectChanges();
+    component.save();
+
+    expect(saves).toBe(1);
+    const footerSave = [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+    ].find(button => button.textContent?.includes('Guardando'));
+    expect(footerSave?.disabled).toBe(true);
+  });
+
+  it('counts the real size of the code instead of a fixed 1 KB', async () => {
+    await open(true);
+    component.setMaterialSource('html');
+    component.setRichContentSource('<p>' + 'a'.repeat(3000) + '</p>');
+    fixture.detectChanges();
+
+    expect(component.htmlSizeKb()).toBe(3);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('3 KB de 512 KB');
   });
 });

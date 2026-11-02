@@ -103,11 +103,11 @@ describe('SurveyListPageComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('opens the survey at once when it is the only one pending', async () => {
+  it('opens the survey at once, replacing the list in the history, when it is the only one pending', async () => {
     await render();
     await answer([pendingSurvey('c-1')]);
 
-    expect(navigate).toHaveBeenCalledWith(['/courses', 'c-1', 'survey']);
+    expect(navigate).toHaveBeenCalledWith(['/courses', 'c-1', 'survey'], { replaceUrl: true });
   });
 
   it('shows a translated text with the next step when the surveys fail to load', async () => {
@@ -115,6 +115,17 @@ describe('SurveyListPageComponent', () => {
     await answer(null, { status: 503, statusText: 'Service Unavailable' });
 
     expect(text()).toContain(LOAD_ERROR);
+  });
+
+  it('shows the failure as an error state that is announced, with the retry inside it', async () => {
+    await render();
+    await answer(null, { status: 0, statusText: 'Unknown Error' });
+    const state = (fixture.nativeElement as HTMLElement).querySelector('app-error-state');
+
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(state?.textContent).toContain(LOAD_ERROR);
+    expect(state?.textContent).toContain('Reintentar');
+    expect((fixture.nativeElement as HTMLElement).querySelector('generic-callout')).toBeNull();
   });
 
   it('shows the text of the backend code instead of its detail', async () => {

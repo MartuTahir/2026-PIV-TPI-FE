@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
@@ -28,6 +29,33 @@ describe('ChallengeSettingsFormComponent', () => {
     fixture = TestBed.createComponent(ChallengeSettingsFormComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('settings', settings());
+  });
+
+  describe('when the experience values failed to load', () => {
+    const notice = (): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector('.xp-unavailable');
+
+    it('says why the field is blocked and asks the page to read the values again', () => {
+      const retry = vi.fn();
+      component.xpRetry.subscribe(retry);
+      fixture.detectChanges();
+      expect(notice()).toBeNull();
+
+      fixture.componentRef.setInput('xpUnavailable', true);
+      fixture.detectChanges();
+
+      expect(notice()?.textContent).toContain('No pudimos cargar los valores de experiencia');
+      notice()?.querySelector('button')?.click();
+      expect(retry).toHaveBeenCalledTimes(1);
+    });
+
+    it('says nothing in a read-only form, where a retry would change nothing', () => {
+      fixture.componentRef.setInput('disabled', true);
+      fixture.componentRef.setInput('xpUnavailable', true);
+      fixture.detectChanges();
+
+      expect(notice()).toBeNull();
+    });
   });
 
   it('drops item options when items are disabled', () => {

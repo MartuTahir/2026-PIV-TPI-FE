@@ -84,11 +84,6 @@ export const CHAT_ITEM: NavItem = {
 /** Roles that get the chat shortcut in the top bar. */
 /** Gestor has no conversations, so the chat icon stays hidden for that role. */
 export const ROLES_WITH_CHAT: readonly Role[] = ['STUDENT', 'PROFESSOR', 'ADMIN'];
-const marketplace: NavItem = {
-  path: '/marketplace',
-  labelKey: 'navbar.items.marketplace',
-  icon: 'bag',
-};
 
 /**
  * Navigation of the Backoffice roles: the overview, then one rail item per group of sections the
@@ -180,22 +175,25 @@ function withManagerRanking(navigation: RoleNavigation): RoleNavigation {
  * the mock's sidebar, the secondary ones keep the rest of each role's features reachable.
  */
 export const NAVIGATION_BY_ROLE: Record<Role, RoleNavigation> = {
+  // Ranking, market and inventory live in each course: these roles only need the home and the
+  // courses, so the shell drops the rail for them.
   STUDENT: {
-    primary: [
-      dashboard,
-      courses,
-      ranking,
-      { path: '/accounting', labelKey: 'navbar.items.wallet', icon: 'wallet' },
-      marketplace,
-    ],
+    primary: [dashboard, courses],
     secondary: [],
   },
   PROFESSOR: {
-    primary: [dashboard, courses, ranking, marketplace],
+    primary: [dashboard, courses],
     secondary: [],
   },
   GESTOR: withManagerRanking(ADMIN_NAVIGATION),
   ADMIN: ADMIN_NAVIGATION,
+};
+
+/** The teacher panel, for a role that reads it outside the Backoffice (a PROFESSOR). */
+const TEACHER_PANEL_ITEM: NavItem = {
+  path: '/admin/reports/teacher',
+  labelKey: 'admin.backoffice.sections.teacherPanel',
+  icon: 'report',
 };
 
 /** Keeps existing role navigation and adds any Backoffice groups granted to another role. */
@@ -220,8 +218,13 @@ export function navigationForRole(
     return role === 'GESTOR' ? withManagerRanking(navigation) : navigation;
   }
   const granted = hasBackoffice || hasOrganizationGit ? backofficeGroupItems(can) : [];
+  // A PROFESSOR opens the teacher panel on its own route, without the Backoffice: it gets its own
+  // item, unless a granted Backoffice group already leads there.
+  const panelInGroups = granted.some(item => isNavItemActive(item, TEACHER_PANEL_ITEM.path));
+  const panel = can('openTeacherPanel') && !panelInGroups ? [TEACHER_PANEL_ITEM] : [];
+  const extra = [...panel, ...granted];
   const base = NAVIGATION_BY_ROLE[role];
-  return granted.length > 0 ? { ...base, secondary: [...base.secondary, ...granted] } : base;
+  return extra.length > 0 ? { ...base, secondary: [...base.secondary, ...extra] } : base;
 }
 
 /** Precedence used when a session carries more than one role. */
