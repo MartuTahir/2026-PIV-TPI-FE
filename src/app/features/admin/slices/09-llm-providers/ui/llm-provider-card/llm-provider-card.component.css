@@ -212,11 +212,6 @@
   justify-content: space-between;
 }
 
-/* The bar takes the whole line under the two figures; a narrow card wraps the balance under spent. */
-.usage.consumption .meter {
-  flex: 1 0 100%;
-}
-
 .spent-line {
   display: flex;
   flex-wrap: wrap;
@@ -255,4 +250,9 @@
 /* In the list view the bar is a short stub next to the figures, not a full-width line. */
 .row .meter {
   width: 6rem;
+}
+
+/* The bar takes the whole line under the two figures; a narrow card wraps the balance under spent. */
+.usage.consumption .meter {
+  flex: 1 0 100%;
 }

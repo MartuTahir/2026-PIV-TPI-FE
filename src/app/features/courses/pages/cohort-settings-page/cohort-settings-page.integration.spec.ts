@@ -447,11 +447,6 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
   function saveStatus(): string {
     return root().querySelector('p[aria-live]')?.textContent?.trim() ?? '';
   }
-  function saveBarButton(label: string): HTMLButtonElement {
-    return [...root().querySelectorAll<HTMLButtonElement>('generic-button button')].find(button =>
-      button.textContent?.includes(label),
-    )!;
-  }
   function switches(): HTMLInputElement[] {
     return [...root().querySelectorAll<HTMLInputElement>('generic-switch input')];
   }

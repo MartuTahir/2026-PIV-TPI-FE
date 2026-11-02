@@ -160,11 +160,6 @@ section {
   gap: var(--space-1) var(--space-2);
 }
 
-.model-row.inline .model-name {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
 .card-summary:has(.model-row.inline) {
   min-height: 0;
 }
@@ -697,6 +692,11 @@ generic-select {
 /* A long "model · provider" wraps inside the box instead of widening the drawer. */
 .single-tiers .model-name {
   overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.model-row.inline .model-name {
   white-space: normal;
   overflow-wrap: anywhere;
 }
