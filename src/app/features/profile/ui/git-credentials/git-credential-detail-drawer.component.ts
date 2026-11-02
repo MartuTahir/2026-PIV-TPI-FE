@@ -162,6 +162,13 @@ export class GitCredentialDetailDrawerComponent {
       return [];
     }
     const t = this.i18n;
+    const challengeTitle = credential.challengeTitle?.trim();
+    let challengeValue = t.t('profile.gitCredentials.credential.openChallenge');
+    if (!credential.challengeAccessible) {
+      challengeValue = t.t('profile.gitCredentials.credential.challengeUnavailable');
+    } else if (challengeTitle) {
+      challengeValue = challengeTitle;
+    }
     return [
       {
         key: 'name',
@@ -176,7 +183,7 @@ export class GitCredentialDetailDrawerComponent {
       {
         key: 'challenge',
         label: t.t('profile.gitCredentials.detail.fields.challenge'),
-        value: credential.challengeTitle,
+        value: challengeValue,
       },
       {
         key: 'group',

@@ -91,7 +91,14 @@ export class GitCredentialItemComponent {
   });
   /** The group reference is deleted: keep the historical name, marked as deleted. */
   readonly groupDeleted = computed(() => this.credential().group?.deleted === true);
-  readonly challengeText = computed(() => this.credential().challengeTitle);
+  readonly challengeAccessible = computed(() => this.credential().challengeAccessible);
+  readonly challengeText = computed(() => {
+    const title = this.credential().challengeTitle?.trim();
+    if (title) {
+      return title;
+    }
+    return null;
+  });
   readonly selectLabel = computed(() => this.credential().deviceLabel);
 
   onSelected(checked: boolean): void {

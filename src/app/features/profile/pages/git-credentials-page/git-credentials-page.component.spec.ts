@@ -180,8 +180,99 @@ describe('GitCredentialsPageComponent', () => {
     expect(host.textContent).toContain('abcdef…');
     expect(host.textContent).toContain('Desafío práctico');
     expect(host.textContent).toContain('Notebook');
-    expect(host.textContent).toContain(i18n.t('profile.gitCredentials.status.active'));
     expect(host.textContent).not.toContain('secret');
+  });
+
+  it('links an accessible challenge with a missing title using the alternative label', () => {
+    render([credential({ challengeTitle: null })]);
+
+    const link = [...host.querySelectorAll<HTMLAnchorElement>('generic-table a')].find(
+      element =>
+        element.textContent?.trim() === i18n.t('profile.gitCredentials.credential.openChallenge'),
+    );
+    expect(link).toBeDefined();
+    expect(link?.getAttribute('href')).toContain('/o/tup/challenges/practical/edit/challenge-1');
+    expect(host.textContent).not.toContain(
+      i18n.t('profile.gitCredentials.credential.challengeUnavailable'),
+    );
+  });
+
+  it('treats a blank challenge title as missing for an accessible challenge', () => {
+    render([credential({ challengeTitle: '   ' })]);
+
+    const link = [...host.querySelectorAll<HTMLAnchorElement>('generic-table a')].find(
+      element =>
+        element.textContent?.trim() === i18n.t('profile.gitCredentials.credential.openChallenge'),
+    );
+    expect(link).toBeDefined();
+    expect(host.textContent).not.toContain(
+      i18n.t('profile.gitCredentials.credential.challengeUnavailable'),
+    );
+  });
+
+  it('hides the title and link of an inaccessible challenge even with an inconsistent title', () => {
+    render([credential({ challengeAccessible: false, challengeTitle: 'Inconsistent title' })]);
+
+    expect(host.textContent).not.toContain('Inconsistent title');
+    expect(host.querySelector('generic-table a')).toBeNull();
+    expect(host.textContent).toContain(
+      i18n.t('profile.gitCredentials.credential.challengeUnavailable'),
+    );
+  });
+
+  it('derives the challenge filter from accessible challenges only', () => {
+    render([
+      credential({ challengeTitle: null }),
+      credential({
+        authorizationId: 'auth-2',
+        challengeId: 'challenge-2',
+        challengeTitle: 'Hidden challenge',
+        challengeAccessible: false,
+      }),
+    ]);
+
+    const options = fixture.componentInstance.challengeOptions();
+    expect(options).toContainEqual({
+      value: 'challenge-1',
+      label: i18n.t('profile.gitCredentials.credential.openChallenge'),
+    });
+    expect(options.some(option => option.value === 'challenge-2')).toBe(false);
+    expect(options.some(option => option.label === 'Hidden challenge')).toBe(false);
+  });
+
+  it('links the challenge from the detail with the alternative label when its title is missing', () => {
+    const item = credential({ challengeTitle: null });
+    render([item]);
+    fixture.componentInstance.openDetail(item);
+    fixture.detectChanges();
+
+    const drawer = host.querySelector('app-git-credential-detail-drawer');
+    const link = [...(drawer?.querySelectorAll<HTMLAnchorElement>('a') ?? [])].find(
+      element =>
+        element.textContent?.trim() === i18n.t('profile.gitCredentials.credential.openChallenge'),
+    );
+    expect(link).toBeDefined();
+    expect(link?.getAttribute('href')).toContain('/o/tup/challenges/practical/edit/challenge-1');
+    expect(drawer?.textContent).not.toContain(
+      i18n.t('profile.gitCredentials.credential.challengeUnavailable'),
+    );
+  });
+
+  it('hides the challenge title and link in the detail when it is inaccessible', () => {
+    const item = credential({
+      challengeAccessible: false,
+      challengeTitle: 'Inconsistent title',
+    });
+    render([item]);
+    fixture.componentInstance.openDetail(item);
+    fixture.detectChanges();
+
+    const drawer = host.querySelector('app-git-credential-detail-drawer');
+    expect(drawer?.textContent).not.toContain('Inconsistent title');
+    expect(drawer?.querySelector('a[href*="/challenges/practical/edit/"]')).toBeNull();
+    expect(drawer?.textContent).toContain(
+      i18n.t('profile.gitCredentials.credential.challengeUnavailable'),
+    );
   });
 
   it('shows the legacy prefix, no expiration and the incomplete-history marker', () => {
@@ -196,18 +287,53 @@ describe('GitCredentialsPageComponent', () => {
 
     expect(host.textContent).toContain(i18n.t('profile.gitCredentials.credential.legacyPrefix'));
     expect(host.textContent).toContain(i18n.t('profile.gitCredentials.credential.neverExpires'));
+    detail.value.set(single(credential({ historyComplete: false })));
+    fixture.componentInstance.openDetail(credential());
+    fixture.detectChanges();
     expect(host.textContent).toContain(i18n.t('profile.gitCredentials.detail.historyIncomplete'));
   });
 
-  it('uses the server order and sends the default 6-card page with the contract filters', () => {
+  it('shows a table and requests eight credentials per page', () => {
     render();
 
     expect(filtersFn()).toMatchObject({
       sort: 'created_at_desc',
       page: 0,
-      pageSize: 6,
+      pageSize: 8,
     });
-    expect(host.querySelectorAll('app-git-credential-item')).toHaveLength(1);
+    expect(host.querySelectorAll('generic-table tbody tr')).toHaveLength(1);
+    expect(host.querySelector('generic-view-toggle')).toBeNull();
+    expect(host.querySelectorAll('generic-table th').length).toBe(9);
+    const headers = [...host.querySelectorAll('generic-table th')].map(header =>
+      header.textContent?.trim(),
+    );
+    expect(headers[2]).toBe(i18n.t('profile.gitCredentials.detail.fields.status'));
+    expect(host.querySelector('generic-table tbody')?.textContent).toContain(
+      i18n.t('profile.gitCredentials.status.active'),
+    );
+    expect(host.querySelector('generic-table th')?.textContent?.trim()).toBe('');
+    expect(host.querySelector('generic-table')?.textContent).toContain(
+      i18n.t('profile.gitCredentials.detail.fields.createdAt'),
+    );
+    expect(host.querySelector('generic-table')?.textContent).toContain(i18n.t('kit.table.actions'));
+    expect(
+      host.querySelector('generic-table input[type="checkbox"]')?.closest('label')?.textContent,
+    ).toContain('Notebook personal');
+  });
+
+  it('opens the detail from its row without showing a revoke button in the table', () => {
+    render();
+    const button = [...host.querySelectorAll<HTMLButtonElement>('generic-table button')].find(
+      element => element.textContent?.trim() === i18n.t('profile.gitCredentials.list.viewDetails'),
+    );
+    expect(button).toBeDefined();
+    button?.click();
+    fixture.detectChanges();
+    expect(service['revokeCredential']).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.detailId()).toBe('auth-1');
+    expect(host.querySelector('generic-table')?.textContent).not.toContain(
+      i18n.t('profile.gitCredentials.list.revoke'),
+    );
   });
 
   it('debounces search, resets the page and clears the selection', () => {

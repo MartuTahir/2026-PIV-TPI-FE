@@ -191,6 +191,36 @@ describe('GitCredentialsPageComponent tenant isolation (real HttpTestingControll
     await flushPage('user-2 row');
   });
 
+  it('ignores a pending mutation callback across an A -> B -> A round trip with the same string key', async () => {
+    render();
+    await flushPage('org-a row');
+    const component = fixture.componentInstance;
+    component.toggleSelection('auth-org-a row', true);
+    component.askRevokeSelected();
+    component.runConfirmed();
+    const mutation = http.expectOne(
+      request => request.url === `${AUTHORIZATIONS}/revocations` && request.method === 'POST',
+    );
+
+    org.set('org-b');
+    fixture.detectChanges();
+    org.set('org-a');
+    fixture.detectChanges();
+    await flushPage('org-a current');
+
+    mutation.flush({
+      data: { revoked_count: 1, cancelled_bootstrap_count: 0 },
+      success: true,
+      timestamp: '2026-11-01T15:00:00Z',
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    fixture.detectChanges();
+
+    expect(component.mutationNotice()).toBeNull();
+    expect(component.mutationError()).toBeNull();
+    expect(component.selectedCount()).toBe(0);
+  });
+
   it('a round trip A -> B -> A accepts only the current generation and ignores the late first response', async () => {
     const host = render();
     const first = pending(AUTHORIZATIONS)[0];

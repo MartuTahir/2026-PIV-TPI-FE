@@ -12,11 +12,14 @@ import {
   untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 
 import {
+  GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericCheckbox,
   GenericCard,
   GenericConfirmModal,
   GenericDateTimeField,
@@ -29,12 +32,15 @@ import {
   GenericTabItem,
   GenericTabs,
   GenericTitle,
-  GenericViewToggle,
-  ViewMode,
+  GenericTable,
+  GenericTableCell,
+  GenericTableColumn,
+  GenericTableRow,
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { userErrorMessage } from '../../../../core/http/user-error-message';
+import { LocalDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
@@ -59,7 +65,6 @@ import {
 import { GitCredentialsService } from '../../data-access/git-credentials.service';
 import { GitActivityListComponent } from '../../ui/git-credentials/git-activity-list.component';
 import { GitCredentialDetailDrawerComponent } from '../../ui/git-credentials/git-credential-detail-drawer.component';
-import { GitCredentialItemComponent } from '../../ui/git-credentials/git-credential-item.component';
 import {
   GitGroupFormDrawerComponent,
   GroupFormMode,
@@ -70,8 +75,6 @@ import {
   GROUP_PICKER_NONE,
 } from '../../ui/git-credentials/git-group-picker.component';
 
-const VIEW_KEY = 'tpi.view.profile.gitCredentials';
-const CARDS_PAGE_SIZE = 6;
 const LIST_PAGE_SIZE = 8;
 const GROUPS_PAGE_SIZE = 8;
 const PICKER_PAGE_SIZE = 8;
@@ -85,7 +88,7 @@ function buildChallengeHref(
   credential: GitCredential,
   organizationSlug: string | null,
 ): string | null {
-  if (!credential.challengeAccessible || !credential.challengeTitle) {
+  if (!credential.challengeAccessible || !credential.challengeId) {
     return null;
   }
   const path = `/challenges/practical/edit/${encodeURIComponent(credential.challengeId)}`;
@@ -99,14 +102,6 @@ type ConfirmState =
   | { readonly kind: 'revokeAll' }
   | { readonly kind: 'revokeGroup'; readonly group: GitCredentialGroup }
   | { readonly kind: 'deleteGroup'; readonly group: GitCredentialGroup };
-
-function savedView(): ViewMode {
-  try {
-    return localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards';
-  } catch {
-    return 'cards';
-  }
-}
 
 /** Destroys a resource ref when the test double provides it; the real one always does. */
 interface Destroyable {
@@ -136,8 +131,10 @@ function instantOf(value: string): string | undefined {
   selector: 'app-git-credentials-page',
   imports: [
     ErrorStateComponent,
+    GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericCheckbox,
     GenericCard,
     GenericConfirmModal,
     GenericDateTimeField,
@@ -148,12 +145,14 @@ function instantOf(value: string): string | undefined {
     GenericSkeleton,
     GenericTabs,
     GenericTitle,
-    GenericViewToggle,
+    GenericTable,
+    GenericTableCell,
     GitActivityListComponent,
     GitCredentialDetailDrawerComponent,
-    GitCredentialItemComponent,
     GitGroupFormDrawerComponent,
     GitGroupPickerComponent,
+    LocalDateTimePipe,
+    RouterLink,
     TPipe,
   ],
   templateUrl: './git-credentials-page.component.html',
@@ -172,10 +171,9 @@ export class GitCredentialsPageComponent {
   readonly canWrite = computed(() => this.permissions.can('manageChallengeGitAuthorizations'));
   private readonly hasOrganization = computed(() => this.tokenStore.organizationId() != null);
 
-  readonly skeletons = Array.from({ length: CARDS_PAGE_SIZE }, (_, index) => index);
+  readonly skeletons = Array.from({ length: LIST_PAGE_SIZE }, (_, index) => index);
   readonly tab = signal<string>('credentials');
-  readonly view = signal<ViewMode>(savedView());
-  readonly pageSize = computed(() => (this.view() === 'cards' ? CARDS_PAGE_SIZE : LIST_PAGE_SIZE));
+  readonly pageSize = signal(LIST_PAGE_SIZE);
 
   readonly searchDraft = signal('');
   private readonly search = signal('');
@@ -293,6 +291,27 @@ export class GitCredentialsPageComponent {
   readonly detailHistory = this.resourceView(() => this.detailHistoryRef());
 
   readonly credentialsData = computed(() => this.safeValue(this.credentialsRef())?.data ?? []);
+  readonly credentialRows = computed<GenericTableRow[]>(() =>
+    this.credentialsData().map(credential => ({ id: credential.authorizationId })),
+  );
+  readonly credentialColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    return [
+      { key: 'selection', header: '', width: '4rem' },
+      ...(
+        ['name', 'status', 'prefix', 'challenge', 'group', 'createdAt', 'expiresAt'] as const
+      ).map(key => ({
+        key,
+        header: this.i18n.t(`profile.gitCredentials.detail.fields.${key}`),
+      })),
+      { key: 'details', header: this.i18n.t('kit.table.actions') },
+    ];
+  });
+
+  credentialOf(row: GenericTableRow): GitCredential | undefined {
+    return this.credentialsData().find(credential => credential.authorizationId === row['id']);
+  }
+
   readonly credentialsTotal = computed(
     () => this.safeValue(this.credentialsRef())?.pagination.totalItems ?? 0,
   );
@@ -481,16 +500,17 @@ export class GitCredentialsPageComponent {
     const labels = this.savedChallengeLabels();
     const seen = new Set<string>();
     for (const credential of this.credentialsData()) {
-      if (!credential.challengeId || seen.has(credential.challengeId)) {
+      if (
+        !credential.challengeAccessible ||
+        !credential.challengeId ||
+        seen.has(credential.challengeId)
+      ) {
         continue;
       }
       seen.add(credential.challengeId);
       options.push({
         value: credential.challengeId,
-        label:
-          credential.challengeTitle ??
-          labels[credential.challengeId] ??
-          this.i18n.t('profile.gitCredentials.credential.challengeUnavailable'),
+        label: this.challengeLabel(credential),
       });
     }
     const selected = this.challengeFilter();
@@ -645,16 +665,6 @@ export class GitCredentialsPageComponent {
     this.groups.reload();
     this.pickerGroups.reload();
     this.summary.reload();
-  }
-
-  setView(mode: ViewMode): void {
-    this.view.set(mode);
-    this.page.set(0);
-    try {
-      localStorage.setItem(VIEW_KEY, mode);
-    } catch {
-      // A blocked storage only loses the preference, never the screen.
-    }
   }
 
   setSearch(value: string): void {
@@ -828,6 +838,15 @@ export class GitCredentialsPageComponent {
 
   challengeHref(credential: GitCredential): string | null {
     return buildChallengeHref(credential, this.tokenStore.organizationSlug());
+  }
+
+  /** Visible label of an accessible challenge; a missing title never hides the link. */
+  challengeLabel(credential: GitCredential): string {
+    const title = credential.challengeTitle?.trim();
+    if (title) {
+      return title;
+    }
+    return this.i18n.t('profile.gitCredentials.credential.openChallenge');
   }
 
   openRenameGroup(group: GitCredentialGroup): void {

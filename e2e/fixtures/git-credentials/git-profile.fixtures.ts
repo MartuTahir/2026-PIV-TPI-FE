@@ -256,6 +256,9 @@ export class FakeGitProfileBackend {
   activities = seedActivities();
   readonly writes: GitWrite[] = [];
   readonly unexpected: string[] = [];
+  /** Test switches: force a failed group create or a failed group page read. */
+  groupCreateFailure = false;
+  groupListFailure = false;
   private editorMode = false;
 
   /** Adds the minimum practical-authoring answers so the edit page can open its Clonar drawer. */
@@ -371,7 +374,7 @@ export class FakeGitProfileBackend {
           bootstrap_code: 'boot-e2e',
           clone_url: 'https://git.example.test/repo.git',
           exchange_url: 'https://api.example.test/git/exchange',
-          expires_at: '2026-11-01T16:00:00Z',
+          expires_at: '2099-01-01T00:00:00Z',
           command: 'full windows',
           bash_command: 'full bash',
           short_command: 'short windows',
@@ -536,14 +539,33 @@ export class FakeGitProfileBackend {
       return;
     }
     if (method === 'GET' && path === `${BASE}/credential-groups`) {
+      if (this.groupListFailure) {
+        await route.fulfill({
+          status: 500,
+          json: { status: 500, code: 'SERVICE_UNAVAILABLE' },
+        });
+        return;
+      }
       const q = (query.get('q') ?? '').toLowerCase();
       const filtered = this.groups.filter(group => !q || group.name.toLowerCase().includes(q));
       await route.fulfill({ json: pageOf(filtered, page, pageSize) });
       return;
     }
     if (method === 'POST' && path === `${BASE}/credential-groups`) {
-      const name = String(body()['name'] ?? '').trim();
       this.writes.push({ method, path, body: body() });
+      if (this.groupCreateFailure) {
+        await route.fulfill({
+          status: 409,
+          json: {
+            type: 'https://tpi.utn.frc/errors/conflict',
+            title: 'Conflict',
+            status: 409,
+            code: 'GIT_CREDENTIAL_GROUP_NAME_CONFLICT',
+          },
+        });
+        return;
+      }
+      const name = String(body()['name'] ?? '').trim();
       const group: WireGroup = {
         group_id: `55555555-5555-4555-8555-${String(this.groups.length + 1).padStart(12, '0')}`,
         name,

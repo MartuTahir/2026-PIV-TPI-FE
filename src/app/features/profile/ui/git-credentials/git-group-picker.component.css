@@ -11,4 +11,11 @@
 .pagination {
   display: flex;
   justify-content: center;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.pagination generic-pagination {
+  width: 100%;
+  min-width: 16rem;
 }
