@@ -378,7 +378,7 @@ export class IntegrityReviewPageComponent {
   );
   /**
    * Back to where the professor came from: the tracking of the challenge in that course, or the
-   * corrections of the course; opened on its own, the crumb above decides. A tree, not a path: the
+   * gradebook of the course; opened on its own, the crumb above decides. A tree, not a path: the
    * tracking carries its course in the query.
    */
   protected readonly backLink = computed(() => {
@@ -389,12 +389,12 @@ export class IntegrityReviewPageComponent {
       ? this.router.createUrlTree(['/challenges', challengeId, 'tracking'], {
           queryParams: { cohortId },
         })
-      : this.router.createUrlTree(['/courses', cohortId, 'grades', 'corrections']);
+      : this.router.createUrlTree(['/courses', cohortId, 'grades']);
   });
   protected readonly backLabel = computed(() => {
     if (!this.cohortId()) return undefined;
     return this.i18n.t(
-      this.originChallengeId() ? 'submissionTracking.title' : 'manualCorrection.title',
+      this.originChallengeId() ? 'submissionTracking.title' : 'courses.routes.grades.title',
     );
   });
   /** The queue takes what the window leaves, so the pager stays at the bottom however many attempts. */
@@ -408,7 +408,7 @@ export class IntegrityReviewPageComponent {
 
   constructor() {
     // Opened from a course, the crumb above the page goes back to where the professor came from: the
-    // tracking of the challenge in that course, or the corrections of the course.
+    // tracking of the challenge in that course, or the gradebook of the course.
     inject(BreadcrumbService).bindParentCrumb(() => {
       const cohortId = this.cohortId();
       if (!cohortId) return null;
@@ -419,8 +419,8 @@ export class IntegrityReviewPageComponent {
             path: `/challenges/${challengeId}/tracking?cohortId=${cohortId}`,
           }
         : {
-            label: this.i18n.t('manualCorrection.title'),
-            path: `/courses/${cohortId}/grades/corrections`,
+            label: this.i18n.t('courses.routes.grades.title'),
+            path: `/courses/${cohortId}/grades`,
           };
     });
     // The service outlives the page: every visit says which course and challenge it is about.

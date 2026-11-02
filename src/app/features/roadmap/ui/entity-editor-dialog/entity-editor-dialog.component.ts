@@ -149,6 +149,7 @@ import {
 } from '../requirements-rule-panel/requirements-rule-panel.component';
 import type { RuleCandidate } from '../../domain/unlock-rules';
 import { Icon3dComponent } from '../icon-3d/icon-3d.component';
+import type { RoadmapIconKey } from '../icon-3d/icon-3d-geometries';
 import { MonacoEditorComponent } from '../../../challenges/practical-challenges/ui/monaco/monaco-editor.component';
 import { ATTACHMENT_TYPE_LABEL, ICON_KEY_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
@@ -2222,9 +2223,17 @@ export class EntityEditorDialogComponent implements OnInit {
   /** Whether the node is an exam right now (backend `EXAM`, the `boss` type in the front). */
   readonly isExamChosen = computed(() => this.isExam());
 
-  /** Icon the header tile and the picker show: the chosen one, or the type's own. */
-  readonly effectiveIconKey = computed<IconKey>(
-    () => this.iconKey() ?? defaultIconKeyOf(this.nodeType()),
+  /**
+   * Whether the icon is decided by the node itself. A recovery node always wears the heart: it
+   * gives a life back, so the teacher cannot dress the one node with a fixed meaning.
+   */
+  readonly iconLocked = computed(
+    () => this.kind() === 'node' && (this.recoveryOnly() || this.livesPolicy() === 'RECOVERY'),
+  );
+
+  /** Icon the header tile and the picker show: the chosen one, the type's own, or the heart. */
+  readonly effectiveIconKey = computed<RoadmapIconKey>(() =>
+    this.iconLocked() ? 'recovery-heart' : (this.iconKey() ?? defaultIconKeyOf(this.nodeType())),
   );
 
   /** Whether the node options section is open; closed by default, its summary says the state. */
@@ -2302,6 +2311,8 @@ export class EntityEditorDialogComponent implements OnInit {
 
   /** Stores the icon the picker reports, ignoring a value the catalogue does not know. */
   setIconKey(value: string): void {
+    // A recovery node keeps the heart whatever the control says.
+    if (this.iconLocked()) return;
     if ((ICON_KEYS as readonly string[]).includes(value)) this.iconKey.set(value as IconKey);
   }
 

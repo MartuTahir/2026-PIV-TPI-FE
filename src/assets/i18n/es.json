@@ -505,7 +505,8 @@
       "COURSE_INVITATION_NOTHING_TO_RESEND": "Ninguna de esas invitaciones se puede reenviar en su estado actual. Recargá la lista.",
       "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "Ya existe un grupo con ese nombre. Elegí otro nombre.",
       "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "No se puede aumentar el permiso de una credencial ya emitida. Creá una nueva desde el desafío.",
-      "GIT_CREDENTIAL_INACTIVE": "La credencial está vencida o revocada y no se puede modificar su permiso."
+      "GIT_CREDENTIAL_INACTIVE": "La credencial está vencida o revocada y no se puede modificar su permiso.",
+      "ROADMAP_NODE_CHALLENGE_NOT_OWNER": "Ese desafío lo creó otro docente: solo podés asignar los tuyos."
     },
     "byStatus": {
       "400": "No pudimos procesar lo que enviaste. Revisá los datos e intentá de nuevo.",
@@ -1439,14 +1440,24 @@
       "aiAdjustment": "Ajuste por uso de IA ({{ score }}): {{ delta }} XP",
       "capAdjustment": "Ajuste por tope del desafío: {{ delta }} XP",
       "baseExperience": "XP base sin desglose por rúbrica: {{ value }}",
-      "xpBeforeBoost": "XP por criterios antes del boost",
+      "streakDailyBoost": "Racha diaria de {{ count }} {{ unit }} (+{{ percent }} %)",
+      "streakChallengeBoost": "Racha de desafíos de {{ count }} {{ unit }} (+{{ percent }} %)",
+      "streakBoostAnnotation": "boost por racha",
+      "dailyGoalBonus": "Meta diaria ({{ count }}): {{ delta }} XP, +{{ coins }} monedas",
+      "dailyStreakBonus": "Racha diaria ({{ count }}): {{ delta }} XP, +{{ coins }} monedas",
+      "challengeStreakBonus": "Racha de desafíos ({{ count }}): {{ delta }} XP, +{{ coins }} monedas",
+      "streakDayOne": "día",
+      "streakDayOther": "días",
+      "streakChallengeOne": "desafío",
+      "streakChallengeOther": "desafíos",
+      "xpBeforeBoost": "XP por criterios antes de los boosts",
       "xpCriterionTotal": "de {{ total }} XP por criterios",
       "xpBoostAnnotation": "boost del ítem, no suma puntos",
       "xpSegmentAria": "{{ name }}: +{{ xp }} XP",
       "openReview": "Abrir Revisión de la entrega",
       "goToReview": "Ir a Revisión de la entrega para ver {{ name }} (+{{ xp }} XP)",
       "xpBoostName": "Elixir de Sabiduría ({{ multiplier }}×)",
-      "xpBarAria": "XP ganada: {{ awarded }} de {{ max }}. XP por criterios antes del boost: {{ base }}. {{ criteria }}",
+      "xpBarAria": "XP ganada: {{ awarded }} de {{ max }}. XP por criterios antes de los boosts: {{ base }}. {{ criteria }}",
       "baseCriterion": "XP base",
       "xpBoostSegment": "Boost de experiencia ({{ multiplier }}×)",
       "xpBoostItem": "Elixir de Sabiduría ({{ multiplier }}×): {{ delta }} XP",
@@ -12656,7 +12667,6 @@
         "whitelist": "Solicitudes de acceso",
         "parameters": "Parámetros de cursos",
         "legalTerms": "Términos y Condiciones",
-        "iaGovernance": "Alertas de IA",
         "providers": "Proveedores LLM",
         "models": "Modelos LLM",
         "calibration": "Calibración",
@@ -15341,6 +15351,30 @@
       "reachedFirst": "Desempate por llegar primero",
       "shared": "Puesto compartido"
     },
+    "podium3d": {
+      "stageLabel": "Podio 3D de los tres primeros puestos",
+      "loading": "Preparando el podio…",
+      "unavailable": "No pudimos mostrar la escena 3D en este navegador. Los puestos están en las tarjetas de abajo.",
+      "openList": "Ver ranking completo",
+      "closeList": "Cerrar ranking",
+      "panelLabel": "Ranking completo",
+      "controlsLabel": "Controles de la cámara",
+      "zoomIn": "Acercar la cámara",
+      "zoomOut": "Alejar la cámara",
+      "boardTitle": "Clasificación",
+      "emptyStep": "Puesto libre",
+      "viewTable": "Ver clasificación",
+      "backToPodium": "Volver al podio",
+      "dance": "Bailar",
+      "emotes": "Emotes",
+      "previousEmotes": "Emotes anteriores",
+      "nextEmotes": "Más emotes",
+      "useDance": "Usar este baile",
+      "useDanceHint": "Lo verán todos en el podio",
+      "needsCharacter": "Armá tu personaje en el puerto para equipar un baile.",
+      "sceneView": "Ver en 3D",
+      "back": "Volver"
+    },
     "picker": {
       "loading": "Cargando tus cursos...",
       "errorTitle": "No pudimos traer tus cursos",
@@ -15543,9 +15577,9 @@
       },
       "summary": {
         "label": "Estudiantes por zona",
-        "promo": "promocionados",
-        "regular": "regulares",
-        "free": "libres"
+        "promo": "Promocionados",
+        "regular": "Regulares",
+        "free": "Libres"
       }
     },
     "detail": {
@@ -15601,7 +15635,10 @@
         "pending": "Pendiente",
         "failed": "No cumplido",
         "unknown": "Sin dato"
-      }
+      },
+      "characterTitle": "Ficha del personaje",
+      "loadingBadges": "Cargando insignias…",
+      "publicBadgeCount": "Detalle visible solo para su titular y el equipo docente."
     },
     "help": {
       "promo": {
@@ -15610,6 +15647,14 @@
         "step2": "Haber completado el 100% de las actividades obligatorias asignadas.",
         "step3": "No haber perdido vidas en los desafíos con límite de intentos."
       }
+    },
+    "cinematic": {
+      "title": "Presentación del podio",
+      "skip": "Omitir presentación",
+      "replay": "Ver presentación del podio",
+      "level": "Nivel {{ level }}",
+      "badge": "1 insignia",
+      "badges": "{{ count }} insignias"
     }
   },
   "invitation": {
@@ -16899,6 +16944,12 @@
         "step2": "Disponibles: lo que todavía puede usar; ya descuenta lo consumido y lo reservado.",
         "step3": "Estado: aparece solo si hay algo que atender. \"Bloqueado\" significa que no puede usar la IA hasta resolverlo; \"Se activa en su primer uso\" no lo frena."
       },
+      "myAiCredits": {
+        "title": "Tus créditos de IA",
+        "step1": "Disponibles: lo que todavía podés usar con la asistencia de IA. Ya descuenta lo que usaste.",
+        "step2": "Asignados: el total que te dio el equipo docente. Consumidos: lo que ya usaste.",
+        "step3": "Los créditos no son plata: son el límite de cuánto podés usar la IA en este curso."
+      },
       "dashboardSummary": {
         "title": "Resumen de la cohorte",
         "step1": "El Resumen junta los números de toda la cohorte en ocho bloques: matrícula, asistencia, avance, XP semanal, comunidad, riesgo académico, uso de IA y encuestas. Con los filtros podés ver la XP y la asistencia de un alumno en el período que elijas; el uso de IA también sigue ese período.",
@@ -17098,7 +17149,8 @@
       "level": "Nivel {{ level }}",
       "chatAria": "Chat del curso: {{ name }}",
       "chat": "Chat",
-      "xp": "XP"
+      "xp": "XP",
+      "reservedLives": "reservadas: {{ count }}"
     },
     "modality": {
       "VIRTUAL": "Virtual",
@@ -17428,6 +17480,7 @@
       "participants": "Participantes",
       "attendance": "Asistencias",
       "wellbeing": "Bienestar",
+      "myAiCredits": "Mis créditos de IA",
       "grades": "Calificaciones",
       "questionBank": "Banco de preguntas",
       "groups": "Grupos",
@@ -19393,6 +19446,10 @@
         },
         "torso": {
           "hooded": "Encapuchado",
+          "jerseyBelgrano": "Remera celeste y negra",
+          "jerseyIndependiente": "Remera roja y blanca",
+          "jerseyRiver": "Remera blanca y roja",
+          "jerseyMercadoLibre": "Remera amarilla",
           "knight": "Caballero",
           "barbarian": "Bárbaro",
           "mage": "Mago",
@@ -19578,7 +19635,40 @@
       "sceneAria": "Escenario 3D interactivo del muelle",
       "errorTitle": "No pudimos iniciar el muelle 3D",
       "errorInit": "Tu navegador o dispositivo no soporta aceleración 3D WebGL.",
-      "retry": "Reintentar"
+      "retry": "Reintentar",
+      "dances": {
+        "title": "Emotes",
+        "myDances": "Mis emotes",
+        "equippedHint": "Elegí tu emote. Se guarda con tu personaje y se usa en el podio.",
+        "preview": "Probar emote",
+        "stop": "Detener",
+        "loading": "Preparando el emote…",
+        "loadError": "No se pudo cargar el emote. Volvé a intentarlo.",
+        "reducedMotion": "La vista previa de emotes está desactivada por tu preferencia de movimiento reducido.",
+        "belgranoPirata": "Belgrano · Pirata",
+        "sixSeven": "Six Seven",
+        "samba": "Samba",
+        "thriller": "Thriller",
+        "twerk": "Twerk",
+        "breakdance": "Breakdance",
+        "thriller3": "Thriller · Parte 3",
+        "thriller4": "Thriller · Parte 4",
+        "salsa": "Salsa",
+        "swing": "Swing",
+        "headspin": "Giro de cabeza",
+        "breakdanceEnding": "Final de breakdance",
+        "chapaGiratoria": "Chapa giratoria",
+        "taunt": "Provocación",
+        "painGesture": "Gesto de dolor",
+        "guitar": "Tocar guitarra",
+        "strut": "Caminar con estilo",
+        "fishing": "Lanzar la caña",
+        "shooting": "Disparar",
+        "goalkeeperKick": "Saque de arquero",
+        "soccerHeader": "Cabezazo",
+        "hitBackwards": "Golpe hacia atrás",
+        "flipKick": "Patada acrobática"
+      }
     },
     "aiSettings": {
       "agent": {
@@ -19729,6 +19819,7 @@
         "searchChallenge": "Buscar desafío",
         "searchChallengePlaceholder": "Buscar por nombre...",
         "noChallengesFound": "No se encontraron desafíos",
+        "submissions": "Ver entregas",
         "reviewQueue": "Entregas a revisar",
         "recalculate": "Recalcular notas"
       },
@@ -22395,7 +22486,7 @@
     "answer": "Respuesta",
     "help": {
       "title": "Corrección de preguntas abiertas",
-      "step1": "Acá están las respuestas abiertas de tus cuestionarios, agrupadas por desafío. No se muestra quién las escribió, para que la corrección sea justa.",
+      "step1": "Las respuestas abiertas están agrupadas por cuestionario. Al entrar se muestra una respuesta por vez, con su pregunta y los criterios de evaluación disponibles.",
       "step2": "Las sugerencias de la IA solo las ves vos: el alumno ve únicamente la nota y la devolución que le escribas."
     },
     "title": "Corrección de preguntas abiertas",
@@ -22420,6 +22511,15 @@
     "gradeLabel": "Nota (0 a {{ max }})",
     "saving": "Guardando...",
     "settle": "Asentar nota",
+    "saveAndContinue": "Guardar y continuar",
+    "saveAndFinish": "Guardar y finalizar",
+    "saveChange": "Guardar cambio",
+    "leave": {
+      "title": "¿Salir sin guardar la corrección?",
+      "message": "Hay notas o devoluciones sin guardar. Si sales de esta sección se perderán esos cambios.",
+      "confirm": "Salir sin guardar",
+      "cancel": "Seguir corrigiendo"
+    },
     "historyTitle": "Historial auditado de corrección",
     "historyLoading": "Cargando historial...",
     "errorTitle": "No pudimos completar la corrección",
@@ -22445,32 +22545,37 @@
     "group": {
       "untitled": "Desafío sin nombre ({{ position }})",
       "teacherDue": "Tu plazo vence {{ timeLeft }}; después, las respuestas pasan a la IA",
-      "teacherDueWithDate": "Tu plazo vence {{ timeLeft }} ({{ when }})",
       "closes": "La corrección cierra {{ timeLeft }}",
-      "closesWithDate": "La corrección cierra {{ timeLeft }} ({{ when }})",
       "progressLabel": "Avance de la corrección",
       "progress": "{{ done }} de {{ total }} corregidas"
     },
-    "card": {
-      "pending": "{{ count }} por corregir",
-      "period": "Se tomó del {{ from }} al {{ to }}",
-      "until": "Entregas hasta el {{ to }}",
-      "since": "Abierto desde el {{ from }}",
-      "done": "Todo corregido",
-      "start": "Corregir",
-      "review": "Ver corregidas",
-      "urgent": "Vence {{ timeLeft }}",
-      "actionOn": "{{ action }}: {{ subject }}"
-    },
     "focus": {
-      "back": "Volver",
+      "backToTracking": "Volver al seguimiento de entregas",
+      "backToGrades": "Volver a calificaciones",
+      "questionPosition": "Pregunta {{ position }} de {{ total }}",
+      "studentAnswer": "Respuesta del estudiante",
+      "completedAnswers": "Respuestas corregidas",
       "criteriaColumn": "Cómo corregirla",
       "rubric": "Tu rúbrica",
       "position": "Respuesta {{ position }} de {{ total }}",
       "student": "Alumno: {{ name }}",
       "gradedBadge": "Corregida",
       "doneTitle": "¡Listo! Corregiste todas las respuestas de este desafío",
-      "nextChallenge": "Seguir con {{ title }}"
+      "nextChallenge": "Seguir con {{ title }}",
+      "status": "Respuesta {{ position }} de {{ total }} · {{ done }} corregidas · {{ left }} pendientes",
+      "stripLabel": "Respuestas de este desafío",
+      "previous": "Anterior",
+      "previousLabel": "Respuesta anterior",
+      "next": "Siguiente",
+      "nextLabel": "Respuesta siguiente",
+      "stripHint": "Tocá una respuesta para verla o corregirla de nuevo.",
+      "chipScore": "{{ points }}/{{ scale }}",
+      "chipPending": "Pendiente",
+      "chipGradedLabel": "Respuesta {{ position }}, corregida: {{ points }} de {{ scale }}",
+      "chipPendingLabel": "Respuesta {{ position }}, pendiente",
+      "savedNext": "Guardada: {{ points }} de {{ max }}. Ahora respuesta {{ position }} de {{ total }}.",
+      "savedLast": "Guardada: {{ points }} de {{ max }}. No quedan respuestas pendientes.",
+      "savedChange": "Cambio guardado: {{ points }} de {{ max }}."
     },
     "row": {
       "suspect": "Sospechosa",
@@ -22513,7 +22618,7 @@
       "sent": "Lo que le escribiste al alumno",
       "none": "Sin devolución: el alumno solo ve la nota.",
       "label": "Devolución para el alumno (opcional)",
-      "hint": "Es lo único de la corrección que ve el alumno.",
+      "hint": "El estudiante verá la nota y esta devolución.",
       "useAsBase": "Usar la justificación de la IA como base",
       "replaceTitle": "¿Reemplazar la devolución?",
       "replaceMessage": "Se borra lo que escribiste y se pone la justificación de la IA para que la edites.",
@@ -22543,23 +22648,6 @@
       "max": "Máximo",
       "set": "Poner {{ value }} de nota"
     },
-    "view": {
-      "label": "Vista de los desafíos por corregir",
-      "cards": "Tarjetas",
-      "cardsTitle": "Ver los desafíos como tarjetas",
-      "list": "Lista",
-      "listTitle": "Ver los desafíos en una tabla"
-    },
-    "table": {
-      "challenge": "Desafío",
-      "pending": "Estado",
-      "progress": "Corregidas",
-      "teacherDue": "Tu plazo vence",
-      "closes": "La corrección cierra",
-      "action": "Acción"
-    },
-    "listNoun": "desafíos",
-    "listPagination": "Páginas de desafíos por corregir",
     "errors": {
       "forbidden": "No tenés permiso para corregir esta respuesta.",
       "notAvailable": "Esta respuesta no está disponible para corregir desde esta cuenta.",
@@ -23010,6 +23098,7 @@
     "viewDetail": "Ver detalle",
     "challengeUnavailable": "Este desafío todavía no está disponible: tu docente no le asignó uno.",
     "towerPassed": "Torre superada ✅",
+    "recoverLife": "Recuperar vida",
     "repeat": "Repetir",
     "failedScore": "Desaprobado · nota {{ score }}",
     "nextAttemptRisksLife": "Tu próximo intento arriesga una vida",
@@ -23045,6 +23134,10 @@
     "promptTalkTo": "para hablar con {{ name }}",
     "talk": "Hablar",
     "worldLoading": "Cargando…",
+    "worldLoadingSlow": "Sigue cargando… el mundo 3D tarda un poco más en abrir.",
+    "sprintStepLeft": "Paso izquierdo (A o flecha izquierda)",
+    "sprintStepRight": "Paso derecho (D o flecha derecha)",
+    "sprintMax": "¡A todo ritmo!",
     "worldErrorTitle": "No se pudo cargar el mundo",
     "toast": {
       "fogBlockedBy": "Bloqueado: completá primero «{{ title }}» para desbloquear este nodo.",
@@ -23066,7 +23159,11 @@
     "pageHeading": "Unidad del roadmap",
     "castleBackWorlds": "Volver al Archipiélago",
     "castleBackCourses": "Volver a Mis Cursos",
-    "viewChallenge": "Ver desafío"
+    "viewChallenge": "Ver desafío",
+    "reservedLifeOne": "Tenés 1 vida reservada en «{{ title }}». Terminá ese intento para poder usarla.",
+    "reservedLifeMany": "Tenés {{ count }} vidas reservadas en «{{ title }}». Terminá esos intentos para poder usarlas.",
+    "reservedLifeUnknownOne": "Tenés 1 vida reservada por un intento abierto. Terminá ese intento para poder usarla.",
+    "reservedLifeUnknownMany": "Tenés {{ count }} vidas reservadas por intentos abiertos. Terminá esos intentos para poder usarlas."
   },
   "roadmapLabels": {
     "biome": {
@@ -23673,7 +23770,8 @@
       "confirmedShort": "Confirmado",
       "typeLabel": "Práctico",
       "noChallengeYet": "Este nodo todavía no tiene desafío.",
-      "pickChallenge": "Elegir desafío"
+      "pickChallenge": "Elegir desafío",
+      "editQuestionsNotAuthor": "Solo quien creó el desafío puede editar sus preguntas. Si lo creaste recién, publicalo y volvé a abrirlo."
     },
     "nodeOptions": {
       "heading": "Opciones del nodo",
@@ -23778,6 +23876,7 @@
     "material": "Material de la unidad",
     "mandatory": "Lectura obligatoria",
     "icon": "Ícono",
+    "iconLockedRecovery": "El nodo de recuperación usa siempre el corazón: devuelve una vida, así que su icono no se elige.",
     "livesPolicy": "Política de vidas",
     "lives": {
       "consume": "Consume vida",
@@ -24906,7 +25005,9 @@
     "equipSomeGone": "Alguna unidad ya no estaba disponible (por ejemplo, está en uso en un desafío) y no se equipó. El resto se guardó.",
     "equipTooMany": "Mientras tanto se equipó algo desde otro lado y tu equipo ya no entra en la mochila. No se cambió nada: sacá un ítem y probá de nuevo.",
     "noneToEquipTitle": "No tenés ítems para equipar ahora",
-    "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá."
+    "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá.",
+    "reservedIn": "Reservadas por: {{ titles }}",
+    "reservedUnknown": "Reservadas por intentos abiertos"
   },
   "desktopGate": {
     "title": "Esta sección requiere una computadora",
@@ -24917,7 +25018,8 @@
     "streak": "{{ n }} días de racha",
     "streakBest": "Racha máxima: {{ n }} días",
     "streakLost": "Sin racha",
-    "lives": "{{ filled }} de {{ max }} vidas"
+    "lives": "{{ filled }} de {{ max }} vidas",
+    "livesReserved": "reservadas: {{ reserved }}"
   },
   "teacherHome": {
     "bar": "VISTA DEL PROFESOR",
@@ -30679,50 +30781,6 @@
         "server": "El servidor de calibración no responde o tuvo un problema interno. Probá nuevamente en unos instantes.",
         "generic": "No fue posible obtener el estado de calibración del curso. Verificá tu conexión y reintentá."
       }
-    },
-    "alerts": {
-      "title": "Gobernanza de IA",
-      "subtitle": "Alertas de calibración de los cursos sobre los que tenés responsabilidad.",
-      "filterLabel": "Filtrar por curso",
-      "filterPlaceholder": "Identificador del curso",
-      "loading": "Cargando alertas de gobernanza...",
-      "loadErrorTitle": "Error al cargar las alertas",
-      "retry": "Reintentar",
-      "retryAria": "Reintentar la carga de alertas de gobernanza",
-      "emptyRegion": "Sin alertas de gobernanza",
-      "emptyTitle": "No hay alertas de gobernanza",
-      "unread": "Alerta sin leer",
-      "course": "Curso",
-      "detected": "Detectada",
-      "deviation": "Desvío",
-      "openConsole": "Abrir consola",
-      "openConsoleAria": "Abrir la consola de calibración del curso {{ course }}",
-      "markRead": "Marcar como leída",
-      "markReadAria": "Marcar como leída la alerta del curso {{ course }}",
-      "event": {
-        "CURSO_SIN_CALIBRACION": "Curso sin calibración aprobada",
-        "DESVIO_RECALIBRACION": "Desvío en la recalibración"
-      },
-      "severity": {
-        "ADVERTENCIA": "Advertencia",
-        "CRITICA": "Crítica",
-        "label": "Severidad: {{ severity }}"
-      },
-      "loadErrors": {
-        "forbidden": "No tenés permisos para consultar las alertas de gobernanza de la plataforma.",
-        "offline": "No pudimos conectar con el servidor. Comprobá tu conexión a internet e intentá de nuevo.",
-        "server": "El servidor no pudo procesar la solicitud de alertas. Por favor, reintentá en unos momentos.",
-        "generic": "No fue posible obtener las alertas de gobernanza desde el servidor. Reintentá en unos instantes."
-      },
-      "empty": {
-        "filtered": "Ningún curso coincide con el filtro aplicado.",
-        "none": "No hay cursos con problemas de calibración pendientes."
-      },
-      "noun": "alertas",
-      "errors": {
-        "markAsReadTitle": "No pudimos actualizar la alerta",
-        "markAsRead": "No pudimos marcar la alerta como leída. Volvé a presionar «Marcar como leída»; si sigue fallando, recargá la página."
-      }
     }
   },
   "grading": {
@@ -30769,7 +30827,6 @@
     "courseBuilder": "Constructor del curso",
     "badge": "Insignia",
     "survey": "Responder encuesta",
-    "iaAlerts": "Alertas de IA",
     "iaCalibration": "Calibración del curso",
     "notificationTriggers": "Disparadores de notificaciones",
     "chest": "Cofre",
@@ -31940,6 +31997,46 @@
       "total": "Presupuesto total en Créditos",
       "distributable": "Créditos disponibles para repartir",
       "unconfigured": "El presupuesto del curso todavía no está configurado. Las recargas no están disponibles."
+    }
+  },
+  "myAiCredits": {
+    "title": "Mis créditos de IA",
+    "description": "Cuánto te queda para usar la asistencia con IA en este curso.",
+    "balanceTitle": "Tu saldo",
+    "available": "Disponibles",
+    "availableHint": "Créditos que todavía podés usar.",
+    "allocated": "Asignados",
+    "consumed": "Consumidos",
+    "debt": "Usaste {{ amount }} créditos más de los que tenías asignados. Consultá al equipo docente.",
+    "blocked": {
+      "INSUFFICIENT_BUDGET": "Mientras no tengas créditos, la asistencia con IA no va a responder tus consultas. Pedile a tu equipo docente que te asigne más créditos. Podés seguir resolviendo y entregar normalmente.",
+      "PENDING_COURSE_POOL": "Mientras el curso no tenga presupuesto, la asistencia con IA no va a responder tus consultas. Avisale a tu equipo docente. Podés seguir resolviendo y entregar normalmente."
+    },
+    "updated": "Actualizado: {{ date }}",
+    "history": {
+      "title": "Tus movimientos",
+      "reserved": "Tenés {{ amount }} créditos reservados mientras se responden tus solicitudes de IA. No son un consumo: al terminar cada solicitud se descuenta solo lo usado.",
+      "empty": "Todavía no hay movimientos.",
+      "today": "Hoy",
+      "yesterday": "Ayer",
+      "unit": "créditos",
+      "filters": "Filtrar movimientos por fecha",
+      "emptyRange": "No hay movimientos en esas fechas.",
+      "kinds": {
+        "allocation": "Asignación del curso",
+        "topUp": "Recarga",
+        "usage": "Uso de asistencia",
+        "refund": "Reintegro de créditos",
+        "extraCharge": "Cobro adicional",
+        "confirmed": "Costo confirmado",
+        "reservation": "Reserva",
+        "other": "Movimiento registrado"
+      },
+      "notes": {
+        "refund": "El uso costó menos de lo estimado",
+        "extraCharge": "El uso costó más de lo estimado",
+        "confirmed": "Sin cambios en tus créditos"
+      }
     }
   },
   "roadmapSetup": {
@@ -34465,7 +34562,8 @@
       "previous": "Recomendación anterior",
       "next": "Recomendación siguiente",
       "page": "Recomendación {{page}}"
-    }
+    },
+    "livesReserved": "reservadas: {{ count }}"
   },
   "outOfLives": {
     "title": "Te quedaste sin vidas",

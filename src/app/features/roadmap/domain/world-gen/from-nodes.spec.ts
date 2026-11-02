@@ -340,3 +340,29 @@ describe('worldBiomeOf', () => {
     expect(worldBiomeOf(undefined)).toBe('meadow');
   });
 });
+
+describe('recovery node (livesPolicy RECOVERY)', () => {
+  it('marks the module of the node that gives a life back', () => {
+    const world = worldSectionOf(
+      section([
+        node('recover', 'practical-challenge', { livesPolicy: 'RECOVERY' }),
+        node('normal', 'practical-challenge'),
+      ]),
+    );
+
+    expect(world.modules.map(m => [m.id, m.recovery])).toEqual([
+      ['recover', true],
+      ['normal', undefined],
+    ]);
+  });
+
+  it('carries the flag into the placed world that the engine draws', () => {
+    const world = worldSectionOf(
+      section([node('recover', 'practical-challenge', { livesPolicy: 'RECOVERY' })]),
+    );
+    const placed = genSectionWorld(world, 'u1');
+    const tower = placed.modules.find(module => module.moduleId === 'recover');
+
+    expect(tower?.recovery).toBe(true);
+  });
+});

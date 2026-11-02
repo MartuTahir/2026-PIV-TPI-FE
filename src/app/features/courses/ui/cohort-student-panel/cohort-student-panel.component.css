@@ -120,6 +120,15 @@
   }
 }
 
+/* Lives held by an open attempt: the lock and the text say it, never the colour alone. */
+.hud-reserved {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-micro);
+  color: var(--tpi-text-secondary);
+}
+
 /* On a narrow phone or at 200% zoom the row wraps instead of forcing a sideways scroll
    (WCAG 1.4.10); the panel stays reachable with the keyboard either way. */
 @media (width <= 40rem) {

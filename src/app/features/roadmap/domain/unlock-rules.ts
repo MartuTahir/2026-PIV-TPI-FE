@@ -9,6 +9,7 @@ import type {
   Section,
 } from '../data-access/roadmap/roadmap.models';
 import {
+  freeLivesOf,
   isEditableActivity,
   prerequisiteModeOf,
   sectionPath,
@@ -321,10 +322,13 @@ function nodeGateReason(
   const policy = activity.livesPolicy ?? 'STANDARD';
   if (roadmap.archived) return 'course_archived';
   if (activity.available === false) return 'node_unavailable';
-  if (isChallenge && policy === 'RECOVERY' && progress.currentLives > 0) {
+  // Starting an attempt is decided with the lives the student can put in play: one held by an open
+  // attempt is still theirs, but it is already in play.
+  const freeLives = freeLivesOf(progress);
+  if (isChallenge && policy === 'RECOVERY' && freeLives > 0) {
     return 'lives_available';
   }
-  if (isChallenge && policy !== 'RECOVERY' && policy !== 'LLM' && progress.currentLives <= 0) {
+  if (isChallenge && policy !== 'RECOVERY' && policy !== 'LLM' && freeLives <= 0) {
     return 'no_lives';
   }
   // Without a saved tree, the edges (minus the boundary wiring) under the node's mode are its rule.

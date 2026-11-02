@@ -12,6 +12,8 @@ export interface CourseStats {
   readonly coins: number;
   readonly lives: number;
   readonly maxLives: number;
+  /** Lives held by open attempts: shown as locked, never only by colour. */
+  readonly reservedLives?: number;
 }
 
 /**
