@@ -74,10 +74,7 @@
         [caption]="'admin.backoffice.parameters.catalog.caption' | t"
         [columns]="columns()"
         [rows]="pagedRows()"
-        [total]="filteredParameters().length"
-        [page]="page()"
         [searchable]="false"
-        [pageSize]="pageSize()"
         [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"
       >
         <ng-template genericTableCell="key" let-row>
