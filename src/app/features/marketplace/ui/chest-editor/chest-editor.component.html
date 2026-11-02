@@ -33,11 +33,17 @@
           </fieldset>
         }
         @case (2) {
-          <fieldset class="pane placeholder-pane" tabindex="-1">
-            <legend class="pane-title">
+          <fieldset class="pane" tabindex="-1">
+            <legend class="tpi-sr-only">
               {{ 'marketplace.chests.editor.steps.rarities' | t }}
             </legend>
-            <p class="pane-hint">{{ 'marketplace.chests.editor.pending.rarities' | t }}</p>
+            <app-chest-step-rarities
+              [form]="value()"
+              [view]="raritiesView()"
+              [isFrozen]="frozen()"
+              [touched]="raritiesStepTouched()"
+              (formChange)="patch($event)"
+            />
           </fieldset>
         }
         @case (3) {
@@ -67,6 +73,7 @@
   <app-chest-preview
     [form]="value()"
     [prizes]="prizeItems()"
+    [summary]="raritiesView().summary"
     [canRemove]="!frozen()"
     (prizeRemoved)="removePrize($event)"
   />

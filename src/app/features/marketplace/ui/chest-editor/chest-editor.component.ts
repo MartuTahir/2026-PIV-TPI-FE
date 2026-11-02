@@ -31,6 +31,7 @@ import {
   removeChestEditorPrize,
   resuggestChestRarities,
   validateChestPrizesStep,
+  validateChestRaritiesStep,
 } from '../../data-access/chest-editor-form';
 import {
   ChestCatalogOffer,
@@ -38,6 +39,7 @@ import {
   ChestEditorPrizeItem,
   chestEditorPrizeItems,
 } from '../../data-access/chest-editor-prizes';
+import { ChestRaritiesView, chestRaritiesView } from '../../data-access/chest-editor-rarities';
 import { toChestOfferOptions } from '../../data-access/chest-prize-offers';
 import { ChestResponse } from '../../data-access/chest.models';
 import { publicationState } from '../../data-access/offer-publication';
@@ -48,9 +50,12 @@ import {
   ChestPickerOffer,
   ChestStepPrizesComponent,
 } from './steps/chest-step-prizes/chest-step-prizes.component';
+import { ChestStepRaritiesComponent } from './steps/chest-step-rarities/chest-step-rarities.component';
 
 /** Index of the "prizes" step. */
 const PRIZES_STEP = CHEST_EDITOR_STEPS.indexOf('prizes');
+/** Index of the "rarities" step. */
+const RARITIES_STEP = CHEST_EDITOR_STEPS.indexOf('rarities');
 
 /**
  * 4-step wizard editor for creating and editing course chests (US-14145, Task #14153).
@@ -70,6 +75,7 @@ const PRIZES_STEP = CHEST_EDITOR_STEPS.indexOf('prizes');
     ChestPreviewComponent,
     ChestStepDataComponent,
     ChestStepPrizesComponent,
+    ChestStepRaritiesComponent,
     TPipe,
   ],
   templateUrl: './chest-editor.component.html',
@@ -113,6 +119,7 @@ export class ChestEditorComponent {
   readonly step = signal<number>(0);
   readonly dataStepTouched = signal<boolean>(false);
   readonly prizesStepTouched = signal<boolean>(false);
+  readonly raritiesStepTouched = signal<boolean>(false);
 
   /** The course offers of the prize grid: the prize rule (#14146) and the catalog card. */
   readonly pickerOffers = computed<readonly ChestPickerOffer[]>(() => {
@@ -157,6 +164,11 @@ export class ChestEditorComponent {
       this.offerInfos(),
       this.i18n,
     ),
+  );
+
+  /** The rarity columns with the probability of each prize and the average value of a draw. */
+  readonly raritiesView = computed<ChestRaritiesView>(() =>
+    chestRaritiesView(this.value(), this.prizeItems(), this.prizeValues()),
   );
 
   /**
@@ -211,6 +223,11 @@ export class ChestEditorComponent {
   readonly isLastStep = computed<boolean>(() => this.step() === CHEST_EDITOR_STEPS.length - 1);
 
   patch(changes: Partial<ChestEditorFormValue>): void {
+    // The prizes and the weights of a published or deactivated chest are fixed.
+    if (this.frozen() && (changes.prizes !== undefined || changes.rarityWeights !== undefined)) {
+      const { prizes: _prizes, rarityWeights: _weights, ...rest } = changes;
+      changes = rest;
+    }
     this.value.update(current => {
       const next = { ...current, ...changes };
       // A new price suggests the rarities again, except in a chest whose prizes are fixed.
@@ -287,6 +304,11 @@ export class ChestEditorComponent {
     if (index === PRIZES_STEP && !this.frozen()) {
       this.prizesStepTouched.set(true);
       return !validateChestPrizesStep(this.value(), this.blockedPrizeNames()).prizes;
+    }
+    if (index === RARITIES_STEP && !this.frozen()) {
+      this.raritiesStepTouched.set(true);
+      const errors = validateChestRaritiesStep(this.value());
+      return !errors.weights && !errors.draw;
     }
     return true;
   }
