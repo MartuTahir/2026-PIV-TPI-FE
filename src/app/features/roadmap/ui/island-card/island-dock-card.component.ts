@@ -57,7 +57,7 @@ import { islandImage, islandLook, islandMotion } from './island-look';
         <!-- The whole description, in a bubble over the card while its title is hovered or focused. -->
         <span class="island-tip" id="island-tip" role="tooltip">
           <strong class="island-tip-title">{{ section().title }}</strong>
-          {{ description }}
+          <span class="island-tip-text">{{ description }}</span>
         </span>
       }
       <div class="island-row">

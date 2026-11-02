@@ -1287,6 +1287,27 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
       expect(toastError).not.toHaveBeenCalled();
     });
 
+    it('shows missing course Git configuration without asking the student to link an account', () => {
+      openConfirmed(command);
+      httpTesting.expectOne(gateUrl).flush(eligible);
+      httpTesting.expectOne(intentos).flush(
+        {
+          status: 422,
+          type: 'https://tpi.utn.frc/errors/course-git-not-configured',
+          code: 'PRACTICAL_COURSE_GIT_NOT_CONFIGURED',
+          detail: 'PRIVATE backend detail',
+        },
+        { status: 422, statusText: 'Unprocessable Entity' },
+      );
+
+      expect(handoff.progress()?.phase).toBe('failed');
+      expect(handoff.progress()?.failure).toBe(
+        'Este curso no tiene una organización de Git vinculada. Pedile a quien administra el curso que la vincule y volvé a intentar.',
+      );
+      expect(handoff.progress()?.gitLinkRequired).toBe(false);
+      expect(toastError).not.toHaveBeenCalled();
+    });
+
     it('uses HTTP validation guidance without inferring a Git refusal from a legacy body with no business code', () => {
       openConfirmed(command);
       httpTesting.expectOne(gateUrl).flush(eligible);
