@@ -66,6 +66,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'managePersonalAiKeys',
     'authorChallenges',
     'manageChallengeGitAuthorizations',
+    'viewPersonalGitCredentials',
     'manageChallengeVariants',
     'readChallengeVariants',
     'recalculateGrades',
@@ -360,6 +361,30 @@ describe('PermissionsService · resource-level rules', () => {
         'manageChallengeGitAuthorizations',
       ),
     ).toBe(false);
+  });
+
+  it('reads personal Git credentials only with its exact read code', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.git-authorization.read']).can(
+        'viewPersonalGitCredentials',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.git-authorization.write']).can(
+        'viewPersonalGitCredentials',
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps personal Git credentials closed to students, platform sessions and a denying snapshot', () => {
+    expect(permissionsFor('STUDENT').can('viewPersonalGitCredentials')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('PROFESSOR', 'error', [], null).can('viewPersonalGitCredentials')).toBe(
+      false,
+    );
+    TestBed.resetTestingModule();
+    expect(permissionsFor('PROFESSOR', 'ready', []).can('viewPersonalGitCredentials')).toBe(false);
   });
 
   it('opens the question generator to a professor holding the generation write permission', () => {
