@@ -20,6 +20,7 @@ import { SyncChannelService } from '../../data-access/roadmap/sync-channel.servi
 import { ArchipelagoDockService } from '../../data-access/session/archipelago-dock.service';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import { SectionsService } from '../../../courses/data-access/sections.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import type { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import type { Roadmap } from '../../data-access/roadmap/roadmap.models';
@@ -128,6 +129,8 @@ describe('WorldsComponent (island map)', () => {
         { provide: RoadmapDataPort, useClass: port },
         { provide: Archipelago3dService, useValue: mock3d },
         { provide: CoursesService, useValue: { getCohortById: cohort } },
+        // The descriptions of the units live in Courses; none of these tests needs them.
+        { provide: SectionsService, useValue: { getAllActiveSections: () => of([]) } },
         { provide: CohortContextFacade, useValue: { cohort: signal(cachedCohort) } },
         {
           provide: ActivatedRoute,

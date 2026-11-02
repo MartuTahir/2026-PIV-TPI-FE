@@ -187,6 +187,14 @@ describe('IslandDockCardComponent', () => {
       expect(root.textContent).not.toContain('Sin descripción');
     });
 
+    it('never lets the browser draw its own sign with the name of the unit', () => {
+      for (const description of ['', 'Todo sobre tablas']) {
+        const root = card({ description });
+
+        expect(root.querySelector('.island-title')?.hasAttribute('title')).toBe(false);
+      }
+    });
+
     it('keeps the description of a unit out of the card and in a bubble over the title', () => {
       const root = card({ description: 'Todo sobre tablas' });
       const head = root.querySelector('.island-head');

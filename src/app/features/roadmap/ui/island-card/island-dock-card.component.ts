@@ -80,7 +80,9 @@ import { islandImage, islandLook, islandMotion } from './island-look';
             [attr.tabindex]="section().description ? 0 : null"
             [attr.aria-describedby]="section().description ? 'island-tip' : null"
           >
-            <h2 class="island-title" [attr.title]="section().title">{{ section().title }}</h2>
+            <!-- No title attribute on purpose: the browser would draw its own dark sign with the name
+                 of the unit over the card. The bubble is the only sign. -->
+            <h2 class="island-title">{{ section().title }}</h2>
           </div>
           @if (showStars()) {
             <!-- The stars are the progress of the student: contents read plus challenges passed. -->
