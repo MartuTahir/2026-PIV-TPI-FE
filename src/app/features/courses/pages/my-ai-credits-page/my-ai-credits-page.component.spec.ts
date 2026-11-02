@@ -259,14 +259,34 @@ describe('MyAiCreditsPageComponent', () => {
       'Asignación del curso',
       'Recarga',
       'Uso de asistencia',
-      'Ajuste',
+      'Reintegro de créditos',
       'Movimiento registrado',
     ]) {
       expect(text()).toContain(label);
     }
     expect(text()).toContain('+5.000');
     expect(text()).toContain('-120');
-    expect(text()).not.toMatch(/USD|US\$|CALCULATED|Compra/);
+    expect(text()).not.toMatch(/USD|US\$|CALCULATED|Compra|Ajuste/);
+  });
+
+  it('names a correction by its direction and says why beside the time', async () => {
+    await load(
+      summary(),
+      historyPage([
+        movement('a', 'ADJUSTMENT', 'CREDIT', '140'),
+        movement('b', 'ADJUSTMENT', 'DEBIT', '60'),
+        movement('c', 'RECONCILIATION', 'NONE', '0'),
+      ]),
+    );
+    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.row')].map(
+      row => row.textContent ?? '',
+    );
+    expect(rows[0]).toContain('Reintegro de créditos');
+    expect(rows[0]).toContain('El uso costó menos de lo estimado');
+    expect(rows[1]).toContain('Cobro adicional');
+    expect(rows[1]).toContain('El uso costó más de lo estimado');
+    expect(rows[2]).toContain('Costo confirmado');
+    expect(rows[2]).toContain('Sin cambios en tus créditos');
   });
 
   it('tells the reserved credits only while some are held, and never lists the reservations', async () => {
@@ -288,7 +308,7 @@ describe('MyAiCreditsPageComponent', () => {
       summary(),
       historyPage([{ ...movement('x', 'ADJUSTMENT', 'CREDIT', '0'), posted_delta: null }]),
     );
-    expect(text()).toContain('Ajuste');
+    expect(text()).toContain('Reintegro de créditos');
     expect(text()).toContain('Sin datos');
   });
 

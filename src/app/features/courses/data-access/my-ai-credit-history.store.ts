@@ -11,7 +11,10 @@ import {
 } from '@ngrx/signals';
 
 import { httpStatusOf } from '../../../core/models/problem-details.model';
-import type { StudentCreditMovement } from '../../../shared/ai-credits/data-access/ai-credit.models';
+import type {
+  CreditDirection,
+  StudentCreditMovement,
+} from '../../../shared/ai-credits/data-access/ai-credit.models';
 import { CourseAiCreditsService } from './course-ai-credits.service';
 import type { MyCreditHistoryQuery } from './course-ai-credit.models';
 
@@ -97,8 +100,27 @@ const KIND_GROUPS: Readonly<Record<string, string>> = {
   FIXED_RESERVATION: 'reservation',
 };
 
-export function myCreditKindKey(kind: string): string {
-  return `myAiCredits.history.kinds.${KIND_GROUPS[kind] ?? 'other'}`;
+/**
+ * The group the student reads. An adjustment corrects the charge of a use once its real cost is
+ * known, so its name follows the direction the service sent: credits given back, an extra charge,
+ * or a confirmation that moved nothing.
+ */
+function myCreditGroup(kind: string, direction: CreditDirection): string {
+  const group = KIND_GROUPS[kind] ?? 'other';
+  if (group !== 'adjustment') return group;
+  return direction === 'CREDIT' ? 'refund' : direction === 'DEBIT' ? 'extraCharge' : 'confirmed';
+}
+
+export function myCreditKindKey(kind: string, direction: CreditDirection): string {
+  return `myAiCredits.history.kinds.${myCreditGroup(kind, direction)}`;
+}
+
+/** A short reason beside the time, only for the groups whose name alone may not say why. */
+const GROUP_NOTES: ReadonlySet<string> = new Set(['refund', 'extraCharge', 'confirmed']);
+
+export function myCreditKindNote(kind: string, direction: CreditDirection): string | null {
+  const group = myCreditGroup(kind, direction);
+  return GROUP_NOTES.has(group) ? `myAiCredits.history.notes.${group}` : null;
 }
 
 /** The icon of each group, so the kind of a movement is recognized before reading it. */
@@ -106,10 +128,12 @@ const GROUP_ICONS: Readonly<Record<string, GenericIconName>> = {
   allocation: 'book',
   topUp: 'plus',
   usage: 'bot',
-  adjustment: 'sliders',
+  refund: 'undo',
+  extraCharge: 'trending-up',
+  confirmed: 'check',
   reservation: 'clock',
 };
 
-export function myCreditKindIcon(kind: string): GenericIconName {
-  return GROUP_ICONS[KIND_GROUPS[kind] ?? ''] ?? 'scroll';
+export function myCreditKindIcon(kind: string, direction: CreditDirection): GenericIconName {
+  return GROUP_ICONS[myCreditGroup(kind, direction)] ?? 'scroll';
 }

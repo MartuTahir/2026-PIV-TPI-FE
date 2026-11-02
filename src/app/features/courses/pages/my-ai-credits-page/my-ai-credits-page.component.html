@@ -148,12 +148,16 @@
               @for (item of day.items; track item.id) {
                 <li class="row">
                   <span class="ico" aria-hidden="true">
-                    <generic-icon [name]="kindIcon(item.kind)" [size]="20" />
+                    <generic-icon [name]="kindIcon(item.kind, item.direction)" [size]="20" />
                   </span>
                   <div class="row-main">
-                    <p class="name">{{ kindKey(item.kind) | t }}</p>
+                    <p class="name">{{ kindKey(item.kind, item.direction) | t }}</p>
                     <p class="meta">
                       <time [attr.datetime]="item.occurredAt">{{ item.occurredAt | appTime }}</time>
+                      <!-- The reason of a correction, on the same line so the row stays short. -->
+                      @if (kindNote(item.kind, item.direction); as note) {
+                        · {{ note | t }}
+                      }
                     </p>
                   </div>
                   @if (item.direction !== 'NOT_POSTED') {

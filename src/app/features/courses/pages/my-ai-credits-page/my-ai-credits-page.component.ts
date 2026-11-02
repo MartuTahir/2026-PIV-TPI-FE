@@ -45,6 +45,7 @@ import {
   MyAiCreditHistoryStore,
   myCreditKindIcon,
   myCreditKindKey,
+  myCreditKindNote,
 } from '../../data-access/my-ai-credit-history.store';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 
@@ -132,6 +133,7 @@ export class MyAiCreditsPageComponent {
   });
   readonly kindKey = myCreditKindKey;
   readonly kindIcon = myCreditKindIcon;
+  readonly kindNote = myCreditKindNote;
   private readonly format = inject(RegionalFormatService);
   /**
    * The movements grouped by the day they happened, in the order the service sends them, so the

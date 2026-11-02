@@ -30688,9 +30688,16 @@
         "allocation": "Atribuição do curso",
         "topUp": "Recarga",
         "usage": "Uso da assistência",
-        "adjustment": "Ajuste",
+        "refund": "Reembolso de créditos",
+        "extraCharge": "Cobrança adicional",
+        "confirmed": "Custo confirmado",
         "reservation": "Reserva",
         "other": "Movimento registrado"
+      },
+      "notes": {
+        "refund": "O uso custou menos do que o estimado",
+        "extraCharge": "O uso custou mais do que o estimado",
+        "confirmed": "Sem mudanças nos seus créditos"
       }
     }
   },

@@ -30519,9 +30519,16 @@
         "allocation": "Course allocation",
         "topUp": "Top-up",
         "usage": "Assistance use",
-        "adjustment": "Adjustment",
+        "refund": "Credits refunded",
+        "extraCharge": "Extra charge",
+        "confirmed": "Cost confirmed",
         "reservation": "Reservation",
         "other": "Recorded movement"
+      },
+      "notes": {
+        "refund": "The use cost less than estimated",
+        "extraCharge": "The use cost more than estimated",
+        "confirmed": "No change to your credits"
       }
     }
   },
