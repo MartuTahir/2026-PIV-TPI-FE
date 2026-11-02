@@ -922,6 +922,11 @@ export class RankingPageComponent {
     return { tone: 'warning', key: 'ranking.page.dataStatus.stale', params: { date, time } };
   });
   protected readonly staff = computed(() => this.view()?.role === 'TEACHER');
+  /** Names, file numbers or groups of the staff view could not be read: the table still shows. */
+  protected readonly identityIncomplete = computed(() => {
+    const v = this.view();
+    return v?.role === 'TEACHER' && v.identityIncomplete === true;
+  });
   /** Students in the ranking: those of the picked group, or the enrolled of the course. */
   protected readonly total = computed(() =>
     this.staffGroup() ? this.staffRows().length : (this.view()?.totalEnrolled ?? 0),
