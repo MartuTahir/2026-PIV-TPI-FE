@@ -36,8 +36,9 @@
   width: 100%;
 }
 
-/* TODO(ui-kit): the combobox is an inline box with a 140px minimum, so it keeps its own width
-   instead of filling its cell and spills over the next one. */
+/* ui-review: UI-004; TODO(ui-kit#356): the combobox is an inline box with a 140px minimum, so it keeps its own width
+   instead of filling its cell and spills over the next one. Drop this rule once GenericCombobox
+   has a full-width input. */
 .toolbar generic-combobox ::ng-deep .tpi-combobox {
   display: flex;
   width: 100%;

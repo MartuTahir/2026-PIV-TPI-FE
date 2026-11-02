@@ -224,9 +224,9 @@ export class AdminAuditPageComponent {
    */
   readonly appliedFilters = signal<AuditFilters | null>(null);
   readonly offset = linkedSignal({ source: this.scope, computation: () => 0 });
-  /** Rows per page the ADMIN picked; the backend pages by offset, so changing it starts over. */
   /** Whether the page shows as a table or as cards. */
   readonly view = signal<ViewMode>('list');
+  /** Rows per page the ADMIN picked; the backend pages by offset, so changing it starts over. */
   readonly pageSize = signal(AUDIT_PAGE_SIZE);
   readonly pageSizeOptions = AUDIT_PAGE_SIZE_OPTIONS;
 
