@@ -11,8 +11,8 @@ export interface YouTubeVideoLink {
   readonly videoId: string;
   /** Second to start at (`t=90`, `t=1m30s`), or null when the link has none. */
   readonly startSeconds: number | null;
-  /** True for `youtube-nocookie.com`, a host the RAG rejects as an external video. */
-  readonly noCookieHost: boolean;
+  /** True when the RAG would reject the URL or extract a different video. */
+  readonly needsCanonicalUrl: boolean;
 }
 
 /** What a pasted address is for the external-content forms. */
@@ -38,7 +38,7 @@ export type ExternalContentResolution =
     }
   | { readonly kind: 'blocked'; readonly reason: 'youtube-not-a-video' };
 
-/** Video ids are exactly eleven characters; the same pattern the RAG uses. */
+/** Video ids are exactly eleven URL-safe characters. */
 const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
 /** Paths that carry the id of a video as their first segment. */
 const YOUTUBE_VIDEO_PATH = /^\/(?:shorts|embed|live|v)\/([^/]+)/;
@@ -60,14 +60,18 @@ export function parseYouTubeUrl(raw: string): YouTubeParse {
     kind: 'video',
     videoId,
     startSeconds: startSecondsOf(url),
-    noCookieHost: host === 'no-cookie',
+    needsCanonicalUrl:
+      host === 'no-cookie' ||
+      url.pathname.startsWith('/v/') ||
+      (host === 'youtu-be' &&
+        (!['youtu.be', 'www.youtu.be'].includes(url.hostname) || url.pathname !== `/${videoId}`)) ||
+      (url.searchParams.has('v') && url.searchParams.get('v') !== videoId),
   };
 }
 
 /**
  * `https://www.youtube.com/watch?v=<id>`, keeping the start time. It is used only to rewrite a
- * `youtube-nocookie.com` address, the one YouTube host the RAG does not accept as a video; every
- * other address is published as the teacher wrote it.
+ * video address when the RAG would reject it or extract a different video.
  */
 export function canonicalYouTubeWatchUrl(video: YouTubeVideoLink): string {
   const start = video.startSeconds ? `&t=${video.startSeconds}` : '';
@@ -76,8 +80,7 @@ export function canonicalYouTubeWatchUrl(video: YouTubeVideoLink): string {
 
 /**
  * Decides the type and address to publish for an external content:
- * - a YouTube video is always published as an external video (a `youtube-nocookie.com` address is
- *   rewritten to the watch format the RAG accepts);
+ * - a YouTube video is published as an external video, rewriting incompatible URLs;
  * - a YouTube page that is not a video is blocked, whatever the chosen type;
  * - anything else keeps the type and address the teacher chose.
  */
@@ -94,10 +97,54 @@ export function resolveExternalContent(
     return {
       kind: 'ok',
       type: 'VIDEO_EXTERNAL',
-      url: parsed.noCookieHost ? canonicalYouTubeWatchUrl(parsed) : url,
+      url: parsed.needsCanonicalUrl ? canonicalYouTubeWatchUrl(parsed) : url,
     };
   }
   return { kind: 'ok', type, url };
+}
+
+/** Synchronizes a form without changing the address being edited. */
+export function syncYouTubeLink({
+  type,
+  url,
+  autoSwitched,
+  trigger,
+}: {
+  type: ExternalContentKind;
+  url: string;
+  autoSwitched: boolean;
+  trigger: 'change' | 'focusout' | 'pick';
+}): { type: ExternalContentKind; autoSwitched: boolean; notice: YouTubeLinkNotice | null } {
+  const parsed = parseYouTubeUrl(url);
+  if (parsed.kind === 'not-youtube') {
+    return {
+      type: autoSwitched && type === 'VIDEO_EXTERNAL' ? 'LINK' : type,
+      autoSwitched: false,
+      notice: null,
+    };
+  }
+  if (parsed.kind === 'youtube-not-a-video') {
+    return { type, autoSwitched, notice: trigger === 'focusout' ? { kind: 'not-a-video' } : null };
+  }
+  const switched = type === 'LINK' || autoSwitched;
+  return {
+    type: type === 'LINK' && trigger === 'change' ? 'VIDEO_EXTERNAL' : type,
+    autoSwitched: trigger === 'change' ? switched : autoSwitched,
+    notice: switched ? { kind: 'switched', normalized: parsed.needsCanonicalUrl } : null,
+  };
+}
+
+export function youTubeNoticeTitleKey(notice: YouTubeLinkNotice): string {
+  return notice.kind === 'switched'
+    ? 'courses.content.youtube.switchedTitle'
+    : 'courses.content.youtube.notAVideoTitle';
+}
+
+export function youTubeNoticeBodyKey(notice: YouTubeLinkNotice): string {
+  if (notice.kind === 'not-a-video') return 'courses.content.youtube.notAVideoBody';
+  return notice.normalized
+    ? 'courses.content.youtube.switchedAdjustedBody'
+    : 'courses.content.youtube.switchedBody';
 }
 
 type YouTubeHost = 'youtube' | 'youtu-be' | 'no-cookie';
@@ -134,6 +181,9 @@ function videoIdOf(url: URL, host: YouTubeHost): string | null {
       : url.pathname === '/watch'
         ? url.searchParams.get('v')
         : (YOUTUBE_VIDEO_PATH.exec(url.pathname)?.[1] ?? null);
+  if (url.pathname.startsWith('/embed/') && (id === 'videoseries' || id === 'live_stream')) {
+    return null;
+  }
   return id && YOUTUBE_ID.test(id) ? id : null;
 }
 

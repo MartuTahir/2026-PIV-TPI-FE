@@ -3128,6 +3128,8 @@ describe('EntityEditorDialogComponent — resources already published for a read
     component.url.set('https://www.youtube.com');
 
     component.editResource(component.visibleResources()[0]);
+    expect(component.externalUrlNotice()).toBeNull();
+    component.onExternalUrlFocusout();
     expect(component.externalUrlNotice()).toEqual({ kind: 'not-a-video' });
 
     component.submitExternalResource();
@@ -3143,6 +3145,9 @@ describe('EntityEditorDialogComponent — resources already published for a read
     publishContent.mockClear();
 
     component.editResource(component.visibleResources()[0]);
+    expect(component.externalResourceType()).toBe('LINK');
+    expect(component.externalUrlNotice()).toBeNull();
+    expect(component.externalUrl()).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
     component.submitExternalResource();
 
     expect(component.url()).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
@@ -3304,6 +3309,9 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
     fixture.detectChanges();
 
     expect(component.externalResourceType()).toBe('LINK');
+    expect(component.externalUrlNotice()).toBeNull();
+    component.onExternalUrlFocusout();
+    fixture.detectChanges();
     expect(component.externalUrlNotice()).toEqual({ kind: 'not-a-video' });
     expect(text()).toContain('Ese enlace de YouTube no es un video');
 
@@ -3319,7 +3327,7 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
     component.onExternalUrlChange('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
     fixture.detectChanges();
 
-    expect(component.externalUrl()).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    expect(component.externalUrl()).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
     expect(component.externalUrlNotice()).toEqual({ kind: 'switched', normalized: true });
 
     component.submitExternalResource();
@@ -3333,6 +3341,30 @@ describe('EntityEditorDialogComponent — YouTube links in the reading editor', 
       },
       undefined,
     );
+  });
+
+  it('reverts an automatic switch and publishes another site as a link', async () => {
+    await open();
+    component.setMaterialSource('link');
+    component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ');
+    component.onExternalUrlChange('https://example.com/guide');
+    expect(component.externalResourceType()).toBe('LINK');
+    expect(component.materialSource()).toBe('link');
+    component.submitExternalResource();
+    expect(publishContent).toHaveBeenCalledWith(
+      'cohort-1',
+      { type: 'LINK', title: 'Lectura de prueba', url: 'https://example.com/guide' },
+      undefined,
+    );
+  });
+
+  it('preserves the teacher video choice after changing sites', async () => {
+    await open();
+    component.setMaterialSource('video');
+    component.onExternalUrlChange('https://youtu.be/dQw4w9WgXcQ');
+    component.onExternalUrlChange('https://example.com/guide');
+    expect(component.externalResourceType()).toBe('VIDEO_EXTERNAL');
+    expect(component.materialSource()).toBe('video');
   });
 
   it('leaves an external video from another site untouched', async () => {

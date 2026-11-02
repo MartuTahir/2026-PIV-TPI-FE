@@ -31,8 +31,9 @@ import {
 } from '../../data-access/course-content.models';
 import { isHtmlPage } from '../../data-access/html-page';
 import {
-  canonicalYouTubeWatchUrl,
-  parseYouTubeUrl,
+  syncYouTubeLink,
+  youTubeNoticeBodyKey,
+  youTubeNoticeTitleKey,
   resolveExternalContent,
   type YouTubeLinkNotice,
 } from '../../data-access/youtube-url';
@@ -168,6 +169,7 @@ const RESOURCE_KINDS: readonly ResourceKind[] = [
               placeholder="https://..."
               [value]="externalUrl()"
               (valueChange)="onExternalUrlChange($event)"
+              (focusout)="onExternalUrlFocusout()"
             />
             @if (youtubeNotice(); as notice) {
               <generic-callout
@@ -392,6 +394,9 @@ export class SectionResourcesEditorComponent {
   readonly title = signal('');
   readonly externalUrl = signal('');
   readonly youtubeNotice = signal<YouTubeLinkNotice | null>(null);
+  readonly youtubeNoticeTitle = youTubeNoticeTitleKey;
+  readonly youtubeNoticeBody = youTubeNoticeBodyKey;
+  private autoSwitched = false;
   readonly resourceTypeOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
     return [
@@ -414,28 +419,19 @@ export class SectionResourcesEditorComponent {
     if (kind) {
       this.selectedType.set(kind);
       this.validationError.set('');
-      this.syncYouTubeNotice();
+      this.autoSwitched = false;
+      this.syncYouTubeNotice('pick');
     }
   }
 
-  /** Reads a pasted address: a YouTube video switches the type, a YouTube page is warned about. */
   onExternalUrlChange(value: string): void {
     this.externalUrl.set(value);
     this.validationError.set('');
-    this.syncYouTubeNotice();
+    this.syncYouTubeNotice('change');
   }
 
-  youtubeNoticeTitle(notice: YouTubeLinkNotice): string {
-    return notice.kind === 'switched'
-      ? 'courses.content.youtube.switchedTitle'
-      : 'courses.content.youtube.notAVideoTitle';
-  }
-
-  youtubeNoticeBody(notice: YouTubeLinkNotice): string {
-    if (notice.kind === 'not-a-video') return 'courses.content.youtube.notAVideoBody';
-    return notice.normalized
-      ? 'courses.content.youtube.switchedAdjustedBody'
-      : 'courses.content.youtube.switchedBody';
+  onExternalUrlFocusout(): void {
+    this.syncYouTubeNotice('focusout');
   }
 
   /** i18n key of what a published content is: an HTML page reads as such, not as a file. */
@@ -524,39 +520,21 @@ export class SectionResourcesEditorComponent {
     });
   }
 
-  /**
-   * Keeps the notice in sync with the address: a YouTube video switches a link to an external
-   * video, a YouTube page that is not a video warns once and blocks the submit.
-   */
-  private syncYouTubeNotice(): void {
+  private syncYouTubeNotice(trigger: 'change' | 'focusout' | 'pick'): void {
     const type = this.selectedType();
     if (type !== 'LINK' && type !== 'VIDEO_EXTERNAL') {
       this.youtubeNotice.set(null);
       return;
     }
-    const url = this.externalUrl();
-    const parsed = parseYouTubeUrl(url);
-    if (parsed.kind === 'youtube-not-a-video') {
-      this.youtubeNotice.set({ kind: 'not-a-video' });
-      return;
-    }
-    if (parsed.kind === 'not-youtube') {
-      this.youtubeNotice.set(null);
-      return;
-    }
-    if (type === 'LINK') {
-      const resolution = resolveExternalContent(type, url);
-      if (resolution.kind === 'ok') {
-        this.selectedType.set(resolution.type);
-        this.externalUrl.set(resolution.url);
-      }
-      this.youtubeNotice.set({ kind: 'switched', normalized: parsed.noCookieHost });
-      return;
-    }
-    if (parsed.noCookieHost) {
-      this.externalUrl.set(canonicalYouTubeWatchUrl(parsed));
-    }
-    this.youtubeNotice.update(current => (current?.kind === 'switched' ? current : null));
+    const result = syncYouTubeLink({
+      type,
+      url: this.externalUrl(),
+      autoSwitched: this.autoSwitched,
+      trigger,
+    });
+    this.selectedType.set(result.type);
+    this.autoSwitched = result.autoSwitched;
+    this.youtubeNotice.set(result.notice);
   }
 
   /** i18n key of the label of a content type. */

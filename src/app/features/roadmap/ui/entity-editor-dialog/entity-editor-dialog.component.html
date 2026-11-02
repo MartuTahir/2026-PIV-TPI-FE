@@ -604,6 +604,7 @@
                 [value]="externalUrl()"
                 [error]="externalError()"
                 (valueChange)="onExternalUrlChange($event)"
+                (focusout)="onExternalUrlFocusout()"
               />
               @if (externalUrlNotice(); as notice) {
                 <generic-callout

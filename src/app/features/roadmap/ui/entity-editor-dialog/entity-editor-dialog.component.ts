@@ -69,6 +69,9 @@ import type { ContentPreview } from '../../../courses/data-access/content-previe
 import {
   canonicalYouTubeWatchUrl,
   parseYouTubeUrl,
+  syncYouTubeLink,
+  youTubeNoticeBodyKey,
+  youTubeNoticeTitleKey,
   resolveExternalContent,
   type YouTubeLinkNotice,
 } from '../../../courses/data-access/youtube-url';
@@ -627,6 +630,9 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly externalResourceType = signal<ExternalResourceType>('LINK');
   readonly externalUrl = signal('');
   readonly externalUrlNotice = signal<YouTubeLinkNotice | null>(null);
+  readonly youtubeNoticeTitle = youTubeNoticeTitleKey;
+  readonly youtubeNoticeBody = youTubeNoticeBodyKey;
+  private autoSwitched = false;
   readonly externalError = signal('');
   readonly htmlEditorOpen = signal(false);
   readonly richContentFormat = signal<RichContentFormat>('html');
@@ -1386,6 +1392,7 @@ export class EntityEditorDialogComponent implements OnInit {
     this.resourceLimitError.set('');
     // Keep the card selection in sync with the kit while its flow is open.
     // The close/cancel handlers clear it, which lets the same card emit again.
+    this.autoSwitched = false;
     this.materialSource.set(value);
     if (value === 'new') {
       this.openUploadModal();
@@ -1438,6 +1445,7 @@ export class EntityEditorDialogComponent implements OnInit {
   editResource(resource: PublishedResource): void {
     if (!this.canEditResource(resource)) return;
     if (this.url().trim()) {
+      this.autoSwitched = false;
       this.editingResource.set(resource);
       this.externalResourceType.set('LINK');
       this.externalError.set('');
@@ -1661,34 +1669,27 @@ export class EntityEditorDialogComponent implements OnInit {
   closeExternalModal(): void {
     if (this.uploadingResource()) return;
     this.externalModalOpen.set(false);
+    this.autoSwitched = false;
     this.editingResource.set(null);
     this.externalUrlNotice.set(null);
     this.clearMaterialSourceSelection();
   }
 
   onExternalModalOpenChange(open: boolean): void {
-    if (open) this.externalModalOpen.set(true);
-    else this.closeExternalModal();
+    if (open) {
+      this.autoSwitched = false;
+      this.externalModalOpen.set(true);
+    } else this.closeExternalModal();
   }
 
-  /** Reads a pasted address: a YouTube video switches the type, a YouTube page is warned about. */
   onExternalUrlChange(value: string): void {
     this.externalUrl.set(value);
     this.externalError.set('');
-    this.syncExternalUrlNotice();
+    this.syncExternalUrlNotice('change');
   }
 
-  youtubeNoticeTitle(notice: YouTubeLinkNotice): string {
-    return notice.kind === 'switched'
-      ? 'courses.content.youtube.switchedTitle'
-      : 'courses.content.youtube.notAVideoTitle';
-  }
-
-  youtubeNoticeBody(notice: YouTubeLinkNotice): string {
-    if (notice.kind === 'not-a-video') return 'courses.content.youtube.notAVideoBody';
-    return notice.normalized
-      ? 'courses.content.youtube.switchedAdjustedBody'
-      : 'courses.content.youtube.switchedBody';
+  onExternalUrlFocusout(): void {
+    this.syncExternalUrlNotice('focusout');
   }
 
   submitExternalResource(): void {
@@ -1706,7 +1707,9 @@ export class EntityEditorDialogComponent implements OnInit {
         return;
       }
       this.url.set(
-        parsed.kind === 'video' && parsed.noCookieHost ? canonicalYouTubeWatchUrl(parsed) : edited,
+        parsed.kind === 'video' && parsed.needsCanonicalUrl
+          ? canonicalYouTubeWatchUrl(parsed)
+          : edited,
       );
       this.externalError.set('');
       this.closeExternalModal();
@@ -1744,39 +1747,35 @@ export class EntityEditorDialogComponent implements OnInit {
           this.url.set('');
           this.recordPublishedResource(content.id, content.title);
           this.externalModalOpen.set(false);
+          this.autoSwitched = false;
           this.clearMaterialSourceSelection();
         },
         error: () => this.externalError.set(this.i18n.t('entityEditor.uploadError')),
       });
   }
 
-  /**
-   * Keeps the notice, the modal title and the visible source card in sync with the pasted
-   * address: a YouTube video switches a link to an external video, a YouTube page that is not a
-   * video warns and blocks the submit.
-   */
-  private syncExternalUrlNotice(): void {
-    const parsed = parseYouTubeUrl(this.externalUrl());
-    if (parsed.kind === 'youtube-not-a-video') {
-      this.externalUrlNotice.set({ kind: 'not-a-video' });
+  private syncExternalUrlNotice(trigger: 'change' | 'focusout'): void {
+    if (this.editingResource()) {
+      this.externalUrlNotice.set(
+        trigger === 'focusout' && parseYouTubeUrl(this.externalUrl()).kind === 'youtube-not-a-video'
+          ? { kind: 'not-a-video' }
+          : null,
+      );
       return;
     }
-    if (parsed.kind === 'not-youtube') {
-      this.externalUrlNotice.set(null);
-      return;
+    const type = this.externalResourceType();
+    const result = syncYouTubeLink({
+      type,
+      url: this.externalUrl(),
+      autoSwitched: this.autoSwitched,
+      trigger,
+    });
+    this.externalResourceType.set(result.type);
+    if (type !== result.type && this.materialSource() !== undefined) {
+      this.materialSource.set(result.type === 'LINK' ? 'link' : 'video');
     }
-    const wasLink = this.externalResourceType() === 'LINK';
-    if (wasLink) {
-      this.externalResourceType.set('VIDEO_EXTERNAL');
-      // The source card is the visible half of the type: keep it on «Video externo».
-      if (this.materialSource() !== undefined) this.materialSource.set('video');
-    }
-    if (parsed.noCookieHost) this.externalUrl.set(canonicalYouTubeWatchUrl(parsed));
-    if (wasLink) {
-      this.externalUrlNotice.set({ kind: 'switched', normalized: parsed.noCookieHost });
-    } else {
-      this.externalUrlNotice.update(current => (current?.kind === 'switched' ? current : null));
-    }
+    this.autoSwitched = result.autoSwitched;
+    this.externalUrlNotice.set(result.notice);
   }
 
   private isValidExternalUrl(value: string): boolean {

@@ -26,18 +26,18 @@ describe('parseYouTubeUrl', () => {
     ['https://www.youtube.com/shorts/dQw4w9WgXcQ', 'dQw4w9WgXcQ', false],
     ['https://www.youtube.com/embed/dQw4w9WgXcQ', 'dQw4w9WgXcQ', false],
     ['https://www.youtube.com/live/dQw4w9WgXcQ', 'dQw4w9WgXcQ', false],
-    ['https://www.youtube.com/v/dQw4w9WgXcQ', 'dQw4w9WgXcQ', false],
+    ['https://www.youtube.com/v/dQw4w9WgXcQ', 'dQw4w9WgXcQ', true],
     ['https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', 'dQw4w9WgXcQ', true],
     ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL123', 'dQw4w9WgXcQ', false],
     ['https://WWW.YOUTUBE.COM/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ', false],
     ['www.youtube.com/watch?v=dQw4w9WgXcQ', 'dQw4w9WgXcQ', false],
     ['  https://youtu.be/dQw4w9WgXcQ  ', 'dQw4w9WgXcQ', false],
-  ])('reads %s as the video %s', (url, videoId, noCookieHost) => {
+  ])('reads %s as the video %s', (url, videoId, needsCanonicalUrl) => {
     expect(parseYouTubeUrl(url)).toEqual({
       kind: 'video',
       videoId,
       startSeconds: null,
-      noCookieHost,
+      needsCanonicalUrl,
     });
   });
 
@@ -65,6 +65,8 @@ describe('parseYouTubeUrl', () => {
     'https://www.youtube.com/watch?v=short',
     'https://youtu.be/',
     'https://youtu.be/short',
+    'https://www.youtube.com/embed/videoseries?list=PL123',
+    'https://www.youtube.com/embed/live_stream',
     'https://www.youtube.com/results?search_query=angular',
     'https://www.youtube.com/feed/subscriptions',
   ])('rejects the YouTube page %s, which is not a video', url => {
@@ -121,6 +123,20 @@ describe('resolveExternalContent', () => {
     expect(
       resolveExternalContent('LINK', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'),
     ).toEqual({
+      kind: 'ok',
+      type: 'VIDEO_EXTERNAL',
+      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    });
+  });
+
+  it.each([
+    'https://www.youtube.com/v/dQw4w9WgXcQ',
+    'https://m.youtu.be/dQw4w9WgXcQ',
+    'https://youtu.be/dQw4w9WgXcQ/extra',
+    'https://youtu.be/dQw4w9WgXcQ/',
+    'https://www.youtube.com/embed/dQw4w9WgXcQ?v=abcdefghijk',
+  ])('canonicalizes an incompatible address %s', url => {
+    expect(resolveExternalContent('LINK', url)).toEqual({
       kind: 'ok',
       type: 'VIDEO_EXTERNAL',
       url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
