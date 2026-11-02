@@ -521,6 +521,7 @@
       "session-closed": "Sua sessão foi encerrada. Faça login novamente.",
       "session-superseded": "Você entrou em outro dispositivo, então encerramos esta sessão.",
       "pending-account": "Sua conta ainda está pendente de aprovação.",
+      "account-suspended": "Sua conta está suspensa. Entre em contato com a administração da plataforma para reativá-la.",
       "password-change-required": "Você deve alterar sua senha antes de continuar.",
       "onboarding-pending": "Complete seu perfil antes de continuar.",
       "email-not-whitelisted": "Seu e-mail não está habilitado. Entre em contato com um administrador.",
@@ -4314,6 +4315,7 @@
         "emailInvalid": "Insira um e-mail válido.",
         "passwordRequired": "Falta a senha.",
         "invalidCredentials": "O e-mail ou senha não coincidem.",
+        "accountSuspended": "Sua conta está suspensa. Entre em contato com a administração da plataforma para reativá-la.",
         "tooManyAttempts": "Muitas tentativas. Tente novamente daqui a pouco.",
         "retryIn": "Tente novamente em {{ seconds }} segundos.",
         "validation": "Revise o e-mail e a senha que você digitou.",
@@ -4323,6 +4325,7 @@
       "reasons": {
         "sessionSuperseded": "Você entrou em outro dispositivo, então encerramos esta sessão aqui.",
         "sessionClosed": "Sua sessão não existe mais. Faça login novamente.",
+        "accountSuspended": "Sua conta foi suspensa, então encerramos sua sessão. Entre em contato com a administração da plataforma para reativá-la.",
         "notAuthenticated": "Você precisa fazer login para continuar.",
         "passwordChanged": "Sua senha foi atualizada. Faça login com a nova.",
         "onboarded": "Você concluiu o onboarding. Faça login de novo para continuar."

@@ -521,6 +521,7 @@
       "session-closed": "Your session was closed. Sign in again.",
       "session-superseded": "You signed in on another device, so we closed this session.",
       "pending-account": "Your account is still pending approval.",
+      "account-suspended": "Your account is suspended. Contact the platform administration to reactivate it.",
       "password-change-required": "You must change your password before continuing.",
       "onboarding-pending": "Complete your profile before continuing.",
       "email-not-whitelisted": "Your email is not enabled. Contact an administrator.",
@@ -4301,6 +4302,7 @@
         "emailInvalid": "Enter a valid email.",
         "passwordRequired": "The password is missing.",
         "invalidCredentials": "The email or the password doesn't match.",
+        "accountSuspended": "Your account is suspended. Contact the platform administration to reactivate it.",
         "tooManyAttempts": "Too many attempts. Try again in a while.",
         "retryIn": "Try again in {{ seconds }} seconds.",
         "validation": "Check the email and password you entered.",
@@ -4310,6 +4312,7 @@
       "reasons": {
         "sessionSuperseded": "You signed in on another device, so we closed this session.",
         "sessionClosed": "Your session no longer exists. Sign in again.",
+        "accountSuspended": "Your account was suspended, so we closed your session. Contact the platform administration to reactivate it.",
         "notAuthenticated": "You need to sign in to continue.",
         "passwordChanged": "Your password was updated. Sign in with the new one.",
         "onboarded": "You finished onboarding. Sign in again to continue."
