@@ -122,9 +122,12 @@ export class RunDetailDrawerComponent {
   readonly canActivate = input(false);
   /** Why a passed run cannot be activated yet, in words; empty to say nothing. */
   readonly activateNote = input('');
+  /** The case by case numbers could not be read. */
+  readonly metricsError = input(false);
   readonly changeRubric = output<void>();
   readonly relaunch = output<void>();
   readonly activate = output<void>();
+  readonly retryMetrics = output<void>();
 
   protected readonly tone = RUN_STATUS_TONE;
   protected readonly help = CALIBRATION_HELP;

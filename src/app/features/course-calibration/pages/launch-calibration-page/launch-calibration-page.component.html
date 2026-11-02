@@ -133,6 +133,8 @@
       [relaunching]="launching()"
       [canActivate]="canActivate()"
       [activateNote]="activateNote()"
+      [metricsError]="metricsError()"
+      (retryMetrics)="retryMetrics()"
       (changeRubric)="changeSelected()"
       (relaunch)="relaunchSelected()"
       (activate)="startActivation()"

@@ -34359,6 +34359,7 @@
       "maxErrorAllowed": "Erro individual máximo permitido",
       "averageDifference": "Diferença média das execuções",
       "attemptDetail": "Ver rubrica: sua nota, a da IA e a diferença",
+      "metricsError": "Não conseguimos carregar as notas caso a caso desta calibração.",
       "criterion": "Critério",
       "onlyByCriterion": "Para esta execução o servidor só informa a diferença por critério."
     },

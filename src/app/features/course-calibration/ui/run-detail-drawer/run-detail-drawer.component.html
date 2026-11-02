@@ -19,6 +19,15 @@
         {{ 'calibrationFlow.history.explain.' + run.status | t }}
       </generic-callout>
 
+      @if (metricsError()) {
+        <generic-callout tone="warning" density="compact">
+          {{ 'calibrationFlow.history.metricsError' | t }}
+          <generic-button variant="ghost" size="sm" (click)="retryMetrics.emit()">
+            {{ 'calibrationFlow.common.retry' | t }}
+          </generic-button>
+        </generic-callout>
+      }
+
       <generic-data-list [items]="facts()" [columns]="2" dense>
         <ng-template genericDataValue="maxToPass" let-item>
           <span class="with-help">

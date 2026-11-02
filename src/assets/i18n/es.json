@@ -34376,6 +34376,7 @@
       "maxErrorAllowed": "Error individual máximo permitido",
       "averageDifference": "Diferencia promedio de las corridas",
       "attemptDetail": "Ver rúbrica: tu nota, la de la IA y la diferencia",
+      "metricsError": "No pudimos cargar las notas caso por caso de esta calibración.",
       "criterion": "Criterio",
       "onlyByCriterion": "Para esta corrida el servidor solo informa la diferencia por criterio."
     },

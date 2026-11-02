@@ -34376,6 +34376,7 @@
       "maxErrorAllowed": "Largest single error allowed",
       "averageDifference": "Average difference of the runs",
       "attemptDetail": "See rubric: your score, the AI score and the gap",
+      "metricsError": "We couldn't load the case by case scores of this calibration.",
       "criterion": "Criterion",
       "onlyByCriterion": "For this run the server only reports the difference per criterion."
     },

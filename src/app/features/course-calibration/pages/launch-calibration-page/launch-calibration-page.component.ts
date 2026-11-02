@@ -364,6 +364,13 @@ export class LaunchCalibrationPageComponent {
   private readonly runMetrics = signal<ReadonlyMap<string, RunMetric[]>>(new Map());
   /** Runs whose numbers are on their way, so a refresh of the history does not ask twice. */
   private readonly metricsInFlight = new Set<string>();
+  /** Runs whose numbers could not be read: they are asked again only when the teacher says so. */
+  private readonly metricsFailed = signal<ReadonlySet<string>>(new Set());
+  /** Whether the numbers of the open start are missing because a request failed. */
+  readonly metricsError = computed(() => {
+    const failed = this.metricsFailed();
+    return !!this.selectedGroup()?.runs.some(run => failed.has(run.id));
+  });
   private readonly destroyRef = inject(DestroyRef);
 
   readonly detail = computed<RunDetail | null>(() => {
@@ -450,8 +457,14 @@ export class LaunchCalibrationPageComponent {
       const group = this.selectedGroup();
       if (!courseId || !group) return;
       const known = untracked(this.runMetrics);
+      const failed = this.metricsFailed();
       for (const run of group.runs) {
-        if (!isFinalRun(run.state) || known.has(run.id) || this.metricsInFlight.has(run.id)) {
+        if (
+          !isFinalRun(run.state) ||
+          known.has(run.id) ||
+          failed.has(run.id) ||
+          this.metricsInFlight.has(run.id)
+        ) {
           continue;
         }
         this.metricsInFlight.add(run.id);
@@ -464,8 +477,7 @@ export class LaunchCalibrationPageComponent {
           .subscribe({
             next: answer =>
               this.runMetrics.update(map => new Map(map).set(run.id, answer.metrics ?? [])),
-            // The next change of the start asks again; the table stays empty meanwhile.
-            error: () => undefined,
+            error: () => this.metricsFailed.update(set => new Set(set).add(run.id)),
           });
       }
     });
@@ -487,6 +499,12 @@ export class LaunchCalibrationPageComponent {
     this.pendingPolls = 0;
     this.pendingRunId.set(id);
     this.selectedId.set(id);
+  }
+
+  /** Asks again for the numbers of the open start that could not be read. */
+  retryMetrics(): void {
+    const runs = new Set(this.selectedGroup()?.runs.map(run => run.id));
+    this.metricsFailed.update(set => new Set([...set].filter(id => !runs.has(id))));
   }
 
   openRun(id: string): void {
