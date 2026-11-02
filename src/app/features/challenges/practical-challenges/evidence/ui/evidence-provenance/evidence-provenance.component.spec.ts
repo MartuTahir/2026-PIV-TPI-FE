@@ -53,8 +53,9 @@ describe('EvidenceProvenanceComponent', () => {
       unexplainedChars: 100,
       totalChars: 1000,
     });
-    expect(root.textContent).toContain('Estimación');
-    expect(root.textContent).toContain('no quién lo escribió');
+    expect(root.querySelector('app-evidence-info-hint button')).not.toBeNull();
+    expect(fixture.componentInstance.hint()).toContain('Estimación');
+    expect(fixture.componentInstance.hint()).toContain('no quién lo escribió');
   });
 
   it('shows the four origins with their numbers and their explanation, never by color alone', async () => {
@@ -67,12 +68,14 @@ describe('EvidenceProvenanceComponent', () => {
       unexplainedChars: 100,
       totalChars: 1000,
     });
-    expect(root.querySelectorAll('generic-progress').length).toBe(4);
+    expect(root.querySelectorAll('tbody tr').length).toBe(4);
     expect(root.textContent).toContain('Tipeado');
     expect(root.textContent).toContain('Pegado desde afuera');
     expect(root.textContent).toContain('Pegado parecido al tutor');
     expect(root.textContent).toContain('Sin explicación');
-    expect(root.textContent).toContain('500 caracteres (50 %)');
+    expect(root.textContent).toContain('500');
+    expect(root.textContent).toContain('50 %');
+    expect(root.textContent).toContain('Texto que apareció como escritura');
   });
 
   it('says there is nothing to attribute when no code was edited', async () => {
@@ -85,7 +88,7 @@ describe('EvidenceProvenanceComponent', () => {
       unexplainedChars: 0,
       totalChars: 0,
     });
-    expect(root.querySelectorAll('generic-progress').length).toBe(0);
+    expect(root.querySelectorAll('tbody tr').length).toBe(0);
     expect(root.textContent).toContain('No hay cambios para atribuir');
   });
 

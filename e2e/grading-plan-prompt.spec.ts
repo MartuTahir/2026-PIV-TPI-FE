@@ -148,11 +148,6 @@ async function installBackend(page: Page, state: FakeState, seen: string[]): Pro
         json([
           {
             item_id: 'hola',
-            system_instructions: custom
-              ? `${custom}\n\n(sandbox, score and format rules)`
-              : PLATFORM_TEXT,
-            input_json: promptOf(state, 'DRAFT')['input_json'],
-            output_schema_json: promptOf(state, 'DRAFT')['output_schema_json'],
             editable_instructions: custom ?? PLATFORM_RULES,
             default_instructions: PLATFORM_RULES,
           },
@@ -226,9 +221,7 @@ test.describe('the prompt of the AI criteria', () => {
     await panel(page).screenshot({ path: 'D:/Temp/claude/prompt-saved.png' });
   });
 
-  test('editing the rules makes a draft that cannot be approved until it is saved', async ({
-    page,
-  }) => {
+  test('editing the rules makes a draft that can be approved at once', async ({ page }) => {
     const state = await openPlan(page);
 
     await edit(page).click();
@@ -243,8 +236,9 @@ test.describe('the prompt of the AI criteria', () => {
     await editor.fill('Grade only the supplied criteria and be strict.');
 
     await expect(panel(page)).toContainText('Borrador');
-    await expect(approve(page)).toBeDisabled();
-    await expect(page.getByTestId('prompt-approve-hint')).toContainText('Guardá los cambios');
+    await expect(approve(page)).toBeEnabled();
+    await expect(page.getByTestId('prompt-approve-hint')).toHaveCount(0);
+    await expect(panel(page).locator('.locked')).toHaveCount(0);
     await expect(panel(page)).toContainText('Reglas propias');
     await expect.poll(() => state.previews.length, { timeout: 15_000 }).toBeGreaterThan(0);
     const last = state.previews.at(-1) as { document: { prompt_instructions: string } };

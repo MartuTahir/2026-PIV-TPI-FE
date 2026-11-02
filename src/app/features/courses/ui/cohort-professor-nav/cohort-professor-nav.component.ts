@@ -38,7 +38,6 @@ export const PROFESSOR_COURSE_TABS: readonly NavTab[] = [
   },
   { id: 'attendance', label: 'courses.nav.attendance', path: 'attendance', icon: 'check' },
   { id: 'grades', label: 'courses.nav.grades', path: 'grades', icon: 'star' },
-  { id: 'integrity', label: 'courses.nav.integrity', path: 'integrity', icon: 'eye' },
   { id: 'community', label: 'courses.nav.community', path: 'community', icon: 'chat' },
   { id: 'market', label: 'courses.nav.market', path: 'market', icon: 'bag' },
   {
@@ -328,8 +327,6 @@ export class CohortProfessorNavComponent {
   readonly isArchived = input<boolean>(false);
   /** Whether the user can read the summary tab; off until the layout knows the membership. */
   readonly canViewDashboard = input<boolean>(false);
-  /** Whether the user may read attempt evidence, which the integrity board is made of. */
-  readonly canViewIntegrity = input<boolean>(false);
 
   readonly navTabs = computed(() => {
     const hidden = this.hiddenTabs();
@@ -340,7 +337,6 @@ export class CohortProfessorNavComponent {
       tab =>
         !hidden.includes(tab.id) &&
         (tab.id !== 'dashboard' || this.canViewDashboard()) &&
-        (tab.id !== 'integrity' || this.canViewIntegrity()) &&
         (tab.id !== 'market' || (this.canWrite() && !this.isArchived())),
     );
   });

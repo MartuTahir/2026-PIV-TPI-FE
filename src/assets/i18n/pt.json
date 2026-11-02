@@ -495,7 +495,10 @@
       "COURSE_ENROLLMENT_NOT_FINALIZABLE": "Só é possível registrar a situação final de um aluno com a inscrição aprovada neste curso. Recarregue a lista.",
       "COURSE_PARTICIPANT_NOT_FOUND": "Essa pessoa não participa mais do curso. Recarregue a lista.",
       "COURSE_TEACHING_ASSIGNMENT_NOT_FOUND": "Esse professor não está mais designado ao curso. Recarregue a lista.",
-      "COURSE_INVITATION_NOTHING_TO_RESEND": "Nenhum desses convites pode ser reenviado no estado atual. Recarregue a lista."
+      "COURSE_INVITATION_NOTHING_TO_RESEND": "Nenhum desses convites pode ser reenviado no estado atual. Recarregue a lista.",
+      "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "Já existe um grupo com esse nome. Escolha outro nome.",
+      "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "Não é possível aumentar a permissão de uma credencial já emitida. Crie uma nova no desafio.",
+      "GIT_CREDENTIAL_INACTIVE": "A credencial está vencida ou revogada, então sua permissão não pode ser alterada."
     },
     "byStatus": {
       "400": "Não foi possível processar o que você enviou. Verifique os dados e tente novamente.",
@@ -1716,14 +1719,7 @@
         "description": "Compare esta tentativa com as entregas de outros alunos do mesmo desafio e turma."
       },
       "origin": {
-        "tab": "Origem e processo",
-        "title": "De onde veio o código e como mudou",
-        "description": "Uma estimativa de como o código apareceu e a sequência de mudanças, arquivo por arquivo."
-      },
-      "defense": {
-        "tab": "Defesa oral",
-        "title": "Pontos para perguntar",
-        "description": "Trechos do código que vale pedir ao aluno que explique."
+        "tab": "Origem e processo"
       }
     },
     "help": {
@@ -2842,7 +2838,7 @@
       "timeZone": "Hora local · {{ zone }}",
       "technical": {
         "label": "Mostrar eventos técnicos",
-        "hidden": "{{ count }} eventos do sistema estão ocultos (batimentos, cópias de arquivos, envios automáticos). Continuam na evidência.",
+        "hidden": "Há {{ count }} eventos do sistema ocultos (batimentos, cópias de arquivos, envios automáticos, carga do código inicial). Continuam na evidência.",
         "shown": "Os {{ count }} eventos do sistema são mostrados; não são ações do aluno."
       }
     },
@@ -3090,7 +3086,7 @@
           },
           "skipped": {
             "title": "Esta tentativa não pôde ser comparada",
-            "description": "Tem pouco código próprio, ou não tem arquivos (por exemplo, um desafio online). Não haver resultado não diz nada sobre o trabalho."
+            "description": "Comparar exige um mínimo de código próprio: o código inicial do desafio é descontado e precisam restar pelo menos 100 elementos (palavras e símbolos), cerca de 10 a 15 linhas. Uma entrega que muda só um par de linhas, ou que não é um repositório Git, não é comparada. Não haver resultado não diz nada sobre o trabalho."
           },
           "failed": {
             "title": "A comparação falhou",
@@ -3139,44 +3135,21 @@
             "label": "Sem explicação",
             "help": "Um bloco grande que nenhuma colagem registrada explica. Pode vir de autocompletar, de formatação ou de uma ferramenta."
           }
-        }
-      },
-      "replay": {
-        "title": "Reprodução do código",
-        "note": "Cada passo mostra o arquivo inteiro depois da mudança. Um passo marcado como parcial foi cortado no limite do que se registra: seu conteúdo está incompleto.",
-        "empty": {
-          "title": "Não há mudanças registradas",
-          "description": "A tentativa não registrou edições de arquivos."
         },
-        "barLabel": "Passos da reprodução",
-        "counter": "Passo {{ current }} de {{ loaded }} carregados ({{ total }} no total)",
-        "previous": "Passo anterior",
-        "next": "Próximo passo",
-        "loadMore": "Carregar mais passos",
-        "pageFailed": "Não foi possível carregar a próxima página de passos. Você pode tentar de novo com \"Carregar mais passos\".",
-        "partial": "Parcial",
-        "partialNote": "Este passo é parcial: o texto registrado foi cortado e o arquivo que você vê está incompleto.",
-        "erased": "O conteúdo deste passo foi apagado.",
-        "noContent": "Este passo não registrou o conteúdo do arquivo.",
-        "step": "Passo {{ index }}: {{ file }}, {{ time }} ({{ op }})"
-      },
-      "defense": {
-        "note": "São motivos para perguntar, não acusações. Peça ao aluno que explique cada trecho com suas palavras.",
-        "empty": {
-          "title": "Não há pontos para sugerir",
-          "description": "Nenhum sinal aponta para um trecho concreto desta tentativa."
+        "columns": {
+          "origin": "Como apareceu",
+          "meaning": "O que significa",
+          "chars": "Caracteres",
+          "percent": "Percentual"
         },
-        "chars": "{{ chars }} caracteres",
-        "file": "Arquivo: {{ file }}",
-        "noFragment": "O texto deste ponto não foi registrado; veja o evento que o cita.",
-        "goToEvent": "Ver o evento"
+        "caption": "Como o código da tentativa apareceu, por origem estimada"
       },
       "work": {
         "title": "Como o código foi sendo montado",
-        "note": "Mostra quando o código mudou e quando o app não estava em primeiro plano. Descreve tempos: sair do app ou colar texto não prova que algo esteja errado.",
-        "chartDescription": "Quantidade de linhas do código ao longo do tempo, com as colagens marcadas por linhas verticais e as ausências do app sombreadas.",
-        "legend": "Linha tracejada: colagem ou bloco inserido de uma vez. Faixa sombreada: o app não estava em primeiro plano. Ambos são listados abaixo.",
-        "lines": "Linhas",
+        "note": "Mostra quanto código o aluno adicionou ao longo do tempo, sem contar o código inicial do desafio, e quando o app não estava em primeiro plano. Descreve tempos: sair do app ou colar texto não prova que algo esteja errado.",
+        "chartDescription": "Linhas de código adicionadas ao longo do tempo, sem contar o código inicial, com as colagens marcadas por linhas verticais e as ausências do app sombreadas.",
+        "legend": "Linha tracejada: colagem ou bloco inserido de uma vez. Faixa sombreada: o app não estava em primeiro plano. Ambos são listados abaixo. Clique em um ponto da linha ou em uma colagem da lista para ir a esse evento.",
+        "lines": "Linhas adicionadas",
         "paste": "Colagem",
         "insertion": "Bloco inserido",
         "absence": "Fora do app",
@@ -3194,7 +3167,8 @@
           "title": "Sem mudanças de código nem saídas do app",
           "description": "Esta tentativa não registrou mudanças de arquivos, colagens nem mudanças de foco."
         }
-      }
+      },
+      "hint": "Mais informações"
     }
   },
   "teacherCatalog": {
@@ -3434,7 +3408,9 @@
       "state": "Estado",
       "started": "Página inicial",
       "score": "Pontuação",
-      "action": "Ação"
+      "action": "Ação",
+      "signals": "Sinais a revisar",
+      "similarity": "Similaridade"
     },
     "types": {
       "THEORETICAL": "Teórico",
@@ -3456,7 +3432,12 @@
     },
     "viewDelivery": "Ver entrega",
     "viewDeliveryFor": "Ver entrega de {{ label }}",
-    "unknownTitle": "Desafio"
+    "unknownTitle": "Desafio",
+    "integrity": {
+      "loading": "Calculando os sinais e a similaridade de cada tentativa. Pode levar alguns segundos.",
+      "ready": "Sinais e similaridade são motivos para olhar uma tentativa, não um veredicto: não mudam a nota. Abra «Ver entrega» para ver a evidência.",
+      "failed": "Não foi possível ler os sinais deste desafio. As entregas ainda podem ser abertas."
+    }
   },
   "challengeLibrary": {
     "title": "Biblioteca de Desafios",
@@ -4223,7 +4204,8 @@
       "signOutConfirmTitle": "Sair?",
       "signOutConfirmText": "Tem certeza de que deseja sair?",
       "aiKeys": "Minhas keys de IA",
-      "wallet": "Carteira"
+      "wallet": "Carteira",
+      "gitCredentials": "Minhas credenciais de Git"
     },
     "roles": {
       "STUDENT": "Aluno",
@@ -4407,7 +4389,8 @@
       "photoTitle": "Adicione sua foto de perfil",
       "photoPick": "Escolha uma foto do seu dispositivo",
       "changePhoto": "Trocar foto",
-      "resendCode": "Reenviar código"
+      "resendCode": "Reenviar código",
+      "passwordTooLong": "A senha é longa demais: use até 72 caracteres (letras acentuadas contam em dobro)."
     },
     "staffInvitation": {
       "title": "Ative seu acesso",
@@ -5320,6 +5303,351 @@
       "noActivity": "Nenhuma atividade registrada",
       "hint": "Este é o perfil público: mostra apenas nome, sobrenome, usuário do GitHub e foto.",
       "adminDataFailed": "Não foi possível carregar todos os dados deste usuário. Alguns podem estar faltando; Atualize a página para tentar novamente."
+    },
+    "gitCredentials": {
+      "title": "Minhas credenciais de Git",
+      "intro": "Estas credenciais permitem clonar seus repositórios de desafios no seu computador. Elas são criadas no botão Clonar de um desafio prático.",
+      "summary": {
+        "label": "Resumo de credenciais",
+        "total": "Total",
+        "active": "Ativas",
+        "expired": "Vencidas",
+        "revoked": "Revogadas",
+        "groups": "Grupos",
+        "pendingBootstrap": "Bootstraps pendentes"
+      },
+      "tabs": {
+        "label": "Seções de credenciais",
+        "credentials": "Credenciais",
+        "groups": "Grupos",
+        "history": "Histórico"
+      },
+      "view": {
+        "label": "Visão de credenciais",
+        "cards": "Cartões",
+        "list": "Lista"
+      },
+      "search": {
+        "label": "Buscar credenciais",
+        "placeholder": "Buscar por nome, desafio, grupo ou prefixo",
+        "clear": "Limpar busca"
+      },
+      "filters": {
+        "label": "Filtros",
+        "status": {
+          "label": "Status",
+          "all": "Todos os status",
+          "active": "Ativas",
+          "expired": "Vencidas",
+          "revoked": "Revogadas"
+        },
+        "mode": {
+          "label": "Permissões",
+          "all": "Todas as permissões",
+          "readOnly": "Somente leitura",
+          "readWrite": "Leitura e escrita"
+        },
+        "group": {
+          "label": "Grupo",
+          "all": "Todos os grupos",
+          "ungrouped": "Sem grupo"
+        },
+        "challenge": {
+          "label": "Desafio",
+          "all": "Todos os desafios"
+        },
+        "sort": {
+          "label": "Ordenar por",
+          "createdDesc": "Mais recentes",
+          "createdAsc": "Mais antigas",
+          "lastUsedDesc": "Uso mais recente",
+          "expiresAsc": "Vencimento mais próximo",
+          "nameAsc": "Nome A–Z"
+        },
+        "clear": "Limpar filtros"
+      },
+      "pagination": {
+        "credentials": "credenciais",
+        "groups": "grupos",
+        "history": "eventos"
+      },
+      "status": {
+        "active": "Ativa",
+        "expired": "Vencida",
+        "revoked": "Revogada"
+      },
+      "mode": {
+        "readOnly": "Somente leitura",
+        "readWrite": "Leitura e escrita"
+      },
+      "group": {
+        "none": "Sem grupo",
+        "deleted": "{{ name }} (grupo excluído)"
+      },
+      "credential": {
+        "prefix": "Prefixo {{ prefix }}",
+        "legacyPrefix": "Identificador indisponível",
+        "challenge": "Desafio: {{ title }}",
+        "group": "Grupo: {{ name }}",
+        "createdAt": "Criada: {{ date }}",
+        "lastUsedAt": "Último uso: {{ date }}",
+        "neverUsed": "Nenhum uso registrado",
+        "expiresAt": "Vence: {{ date }}",
+        "neverExpires": "Sem expiração",
+        "revokedAt": "Revogada: {{ date }}",
+        "openChallenge": "Abrir desafio",
+        "details": "Ver detalhes",
+        "select": "Selecionar {{ name }}",
+        "selectPage": "Selecionar a página inteira",
+        "clearPage": "Remover seleção da página",
+        "selected": "{{ count }} selecionadas",
+        "selectionLimit": "Você pode selecionar até {{ max }} credenciais.",
+        "emptyFilteredTitle": "Nenhuma credencial corresponde",
+        "emptyFilteredBody": "Tente outra busca ou limpe os filtros.",
+        "emptyTitle": "Você ainda não tem credenciais de Git",
+        "emptyBody": "Crie uma no botão Clonar de um desafio prático. Depois você poderá administrá-la aqui.",
+        "loadErrorTitle": "Não foi possível carregar suas credenciais",
+        "loadErrorBody": "Verifique sua conexão e tente novamente.",
+        "retry": "Tentar novamente",
+        "challengeUnavailable": "Desafio indisponível"
+      },
+      "actions": {
+        "edit": "Editar",
+        "reduce": "Reduzir para somente leitura",
+        "revoke": "Revogar",
+        "revokeSelected": "Revogar selecionadas",
+        "revokeAll": "Revogar todas as minhas credenciais",
+        "clearSelection": "Limpar seleção"
+      },
+      "edit": {
+        "title": "Editar credencial",
+        "name": "Nome",
+        "nameHint": "Até 255 caracteres. É o nome pelo qual você reconhece este acesso.",
+        "group": "Grupo",
+        "groupHint": "O grupo é opcional e privado da sua conta nesta organização.",
+        "noGroup": "Sem grupo",
+        "save": "Salvar alterações",
+        "saving": "Salvando…",
+        "cancel": "Cancelar",
+        "saved": "Alterações salvas.",
+        "error": "Não foi possível salvar as alterações",
+        "errorBody": "Verifique os dados e tente novamente."
+      },
+      "reduce": {
+        "title": "Reduzir o acesso para somente leitura?",
+        "message": "A credencial {{ name }} deixará de permitir push. Não é possível voltar para Leitura e escrita nesta mesma credencial; se precisar, crie uma nova no desafio.",
+        "privateTests": "A leitura continua incluindo a clonagem do repositório e seus testes privados.",
+        "confirm": "Reduzir para somente leitura",
+        "cancel": "Cancelar",
+        "done": "Acesso reduzido para somente leitura.",
+        "error": "Não foi possível reduzir o acesso",
+        "unavailable": "Indisponível para credenciais vencidas ou revogadas."
+      },
+      "revoke": {
+        "title": "Revogar a credencial?",
+        "message": "A credencial {{ name }} deixará de funcionar em todos os computadores. Esta ação não pode ser desfeita.",
+        "confirm": "Revogar",
+        "cancel": "Cancelar",
+        "done": "Credencial revogada.",
+        "error": "Não foi possível revogar a credencial",
+        "selectedAction": "Revogar selecionadas",
+        "allAction": "Revogar todas as minhas credenciais",
+        "none": "Não havia credenciais para revogar.",
+        "bootstrapCancelled": "{{ count }} bootstraps pendentes foram cancelados."
+      },
+      "revokeSelected": {
+        "title": "Revogar as credenciais selecionadas?",
+        "message": "As {{ count }} credenciais selecionadas atualmente serão revogadas. Esta ação não pode ser desfeita.",
+        "confirm": "Revogar selecionadas",
+        "done": "{{ count }} credenciais foram revogadas.",
+        "error": "Não foi possível revogar as credenciais selecionadas"
+      },
+      "revokeAll": {
+        "title": "Revogar todas as suas credenciais de Git?",
+        "message": "Todas as suas credenciais desta organização serão revogadas, independentemente dos filtros ou das páginas: atualmente há {{ count }} ativas ou vencidas. Os grupos são mantidos. Esta ação não pode ser desfeita.",
+        "confirm": "Revogar todas",
+        "done": "{{ count }} credenciais foram revogadas.",
+        "error": "Não foi possível revogar suas credenciais"
+      },
+      "detail": {
+        "title": "Detalhes da credencial",
+        "fields": {
+          "name": "Nome",
+          "id": "Identificador",
+          "prefix": "Prefixo",
+          "challenge": "Desafio",
+          "group": "Grupo",
+          "mode": "Permissões",
+          "status": "Status",
+          "createdAt": "Criada",
+          "lastUsedAt": "Último uso",
+          "expiresAt": "Vencimento",
+          "revokedAt": "Revogada"
+        },
+        "neverUsed": "Nenhum uso registrado",
+        "readOnlyNotice": "As credenciais somente leitura permitem clonar e atualizar o repositório, incluindo os testes privados do docente. Não permitem push.",
+        "historyTitle": "Histórico desta credencial",
+        "historyEmpty": "Ainda não há eventos para esta credencial.",
+        "historyIncomplete": "Não há registros anteriores ao início do histórico.",
+        "close": "Fechar",
+        "noSecret": "Por segurança, o segredo não é exibido nem pode ser copiado do perfil."
+      },
+      "groups": {
+        "search": {
+          "label": "Buscar grupos",
+          "placeholder": "Buscar por nome",
+          "clear": "Limpar busca"
+        },
+        "create": "Criar grupo",
+        "emptyTitle": "Você ainda não tem grupos",
+        "emptyBody": "Crie um grupo para organizar suas credenciais. Você também pode criá-lo ao gerar uma credencial em um desafio.",
+        "emptyFilteredTitle": "Nenhum grupo corresponde",
+        "emptyFilteredBody": "Tente outra busca ou limpe os filtros.",
+        "loadErrorTitle": "Não foi possível carregar seus grupos",
+        "loadErrorBody": "Verifique sua conexão e tente novamente.",
+        "counts": "{{ total }} credenciais · {{ active }} ativas · {{ expired }} vencidas · {{ revoked }} revogadas",
+        "pendingBootstrap": "Bootstraps pendentes: {{ count }}",
+        "rename": "Renomear",
+        "revoke": "Revogar credenciais",
+        "delete": "Excluir grupo",
+        "form": {
+          "name": "Nome do grupo",
+          "nameHint": "Até 80 caracteres. É usado para agrupar suas credenciais.",
+          "create": "Criar grupo",
+          "save": "Salvar",
+          "saving": "Salvando…",
+          "cancel": "Cancelar"
+        },
+        "createTitle": "Criar grupo",
+        "renameTitle": "Renomear grupo",
+        "created": "Grupo criado.",
+        "renamed": "Grupo renomeado.",
+        "nameConflict": "Você já tem um grupo com esse nome.",
+        "createError": "Não foi possível criar o grupo",
+        "renameError": "Não foi possível renomear o grupo",
+        "revokeTitle": "Revogar as credenciais do grupo {{ name }}?",
+        "revokeMessage": "As {{ count }} credenciais deste grupo serão revogadas e os bootstraps pendentes serão cancelados. O grupo é mantido. Esta ação não pode ser desfeita.",
+        "revokeConfirm": "Revogar credenciais",
+        "revoked": "{{ revoked }} credenciais foram revogadas e {{ cancelled }} bootstraps cancelados.",
+        "revokeError": "Não foi possível revogar as credenciais do grupo",
+        "deleteTitle": "Excluir o grupo {{ name }}?",
+        "deleteMessage": "Suas {{ count }} credenciais serão revogadas e os {{ cancelled }} bootstraps pendentes serão cancelados. O grupo será excluído e o histórico mantido. Esta ação não pode ser desfeita.",
+        "deleteConfirm": "Excluir grupo",
+        "deleted": "Grupo excluído: {{ revoked }} credenciais revogadas e {{ cancelled }} bootstraps cancelados.",
+        "deleteError": "Não foi possível excluir o grupo",
+        "revokeAction": "Revogar credenciais",
+        "deleteCancelled": "{{ count }} bootstraps foram cancelados."
+      },
+      "history": {
+        "emptyTitle": "Ainda não há eventos",
+        "emptyBody": "A atividade das suas credenciais e grupos aparecerá aqui.",
+        "loadErrorTitle": "Não foi possível carregar o histórico",
+        "loadErrorBody": "Verifique sua conexão e tente novamente.",
+        "filters": {
+          "label": "Filtros do histórico",
+          "action": "Ação",
+          "allActions": "Todas as ações",
+          "outcome": "Resultado",
+          "allOutcomes": "Todos os resultados",
+          "from": "De",
+          "to": "Até",
+          "clear": "Limpar filtros"
+        },
+        "unknownAction": "Ação desconhecida",
+        "unknownReason": "Motivo não informado",
+        "device": "Dispositivo: {{ device }}",
+        "group": "Grupo: {{ group }}",
+        "reason": "Motivo"
+      },
+      "error": {
+        "mutationTitle": "Não foi possível concluir a ação",
+        "mutationBody": "Nenhuma alteração foi salva. Verifique sua conexão e tente novamente."
+      },
+      "activity": {
+        "actions": {
+          "created": "Credencial criada",
+          "renamed": "Credencial renomeada",
+          "groupChanged": "Grupo da credencial alterado",
+          "accessReduced": "Acesso reduzido",
+          "revoked": "Credencial revogada",
+          "groupCreated": "Grupo criado",
+          "groupRenamed": "Grupo renomeado",
+          "groupDeleted": "Grupo excluído",
+          "gitDiscovery": "Descoberta do Git",
+          "gitRead": "Leitura do repositório",
+          "gitWrite": "Push para o repositório",
+          "gitAuthentication": "Autenticação Git",
+          "unknown": "Ação desconhecida"
+        },
+        "outcomes": {
+          "succeeded": "Correto",
+          "rejected": "Rejeitado",
+          "failed": "Falha técnica",
+          "unknown": "Resultado não confirmado"
+        },
+        "reasons": {
+          "readOnly": "A credencial é somente leitura",
+          "expired": "A credencial venceu",
+          "revoked": "A credencial foi revogada",
+          "challengeAccessDenied": "Sem acesso atual ao desafio",
+          "repositoryMismatch": "O repositório não corresponde ao desafio",
+          "wrongChallenge": "O desafio não corresponde",
+          "refPolicy": "Uma regra de branches rejeitou o push",
+          "preReceive": "Um hook do repositório rejeitou o push",
+          "casConflict": "Conflito ao atualizar a branch",
+          "invalidProtocol": "Solicitação Git inválida",
+          "upstream": "Falha do servidor Git",
+          "interrupted": "Operação interrompida",
+          "unverifiedResult": "Não foi possível confirmar o resultado",
+          "unknown": "Motivo não informado"
+        },
+        "changes": {
+          "device_label": "Nome",
+          "group": "Grupo",
+          "access_mode": "Permissões",
+          "name": "Nome do grupo",
+          "value": "{{ old }} → {{ new }}",
+          "none": "—"
+        }
+      },
+      "list": {
+        "viewDetails": "Ver detalhes",
+        "edit": "Editar",
+        "revoke": "Revogar",
+        "selectRow": "Selecionar {{ name }}"
+      },
+      "expiration": {
+        "previousMonth": "Mês anterior",
+        "nextMonth": "Próximo mês",
+        "openCalendar": "Abrir calendário",
+        "permissionsHint": "Somente leitura permite clonar, atualizar e acessar os testes privados. Leitura e escrita também permite push.",
+        "groupHint": "Opcional. Agrupe esta credencial com outras para administrá-las juntas.",
+        "expirationHint": "Não pode ser alterado depois de emitir a credencial.",
+        "label": "Vencimento",
+        "presets": {
+          "d7": "7 dias",
+          "d15": "15 dias",
+          "d30": "30 dias",
+          "d90": "90 dias",
+          "d180": "180 dias"
+        },
+        "custom": "Personalizado",
+        "never": "Sem expiração",
+        "dateLabel": "Data",
+        "timeZone": "Fuso horário: {{ zone }}",
+        "dateHint": "Vale até o final desse dia no seu fuso horário.",
+        "daysHint": "A duração começa quando a credencial é emitida.",
+        "neverHint": "Não vence com o tempo; você pode revogá-la quando quiser.",
+        "invalidDate": "Escolha uma data válida posterior a hoje."
+      },
+      "feedback": {
+        "retry": "Tentar novamente",
+        "loading": "Carregando…",
+        "unavailable": "Não foi possível carregar suas credenciais de Git.",
+        "retryHint": "Tente novamente em instantes.",
+        "error": "Não foi possível concluir a ação. Verifique a mensagem e tente novamente.",
+        "saved": "Alterações salvas."
+      }
     }
   },
   "levelHud": {
@@ -6557,7 +6885,10 @@
       "minHintShortOne": "Mínimo: 1 moeda",
       "bidActiveShort": "Total: {{ total }} moedas",
       "bidActiveShortOne": "Total: 1 moeda",
-      "listColumns": { "item": "Item", "status": "Seu status" },
+      "listColumns": {
+        "item": "Item",
+        "status": "Seu status"
+      },
       "minHintOne": "Oferta mínima: 1 moeda",
       "bidActiveOne": "Total do lance: 1 moeda",
       "raiseActiveOne": "Será descontada 1 moeda adicional",
@@ -12795,6 +13126,11 @@
           "unnamedPerson": "Usuário sem nome",
           "viewDetail": "Ver detalhes",
           "viewDetailOf": "Ver detalhes de {{ name }}",
+          "viewMode": "Modo de exibição",
+          "viewCardsLabel": "Cartões",
+          "viewCards": "Ver como cartões",
+          "viewListLabel": "Tabela",
+          "viewList": "Ver como tabela",
           "createdFields": "Campos do novo registro: {{ count }}",
           "changedFields": "Campos que foram alterados: {{ count }}",
           "removedFields": "Campos removidos: {{ count }}",
@@ -12819,7 +13155,9 @@
             "account": "Conta afetada",
             "anyone": "Todas",
             "peoplePlaceholder": "Nome, email ou matrícula",
-            "noPeople": "Nenhuma conta ativa corresponde"
+            "noPeople": "Nenhuma conta ativa corresponde",
+            "searchLabel": "Pesquisar nesta página",
+            "searchPlaceholder": "Responsável, ação, registro, data ou hora"
           },
           "errors": {
             "invalidFilter": "Algum filtro do histórico de usuários e acessos não é válido. Revise as datas e os demais filtros e busque novamente.",
@@ -12880,6 +13218,11 @@
             "emptyDescription": "Não há mudanças de usuários nem de acessos com estes filtros.",
             "viewDetail": "Ver detalhes",
             "viewDetailOf": "Ver detalhes de {{ name }}",
+            "viewMode": "Modo de exibição",
+            "viewCardsLabel": "Cartões",
+            "viewCards": "Ver como cartões",
+            "viewListLabel": "Tabela",
+            "viewList": "Ver como tabela",
             "loading": "Carregando o histórico de usuários e acessos…",
             "loadErrorTitle": "Não foi possível carregar o histórico de usuários e acessos",
             "noun": "movimentos",
@@ -14549,6 +14892,23 @@
           "challenges": "Resolva desafios para colocar em prática o que você aprende.",
           "roadmap": "Acompanhe seu percurso e seu progresso no roteiro.",
           "explore": "Consulte o ranking, o marketplace e suas notificações."
+        },
+        "staffHighlights": {
+          "professor": {
+            "authoring": "Crie desafios e questionários para seus cursos.",
+            "roadmap": "Monte o roteiro de cada curso e acompanhe o progresso dos seus alunos.",
+            "correction": "Corrija as entregas e responda às apelações."
+          },
+          "gestor": {
+            "users": "Administre usuários, convites e solicitações de acesso.",
+            "courses": "Crie disciplinas e configure os cursos que você gerencia.",
+            "followUp": "Acompanhe as estatísticas, os alertas e o ranking dos cursos."
+          },
+          "admin": {
+            "organization": "Gerencie os usuários, papéis e permissões da sua organização.",
+            "reports": "Consulte os relatórios, os alertas e a auditoria da sua organização.",
+            "config": "Configure os parâmetros e ajustes do sistema e supervisione o uso de IA."
+          }
         }
       },
       "security": {
@@ -16735,8 +17095,7 @@
       "aiConsumption": "IA",
       "market": "Mercado",
       "parameters": "Parâmetros",
-      "community": "Comunidade",
-      "integrity": "Integridade"
+      "community": "Comunidade"
     },
     "attempts": {
       "description": "Revise suas tentativas deste curso e abra o retorno para cada desafio corrigido.",
@@ -16875,9 +17234,9 @@
         "title": "Editor de rubrica do desafio",
         "description": "Dimensões, pesos e publicação da rubrica de um desafio"
       },
-      "integrity": {
-        "title": "Integridade das entregas",
-        "description": "Quais tentativas vale abrir primeiro em um desafio da turma."
+      "reviewQueue": {
+        "title": "Entregas a revisar",
+        "description": "Quais entregas de um desafio olhar primeiro."
       }
     },
     "archiveErrors": {
@@ -18975,7 +19334,6 @@
         "status": "Estado",
         "allStatuses": "Todos os estados",
         "corrections": "Corrigir pendentes",
-        "submissions": "Ver entregas",
         "section": "Seção",
         "allSections": "Todas as seções",
         "type": "Tipo de desafio",
@@ -19000,7 +19358,9 @@
         "allChallenges": "Todos os desafios",
         "searchChallenge": "Pesquisar desafio",
         "searchChallengePlaceholder": "Pesquisar por nome...",
-        "noChallengesFound": "Nenhum desafio encontrado"
+        "noChallengesFound": "Nenhum desafio encontrado",
+        "reviewQueue": "Entregas a revisar",
+        "recalculate": "Recalcular notas"
       },
       "table": {
         "caption": "Notas dos alunos por desafio",
@@ -20645,52 +21005,70 @@
         "failed": "Não conseguimos carregar os cursos desta disciplina."
       }
     },
-    "integrity": {
-      "title": "Integridade das entregas",
-      "notice": "Ordena as tentativas por quantos sinais para revisar elas têm. Não é uma nota nem um veredicto: um sinal é um motivo para olhar, e não haver nenhum não prova que o trabalho seja próprio.",
+    "reviewQueue": {
+      "title": "Entregas a revisar",
+      "description": "As entregas de um desafio ordenadas por qual convém olhar primeiro. O nível sai dos sinais de revisão que a tentativa deixou e da similaridade com outras entregas do curso. Serve para ordenar a revisão: não é um veredicto e não muda a nota.",
       "challenge": "Desafio",
       "choose": "Escolha um desafio",
-      "pick": {
-        "title": "Escolha um desafio",
-        "description": "São listadas as tentativas do desafio que você escolher, ordenadas pelo que vale abrir primeiro."
+      "level": {
+        "label": "Mostrar",
+        "options": {
+          "review": "Para revisar (grave e crítico)",
+          "critical": "Crítico",
+          "grave": "Grave"
+        }
+      },
+      "levels": {
+        "normal": "Normal",
+        "grave": "Grave",
+        "critical": "Crítico"
       },
       "noChallenges": {
-        "title": "Esta turma não tem desafios práticos",
-        "description": "Quando houver um desafio prático com tentativas, você poderá revisá-lo aqui."
+        "title": "Este curso não tem desafios práticos",
+        "description": "Aqui aparecem as entregas dos desafios práticos do curso."
+      },
+      "pick": {
+        "title": "Escolha um desafio",
+        "description": "Você verá as entregas ordenadas por qual revisar primeiro."
       },
       "error": {
-        "title": "Não foi possível carregar o quadro",
-        "description": "Tente de novo em alguns segundos."
+        "title": "Não foi possível carregar a lista",
+        "description": "Tente de novo em instantes."
       },
       "empty": {
-        "title": "Não há tentativas para mostrar",
-        "description": "Ninguém da turma começou este desafio ainda, ou a busca não encontrou nada."
+        "title": "Este desafio não tem tentativas",
+        "description": "Quando houver tentativas, elas aparecerão aqui."
       },
-      "count": "{{ count }} tentativas carregadas",
-      "caption": "Tentativas do desafio, ordenadas pelo que vale abrir primeiro",
-      "search": "Buscar por aluno",
+      "nothingToReview": {
+        "title": "Nenhuma tentativa precisa de revisão",
+        "description": "Nenhuma entrega tem sinais de revisão nem se parece com outra do curso."
+      },
+      "count": "{{ shown }} para revisar de {{ total }} tentativas",
+      "countLoading": "{{ shown }} para revisar de {{ total }} tentativas. Mais estão sendo lidas…",
+      "pageFailed": "Não foi possível ler todas as tentativas. A lista pode estar incompleta.",
+      "caption": "Entregas do desafio ordenadas por qual revisar primeiro",
+      "search": "Buscar aluno",
       "actions": "Ações",
-      "open": "Abrir a tentativa",
-      "loadMore": "Carregar mais tentativas",
-      "pageFailed": "Não foi possível carregar a próxima página. Você pode tentar de novo com \"Carregar mais tentativas\".",
+      "open": "Ver entrega",
       "columns": {
         "student": "Aluno",
-        "priority": "Para revisar",
-        "review": "Sinais de comportamento",
-        "integrity": "Sinais da evidência",
-        "similarity": "Similaridade máxima (%)",
-        "origin": "Onde foi feito",
-        "status": "Estado"
-      },
-      "origin": {
-        "environment": "No ambiente de avaliação",
-        "legacy": "Fora do ambiente",
-        "unknown": "Indeterminado"
+        "level": "Nível",
+        "signals": "Sinais",
+        "similarity": "Similaridade",
+        "status": "Status"
       },
       "status": {
         "submitted": "Entregue",
         "inProgress": "Em andamento"
-      }
+      },
+      "truncated": "A lista foi cortada em {{ count }} tentativas: o máximo lido por desafio foi atingido e pode haver mais."
+    },
+    "editedChallenge": {
+      "title": "O desafio mudou",
+      "bodyOne": "1 tentativa entregue foi corrigida com uma versão anterior do desafio. Você pode recalcular a nota; nada muda até você confirmar.",
+      "bodyMany": "{{ count }} tentativas entregues foram corrigidas com uma versão anterior do desafio. Você pode recalcular as notas; nada muda até você confirmar.",
+      "action": "Revisar e recalcular",
+      "dismiss": "Agora não"
     }
   },
   "attemptLaunch": {
@@ -25851,8 +26229,6 @@
       "unknown": "Não foi possível concluir a ação. Tente de novo."
     },
     "recalculation": {
-      "open": "Recalcular notas",
-      "openAria": "Recalcular as notas de {{ label }}",
       "routeTitle": "Recalcular notas",
       "title": "Recalcular notas",
       "subtitle": "Desafio {{ title }}",
@@ -25866,16 +26242,6 @@
         "title": "Não conseguimos carregar a página",
         "description": "Verifique sua conexão e tente de novo.",
         "retry": "Tentar de novo"
-      },
-      "intro": {
-        "title": "Como funciona",
-        "body": "Quando o plano de correção muda, as entregas já corrigidas podem precisar de uma nota nova. Aqui você vê o que mudaria antes de confirmar. Nada muda até você confirmar."
-      },
-      "steps": {
-        "version": "Você revisa a versão ativa do plano.",
-        "preview": "Você vê quais entregas mudariam.",
-        "confirm": "Você escreve o motivo e confirma uma vez.",
-        "result": "Você revisa o resultado e decide os casos em conflito."
       },
       "activePlan": {
         "heading": "1. Versão ativa do plano",
@@ -25982,7 +26348,22 @@
         "stale": "A nota mudou depois do recálculo, ou este conflito já foi resolvido. Recalcule de novo para ver o estado atual.",
         "failed": "Não conseguimos salvar sua decisão. Tente de novo.",
         "recalculateAgain": "Recalcular de novo"
+      },
+      "whatHappens": {
+        "title": "O que acontece quando recalcular",
+        "summary": "Como cada entrega termina e o que você pode decidir.",
+        "APPLIED": "A nota muda: é atualizada com a versão ativa do plano.",
+        "UNCHANGED": "A nota nova é a mesma: nada é alterado.",
+        "CONFLICT": "Havia uma nota manual posterior à correção: ela não é sobrescrita, você escolhe qual fica.",
+        "SKIPPED": "Não dá para calcular com esta versão: a entrega é omitida e o motivo é mostrado.",
+        "reason": "O motivo que você escrever fica salvo com o recálculo. Você confirma uma só vez."
       }
+    },
+    "failure": {
+      "withCode": "Não foi possível criar o repositório desta variante (código {{ code }}).",
+      "withoutCode": "Não foi possível criar o repositório desta variante e o serviço não informou o motivo.",
+      "retryable": "Você pode tentar criar de novo.",
+      "final": "Não dá para tentar de novo por aqui: fale com o suporte."
     }
   },
   "challengeProvisioning": {
@@ -34661,6 +35042,131 @@
     "notReadyTitle": "O ambiente ainda não está pronto",
     "notReadyBody": "Aguarde a preparação do desafio terminar e tente novamente.",
     "noPermissionTitle": "Você não tem permissão para clonar",
-    "noPermissionBody": "Você precisa da permissão de autorização Git do desafio para gerar o comando."
+    "noPermissionBody": "Você precisa da permissão de autorização Git do desafio para gerar o comando.",
+    "accessMode": {
+      "label": "Permissões",
+      "readOnly": "Somente leitura",
+      "readWrite": "Leitura e escrita",
+      "hint": "Somente leitura permite clonar, atualizar e acessar os testes privados. Leitura e escrita também permite push.",
+      "readOnlyHint": "Permite clonar, atualizar e acessar os testes privados. Não permite push."
+    },
+    "group": {
+      "label": "Grupo",
+      "hint": "Opcional. Agrupe esta credencial com outras para administrá-las juntas.",
+      "search": "Buscar grupos",
+      "placeholder": "Buscar e escolher um grupo",
+      "none": "Sem grupo",
+      "empty": "Nenhum grupo corresponde.",
+      "loading": "Carregando grupos…",
+      "errorTitle": "Não foi possível carregar os grupos",
+      "errorBody": "Você pode tentar novamente ou continuar sem grupo.",
+      "retry": "Tentar novamente",
+      "create": "Criar grupo",
+      "selected": "Grupo: {{ name }}",
+      "page": "Página {{ page }} de {{ pages }}"
+    },
+    "groupForm": {
+      "title": "Criar grupo",
+      "name": "Nome do grupo",
+      "nameHint": "Até 80 caracteres.",
+      "create": "Criar e selecionar",
+      "cancel": "Cancelar",
+      "saving": "Criando…",
+      "created": "Grupo criado e selecionado.",
+      "error": "Não foi possível criar o grupo",
+      "nameConflict": "Você já tem um grupo com esse nome."
+    },
+    "expiration": {
+      "label": "Vencimento",
+      "hint": "O vencimento não pode ser alterado depois de emitir a credencial.",
+      "days": "{{ days }} dias",
+      "custom": "Personalizado",
+      "never": "Sem expiração",
+      "date": "Data de vencimento",
+      "dateHint": "A credencial funciona até o final desse dia no seu fuso horário: {{ timeZone }}.",
+      "dateRequired": "Escolha uma data para continuar.",
+      "dateInvalid": "Escolha uma data válida posterior a hoje.",
+      "timeZone": "Fuso horário: {{ timeZone }}",
+      "summary": "Vence em {{ date }} ({{ timeZone }}).",
+      "neverSummary": "Não vence por tempo.",
+      "previousMonth": "Mês anterior",
+      "nextMonth": "Próximo mês",
+      "invalidDate": "Data inválida",
+      "outOfRange": "Data fora do intervalo permitido",
+      "picker": "Abrir calendário",
+      "today": "Hoje"
+    }
+  },
+  "quizHistory": {
+    "title": "Histórico do questionário",
+    "action": "Histórico",
+    "loading": "Carregando histórico",
+    "loadFailed": "Não foi possível carregar o histórico",
+    "retry": "Tentar novamente",
+    "empty": "Ainda não há alterações registradas",
+    "version": "Versão {{ number }}",
+    "actor": "Alterado por: {{ actor }} · função: {{ role }}",
+    "actorNoRole": "Alterado por: {{ actor }}",
+    "actorUnknown": "Um professor do curso",
+    "roles": {
+      "PROFESSOR": "Professor",
+      "GESTOR": "Gestor"
+    },
+    "pointChange": "Questão {{ position }}: {{ from }} → {{ to }}",
+    "pointChangesMore": "e mais {{ count }} questões",
+    "createDetail": "O questionário foi criado com {{ count }} questões.",
+    "createDetailOne": "O questionário foi criado com 1 questão.",
+    "questionsAdded": "Foram adicionadas {{ count }} questões; agora há {{ total }}.",
+    "questionsAddedOne": "Foi adicionada 1 questão; agora há {{ total }}.",
+    "questionsRemoved": "Foram removidas {{ count }} questões; agora há {{ total }}.",
+    "questionsRemovedOne": "Foi removida 1 questão; agora há {{ total }}.",
+    "questionsSameCount": "A ordem foi alterada ou alguma questão foi substituída; há {{ count }}.",
+    "textDetail": "O texto de {{ count }} questões foi editado.",
+    "textDetailOne": "O texto de 1 questão foi editado.",
+    "configDetail": "Configuração: {{ changes }}.",
+    "restoreDetail": "A versão {{ number }} foi restaurada.",
+    "restoreDetailUnknown": "Uma versão anterior foi restaurada.",
+    "config": {
+      "yes": "sim",
+      "no": "não",
+      "fields": {
+        "gradeScale": "Escala de notas",
+        "quizMode": "Modo",
+        "presentationMode": "Visualização",
+        "navigation": "Navegação",
+        "levelKind": "Formato do nível",
+        "shuffleQuestions": "Ordem aleatória"
+      },
+      "values": {
+        "STANDARD": "Clássico",
+        "WIZARD": "Mago",
+        "CLASSIC": "Clássica",
+        "ARCADE": "Arcade",
+        "FREE": "Livre",
+        "FORWARD_ONLY": "Sequencial",
+        "WALKWAY": "Passarela",
+        "TOWER": "Torre"
+      }
+    },
+    "viewVersion": "Ver esta versão",
+    "restore": "Restaurar esta versão",
+    "confirmTitle": "Restaurar versão",
+    "confirmMessage": "Uma nova versão será criada a partir da versão {{ number }}. As entregas anteriores manterão sua versão.",
+    "cancel": "Cancelar",
+    "actionFailed": "Não foi possível concluir a ação",
+    "restoreFailed": "Não foi possível restaurar a versão. Recarregue o histórico e tente novamente.",
+    "deactivated": "O desafio foi desativado definitivamente.",
+    "pointsDetail": "As pontuações foram alteradas; {{ count }} entregas foram enviadas para recálculo.",
+    "questionDetail": "O questionário ficou com {{ count }} questões.",
+    "changeDetail": "O questionário foi alterado.",
+    "operations": {
+      "CREATE": "Criação",
+      "EDIT_QUESTIONS": "Alteração de questões",
+      "EDIT_QUESTION_TEXT": "Edição de uma questão",
+      "EDIT_POINTS": "Alteração de pontuações",
+      "EDIT_CONFIG": "Alteração de configuração",
+      "RESTORE": "Restauração",
+      "DEACTIVATE": "Desativação definitiva"
+    }
   }
 }
