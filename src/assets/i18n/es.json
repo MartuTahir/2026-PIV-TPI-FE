@@ -22,6 +22,11 @@
       }
     }
   },
+  "legalText": {
+    "newTab": "(abre en otra pestaña)",
+    "table": "Tabla",
+    "footnotes": "Notas"
+  },
   "termsAcceptance": {
     "loading": "Cargando los términos vigentes…",
     "loadError": "No pudimos cargar los términos vigentes. Probá de nuevo en unos segundos.",
@@ -89,6 +94,7 @@
       "action": "Volver al inicio"
     },
     "byCode": {
+      "PAYLOAD_TOO_LARGE": "El contenido que enviaste supera el tamaño máximo permitido. Reducilo y volvé a intentar.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "Para crear o guardar un práctico necesitás vincular tu cuenta de GitHub y completar tu usuario y correo de autor. Vinculalos desde tu perfil y volvé a intentar.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "No pudimos verificar si tu cuenta está habilitada para crear prácticos. Reintentá en unos instantes; tu formulario quedó completo.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Ese formato no conserva todas las preguntas o sus criterios. Elegí JSON para descargar el banco completo.",
@@ -11059,6 +11065,10 @@
         "showingRange": "Mostrando {{ from }}–{{ to }} de {{ total }} movimientos",
         "filterAction": "Movimiento",
         "allActions": "Todos",
+
+        "filterRole": "Rol",
+
+        "allRoles": "Todos",
         "filterVersion": "Versión",
         "filterVersionPlaceholder": "Ej. 1.0.4",
         "filterUser": "Persona",
@@ -11132,6 +11142,7 @@
       "cancelScheduleConfirmText": "La versión volverá a estar en estado borrador y no entrará en vigencia automáticamente. También se les avisa a los usuarios que ya habían visto el aviso de esta versión que el lanzamiento se canceló.",
       "errors": {
         "validation": "Revisá el contenido: falta algo en el idioma de resguardo (fallback).",
+        "tooLarge": "El contenido es demasiado largo: entre todos los roles e idiomas supera el máximo de {{ maxKb }} KB. Acortá el texto y volvé a guardar.",
         "saveFailed": "No pudimos guardar el borrador. Probá de nuevo en unos segundos.",
         "scheduleFailed": "No pudimos programar la versión. Probá de nuevo en unos segundos.",
         "cancelScheduleFailed": "No pudimos cancelar la programación. Probá de nuevo en unos segundos.",
@@ -12529,7 +12540,8 @@
         "dashboards": "Dashboards",
         "organization": "Organización",
         "permissions": "Roles y permisos",
-        "aiCredits": "Créditos"
+        "aiCredits": "Créditos",
+        "academicSummary": "Resumen académico"
       },
       "screens": {
         "parameterHistory": "Historial de {{ name }}",
@@ -12546,6 +12558,7 @@
           "title": "Modificar parámetro",
           "close": "Cerrar edición",
           "requestErrorTitle": "No se pudo modificar el parámetro",
+          "successToast": "El parámetro {{ key }} fue actualizado exitosamente.",
           "forbidden": "No tenés permisos para modificar parámetros. Si necesitás cambiar uno, pedíselo a un administrador.",
           "notRetroactiveTitle": "Este cambio no es retroactivo",
           "notRetroactiveBody": "La modificación entrará en vigencia a partir de su guardado y no afectará registros históricos.",
@@ -12610,6 +12623,12 @@
             "label": "Buscar parámetro",
             "placeholder": "Buscar por clave, nombre o descripción"
           },
+          "filter": {
+            "statusLabel": "Estado del parámetro",
+            "active": "Activos",
+            "inactive": "Inactivos",
+            "all": "Todos"
+          },
           "noMatch": "Ningún parámetro coincide con la búsqueda.",
           "readOnlyHint": "Solo ADMIN puede editar parámetros",
           "notInRegistry": "Sin valor en el registro",
@@ -12623,10 +12642,17 @@
           "noMicroBadge": "Aún sin conexión",
           "plannedBadge": "Esperando a {{ micro }}",
           "driftBadge": "Difiere de lo que declaró",
-          "deprecatedBadge": "En desuso"
+          "deprecatedBadge": "En desuso",
+          "columns": {
+            "key": "Clave",
+            "name": "Parámetro",
+            "value": "Valor vigente",
+            "actions": "Acciones"
+          }
         },
         "create": {
           "button": "Crear parámetro",
+          "courseDisabledHint": "La creación de parámetros solo está permitida en Parámetros de sistema.",
           "title": "Nuevo parámetro",
           "subtitle": "Seleccioná y configurá un ajuste de la plataforma.",
           "discardMessage": "Si salís ahora, se pierde lo que cargaste en los tres pasos. Para crear el parámetro, volvé al formulario y presioná “Crear parámetro”.",
@@ -12831,6 +12857,10 @@
           "successToast": "El parámetro {{ key }} fue eliminado exitosamente.",
           "requestErrorTitle": "No se pudo eliminar el parámetro",
           "forbidden": "No tenés permisos para eliminar parámetros."
+        },
+        "tabs": {
+          "course": "Parámetros globales de cursos",
+          "system": "Parámetros de sistema"
         }
       },
       "home": {
@@ -14659,7 +14689,8 @@
           "expired": "La vinculación venció o ya se usó. Iniciá una nueva.",
           "failed": "No pudimos completar la vinculación. Intentá de nuevo."
         }
-      }
+      },
+      "createConfigButton": "Crear configuración"
     },
     "goldenSetCases": {
       "readOnlyPermission": "Tu acceso permite consultar los casos de referencia, pero no crear, editar, eliminar ni publicar versiones.",
@@ -14768,7 +14799,13 @@
         "countCol": "Cantidad de cursos",
         "totalEnrollments": "Total de inscripciones",
         "activeEnrollments": "Inscripciones activas",
-        "totalProfessors": "Total de profesores"
+        "totalProfessors": "Total de profesores",
+        "activeEnrollmentRate": "Tasa de inscripciones activas",
+        "avgEnrollmentsPerCourse": "Promedio de alumnos por curso",
+        "studentsPerProfessor": "Carga Docente (Alumnos por Profesor)",
+        "enrollmentStatusChart": "Inscripciones Activas vs Inactivas",
+        "activeEnrollmentsLabel": "Inscripciones Activas",
+        "inactiveEnrollmentsLabel": "Inscripciones Inactivas"
       },
       "userStatuses": {
         "ACTIVE": "Activo",
@@ -14803,7 +14840,19 @@
         "error": "No se pudieron cargar las métricas de usuarios.",
         "activeLast24h": "Activos en las últimas 24h",
         "activeLast7d": "Activos en los últimos 7 días",
-        "twoFactorEnabledPct": "Usuarios con 2FA habilitado"
+        "twoFactorEnabledPct": "Usuarios con 2FA habilitado",
+        "activeLast30d": "Activos en los últimos 30 días",
+        "studentsCount": "Total de estudiantes",
+        "professorsCount": "Total de docentes",
+        "gestorsCount": "Total de gestores",
+        "adminsCount": "Total de administradores",
+        "stickinessRatio": "Tasa de Adopción Diaria (DAU/MAU)",
+        "signupsChart": "Nuevos Usuarios Registrados por Mes",
+        "activityWindowChart": "Actividad de Usuarios (24h / 7d / 30d)",
+        "active24hLabel": "Últimas 24 horas",
+        "active7dLabel": "Últimos 7 días",
+        "active30dLabel": "Últimos 30 días",
+        "registeredUsersUnit": "usuarios registrados"
       },
       "accounting": {
         "title": "Métricas de Economía",
@@ -14819,7 +14868,12 @@
         "coinsSpent": "Monedas consumidas",
         "cohortsWithAccounts": "Cohortes con cuentas activas",
         "studentsWithoutLives": "Estudiantes sin vidas",
-        "error": "No se pudieron cargar las métricas de economía."
+        "error": "No se pudieron cargar las métricas de economía.",
+        "coinsReserved": "Monedas reservadas",
+        "avgCoinsPerStudent": "Promedio de monedas por alumno",
+        "livesLost": "Total de vidas perdidas",
+        "studentsWithoutLivesPct": "% Alumnos en Riesgo (Sin Vidas)",
+        "coinsVelocity": "Ratio Gastado / Ganado"
       },
       "filters": {
         "label": "Filtrado por fecha",
@@ -14871,11 +14925,108 @@
         "grossRevenue": "Ingresos brutos",
         "activeOffers": "Ofertas activas",
         "orderStatusChart": "Distribución por estado de órdenes",
-        "error": "No se pudieron cargar las métricas de mercado."
+        "error": "No se pudieron cargar las métricas de mercado.",
+        "confirmedOrders": "Órdenes confirmadas",
+        "failedOrders": "Órdenes fallidas",
+        "orderSuccessRate": "Tasa de éxito de órdenes",
+        "avgTicket": "Ticket Promedio por Venta"
       },
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmada",
         "FAILED": "Fallida"
+      }
+    },
+    "academicSummary": {
+      "title": "Resumen académico",
+      "subtitle": "Indicadores globales y agregados de todos los cursos",
+      "scopeHelp": "Alcance y privacidad",
+      "privacyNotice": "Los indicadores son agregados por cohorte y plataforma. No se recopilan ni exponen datos personales de alumnos.",
+      "loading": "Cargando resumen académico…",
+      "kpis": {
+        "title": "Indicadores globales de plataforma",
+        "approval": "Aprobación global",
+        "enrollments": "Inscripciones evaluadas",
+        "risk": "Distribución de riesgo",
+        "riskHigh": "Riesgo alto",
+        "riskMedium": "Riesgo medio",
+        "riskLow": "Riesgo bajo",
+        "noData": "Sin datos",
+        "insufficientSample": "Muestra insuficiente",
+        "help": "Indicadores de plataforma calculados por el motor de reportes"
+      },
+      "filters": {
+        "from": "Desde",
+        "to": "Hasta",
+        "searchPlaceholder": "Buscar por curso o indicador…",
+        "searchLabel": "Buscar en el resumen",
+        "clearSearch": "Limpiar búsqueda",
+        "viewMode": "Modo de visualización",
+        "viewCards": "Tarjetas",
+        "viewList": "Tabla",
+        "course": "Curso",
+        "sectionAria": "Filtros y cursos"
+      },
+      "table": {
+        "caption": "Métricas consolidadas por curso",
+        "course": "Curso",
+        "activeStudents": "Alumnos activos",
+        "approvalRate": "Aprobación",
+        "failureRate": "Desaprobación",
+        "promotionRate": "Promoción",
+        "dropoutRate": "Abandono",
+        "lateSubmissions": "Entregas tardías",
+        "actions": "Acciones",
+        "actionsAria": "Acciones de {{ name }}",
+        "viewDetail": "Ver detalle",
+        "empty": "No hay cursos registrados para el período seleccionado.",
+        "noMatch": "No se encontraron cursos que coincidan con la búsqueda."
+      },
+      "card": {
+        "courseId": "Cohorte: {{ id }}",
+        "activeStudents": "Alumnos activos",
+        "approval": "Aprobación",
+        "failure": "Desaprobación",
+        "promotion": "Promoción",
+        "dropout": "Abandono",
+        "lateSubmissions": "Entregas tardías"
+      },
+      "drawer": {
+        "title": "Detalle de cohorte",
+        "subtitle": "Métricas agregadas del período",
+        "close": "Cerrar detalle",
+        "cohortId": "Identificador de cohorte",
+        "professors": "Equipo docente",
+        "loadingProfessors": "Cargando docentes…",
+        "noProfessors": "Sin docentes asignados",
+        "activeStudents": "Alumnos con actividad",
+        "approvalRate": "Tasa de aprobación",
+        "failureRate": "Tasa de desaprobación",
+        "promotionRate": "Tasa de promoción",
+        "dropoutRate": "Tasa de abandono",
+        "lateSubmissions": "Entregas fuera de término",
+        "emptyText": "Sin datos",
+        "goToCohort": "Ir al resumen de cohorte",
+        "privacyNotice": "Este panel muestra únicamente datos consolidados. El seguimiento individual de estudiantes se realiza en el panel docente."
+      },
+      "pagination": {
+        "noun": "cursos",
+        "showing": "Mostrando"
+      },
+      "freshness": {
+        "asOf": "Fecha de cálculo: {{ date }}",
+        "stale": "Datos posiblemente desactualizados"
+      },
+      "loadError": {
+        "title": "Error al cargar resumen",
+        "body": "No se pudieron obtener los datos agregados de los cursos."
+      },
+      "help": {
+        "summary": {
+          "title": "Resumen académico",
+          "step1": "Ofrece una vista consolidada y en tiempo real de los indicadores clave de desempeño académico de cada curso en el período seleccionado.",
+          "step2": "Permite comparar tasas de aprobación, desaprobación, promoción, abandono y entregas tardías sin exponer datos individuales de estudiantes.",
+          "step3": "Los datos se sincronizan periódicamente mediante sondeo automático cada 5 segundos."
+        }
       }
     }
   },
