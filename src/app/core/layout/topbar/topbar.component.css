@@ -55,6 +55,9 @@
   align-items: center;
   min-width: 0;
   max-width: min(18rem, 28vw);
+
+  /* The organization logo fits the host (max-height: 100%): without a height it shows full size. */
+  height: 2.25rem;
   color: var(--text-primary);
   text-decoration: none;
 }
