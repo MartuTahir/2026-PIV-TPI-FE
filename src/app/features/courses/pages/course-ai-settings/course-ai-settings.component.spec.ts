@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +13,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CoursesService } from '../../data-access/courses.service';
+import { CourseAiSettingsFormComponent } from '../../ui/course-ai-settings-form/course-ai-settings-form.component';
 import { CourseAiSettingsComponent } from './course-ai-settings.component';
 
 describe('CourseAiSettingsComponent', () => {
@@ -73,18 +75,29 @@ describe('CourseAiSettingsComponent', () => {
       isLoading,
     };
   }
-  it('shows Discard and Save only while a switch has changed, right under the switches', () => {
-    const { fixture, component } = render();
+  it('saves a switch the moment it changes, with no Save button', () => {
+    const { fixture, update } = render();
     const host = fixture.nativeElement as HTMLElement;
-    expect(host.querySelector('.actions')).toBeNull();
+    const form = fixture.debugElement.query(By.directive(CourseAiSettingsFormComponent))
+      .componentInstance as CourseAiSettingsFormComponent;
 
-    component.aiSwitch.set(true);
+    form.setAi(true);
     fixture.detectChanges();
 
-    const actions = host.querySelector('.actions');
-    expect(actions?.querySelectorAll('generic-button').length).toBe(2);
-    expect(host.querySelector('.switches')?.nextElementSibling).not.toBeNull();
-    expect(host.textContent).not.toContain('Con un cambio sin guardar');
+    expect(update).toHaveBeenCalledWith('c1', { aiEnabled: true });
+    expect(host.querySelector('.actions')).toBeNull();
+  });
+  it('offers Discard and Save again only after a switch failed to save', () => {
+    const { fixture, update } = render();
+    const host = fixture.nativeElement as HTMLElement;
+    const form = fixture.debugElement.query(By.directive(CourseAiSettingsFormComponent))
+      .componentInstance as CourseAiSettingsFormComponent;
+    update.mockReturnValue(throwError(() => new Error('failure')));
+
+    form.setAi(true);
+    fixture.detectChanges();
+
+    expect(host.querySelector('.actions')?.querySelectorAll('generic-button').length).toBe(2);
   });
   it('saves changed switches and updates the shared cohort', () => {
     const { component, update, cohort, reload } = render();

@@ -27,4 +27,16 @@ export class CourseAiSettingsFormComponent {
   readonly authoringHint = input('');
   readonly discard = output();
   readonly save = output();
+
+  /** @param on the new state of "Usar IA": a switch is a decision, so it is saved right away */
+  setAi(on: boolean): void {
+    this.aiEnabled.set(on);
+    this.save.emit();
+  }
+
+  /** @param on the new state of "Permitir autoría": saved right away like the other switch */
+  setAuthoring(on: boolean): void {
+    this.authoringEnabled.set(on);
+    this.save.emit();
+  }
 }

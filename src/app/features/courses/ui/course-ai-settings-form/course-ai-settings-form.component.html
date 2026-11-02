@@ -9,7 +9,8 @@
       <generic-switch
         [label]="'courses.settings.aiSwitch' | t"
         [disabled]="locked()"
-        [(checked)]="aiEnabled"
+        [checked]="aiEnabled()"
+        (checkedChange)="setAi($event)"
       />
       <app-help-hint
         [title]="'courses.settings.aiSwitch' | t"
@@ -21,7 +22,8 @@
       <generic-switch
         [label]="'courses.settings.authoringSwitch' | t"
         [disabled]="locked() || !aiEnabled()"
-        [(checked)]="authoringEnabled"
+        [checked]="authoringEnabled()"
+        (checkedChange)="setAuthoring($event)"
       />
       <app-help-hint
         [title]="'courses.settings.authoringSwitch' | t"
@@ -44,8 +46,8 @@
         {{ 'courses.settings.saveBar.saved' | t }}
       }
     </p>
-    <!-- Only while there is something to save or discard; they sit right under the switches. -->
-    @if (dirty() || saving()) {
+    <!-- The switches save themselves; these only appear to retry or undo after a failed save. -->
+    @if (dirty() && error() && !saving()) {
       <div class="actions">
         <generic-button variant="ghost" [disabled]="locked() || !dirty()" (click)="discard.emit()">
           {{ 'courses.settingsForm.discard' | t }}
