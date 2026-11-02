@@ -68,13 +68,13 @@ export class AttemptEntryComponent {
   private readonly validId = computed(() => ATTEMPT_ID.test(this.attemptId() ?? ''));
   private readonly launchHandoff = inject(PracticalLaunchHandoff);
   private readonly wizardProgress = inject(LaunchWizardProgressService);
-  /** The preparing screen already read the challenge as launched in the app: nothing to decide. */
+  /** The attempt comes from the preparing screen of a challenge not known to be solved elsewhere. */
   private readonly launchedHere = computed(() =>
-    this.wizardProgress.isLaunched(this.launchHandoff.launchedChallengeOf(this.attemptId())),
+    this.wizardProgress.showsWizardAtOnce(this.launchHandoff.launchedChallengeOf(this.attemptId())),
   );
 
   private readonly attemptResource = this.challenges.attemptContextResource(() =>
-    this.validId() && !this.launchedHere() ? this.attemptId() : undefined,
+    this.validId() ? this.attemptId() : undefined,
   );
   private readonly attempt = computed(() => {
     const value = this.attemptResource.hasValue() ? this.attemptResource.value() : undefined;
@@ -95,7 +95,11 @@ export class AttemptEntryComponent {
   });
 
   readonly target = computed<AttemptEntryTarget>(() => {
-    if (this.launchedHere()) return 'launch';
+    // A Sokoban challenge still leaves for its game once read; anything else started from the
+    // preparing screen shows the launch wizard without waiting for the reads.
+    if (this.launchedHere() && this.challenge()?.type !== ChallengeType.SokobanCodeGates) {
+      return 'launch';
+    }
     if (!this.validId() || this.redirectFailed() || this.attemptResource.error()) return 'launch';
     const attempt = this.attempt();
     if (!attempt) return 'resolving';

@@ -400,4 +400,15 @@ describe('LaunchWizardComponent', () => {
 
     expect(el(fixture).querySelector('[data-testid="stage-download"]')).not.toBeNull();
   });
+
+  it('shows the statement of the introduction on the first stage and the README in its drawer', () => {
+    const fixture = render('empty');
+    fixture.componentRef.setInput('introStatement', '<p>Consigna del profesor</p>');
+    fixture.detectChanges();
+
+    expect(el(fixture).querySelector('[data-testid="wizard-consigna"]')?.textContent).toContain(
+      'Consigna del profesor',
+    );
+    expect(el(fixture).querySelector('.wp-body app-attempt-launch-brief')).toBeNull();
+  });
 });

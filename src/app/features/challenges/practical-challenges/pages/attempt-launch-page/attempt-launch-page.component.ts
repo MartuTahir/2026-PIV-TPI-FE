@@ -165,6 +165,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             [titleLoading]="titleLoading()"
             [facts]="summary.facts()"
             [helpers]="summary.helpers()"
+            [introStatement]="summary.statement()"
             [statement]="statement()"
             [markdown]="statementIsMarkdown()"
             [statementLoading]="detailLoading()"
@@ -425,14 +426,24 @@ export class AttemptLaunchPageComponent {
   /** The rules of the attempt, as the introduction said them; empty without the course. */
   protected readonly summary = launchIntroSummary(
     () => this.route.snapshot.queryParamMap.get('courseId') ?? undefined,
-    () => this.attemptDetail()?.practicalChallengeId,
+    // Known at once when the attempt comes from the preparing screen, so the statement and the
+    // rules of the introduction are there from the first frame.
+    () =>
+      this.handoff.launchedChallengeOf(this.attemptId()) ??
+      this.attemptDetail()?.practicalChallengeId,
   );
   /** Challenge of the attempt, once the attempt is read. */
   readonly challengeIdOfAttempt = computed(
     () => this.attemptDetail()?.practicalChallengeId ?? null,
   );
   /** The level the student was on while the attempt was being created, to go on from there. */
-  readonly resumeStage = computed(() => this.wizardProgress.stage(this.challengeIdOfAttempt()));
+  readonly resumeStage = computed(() => {
+    // Known at once when the attempt comes from the preparing screen, so the wizard never shows
+    // the statement first and then jumps: the student already read it on the introduction.
+    const launchedFrom = this.handoff.launchedChallengeOf(this.attemptId());
+    const challengeId = launchedFrom ?? this.challengeIdOfAttempt();
+    return this.wizardProgress.stage(challengeId) ?? (launchedFrom ? 1 : null);
+  });
   /** Language, difficulty and modality as chips; empty until the challenge is read. */
   readonly languageCatalog = inject(LanguageCatalogService);
   readonly firstLanguageDownload = computed(() => {

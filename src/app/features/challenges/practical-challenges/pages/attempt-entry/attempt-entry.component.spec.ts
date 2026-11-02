@@ -76,20 +76,48 @@ describe('AttemptEntryComponent', () => {
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
-  it('opens the launch page at once for an attempt the preparing screen handed over', () => {
+  it('opens the launch page at once for an attempt the preparing screen handed over', async () => {
     const handoff = TestBed.inject(PracticalLaunchHandoff);
     handoff.begin(CHALLENGE, { retry: vi.fn(), leave: vi.fn() });
-    TestBed.inject(LaunchWizardProgressService).markLaunched(CHALLENGE);
     handoff.finish(ATTEMPT);
     open();
 
+    // Before any read: the Motor can answer before the preparing screen read the type.
     expect(textOf(fixture)).toContain('launch page');
-    http.expectNone(ATTEMPT_URL);
-    http.expectNone(CHALLENGE_URL);
+    await answerAttempt();
+    await answerChallenge(ChallengeType.AlgorithmsWithAutomaticTests);
+    expect(textOf(fixture)).toContain('launch page');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('still sends a handed-over Sokoban attempt to its game once the type is read', async () => {
+    const handoff = TestBed.inject(PracticalLaunchHandoff);
+    handoff.begin(CHALLENGE, { retry: vi.fn(), leave: vi.fn() });
+    handoff.finish(ATTEMPT);
+    open();
+    await answerAttempt();
+    await answerChallenge(ChallengeType.SokobanCodeGates);
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/sokoban', CHALLENGE], {
+      replaceUrl: true,
+    });
+  });
+
+  it('waits for the reads when the preparing screen read another kind of challenge', async () => {
+    const handoff = TestBed.inject(PracticalLaunchHandoff);
+    TestBed.inject(LaunchWizardProgressService).markType(CHALLENGE, false);
+    handoff.begin(CHALLENGE, { retry: vi.fn(), leave: vi.fn() });
+    handoff.finish(ATTEMPT);
+    open();
+
+    expect(textOf(fixture)).not.toContain('launch page');
+    await answerAttempt();
+    await answerChallenge(ChallengeType.SokobanCodeGates);
+    expect(navigate).toHaveBeenCalled();
   });
 
   it('still reads an attempt the preparing screen did not hand over', async () => {
-    TestBed.inject(LaunchWizardProgressService).markLaunched(CHALLENGE);
+    TestBed.inject(LaunchWizardProgressService).markType(CHALLENGE, true);
     open();
     expect(textOf(fixture)).not.toContain('launch page');
     await answerAttempt();

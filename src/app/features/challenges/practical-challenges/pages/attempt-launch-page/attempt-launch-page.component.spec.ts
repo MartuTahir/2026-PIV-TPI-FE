@@ -1374,7 +1374,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   });
 
   describe('code request after the preparing screen', () => {
-    it('does not request the code on arrival: it lives five minutes and the student reads first', () => {
+    it('does not request the code on arrival: it lives five minutes and the student goes on first', () => {
       const handoff = TestBed.inject(PracticalLaunchHandoff);
       handoff.begin('challenge-1', { retry: vi.fn(), leave: vi.fn() });
       handoff.finish(ATTEMPT);
@@ -1382,8 +1382,10 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render(ATTEMPT, true);
 
       expect(requestCode).not.toHaveBeenCalled();
-      expect(query('[data-testid="stage-computer"]')).toBeNull();
-      expect(query('[data-testid="statement"]')).not.toBeNull();
+      // The statement was read on the introduction: the wizard goes on from the computer level,
+      // where the preparing screen left it.
+      expect(query('[data-testid="stage-computer"]')).not.toBeNull();
+      expect(query('[data-testid="statement"]')).toBeNull();
       // The armed request is discarded, so it never fires later.
       expect(handoff.codeRequestAttemptId()).toBeNull();
     });

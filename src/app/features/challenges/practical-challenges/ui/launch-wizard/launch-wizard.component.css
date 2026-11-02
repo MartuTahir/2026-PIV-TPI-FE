@@ -1043,9 +1043,22 @@
   gap: 16px;
 }
 
-/* While the attempt opens only the frames show; the summary has nothing to say yet. */
-.wz.opening .side {
-  visibility: hidden;
+/* Waiting messages live in the summary column, never over the stages. */
+.side-wait {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--fs-small);
+  color: var(--text-secondary);
+}
+
+/* While the attempt opens on another screen there are no levels to walk. */
+.wz.opening .wz-steps,
+.wz.opening .wz-nav,
+.wz.opening [data-testid='wizard-skip'] {
+  display: none;
 }
 
 /* ---------- Narrow screens: the summary goes under the stages ---------- */

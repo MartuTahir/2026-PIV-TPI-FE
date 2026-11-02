@@ -615,12 +615,18 @@ export class PracticalAttemptPageComponent {
   private readonly launchHandoff = inject(PracticalLaunchHandoff);
   private readonly wizardProgress = inject(LaunchWizardProgressService);
   /**
-   * The attempt comes from the preparing screen of a challenge launched in the app: the wizard is
-   * shown at once, without waiting to read how the attempt is solved, so the student goes from the
-   * preparing screen to the attempt without a loading screen in between.
+   * The attempt comes from the preparing screen, and its challenge is not known to be solved
+   * elsewhere: the wizard is shown at once, without waiting to read how the attempt is solved, so
+   * the student goes from the preparing screen to the attempt without a loading screen in between.
+   * The reads still run, and an attempt that turns out to be solved in the browser takes over.
    */
-  readonly launchedHere = computed(() =>
-    this.wizardProgress.isLaunched(this.launchHandoff.launchedChallengeOf(this.attemptId())),
+  readonly launchedHere = computed(
+    () =>
+      this.wizardProgress.showsWizardAtOnce(
+        this.launchHandoff.launchedChallengeOf(this.attemptId()),
+      ) &&
+      !this.inlineMode() &&
+      !this.view(),
   );
 
   /** Whether the attempt is solved in the browser. */
@@ -640,9 +646,7 @@ export class PracticalAttemptPageComponent {
 
   /** The inline attempt, read when the attempt says it is solved here or does not say how. */
   readonly viewResource = this.api.viewResource(() =>
-    !this.launchedHere() && (this.inlineMode() || this.modeUnknown())
-      ? this.attemptId()
-      : undefined,
+    this.inlineMode() || this.modeUnknown() ? this.attemptId() : undefined,
   );
 
   /** Whether the backend answered that the attempt is solved in the desktop app. */

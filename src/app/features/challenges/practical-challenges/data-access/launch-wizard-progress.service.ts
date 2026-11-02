@@ -27,27 +27,30 @@ export const opensLaunchWizard = (type: string | null | undefined): boolean =>
 @Injectable({ providedIn: 'root' })
 export class LaunchWizardProgressService {
   private readonly stages = new Map<string, number>();
-  /** Challenges the preparing screen read as launched in the app, in this session. */
-  private readonly launched = signal<ReadonlySet<string>>(new Set());
+  /** What the preparing screen read about each challenge: launched in the app or not. */
+  private readonly launched = signal<ReadonlyMap<string, boolean>>(new Map());
 
   /**
-   * Remembers that a challenge opens the launch wizard, so its attempt screen can show the
-   * wizard at once instead of reading the attempt again to find out.
+   * Remembers whether a challenge opens the launch wizard, read by its preparing screen.
    * @param challengeId challenge the preparing screen read
+   * @param opens whether its type is launched in the app
    */
-  markLaunched(challengeId: string): void {
-    if (!this.launched().has(challengeId)) {
-      this.launched.update(ids => new Set([...ids, challengeId]));
+  markType(challengeId: string, opens: boolean): void {
+    if (this.launched().get(challengeId) !== opens) {
+      this.launched.update(known => new Map(known).set(challengeId, opens));
     }
   }
 
   /**
-   * Whether a challenge is known to open the launch wizard.
-   * @param challengeId challenge of the flow
-   * @returns true once its preparing screen read it as launched in the app
+   * Whether the attempt screen of a challenge started from the preparing screen shows the wizard
+   * at once. It does unless the challenge is known to be solved elsewhere: the Motor can answer
+   * before the preparing screen read the type, and the attempt screen still reads it and moves to
+   * the right screen if it turns out to be another kind.
+   * @param challengeId challenge the preparing screen started, or null for any other attempt
+   * @returns true to show the wizard without a loading screen
    */
-  isLaunched(challengeId: string | null | undefined): boolean {
-    return !!challengeId && this.launched().has(challengeId);
+  showsWizardAtOnce(challengeId: string | null | undefined): boolean {
+    return !!challengeId && this.launched().get(challengeId) !== false;
   }
 
   /**

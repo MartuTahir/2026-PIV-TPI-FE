@@ -63,6 +63,9 @@ interface StagedLateOpen extends CodeRequest {
   readonly epoch: number;
 }
 
+/** How long a preparing screen just left still names the challenge of the attempt that follows. */
+const LEFT_WINDOW_MS = 10_000;
+
 /**
  * Hand-over between whoever starts a practical attempt (the roadmap and the course entry points)
  * and the launch screens. The starter shows the preparing screen as soon as the student clicks,
@@ -95,6 +98,17 @@ export class PracticalLaunchHandoff {
     return current && this.belongsToCurrentSession(current.ownerId) ? current.progress : null;
   });
 
+  /**
+   * The preparing screen the student just left, while its attempt was still being created. The
+   * router destroys that screen (which calls `leave`) before the starter hands the attempt over,
+   * so the hand-over reads the challenge from here. It only counts for a few seconds.
+   */
+  private readonly left = signal<{
+    readonly challengeId: string;
+    readonly ownerId: string | null;
+    readonly at: number;
+  } | null>(null);
+
   /** The attempt the preparing screen handed over last, with the challenge it was created for. */
   private readonly finished = signal<{
     readonly attemptId: string;
@@ -116,7 +130,15 @@ export class PracticalLaunchHandoff {
       return handed.challengeId;
     }
     const current = this.progress();
-    return current?.phase === 'preparing' ? current.challengeId : null;
+    if (current?.phase === 'preparing') return current.challengeId;
+    // Between leaving the preparing screen and the hand-over, the router is moving to the attempt.
+    const recent = this.recentlyLeft();
+    return recent && this.belongsToCurrentSession(recent.ownerId) ? recent.challengeId : null;
+  }
+
+  private recentlyLeft(): { readonly challengeId: string; readonly ownerId: string | null } | null {
+    const recent = this.left();
+    return recent && Date.now() - recent.at <= LEFT_WINDOW_MS ? recent : null;
   }
 
   /** Every late attempt of the current student, oldest first. */
@@ -165,6 +187,7 @@ export class PracticalLaunchHandoff {
     this.pending.set(null);
     this.codeRequest.set(null);
     this.finished.set(null);
+    this.left.set(null);
     this.stagedLateOpen = null;
     if (pending !== null) {
       // The request outlives the session: tell the starter so a late answer is announced
@@ -219,13 +242,16 @@ export class PracticalLaunchHandoff {
    */
   finish(attemptId: string): void {
     const current = this.pending();
+    const recent = this.recentlyLeft();
     this.handlers = null;
     this.pending.set(null);
+    this.left.set(null);
     this.codeRequest.set({ attemptId, ownerId: current?.ownerId ?? null });
+    const from = current
+      ? { challengeId: current.progress.challengeId, ownerId: current.ownerId }
+      : recent;
     this.finished.set(
-      current
-        ? { attemptId, challengeId: current.progress.challengeId, ownerId: current.ownerId }
-        : null,
+      from ? { attemptId, challengeId: from.challengeId, ownerId: from.ownerId } : null,
     );
   }
 
@@ -245,6 +271,11 @@ export class PracticalLaunchHandoff {
     const handlers = this.handlers;
     this.handlers = null;
     this.pending.set(null);
+    this.left.set(
+      current?.progress.phase === 'preparing'
+        ? { challengeId: current.progress.challengeId, ownerId: current.ownerId, at: Date.now() }
+        : null,
+    );
     if (current && this.belongsToCurrentSession(current.ownerId)) {
       handlers?.leave();
     }

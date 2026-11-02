@@ -14,7 +14,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericSpinner } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
@@ -52,7 +52,7 @@ import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component'
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
-    GenericPageLoading,
+    GenericSpinner,
     LaunchWizardComponent,
     TPipe,
   ],
@@ -69,6 +69,7 @@ import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component'
           [titleLoading]="titleLoading()"
           [facts]="summary.facts()"
           [helpers]="summary.helpers()"
+          [introStatement]="summary.statement()"
           [statement]="statement()"
           [markdown]="statementIsMarkdown()"
           [statementLoading]="detailLoading()"
@@ -82,12 +83,10 @@ import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component'
           (stageChange)="wizardProgress.save(desafioId(), $event)"
         >
           @if (opening()) {
-            <generic-page-loading
-              wizardOpening
-              [title]="'attemptPreparing.opening' | t"
-              [loading]="true"
-              data-testid="preparing-inline"
-            />
+            <span wizardOpening class="opening-note" data-testid="preparing-inline">
+              <generic-spinner size="sm" label="" />
+              {{ 'attemptPreparing.opening' | t }}
+            </span>
           }
           @if (current.phase === 'failed') {
             <generic-callout
@@ -198,13 +197,15 @@ export class AttemptPreparingPageComponent {
   /** Whether the challenge is solved in the browser, with no desktop app to launch. */
   readonly inlineChallenge = computed(() => isInlineType(this.challengeDetail()?.type));
   /**
-   * Whether the attempt is being created and the screen must not show the desktop launch yet:
-   * the challenge type is still unknown, or the challenge is an inline one.
+   * Whether the attempt is being created for a challenge solved in another screen (in the browser,
+   * SQL or the Sokoban game), so the launch wizard has nothing to offer meanwhile. While the type
+   * is still unknown the wizard shows: the introduction morphed into it, and almost every practical
+   * challenge is launched in the app; a waiting screen there would break that continuity.
    */
-  readonly opening = computed(
-    () =>
-      this.progress()?.phase === 'preparing' && (this.detailLoading() || this.inlineChallenge()),
-  );
+  readonly opening = computed(() => {
+    const type = this.challengeDetail()?.type;
+    return this.progress()?.phase === 'preparing' && !!type && !opensLaunchWizard(type);
+  });
   readonly title = computed(() => {
     this.i18n.lang();
     const title = this.challengeDetail()?.title?.trim();
@@ -233,8 +234,8 @@ export class AttemptPreparingPageComponent {
     effect(() => {
       const detail = this.challengeDetail();
       const challengeId = this.progress()?.challengeId;
-      if (detail && challengeId && detail.id === challengeId && opensLaunchWizard(detail.type)) {
-        untracked(() => this.wizardProgress.markLaunched(challengeId));
+      if (detail && challengeId && detail.id === challengeId) {
+        untracked(() => this.wizardProgress.markType(challengeId, opensLaunchWizard(detail.type)));
       }
     });
     // The failure replaces the preparing state under the student's hands: the callout announces

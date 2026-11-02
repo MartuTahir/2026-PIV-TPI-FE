@@ -17,6 +17,8 @@ export interface LaunchIntroSummary {
   readonly facts: Signal<readonly IntroFact[]>;
   /** Items and AI assistant allowances, in words. */
   readonly helpers: Signal<readonly string[]>;
+  /** The statement the professor wrote, in HTML, or null while unread or empty. */
+  readonly statement: Signal<string | null>;
 }
 
 /**
@@ -62,5 +64,10 @@ export function launchIntroSummary(
     if (current.llmAllowed) words.push(i18n.t('courses.challengeIntro.llmAllowed'));
     return words;
   });
-  return { facts, helpers };
+  // A statement made only of spaces is no statement: the README is shown instead.
+  const statement = computed(() => {
+    const text = data()?.description?.trim() ?? '';
+    return text.length > 0 ? text : null;
+  });
+  return { facts, helpers, statement };
 }
