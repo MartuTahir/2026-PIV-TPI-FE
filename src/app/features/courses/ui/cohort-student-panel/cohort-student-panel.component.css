@@ -89,7 +89,8 @@
   gap: 0.4rem;
 }
 
-/* Backpack and badges are one control group: they stay in a single row and scroll with the stats. */
+/* Backpack and badges are one control group: one row that scrolls with the stats, and wraps
+   with the panel on a narrow width. */
 .hud-actions {
   display: flex;
   flex-flow: row nowrap;
@@ -116,5 +117,17 @@
 @media (width <= 64rem) {
   .student-hud-panel {
     justify-content: space-between;
+  }
+}
+
+/* On a narrow phone or at 200% zoom the row wraps instead of forcing a sideways scroll
+   (WCAG 1.4.10); the panel stays reachable with the keyboard either way. */
+@media (width <= 40rem) {
+  .student-hud-panel {
+    flex-wrap: wrap;
+  }
+
+  .hud-actions {
+    flex-wrap: wrap;
   }
 }

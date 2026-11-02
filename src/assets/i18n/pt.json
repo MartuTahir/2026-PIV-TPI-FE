@@ -24218,7 +24218,7 @@
     "studentStatus": {
       "resolved": "Resolvido",
       "blocked": "Bloqueado",
-      "loading": "Carregando."
+      "loading": "Carregando…"
     },
     "dependency": {
       "title": "Depende de",
