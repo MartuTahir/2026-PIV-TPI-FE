@@ -20,6 +20,7 @@ import {
   Tone,
 } from '@2026-p4-fe/ui';
 
+import { LOCAL_DATE_TIME_OPTIONS } from '../../../../../core/format/local-date.pipes';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { statementText } from '../../data-access/statement-code';
 import {
@@ -38,7 +39,7 @@ const ROWS_PER_SCREEN = 50;
 const NARROW_QUERY = '(max-width: 80rem)';
 
 /**
- * Formats an ISO instant as a local `dd/mm/yyyy hh:mm` date.
+ * Formats an ISO instant as a local date with a 24-hour clock (`dd/mm/yyyy hh:mm`), never AM/PM.
  * @param iso the instant sent by the backend, always UTC
  * @param locale the locale of the active language
  * @returns the formatted date, or the raw value when it cannot be parsed
@@ -48,13 +49,7 @@ export const formatBankDate = (iso: string, locale = 'es-AR'): string => {
   if (Number.isNaN(date.getTime())) {
     return iso;
   }
-  return date.toLocaleString(locale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  return date.toLocaleString(locale, LOCAL_DATE_TIME_OPTIONS);
 };
 
 /**

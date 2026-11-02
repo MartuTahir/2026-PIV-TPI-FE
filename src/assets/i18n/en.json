@@ -10332,6 +10332,8 @@
         "idLabel": "Identifier (Trigger ID)",
         "idPlaceholder": "E.G.: CHALLENGE_PUBLISHED",
         "idHint": "The identifier cannot be changed once created.",
+        "nameHint": "The name cannot be changed once created.",
+        "createDefaultsHint": "The trigger is created active on the In-App channel. You can change its status after creating it.",
         "nameLabel": "Descriptive name",
         "namePlaceholder": "E.g. New challenge available notice",
         "nameRequired": "The trigger name is required.",
@@ -21769,7 +21771,7 @@
     "answers": "Answers",
     "correctOptionN": "Option {{ n }} is right",
     "statementAndAnswer": "Statement and answer",
-    "tfStatementPlaceholder": "Write the statement...",
+    "tfStatementPlaceholder": "Write a claim. E.g.: A class can inherit from two classes in Java",
     "correctAnswer": "Correct answer",
     "true": "True",
     "false": "False",
@@ -25316,6 +25318,13 @@
     "countOne": "{{ n }} question",
     "countMany": "{{ n }} questions",
     "pageStatus": "Page {{ page }} of {{ pages }}",
+    "countFilteredOne": "{{ n }} question with these filters",
+    "countFilteredMany": "{{ n }} questions with these filters",
+    "createdNotice": {
+      "message": "The question was created in {{ where }}, but the current filters hide it.",
+      "show": "Show",
+      "dismiss": "Dismiss notice"
+    },
     "generate": "Generate with AI",
     "newQuestion": "New question",
     "newQuestionByHand": "Write it by hand",
@@ -25371,6 +25380,8 @@
       "saving": "Saving...",
       "saveAs": "Save as v{{ number }}",
       "create": "Create question",
+      "createAndNew": "Save and create another",
+      "saveShortcut": "Shortcut: {{ keys }}",
       "discardConfirm": {
         "title": "Retire this question?",
         "message": "It is no longer available for new quizzes. Its previous versions and the students' submissions are kept.",
@@ -25500,7 +25511,12 @@
       "discard": "Retire"
     },
     "preview": {
-      "title": "Question",
+      "version": "Version {{ number }}",
+      "navLabel": "Move between questions",
+      "position": "Question {{ current }} of {{ total }}",
+      "moreActions": "More actions",
+      "previous": "Previous question",
+      "next": "Next question",
       "studentView": "How the student sees it",
       "loading": "Loading the question...",
       "failed": "We could not load the question"
@@ -31259,6 +31275,97 @@
           "forbidden": {
             "title": "You do not have access to these surveys",
             "description": "Only administrators and assigned teachers can view them."
+          }
+        },
+        "grades": {
+          "title": "Grades and approval",
+          "summary": "Approved: {{ approved }} of {{ total }} · To grade: {{ pending }}",
+          "summaryNoData": "No grades yet",
+          "loading": "Loading the grades of the course…",
+          "approved": "Approved",
+          "approvedHint": "{{ percent }} of {{ total }} students",
+          "failed": "Failed",
+          "inProgress": "In progress",
+          "notStarted": "Not started",
+          "pending": "Attempts to grade",
+          "pendingHint": "Submissions waiting for a teacher to grade them.",
+          "scoreTitle": "Final score",
+          "average": "Average",
+          "median": "Median",
+          "noScore": "No scores",
+          "distributionCaption": "Distribution of the final score of the students that already have one",
+          "largeCohort": "This course has more than {{ limit }} students: the figures are computed in the browser and may take a while to load.",
+          "sourceLocal": "Computed in the browser from the grades of Engine.",
+          "updatedAt": "Data as of {{ date }}.",
+          "noData": {
+            "title": "No grades yet",
+            "description": "Once there are students and challenges with attempts, approval and the distribution will show here."
+          },
+          "error": {
+            "title": "We could not load the grades",
+            "description": "The grades service did not answer. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to the grades",
+            "description": "They are seen by those who manage the course and by its teacher."
+          },
+          "challenges": {
+            "title": "Difficulty by challenge",
+            "caption": "Approval, average attempts and pending corrections of each challenge",
+            "challenge": "Challenge",
+            "approval": "Approval",
+            "attempts": "Average attempts",
+            "pending": "To grade",
+            "noData": "No data"
+          },
+          "heatmap": {
+            "caption": "Grades by student and challenge",
+            "showing": "Showing {{ shown }} of {{ total }} students",
+            "viewAll": "See all grades"
+          }
+        },
+        "practical": {
+          "title": "Practicals",
+          "summary": "Submitted: {{ submitted }} of {{ total }} · Late: {{ late }}",
+          "summaryNoData": "No submissions yet",
+          "loading": "Loading the practicals of the course…",
+          "notAvailable": "Not available",
+          "noSubmissions": "No submissions",
+          "submitted": "Submitted",
+          "inProgress": "In progress",
+          "late": "Late",
+          "lateHint": "Submitted after the deadline, according to Practicals.",
+          "pendingReview": "To review",
+          "timeTitle": "Time to submit",
+          "timeAverage": "Time to submit, average",
+          "timeMedian": "Time to submit, median",
+          "tutorTitle": "Tutor usage",
+          "tutorStudents": "Students who used the tutor",
+          "tutorInteractions": "Tutor queries",
+          "tutorAverage": "Queries per attempt",
+          "tutorHint": "Only the queries are counted, never what was written.",
+          "updatedAt": "Practicals data as of {{ date }}",
+          "challenges": {
+            "title": "By challenge",
+            "caption": "Submissions, late ones and average score of each practical challenge",
+            "challenge": "Challenge",
+            "submitted": "Submitted",
+            "late": "Late",
+            "score": "Average score",
+            "noData": "No data",
+            "untitled": "Practical {{ number }}"
+          },
+          "noData": {
+            "title": "No submissions yet",
+            "description": "Once students open practical attempts, submissions and tutor usage will show here."
+          },
+          "error": {
+            "title": "We could not load the practicals",
+            "description": "The practicals service did not answer. Try again in a few minutes."
+          },
+          "forbidden": {
+            "title": "You do not have access to the practicals",
+            "description": "They are seen by those who manage the course and by its teacher."
           }
         }
       },
