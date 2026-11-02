@@ -9,13 +9,7 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  GenericBadge,
-  GenericCheckbox,
-  GenericEmptyState,
-  GenericPagination,
-  GenericTooltip,
-} from '@2026-p4-fe/ui';
+import { GenericBadge, GenericEmptyState, GenericPagination, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { UserMiniProfileComponent } from '../../../../shared/ui/user-mini-profile/user-mini-profile.component';
@@ -55,7 +49,6 @@ export type ParticipantSortDir = 'asc' | 'desc';
     AnnouncePaginationDirective,
     NgStyle,
     GenericBadge,
-    GenericCheckbox,
     GenericEmptyState,
     GenericPagination,
     GenericTooltip,
