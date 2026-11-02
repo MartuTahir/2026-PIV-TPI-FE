@@ -2,10 +2,11 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Observable, of, throwError } from 'rxjs';
-import { beforeEach, vi } from 'vitest';
+import { beforeEach, it, vi } from 'vitest';
 
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
+import { Role } from '../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { GitLinkProvider, GitLinkService } from '../../data-access/git-link.service';
 import { GithubLinkPageComponent } from './github-link-page.component';
@@ -13,6 +14,7 @@ import { GithubLinkPageComponent } from './github-link-page.component';
 describe('GithubLinkPageComponent', () => {
   beforeEach(() => {
     gitLinkRequired.set(true);
+    roles.set(['STUDENT']);
     refreshFails = false;
     listFails = false;
     onRefresh = (): void => undefined;
@@ -26,6 +28,7 @@ describe('GithubLinkPageComponent', () => {
   let onboardingPending: boolean;
   /** A signal, like the real claims, so a refresh can change the policy mid-tour. */
   const gitLinkRequired = signal(true);
+  const roles = signal<Role[]>(['STUDENT']);
   /** Runs on each refresh: stands in for the claims /me writes back. */
   let onRefresh: () => void;
   let patchOnboardingClaims: ReturnType<typeof vi.fn>;
@@ -62,6 +65,7 @@ describe('GithubLinkPageComponent', () => {
           useValue: {
             onboardingPending: () => onboardingPending,
             gitLinkRequired,
+            roles,
           },
         },
         {
@@ -169,6 +173,20 @@ describe('GithubLinkPageComponent', () => {
     expect(host.textContent).toContain(t('onboarding.steps.account.highlights.roadmap'));
     expect(host.textContent).toContain(t('onboarding.steps.account.highlights.explore'));
     expect(host.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+
+  it.each<[Role, string]>([
+    ['PROFESSOR', 'onboarding.steps.account.staffHighlights.professor.authoring'],
+    ['GESTOR', 'onboarding.steps.account.staffHighlights.gestor.users'],
+    ['ADMIN', 'onboarding.steps.account.staffHighlights.admin.organization'],
+  ])('shows the account highlights of %s instead of the student ones', async (role, key) => {
+    onboardingPending = false;
+    links = [];
+    roles.set([role]);
+    await setup();
+
+    expect(host.textContent).toContain(t(key));
+    expect(host.textContent).not.toContain(t('onboarding.steps.account.highlights.challenges'));
   });
 
   it('shows security highlights on the second tour step', async () => {
