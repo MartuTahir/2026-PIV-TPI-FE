@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-const authMockBaseUrl = process.env['E2E_AUTH_MOCK_URL'] ?? 'http://127.0.0.1:8001';
+const authBaseUrl = process.env['E2E_BASE_URL'] ?? 'http://127.0.0.1:4200';
 
 // Synthetic COURSE capabilities exercise the course-parameter catalog and supplied metadata.
 // The production T10 rules are SYSTEM capabilities, created from system settings instead.
@@ -75,7 +75,7 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
   });
 
   const login = await page.request.post(
-    new URL('/api/users/public/auth/login', authMockBaseUrl).toString(),
+    new URL('/api/users/public/auth/login', authBaseUrl).toString(),
     {
       data: { email: 'admin@utn.edu.ar', password: 'admin123' },
     },
@@ -84,7 +84,7 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
   const challenge = await login.json();
   expect(challenge.challengeId, JSON.stringify(challenge)).toBeTruthy();
   const verified = await page.request.post(
-    new URL('/api/users/public/auth/2fa/verify', authMockBaseUrl).toString(),
+    new URL('/api/users/public/auth/2fa/verify', authBaseUrl).toString(),
     { data: { challengeId: challenge.challengeId, code: '000000' } },
   );
   expect(verified.ok(), await verified.text()).toBeTruthy();
@@ -98,7 +98,7 @@ test('creates a catalog-backed parameter and keeps its canonical metadata', asyn
     {
       name: cookiePair.slice(0, cookieSeparator),
       value: cookiePair.slice(cookieSeparator + 1),
-      domain: new URL(authMockBaseUrl).hostname,
+      domain: new URL(authBaseUrl).hostname,
       path: '/',
       httpOnly: true,
       sameSite: 'Lax',

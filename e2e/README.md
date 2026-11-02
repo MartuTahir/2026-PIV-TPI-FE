@@ -39,7 +39,7 @@ when it is not running. The specs log in as the mock PROFESSOR
 | `roadmap-teacher.fixtures.ts`  | Shared fixture: login, the stateful fake backend and map helpers (not a spec)                                                                                                            |
 
 No backend is called. `roadmap-teacher.fixtures.ts` intercepts every `/api/**`
-request except the auth mock's `/api/users/**` with `page.route`: the roadmap
+request except `/api/users/**` with `page.route`: the roadmap
 (`/api/roadmap/**`, snake_case bodies as in `backend-roadmap.dto.ts`), the
 Courses cohort reads and the app shell (system settings, notifications, chat).
 The roadmap fake keeps state, so a rule `PATCH` changes the next read, and it

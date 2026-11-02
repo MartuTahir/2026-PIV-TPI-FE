@@ -3,7 +3,7 @@
 
   "/api/users": {
     "_tema": "Tema 01 - Identidad y Usuarios (Auth/Registro/2FA/Perfil/Admin/Directorio y Roles) - sin versionado en la ruta, ver core/config/api.config.ts",
-    "target": "http://localhost:8001",
+    "target": "http://localhost:8082",
     "secure": false,
     "changeOrigin": true,
     "logLevel": "debug"
