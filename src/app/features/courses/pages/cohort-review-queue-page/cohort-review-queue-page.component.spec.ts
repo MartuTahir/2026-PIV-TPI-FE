@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGradesService } from '../../data-access/cohort-grades.service';
-import { CohortIntegrityPageComponent } from './cohort-integrity-page.component';
+import { CohortReviewQueuePageComponent } from './cohort-review-queue-page.component';
 
 const endpoint = '/api/practical-challenge/courses/course-1/attempts/integrity';
 
@@ -43,8 +43,8 @@ const board = (
   attempts,
 });
 
-describe('CohortIntegrityPageComponent', () => {
-  let fixture: ComponentFixture<CohortIntegrityPageComponent>;
+describe('CohortReviewQueuePageComponent', () => {
+  let fixture: ComponentFixture<CohortReviewQueuePageComponent>;
   let http: HttpTestingController;
   const columns = signal<{ challengeId: string; title: string; contentType: string | null }[]>([]);
 
@@ -71,7 +71,7 @@ describe('CohortIntegrityPageComponent', () => {
       { challengeId: 'ch-3', title: 'Lists', contentType: null },
     ]);
     await TestBed.configureTestingModule({
-      imports: [CohortIntegrityPageComponent],
+      imports: [CohortReviewQueuePageComponent],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
@@ -82,7 +82,10 @@ describe('CohortIntegrityPageComponent', () => {
           provide: CohortGradesService,
           useValue: {
             gradebook: (): object => ({
-              value: (): object => ({ columns: columns() }),
+              value: (): object => ({
+                columns: columns(),
+                students: [{ userId: 'ana', fullName: 'Ana Pérez' }],
+              }),
               isLoading: (): boolean => false,
             }),
           },
@@ -90,7 +93,7 @@ describe('CohortIntegrityPageComponent', () => {
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
-    fixture = TestBed.createComponent(CohortIntegrityPageComponent);
+    fixture = TestBed.createComponent(CohortReviewQueuePageComponent);
     fixture.detectChanges();
   });
 
@@ -112,55 +115,128 @@ describe('CohortIntegrityPageComponent', () => {
     http.expectNone(request => request.url === endpoint);
   });
 
-  it('says it orders what to open and is not a score or a verdict', async () => {
+  it('says what the list is for and that it is not a verdict or a grade', async () => {
     await settle();
     const note = (fixture.nativeElement as HTMLElement).querySelector('[role="note"]');
-    expect(note?.textContent).toContain('No es un puntaje ni un veredicto');
+    expect(note?.textContent).toContain('no es un veredicto');
+    expect(note?.textContent).toContain('no cambia la nota');
   });
 
-  it('reads the board of the challenge and orders it by priority', async () => {
+  it('opens on the attempts that need a look, the most urgent first, with the name of the student', async () => {
     await choose('ch-1');
     const request = http.expectOne(candidate => candidate.url === endpoint);
     expect(request.request.params.get('challenge_id')).toBe('ch-1');
-    expect(request.request.params.get('limit')).toBe('100');
-    expect(request.request.params.has('cursor')).toBe(false);
+    expect(request.request.params.get('limit')).toBe('25');
     request.flush(
       board([
-        row('a-1', 'zoe', 1, 0.2),
+        row('a-1', 'zoe', 0, 0.2),
         row('a-2', 'ana', 3, null),
-        row('a-3', 'bruno', 1, 0.9, { submitted: false, origin: 'LEGACY' }),
+        row('a-3', 'bruno', 1, 0.3, { submitted: false }),
+        row('a-4', 'carla', 1, 0.7),
       ]),
     );
     await settle();
     const page = fixture.componentInstance;
-    expect(page.rows().map(item => item.attemptId)).toEqual(['a-2', 'a-3', 'a-1']);
-    expect(page.tableRows().map(item => item['student'])).toEqual(['ana', 'bruno', 'zoe']);
-    const second = page.tableRows()[1];
-    expect(second['similarity']).toBe(90);
-    expect(second['origin']).toBe('Fuera del entorno');
-    expect(second['status']).toBe('En curso');
-    expect(page.tableRows()[0]['similarity']).toBeNull();
-    expect(text()).toContain('3 intentos cargados');
+    expect(page.levelFilter()).toBe('review');
+    expect(page.rows().map(item => item.attemptId)).toEqual(['a-2', 'a-4', 'a-3', 'a-1']);
+    expect(page.tableRows().map(item => item['student'])).toEqual(['Ana Pérez', 'carla', 'bruno']);
+    expect(page.tableRows().map(item => page.levelOf(item['level']))).toEqual([
+      'critical',
+      'critical',
+      'grave',
+    ]);
+    expect(page.tableRows()[1]['similarity']).toBe(70);
+    expect(page.tableRows()[2]['status']).toBe('En curso');
+    expect(text()).toContain('3 para revisar de 4 intentos');
   });
 
-  it('loads the next page with the cursor and keeps the rows already shown', async () => {
+  it('offers only the grave and the critical attempts, never the normal ones', async () => {
+    await choose('ch-1');
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(
+        board([
+          row('a-1', 'zoe', 0, null),
+          row('a-2', 'ana', 1, null),
+          row('a-3', 'bruno', 3, null),
+        ]),
+      );
+    await settle();
+    const page = fixture.componentInstance;
+
+    expect(page.levelOptions().map(option => option.value)).toEqual([
+      'review',
+      'critical',
+      'grave',
+    ]);
+    expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-3', 'a-2']);
+    page.setLevelFilter('critical');
+    expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-3']);
+    page.setLevelFilter('grave');
+    expect(page.shownRows().map(item => item.attemptId)).toEqual(['a-2']);
+  });
+
+  it('says nothing needs a look when every attempt is normal', async () => {
+    await choose('ch-1');
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(board([row('a-1', 'zoe', 0, null)]));
+    await settle();
+    expect(text()).toContain('Ningún intento necesita revisión');
+    expect(fixture.componentInstance.shownRows()).toEqual([]);
+  });
+
+  it('keeps reading the next pages with the cursor and fills the list in as they arrive', async () => {
     await choose('ch-1');
     http
       .expectOne(candidate => candidate.url === endpoint)
       .flush(board([row('a-1', 'zoe', 1, null)], 'a-1'));
     await settle();
     const page = fixture.componentInstance;
-    expect(page.hasMore()).toBe(true);
-    page.load();
+    expect(page.loading()).toBe(true);
+    expect(page.rows().length).toBe(1);
+
     const next = http.expectOne(candidate => candidate.url === endpoint);
     expect(next.request.params.get('cursor')).toBe('a-1');
     next.flush(board([row('a-2', 'ana', 2, null)]));
     await settle();
     expect(page.rows().map(item => item.attemptId)).toEqual(['a-2', 'a-1']);
-    expect(page.hasMore()).toBe(false);
+    expect(page.loading()).toBe(false);
   });
 
-  it('offers a retry when the board cannot be read', async () => {
+  it('says when the list was cut before the last attempt, and not when it was read whole', async () => {
+    await choose('ch-1');
+    for (let index = 0; index < 80; index++) {
+      http
+        .expectOne(candidate => candidate.url === endpoint)
+        .flush(board([row('a-' + index, 'zoe', 1, null)], 'next-' + index));
+      await settle();
+    }
+    expect(fixture.componentInstance.truncated()).toBe(true);
+    expect(text()).toContain('La lista se cortó en 80 intentos');
+
+    fixture.componentInstance.load();
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(board([row('a-1', 'zoe', 1, null)]));
+    await settle();
+    expect(fixture.componentInstance.truncated()).toBe(false);
+  });
+
+  it('keeps the chosen challenge in the address so a reload opens the same list', async () => {
+    await settle();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture.componentInstance.choose('ch-1');
+    expect(fixture.componentInstance.selected()).toBe('ch-1');
+    const extras = navigate.mock.calls[0][1];
+    expect(extras?.queryParams).toEqual({ challengeId: 'ch-1' });
+    expect(extras?.queryParamsHandling).toBe('merge');
+    expect(extras?.replaceUrl).toBe(true);
+    await settle();
+    http.expectOne(candidate => candidate.url === endpoint).flush(board([]));
+  });
+
+  it('offers a retry when the list cannot be read', async () => {
     await choose('ch-1');
     http
       .expectOne(candidate => candidate.url === endpoint)
@@ -168,15 +244,15 @@ describe('CohortIntegrityPageComponent', () => {
     await settle();
     const page = fixture.componentInstance;
     expect(page.failed()).toBe(true);
-    expect(text()).toContain('No se pudo cargar el tablero');
+    expect(text()).toContain('No se pudo cargar la lista');
     page.load();
     http.expectOne(candidate => candidate.url === endpoint).flush(board([]));
     await settle();
     expect(page.failed()).toBe(false);
-    expect(text()).toContain('No hay intentos para mostrar');
+    expect(text()).toContain('Este desafío no tiene intentos');
   });
 
-  it('opens the evidence of the attempt keeping the course context for the way back', async () => {
+  it('opens the delivery of the attempt keeping the course and the challenge for the way back', async () => {
     await choose('ch-1');
     http
       .expectOne(candidate => candidate.url === endpoint)
@@ -184,8 +260,8 @@ describe('CohortIntegrityPageComponent', () => {
     await settle();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture.componentInstance.open({ id: 'a-2' });
-    expect(navigate).toHaveBeenCalledWith(['/attempts', 'a-2', 'evidence'], {
-      queryParams: { cohortId: 'course-1', challengeId: 'ch-1', studentId: 'ana' },
+    expect(navigate).toHaveBeenCalledWith(['/challenges/practical/attempts', 'a-2', 'review'], {
+      queryParams: { challengeId: 'ch-1', cohortId: 'course-1' },
     });
   });
 

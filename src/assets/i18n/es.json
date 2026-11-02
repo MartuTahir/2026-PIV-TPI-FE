@@ -1715,14 +1715,7 @@
         "description": "Compará este intento con las entregas de otros alumnos del mismo desafío y curso."
       },
       "origin": {
-        "tab": "Origen y proceso",
-        "title": "Origen del código y cómo cambió",
-        "description": "Una estimación de cómo apareció el código y la secuencia de cambios, archivo por archivo."
-      },
-      "defense": {
-        "tab": "Defensa oral",
-        "title": "Puntos para preguntar",
-        "description": "Fragmentos del código que conviene pedirle al alumno que explique."
+        "tab": "Origen y proceso"
       }
     },
     "help": {
@@ -2841,7 +2834,7 @@
       "timeZone": "Horario local · {{ zone }}",
       "technical": {
         "label": "Mostrar eventos técnicos",
-        "hidden": "Hay {{ count }} eventos del sistema ocultos (latidos, copias de archivos, envíos automáticos). Siguen en la evidencia.",
+        "hidden": "Hay {{ count }} eventos del sistema ocultos (latidos, copias de archivos, envíos automáticos, carga del código inicial). Siguen en la evidencia.",
         "shown": "Se muestran los {{ count }} eventos del sistema, que no son acciones del alumno."
       }
     },
@@ -3089,7 +3082,7 @@
           },
           "skipped": {
             "title": "Este intento no se pudo comparar",
-            "description": "No tiene código suficiente propio, o no tiene archivos (por ejemplo, un desafío en línea). Que no haya resultado no dice nada del trabajo."
+            "description": "Para comparar hace falta un mínimo de código propio: se descuenta el código inicial del desafío y tienen que quedar al menos 100 elementos (palabras y símbolos), unas 10 a 15 líneas. Una entrega que cambia solo un par de líneas, o que no es un repositorio Git, no se compara. Que no haya resultado no dice nada del trabajo."
           },
           "failed": {
             "title": "La comparación falló",
@@ -3138,44 +3131,21 @@
             "label": "Sin explicación",
             "help": "Un bloque grande que ningún pegado registrado explica. Puede venir de autocompletado, de un formateo o de una herramienta."
           }
-        }
-      },
-      "replay": {
-        "title": "Reproducción del código",
-        "note": "Cada paso muestra el archivo completo después del cambio. Un paso marcado como parcial se cortó en el límite de lo que se registra: su contenido está incompleto.",
-        "empty": {
-          "title": "No hay cambios registrados",
-          "description": "El intento no registró ediciones de archivos."
         },
-        "barLabel": "Pasos de la reproducción",
-        "counter": "Paso {{ current }} de {{ loaded }} cargados ({{ total }} en total)",
-        "previous": "Paso anterior",
-        "next": "Paso siguiente",
-        "loadMore": "Cargar más pasos",
-        "pageFailed": "No se pudo cargar la siguiente página de pasos. Podés reintentar con \"Cargar más pasos\".",
-        "partial": "Parcial",
-        "partialNote": "Este paso es parcial: el texto registrado se cortó y el archivo que ves está incompleto.",
-        "erased": "El contenido de este paso fue borrado.",
-        "noContent": "Este paso no registró el contenido del archivo.",
-        "step": "Paso {{ index }}: {{ file }}, {{ time }} ({{ op }})"
-      },
-      "defense": {
-        "note": "Son motivos para preguntar, no acusaciones. Pedile al alumno que explique cada fragmento con sus palabras.",
-        "empty": {
-          "title": "No hay puntos para sugerir",
-          "description": "Ninguna señal apunta a un fragmento concreto de este intento."
+        "columns": {
+          "origin": "Cómo apareció",
+          "meaning": "Qué significa",
+          "chars": "Caracteres",
+          "percent": "Porcentaje"
         },
-        "chars": "{{ chars }} caracteres",
-        "file": "Archivo: {{ file }}",
-        "noFragment": "El texto de este punto no quedó registrado; mirá el evento que lo cita.",
-        "goToEvent": "Ver el evento"
+        "caption": "Cómo apareció el código del intento, por origen estimado"
       },
       "work": {
         "title": "Cómo se fue armando el código",
-        "note": "Muestra cuándo cambió el código y cuándo la app no estaba en primer plano. Describe tiempos: salir de la app o pegar texto no prueba que algo esté mal.",
-        "chartDescription": "Cantidad de líneas del código a lo largo del tiempo, con los pegados marcados con líneas verticales y las ausencias de la app sombreadas.",
-        "legend": "Línea punteada: pegado o bloque insertado de una vez. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo.",
-        "lines": "Líneas",
+        "note": "Muestra cuánto código agregó el alumno a lo largo del tiempo, sin contar el código inicial del desafío, y cuándo la app no estaba en primer plano. Describe tiempos: salir de la app o pegar texto no prueba que algo esté mal.",
+        "chartDescription": "Líneas de código agregadas a lo largo del tiempo, sin contar el código inicial, con los pegados marcados con líneas verticales y las ausencias de la app sombreadas.",
+        "legend": "Línea punteada: pegado o bloque insertado de una vez. Franja sombreada: la app no estaba en primer plano. Ambos se listan debajo. Hacé clic en un punto de la línea o en un pegado de la lista para ir a ese evento.",
+        "lines": "Líneas agregadas",
         "paste": "Pegado",
         "insertion": "Bloque insertado",
         "absence": "Fuera de la app",
@@ -3193,7 +3163,8 @@
           "title": "No hay cambios de código ni salidas de la app",
           "description": "Este intento no registró cambios de archivos, pegados ni cambios de foco."
         }
-      }
+      },
+      "hint": "Más información"
     }
   },
   "teacherCatalog": {
@@ -3433,7 +3404,9 @@
       "state": "Estado",
       "started": "Inicio",
       "score": "Puntaje",
-      "action": "Acción"
+      "action": "Acción",
+      "signals": "Señales a revisar",
+      "similarity": "Similitud"
     },
     "types": {
       "THEORETICAL": "Teórico",
@@ -3455,7 +3428,12 @@
     },
     "viewDelivery": "Ver entrega",
     "viewDeliveryFor": "Ver entrega de {{ label }}",
-    "unknownTitle": "Desafío"
+    "unknownTitle": "Desafío",
+    "integrity": {
+      "loading": "Calculando las señales y la similitud de cada intento. Pueden tardar unos segundos.",
+      "ready": "Las señales y la similitud son motivos para mirar un intento, no un veredicto: no cambian la nota. Abrí «Ver entrega» para ver la evidencia.",
+      "failed": "No se pudieron leer las señales de este desafío. Las entregas se pueden abrir igual."
+    }
   },
   "challengeLibrary": {
     "title": "Biblioteca de desafíos",
@@ -6554,7 +6532,10 @@
       "minHintShortOne": "Mínimo: 1 moneda",
       "bidActiveShort": "Total: {{ total }} monedas",
       "bidActiveShortOne": "Total: 1 moneda",
-      "listColumns": { "item": "Ítem", "status": "Tu estado" },
+      "listColumns": {
+        "item": "Ítem",
+        "status": "Tu estado"
+      },
       "minHintOne": "Oferta mínima: 1 moneda",
       "bidActiveOne": "Total a ofertar: 1 moneda",
       "raiseActiveOne": "Se descontará 1 moneda adicional",
@@ -16732,8 +16713,7 @@
       "aiConsumption": "IA",
       "market": "Mercado",
       "parameters": "Parámetros",
-      "community": "Comunidad",
-      "integrity": "Integridad"
+      "community": "Comunidad"
     },
     "attempts": {
       "description": "Revisá tus intentos de este curso y abrí la devolución de cada desafío corregido.",
@@ -16743,21 +16723,6 @@
         "bestScore": "Mejor nota",
         "viewAttempts": "Historial de intentos"
       },
-      "table": {
-        "challenge": "Desafío",
-        "status": "Estado",
-        "score": "Nota",
-        "attempts": "Intentos",
-        "lastSubmission": "Última entrega",
-        "actions": "Acciones",
-        "caption": "Desafíos del curso con su estado, calificación e intentos",
-        "ariaLabel": "Tabla de intentos por desafío",
-        "noSubmission": "Sin entregas",
-        "viewAttempts": "Ver historial de intentos de {{ challenge }}"
-      },
-      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
-      "noun": "desafíos",
-      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío.",
       "table": {
         "caption": "Tus desafíos con intentos en este curso",
         "challenge": "Desafío",
@@ -16772,6 +16737,9 @@
         "view": "Ver intentos",
         "viewAttempts": "Ver los intentos de {{ title }}"
       },
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "desafíos",
+      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío.",
       "summary": {
         "xp": "XP ganada",
         "coins": "Monedas ganadas"
@@ -16901,9 +16869,9 @@
         "title": "Editor de rúbrica del desafío",
         "description": "Dimensiones, pesos y publicación de la rúbrica propia de un desafío"
       },
-      "integrity": {
-        "title": "Integridad de las entregas",
-        "description": "Qué intentos conviene abrir primero en un desafío del curso."
+      "reviewQueue": {
+        "title": "Entregas a revisar",
+        "description": "Qué entregas de un desafío conviene mirar primero."
       }
     },
     "archiveErrors": {
@@ -19001,7 +18969,6 @@
         "status": "Estado",
         "allStatuses": "Todos los estados",
         "corrections": "Corregir pendientes",
-        "submissions": "Ver entregas",
         "section": "Sección",
         "allSections": "Todas las secciones",
         "type": "Tipo de desafío",
@@ -19026,7 +18993,9 @@
         "allChallenges": "Todos los desafíos",
         "searchChallenge": "Buscar desafío",
         "searchChallengePlaceholder": "Buscar por nombre...",
-        "noChallengesFound": "No se encontraron desafíos"
+        "noChallengesFound": "No se encontraron desafíos",
+        "reviewQueue": "Entregas a revisar",
+        "recalculate": "Recalcular notas"
       },
       "table": {
         "caption": "Calificaciones de los alumnos por desafío",
@@ -20671,52 +20640,70 @@
         "failed": "No pudimos cargar los cursos de esta materia."
       }
     },
-    "integrity": {
-      "title": "Integridad de las entregas",
-      "notice": "Ordena los intentos por cuántas señales para revisar tienen. No es un puntaje ni un veredicto: una señal es un motivo para mirar, y que no haya ninguna no prueba que el trabajo sea propio.",
+    "reviewQueue": {
+      "title": "Entregas a revisar",
+      "description": "Las entregas de un desafío ordenadas por cuál conviene mirar primero. El nivel sale de las señales de revisión que dejó el intento y de la similitud con otras entregas del curso. Sirve para ordenar la revisión: no es un veredicto y no cambia la nota.",
       "challenge": "Desafío",
       "choose": "Elegí un desafío",
-      "pick": {
-        "title": "Elegí un desafío",
-        "description": "Se listan los intentos del desafío que elijas, ordenados por lo que conviene abrir primero."
+      "level": {
+        "label": "Mostrar",
+        "options": {
+          "review": "Para revisar (grave y crítico)",
+          "critical": "Crítico",
+          "grave": "Grave"
+        }
+      },
+      "levels": {
+        "normal": "Normal",
+        "grave": "Grave",
+        "critical": "Crítico"
       },
       "noChallenges": {
         "title": "Este curso no tiene desafíos prácticos",
-        "description": "Cuando haya un desafío práctico con intentos, vas a poder revisarlo acá."
+        "description": "Acá aparecen las entregas de los desafíos prácticos del curso."
+      },
+      "pick": {
+        "title": "Elegí un desafío",
+        "description": "Vas a ver sus entregas ordenadas por cuál conviene revisar primero."
       },
       "error": {
-        "title": "No se pudo cargar el tablero",
-        "description": "Probá de nuevo en unos segundos."
+        "title": "No se pudo cargar la lista",
+        "description": "Probá de nuevo en unos instantes."
       },
       "empty": {
-        "title": "No hay intentos para mostrar",
-        "description": "Nadie del curso empezó este desafío todavía, o la búsqueda no encontró nada."
+        "title": "Este desafío no tiene intentos",
+        "description": "Cuando haya intentos, van a aparecer acá."
       },
-      "count": "{{ count }} intentos cargados",
-      "caption": "Intentos del desafío, ordenados por lo que conviene abrir primero",
-      "search": "Buscar por alumno",
+      "nothingToReview": {
+        "title": "Ningún intento necesita revisión",
+        "description": "Ninguna entrega tiene señales de revisión ni se parece a otra del curso."
+      },
+      "count": "{{ shown }} para revisar de {{ total }} intentos",
+      "countLoading": "{{ shown }} para revisar de {{ total }} intentos. Se siguen leyendo más…",
+      "pageFailed": "No se pudieron leer todos los intentos. La lista puede estar incompleta.",
+      "caption": "Entregas del desafío ordenadas por cuál conviene revisar primero",
+      "search": "Buscar alumno",
       "actions": "Acciones",
-      "open": "Abrir el intento",
-      "loadMore": "Cargar más intentos",
-      "pageFailed": "No se pudo cargar la siguiente página. Podés reintentar con \"Cargar más intentos\".",
+      "open": "Ver entrega",
       "columns": {
         "student": "Alumno",
-        "priority": "Para revisar",
-        "review": "Señales de comportamiento",
-        "integrity": "Señales de la evidencia",
-        "similarity": "Similitud máxima (%)",
-        "origin": "Dónde se hizo",
+        "level": "Nivel",
+        "signals": "Señales",
+        "similarity": "Similitud",
         "status": "Estado"
-      },
-      "origin": {
-        "environment": "En el entorno de evaluación",
-        "legacy": "Fuera del entorno",
-        "unknown": "Sin determinar"
       },
       "status": {
         "submitted": "Entregado",
         "inProgress": "En curso"
-      }
+      },
+      "truncated": "La lista se cortó en {{ count }} intentos: se alcanzó el máximo que se lee por desafío y puede haber más."
+    },
+    "editedChallenge": {
+      "title": "El desafío cambió",
+      "bodyOne": "1 intento entregado se corrigió con una versión anterior del desafío. Podés recalcular su nota; nada cambia hasta que confirmes.",
+      "bodyMany": "{{ count }} intentos entregados se corrigieron con una versión anterior del desafío. Podés recalcular sus notas; nada cambia hasta que confirmes.",
+      "action": "Revisar y recalcular",
+      "dismiss": "Ahora no"
     }
   },
   "attemptLaunch": {
@@ -25877,8 +25864,6 @@
       "unknown": "No pudimos completar la acción. Probá de nuevo."
     },
     "recalculation": {
-      "open": "Recalcular notas",
-      "openAria": "Recalcular las notas de {{ label }}",
       "routeTitle": "Recalcular notas",
       "title": "Recalcular notas",
       "subtitle": "Desafío {{ title }}",
@@ -25892,16 +25877,6 @@
         "title": "No pudimos cargar la página",
         "description": "Revisá tu conexión e intentá de nuevo.",
         "retry": "Reintentar"
-      },
-      "intro": {
-        "title": "Cómo funciona",
-        "body": "Cuando cambia el plan de corrección, las entregas ya corregidas pueden necesitar una nota nueva. Acá ves qué cambiaría antes de confirmar. Nada cambia hasta que confirmes."
-      },
-      "steps": {
-        "version": "Revisás la versión activa del plan.",
-        "preview": "Ves qué entregas cambiarían.",
-        "confirm": "Escribís el motivo y confirmás una sola vez.",
-        "result": "Revisás el resultado y decidís los casos en conflicto."
       },
       "activePlan": {
         "heading": "1. Versión activa del plan",
@@ -26008,7 +25983,22 @@
         "stale": "La nota cambió después del recálculo, o este conflicto ya se resolvió. Volvé a recalcular para ver el estado actual.",
         "failed": "No pudimos guardar tu decisión. Probá de nuevo.",
         "recalculateAgain": "Recalcular de nuevo"
+      },
+      "whatHappens": {
+        "title": "Qué pasa cuando recalcule",
+        "summary": "Cómo termina cada entrega y qué podés decidir.",
+        "APPLIED": "La nota cambia: se actualiza con la versión activa del plan.",
+        "UNCHANGED": "La nota nueva es la misma: no se toca nada.",
+        "CONFLICT": "Había una nota manual posterior a la corrección: no se pisa, vos elegís cuál queda.",
+        "SKIPPED": "No se puede calcular con esta versión: se omite y se indica el motivo.",
+        "reason": "El motivo que escribas queda guardado con el recálculo. Se confirma una sola vez."
       }
+    },
+    "failure": {
+      "withCode": "No se pudo crear el repositorio de esta variante (código {{ code }}).",
+      "withoutCode": "No se pudo crear el repositorio de esta variante y el servicio no informó el motivo.",
+      "retryable": "Podés reintentar la creación.",
+      "final": "No se puede reintentar desde acá: consultá con soporte."
     }
   },
   "challengeProvisioning": {

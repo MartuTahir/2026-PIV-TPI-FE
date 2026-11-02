@@ -1576,7 +1576,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
     expect(navigateByUrl).toHaveBeenCalledTimes(1);
     const [target, extras] = navigateByUrl.mock.calls[0];
-    expect(target.toString()).toBe(RETURN_URL);
+    expect(target.toString()).toBe(RETURN_URL + '?editedChallenge=challenge-1');
     expect(extras).toEqual({
       state: { createdChallengeForNode: { nodeUnitId: 'unit-7', challengeId: 'challenge-1' } },
     });

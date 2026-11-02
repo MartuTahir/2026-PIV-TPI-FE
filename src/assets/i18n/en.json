@@ -1715,14 +1715,7 @@
         "description": "Compare this attempt with the submissions of other students of the same challenge and course."
       },
       "origin": {
-        "tab": "Origin and process",
-        "title": "Where the code came from and how it changed",
-        "description": "An estimate of how the code appeared and the sequence of changes, file by file."
-      },
-      "defense": {
-        "tab": "Oral defense",
-        "title": "Points to ask about",
-        "description": "Pieces of the code worth asking the student to explain."
+        "tab": "Origin and process"
       }
     },
     "help": {
@@ -2841,7 +2834,7 @@
       "timeZone": "Local time · {{ zone }}",
       "technical": {
         "label": "Show technical events",
-        "hidden": "{{ count }} system events are hidden (heartbeats, file copies, automatic pushes). They remain in the evidence.",
+        "hidden": "{{ count }} system events are hidden (heartbeats, file copies, automatic pushes, loading of the starter code). They remain in the evidence.",
         "shown": "The {{ count }} system events are shown; they are not student actions."
       }
     },
@@ -3089,7 +3082,7 @@
           },
           "skipped": {
             "title": "This attempt could not be compared",
-            "description": "It has too little code of its own, or no files (for example an online challenge). No result says nothing about the work."
+            "description": "Comparing needs a minimum of own code: the starter code of the challenge is discounted and at least 100 elements (words and symbols) must remain, about 10 to 15 lines. A submission that changes only a couple of lines, or that is not a Git repository, is not compared. A missing result says nothing about the work."
           },
           "failed": {
             "title": "The comparison failed",
@@ -3138,44 +3131,21 @@
             "label": "Unexplained",
             "help": "A large block that no recorded paste explains. It may come from autocomplete, formatting or a tool."
           }
-        }
-      },
-      "replay": {
-        "title": "Code replay",
-        "note": "Each step shows the whole file after the change. A step marked partial was cut at the limit of what is recorded: its content is incomplete.",
-        "empty": {
-          "title": "No changes recorded",
-          "description": "The attempt recorded no file edits."
         },
-        "barLabel": "Replay steps",
-        "counter": "Step {{ current }} of {{ loaded }} loaded ({{ total }} in total)",
-        "previous": "Previous step",
-        "next": "Next step",
-        "loadMore": "Load more steps",
-        "pageFailed": "The next page of steps could not be loaded. You can retry with \"Load more steps\".",
-        "partial": "Partial",
-        "partialNote": "This step is partial: the recorded text was cut and the file you see is incomplete.",
-        "erased": "The content of this step was erased.",
-        "noContent": "This step did not record the content of the file.",
-        "step": "Step {{ index }}: {{ file }}, {{ time }} ({{ op }})"
-      },
-      "defense": {
-        "note": "These are reasons to ask, not accusations. Ask the student to explain each piece in their own words.",
-        "empty": {
-          "title": "No points to suggest",
-          "description": "No signal points to a specific piece of this attempt."
+        "columns": {
+          "origin": "How it appeared",
+          "meaning": "What it means",
+          "chars": "Characters",
+          "percent": "Share"
         },
-        "chars": "{{ chars }} characters",
-        "file": "File: {{ file }}",
-        "noFragment": "The text of this point was not recorded; look at the event that cites it.",
-        "goToEvent": "See the event"
+        "caption": "How the code of the attempt appeared, by estimated origin"
       },
       "work": {
         "title": "How the code was built up",
-        "note": "It shows when the code changed and when the app was not in the foreground. It describes timing: leaving the app or pasting text does not prove anything is wrong.",
-        "chartDescription": "Number of lines of the code over time, with pastes marked by vertical lines and absences from the app shaded.",
-        "legend": "Dashed line: a paste or a block inserted at once. Shaded band: the app was not in the foreground. Both are listed below.",
-        "lines": "Lines",
+        "note": "It shows how much code the student added over time, not counting the code the challenge started with, and when the app was not in the foreground. It describes timing: leaving the app or pasting text does not prove anything is wrong.",
+        "chartDescription": "Lines of code added over time, not counting the starter code, with pastes marked by vertical lines and absences from the app shaded.",
+        "legend": "Dashed line: a paste or a block inserted at once. Shaded band: the app was not in the foreground. Both are listed below. Click a point of the line or a paste in the list to go to that event.",
+        "lines": "Lines added",
         "paste": "Paste",
         "insertion": "Inserted block",
         "absence": "Away from the app",
@@ -3193,7 +3163,8 @@
           "title": "No code changes or departures from the app",
           "description": "This attempt recorded no file changes, pastes or focus changes."
         }
-      }
+      },
+      "hint": "More information"
     }
   },
   "teacherCatalog": {
@@ -3433,7 +3404,9 @@
       "state": "Status",
       "started": "Started",
       "score": "Score",
-      "action": "Action"
+      "action": "Action",
+      "signals": "Signals to review",
+      "similarity": "Similarity"
     },
     "types": {
       "THEORETICAL": "Theoretical",
@@ -3455,7 +3428,12 @@
     },
     "viewDelivery": "View delivery",
     "viewDeliveryFor": "View delivery of {{ label }}",
-    "unknownTitle": "Challenge"
+    "unknownTitle": "Challenge",
+    "integrity": {
+      "loading": "Calculating the signals and the similarity of each attempt. It can take a few seconds.",
+      "ready": "Signals and similarity are reasons to look at an attempt, not a verdict: they do not change the grade. Open \"View submission\" to see the evidence.",
+      "failed": "The signals of this challenge could not be read. The submissions can still be opened."
+    }
   },
   "challengeLibrary": {
     "title": "Challenge library",
@@ -6554,7 +6532,10 @@
       "minHintShortOne": "Minimum: 1 coin",
       "bidActiveShort": "Total: {{ total }} coins",
       "bidActiveShortOne": "Total: 1 coin",
-      "listColumns": { "item": "Item", "status": "Your status" },
+      "listColumns": {
+        "item": "Item",
+        "status": "Your status"
+      },
       "minHintOne": "Minimum bid: 1 coin",
       "bidActiveOne": "Total to bid: 1 coin",
       "raiseActiveOne": "1 additional coin will be deducted",
@@ -16732,8 +16713,7 @@
       "aiConsumption": "AI",
       "market": "Market",
       "parameters": "Parameters",
-      "community": "Community",
-      "integrity": "Integrity"
+      "community": "Community"
     },
     "attempts": {
       "description": "Review your attempts in this course and open the feedback for each graded challenge.",
@@ -16743,21 +16723,6 @@
         "bestScore": "Best score",
         "viewAttempts": "Attempt history"
       },
-      "table": {
-        "challenge": "Challenge",
-        "status": "Status",
-        "score": "Score",
-        "attempts": "Attempts",
-        "lastSubmission": "Last submission",
-        "actions": "Actions",
-        "caption": "Course challenges with their status, grade and attempts",
-        "ariaLabel": "Attempts by challenge table",
-        "noSubmission": "No submissions",
-        "viewAttempts": "View attempt history for {{ challenge }}"
-      },
-      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
-      "noun": "challenges",
-      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",
       "table": {
         "caption": "Your challenges with attempts in this course",
         "challenge": "Challenge",
@@ -16772,6 +16737,9 @@
         "view": "View attempts",
         "viewAttempts": "View the attempts of {{ title }}"
       },
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "challenges",
+      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",
       "summary": {
         "xp": "XP earned",
         "coins": "Coins earned"
@@ -16901,9 +16869,9 @@
         "title": "Challenge rubric editor",
         "description": "Dimensions, weights and publishing of the own rubric of a challenge"
       },
-      "integrity": {
-        "title": "Submission integrity",
-        "description": "Which attempts are worth opening first in a challenge of the course."
+      "reviewQueue": {
+        "title": "Submissions to review",
+        "description": "Which submissions of a challenge to look at first."
       }
     },
     "archiveErrors": {
@@ -19001,7 +18969,6 @@
         "status": "Status",
         "allStatuses": "All statuses",
         "corrections": "Grade pending",
-        "submissions": "View submissions",
         "section": "Section",
         "allSections": "All sections",
         "type": "Challenge type",
@@ -19026,7 +18993,9 @@
         "allChallenges": "All challenges",
         "searchChallenge": "Search challenge",
         "searchChallengePlaceholder": "Search by title...",
-        "noChallengesFound": "No challenges found"
+        "noChallengesFound": "No challenges found",
+        "reviewQueue": "Submissions to review",
+        "recalculate": "Recalculate grades"
       },
       "table": {
         "caption": "Student grades per challenge",
@@ -20671,52 +20640,70 @@
         "failed": "We couldn't load the courses of this subject."
       }
     },
-    "integrity": {
-      "title": "Submission integrity",
-      "notice": "It orders the attempts by how many signals to review they have. It is not a score or a verdict: a signal is a reason to look, and having none does not prove the work is the student's own.",
+    "reviewQueue": {
+      "title": "Submissions to review",
+      "description": "The submissions of a challenge ordered by which to look at first. The level comes from the review signals the attempt left and its similarity with other submissions of the course. It orders the review: it is not a verdict and it does not change the grade.",
       "challenge": "Challenge",
       "choose": "Choose a challenge",
-      "pick": {
-        "title": "Choose a challenge",
-        "description": "The attempts of the challenge you choose are listed, ordered by what is worth opening first."
+      "level": {
+        "label": "Show",
+        "options": {
+          "review": "To review (grave and critical)",
+          "critical": "Critical",
+          "grave": "Grave"
+        }
+      },
+      "levels": {
+        "normal": "Normal",
+        "grave": "Grave",
+        "critical": "Critical"
       },
       "noChallenges": {
         "title": "This course has no practical challenges",
-        "description": "When there is a practical challenge with attempts you will be able to review it here."
+        "description": "The submissions of the practical challenges of the course appear here."
+      },
+      "pick": {
+        "title": "Choose a challenge",
+        "description": "You will see its submissions ordered by which to review first."
       },
       "error": {
-        "title": "The board could not be loaded",
-        "description": "Try again in a few seconds."
+        "title": "The list could not be loaded",
+        "description": "Try again in a moment."
       },
       "empty": {
-        "title": "No attempts to show",
-        "description": "Nobody in the course has started this challenge yet, or the search found nothing."
+        "title": "This challenge has no attempts",
+        "description": "When there are attempts, they will appear here."
       },
-      "count": "{{ count }} attempts loaded",
-      "caption": "Attempts of the challenge, ordered by what is worth opening first",
-      "search": "Search by student",
+      "nothingToReview": {
+        "title": "No attempt needs a review",
+        "description": "No submission has review signals or looks like another of the course."
+      },
+      "count": "{{ shown }} to review out of {{ total }} attempts",
+      "countLoading": "{{ shown }} to review out of {{ total }} attempts. More are still being read…",
+      "pageFailed": "Not every attempt could be read. The list may be incomplete.",
+      "caption": "Submissions of the challenge ordered by which to review first",
+      "search": "Search student",
       "actions": "Actions",
-      "open": "Open the attempt",
-      "loadMore": "Load more attempts",
-      "pageFailed": "The next page could not be loaded. You can retry with \"Load more attempts\".",
+      "open": "View submission",
       "columns": {
         "student": "Student",
-        "priority": "To review",
-        "review": "Behavior signals",
-        "integrity": "Evidence signals",
-        "similarity": "Highest similarity (%)",
-        "origin": "Where it ran",
+        "level": "Level",
+        "signals": "Signals",
+        "similarity": "Similarity",
         "status": "Status"
-      },
-      "origin": {
-        "environment": "In the assessment environment",
-        "legacy": "Outside the environment",
-        "unknown": "Undetermined"
       },
       "status": {
         "submitted": "Submitted",
         "inProgress": "In progress"
-      }
+      },
+      "truncated": "The list was cut at {{ count }} attempts: the most that is read per challenge was reached and there may be more."
+    },
+    "editedChallenge": {
+      "title": "The challenge changed",
+      "bodyOne": "1 submitted attempt was graded with an earlier version of the challenge. You can recalculate its grade; nothing changes until you confirm.",
+      "bodyMany": "{{ count }} submitted attempts were graded with an earlier version of the challenge. You can recalculate their grades; nothing changes until you confirm.",
+      "action": "Review and recalculate",
+      "dismiss": "Not now"
     }
   },
   "attemptLaunch": {
@@ -25877,8 +25864,6 @@
       "unknown": "We could not complete the action. Try again."
     },
     "recalculation": {
-      "open": "Recalculate grades",
-      "openAria": "Recalculate the grades of {{ label }}",
       "routeTitle": "Recalculate grades",
       "title": "Recalculate grades",
       "subtitle": "Challenge {{ title }}",
@@ -25892,16 +25877,6 @@
         "title": "We could not load the page",
         "description": "Check your connection and try again.",
         "retry": "Try again"
-      },
-      "intro": {
-        "title": "How it works",
-        "body": "When the grading plan changes, graded submissions may need a new grade. Here you see what would change before you confirm. Nothing changes until you confirm."
-      },
-      "steps": {
-        "version": "You review the active plan version.",
-        "preview": "You see which submissions would change.",
-        "confirm": "You write the reason and confirm once.",
-        "result": "You review the result and decide the conflicts."
       },
       "activePlan": {
         "heading": "1. Active plan version",
@@ -26008,7 +25983,22 @@
         "stale": "The grade changed after the recalculation, or this conflict was already resolved. Recalculate again to see the current state.",
         "failed": "We could not save your decision. Try again.",
         "recalculateAgain": "Recalculate again"
+      },
+      "whatHappens": {
+        "title": "What happens when you recalculate",
+        "summary": "How each submission ends and what you can decide.",
+        "APPLIED": "The grade changes: it is updated with the active version of the plan.",
+        "UNCHANGED": "The new grade is the same: nothing is touched.",
+        "CONFLICT": "There was a manual grade after the correction: it is not overwritten, you choose which one stays.",
+        "SKIPPED": "It cannot be calculated with this version: it is skipped and the reason is shown.",
+        "reason": "The reason you write is saved with the recalculation. You confirm only once."
       }
+    },
+    "failure": {
+      "withCode": "The repository of this variant could not be created (code {{ code }}).",
+      "withoutCode": "The repository of this variant could not be created and the service gave no reason.",
+      "retryable": "You can retry the creation.",
+      "final": "It cannot be retried from here: contact support."
     }
   },
   "challengeProvisioning": {
