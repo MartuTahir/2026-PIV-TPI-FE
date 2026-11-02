@@ -93,11 +93,12 @@ function leadRun(group: StabilityGroup): HistoryRun | null {
   return group.runs.find(run => run.state === 'PASSED') ?? group.runs[0] ?? null;
 }
 
-/** @returns the average difference of the finished runs of a start, or null while there is none */
+/** @returns the average difference of the runs of a start, or null while it runs or has none */
 function averageDifference(group: StabilityGroup): number | null {
+  if (group.state === 'RUNNING') return null;
   const values = group.runs
     .map(run => run.mae_final)
-    .filter((value): value is number => value !== undefined);
+    .filter((value): value is number => typeof value === 'number');
   return values.length
     ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10
     : null;
@@ -327,7 +328,7 @@ export class LaunchCalibrationPageComponent {
     if (group.state === 'RUNNING') return 'running';
     const statuses = group.runs.map(run => runStatus(run, null));
     if (statuses.includes('serverFailed')) return 'serverFailed';
-    if (statuses.every(status => status === 'cancelled')) return 'cancelled';
+    if (statuses.length > 0 && statuses.every(status => status === 'cancelled')) return 'cancelled';
     return 'notPassed';
   }
 
