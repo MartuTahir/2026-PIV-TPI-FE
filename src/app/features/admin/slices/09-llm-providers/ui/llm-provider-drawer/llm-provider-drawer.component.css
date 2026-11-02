@@ -85,3 +85,8 @@
   gap: var(--space-2);
   justify-content: flex-end;
 }
+
+/* Every provider card is the same size, and the list never needs a scroll of its own. */
+.body ::ng-deep .tpi-tpl-grid {
+  grid-auto-rows: 1fr;
+}

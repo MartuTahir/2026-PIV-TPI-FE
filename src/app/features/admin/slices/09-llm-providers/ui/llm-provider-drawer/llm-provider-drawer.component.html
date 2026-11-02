@@ -12,6 +12,7 @@
         name="provider-protocol"
         [label]="'admin.llm.providers.drawer.whichProtocol' | t"
         [options]="protocolOptions()"
+        [infoLabel]="'admin.llm.providers.drawer.optionInfo' | t"
         [value]="pickedProtocol()"
         (valueChange)="pickProtocol($event)"
       />
@@ -19,19 +20,6 @@
         {{ 'admin.llm.providers.drawer.notListedBody' | t }}
       </generic-callout>
     } @else {
-      @if (mode() === 'add' && isOpenAiCompatible()) {
-        <div class="field">
-          <generic-segmented
-            size="sm"
-            [label]="'admin.llm.providers.drawer.whichPreset' | t"
-            [options]="presetOptions()"
-            [value]="preset()"
-            (valueChange)="applyPreset($event)"
-          />
-          <span class="hint">{{ 'admin.llm.providers.drawer.presetHint' | t }}</span>
-        </div>
-      }
-
       @if (mode() === 'edit') {
         <div class="field">
           <span class="label">{{ 'admin.llm.providers.drawer.protocol' | t }}</span>

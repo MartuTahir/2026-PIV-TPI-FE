@@ -13058,6 +13058,7 @@
           "continue": "Continuar",
           "whichPreset": "Com qual você se conecta?",
           "presetHint": "Complete o nome e a URL. Você pode alterá-los.",
+          "optionInfo": "Mais informações",
           "customPreset": "Outro",
           "protocol": "Protocolo",
           "protocolFixed": "{{ name }} · não pode ser alterado",

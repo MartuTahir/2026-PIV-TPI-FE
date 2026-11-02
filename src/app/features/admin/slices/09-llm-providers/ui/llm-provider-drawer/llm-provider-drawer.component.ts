@@ -17,8 +17,6 @@ import {
   GenericInput,
   GenericOptionCard,
   GenericOptionCards,
-  GenericSegmented,
-  GenericSegmentedOption,
   GenericSpinner,
 } from '@2026-p4-fe/ui';
 
@@ -77,7 +75,6 @@ const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/;
     GenericDrawer,
     GenericInput,
     GenericOptionCards,
-    GenericSegmented,
     GenericSpinner,
     HelpHintComponent,
     OverlayFocusDirective,
@@ -158,13 +155,6 @@ export class LlmProviderDrawerComponent {
               },
             ],
       ),
-  );
-
-  readonly presetOptions = computed<GenericSegmentedOption[]>(() =>
-    OPENAI_COMPATIBLE_PRESETS.map(preset => ({
-      value: preset.key,
-      label: preset.name || this.i18n.t('admin.llm.providers.drawer.customPreset'),
-    })),
   );
 
   readonly isOpenAiCompatible = computed(() => this.protocol()?.key === OPENAI_COMPATIBLE);
@@ -288,6 +278,8 @@ export class LlmProviderDrawerComponent {
   /** Step 2 → step 1; nothing typed is kept. */
   back(): void {
     this.protocolKey.set(undefined);
+    // Nothing stays picked, so the same card can be chosen again.
+    this.pickedProtocol.set(undefined);
     this.values.set({});
     this.invalid.set({});
   }

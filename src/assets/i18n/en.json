@@ -13022,6 +13022,7 @@
           "continue": "Continue",
           "whichPreset": "Which one do you connect to?",
           "presetHint": "It fills the name and the URL. You can change them.",
+          "optionInfo": "More information",
           "customPreset": "Other",
           "protocol": "Protocol",
           "protocolFixed": "{{ name }} · cannot be changed",

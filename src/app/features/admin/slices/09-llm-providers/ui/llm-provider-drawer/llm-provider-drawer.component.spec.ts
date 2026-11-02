@@ -79,7 +79,24 @@ describe('LlmProviderDrawerComponent', () => {
 
     drawer.applyPreset('custom');
     expect(drawer.value('displayName')).toBe('');
-    expect(drawer.presetOptions().at(-1)?.label).toBe('Otro');
+    // The provider is chosen in step 1, so step 2 has no second bar to switch it.
+    expect(document.querySelector('generic-segmented')).toBeNull();
+  });
+
+  it('goingBackLetsYouPickTheSameProviderAgain', () => {
+    render('add');
+    drawer.pickProtocol('openai-compatible:groq');
+    fixture.detectChanges();
+    expect(drawer.subtitle()).toBe('Paso 2 de 2 · conexión');
+
+    drawer.back();
+    fixture.detectChanges();
+    expect(drawer.pickedProtocol()).toBeUndefined();
+
+    drawer.pickProtocol('openai-compatible:groq');
+    fixture.detectChanges();
+    expect(drawer.subtitle()).toBe('Paso 2 de 2 · conexión');
+    expect(drawer.value('displayName')).toBe('Groq');
   });
 
   it('requiresTheKeyAndAnHttpsUrlBeforeAdding', () => {
