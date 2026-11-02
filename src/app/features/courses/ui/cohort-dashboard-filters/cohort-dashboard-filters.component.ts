@@ -37,8 +37,8 @@ const KEYS = 'dashboards.course.summary.filters';
 
 /** How the days of the period are written in the messages. */
 /**
- * The filters of the cohort summary: one student or the whole cohort, and the period of the
- * weekly XP and of the attendance of the student. Presentational: it shows the filters it is
+ * The filters of the cohort summary: one student or the whole cohort, and the period of the XP,
+ * the attendance and the AI usage. Presentational: it shows the filters it is
  * given, says what is wrong with them and emits every change; the page decides what to read. A
  * period that cannot be asked for is explained on its field and in a notice that says which
  * period the numbers on screen still belong to.

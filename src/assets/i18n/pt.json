@@ -31573,7 +31573,7 @@
           },
           "from": "De",
           "to": "Até",
-          "periodHint": "Até 53 semanas, sem passar de hoje. Muda o XP semanal e a presença do aluno escolhido.",
+          "periodHint": "Até 53 semanas, sem passar de hoje. Muda o XP, a presença e o uso de IA; o resto é do momento.",
           "outOfRange": "Escolha uma data até hoje.",
           "problem": {
             "incomplete": "Revise as duas datas: elas devem estar completas e não passar de hoje.",
@@ -31589,8 +31589,8 @@
           "viewProgress": "Ver progresso completo",
           "applied": "Mostrando {{ scope }}, de {{ from }} a {{ to }}.",
           "appliedCohort": "toda a coorte",
-          "cohortOnly": "Matrícula, presença da coorte e progresso são de toda a coorte: não dependem do período escolhido.",
-          "cohortOnlyStudent": "Matrícula, presença da coorte e progresso continuam sendo de toda a coorte, não de {{ name }}, e não dependem do período escolhido."
+          "cohortOnly": "Matrícula, presença da coorte e progresso são de toda a coorte. Cada bloco indica quais números são do período e quais são do momento.",
+          "cohortOnlyStudent": "Matrícula, presença da coorte e progresso continuam sendo de toda a coorte, não de {{ name }}. Cada bloco indica quais números são do período e quais são do momento."
         },
         "studentAttendance": {
           "title": "Presença de {{ name }}",
@@ -31614,6 +31614,7 @@
           }
         },
         "updatedAt": "Dados de Cursos em {{ date }}",
+        "currentFigures": "Números do momento: não dependem do período.",
         "progress": {
           "title": "Progresso e atividade",
           "summary": "Progresso médio: {{ progress }} · Ativos em 7 dias: {{ active }}",
@@ -31623,6 +31624,9 @@
           "averageXp": "XP médio",
           "active": "Ativos nos últimos 7 dias",
           "activeHint": "De {{ total }} alunos do roadmap. Conta atividade de aprendizagem, não conexão.",
+          "xpPeriodHint": "XP líquido ganho no período: as retificações o descontam.",
+          "periodNote": "XP médio de {{ from }} a {{ to }}. Progresso médio e ativos em 7 dias são do momento.",
+          "cumulativeNote": "XP médio acumulado. Progresso médio e ativos em 7 dias são do momento.",
           "notAvailable": "Não disponível",
           "reason": {
             "noData": "Ainda não há atividade nem nós concluídos nesta coorte.",
@@ -31647,6 +31651,8 @@
           "updatedAt": "Dados de Comunidade em {{ date }}",
           "posts": "Publicações",
           "questionsUnanswered": "Perguntas sem resposta",
+          "questionsResolved": "Perguntas resolvidas",
+          "questionsResolvedHint": "Com uma resposta aceita.",
           "answersValidated": "Respostas validadas por docentes",
           "openReports": "Denúncias abertas",
           "activeParticipants": "Participantes ativos (7 dias)",
@@ -31657,6 +31663,7 @@
           "reason": {
             "insufficientSample": "Oculto porque ainda há poucas respostas.",
             "noAnswers": "Ainda não há perguntas respondidas.",
+            "noQuestions": "Ainda não há perguntas.",
             "unavailable": "O serviço não informou este dado."
           },
           "duration": {
@@ -31750,6 +31757,8 @@
           "classes": "Aulas dadas",
           "flagged": "Alunos sinalizados por presença",
           "flaggedHint": "Chegaram ao limite de faltas da coorte.",
+          "periodNote": "Conta só as aulas de {{ from }} a {{ to }}.",
+          "cumulativeNote": "Conta todas as aulas da coorte, sem período.",
           "notAvailable": "Não disponível",
           "reason": {
             "noData": "Ainda não houve aulas.",

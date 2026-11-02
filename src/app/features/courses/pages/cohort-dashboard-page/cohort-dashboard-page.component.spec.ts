@@ -267,8 +267,8 @@ describe('CohortDashboardPageComponent', () => {
     community: TestRequest;
   } {
     return {
-      summary: http.expectOne(summaryUrl(cohortId)),
-      progress: http.expectOne(progressUrl(cohortId)),
+      summary: http.expectOne(req => req.url === summaryUrl(cohortId)),
+      progress: http.expectOne(req => req.url === progressUrl(cohortId)),
       xp: http.expectOne(req => req.url === timelineUrl(cohortId)),
       community: http.expectOne(communityUrl(cohortId)),
     };
@@ -389,6 +389,7 @@ describe('CohortDashboardPageComponent', () => {
     expect(xp.request.params.get('granularity')).toBe('week');
     expect(xp.request.params.get('from')).toBe(range.from);
     expect(xp.request.params.get('to')).toBe(range.to);
+    expect(progress.request.params.get('group_id')).toBeNull();
     summary.flush(wireSummary('cohort-a'));
     progress.flush(wireProgress('cohort-a'));
     xp.flush(wireTimeline('cohort-a'));
@@ -571,7 +572,7 @@ describe('CohortDashboardPageComponent', () => {
     // WHEN
     el().querySelector<HTMLButtonElement>('app-error-state button')?.click();
     fixture.detectChanges();
-    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(req => req.url === summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
     await settle();
 
     // THEN
@@ -719,6 +720,92 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).not.toContain('No pudimos cargar la actividad de la comunidad');
   });
 
+  it('page_noFilters_asksBothSummariesForThePeriodTheToolbarShows', () => {
+    // GIVEN / WHEN: the plain tab, whose toolbar says it shows the last twelve weeks
+    fixture.detectChanges();
+
+    // THEN: Courses and Roadmap get that same period, so "of the period" is true on screen
+    const { summary, progress, xp, community } = reads('cohort-a');
+    const range = lastIsoWeeksRange(dayInStudentZone());
+    for (const request of [summary, progress]) {
+      expect(request.request.params.get('from')).toBe(range.from);
+      expect(request.request.params.get('to')).toBe(range.to);
+    }
+    // Community has no period: its figures are of the moment
+    expect(community.request.params.keys()).toEqual([]);
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush(wireCommunity('cohort-a'));
+  });
+
+  it('page_periodInTheUrl_reachesBothSummariesAndTheWeeklyXp', () => {
+    // GIVEN
+    const period = customPeriod();
+    routeQuery.next(convertToParamMap(period));
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN
+    const { summary, progress, xp, community } = reads('cohort-a');
+    for (const request of [summary, progress, xp]) {
+      expect(request.request.params.get('from')).toBe(period.from);
+      expect(request.request.params.get('to')).toBe(period.to);
+    }
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush(wireCommunity('cohort-a'));
+  });
+
+  it('page_periodChanges_readsBothSummariesAgainWithTheNewPeriod', async () => {
+    // GIVEN: the cohort is on screen with the default period
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+    const period = customPeriod();
+
+    // WHEN: the toolbar writes a valid period in the URL
+    routeQuery.next(convertToParamMap(period));
+    await settle();
+
+    // THEN: both summaries are read again with it; the community is not
+    const summary = http.expectOne(req => req.url === summaryUrl('cohort-a'));
+    const progress = http.expectOne(req => req.url === progressUrl('cohort-a'));
+    expect(summary.request.params.get('from')).toBe(period.from);
+    expect(progress.request.params.get('to')).toBe(period.to);
+    http.expectNone(communityUrl('cohort-a'));
+    summary.flush({ ...wireSummary('cohort-a'), ...period });
+    progress.flush(wireProgress('cohort-a'));
+    http.expectOne(req => req.url === timelineUrl('cohort-a')).flush(wireTimeline('cohort-a'));
+    http
+      .match(req => req.url === aiUrl('cohort-a'))
+      .forEach(req => req.flush(wireAi('cohort-a', period.from, period.to)));
+    await settle();
+    expect(text()).toContain('Cuenta solo las clases del');
+  });
+
+  it('page_invalidPeriodInTheUrl_asksTheSummariesForTheDefaultPeriodInstead', () => {
+    // GIVEN: a link with the start after the end
+    const { from, to } = customPeriod();
+    routeQuery.next(convertToParamMap({ from: to, to: from }));
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN: a bad link never reaches Courses or Roadmap as a bad request (Roadmap answers 400)
+    const { summary, progress, xp, community } = reads('cohort-a');
+    const range = lastIsoWeeksRange(dayInStudentZone());
+    expect(summary.request.params.get('from')).toBe(range.from);
+    expect(progress.request.params.get('from')).toBe(range.from);
+    expect(progress.request.params.get('to')).toBe(range.to);
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush(wireCommunity('cohort-a'));
+  });
+
   it('page_noStudent_showsTheFiltersAndSaysWhichBlocksDoNotDependOnThePeriod', async () => {
     // GIVEN / WHEN
     fixture.detectChanges();
@@ -731,8 +818,10 @@ describe('CohortDashboardPageComponent', () => {
     ).map(option => option.textContent?.trim());
     expect(options).toEqual(['Toda la cohorte', 'Ada Lovelace', 'Alan Turing']);
     expect(text()).toContain(
-      'Matrícula, asistencia de la cohorte y avance son de toda la cohorte: no dependen del período elegido.',
+      'Matrícula, asistencia de la cohorte y avance son de toda la cohorte. ' +
+        'Cada bloque aclara qué cifras son del período y cuáles son del momento.',
     );
+    expect(text()).not.toContain('no dependen del período elegido');
     expect(el().querySelector('app-cohort-student-attendance')).toBeNull();
   });
 
@@ -745,9 +834,16 @@ describe('CohortDashboardPageComponent', () => {
     fixture.detectChanges();
     await settle();
 
-    // THEN: Courses and Roadmap summaries are still the cohort ones; the series is the student's
-    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
-    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    // THEN: Courses and Roadmap summaries are still the cohort ones, of the same period; the
+    // series is the student's
+    const summary = http.expectOne(req => req.url === summaryUrl('cohort-a'));
+    const progress = http.expectOne(req => req.url === progressUrl('cohort-a'));
+    expect(summary.request.params.get('from')).toBe(period.from);
+    expect(progress.request.params.get('to')).toBe(period.to);
+    expect(summary.request.url).not.toContain('student-1');
+    expect(progress.request.params.has('student')).toBe(false);
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
     http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
     http.expectNone(req => req.url === timelineUrl('cohort-a'));
     const xp = http.expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'));
@@ -762,7 +858,9 @@ describe('CohortDashboardPageComponent', () => {
     expect(text()).toContain('Asistencia de Ada Lovelace');
     expect(text()).toContain('Presente en 1 de 2 clases');
     expect(text()).toContain('XP generada por semana: Ada Lovelace');
-    expect(text()).toContain('siguen siendo de toda la cohorte, no de Ada Lovelace');
+    expect(text()).toContain(
+      'Matrícula, asistencia de la cohorte y avance siguen siendo de toda la cohorte, no de Ada Lovelace.',
+    );
     expect(text()).toContain('Inscripciones validadas');
     const link = el().querySelector<HTMLAnchorElement>('a.progress-link');
     expect(link?.getAttribute('href')).toContain('/courses/cohort-a/students/student-1/progress');
@@ -863,8 +961,8 @@ describe('CohortDashboardPageComponent', () => {
     await openOnStudent(period);
 
     // THEN: the personal series is read, the attendance history never is
-    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
-    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(req => req.url === summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(req => req.url === progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
     http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
     http.expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'));
     http.expectNone(historyUrl('cohort-a'));
@@ -918,8 +1016,8 @@ describe('CohortDashboardPageComponent', () => {
     await openOnStudent(period);
 
     // WHEN
-    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
-    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(req => req.url === summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(req => req.url === progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
     http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
     http
       .expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'))
@@ -936,8 +1034,8 @@ describe('CohortDashboardPageComponent', () => {
     // GIVEN
     const period = customPeriod();
     await openOnStudent(period);
-    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
-    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(req => req.url === summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(req => req.url === progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
     http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
     http
       .expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'))
@@ -961,8 +1059,8 @@ describe('CohortDashboardPageComponent', () => {
     // GIVEN: Ada is on screen in cohort A, present in 1 of 2 classes
     const period = customPeriod();
     await openOnStudent(period);
-    http.expectOne(summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
-    http.expectOne(progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
+    http.expectOne(req => req.url === summaryUrl('cohort-a')).flush(wireSummary('cohort-a'));
+    http.expectOne(req => req.url === progressUrl('cohort-a')).flush(wireProgress('cohort-a'));
     http.expectOne(communityUrl('cohort-a')).flush(wireCommunity('cohort-a'));
     http
       .expectOne(req => req.url === studentXpUrl('cohort-a', 'student-1'))
@@ -982,8 +1080,8 @@ describe('CohortDashboardPageComponent', () => {
     await settle();
 
     // THEN: the same student is read in B, with the same period
-    http.expectOne(summaryUrl('cohort-b')).flush(wireSummary('cohort-b'));
-    http.expectOne(progressUrl('cohort-b')).flush(wireProgress('cohort-b'));
+    http.expectOne(req => req.url === summaryUrl('cohort-b')).flush(wireSummary('cohort-b'));
+    http.expectOne(req => req.url === progressUrl('cohort-b')).flush(wireProgress('cohort-b'));
     http.expectOne(communityUrl('cohort-b')).flush(wireCommunity('cohort-b'));
     const xp = http.expectOne(req => req.url === studentXpUrl('cohort-b', 'student-1'));
     expect(xp.request.params.get('from')).toBe(period.from);
@@ -1058,8 +1156,8 @@ describe('CohortDashboardPageComponent', () => {
         http.expectNone(req => req.url === urlOf('cohort-a'));
         expect(el().querySelector(selector)).toBeNull();
       }
-      http.expectOne(summaryUrl('cohort-a'));
-      http.expectOne(progressUrl('cohort-a'));
+      http.expectOne(req => req.url === summaryUrl('cohort-a'));
+      http.expectOne(req => req.url === progressUrl('cohort-a'));
     });
 
     it('page_capabilityGrantedWhenTheSnapshotIsReady_startsReadingTheCommunityAndDrawsIt', async () => {

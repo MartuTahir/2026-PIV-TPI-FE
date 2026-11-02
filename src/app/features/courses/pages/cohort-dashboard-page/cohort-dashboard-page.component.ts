@@ -122,20 +122,26 @@ export class CohortDashboardPageComponent {
   }
 
   /**
-   * Student and period of the tab, kept in the URL; they apply to the weekly XP and attendance, and
-   * the period also to the AI usage.
+   * Student and period of the tab, kept in the URL. The student applies to the weekly XP and to
+   * the attendance of that student. The period, always a valid one, also reaches the cohort
+   * attendance (Courses), the average XP (Roadmap) and the AI usage; the toolbar always shows one
+   * (the last twelve weeks by default), so it is always sent and every "of the period" on screen
+   * is the period the toolbar shows.
    */
   protected readonly filters = createCohortDashboardFilters(this.cohortId);
 
-  /** Enrollments, attendance, groups and team: Courses. */
+  /** Enrollments, groups and team (current) and the attendance of the period: Courses. */
   protected readonly courses = this.blockOf(
-    this.dashboard.summaryResource(this.cohortId),
+    this.dashboard.summaryResource(this.cohortId, this.filters.period),
     summary => summary.cohortId,
   );
 
-  /** Progress, XP and active students: Roadmap, whose `courseId` is the id of the cohort. */
+  /**
+   * Progress and active students (current) and the XP of the period: Roadmap, whose `courseId` is
+   * the id of the cohort. Still the whole cohort when a student is chosen.
+   */
   protected readonly progress = this.blockOf(
-    this.dashboard.progressResource(this.cohortId),
+    this.dashboard.progressResource(this.cohortId, this.filters.period),
     progress => progress.courseId,
   );
 

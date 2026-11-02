@@ -20,6 +20,7 @@ import {
   CohortEnrollmentView,
   formatGeneratedAt,
   formatPercent,
+  formatPeriodDays,
   toAttendanceView,
   toEnrollmentView,
 } from '../../data-access/cohort-dashboard.view';
@@ -34,7 +35,8 @@ const KEYS = 'dashboards.course.summary';
  * all of them. Presentational: the page decides when to read and what state the request is in, and
  * this only draws it and asks to try again. A failed read replaces both sections with one error,
  * so it is on screen and not behind a closed section. A count of zero is drawn as 0; whatever
- * Courses could not calculate is explained in words and never drawn as 0.
+ * Courses could not calculate is explained in words and never drawn as 0. Only the attendance
+ * follows the period of the tab, and each section says whether its numbers do.
  */
 @Component({
   selector: 'app-cohort-courses-summary',
@@ -83,6 +85,18 @@ export class CohortCoursesSummaryComponent {
       value: this.i18n.t(`${KEYS}.attendance.notAvailable`),
       hint: this.i18n.t(`${KEYS}.attendance.reason.${reason}`),
     };
+  });
+
+  /**
+   * Which classes the attendance counts, as Courses said it in its answer: the ones of the period it
+   * applied, or every class when it answered the cumulative totals.
+   */
+  protected readonly attendanceScope = computed<string>(() => {
+    const period = this.summary()?.period;
+    const locale = this.i18n.locale();
+    return period
+      ? this.i18n.t(`${KEYS}.attendance.periodNote`, formatPeriodDays(period, locale))
+      : this.i18n.t(`${KEYS}.attendance.cumulativeNote`);
   });
 
   protected readonly generatedAt = computed<string>(() =>

@@ -28,6 +28,7 @@ const summary = (overrides: Partial<CohortSummary> = {}): CohortSummary => ({
   professors: 2,
   attendance: { status: 'OK', classesGiven: 12, averagePercent: 81.5, flaggedStudents: 4 },
   generatedAt: '2026-10-22T23:00:00Z',
+  period: null,
   ...overrides,
 });
 
