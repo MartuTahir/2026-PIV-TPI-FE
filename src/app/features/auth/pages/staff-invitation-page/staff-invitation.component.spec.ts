@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { TermsOfServiceDocument } from '../../../../core/models/auth.model';
-import { ApiError } from '../../../../core/models/problem-details.model';
+import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
 import { StaffInvitationService } from '../../data-access/staff-invitation.service';
 import { TermsService } from '../../data-access/terms.service';
 import { StaffInvitationComponent } from './staff-invitation.component';
@@ -39,6 +39,20 @@ function serverError(status: number): ApiError {
       requestId: 'req-1',
     },
     'service-unavailable',
+  );
+}
+
+function problemError(slug: ErrorTypeSlug, status: number): ApiError {
+  return new ApiError(
+    {
+      type: `https://tpi.utn.frc/errors/${slug}`,
+      title: slug,
+      status,
+      detail: slug,
+      instance: '/staff-invitations/verify-otp',
+      requestId: 'req-1',
+    },
+    slug,
   );
 }
 
@@ -669,6 +683,65 @@ describe('StaffInvitationComponent', () => {
     expect(adoptSession).toHaveBeenCalledWith({ expiresIn: 600 });
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ir al portal');
   });
+
+  it.each([
+    ['invalid-code', 'El código es incorrecto o venció.'],
+    ['validation', 'Revisá los datos ingresados.'],
+  ] as const)(
+    'stays on the code step and keeps the typed code after a rejected code (%s)',
+    (slug, message) => {
+      create();
+      const component = fixture.componentInstance as unknown as {
+        state: { set(value: string): void };
+        otpForm: { controls: { code: { value: string; setValue(value: string): void } } };
+        verifyOtp(): void;
+      };
+      component.state.set('otp');
+      component.otpForm.controls.code.setValue('123456');
+      api.verifyOtp.mockReturnValueOnce(throwError(() => problemError(slug, 400)));
+
+      component.verifyOtp();
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.textContent).toContain('Verificá tu correo');
+      expect(host.textContent).toContain(message);
+      expect(host.textContent).not.toContain('no es válido o venció');
+      expect(host.querySelector('generic-otp-input')).not.toBeNull();
+      expect(component.otpForm.controls.code.value).toBe('123456');
+
+      // A corrected code goes through on the same step.
+      component.otpForm.controls.code.setValue('654321');
+      component.verifyOtp();
+      fixture.detectChanges();
+
+      expect(api.verifyOtp).toHaveBeenLastCalledWith('private-token', '654321');
+      expect(adoptSession).toHaveBeenCalledWith({ expiresIn: 600 });
+      expect(host.textContent).toContain('Ir al portal');
+    },
+  );
+
+  it.each(['invalid-invitation', 'invitation-locked'] as const)(
+    'closes the flow when the invitation itself is unusable (%s)',
+    slug => {
+      create();
+      const component = fixture.componentInstance as unknown as {
+        state: { set(value: string): void };
+        otpForm: { controls: { code: { setValue(value: string): void } } };
+        verifyOtp(): void;
+      };
+      component.state.set('otp');
+      component.otpForm.controls.code.setValue('123456');
+      api.verifyOtp.mockReturnValueOnce(throwError(() => problemError(slug, 400)));
+
+      component.verifyOtp();
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.textContent).toContain('no es válido o venció');
+      expect(host.querySelector('generic-otp-input')).toBeNull();
+    },
+  );
 
   it('offers sign-in when verification succeeded but adopting its session fails', () => {
     create();

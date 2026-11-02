@@ -149,6 +149,18 @@ const CLOCK_TICK_MS = 30_000;
 
         @if (courseClosed()) {
           <app-course-closed-notice audience="professor" />
+        } @else if (contextFailed()) {
+          <!-- Without the course the page cannot tell what the user may do, so it offers no action. -->
+          <generic-callout
+            class="course-failed"
+            tone="danger"
+            [title]="'marketplace.manage.cohortFailedTitle' | t"
+          >
+            <p>{{ 'marketplace.goals.manage.cohortFailedEdit' | t }}</p>
+            <generic-button variant="ghost" size="sm" (click)="retryContext()">
+              {{ 'marketplace.manage.retry' | t }}
+            </generic-button>
+          </generic-callout>
         }
 
         @if (goalResource.isLoading() && !goalResource.hasValue()) {
@@ -428,6 +440,12 @@ export class GoalDetailManagePageComponent {
   readonly courseClosed = this.context.courseClosed(() => this.courseId());
   private readonly canMutate = this.context.canMutate(() => this.courseId());
   readonly readOnly = computed(() => !this.canMutate());
+  /** The lookup of the course failed: Publish, Edit, Cancel and Discard are missing for that reason. */
+  readonly contextFailed = this.context.courseFailed(() => this.courseId());
+
+  retryContext(): void {
+    this.context.retryCourse(this.courseId());
+  }
   readonly courseName = this.context.courseName(() => this.courseId());
 
   readonly canEdit = computed(() => this.permissions.can('editCourseCatalog'));

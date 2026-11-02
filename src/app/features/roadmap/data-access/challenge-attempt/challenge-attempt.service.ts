@@ -190,6 +190,12 @@ export class ChallengeAttemptService {
   /** True while the equipped items are read, before the attempt is asked for. */
   private readonly _checkingEntry = signal(false);
   /**
+   * The read in flight. The screen that asked must not ask again while it runs: a second
+   * command would never be the one the answer names ({@link entryConfirmation}), and the
+   * question would belong to no screen.
+   */
+  readonly checkingEntry = this._checkingEntry.asReadonly();
+  /**
    * The read of the items and of an open attempt, while it is in flight. The screen that asked can
    * be left before it answers: {@link cancelEntry} drops it then, so nothing opens behind the
    * student's back.

@@ -200,6 +200,8 @@ export class CohortGradeBreakdownComponent {
   readonly cards = input(false);
   /** Challenge requested by the route (a deep link), highlighted instead of collapsed. */
   readonly expandedChallengeId = input<string | null>(null);
+  /** Course score banner; hidden when the page already shows it, e.g. inside a challenge drawer. */
+  readonly showSummary = input(true);
 
   readonly retry = output<void>();
 

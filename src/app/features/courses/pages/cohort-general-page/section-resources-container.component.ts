@@ -461,15 +461,42 @@ export class SectionResourcesContainerComponent {
   }
 
   /**
-   * Opens the challenge attempt from the simplified view. The unit travels with the attempt so the
-   * attempt screen can offer a way back to that unit in the roadmap.
+   * Opens the challenge introduction from the simplified view: the student reads the statement and
+   * the rules there, and starts the attempt from it (row 83). The node, its type, its unit and its
+   * lives policy travel with it, so the attempt opens exactly as the node used to open it.
    * @param node the challenge node tapped
    */
   openChallenge(node: Activity): void {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
+    this.visits?.openChallenge(this.courseCohortId(), node.id);
+    if (this.attempts.canReattach(node.id)) {
+      // The student left this node's attempt while it was being created: go straight back to it.
+      this.openDirectly(node, unit.id);
+      return;
+    }
+    void this.router.navigate(
+      ['/courses', this.courseCohortId(), 'challenges', node.challengeId, 'intro'],
+      {
+        queryParams: {
+          nodeId: node.id,
+          nodeType: node.type,
+          sectionId: unit.id,
+          livesPolicy: node.livesPolicy ?? null,
+        },
+      },
+    );
+  }
+
+  /**
+   * Opens the attempt without the introduction, for an attempt that is already being created.
+   * An exam node (boss) reads its modality from the Motor first: guessing would open a practical
+   * exam as theoretical, so it is refused when the type cannot be read.
+   * @param node the challenge node tapped
+   * @param sectionId unit the attempt is opened from
+   */
+  private openDirectly(node: Activity, sectionId: string): void {
     const courseId = this.courseCohortId();
-    this.visits?.openChallenge(courseId, node.id);
     const lives = this.store?.progress()?.currentLives ?? null;
     const open = (nodeType: 'theoretical-challenge' | 'practical-challenge'): void => {
       const command: OpenAttemptCommand = {
@@ -477,13 +504,13 @@ export class SectionResourcesContainerComponent {
         nodeId: node.id,
         challengeId: node.challengeId!,
         nodeType,
-        sectionId: unit.id,
+        sectionId,
         livesPolicy: node.livesPolicy,
         ...(node.type === 'boss' ? { isExam: true } : {}),
         // Recorded only once the student really enters, not when they decline the question.
         entering: () => {
           // If this attempt spends the last life, the world explains it when the student comes back.
-          this.livesNotice.markAttemptOpened(courseId, unit.id, lives);
+          this.livesNotice.markAttemptOpened(courseId, sectionId, lives);
         },
       };
       this.askedEntry.set(command);
@@ -493,10 +520,8 @@ export class SectionResourcesContainerComponent {
       open(node.type);
       return;
     }
-    // The modality of an exam lives only on the Motor, behind a staff permission: a student
-    // cannot read it. Guessing would open a practical exam as theoretical, so it is refused.
     this.challenges
-      .getChallenge(node.challengeId, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
+      .getChallenge(node.challengeId!, { context: new HttpContext().set(SKIP_ERROR_TOAST, true) })
       .subscribe({
         next: challenge =>
           open(challenge.type === 'PRACTICAL' ? 'practical-challenge' : 'theoretical-challenge'),

@@ -298,7 +298,7 @@ export class CommunityPageComponent {
   /** A chip of the hero: drops that one filter and keeps the others. */
   removeFilter(filter: ActiveFilter): void {
     if (filter.kind === 'q') this.feed.setSearch('');
-    else if (filter.kind === 'tag') this.feed.clearTag();
+    else if (filter.kind === 'tag') this.feed.removeTag(filter.value);
     else this.feed.setStatus('all');
   }
 
