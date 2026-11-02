@@ -36,6 +36,11 @@ import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
 import { CoursesService } from '../../../courses/data-access/courses.service';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { challengeErrorStatus, inlineErrors } from '../../data-access/challenge-error-message';
 import { ChallengesService } from '../../data-access/challenges.service';
 import { CHALLENGES_HELP_TOPICS } from '../../help-topics';
@@ -88,6 +93,25 @@ export class ChallengeStudentAttemptsPageComponent {
   private readonly coursesService = inject(CoursesService);
   readonly i18n = inject(I18nPort);
   private readonly regionalFormat = inject(RegionalFormatService);
+  private readonly breadcrumbs = inject(BreadcrumbService);
+
+  readonly parentCrumb = computed<ParentCrumb>(() => {
+    const courseId = this.courseId();
+    if (courseId) {
+      const courseLabel = this.courseName() || null;
+      const crumbs: PageCrumb[] = [
+        { label: this.i18n.t('navbar.items.courses'), path: '/courses' },
+      ];
+      if (courseLabel) {
+        crumbs.push({
+          label: courseLabel,
+          path: `/courses/${encodeURIComponent(courseId)}/general`,
+        });
+      }
+      return crumbs;
+    }
+    return null;
+  });
 
   private readonly params = toSignal(this.route.paramMap, {
     initialValue: this.route.snapshot.paramMap,
@@ -377,6 +401,7 @@ export class ChallengeStudentAttemptsPageComponent {
   );
 
   constructor() {
+    this.breadcrumbs.bindParentCrumb(() => this.parentCrumb());
     effect(onCleanup => {
       this.retryAssignments();
       const chId = this.challengeId();

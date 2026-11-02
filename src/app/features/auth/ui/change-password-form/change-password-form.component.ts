@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 
@@ -63,6 +63,27 @@ export class ChangePasswordFormComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+
+  /** Set by `/change-password` for the mandatory flow; left `false` for the profile drawer. */
+  readonly forced = input(false);
+
+  /**
+   * Tone, title and body of the single session-notice banner, computed together so they can
+   * never fall out of sync, and each tone can take its own body key without a template change.
+   */
+  protected readonly banner = computed(() =>
+    this.forced()
+      ? {
+          tone: 'warning' as const,
+          titleKey: 'auth.changePassword.forcedTitle',
+          bodyKey: 'auth.changePassword.forcedNoticeText',
+        }
+      : {
+          tone: 'info' as const,
+          titleKey: 'auth.changePassword.sessionNoticeTitle',
+          bodyKey: 'auth.changePassword.sessionNoticeText',
+        },
+  );
 
   protected readonly newPassword = signal('');
   /** What the strength meter knows about the person, so a password built on it is flagged. */

@@ -212,11 +212,7 @@ export class AuctionManageService {
     );
   }
 
-  /**
-   * Opens a draft now. The screens keep it hidden behind `AUCTION_OPEN_NOW_AVAILABLE`.
-   * TODO(backend): POST /api/market/courses/{courseId}/auctions/{auctionId}/open does not exist
-   * in tpi-market yet (only schedule and cancel do).
-   */
+  /** `POST /auctions/{id}/open`: opens a complete draft now; bidding starts at once. */
   openNow(
     courseId: string,
     auctionId: string,

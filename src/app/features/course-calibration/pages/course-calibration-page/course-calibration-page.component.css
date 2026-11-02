@@ -37,12 +37,6 @@
   gap: var(--space-4, 1rem);
 }
 
-/* The three tabs do not wrap: on a narrow screen they scroll instead of widening the page. */
-generic-tabs {
-  min-width: 0;
-  overflow-x: auto;
-}
-
 .loading {
   display: grid;
   gap: var(--space-3, 0.75rem);

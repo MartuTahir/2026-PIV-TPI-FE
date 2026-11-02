@@ -5,6 +5,7 @@ import {
   parseSelectionResolution,
   parseTechnologyOptions,
   technologyKindOf,
+  toChallengeComposition,
   unavailableReasonOf,
 } from './technology-selection.models';
 
@@ -239,5 +240,31 @@ describe('parseSelectionResolution', () => {
   it('rejects an answer with an unknown status', () => {
     expect(() => parseSelectionResolution({ selection: [], status: 'MAYBE' })).toThrow();
     expect(() => parseSelectionResolution(null)).toThrow();
+  });
+});
+
+describe('toChallengeComposition', () => {
+  const answer = parseSelectionResolution({
+    selection: ['java', 'angular'],
+    status: 'RESOLVED',
+    compositionVersion: 3,
+    persistenceKind: 'H2',
+  });
+
+  it('sends the resolved composition and the chosen stack together', () => {
+    expect(toChallengeComposition(answer, 'java-spring-boot-h2')).toEqual({
+      technologies: ['java', 'angular'],
+      compositionVersion: 3,
+      executionFunction: null,
+      persistenceKind: 'H2',
+      stackId: 'java-spring-boot-h2',
+    });
+  });
+
+  it('leaves stack_id out when no stack was chosen', () => {
+    const composition = toChallengeComposition(answer, null);
+
+    expect(composition.stackId).toBeUndefined();
+    expect(Object.keys(composition)).not.toContain('stackId');
   });
 });

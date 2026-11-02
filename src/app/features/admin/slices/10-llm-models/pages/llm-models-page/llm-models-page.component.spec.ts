@@ -5,8 +5,8 @@ import { vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import {
-  FakeResource,
-  fakeResource,
+  FakeHttpResource,
+  fakeHttpResource,
 } from '../../../09-llm-providers/data-access/fake-resource.testing';
 import { LlmProvidersService } from '../../../09-llm-providers/data-access/llm-providers.service';
 import { FunctionModelsService } from '../../data-access/function-models.service';
@@ -14,8 +14,9 @@ import { LlmModelsPageComponent } from './llm-models-page.component';
 
 describe('LlmModelsPageComponent', () => {
   it('usesThePlatformScopeAndSendsTheCandidateToCalibration', () => {
-    const resource = (): FakeResource<readonly never[]> => fakeResource<readonly never[]>([]);
-    const single = (): FakeResource<undefined> => fakeResource(undefined);
+    const resource = (): FakeHttpResource<readonly never[]> =>
+      fakeHttpResource<readonly never[]>([]);
+    const single = (): FakeHttpResource<undefined> => fakeHttpResource(undefined);
     const navigate = vi.fn((..._args: unknown[]) => Promise.resolve(true));
     const route = {};
     TestBed.configureTestingModule({

@@ -286,6 +286,22 @@ describe('ChannelMessageItemComponent', () => {
     expect(fixture.componentInstance.canReport()).toBe(false);
   });
 
+  it('offers no report action when the room does not accept reports', () => {
+    render({
+      id: '550e8400-e29b-41d4-a716-446655440001',
+      text: 'Hola',
+      from: 'them',
+      authorRole: 'STUDENT',
+      status: 'DELIVERED',
+    });
+    expect(fixture.componentInstance.canReport()).toBe(true);
+
+    fixture.componentRef.setInput('reportable', false);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.canReport()).toBe(false);
+  });
+
   it('renders custom displayMessage when present on BLOCKED message', () => {
     const element = render({
       id: '6',
@@ -636,13 +652,60 @@ describe('ChannelMessageItemComponent', () => {
       citations: [{ documentName: 'apunte.pdf', pageNumber: 3, excerpt: 'LIFO' }],
     };
 
-    it('shows the badge and the sources in its own bubble, without a profile card', () => {
+    it('shows the badge and the sources toggle in its own bubble, without a profile card', () => {
       const element = render(answer);
 
       expect(element.textContent).toContain('IA del curso');
       expect(element.querySelector('.message')?.classList).toContain('message--agent');
-      expect(element.querySelector('app-agent-sources')?.textContent).toContain('apunte.pdf');
+      const sourcesHost = element.querySelector('app-agent-sources');
+      expect(sourcesHost).not.toBeNull();
+      const toggle = sourcesHost?.querySelector<HTMLButtonElement>('.agent-sources-toggle');
+      expect(toggle).not.toBeNull();
+      expect(toggle?.getAttribute('aria-label')).toBe('Ver fragmentos de las fuentes');
+
+      // Click to open sources
+      toggle?.click();
+      fixture.detectChanges();
+      expect(sourcesHost?.textContent).toContain('apunte.pdf');
+      expect(sourcesHost?.textContent).toContain('LIFO');
       expect(element.querySelector('app-user-mini-profile')).toBeNull();
+    });
+
+    it('strips inline citations like (ver archivo.pdf) from the agent message text', () => {
+      const element = render({
+        ...answer,
+        text: 'Docker es una plataforma de contenedores (ver TUP_4C_PIV_BE_TEO_U3_Docker.pdf)',
+      });
+
+      const messageText = element.querySelector('.message__text');
+      expect(messageText?.textContent?.trim()).toBe('Docker es una plataforma de contenedores');
+      expect(messageText?.textContent).not.toContain('(ver TUP_4C_PIV_BE_TEO_U3_Docker.pdf)');
+    });
+
+    it('keeps a (ver archivo.pdf) in the text when the agent message has no citations', () => {
+      const element = render({
+        ...answer,
+        citations: [],
+        text: 'Mirá la guía (ver guia.pdf)',
+      });
+
+      expect(element.querySelector('.message__text')?.textContent).toContain('(ver guia.pdf)');
+    });
+
+    it('strips the file reference of a document cited without extension', () => {
+      const element = render({
+        ...answer,
+        text: 'Una pila es LIFO (ver Apunte Unidad 3)',
+        citations: [{ documentName: 'Apunte Unidad 3', excerpt: 'LIFO' }],
+      });
+
+      expect(element.querySelector('.message__text')?.textContent?.trim()).toBe('Una pila es LIFO');
+    });
+
+    it('draws no sources control when the agent message has no citations', () => {
+      const element = render({ ...answer, citations: [] });
+
+      expect(element.querySelector('app-agent-sources')).toBeNull();
     });
 
     it('keeps a person out of the agent bubble and draws no sources for them', () => {

@@ -7,7 +7,10 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
  * travel in the bundle.
  */
 export const ACCOUNTING_HELP_TOPICS: Readonly<
-  Record<'coins' | 'lives' | 'movements' | 'items' | 'available' | 'equip' | 'itemUse', HelpTopic>
+  Record<
+    'coins' | 'auctionCoins' | 'lives' | 'movements' | 'items' | 'available' | 'equip' | 'itemUse',
+    HelpTopic
+  >
 > = {
   coins: {
     id: 'coins',
@@ -17,6 +20,11 @@ export const ACCOUNTING_HELP_TOPICS: Readonly<
       'accounting.help.coins.step2',
       'accounting.help.coins.step3',
     ],
+  },
+  auctionCoins: {
+    id: 'auctionCoins',
+    titleKey: 'accounting.help.auctionCoins.title',
+    stepKeys: ['accounting.help.auctionCoins.step1', 'accounting.help.auctionCoins.step2'],
   },
   lives: {
     id: 'lives',
@@ -70,6 +78,48 @@ export const ACCOUNTING_HELP_TOPICS: Readonly<
       'accounting.help.itemUse.step1',
       'accounting.help.itemUse.step2',
       'accounting.help.itemUse.step3',
+    ],
+  },
+};
+
+/**
+ * Help of the economy screen of the teaching staff. Apart from `ACCOUNTING_HELP_TOPICS`: the same
+ * words mean the figures of a whole course here, and what the student has there.
+ */
+export const STAFF_ECONOMY_HELP_TOPICS: Readonly<
+  Record<'spent' | 'reserved' | 'lost' | 'items', HelpTopic>
+> = {
+  spent: {
+    id: 'spent',
+    titleKey: 'accounting.staffEconomy.help.spent.title',
+    stepKeys: [
+      'accounting.staffEconomy.help.spent.step1',
+      'accounting.staffEconomy.help.spent.step2',
+      'accounting.staffEconomy.help.spent.step3',
+    ],
+  },
+  reserved: {
+    id: 'reserved',
+    titleKey: 'accounting.staffEconomy.help.reserved.title',
+    stepKeys: [
+      'accounting.staffEconomy.help.reserved.step1',
+      'accounting.staffEconomy.help.reserved.step2',
+    ],
+  },
+  lost: {
+    id: 'lost',
+    titleKey: 'accounting.staffEconomy.help.lost.title',
+    stepKeys: [
+      'accounting.staffEconomy.help.lost.step1',
+      'accounting.staffEconomy.help.lost.step2',
+    ],
+  },
+  items: {
+    id: 'items',
+    titleKey: 'accounting.staffEconomy.help.items.title',
+    stepKeys: [
+      'accounting.staffEconomy.help.items.step1',
+      'accounting.staffEconomy.help.items.step2',
     ],
   },
 };

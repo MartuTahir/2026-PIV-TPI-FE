@@ -87,6 +87,9 @@
       } @else if (coursesState() === 'error' || coursesError()) {
         <generic-callout tone="danger" [live]="true" data-testid="courses-error">
           {{ coursesError() || ('admin.courseCatalog.loadError' | t) }}
+          <generic-button action variant="ghost" size="sm" (click)="retryCourses()">
+            {{ 'common.actions.retry' | t }}
+          </generic-button>
         </generic-callout>
       } @else if (courseMetrics().totalCourses === 0) {
         <generic-empty-state [title]="'dashboards.common.empty' | t" />

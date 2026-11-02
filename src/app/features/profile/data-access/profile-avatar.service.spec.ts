@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../core/http';
 import { caseConverterInterceptor } from '../../../core/interceptors/case-converter.interceptor';
 import { MeResponse } from '../../../core/models/auth.model';
 import { ProfileService } from './profile.service';
@@ -37,6 +38,8 @@ describe('ProfileService avatar upload', () => {
     const req = http.expectOne(r => r.url.endsWith('/api/users/me/avatar/upload-url'));
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ content_type: 'image/png', size: file.size });
+    // The profile explains every photo failure next to the photo.
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush({
       url: 'http://garage/put',
       key: 'avatars/u/1.png',
@@ -56,6 +59,7 @@ describe('ProfileService avatar upload', () => {
     );
     expect(confirm.request.method).toBe('PUT');
     expect(confirm.request.body).toEqual({ key: 'avatars/u/1.png' });
+    expect(confirm.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     confirm.flush({ id: 'u', avatar_url: 'http://img' });
 
     expect((await result).avatarUrl).toBe('http://img');
@@ -79,6 +83,7 @@ describe('ProfileService avatar upload', () => {
     service.deleteAvatar().subscribe();
     const req = http.expectOne(r => r.url.endsWith('/api/users/me/avatar'));
     expect(req.request.method).toBe('DELETE');
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     req.flush(null);
   });
 });

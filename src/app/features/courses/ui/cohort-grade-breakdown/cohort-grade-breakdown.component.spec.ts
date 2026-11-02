@@ -20,7 +20,11 @@ import {
   provideSystemSettingsTesting,
 } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { CourseGradeBreakdown, GradebookColumn } from '../../data-access/cohort-grades.models';
+import {
+  CourseGradeBreakdown,
+  GradeAttemptStatus,
+  GradebookColumn,
+} from '../../data-access/cohort-grades.models';
 import { CohortGradeBreakdownComponent } from './cohort-grade-breakdown.component';
 import { isDisclosureOpen } from '../../../../testing/disclosure.testing';
 
@@ -195,6 +199,22 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(
       challengeCards().map(element => text(element.querySelector('.challenge-title'))),
     ).toEqual(['Loops TP', 'Extra quiz']);
+  });
+
+  it('hides the course summary but keeps the challenges when the page already shows it', () => {
+    setReady();
+    fixture.componentRef.setInput('showSummary', false);
+    fixture.detectChanges();
+
+    expect(host().querySelector('.summary-banner')).toBeNull();
+    expect(host().querySelector('.policy')).toBeNull();
+    expect(challengeCards()).toHaveLength(2);
+  });
+
+  it('shows the course summary by default', () => {
+    setReady();
+
+    expect(host().querySelector('.summary-banner')).not.toBeNull();
   });
 
   it('shows the counted attempt in plain sight and folds the history into one disclosure', () => {
@@ -407,9 +427,14 @@ describe('CohortGradeBreakdownComponent', () => {
     expect(host().querySelectorAll('.attempt a')).toHaveLength(0);
   });
 
-  it('offers manual correction link for theoretical attempts awaiting teacher correction', () => {
+  /** A theoretical attempt that waits for the teacher, shown to the staff. */
+  const renderPendingCorrection = (
+    canCorrectTheory: boolean,
+    status: GradeAttemptStatus = 'PENDING_MANUAL',
+  ): void => {
     fixture.componentRef.setInput('state', 'ready');
     fixture.componentRef.setInput('cohortId', 'cohort-1');
+    fixture.componentRef.setInput('canCorrectTheory', canCorrectTheory);
     fixture.componentRef.setInput('breakdown', {
       ...breakdown,
       challenges: [
@@ -422,7 +447,7 @@ describe('CohortGradeBreakdownComponent', () => {
               attemptId: 'at-1',
               attemptNumber: 1,
               category: 'NORMAL',
-              status: 'PENDING_MANUAL',
+              status,
               score: null,
               verdict: 'PENDING',
               late: false,
@@ -439,7 +464,29 @@ describe('CohortGradeBreakdownComponent', () => {
       ],
     });
     fixture.detectChanges();
-    const link = host().querySelector<HTMLAnchorElement>('.attempt a');
+  };
+
+  it('does not offer the delivery nor the manual correction to a session its route would turn away', () => {
+    renderPendingCorrection(false);
+
+    expect(host().querySelector('.attempt a')).toBeNull();
+  });
+
+  it('does not offer the delivery of an attempt the student has not delivered', () => {
+    renderPendingCorrection(true, 'STARTED');
+
+    expect(host().querySelector('.attempt a')).toBeNull();
+  });
+
+  it('offers the delivery and the manual correction for theoretical attempts awaiting the teacher', () => {
+    renderPendingCorrection(true);
+    const [delivery, link] = Array.from(host().querySelectorAll<HTMLAnchorElement>('.attempt a'));
+    // The student travels in the URL, so the view can list the student's other attempts.
+    expect(delivery.getAttribute('href')).toBe(
+      '/challenges/theoretical/teacher/attempts/at-1?cohortId=cohort-1&challengeId=c2&studentId=' +
+        breakdown.studentId,
+    );
+    expect(text(delivery)).toBe('Ver entrega');
     expect(link?.getAttribute('href')).toBe('/courses/cohort-1/grades/corrections');
     expect(text(link)).toBe('Corregir entrega');
     const extra = card('Extra quiz');

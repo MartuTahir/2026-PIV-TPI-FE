@@ -82,7 +82,7 @@ describe('AuctionActionsComponent', () => {
   }
 
   it.each([
-    ['DRAFT', ['Programar', 'Más acciones: Escudo del final']],
+    ['DRAFT', ['Abrir ahora', 'Programar', 'Más acciones: Escudo del final']],
     ['SCHEDULED', ['Ver detalle', 'Cancelar subasta']],
     ['OPEN', ['Ver detalle', 'Cancelar subasta']],
     ['CLOSED', ['Ver detalle']],
@@ -107,8 +107,8 @@ describe('AuctionActionsComponent', () => {
     );
   });
 
-  it('puts "Abrir ahora" first once a draft can open now, and leaves "Programar" secondary', async () => {
-    const root = await render({}, { view: { canOpenNow: true } });
+  it('puts "Abrir ahora" first for a draft, and leaves "Programar" secondary', async () => {
+    const root = await render();
     const actions = emitted();
 
     expect(controls(root)).toEqual(['Abrir ahora', 'Programar', 'Más acciones: Escudo del final']);
@@ -119,7 +119,7 @@ describe('AuctionActionsComponent', () => {
   });
 
   it('leaves "Programar" primary while a draft cannot open now', async () => {
-    await render();
+    await render({}, { view: { canOpenNow: false } });
 
     expect(variantOf('Programar')).toBe('primary');
   });

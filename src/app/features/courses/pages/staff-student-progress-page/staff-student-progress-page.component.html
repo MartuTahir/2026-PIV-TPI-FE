@@ -27,9 +27,16 @@
         audience="staff"
         [awaitingGroup]="needsGroup()"
         [view]="view()"
-        [courseName]="courseName()"
         [cohortId]="cohortId() ?? ''"
         (retry)="retry()"
+      />
+
+      <app-cohort-xp-timeline
+        [state]="xpState()"
+        [timeline]="xpTimeline()"
+        [student]="studentName()"
+        [forbidden]="xpForbidden()"
+        (retry)="xpRead.reload()"
       />
 
       <app-student-staff-attendance

@@ -1,5 +1,5 @@
 import type { HelpSources } from '../../core/ui/help-hint/help-hint.models';
-import type { ACCOUNTING_HELP_TOPICS } from './help-topics';
+import type { ACCOUNTING_HELP_TOPICS, STAFF_ECONOMY_HELP_TOPICS } from './help-topics';
 
 /** Accounting document the definitions rest on, at the commit they were checked against. */
 const MODEL = 'tpi-accounting@a95634c9:docs/accounting-modelo.md';
@@ -25,6 +25,11 @@ export const ACCOUNTING_HELP_SOURCES: Readonly<
   Record<keyof typeof ACCOUNTING_HELP_TOPICS, HelpSources>
 > = {
   coins: [`${MODEL} (L13, L57, L400-402)`, OWNER],
+  auctionCoins: [
+    '2026-PIV-TPI-FE:src/app/features/accounting/data-access/accounting-http/backend-accounting.dto.ts (reservedBalance)',
+    '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.header.wallet.tooltip, marketplace.professor.auctions.form.reservedBody)',
+    'defined by Melina Abril (Inventario screen), 2026-10-27',
+  ],
   lives: [`${MODEL} (L61, L193, L1080-1090)`, OWNER],
   movements: [
     `${MODEL} (L400-406, L566-570)`,
@@ -51,4 +56,20 @@ export const ACCOUNTING_HELP_SOURCES: Readonly<
     'tpi-accounting@22fd3740:src/main/java/ar/edu/utn/frc/tup/p4/services/impl/inventory/ChallengeItemSelector.java (L26-29 order, L39-52 one per effect then the cap)',
     'defined by Flor Colombetti (412289-COLOMBETTI, Accounting), 2026-10-25',
   ],
+};
+
+/** Accounting document the staff definitions rest on, at the merge of its movements feed. */
+const STAFF_MODEL = 'tpi-accounting@c3d69b35:docs/accounting-modelo.md';
+
+/** The Spanish texts were approved by the owner of the screen. */
+const STAFF_OWNER = 'defined by Aylen Garcia Maestri (Group 12, Accounting), 2026-11-01';
+
+/** Evidence behind the help of the staff economy screen; see `ACCOUNTING_HELP_SOURCES`. */
+export const STAFF_ECONOMY_HELP_SOURCES: Readonly<
+  Record<keyof typeof STAFF_ECONOMY_HELP_TOPICS, HelpSources>
+> = {
+  spent: [`${STAFF_MODEL} (Resumen economico por cohorte)`, STAFF_OWNER],
+  reserved: [`${STAFF_MODEL} (Resumen economico por cohorte)`, STAFF_OWNER],
+  lost: [`${STAFF_MODEL} (Resumen economico por cohorte)`, STAFF_OWNER],
+  items: [`${STAFF_MODEL} (Resumen economico por cohorte)`, STAFF_OWNER],
 };

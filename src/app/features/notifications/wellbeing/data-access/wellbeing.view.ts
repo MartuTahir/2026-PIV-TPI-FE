@@ -84,7 +84,7 @@ const COMPONENT_TONES: Record<string, WellbeingTone> = {
 };
 
 const ACTION_ROUTES: Record<string, string> = {
-  ir_a_desafios: '/challenges',
+  ir_a_desafios: '/courses',
   ir_al_tutor: '/ai-tutor',
 };
 

@@ -1399,4 +1399,29 @@ describe('draft model', () => {
       expect(groupMarkedOperands(draft, refs, 'AND', 1)).toBe(draft);
     });
   });
+
+  // Rule: a unit required by a node keeps its type through the draft; otherwise the backend reads
+  // it as a node and the editor flags a valid requirement as invalid.
+  describe('mixed rules', () => {
+    it('keeps the type of a unit leaf from the saved rule to the rule that is sent', () => {
+      const saved: RuleGroup = {
+        op: 'AND',
+        operands: [{ elementId: 'n1' }, { elementId: 'u1', elementType: 'SECTION' }],
+      };
+      const { draft } = draftFromRule(saved, new Set());
+      expect(draftToRule(draft)).toEqual(saved);
+    });
+
+    it('judges a unit required by a node with the policy, not as an unknown leaf', () => {
+      // u1 comes before u3 and nothing requires E back: a valid requirement of E.
+      const sections = [unit('u1', [node('a')]), unit('u2'), unit('u3', [node('e')])];
+      const canvas = requirementCanvasOf(sections, 'node', 'e');
+      expect(canvas).not.toBeNull();
+      const verdictOf = canvasVerdictOf(canvas!, 'node');
+      expect(verdictOf('u1').allowed).toBe(true);
+      // The unit stays out of the picker's choices: only the saved leaf is judged.
+      expect(canvas!.units.every(u => !u.eligible)).toBe(true);
+      expect(verdictOf('missing').allowed).toBe(false);
+    });
+  });
 });

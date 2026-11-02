@@ -3,7 +3,14 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { vi } from 'vitest';
 
+import { provideRouter } from '@angular/router';
+import { Observable, of } from 'rxjs';
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  BreadcrumbService,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { CoursesService } from '../../../../courses/data-access/courses.service';
 import {
   SokobanGameStore,
   SokobanLogEntry,
@@ -44,6 +51,7 @@ describe('SokobanPlayPageComponent', () => {
     level: signal<SokobanLevel | null>(level),
     attempt: signal<SokobanAttemptState | null>(attempt()),
     actionErrorKey: signal<string | null>(null),
+    syncNoticeKey: signal<string | null>(null),
     busy: signal(false),
     overlayOpen: signal(false),
     pendingGate: signal<SokobanPendingGate | null>(null),
@@ -86,6 +94,7 @@ describe('SokobanPlayPageComponent', () => {
     store.level.set(level);
     store.attempt.set(attempt());
     store.actionErrorKey.set(null);
+    store.syncNoticeKey.set(null);
     store.overlayOpen.set(false);
     store.pendingGate.set(null);
     store.resetConfirmOpen.set(false);
@@ -101,7 +110,19 @@ describe('SokobanPlayPageComponent', () => {
       store.submitGate,
       store.cancelGate,
     ].forEach(fn => fn.mockClear());
-    TestBed.configureTestingModule({ providers: [provideSpanishI18n()] });
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([]),
+        {
+          provide: CoursesService,
+          useValue: {
+            getCohortById: (): Observable<{ id: string; courseBaseName: string }> =>
+              of({ id: 'c1', courseBaseName: 'Prog IV' }),
+          },
+        },
+      ],
+    });
     TestBed.overrideComponent(MonacoEditorComponent, { set: { template: '', imports: [] } });
     TestBed.overrideComponent(SokobanPlayPageComponent, {
       set: { providers: [{ provide: SokobanGameStore, useValue: store }] },
@@ -260,6 +281,18 @@ describe('SokobanPlayPageComponent', () => {
       );
     });
 
+    it('tells the student, on screen, that the game was synced with the server', () => {
+      render();
+      expect(host().querySelector('.sync-notice')).toBeNull();
+
+      store.syncNoticeKey.set('sokoban.log.mismatch');
+      fixture.detectChanges();
+
+      expect(host().querySelector('.sync-notice')!.textContent).toContain(
+        'sincronizamos tu partida',
+      );
+    });
+
     it('rains confetti only after winning in this visit', () => {
       render();
       expect(host().querySelector('app-confetti')).toBeNull();
@@ -349,6 +382,21 @@ describe('SokobanPlayPageComponent', () => {
       fixture.componentInstance.onResetOpenChange(true);
 
       expect(store.cancelReset).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('breadcrumb hierarchy', () => {
+    it('binds parent breadcrumb callback without catalog reference', () => {
+      let bound: (() => ParentCrumb) | undefined;
+      vi.spyOn(BreadcrumbService.prototype, 'bindParentCrumb').mockImplementation(factory => {
+        bound = factory;
+      });
+
+      render();
+
+      expect(bound).toBeDefined();
+      const crumbs = bound?.();
+      expect(crumbs).toBeNull();
     });
   });
 });

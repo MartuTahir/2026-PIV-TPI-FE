@@ -1,0 +1,29 @@
+<main class="material-page">
+  <header>
+    <h1>{{ 'courses.resourcesEditor.addTitle' | t }}</h1>
+    <p>{{ 'courses.resourcesEditor.subtitle' | t }}</p>
+  </header>
+  @if (returnUrl()) {
+    <generic-callout tone="info" [title]="'courses.sectionSettings.nodeDraftTitle' | t">
+      <p>{{ 'courses.sectionSettings.nodeDraftBody' | t }}</p>
+    </generic-callout>
+  }
+  @if (requestError()) {
+    <generic-callout tone="danger" [title]="'courses.resourcesEditor.errorTitle' | t">
+      <p>{{ requestError() }}</p>
+    </generic-callout>
+  }
+  <app-section-resources-editor
+    [creationOnly]="true"
+    [allowHtmlPage]="false"
+    [uploading]="uploading()"
+    [requestError]="''"
+    (fileSelected)="publishFile($event)"
+    (externalSubmitted)="publishExternal($event)"
+  />
+  <footer>
+    <generic-button variant="secondary" (click)="goBack()">
+      {{ 'courses.resourcesEditor.back' | t }}
+    </generic-button>
+  </footer>
+</main>

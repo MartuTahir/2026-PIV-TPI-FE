@@ -3,10 +3,9 @@ import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nPort } from '../../core/i18n';
-import { ChallengeListPageComponent } from './pages/challenge-list-page/challenge-list-page.component';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { ChallengeDetailPageComponent } from './pages/challenge-detail-page/challenge-detail-page.component';
 import { theoreticalTrackingGuard } from './theoretical-challenges/data-access/theoretical-tracking.guard';
-import { unsavedChangesGuard } from './data-access/unsaved-changes.guard';
 
 /**
  * Routes for the challenges feature.
@@ -15,19 +14,15 @@ export const CHALLENGES_ROUTES: Routes = [
   // The student attempt history moved to `/attempts` (see attempts.routes.ts).
   // Kept so links opened before the move do not fall into `:challengeId`.
   { path: 'attempts', pathMatch: 'full', redirectTo: '/attempts' },
-  {
-    path: '',
-    pathMatch: 'full',
-    canMatch: [permissionGuard('authorChallenges')],
-    title: () => inject(I18nPort).t('teacherCatalog.title'),
-    component: ChallengeListPageComponent,
-  },
+  // Challenges live inside their course: the bare catalog address sends to the courses.
+  { path: '', pathMatch: 'full', redirectTo: '/courses' },
   // Everything else hangs from the catalog: the group names "Desafíos" in the top bar and sends its crumb
   // to the catalog, so these screens need no back link of their own.
   {
     path: '',
     title: () => inject(I18nPort).t('navbar.items.challenges'),
-    data: { breadcrumbPath: '/challenges' },
+    // Challenges are reached from their course, not from a catalog: "Desafíos" is not a crumb.
+    data: { breadcrumbHidden: true },
     children: [
       {
         path: 'new',
@@ -39,24 +34,9 @@ export const CHALLENGES_ROUTES: Routes = [
             m => m.ChallengeCreatePageComponent,
           ),
       },
-      {
-        path: 'library',
-        canMatch: [permissionGuard('authorChallenges')],
-        title: () => inject(I18nPort).t('challengeLibrary.title'),
-        loadComponent: () =>
-          import('./pages/challenge-library-page/challenge-library-page.component').then(
-            m => m.ChallengeLibraryPageComponent,
-          ),
-      },
-      {
-        path: 'marketplace',
-        canMatch: [permissionGuard('authorChallenges')],
-        title: () => inject(I18nPort).t('challengeMarketplace.title'),
-        loadComponent: () =>
-          import('./pages/challenge-marketplace-page/challenge-marketplace-page.component').then(
-            m => m.ChallengeMarketplacePageComponent,
-          ),
-      },
+      // No longer reachable: the library and the marketplace send to the courses.
+      { path: 'library', pathMatch: 'full', redirectTo: '/courses' },
+      { path: 'marketplace', pathMatch: 'full', redirectTo: '/courses' },
       {
         // Read-only staff preview (#302): no attempt, no lives, no items.
         path: ':challengeId/preview',

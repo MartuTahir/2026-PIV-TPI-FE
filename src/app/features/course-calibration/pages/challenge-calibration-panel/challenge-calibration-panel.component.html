@@ -33,7 +33,7 @@
         genericButton
         variant="primary"
         size="sm"
-        [routerLink]="['/courses', courseId(), 'settings', 'calibration']"
+        [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration']"
       >
         {{ 'courses.calibration.challenge.none.goToCourse' | t }}
       </a>
@@ -85,37 +85,28 @@
 
     @if (source() === 'CHALLENGE' && canWrite()) {
       <div class="inherit">
-        @if (confirmingInherit()) {
-          <generic-callout
-            tone="warning"
-            [title]="'courses.calibration.challenge.inheritConfirm.title' | t"
-          >
-            <p>{{ 'courses.calibration.challenge.inheritConfirm.body' | t }}</p>
-            <div class="row">
-              <generic-button
-                variant="ghost"
-                size="sm"
-                [disabled]="busy()"
-                (click)="cancelInherit()"
-              >
-                {{ 'courses.calibration.challenge.inheritConfirm.cancel' | t }}
-              </generic-button>
-              <generic-button variant="secondary" size="sm" [disabled]="busy()" (click)="inherit()">
-                {{
-                  (running('inherit')
-                    ? 'courses.calibration.challenge.inheritConfirm.inheriting'
-                    : 'courses.calibration.challenge.inheritConfirm.confirm'
-                  ) | t
-                }}
-              </generic-button>
-            </div>
-          </generic-callout>
-        } @else {
-          <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="askInherit()">
-            {{ 'courses.calibration.challenge.inherit' | t }}
-          </generic-button>
-        }
+        <generic-button variant="ghost" size="sm" [disabled]="busy()" (click)="askInherit()">
+          {{ 'courses.calibration.challenge.inherit' | t }}
+        </generic-button>
       </div>
+      <!-- Reversible, so not destructive. It stays open while the request runs and shows it. -->
+      <generic-confirm-modal
+        [(open)]="confirmingInherit"
+        [title]="'courses.calibration.challenge.inheritConfirm.title' | t"
+        [message]="'courses.calibration.challenge.inheritConfirm.body' | t"
+        [confirmLabel]="
+          (running('inherit')
+            ? 'courses.calibration.challenge.inheritConfirm.inheriting'
+            : 'courses.calibration.challenge.inheritConfirm.confirm'
+          ) | t
+        "
+        [cancelLabel]="'courses.calibration.challenge.inheritConfirm.cancel' | t"
+        [closeOnConfirm]="false"
+        [confirmDisabled]="busy()"
+        [cancelDisabled]="busy()"
+        (confirmed)="inherit()"
+        (cancelled)="cancelInherit()"
+      />
     }
 
     <div class="cards">
@@ -131,7 +122,7 @@
           [routerLink]="[
             '/courses',
             courseId(),
-            'settings',
+            'ai-consumption',
             'calibration',
             'challenges',
             challengeId(),
@@ -173,7 +164,7 @@
                   genericButton
                   variant="secondary"
                   size="sm"
-                  [routerLink]="['/courses', courseId(), 'settings', 'calibration']"
+                  [routerLink]="['/courses', courseId(), 'ai-consumption', 'calibration']"
                   [queryParams]="{ tab: 'golden-set' }"
                 >
                   {{ 'courses.calibration.challenge.own.goToGoldenSets' | t }}

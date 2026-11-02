@@ -26,12 +26,12 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { redactTechnicalIds } from '../../../admin/utils/redact-technical-ids.util';
 import { ToastService } from '../../../../core/services/toast.service';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import { failureAnswer } from '../../data-access/calibration.models';
-import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { PackDimension } from '../../data-access/catalogs.models';
 import { IdempotencyKeys } from '../../data-access/course-calibration-api';
 import {
@@ -48,7 +48,7 @@ type FieldErrors = Readonly<Record<string, string>>;
 
 /**
  * Editor of the own rubric of a challenge
- * (`/courses/:cohortId/settings/calibration/challenges/:challengeId/rubric-overlay/:versionId`).
+ * (`/courses/:cohortId/ai-consumption/calibration/challenges/:challengeId/rubric-overlay/:versionId`).
  *
  * The teacher names the overlay, writes an optional guiding message for the correction and lists
  * its dimensions (one or more, each with criterion, weight and three anchors). A draft needs every
@@ -130,7 +130,7 @@ export class ChallengeRubricOverlayEditorPageComponent implements LeaveConfirmab
 
   readonly backTree = computed(() =>
     this.router.parseUrl(
-      `/courses/${this.courseId() ?? ''}/settings/calibration/challenges/${this.challengeId()}/rubric-overlay`,
+      `/courses/${this.courseId() ?? ''}/ai-consumption/calibration/challenges/${this.challengeId()}/rubric-overlay`,
     ),
   );
 
@@ -289,7 +289,7 @@ export class ChallengeRubricOverlayEditorPageComponent implements LeaveConfirmab
           void this.router.navigate([
             '/courses',
             address.courseId,
-            'settings',
+            'ai-consumption',
             'calibration',
             'challenges',
             address.challengeId,

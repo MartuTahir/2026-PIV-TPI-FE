@@ -20,11 +20,23 @@ export interface PlatformOrganization {
   readonly updatedAt: string;
   readonly initialAdminInvitationId: string | null;
   readonly initialAdminInvitation: InitialAdminInvitation | null;
-  readonly allowedEmailDomains: readonly string[];
+  readonly allowedEmailDomains?: readonly string[];
   /** Branding fields are optional until Users ships them; consumers fall back to `name`. */
   readonly displayName?: string | null;
   readonly logoUrl?: string | null;
   readonly primaryColor?: string | null;
+}
+
+/** Name the tenant shows at sign-in: its display name when set, otherwise its registered name. */
+export function organizationBrandName(organization: PlatformOrganization): string {
+  const displayName = organization.displayName?.trim() ?? '';
+  return displayName.length > 0 ? displayName : organization.name;
+}
+
+/** Logo URL for an avatar, or `undefined` when blank so the avatar falls back to initials. */
+export function organizationLogoSrc(organization: PlatformOrganization): string | undefined {
+  const logoUrl = organization.logoUrl?.trim() ?? '';
+  return logoUrl.length > 0 ? logoUrl : undefined;
 }
 
 /** Request body for creating an organization and inviting its first administrator. */
@@ -34,13 +46,24 @@ export interface CreatePlatformOrganizationRequest {
   readonly initialAdminEmail: string;
   readonly allowedEmailDomains?: readonly string[];
   readonly displayName?: string;
-  readonly logoUrl?: string;
+  /** Storage key of a logo already uploaded with a presigned url. */
+  readonly logoKey?: string;
 }
 
-/** Request body for PUT /platform/organizations/{id}/branding. Empty values clear the field. */
+/** Presigned upload target returned by users-service for an organization logo PUT. */
+export interface OrganizationLogoUploadUrl {
+  readonly url: string;
+  readonly key: string;
+  readonly expiresAt: string;
+}
+
+/**
+ * Request body for PUT /platform/organizations/{id}/branding. Empty display name or color clear the field.
+ * The logo is not part of it: omitting `logo_url` leaves the stored logo untouched (users-service keeps it),
+ * so the logo changes only through the logo endpoints (upload, confirm, delete).
+ */
 export interface UpdatePlatformOrganizationBrandingRequest {
   readonly displayName: string | null;
-  readonly logoUrl: string | null;
   readonly primaryColor: string | null;
 }
 

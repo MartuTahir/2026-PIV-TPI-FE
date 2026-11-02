@@ -12,12 +12,13 @@ import {
 import { rxResource, takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { debounceTime, distinctUntilChanged, finalize } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { GenericCallout, GenericConfirmModal, GenericPageLoading } from '@2026-p4-fe/ui';
 
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -38,6 +39,7 @@ import {
   PostType,
   UpdatePostRequest,
 } from '../../data-access/community.models';
+import { CommunityCohortLoader } from '../../data-access/community-cohort-loader';
 import { CommunityService } from '../../data-access/community.service';
 import { CommunityStore } from '../../data-access/community.store';
 import { parseFeedQuery, toFeedReturnParams } from '../../data-access/feed-view';
@@ -76,6 +78,7 @@ import {
 })
 export class PostEditorPageComponent {
   private readonly communityService = inject(CommunityService);
+  private readonly cohortLoader = inject(CommunityCohortLoader);
   private readonly attemptsService = inject(MyAttemptsService);
   private readonly cohortChallengesService = inject(CohortChallengesService);
   private readonly permissions = inject(PermissionsService);
@@ -318,6 +321,14 @@ export class PostEditorPageComponent {
   );
 
   constructor() {
+    // The route title ends the trail; Comunidad goes in front of it. The feed drawer hosts the
+    // editor on the feed itself, where Comunidad already is the last crumb.
+    inject(BreadcrumbService).bindPageCrumbs(() => {
+      const cohortId = this.cohortId();
+      return this.embedded() || !cohortId
+        ? []
+        : [{ label: this.i18n.t('community.title'), path: `/courses/${cohortId}/community` }];
+    }, 'before');
     toObservable(this.tagPrefix)
       .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe(prefix => this.debouncedPrefix.set(prefix));
@@ -472,7 +483,7 @@ export class PostEditorPageComponent {
     );
   }
 
-  /** Announces publication after uploads and opens the feed of its forum. */
+  /** Announces publication after uploads; the page then opens the feed of its forum, the drawer stays put. */
   private finishPostNavigation(forumId?: string, postType?: PostType): void {
     if (!forumId || !postType) return;
     const title = this.i18n.t('community.postEditor.successToastTitle');
@@ -484,6 +495,7 @@ export class PostEditorPageComponent {
     this.formDirty.set(false);
     this.toast.success(title, detail);
     this.published.emit();
+    if (this.embedded()) return;
 
     const cohort = this.cohortId();
     if (cohort) {
@@ -529,20 +541,7 @@ export class PostEditorPageComponent {
   retry(): void {
     const cohortId = this.cohortId();
     if (!cohortId || this.store.isLoading()) return;
-    this.store.setLoading(true);
-    this.communityService
-      .loadCohortData(cohortId)
-      .pipe(
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.store.setLoading(false)),
-      )
-      .subscribe({
-        next: data => {
-          this.store.applyCohortData(data);
-          this.store.setError(null);
-        },
-        error: () => this.store.setError('community.errorState'),
-      });
+    this.cohortLoader.retry(cohortId, this.selectedForumId() || null);
   }
 
   canLeave(): boolean | Promise<boolean> {

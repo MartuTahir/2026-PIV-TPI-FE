@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpResourceRef } from '@angular/common/http';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { CourseCohortPageResponse } from '../../courses/data-access/course-cohort.models';
 
 /** Cards the home carousel shows at most. */
@@ -20,12 +20,16 @@ export class DashboardService {
   /**
    * Active cohorts of the authenticated user: GET /course/course-cohorts/me,
    * which answers every role (see `MyCohortSummary`). Sends no request while
-   * `enabled()` is false, so roles that do not show the carousel skip it.
+   * `enabled()` is false, so roles that do not show the carousel skip it. Quiet on failure:
+   * the homes that read it show their own error state.
    */
   activeCohorts(enabled: () => boolean): HttpResourceRef<CourseCohortPageResponse | undefined> {
     return this.httpService.resource<CourseCohortPageResponse>(() =>
       enabled()
-        ? `/course/course-cohorts/me?page=0&size=${RECENT_COURSES_SIZE}&status=ACTIVE`
+        ? {
+            url: `/course/course-cohorts/me?page=0&size=${RECENT_COURSES_SIZE}&status=ACTIVE`,
+            context: skipErrorToast(),
+          }
         : undefined,
     );
   }

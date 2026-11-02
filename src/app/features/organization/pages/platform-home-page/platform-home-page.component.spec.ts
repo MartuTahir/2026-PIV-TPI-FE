@@ -25,7 +25,6 @@ const samplePage: PlatformOrganizationPage = {
       updatedAt: '2026-10-02T00:00:00Z',
       initialAdminInvitationId: 'inv-1',
       initialAdminInvitation: null,
-      allowedEmailDomains: ['example.edu'],
     },
   ],
   page: 0,
@@ -45,7 +44,9 @@ describe('PlatformHomePageComponent', () => {
   const readPermission = signal(true);
   const createPermission = signal(false);
   const suspendPermission = signal(false);
+  const domainPermission = signal(false);
   const suspend = vi.fn(() => of(undefined));
+  const reactivate = vi.fn(() => of(undefined));
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
 
   beforeEach(() => {
@@ -57,7 +58,9 @@ describe('PlatformHomePageComponent', () => {
     readPermission.set(true);
     createPermission.set(false);
     suspendPermission.set(false);
+    domainPermission.set(false);
     suspend.mockClear();
+    reactivate.mockClear();
     toast.success.mockClear();
     globalThis.localStorage?.clear();
 
@@ -77,13 +80,14 @@ describe('PlatformHomePageComponent', () => {
               if (capability === 'readPlatformOrganizations') return readPermission();
               if (capability === 'createPlatformOrganization') return createPermission();
               if (capability === 'suspendPlatformOrganization') return suspendPermission();
+              if (capability === 'managePlatformOrganizationDomains') return domainPermission();
               return false;
             },
           },
         },
         {
           provide: PlatformOrganizationsService,
-          useValue: { all: vi.fn(() => resource), suspend },
+          useValue: { all: vi.fn(() => resource), suspend, reactivate },
         },
         { provide: ToastService, useValue: toast },
         { provide: UserCapabilitiesService, useValue: { state: (): 'ready' => 'ready' } },
@@ -208,5 +212,127 @@ describe('PlatformHomePageComponent', () => {
     fixture.detectChanges();
 
     expect(resource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('summarizes the directory and lists what needs a look above the table', () => {
+    createPermission.set(true);
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const inbox = root.querySelector('section.inbox');
+
+    expect(root.querySelector('generic-subtitle')?.textContent).toContain('1 organización');
+    expect(root.querySelector('generic-subtitle')?.textContent).toContain('1 para revisar');
+    expect(inbox?.querySelector('[role="heading"][aria-level="2"]')?.textContent).toContain(
+      'Para revisar',
+    );
+    expect(inbox?.textContent).toContain('Marca incompleta');
+    expect(inbox?.textContent).toContain('Engineering');
+    const action = inbox?.querySelector('a[href="/platform/organizations/org-1?edit=1"]');
+    expect(action?.getAttribute('aria-label')).toBe('Completar marca de Engineering');
+  });
+
+  it('says everything is in order and hides the review list when nothing is pending', () => {
+    resource.value.set({
+      ...samplePage,
+      items: [
+        {
+          ...samplePage.items[0],
+          displayName: 'Engineering School',
+          logoUrl: 'https://example.edu/logo.png',
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.querySelector('generic-subtitle')?.textContent).toContain('Todo en orden');
+    expect(root.querySelector('section.inbox')).toBeNull();
+  });
+
+  it('reactivates a suspended organization straight from the review list', () => {
+    suspendPermission.set(true);
+    resource.value.set({
+      ...samplePage,
+      items: [{ ...samplePage.items[0], status: 'SUSPENDED' }],
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector(
+      'section.inbox generic-button',
+    );
+
+    button?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+
+    expect(reactivate).toHaveBeenCalledWith('org-1');
+    expect(resource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('gates each setup action on the permission that can fix it', () => {
+    createPermission.set(true);
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const inbox = (fixture.nativeElement as HTMLElement).querySelector('section.inbox');
+    const links = Array.from(inbox?.querySelectorAll('a') ?? []).map(link => ({
+      label: link.getAttribute('aria-label'),
+      href: link.getAttribute('href'),
+    }));
+
+    expect(links).toEqual([
+      { label: 'Completar marca de Engineering', href: '/platform/organizations/org-1?edit=1' },
+    ]);
+  });
+
+  it('offers only the read-only view to an account that cannot edit or suspend', () => {
+    resource.value.set({
+      ...samplePage,
+      items: [{ ...samplePage.items[0], status: 'SUSPENDED' }],
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const inbox = (fixture.nativeElement as HTMLElement).querySelector('section.inbox');
+
+    expect(inbox?.querySelector('a')?.getAttribute('href')).toBe('/platform/organizations/org-1');
+    expect(inbox?.querySelector('generic-button')).toBeNull();
+  });
+
+  it('disables reactivation while a status change runs', () => {
+    suspendPermission.set(true);
+    resource.value.set({
+      ...samplePage,
+      items: [{ ...samplePage.items[0], status: 'SUSPENDED' }],
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.componentInstance.mutatingId.set('org-1');
+    fixture.detectChanges();
+    const button = (fixture.nativeElement as HTMLElement).querySelector(
+      'section.inbox generic-button button',
+    );
+
+    expect(button?.hasAttribute('disabled')).toBe(true);
+    expect(button?.textContent).toContain('Reactivando organización');
+  });
+
+  it('does not claim everything is in order when the directory was read partially', () => {
+    resource.value.set({
+      ...samplePage,
+      items: [
+        {
+          ...samplePage.items[0],
+          displayName: 'Engineering School',
+          logoUrl: 'https://example.edu/logo.png',
+        },
+      ],
+      totalPages: 60,
+      totalElements: 6000,
+    });
+    const fixture = TestBed.createComponent(PlatformHomePageComponent);
+    fixture.detectChanges();
+    const subtitle = (fixture.nativeElement as HTMLElement).querySelector('generic-subtitle');
+
+    expect(subtitle?.textContent).toContain('1 organización');
+    expect(subtitle?.textContent).not.toContain('Todo en orden');
   });
 });

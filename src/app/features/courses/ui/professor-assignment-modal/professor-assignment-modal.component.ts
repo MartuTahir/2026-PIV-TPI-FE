@@ -99,11 +99,11 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
                 {{ 'courses.professorAssignment.assigned' | t }}
               </generic-badge>
             } @else if (selectedUserIds().has(row['id'])) {
-              <generic-badge tone="green" size="sm">
+              <generic-badge tone="success" size="sm">
                 {{ 'courses.professorAssignment.selectedState' | t }}
               </generic-badge>
             } @else {
-              <generic-badge tone="cyan" size="sm">
+              <generic-badge tone="primary" size="sm">
                 {{ 'courses.professorAssignment.available' | t }}
               </generic-badge>
             }
@@ -153,7 +153,7 @@ const ROLE_VALUES = ['PROFESSOR', 'PROFESSOR_READ_ONLY'] as const;
           >
             {{ 'courses.common.cancel' | t }}
           </generic-button>
-          <generic-button type="submit" variant="cyan" [disabled]="submitting()">
+          <generic-button type="submit" variant="primary" [disabled]="submitting()">
             {{
               (submitting()
                 ? 'courses.professorAssignment.assigning'

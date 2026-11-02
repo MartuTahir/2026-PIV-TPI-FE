@@ -2,6 +2,7 @@
      the same place of moderation, or the community feed with its forum, filters and page. -->
 <app-page
   [title]="pageTitle()"
+  [titleLevel]="2"
   [backLink]="back().link"
   [backLabel]="back().label"
   [backQueryParams]="back().query"
@@ -40,6 +41,23 @@
       <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
       @let p = post()!;
 
+      @if (store.error()) {
+        <div class="thread-notice thread-cohort-error">
+          <generic-callout tone="danger" [live]="true">
+            <p>{{ 'community.errorState.description' | t }}</p>
+            <button
+              genericButton
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="retryCohort()"
+            >
+              {{ 'community.errorState.retry' | t }}
+            </button>
+          </generic-callout>
+        </div>
+      }
+
       @if (p.status === 'DUPLICATE' && p.canonicalPost; as original) {
         <div class="thread-notice">
           <generic-callout tone="info" role="status">
@@ -56,7 +74,7 @@
         </div>
       }
 
-      <article class="thread-main-card">
+      <article id="thread-main" class="thread-main-card" tabindex="-1">
         <div class="post-layout">
           <div class="post-vote-col">
             <app-vote-buttons
@@ -758,6 +776,17 @@
       [destructive]="true"
       (confirmed)="confirmDelete()"
       (cancelled)="cancelDelete()"
+    />
+
+    <generic-confirm-modal
+      [open]="confirmLeave()"
+      [title]="'community.thread.leaveConfirm.title' | t"
+      [message]="'community.thread.leaveConfirm.message' | t"
+      [confirmLabel]="'community.thread.leaveConfirm.confirm' | t"
+      [cancelLabel]="'community.thread.leaveConfirm.cancel' | t"
+      [destructive]="true"
+      (confirmed)="resolveLeave(true)"
+      (cancelled)="resolveLeave(false)"
     />
   </div>
 </app-page>

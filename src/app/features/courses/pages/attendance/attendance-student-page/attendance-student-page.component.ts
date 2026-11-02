@@ -9,7 +9,6 @@ import {
 } from '@angular/core';
 
 import {
-  GenericButton,
   GenericEmptyState,
   GenericIcon,
   GenericPagination,
@@ -48,7 +47,6 @@ const PAGE_SIZE = 10;
   imports: [
     NgTemplateOutlet,
     AnnouncePaginationDirective,
-    GenericButton,
     GenericEmptyState,
     ErrorStateComponent,
     GenericIcon,

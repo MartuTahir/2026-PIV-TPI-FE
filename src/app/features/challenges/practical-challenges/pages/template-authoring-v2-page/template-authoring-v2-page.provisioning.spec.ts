@@ -36,6 +36,8 @@ import { PracticalAuthoringPoller } from '../../data-access/practical-authoring.
 import { ChallengeProvisioningPoller } from '../../data-access/challenge-provisioning.poller';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring.service';
 import { DRAFT_STORAGE, MemoryDraftStorage } from '../../data-access/workspace-draft.store';
+import { ChallengeVariantsService } from '../../data-access/challenge-variants.service';
+import { challengeVariantsStub } from '../../data-access/challenge-variants.testing';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { TemplateAuthoringV2PageComponent } from './template-authoring-v2-page.component';
 
@@ -268,6 +270,7 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
       providers: [
         { provide: ToastService, useValue: toast },
         { provide: ChallengeAuthoringService, useValue: api },
+        { provide: ChallengeVariantsService, useValue: challengeVariantsStub() },
         { provide: PracticalAuthoringService, useValue: copilotApi },
         { provide: RubricAuthoringService, useValue: rubricApi },
         provideHttpClient(),
@@ -891,24 +894,26 @@ describe('TemplateAuthoringV2PageComponent provisioning', () => {
   });
 
   describe('failed template read', () => {
-    it('toasts and offers a retry for a server error', () => {
+    it('shows a server error in its callout with a retry, and no toast repeats it', () => {
       api.templateFiles.error = (): unknown => ({ status: 500 });
       render({});
 
-      expect(toast.error).toHaveBeenCalledWith('No se pudieron cargar los archivos');
+      expect(host().textContent).toContain('No se pudieron cargar los archivos');
       expect(host().textContent).toContain('Ocurrió un problema temporal');
+      expect(toast.error).not.toHaveBeenCalled();
       host().querySelector<HTMLButtonElement>('.state button')?.click();
       expect(api.reload).toHaveBeenCalled();
     });
 
-    it('toasts a forbidden read once, however often the page renders', () => {
+    it('shows a forbidden read in the callout only, however often the page renders', () => {
       api.templateFiles.error = (): unknown => ({ status: 403 });
       render({});
       fixture.detectChanges();
       fixture.componentInstance.editContent('x', MAIN);
       fixture.detectChanges();
 
-      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(host().textContent).toContain('No se pudieron cargar los archivos');
+      expect(toast.error).not.toHaveBeenCalled();
     });
 
     it('leaves a missing challenge to the setup redirect: no error toast', () => {

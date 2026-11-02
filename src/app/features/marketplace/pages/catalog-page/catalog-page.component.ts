@@ -22,6 +22,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
+import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 
 import {
   GenericButton,
@@ -113,27 +114,28 @@ export interface PurchaseView {
 }
 
 const ALL_TYPES = 'ALL';
-/** Offers in the showcase (no pager), and per page of the shop before its area is measured. */
+/** Most offers the showcase shows (no pager); the full store has its own fixed layout. */
 const PAGE_SIZE = 6;
 const NO_PAGE_SIZE_CHOICES: number[] = [];
 /**
  * Fallback for the success step of the purchase confirmation: it normally closes when its check
- * animation ends (~1.7s), but without motion (reduced motion, hidden tab) it closes after this.
+ * animation ends (~2.5s), but without motion (reduced motion, hidden tab) it closes after this.
  */
 export const PURCHASE_SUCCESS_AUTO_CLOSE_MS = 3000;
 
 /**
- * Smallest box an offer needs in each view; the shop fits as many as its results area holds.
- * Compact cards keep the name to one line and the effect to two, so every card has the same,
- * short height.
+ * Smallest height of an offer card. Compact cards keep the name to one line and the effect to two,
+ * so every card has the same, short height.
  */
-const CARD_MIN = { width: 340, height: 224 };
+const CARD_MIN_HEIGHT = 224;
+/** Cards page of the full store on a fixed screen; the stylesheet drops columns when they get too narrow. */
+const STORE_CARDS_LAYOUT = { cols: 5, rows: 2 };
+/** List page of the full store on a fixed screen. */
+const STORE_LIST_LAYOUT = { cols: 1, rows: 5 };
 // Compact list rows keep one-line identity and grouped states above the pager.
 const ROW_MIN_HEIGHT = 94;
 const GAP = 12;
-/** Height kept for the pager and its top margin under the last row. */
-const PAGER_SPACE = 56;
-/** Layout of the first page before the area is measured, and of the showcase. */
+/** Layout of the showcase before its area is measured, and on phones. */
 const FIRST_PAGE_LAYOUT = { cols: 3, rows: PAGE_SIZE / 3 };
 /**
  * Width a showcase card needs at full size for a grouped seven-digit price ("2.000.000") beside
@@ -151,7 +153,7 @@ function showcaseLayout(width: number, height: number): { cols: number; rows: nu
   const fit = (size: number, min: number): number => Math.floor((size + GAP) / (min + GAP));
   return {
     cols: Math.min(FIRST_PAGE_LAYOUT.cols, Math.max(1, fit(width, SHOWCASE_CARD_WIDTH))),
-    rows: Math.min(FIRST_PAGE_LAYOUT.rows, Math.max(1, fit(height, CARD_MIN.height))),
+    rows: Math.min(FIRST_PAGE_LAYOUT.rows, Math.max(1, fit(height, CARD_MIN_HEIGHT))),
   };
 }
 
@@ -305,16 +307,6 @@ function forShopCard(shop: ShopOffer): ShopOffer {
         <app-course-closed-notice audience="student" />
       }
 
-      @if (actionEnrollmentNotice(); as notice) {
-        <app-course-enrollment-notice
-          [status]="notice.status"
-          [title]="notice.title"
-          [message]="notice.message"
-          [detail]="notice.detail"
-          (retry)="clearActionError()"
-        />
-      }
-
       @if (!courseId()) {
         <!-- Unreachable through routing (the vitrina is always course/:courseId); kept as a safe fallback. -->
         <generic-empty-state
@@ -400,8 +392,14 @@ function forShopCard(shop: ShopOffer): ShopOffer {
           >
             @if (firstLoading()) {
               <div aria-busy="true">
-                <div class="offers" aria-hidden="true">
-                  @for (placeholder of loadingPlaceholders; track placeholder) {
+                <div
+                  class="offers"
+                  aria-hidden="true"
+                  [style.--cols]="layout().cols"
+                  [style.--rows]="layout().rows"
+                  [style.--row-height.px]="view() === 'cards' ? cardHeight : rowHeight"
+                >
+                  @for (placeholder of loadingPlaceholders(); track placeholder) {
                     <generic-skeleton variant="card" />
                   }
                 </div>
@@ -538,6 +536,7 @@ export class CatalogPageComponent {
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly header = inject(MarketHeaderDataService);
+  private readonly walletFlight = inject(WalletFlightService);
 
   /**
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
@@ -601,28 +600,23 @@ export class CatalogPageComponent {
     });
   });
   private readonly offersArea = viewChild<ElementRef<HTMLElement>>('offersArea');
-  /** Size of the offers area, measured; it decides how many offers fit on a page. */
+  /** Size of the offers area, measured; it decides how many offers the showcase fits. */
   private readonly area = signal({ width: 0, height: 0 });
   /** Phones and short windows stack everything and scroll, so the page size stops following the height. */
   private readonly narrow = signal(false);
-  protected readonly cardHeight = CARD_MIN.height;
+  protected readonly cardHeight = CARD_MIN_HEIGHT;
   protected readonly rowHeight = ROW_MIN_HEIGHT;
 
   protected readonly layout = computed(() => {
-    const { width, height: areaHeight } = this.area();
-    if (width <= 0 || areaHeight <= 0) return FIRST_PAGE_LAYOUT;
-    // Phones scroll, so the showcase keeps its six offers there.
-    if (this.showcase() && this.narrow()) return FIRST_PAGE_LAYOUT;
-    if (this.showcase()) return showcaseLayout(width, areaHeight);
-    if (this.narrow()) return { cols: 1, rows: 8 };
-    const height = areaHeight - PAGER_SPACE;
-    if (this.view() === 'list') {
-      return { cols: 1, rows: Math.max(1, Math.floor((height + 8) / (ROW_MIN_HEIGHT + 8))) };
+    if (!this.showcase()) {
+      if (this.narrow()) return { cols: 1, rows: 8 };
+      return this.view() === 'list' ? STORE_LIST_LAYOUT : STORE_CARDS_LAYOUT;
     }
-    return {
-      cols: Math.max(1, Math.floor((width + GAP) / (CARD_MIN.width + GAP))),
-      rows: Math.max(1, Math.floor((height + GAP) / (CARD_MIN.height + GAP))),
-    };
+    const { width, height } = this.area();
+    if (width <= 0 || height <= 0) return FIRST_PAGE_LAYOUT;
+    // Phones scroll, so the showcase keeps its six offers there.
+    if (this.narrow()) return FIRST_PAGE_LAYOUT;
+    return showcaseLayout(width, height);
   });
   protected readonly pageSize = computed(() => this.layout().cols * this.layout().rows);
 
@@ -652,8 +646,10 @@ export class CatalogPageComponent {
   });
   readonly noPageSizeChoices = NO_PAGE_SIZE_CHOICES;
 
-  /** One card skeleton per offer of the first page while the vitrina opens. */
-  protected readonly loadingPlaceholders = Array.from({ length: PAGE_SIZE }, (_, index) => index);
+  /** One card skeleton per offer the page will show: the fixed store layout or the showcase fit. */
+  protected readonly loadingPlaceholders = computed(() =>
+    Array.from({ length: this.pageSize() }, (_, index) => index),
+  );
 
   /** `ALL` or an item type; a plain string because the radio group binds one. */
   readonly typeFilter = perCourseState<string>(this.courseId, ALL_TYPES);
@@ -724,15 +720,6 @@ export class CatalogPageComponent {
     return parseEnrollmentError(this.i18n, this.catalog.error());
   });
 
-  /** Captured action error during interactions or purchase flows. */
-  readonly actionError = perCourseState<unknown>(this.courseId, null);
-
-  /** Parsed enrollment notice when an explicit user action fails due to enrollment checks. */
-  readonly actionEnrollmentNotice = computed(() => {
-    this.i18n.lang();
-    return parseEnrollmentError(this.i18n, this.actionError());
-  });
-
   /** Account state (lives and limits) of this course from Accounting. */
   readonly accountState = computed(() => this.header.accountOf(this.courseId()));
 
@@ -758,8 +745,8 @@ export class CatalogPageComponent {
   private successTimer: ReturnType<typeof setTimeout> | null = null;
   /**
    * Purchase flow, reset when the course changes. Its failures are shown inside the
-   * offer modal, where the student confirmed, and are not routed to `actionError`:
-   * the page-level notice would sit behind the modal and repeat the same alert.
+   * offer modal, where the student confirmed: a page-level notice would sit behind the
+   * modal and repeat the same alert.
    */
   readonly purchaseState = perCourseState<PurchaseState>(this.courseId, { status: 'idle' });
   /** True while a purchase is running: every other purchase stays blocked. */
@@ -953,10 +940,6 @@ export class CatalogPageComponent {
       });
   }
 
-  clearActionError(): void {
-    this.actionError.set(null);
-  }
-
   onCancelOrder(orderId: string | number): void {
     if (this.isCancellingOrder()) return;
     const requestCourseId = this.courseId();
@@ -1030,6 +1013,11 @@ export class CatalogPageComponent {
 
   private endPurchaseSuccess(): void {
     this.clearSuccessTimer();
+    // Once the success step is gone, so the credited item leaves from where the modal was.
+    const offer = this.selectedOffer();
+    if (this.purchaseSuccess() && offer) {
+      this.walletFlight.fly(toShopOffer(this.i18n, offer, null).view);
+    }
     this.purchaseSuccess.set(null);
   }
 

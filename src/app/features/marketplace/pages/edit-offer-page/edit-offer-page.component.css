@@ -12,3 +12,11 @@
 .loading {
   padding: var(--space-5) 0;
 }
+
+/* The preview heading sits above the form grid, over the 21.25rem preview column of the offer form:
+   the failure stays in the form column so it never covers that heading. */
+@media (width > 61.25rem) {
+  .publish-error {
+    max-width: calc(100% - 21.25rem - var(--space-5));
+  }
+}

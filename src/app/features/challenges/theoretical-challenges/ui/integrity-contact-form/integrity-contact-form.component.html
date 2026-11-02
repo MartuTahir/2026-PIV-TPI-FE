@@ -8,7 +8,7 @@
       <p class="contact-text">{{ 'integrityContactUi.resolved' | t }}</p>
     </generic-callout>
   }
-  @if (!expanded() && !resolved()) {
+  @if (canContact() && !expanded() && !resolved()) {
     <div class="contact-opener">
       <generic-button
         #contactOpener
@@ -21,7 +21,7 @@
         <span [id]="titleId()">{{ 'integrityContactUi.title' | t }}</span>
       </generic-button>
     </div>
-  } @else if (expanded()) {
+  } @else if (canContact() && expanded()) {
     <h4 [id]="titleId()" class="contact-title">{{ 'integrityContactUi.title' | t }}</h4>
     <p class="contact-text">{{ 'integrityContactUi.help' | t }}</p>
 
@@ -85,23 +85,25 @@
     [attr.aria-labelledby]="historyTitleId()"
     [attr.aria-busy]="historyStatus() === 'loading'"
   >
-    <h4 #historyHeading tabindex="-1" [id]="historyTitleId()" class="contact-history-title">
-      {{ 'integrityContactUi.historyTitle' | t }}
-    </h4>
-    <generic-button
-      variant="secondary"
-      size="sm"
-      type="button"
-      [disabled]="historyStatus() === 'loading'"
-      (click)="historyRefreshRequested.emit()"
-    >
-      {{
-        (historyStatus() === 'loading'
-          ? 'integrityContactUi.historyLoading'
-          : 'integrityContactUi.historyRefresh'
-        ) | t
-      }}
-    </generic-button>
+    <div class="contact-history-head">
+      <h4 #historyHeading tabindex="-1" [id]="historyTitleId()" class="contact-history-title">
+        {{ 'integrityContactUi.historyTitle' | t }}
+      </h4>
+      <generic-button
+        variant="ghost"
+        size="sm"
+        type="button"
+        [disabled]="historyStatus() === 'loading'"
+        (click)="historyRefreshRequested.emit()"
+      >
+        {{
+          (historyStatus() === 'loading'
+            ? 'integrityContactUi.historyLoading'
+            : 'integrityContactUi.historyRefresh'
+          ) | t
+        }}
+      </generic-button>
+    </div>
     @if (historyStatus() === 'error') {
       <generic-callout
         tone="danger"

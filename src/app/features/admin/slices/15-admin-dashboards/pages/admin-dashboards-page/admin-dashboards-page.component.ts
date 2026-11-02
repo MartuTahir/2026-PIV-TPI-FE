@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { catchError, filter, of, switchMap, tap } from 'rxjs';
@@ -291,10 +298,13 @@ export class AdminDashboardsPageComponent {
     },
   );
 
+  /** The accounting tab shows only with a real source: no zeros stand in for missing data. */
   readonly tabs = computed<GenericTabItem[]>(() => [
     { id: 'courses', label: this.i18n.t('admin.dashboards.tabs.courses') },
     { id: 'users', label: this.i18n.t('admin.dashboards.tabs.users') },
-    { id: 'accounting', label: this.i18n.t('admin.dashboards.tabs.accounting') },
+    ...(this.dashboardsService.hasAccountingSource
+      ? [{ id: 'accounting', label: this.i18n.t('admin.dashboards.tabs.accounting') }]
+      : []),
     { id: 'market', label: this.i18n.t('admin.dashboards.tabs.market') },
   ]);
 
@@ -329,6 +339,11 @@ export class AdminDashboardsPageComponent {
     })),
   );
 
+  constructor() {
+    // The courses tab says itself when the courses cannot be read: no toast repeats it.
+    this.dashboardsService.explainCourseFailures(inject(DestroyRef));
+  }
+
   readonly marketChartPoints = computed<GenericChartPoint[]>(() => {
     this.i18n.lang();
     return this.marketMetrics().orderStatusDistribution.map(item => ({
@@ -352,13 +367,23 @@ export class AdminDashboardsPageComponent {
   }
 
   onTabSelected(tabId: string): void {
-    this.selectedTab.set(tabId as DashboardTab);
+    if (this.tabs().some(tab => tab.id === tabId)) {
+      this.selectedTab.set(tabId as DashboardTab);
+    }
     this.syncQueryParams();
+  }
+
+  /** "Reintentar" of the courses tab. */
+  retryCourses(): void {
+    this.dashboardsService.retryCourses();
   }
 
   private initialTab(): DashboardTab {
     const tab = this.route.snapshot.queryParamMap.get('tab');
-    return tab === 'users' || tab === 'accounting' || tab === 'market' ? tab : 'courses';
+    if (tab === 'accounting' && this.dashboardsService.hasAccountingSource) {
+      return tab;
+    }
+    return tab === 'users' || tab === 'market' ? tab : 'courses';
   }
 
   private initialCourseId(): string {

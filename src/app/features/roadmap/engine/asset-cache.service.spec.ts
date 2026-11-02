@@ -4,8 +4,36 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssetCacheService } from './asset-cache.service';
+import { SNOW_KIT } from '../domain/world-gen/snow-kit';
 
 describe('AssetCacheService', () => {
+  it('strips snow scenery before batching without changing or leaking the shared source model', async () => {
+    const scene = new THREE.Group();
+    const geometry = new THREE.BoxGeometry();
+    const material = new THREE.MeshStandardMaterial();
+    for (const [name, x, y] of [
+      ['Santuario_pared', 0, 0],
+      ['Isla_roca_inferior', 0, -10],
+      ['Puente_arco_0', 10, 0],
+    ] as const) {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = name;
+      mesh.position.set(x, y, 0);
+      scene.add(mesh);
+    }
+    vi.spyOn(GLTFLoader.prototype, 'loadAsync').mockResolvedValue({ scene } as GLTF);
+    const disposed = vi.spyOn(geometry, 'dispose');
+    const assets = new AssetCacheService();
+    const first = await assets.loadStaticBuilding(SNOW_KIT.tower);
+    const second = await assets.loadStaticBuilding(SNOW_KIT.tower);
+    expect(new THREE.Box3().setFromObject(first).getSize(new THREE.Vector3()).toArray()).toEqual([
+      1, 1, 1,
+    ]);
+    expect(new THREE.Box3().setFromObject(second)).toEqual(new THREE.Box3().setFromObject(first));
+    expect(scene.children).toHaveLength(3);
+    assets.dispose();
+    expect(disposed).toHaveBeenCalledOnce();
+  });
   it('requires an explicit world-scoped provider instead of a root cache', () => {
     const definition = AssetCacheService as unknown as { ɵprov: { providedIn: unknown } };
     expect(definition.ɵprov.providedIn).toBeNull();

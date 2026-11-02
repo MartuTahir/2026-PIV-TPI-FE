@@ -8,6 +8,7 @@ import { GenericButton } from '@2026-p4-fe/ui';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { API } from '../../../../core/config/api.config';
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { AdminUser } from '../../data-access/admin-users.model';
@@ -190,7 +191,10 @@ describe('UsersListPageComponent', () => {
   });
 
   it('offers a retry when loading fails', async () => {
-    http.expectOne(API.users).flush('boom', { status: 500, statusText: 'Server Error' });
+    const request = http.expectOne(API.users);
+    // The callout below is the only message: the request asks for no global toast.
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush('boom', { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     const text = host().textContent ?? '';
     expect(text).toContain('No pudimos cargar los usuarios');
