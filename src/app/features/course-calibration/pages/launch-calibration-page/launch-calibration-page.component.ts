@@ -248,6 +248,7 @@ export class LaunchCalibrationPageComponent {
           this.toast.success(this.i18n.t('calibrationFlow.confirm.started'));
           this.page.set(1);
           this.groups.reload();
+          this.pendingRunId.set(run.id);
           this.openRun(run.id);
         },
         error: (failure: unknown) => {
@@ -350,10 +351,13 @@ export class LaunchCalibrationPageComponent {
     const id = this.selectedId();
     return this.allGroups().find(group => group.runs.some(run => run.id === id)) ?? null;
   });
+  /** A run just launched: the history may not list it yet, so it is not "missing". */
+  private readonly pendingRunId = signal<string | null>(null);
   /** The run of `?run=` does not exist (any more) in this course. */
   readonly runNotFound = computed(
     () =>
       !!this.selectedId() &&
+      this.selectedId() !== this.pendingRunId() &&
       this.groups.hasValue() &&
       !this.groups.error() &&
       !this.groups.isLoading() &&
@@ -436,6 +440,10 @@ export class LaunchCalibrationPageComponent {
     effect(() => {
       if (this.runNotFound()) untracked(() => this.detailOpen.set(false));
     });
+    // The history lists the launched run: from here on it is an ordinary run.
+    effect(() => {
+      if (this.selectedGroup()) untracked(() => this.pendingRunId.set(null));
+    });
     // The numbers of each run of the open start, once it ends.
     effect(() => {
       const courseId = this.courseId();
@@ -463,7 +471,8 @@ export class LaunchCalibrationPageComponent {
     });
     // A start takes minutes: the history follows it while one is going.
     const refresh = interval(REFRESH_MS).subscribe(() => {
-      const running = this.allGroups().some(group => group.state === 'RUNNING');
+      const running =
+        !!this.pendingRunId() || this.allGroups().some(group => group.state === 'RUNNING');
       if (running && !this.groups.isLoading()) this.groups.reload();
     });
     this.destroyRef.onDestroy(() => refresh.unsubscribe());
