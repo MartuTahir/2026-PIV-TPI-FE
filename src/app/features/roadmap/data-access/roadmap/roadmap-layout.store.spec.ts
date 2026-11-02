@@ -149,6 +149,22 @@ describe('RoadmapLayoutStore remote saves', () => {
     TestBed.resetTestingModule();
   });
 
+  it('backs up remote edits immediately, before the debounce or page destruction', async () => {
+    const port = { loadLayout: () => of({ document: region(0), etag: 'e1' }) };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+
+    store.setOffsets(new Map([['A', { x: 10, y: 0 }]]));
+    expect(JSON.parse(localStorage.getItem(key) ?? '[]')).toEqual([['A', { x: 10, y: 0 }]]);
+    expect(JSON.parse(localStorage.getItem(`${key}.pending`) ?? 'null')).toEqual(region(0));
+    store.setOffsets(new Map([['A', { x: 20, y: 0 }]]));
+    expect(JSON.parse(localStorage.getItem(`${key}.pending`) ?? 'null')).toEqual(region(0));
+  });
+
   it('keeps an edit made while a 412 is being resolved', async () => {
     const latest = new Subject<{ document: RoadmapLayoutDocument; etag: string }>();
     const saved: number[] = [];

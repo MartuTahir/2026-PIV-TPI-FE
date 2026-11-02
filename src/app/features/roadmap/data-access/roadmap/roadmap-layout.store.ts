@@ -49,7 +49,7 @@ export class RoadmapLayoutStore {
       // now (the request outlives the component). A save already in flight only gets the copy.
       if (pending && this.remote && this.canWrite) {
         this.writeLocal();
-        this.writePending();
+        if (!this.hasPending(this.key)) this.writePending();
         if (!this.saving) void this.save(this.generation);
       }
       this.generation++;
@@ -197,8 +197,13 @@ export class RoadmapLayoutStore {
   }
   private changed(): void {
     this.revision++;
-    if (this.remote) this.schedule();
-    else {
+    if (this.remote) {
+      // Browser reload can terminate the page without running Angular destruction hooks.
+      // Keep the original merge base until this batch is confirmed by the server.
+      this.writeLocal();
+      if (!this.hasPending(this.key)) this.writePending();
+      this.schedule();
+    } else {
       this.writeLocal();
       if (this.missing && !this.migrating) {
         if (this.timer) clearTimeout(this.timer);
