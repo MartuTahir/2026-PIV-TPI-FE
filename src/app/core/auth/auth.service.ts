@@ -16,6 +16,7 @@ import {
   shareReplay,
   switchMap,
   tap,
+  throwError,
 } from 'rxjs';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
@@ -232,8 +233,29 @@ export class AuthService {
     this.tokenStore.markSessionEstablished();
     this.sessionNotice.lossReason.set(null);
     return this.me().pipe(
-      tap(me => this.storeCurrentUser(me)),
-      map(() => session),
+      switchMap(me => {
+        // The backend refuses tokens to a suspended account, but `GET /me` skips the account gate:
+        // a suspension landing right after the token is never stored as a session.
+        if (me.accountStatus === 'SUSPENDED') {
+          this.clearLocalSession();
+          return throwError(
+            () =>
+              new ApiError(
+                {
+                  type: 'https://tpi.utn.frc/errors/account-suspended',
+                  title: 'Account suspended',
+                  status: 403,
+                  detail: '',
+                  instance: '',
+                  requestId: '',
+                },
+                'account-suspended',
+              ),
+          );
+        }
+        this.storeCurrentUser(me);
+        return of(session);
+      }),
     );
   }
 

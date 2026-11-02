@@ -20,6 +20,7 @@ import {
   SKIP_ERROR_TOAST,
 } from '../interceptors/auth.interceptor';
 import { MeResponse, Role } from '../models/auth.model';
+import { ApiError } from '../models/problem-details.model';
 import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { ToastService } from '../services/toast.service';
@@ -630,6 +631,21 @@ describe('AuthService session warnings', () => {
 
       expect(localStorage.getItem(HINT_KEY)).toBe('0');
       expect(TestBed.inject(SessionNoticeService).lossReason()).toBe('account-suspended');
+    });
+
+    it('never stores a session whose /me reports a suspension right after the token', () => {
+      let failure: unknown;
+      auth.refresh({ silent: true }).subscribe({
+        error: (error: unknown) => {
+          failure = error;
+        },
+      });
+      httpMock.expectOne(API.refresh).flush({ expiresIn: 600 });
+      httpMock.expectOne(API.me).flush({ ...meFor('STUDENT'), accountStatus: 'SUSPENDED' });
+
+      expect((failure as ApiError).slug).toBe('account-suspended');
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(auth.currentUser()).toBeNull();
     });
   });
 
