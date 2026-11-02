@@ -28,12 +28,11 @@
  */
 .island {
   position: absolute;
-  scale: var(--k, 1);
   top: 50%;
   left: 50%;
   width: 8.6rem;
   height: 8.6rem;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--k, 1));
 }
 
 .island::before,
