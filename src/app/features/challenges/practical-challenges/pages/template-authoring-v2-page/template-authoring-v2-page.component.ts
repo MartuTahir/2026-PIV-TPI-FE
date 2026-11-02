@@ -181,6 +181,7 @@ import {
   refactoringRunStatus,
   refactoringSaveRequestProblem,
 } from '../../data-access/refactoring-baseline-notice';
+import { referenceRunState, ReferenceRunState } from '../../data-access/mandatory-conditions';
 import {
   isRefactoringDocumentation,
   refactoringSourceHash,
@@ -1266,6 +1267,10 @@ const GRADING_YAML_PATH = 'tests/grading.yml';
               [language]="language().code"
               [challengeType]="challengeType()"
               [evaluatorIntention]="evaluatorIntention()"
+              [referenceRun]="mandatoryReferenceRun()"
+              [minComplexityImprovementPct]="mandatoryMinComplexityPct()"
+              [maxStyleRegressionPct]="mandatoryMaxStylePct()"
+              (editPolicy)="openRefactoringPolicy()"
             />
           </section>
         }
@@ -1416,6 +1421,38 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     ),
   );
   readonly templatePaths = computed(() => authoringTemplatePaths(this.language()));
+  /**
+   * What the mandatory-conditions panel says about the reference run of the starter code. A permission refusal
+   * is not a service failure, so it stays unknown instead of blaming the service.
+   */
+  readonly mandatoryReferenceRun = computed<ReferenceRunState>(() => {
+    if (this.isBugFixing()) {
+      return referenceRunState({
+        status: this.bugFixBaseline()?.status ?? null,
+        loading: this.awaitingBaseline(),
+        notRun: this.bugFixBaselineNotRun(),
+        loadFailed: this.bugFixBaselineLoadFailed(),
+        stale: false,
+      });
+    }
+    if (this.isRefactoring()) {
+      return referenceRunState({
+        status: this.refactoringBaseline()?.status ?? null,
+        loading: this.awaitingRefactoringBaseline() || this.refactoringBaselineLoading(),
+        notRun: this.refactoringBaselineNotRun(),
+        loadFailed: this.refactoringBaselineLoadFailed() && !this.refactoringBaselineForbidden(),
+        stale: this.refactoringBaselineStale(),
+      });
+    }
+    return 'unknown';
+  });
+  /** Thresholds the backend last reported for a refactoring draft, which is where the policy is applied. */
+  readonly mandatoryMinComplexityPct = computed(
+    () => this.refactoringPreview()?.minComplexityImprovementPct ?? null,
+  );
+  readonly mandatoryMaxStylePct = computed(
+    () => this.refactoringPreview()?.maxStyleRegressionPct ?? null,
+  );
   readonly challengeType = computed(() => {
     const challenge = this.service.challenge.hasValue() ? this.service.challenge.value() : null;
     return challenge?.type ? String(challenge.type) : undefined;
@@ -3947,6 +3984,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (selected && !paths.has(selected)) this.selectedPath.set(this.openPaths()[0] ?? null);
     this.conflictPaths.set([]);
     this.persistDraft();
+  }
+
+  /** Opens the existing editor on the refactoring policy file, so the thresholds are edited in one place. */
+  openRefactoringPolicy(): void {
+    this.selectTab('content');
+    this.selectFile(REFACTORING_POLICY_PATH);
   }
 
   selectTab(id: string): void {

@@ -816,6 +816,25 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(query('[data-testid="statement"] figure')).toBeNull();
     });
 
+    it('tells the student what a bug-fixing or refactoring attempt must meet before starting', () => {
+      for (const type of [ChallengeType.BugFixing, ChallengeType.Refactoring]) {
+        challengeResource.answer.set({ ...challengeDetail, type });
+        render();
+
+        expect(query('app-attempt-requirement-notice')).not.toBeNull();
+      }
+    });
+
+    it('shows no requirement for any other challenge type', () => {
+      challengeResource.answer.set({
+        ...challengeDetail,
+        type: ChallengeType.AlgorithmsWithAutomaticTests,
+      });
+      render();
+
+      expect(query('app-attempt-requirement-notice')).toBeNull();
+    });
+
     it('shows language, difficulty and modality as chips', () => {
       render();
 

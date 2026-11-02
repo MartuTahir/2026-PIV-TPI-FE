@@ -21388,6 +21388,18 @@
     "invalidBody": "No se pudo {{ action }}: el servidor respondió con un contenido inválido."
   },
   "practicalUi": {
+    "requirement": {
+      "title": "Qué tenés que cumplir para aprobar",
+      "lead": "Además de la nota, tu entrega tiene que cumplir esto. Si no lo cumple, no se aprueba aunque el puntaje sea alto.",
+      "BUG_FIXING": {
+        "fix": "Los tests que fallaban con el código original tienen que pasar.",
+        "keep": "Los tests que ya pasaban tienen que seguir pasando: el arreglo no puede romper lo que funcionaba."
+      },
+      "REFACTORING": {
+        "behavior": "Todos los tests de regresión tienen que ejecutarse y pasar: el comportamiento no puede cambiar.",
+        "quality": "El código tiene que mejorar en complejidad y no empeorar en estilo más de lo que pide la consigna."
+      }
+    },
     "attemptStatus": {
       "STARTED": "En curso",
       "SUBMITTED": "Entregado"
@@ -25580,6 +25592,32 @@
     "saved": "Respuesta guardada: {{ text }}"
   },
   "rubricAuthoring": {
+    "mandatory": {
+      "BUG_FIXING": {
+        "title": "Condición obligatoria: corregir el error sin romper lo que ya funcionaba",
+        "condition1": "Todos los tests que fallaban con el código original deben pasar.",
+        "condition2": "Todos los tests que ya pasaban con el código original deben seguir ejecutándose y pasando. Aplica a los intentos que empiecen desde ahora; los anteriores se corrigen con la regla que tenían al empezar."
+      },
+      "REFACTORING": {
+        "title": "Condición obligatoria: conservar el comportamiento y alcanzar la mejora configurada",
+        "condition1": "Todos los tests de regresión deben ejecutarse y pasar.",
+        "condition2": "La complejidad debe mejorar y el estilo no puede empeorar más de lo que permite la política.",
+        "thresholds": "Mejora mínima de complejidad: {{ improvement }} %. Empeoramiento máximo de estilo: {{ regression }} %.",
+        "noThresholds": "Los umbrales se leen de tests/refactoring.yml. Probá el borrador para ver los que se aplican.",
+        "editPolicy": "Editar la política"
+      },
+      "reference": {
+        "label": "Referencia del código inicial:",
+        "ready": "lista.",
+        "pending": "se está calculando.",
+        "notRun": "todavía no se calculó. Guardá la plantilla para validarla.",
+        "stale": "está desactualizada: la plantilla cambió desde que se calculó.",
+        "invalid": "no es válida: el código inicial o sus tests tienen un problema. Corregilo y guardá de nuevo.",
+        "failed": "no se pudo leer o calcular por un problema del servicio, no del código. Reintentá más tarde."
+      },
+      "lead": "Para aprobar, el intento debe cumplir las dos cosas, sin importar el puntaje.",
+      "cannotBeDisabled": "Ningún peso, preset, perfil de la biblioteca ni criterio de IA puede desactivar estas condiciones; los pesos y criterios de abajo solo suman puntaje."
+    },
     "plan": {
       "title": "Tu plan",
       "groupSystem": "Las corrige el sistema",

@@ -21388,6 +21388,18 @@
     "invalidBody": "Could not {{ action }}: the server responded with invalid content."
   },
   "practicalUi": {
+    "requirement": {
+      "title": "What you must meet to pass",
+      "lead": "Besides the grade, your delivery must meet this. If it does not, it does not pass even with a high score.",
+      "BUG_FIXING": {
+        "fix": "The tests that failed with the original code must pass.",
+        "keep": "The tests that already passed must keep passing: the fix cannot break what worked."
+      },
+      "REFACTORING": {
+        "behavior": "Every regression test must run and pass: behavior cannot change.",
+        "quality": "The code must improve in complexity and not get worse in style beyond what the assignment allows."
+      }
+    },
     "attemptStatus": {
       "STARTED": "In progress",
       "SUBMITTED": "Submitted"
@@ -25580,6 +25592,32 @@
     "saved": "Answer saved: {{ text }}"
   },
   "rubricAuthoring": {
+    "mandatory": {
+      "BUG_FIXING": {
+        "title": "Mandatory condition: fix the bug without breaking what already worked",
+        "condition1": "Every test that failed with the original code must pass.",
+        "condition2": "Every test that already passed with the original code must still run and pass. This applies to attempts started from now on; earlier ones are graded with the rule they started under."
+      },
+      "REFACTORING": {
+        "title": "Mandatory condition: preserve behavior and reach the configured improvement",
+        "condition1": "Every regression test must run and pass.",
+        "condition2": "Complexity must improve and style must not get worse than the policy allows.",
+        "thresholds": "Minimum complexity improvement: {{ improvement }} %. Maximum style regression: {{ regression }} %.",
+        "noThresholds": "The thresholds are read from tests/refactoring.yml. Try the draft to see the ones that apply.",
+        "editPolicy": "Edit the policy"
+      },
+      "reference": {
+        "label": "Reference run of the starter code:",
+        "ready": "ready.",
+        "pending": "being computed.",
+        "notRun": "not computed yet. Save the template to validate it.",
+        "stale": "is out of date: the template changed since it was computed.",
+        "invalid": "is not valid: the starter code or its tests have a problem. Fix it and save again.",
+        "failed": "could not be read or computed because of a service problem, not your code. Try again later."
+      },
+      "lead": "To pass, the attempt must meet both, whatever the score.",
+      "cannotBeDisabled": "No weight, preset, library profile or AI criterion can disable these conditions; the weights and criteria below only add scoring."
+    },
     "plan": {
       "title": "Your plan",
       "groupSystem": "Corrected by the system",
