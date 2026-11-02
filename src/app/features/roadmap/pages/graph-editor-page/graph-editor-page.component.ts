@@ -2930,7 +2930,7 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     return (id ? this.saveStates().get(id)?.error : undefined) ?? '';
   });
 
-  private readonly savingOwner = this.session.savingOwner;
+  protected readonly savingOwner = this.session.savingOwner;
 
   readonly creationContext = signal<LearningMapCreateRequest | null>(null);
   readonly creationSaving = signal(false);
