@@ -340,8 +340,8 @@
   position: absolute;
   top: 50%;
 
-  /* kept inside the bar, so at 0 and at 100 it does not hang out of the ends */
-  left: clamp(0.8rem, calc(var(--p, 0) * 1%), calc(100% - 0.8rem));
+  /* on the end of what is filled: at 0 and at 100 it hangs out a little over the end of the bar */
+  left: clamp(0.4rem, calc(var(--p, 0) * 1%), calc(100% - 0.4rem));
   z-index: 2;
   display: grid;
   place-items: center;
