@@ -24,6 +24,7 @@ import { chestRarityClass, chestRarityTone } from '../chest-rarity/chest-rarity'
 
       <div class="prize-text">
         <div class="prize-header">
+          <!-- ui-review: the title repeats the name cut by the ellipsis; it is not help text. -->
           <span class="prize-name" [title]="label()">{{ label() }}</span>
           <generic-badge size="sm" appearance="soft" [tone]="tone()">
             {{ 'marketplace.chests.rarity.' + prize().rarity | t }}
