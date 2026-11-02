@@ -6109,6 +6109,27 @@
       "replacedMeanwhile": "Another save changed this quiz while you were editing it, so we did not overwrite it. Open it again to see the current version.",
       "conflict": "We could not save the quiz in its current state. Open it from the challenge again to check its status."
     },
+    "draw": {
+      "label": "Draw questions for each student",
+      "help": "Each student gets a different selection of the questions loaded, in random order. The points are split automatically between the ones they get.",
+      "helpLabel": "More information",
+      "helpSplit": "The points of the quiz are split evenly between the questions each student gets.",
+      "helpAll": "If they get all of them, nobody has different questions: only the order changes.",
+      "unsupportedHelp": "This quiz has fixed questions next to drawn ones, or several draw groups. It was created outside the composer and cannot be edited here.",
+      "openNotice": "There are open questions that cannot be part of the draw.",
+      "openHelp": "The professor grades open questions. If one were in the draw, a student who did not get it would wait for a grading that does not exist. For now only the self-graded ones are allowed.",
+      "openNotAllowed": "Open questions ({{ positions }}) cannot be part of the draw. Remove them from the quiz.",
+      "removeOpen": "Remove open questions",
+      "excluded": "Not part of the draw",
+      "each": "Each student gets",
+      "of": "of {{ total }} questions",
+      "fewer": "One question fewer per student",
+      "more": "One question more per student",
+      "share": "Each question is worth {{ points }} points.",
+      "panelLabel": "Questions per student",
+      "reviewValue": "Draw: {{ count }} of {{ total }} per student",
+      "splitDoesNotFit": "With {{ count }} questions per student the points cannot be split evenly and add up to the total. Try another amount."
+    },
     "mode": {
       "navigation": "Navigation",
       "navigationFree": "Free",
