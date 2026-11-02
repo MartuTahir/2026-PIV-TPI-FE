@@ -34,6 +34,16 @@ export function nodesBefore(sections: Section[], nodeId: string): Activity[] {
   return [];
 }
 
+/** Names of everything a rule can require: nodes, units and zones, by id. */
+export function ruleElementNames(sections: readonly Section[]): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const section of withSubsections(sections)) {
+    names.set(section.id, section.name);
+    section.activities.forEach(activity => names.set(activity.id, activity.name));
+  }
+  return names;
+}
+
 /** Unit that owns the node, or undefined when no unit has it. */
 function unitOfNode(sections: Section[], nodeId: string): Section | undefined {
   return withSubsections(sections).find(section =>
@@ -191,8 +201,23 @@ export function unitRuleCandidates(sections: Section[], sectionId: string): Rule
       };
     });
   const known = new Set(candidates.map(candidate => candidate.id));
+  // The legacy unit wizard is read-only for typed node rules, but still needs names for its summary.
+  const nodeNames = new Map(
+    all.flatMap(section => section.activities.map(node => [node.id, node.name] as const)),
+  );
+  const savedNodes = own.rule
+    ? ruleLeavesTyped(own.rule, 'section').filter(ref => ref.kind === 'node')
+    : [];
   return [
     ...candidates,
+    ...savedNodes
+      .filter(ref => !known.has(ref.id))
+      .map(ref => ({
+        id: ref.id,
+        name: nodeNames.get(ref.id) ?? ref.id,
+        blocked: true,
+        misplaced: false,
+      })),
     ...[...saved]
       .filter(id => id !== sectionId && !known.has(id))
       .map(id => ({
@@ -313,7 +338,12 @@ function nodeGateReason(
       prerequisiteModeOf(activity),
       prerequisitesOf(nodeConnectionsOf(roadmap), activity.id),
     );
-  if (missingRuleOf(rule, id => completed.has(id), progress.xpTotal) !== null) {
+  // A leaf may name a whole unit, which is met once the unit is complete.
+  const met = (id: string): boolean => {
+    const unit = unitsAndZones(roadmap.sections).find(section => section.id === id);
+    return completed.has(id) || (!!unit && unitComplete(unit, completed));
+  };
+  if (missingRuleOf(rule, met, progress.xpTotal) !== null) {
     return 'prerequisite_pending';
   }
   return null;

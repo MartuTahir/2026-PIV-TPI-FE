@@ -467,6 +467,40 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     expect(navigate).toHaveBeenCalled();
   });
 
+  it('a recovery node the gate blocks for having lives never opens the launch screen', () => {
+    openConfirmed({ ...command, livesPolicy: 'RECOVERY' });
+
+    httpTesting.expectOne(gateUrl).flush({
+      data: {
+        eligible: false,
+        reason: 'lives_available',
+        challenge_id: 'chal-1',
+        attempt_type: 'LIVES',
+      },
+      success: true,
+      timestamp: '2026-10-16T00:00:00Z',
+    });
+
+    httpTesting.expectNone('/api/engine-challenge/challenges/chal-1/intentos');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(toastInfo).toHaveBeenCalled();
+  });
+
+  it('a recovery node is never asked for when its gate cannot be consulted', () => {
+    openConfirmed({ ...command, livesPolicy: 'RECOVERY' });
+
+    httpTesting
+      .expectOne(gateUrl)
+      .flush(
+        { type: 'about:blank', title: 'Forbidden', status: 403 },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+    httpTesting.expectNone('/api/engine-challenge/challenges/chal-1/intentos');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(toastError).toHaveBeenCalled();
+  });
+
   it('a pre-check it cannot consult shows no global error before the Motor decides', () => {
     openConfirmed(command);
 
@@ -509,7 +543,6 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
   });
 
   it.each([
-    ['RECOVERY', 'LIVES'],
     ['LLM', 'LLM'],
     ['STANDARD', 'NORMAL'],
   ] as const)(

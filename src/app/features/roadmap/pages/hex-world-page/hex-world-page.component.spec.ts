@@ -32,7 +32,7 @@ import { ChallengeEntryItemsService } from '../../data-access/challenge-attempt/
 import { ReservedLivesService } from '../../data-access/lives/reserved-lives.service';
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import type { ChallengeCatalog } from '../../../challenges/types/challenge-response';
-import { NodeFeedbackService } from '../../data-access/challenge-attempt/node-feedback.service';
+import { NodeFeedbackService } from '../../../challenges/data-access/node-feedback.service';
 import { PracticalLaunchHandoff } from '../../../challenges/practical-challenges/data-access/practical-launch-handoff';
 import { RoadmapDataPort } from '../../data-access/roadmap/roadmap-data.port';
 import { InMemoryRoadmapAdapter } from '../../data-access/roadmap/in-memory-roadmap.adapter';
@@ -3724,6 +3724,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       comp.feedback.set({
         tower,
         status: 'ready',
+        step: 'summary',
         counted: {
           state: 'COUNTED',
           countedAttemptId: 'attempt-1',
@@ -3751,6 +3752,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       comp.feedback.set({
         tower,
         status: 'ready',
+        step: 'summary',
         counted: {
           state: 'NO_HISTORICAL_REFERENCE',
           countedAttemptId: null,
@@ -3783,6 +3785,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       comp.feedback.set({
         tower,
         status: 'ready',
+        step: 'summary',
         counted: {
           state: 'COUNTED',
           countedAttemptId: 'attempt-1',
@@ -3798,6 +3801,82 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       expect(navigate).toHaveBeenCalledWith(['/attempts', 'attempt-1', 'review'], {
         queryParams: { challengeId: 'challenge-1', courseId: comp.aid() },
       });
+      fixture.destroy();
+    });
+
+    it('recaps the items of the attempt just finished, not the counted one, and shows the grade of the counted one', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      vi.spyOn(comp, 'activityOf').mockReturnValue({
+        id: 'tower-1',
+        type: 'practical-challenge',
+        challengeId: 'challenge-1',
+      } as never);
+      const feedback = TestBed.inject(NodeFeedbackService);
+      vi.spyOn(feedback, 'countedAttempt').mockReturnValue(
+        of({
+          state: 'COUNTED',
+          countedAttemptId: 'older-best',
+          countedScore: 90,
+          verdict: 'PASSED',
+          attemptsLeft: 1,
+        }),
+      );
+      const settled = vi.spyOn(feedback, 'settledSummary').mockReturnValue(
+        of({
+          feedbackState: 'AVAILABLE',
+          summaryItems: [],
+          itemsPending: true,
+          result: {
+            verdict: 'FAILED',
+            reservedItems: [{ itemInstanceId: 'shield-1', itemEffect: 'ABSORB_FAILURE' }],
+            consumedItemIds: [],
+          },
+        }),
+      );
+      const summary = vi
+        .spyOn(feedback, 'summary')
+        .mockReturnValue(of({ feedbackState: 'AVAILABLE', summaryItems: [] }));
+
+      await comp.viewFeedback(
+        { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced,
+        'just-played',
+      );
+
+      expect(settled).toHaveBeenCalledWith('just-played');
+      expect(summary).toHaveBeenCalledWith('older-best', { quiet: true });
+      expect(comp.feedback()?.step).toBe('items');
+      // The window ended before Accounting settled it: the shield is pending, never "not used".
+      const internal = comp as unknown as { feedbackItems(): readonly { pending: boolean }[] };
+      expect(internal.feedbackItems()).toEqual([
+        expect.objectContaining({
+          id: 'shield-1',
+          used: false,
+          pending: true,
+          remainingUses: null,
+        }),
+      ]);
+      fixture.destroy();
+    });
+
+    it('opens nothing back from a practical the student entered and left without delivering', async () => {
+      const fixture = await mountWorldForFeedback();
+      const comp = fixture.componentInstance;
+      const feedback = TestBed.inject(NodeFeedbackService);
+      const delivered = vi.spyOn(feedback, 'attemptDelivered').mockReturnValue(of(false));
+      const view = vi.spyOn(comp, 'viewFeedback').mockResolvedValue();
+      const tower = { moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced;
+
+      await comp.recapReturn(tower, 'left-open');
+      await comp.recapReturn(tower, undefined);
+
+      expect(delivered).toHaveBeenCalledOnce();
+      expect(view).not.toHaveBeenCalled();
+      expect(comp.feedback()).toBeNull();
+
+      delivered.mockReturnValue(of(true));
+      await comp.recapReturn(tower, 'delivered');
+      expect(view).toHaveBeenCalledWith(tower, 'delivered');
       fixture.destroy();
     });
 

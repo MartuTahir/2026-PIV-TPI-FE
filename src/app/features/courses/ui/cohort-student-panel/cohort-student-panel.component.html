@@ -1,4 +1,9 @@
-<div class="student-hud-panel" [attr.aria-label]="'courses.header.studentStatsAria' | t">
+<div
+  class="student-hud-panel"
+  role="group"
+  tabindex="0"
+  [attr.aria-label]="'courses.header.studentStatsAria' | t"
+>
   @if (stats(); as current) {
     <generic-tooltip class="hud-item" [text]="'courses.studentCard.livesTitle' | t">
       <span class="hud-label">
@@ -56,36 +61,41 @@
     }
   }
 
-  <generic-tooltip class="hud-item hud-inventory-item" [text]="'courses.header.inventoryTitle' | t">
-    <!-- Kit buttons: square in arcade and rounded in sober, like every other button. -->
-    <a
-      genericButton
-      variant="secondary"
-      size="sm"
-      class="hud-inventory-link"
-      [routerLink]="['/courses', courseId(), 'inventory', 'equipment']"
+  <div class="hud-actions">
+    <generic-tooltip
+      class="hud-item hud-inventory-item"
+      [text]="'courses.header.inventoryTitle' | t"
     >
-      <generic-icon name="bag" [size]="16" />
-      {{ 'courses.studentCard.backpack' | t }}
-    </a>
-  </generic-tooltip>
+      <!-- Kit buttons: square in arcade and rounded in sober, like every other button. -->
+      <a
+        genericButton
+        variant="secondary"
+        size="sm"
+        class="hud-inventory-link"
+        [routerLink]="['/courses', courseId(), 'inventory', 'equipment']"
+      >
+        <generic-icon name="bag" [size]="16" />
+        {{ 'courses.studentCard.backpack' | t }}
+      </a>
+    </generic-tooltip>
 
-  <generic-tooltip
-    class="hud-item hud-inventory-item"
-    [text]="'courses.header.myBadgesTooltip' | t"
-  >
-    <!-- The student's own badges of the course: earned (why and when) and pending -->
-    <a
-      genericButton
-      variant="secondary"
-      size="sm"
-      class="hud-inventory-link hud-badges-link"
-      [routerLink]="['/roadmap/badges', courseId()]"
+    <generic-tooltip
+      class="hud-item hud-inventory-item"
+      [text]="'courses.header.myBadgesTooltip' | t"
     >
-      <generic-icon name="medal" [size]="16" />
-      {{ 'courses.header.myBadges' | t }}
-    </a>
-  </generic-tooltip>
+      <!-- The student's own badges of the course: earned (why and when) and pending -->
+      <a
+        genericButton
+        variant="secondary"
+        size="sm"
+        class="hud-inventory-link hud-badges-link"
+        [routerLink]="['/roadmap/badges', courseId()]"
+      >
+        <generic-icon name="medal" [size]="16" />
+        {{ 'courses.header.myBadges' | t }}
+      </a>
+    </generic-tooltip>
+  </div>
 
   @if (hasGitOrganization()) {
     <!-- Only a course with a Git organization runs practical challenges, so only it needs the IDE. -->

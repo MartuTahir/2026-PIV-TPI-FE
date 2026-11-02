@@ -451,7 +451,7 @@
         [attr.aria-busy]="fb.status === 'loading'"
       >
         <generic-title [level]="2" class="hud-title">
-          {{ 'hexWorld.feedback.title' | t }}
+          {{ (fb.step === 'items' ? 'challengeItemRecap.title' : 'hexWorld.feedback.title') | t }}
         </generic-title>
         @if (fb.status === 'loading') {
           <div aria-busy="true">
@@ -465,26 +465,35 @@
           </generic-button>
         } @else if (fb.counted; as counted) {
           @if (counted.state === 'COUNTED') {
-            <p>{{ 'hexWorld.feedback.score' | t }}: {{ counted.countedScore ?? '—' }}</p>
-            @if (counted.verdict === 'PASSED' || counted.verdict === 'FAILED') {
-              <p>{{ feedbackVerdictKey(counted.verdict) | t }}</p>
-            }
-            @if (fb.summary?.feedbackState === 'AVAILABLE') {
-              <ul>
-                @for (item of fb.summary.summaryItems.slice(0, 3); track findingTrackKey(item)) {
-                  <li>
-                    {{ item.severity }}: {{ item.message }}
-                    @if (item.file) {
-                      · {{ item.file }}
-                      @if (item.line) {
-                        :{{ item.line }}
+            @if (fb.step === 'items') {
+              <app-attempt-item-recap [items]="feedbackItems()" [showHeading]="false" />
+              <div class="feedback-item-actions">
+                <generic-button variant="primary" size="sm" (click)="continueFeedback()">
+                  {{ 'challengeItemRecap.continueToSummary' | t }}
+                </generic-button>
+              </div>
+            } @else {
+              <p>{{ 'hexWorld.feedback.score' | t }}: {{ counted.countedScore ?? '—' }}</p>
+              @if (counted.verdict === 'PASSED' || counted.verdict === 'FAILED') {
+                <p>{{ feedbackVerdictKey(counted.verdict) | t }}</p>
+              }
+              @if (fb.summary?.feedbackState === 'AVAILABLE') {
+                <ul>
+                  @for (item of fb.summary.summaryItems.slice(0, 3); track findingTrackKey(item)) {
+                    <li>
+                      {{ item.severity }}: {{ item.message }}
+                      @if (item.file) {
+                        · {{ item.file }}
+                        @if (item.line) {
+                          :{{ item.line }}
+                        }
                       }
-                    }
-                  </li>
-                }
-              </ul>
-            } @else if (fb.summary) {
-              <p>{{ feedbackStateKey(fb.summary.feedbackState) | t }}</p>
+                    </li>
+                  }
+                </ul>
+              } @else if (fb.summary) {
+                <p>{{ feedbackStateKey(fb.summary.feedbackState) | t }}</p>
+              }
             }
           } @else {
             <p>{{ feedbackStateKey(counted.state) | t }}</p>
