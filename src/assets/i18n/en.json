@@ -17374,6 +17374,18 @@
         "view": "View attempts",
         "viewAttempts": "View the attempts of {{ title }}"
       },
+      "cohortTable": {
+        "challenge": "Challenge",
+        "status": "Status",
+        "score": "Score",
+        "attempts": "Attempts",
+        "lastSubmission": "Last submission",
+        "actions": "Actions",
+        "caption": "Course challenges with their status, grade and attempts",
+        "ariaLabel": "Attempts by challenge table",
+        "noSubmission": "No submissions",
+        "viewAttempts": "View attempt history for {{ challenge }}"
+      },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "challenges",
       "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",

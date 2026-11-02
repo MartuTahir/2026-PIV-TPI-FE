@@ -16,6 +16,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { unsavedChangesGuard } from '../../../../core/guards/unsaved-changes.guard';
 import { ExternalGroupsService } from '../../../notifications/data-access/services/external-groups.service';
+import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-data.port';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortFacade } from '../../data-access/cohort.facade';
 import { CourseCohortDetail } from '../../data-access/cohort-detail.models';
@@ -161,6 +162,7 @@ describe('CohortSettingsPageComponent (integration)', () => {
         ]),
         CohortContextFacade,
         { provide: CoursesService, useValue: service },
+        { provide: RoadmapDataPort, useValue: {} },
         { provide: CohortFacade, useValue: { reload: vi.fn() } },
         {
           provide: ExternalGroupsService,
@@ -507,6 +509,7 @@ describe('CohortSettingsPageComponent (authoring HTTP boundary)', () => {
         ]),
         CohortContextFacade,
         CoursesService,
+        { provide: RoadmapDataPort, useValue: {} },
         { provide: CohortFacade, useValue: { reload: vi.fn() } },
         {
           provide: ExternalGroupsService,

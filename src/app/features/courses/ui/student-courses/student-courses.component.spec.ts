@@ -101,14 +101,16 @@ describe('StudentCoursesComponent', () => {
     expect(element().querySelector('generic-empty-state')).not.toBeNull();
   });
 
-  it('searches by course name', () => {
+  it('shows what the page gives it: the text search is made by the server, not here', () => {
     fixture.componentInstance.onTabChange('all');
     fixture.componentInstance.search.set('zzz');
     fixture.detectChanges();
-    expect(visibleCount()).toBe(0);
 
-    fixture.componentInstance.search.set('programación');
+    expect(visibleCount()).toBe(3);
+
+    fixture.componentRef.setInput('courses', [COURSES[1]]);
     fixture.detectChanges();
+
     expect(visibleCount()).toBe(1);
   });
 

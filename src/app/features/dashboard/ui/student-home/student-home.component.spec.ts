@@ -192,10 +192,23 @@ describe('StudentHomeComponent', () => {
       attemptNeedsNavigation(item: MyAttempt): boolean;
     };
     const started = attempt({
+      courseId: undefined,
       detail: { attemptId: 'a2', status: 'STARTED', score: null } as MyAttempt['detail'],
     });
     expect(component.attemptRoute(started)).toBe('/challenges/theoretical/attempts/a2');
     expect(component.attemptNeedsNavigation(started)).toBe(false);
+  });
+
+  it('attemptRoute_whenAResumedTheoreticalAttemptTakesItsCourse_navigatesWithTheQuery', () => {
+    const component = fixture.componentInstance as unknown as {
+      attemptRoute(item: MyAttempt): string | undefined;
+      attemptNeedsNavigation(item: MyAttempt): boolean;
+    };
+    const started = attempt({
+      detail: { attemptId: 'a2', status: 'STARTED', score: null } as MyAttempt['detail'],
+    });
+    expect(component.attemptRoute(started)).toBeUndefined();
+    expect(component.attemptNeedsNavigation(started)).toBe(true);
   });
 
   it('attemptRoute_whenThereIsNoAction_fallsBackToAttempts', () => {
