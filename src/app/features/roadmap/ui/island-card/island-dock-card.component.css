@@ -249,6 +249,9 @@
   color: var(--ink);
   font-size: var(--fs-small);
   line-height: 1.35;
+
+  /* A long word or a long text stays inside the bubble: it breaks, and it is cut with an ellipsis. */
+  overflow-wrap: anywhere;
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -268,6 +271,15 @@
 .island-tip-title {
   display: block;
   margin-bottom: 0.15rem;
+}
+
+/* The bubble opens upwards over the card, so a long text is cut: it must not grow off the screen. */
+.island-tip-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  line-clamp: 8;
 }
 
 .island-card:has(.island-head:is(:hover, :focus-visible)) .island-tip {

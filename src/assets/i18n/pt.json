@@ -11360,15 +11360,15 @@
     "aiConsumption": {
       "credits": {
         "title": "Créditos dos alunos do curso",
-        "lead": "Créditos das contas dos alunos de um curso, somados, e o seu uso de IA.",
+        "lead": "Defina o orçamento que os professores podem distribuir entre os estudantes do curso.",
         "course": {
           "picker": "Curso",
           "emptyTitle": "Escolha um curso",
           "emptyDescription": "Os créditos do curso são mostrados somados; o detalhe de cada aluno é visto pela equipe docente.",
-          "balanceTitle": "Créditos dos alunos",
-          "accounts": "Contas de alunos inicializadas: {{ count }}",
-          "noAccountsTitle": "Sem contas inicializadas",
-          "noAccounts": "Nenhum aluno do curso tem ainda uma conta de créditos. O uso de IA pode existir mesmo assim: aparece abaixo.",
+          "balanceTitle": "Resumo de Créditos dos alunos",
+          "accounts": "Contas de Créditos incluídas: {{ count }}",
+          "noAccountsTitle": "Ainda não há contas de Créditos",
+          "noAccounts": "Quando houver contas de Créditos, seus totais aparecerão aqui.",
           "usageTitle": "Uso de IA no período",
           "physicalCost": "Custo físico registrado",
           "costIncomplete": "(subtotal conhecido · incompleto)",
@@ -11379,12 +11379,13 @@
             "attempts": "Tentativas",
             "tokens": "Tokens",
             "cost": "Custo físico"
-          }
+          },
+          "balanceDescription": "Totais das contas de Créditos de todos os alunos do curso."
         },
         "period": {
           "title": "Período",
           "default": "Sem datas personalizadas",
-          "description": "Filtra o uso de IA; o saldo é sempre o atual.",
+          "description": "Escolha as datas para consultar o uso de IA.",
           "from": "De",
           "to": "Até",
           "apply": "Aplicar",
@@ -11418,7 +11419,8 @@
         "amount": {
           "unknown": "Sem dados",
           "unknownHint": "Informação insuficiente; não significa zero.",
-          "exact": "Exato: {{ value }} créditos · {{ usd }}"
+          "exact": "Exato: {{ value }} créditos · {{ usd }}",
+          "usd": "Equivalente: {{ usd }}"
         },
         "tokens": {
           "title": "Tokens",
@@ -11441,18 +11443,75 @@
           "formula": "Fórmula",
           "scale": "Precisão",
           "scaleValue": "{{ scale }} casas decimais nos créditos exatos",
-          "roundingMode": {
-            "FLOOR": "Para baixo",
-            "DOWN": "Em direção ao zero",
-            "CEILING": "Para cima"
-          },
           "note": "Os créditos representam o orçamento econômico. Os tokens e o custo físico de uma chamada podem diferir da cobrança imputada ao aluno.",
-          "version": "Versão",
-          "roundingOf": {
-            "available": "Arredondamento do disponível",
-            "amounts": "Arredondamento dos valores",
-            "debt": "Arredondamento da dívida"
-          }
+          "version": "Versão"
+        },
+        "budget": {
+          "title": "Orçamento estudantil do curso",
+          "total": "Orçamento autorizado",
+          "credits": "{{ amount }} Créditos",
+          "distributable": "Créditos disponíveis para atribuir",
+          "configure": "Configurar orçamento",
+          "modify": "Alterar orçamento",
+          "newTotal": "Novo orçamento total em USD",
+          "currentTotal": "Orçamento atual",
+          "course": "Curso",
+          "reason": "Motivo da alteração",
+          "review": "Revisar alteração",
+          "checking": "Consultando…",
+          "confirm": "Confirmar alteração",
+          "loading": "Consultando orçamento…",
+          "notConfigured": "Sem orçamento configurado",
+          "notConfiguredDescription": "Configure-o para que a equipe docente possa distribuir créditos entre os alunos.",
+          "notConfiguredNote": "Este curso ainda não tem orçamento.",
+          "totalHint": "É o total do curso, não se soma ao atual. 1 USD = 100.000 créditos.",
+          "amountPlaceholder": "Ex.: 10,00",
+          "zero": "O orçamento é 0: não há créditos para distribuir.",
+          "pool": {
+            "title": "Ver detalhes do orçamento",
+            "allocated": "Créditos atribuídos aos alunos",
+            "committed": "Ajustes e compromissos pendentes",
+            "available": "Saldo contábil da bolsa",
+            "version": "Versão do orçamento",
+            "asOf": "Dados consultados em",
+            "exact": "{{ value }} (exato: {{ exact }})",
+            "availableHint": "É o que resta após as atribuições e os compromissos. Pode incluir frações ou ser negativo; para distribuir, use os Créditos disponíveis para atribuir.",
+            "auditTitle": "Dados de auditoria",
+            "auditHint": "A versão é um número de controle que permite identificar as alterações do orçamento. A data indica quando esses dados foram consultados, não quando o orçamento foi criado."
+          },
+          "negative": "O saldo do orçamento é negativo.",
+          "courseUnavailable": "Aguarde o nome do curso carregar antes de alterar o orçamento.",
+          "saved": "Orçamento atualizado.",
+          "readError": "Não foi possível consultar o orçamento",
+          "readFailed": "Não foi possível carregar o orçamento. Tente consultar novamente antes de continuar.",
+          "changed": "O orçamento mudou. Revise o valor atual antes de confirmar novamente.",
+          "unchanged": "O orçamento já tem esse valor.",
+          "minimum": "O orçamento total não pode ser menor que {{ amount }}. Revise o valor.",
+          "denied": "Você não tem permissão para alterar este orçamento. Verifique sua sessão.",
+          "rejected": "Não foi possível salvar a alteração. Revise o valor e o motivo antes de continuar.",
+          "contributionsManaged": "Este curso tem contribuições de docentes, então o total é gerenciado pela gestão de contribuições, não por aqui. Nenhuma alteração foi salva.",
+          "checkingResult": "Estamos consultando se a alteração foi aplicada. Não envie novamente.",
+          "uncertain": "Não foi possível confirmar o resultado. Consulte o orçamento antes de tentar outra alteração.",
+          "leaveBlocked": "A alteração está sendo salva. Aguarde o resultado antes de sair.",
+          "rateLimited": "Muitas solicitações. Aguarde um momento e tente novamente; nada foi salvo.",
+          "notFound": "O curso não foi encontrado. Escolha-o novamente na lista.",
+          "differentResult": "O orçamento atual é diferente do solicitado. Revise antes de confirmar outra alteração.",
+          "reconciled": "O orçamento atual corresponde ao valor solicitado.",
+          "checkResult": "Consultar resultado",
+          "discardTitle": "Descartar alterações pendentes?",
+          "discardMessage": "O rascunho será perdido. Se houve um envio sem confirmação, consulte o orçamento antes de alterá-lo novamente.",
+          "discard": "Descartar alterações",
+          "keepEditing": "Continuar editando",
+          "validation": {
+            "required": "Preencha este campo.",
+            "blank": "Informe um motivo.",
+            "amount": "Informe um valor válido.",
+            "amountLimit": "O valor supera o máximo permitido.",
+            "amountDecimals": "São permitidas até quatro casas decimais.",
+            "amountAmbiguous": "Use 2 ou 4 casas decimais: com 3 parecem milhares.",
+            "maxLength": "Use um motivo de até 500 caracteres."
+          },
+          "distributableHint": "O que os professores podem distribuir entre os estudantes agora."
         }
       },
       "estimated": {
@@ -11467,9 +11526,9 @@
           "step3": "Dívida: o gasto acima do atribuído."
         },
         "creditsCourse": {
-          "title": "Créditos dos alunos do curso",
-          "step1": "Os créditos são o orçamento de assistência com IA dos alunos: 1 USD equivale a 100.000 créditos.",
-          "step2": "Aqui você vê as contas dos alunos somadas, não a bolsa disponível do curso. O detalhe de cada aluno é visto pela equipe docente."
+          "title": "Orçamento para estudantes",
+          "step1": "ADMIN autoriza o orçamento de assistência com IA para os estudantes de cada curso.",
+          "step2": "Os professores distribuem esse orçamento como Créditos entre os alunos do curso."
         },
         "creditsUsage": {
           "title": "Uso de IA",
@@ -11523,6 +11582,11 @@
           "step1": "Uma funcionalidade é a parte da plataforma que usou a IA, como o tutor ou o avaliador. Plataforma é o uso sem curso, como a calibração.",
           "step2": "De e Até são dias inteiros em UTC; por padrão, de 7 dias atrás até hoje. Cursos com IA desativada não são contabilizados.",
           "step3": "Erros são chamadas que não terminaram bem; Taxa de erros, Erros ÷ Chamadas. Os custos são estimativas e podem diferir do que o fornecedor cobra."
+        },
+        "creditsCommitments": {
+          "title": "Ajustes e compromissos pendentes",
+          "step1": "São valores que já afetam a bolsa de assistência aos estudantes, mas não aparecem como atribuições individuais.",
+          "step2": "Por exemplo, reservas ou diferenças de consumo reconhecidas posteriormente."
         },
         "estimated": {
           "title": "Valores estimados",
@@ -11789,6 +11853,7 @@
         "disabledTitle": "Visualização por usuário desativada",
         "disabledDescription": "O serviço a mantém desligada até que a decisão de privacidade sobre o consumo por usuário seja aprovada. Enquanto isso, o consumo agregado está em Resumo, Funcionalidades e Evolução.",
         "coursesCaption": "Consumo de IA por curso",
+        "coursesNote": "O custo é o uso real da IA, estimado com a tabela de preços. «Atribuído menos custo» não é um saldo: os créditos de cada curso são consultados em Créditos.",
         "title": "Consumo por curso",
         "tabLabel": "Escolha qual função ver",
         "coursesTab": "Cursos",
@@ -11803,9 +11868,9 @@
         "columns": {
           "user": "Usuário",
           "course": "Curso",
-          "allocated": "Atribuído",
-          "consumed": "Consumido",
-          "remaining": "Restante",
+          "allocated": "Atribuído aos alunos (USD)",
+          "consumed": "Custo físico estimado",
+          "remaining": "Atribuído menos custo",
           "calls": "Chamadas",
           "tokens": "Tokens"
         },
@@ -17239,20 +17304,37 @@
         "viewAttempts": "Histórico de tentativas"
       },
       "table": {
+        "caption": "Seus desafios com tentativas neste curso",
         "challenge": "Desafio",
-        "status": "Status",
-        "score": "Nota",
+        "type": "Tipo",
+        "score": "Nota que conta",
+        "state": "Status",
+        "xp": "XP",
+        "coins": "Moedas",
         "attempts": "Tentativas",
-        "lastSubmission": "Última entrega",
-        "actions": "Ações",
-        "caption": "Desafios do curso com status, nota e tentativas",
-        "ariaLabel": "Tabela de tentativas por desafio",
-        "noSubmission": "Sem entregas",
-        "viewAttempts": "Ver histórico de tentativas de {{ challenge }}"
+        "attemptsOf": "{{ used }} de {{ total }}",
+        "attemptsFact": "Tentativas: {{ attempts }}",
+        "view": "Ver tentativas",
+        "viewAttempts": "Ver as tentativas de {{ title }}"
       },
       "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
       "noun": "desafios",
-      "emptyBody": "Você ainda não fez tentativas neste curso. Você as encontrará aqui depois de iniciar um desafio."
+      "emptyBody": "Você ainda não fez tentativas neste curso. Você as encontrará aqui depois de iniciar um desafio.",
+      "summary": {
+        "xp": "XP ganho",
+        "coins": "Moedas ganhas"
+      },
+      "filters": {
+        "state": "Status",
+        "type": "Tipo"
+      },
+      "drawer": {
+        "subtitle": "Tentativas deste desafio",
+        "close": "Fechar tentativas",
+        "counter": "Desafio {{ index }} de {{ total }}",
+        "previous": "Desafio anterior",
+        "next": "Próximo desafio"
+      }
     },
     "accessDenied": {
       "title": "Acesso negado",
@@ -19613,7 +19695,7 @@
         "category": {
           "NORMAL": "Normal",
           "RECOVERY": "Recuperação",
-          "LLM": "Com IA"
+          "LLM": "Sem consumo de vida"
         },
         "attemptStatus": {
           "PROVISIONING": "Preparando",
@@ -22821,7 +22903,7 @@
     "livesPolicy": {
       "STANDARD": "Comum (requer vidas)",
       "RECOVERY": "Recuperação de vida",
-      "LLM": "LLM (sem vidas)"
+      "LLM": "Não consome vida (perfil)"
     },
     "iconKey": {
       "generic_star": "Estrela",
@@ -23263,8 +23345,11 @@
     "minutesPerAttempt": "Minutos por tentativa.",
     "header": {
       "breadcrumbRoot": "Editor de percurso",
-      "breadcrumbNode": "Nó de desafio",
-      "nodeBadge": "Nó de desafio",
+      "kind": {
+        "section": "Unidade",
+        "module": "Subseção",
+        "attachment": "Anexo"
+      },
       "unsavedBadge": "Alterações não salvas"
     },
     "overrides": {
@@ -23291,6 +23376,7 @@
       "aiInherited": "Herdado do desafio",
       "aiOwn": "Somente este nó · {{ roles }}",
       "aiOwnEmpty": "Somente este nó · nenhum assistente escolhido",
+      "aiCorrectorNoRubric": "Corretor sem rubrica no desafio",
       "itemsInherited": "Sem restrição · todos os itens",
       "itemsOwn": "{{ count }} de {{ total }} permitidos",
       "groups": {
@@ -23322,7 +23408,16 @@
           "description": "Avalia a entrega e propõe um retorno quando o aluno termina."
         }
       },
-      "rolesPending": "Os assistentes são salvos com o nó: o desafio os usa quando o estudante o abre."
+      "rolesPending": "Os assistentes são salvos com o nó: o desafio os usa quando o estudante o abre.",
+      "correctorRubric": {
+        "trigger": "Corretor sem rubrica: ver opções",
+        "missingShort": "Corretor sem rubrica",
+        "title": "Este desafio ainda não tem rubrica",
+        "body": "O corretor com IA precisa de uma rubrica aprovada. Você pode configurá-la no desafio e voltar, ou continuar editando o nó: a tentativa abre do mesmo jeito e é corrigida sem IA.",
+        "openRubric": "Ir para a rubrica do desafio",
+        "keepEditing": "Continuar editando",
+        "recheck": "Verificar novamente"
+      }
     },
     "prerequisites": {
       "heading": "Pré-requisitos para desbloquear",
@@ -24656,6 +24751,8 @@
     "openedLateBody": "Ele foi criado enquanto você saía da tela anterior. Abra-o sempre que quiser continuar com o desafio.",
     "openedLateAction": "Abrir a tentativa",
     "openedLateDismiss": "Fechar aviso",
+    "aiUnavailableTitle": "Esta tentativa abre sem o assistente",
+    "aiUnavailableBody": "O curso ou o nó não habilitam a IA para este desafio, então o tutor não vai estar disponível durante a tentativa.",
     "failures": {
       "session": "Não foi possível preparar a tentativa porque sua sessão expirou. Entre novamente.",
       "forbidden": "Você não tem permissão para abrir este desafio. Retorne ao curso e consulte o professor responsável.",
