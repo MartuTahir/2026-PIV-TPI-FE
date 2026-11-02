@@ -30,7 +30,10 @@ export interface TotalsStatus {
 export type TotalsLimitError = 'tooManyMethods' | 'tooManyClasses';
 
 /**
- * Splits {@link TARGET_POINTS} across `n` cards; the first cards get the remainder, one point each.
+ * Splits {@link TARGET_POINTS} across `n` cards as evenly as a cent allows: the division is done
+ * in hundredths (e.g. 100 / 3 is 33.34/33.33/33.33, not 34/33/33), so the cards are worth the same
+ * up to a cent and the sum is still exactly {@link TARGET_POINTS}. The first cards get the leftover
+ * cent each, same rule as before, just at cent precision instead of whole points.
  * @param n number of cards
  * @returns the points of each card in order, or `null` when `n` is 0 or above {@link MAX_SPLIT_CARDS}
  */
@@ -39,10 +42,14 @@ export function splitEvenly(n: number): number[] | null {
     return null;
   }
 
-  const base = Math.floor(TARGET_POINTS / n);
-  const remainder = TARGET_POINTS - base * n;
+  const totalCents = Math.round(TARGET_POINTS * 100);
+  const baseCents = Math.floor(totalCents / n);
+  const remainderCents = totalCents - baseCents * n;
 
-  return Array.from({ length: n }, (_, index) => (index < remainder ? base + 1 : base));
+  return Array.from(
+    { length: n },
+    (_, index) => (index < remainderCents ? baseCents + 1 : baseCents) / 100,
+  );
 }
 
 /**
