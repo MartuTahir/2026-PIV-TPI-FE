@@ -49,7 +49,7 @@
       {{ 'badges.catalog.new' | t }}
     </generic-button>
     @if (canSuggest()) {
-      <generic-callout tone="info" [title]="'badges.suggested.title' | t">
+      <generic-callout class="suggested-offer" tone="info" [title]="'badges.suggested.title' | t">
         <p>{{ 'badges.suggested.description' | t }}</p>
         <generic-button action variant="secondary" size="sm" (click)="openSuggested()">
           {{ 'badges.suggested.create' | t }}

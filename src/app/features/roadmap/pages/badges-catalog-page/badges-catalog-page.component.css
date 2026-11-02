@@ -197,6 +197,11 @@
   border-style: dashed;
 }
 
+.suggested-offer {
+  display: block;
+  margin-bottom: var(--space-4);
+}
+
 /* Cards of the modal where the teacher picks which suggested badges to create. */
 .catalog-stats {
   display: block;

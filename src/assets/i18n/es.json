@@ -4043,8 +4043,8 @@
       "showRecommended": "Ver solo los recomendados"
     },
     "suggested": {
-      "title": "Tu curso no tiene insignias de XP, nivel ni racha",
-      "description": "Empezá creando las insignias sugeridas. Después podés cambiarlas o quitarlas.",
+      "title": "Podés sumar insignias de XP, nivel y racha",
+      "description": "Elegí las sugeridas que quieras agregar al curso. Después podés editarlas o quitarlas.",
       "create": "Crear insignias sugeridas",
       "creating": "Creando…",
       "panelTitle": "Insignias sugeridas",

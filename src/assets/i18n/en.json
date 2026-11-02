@@ -4043,8 +4043,8 @@
       "showRecommended": "See only the recommended"
     },
     "suggested": {
-      "title": "Your course has no XP, level or streak badges",
-      "description": "Start by creating the suggested badges. You can change or remove them afterwards.",
+      "title": "You can add XP, level and streak badges",
+      "description": "Choose which suggested badges to add to this course. You can edit or remove them later.",
       "create": "Create suggested badges",
       "creating": "Creating…",
       "panelTitle": "Suggested badges",
