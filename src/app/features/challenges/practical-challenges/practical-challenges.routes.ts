@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
-import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
+import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../../core/i18n';
 
 import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/practical-attempt-page.component';

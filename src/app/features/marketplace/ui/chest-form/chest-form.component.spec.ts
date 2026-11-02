@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ChestOfferOption } from '../../data-access/chest-prize-offers';
-import { ChestRequest } from '../../data-access/chest.models';
+import { ChestRequest, ChestResponse } from '../../data-access/chest.models';
+import { ItemIconPickerComponent } from '../item-icon-picker/item-icon-picker.component';
 import { ChestFormComponent } from './chest-form.component';
 
 const AVAILABLE = { state: 'ACTIVE', soldOut: false, blockedReason: null } as const;
@@ -115,6 +117,64 @@ describe('ChestFormComponent', () => {
     });
   }
 
+  it('sends the classic chest by default and the icon of the chest it edits', () => {
+    fillValidForm();
+    const emitted: ChestRequest[] = [];
+    component.save.subscribe(value => emitted.push(value));
+    component.onSubmit();
+    expect(emitted[0].iconShape).toBe(1);
+    expect(emitted[0].iconVariant).toBe('default');
+
+    component.iconShape.set(5);
+    component.iconVariant.set('amethyst');
+    component.onSubmit();
+    expect(emitted[1].iconShape).toBe(5);
+    expect(emitted[1].iconVariant).toBe('amethyst');
+  });
+
+  it('sends the exact icon of the chest it edits when the professor does not touch it', () => {
+    const initial: ChestResponse = {
+      chestId: 1,
+      courseId: 'course-1',
+      name: 'Cofre',
+      coinPrice: 100,
+      status: 'DRAFT',
+      showProbabilities: true,
+      rarityWeights: { common: 60, rare: 25, epic: 12, legendary: 3 },
+      iconShape: 1,
+      iconVariant: 'amber',
+      prizes: [],
+      warnings: [],
+      createdAt: '2026-10-31T10:00:00',
+      updatedAt: '2026-10-31T10:00:00',
+      version: 2,
+    };
+    fixture.componentRef.setInput('initialChest', initial);
+    fixture.detectChanges();
+    fillValidForm();
+    const emitted: ChestRequest[] = [];
+    component.save.subscribe(value => emitted.push(value));
+
+    component.onSubmit();
+
+    expect(emitted[0].iconShape).toBe(1);
+    expect(emitted[0].iconVariant).toBe('amber');
+  });
+
+  it('offers the colours of the picked shape and drops a colour the new shape hides', () => {
+    component.iconVariant.set('emerald');
+    const picker = fixture.debugElement.query(By.directive(ItemIconPickerComponent))
+      .componentInstance as ItemIconPickerComponent;
+
+    picker.shapeSelect.emit(4);
+    fixture.detectChanges();
+
+    expect(component.iconShape()).toBe(4);
+    expect(component.iconVariant()).toBe('default');
+    expect(picker.variants()).not.toContain('emerald');
+    expect(component.isDirty()).toBe(true);
+  });
+
   it('only removes the purchase limit when the toggle is disabled', () => {
     fillValidForm();
     component.limitMax.set(0);
@@ -176,6 +236,8 @@ describe('ChestFormComponent', () => {
       description: null,
       coinPrice: 100,
       showProbabilities: true,
+      iconShape: 1,
+      iconVariant: 'default',
       rarityWeights: {
         common: 60,
         rare: 25,

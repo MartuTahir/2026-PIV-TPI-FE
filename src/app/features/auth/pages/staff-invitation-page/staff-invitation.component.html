@@ -37,7 +37,7 @@
     >
       @if (registerPhase() === 'data') {
         @if (invitation(); as invite) {
-          <p class="meta">
+          <p class="meta meta-row">
             <generic-badge tone="primary">
               {{ 'auth.staffInvitation.registerTitle' | t: { role: roleName() } }}
             </generic-badge>
@@ -250,6 +250,7 @@
             type="submit"
             variant="primary"
             size="lg"
+            [block]="true"
             [disabled]="busy() || otpForm.invalid"
           >
             {{ 'auth.staffInvitation.otp.verify' | t }}
@@ -265,22 +266,23 @@
       </p>
     }
   } @else if (state() === 'signIn') {
-    <div class="actions">
+    <div class="actions actions-center">
       <a genericButton variant="primary" size="lg" routerLink="/login">
         {{ 'auth.staffInvitation.existing.action' | t }}
       </a>
     </div>
   } @else if (state() === 'login') {
-    <div class="actions">
+    <div class="actions actions-center">
       <generic-button variant="primary" size="lg" (click)="goToPortal()">
         {{ 'auth.staffInvitation.login.action' | t }}
       </generic-button>
     </div>
   } @else {
-    <p class="foot">
-      <a genericButton variant="link" size="sm" class="link" routerLink="/login">
+    <!-- The h1 of the card already names the error, so the state only adds the reason. -->
+    <app-error-state appearance="plain" [description]="message()">
+      <a stateAction genericButton variant="primary" size="lg" routerLink="/login">
         {{ 'auth.staffInvitation.signIn' | t }}
       </a>
-    </p>
+    </app-error-state>
   }
 </div>

@@ -5,6 +5,7 @@ import {
   TrackingAttempt,
   TrackingSnapshot,
   canAnnulAttempt,
+  isDelivered,
   trackingRows,
   trackingState,
   trackingStudentIds,
@@ -251,5 +252,37 @@ describe('submission tracking projection', () => {
       expect(canAnnulAttempt(attempt({ status }))).toBe(false);
     }
     expect(canAnnulAttempt(null)).toBe(false);
+  });
+});
+
+describe('isDelivered', () => {
+  it('is false while the student is still solving', () => {
+    expect(isDelivered({ status: 'PROVISIONING' })).toBe(false);
+    expect(isDelivered({ status: 'STARTED' })).toBe(false);
+  });
+
+  it('is true once delivered, whether it waits, was graded or failed', () => {
+    for (const status of ['SUBMITTED', 'EVALUATING', 'PENDING_MANUAL', 'COMPLETED', 'FAILED']) {
+      expect(
+        isDelivered({ status, closureReason: null, submittedAt: '2026-11-01T10:00:00Z' }),
+      ).toBe(true);
+    }
+  });
+
+  it('is false for a failed attempt closed without ever being delivered', () => {
+    for (const closureReason of ['CANCELLED', 'EXPIRED', 'ABANDONED']) {
+      expect(isDelivered({ status: 'FAILED', closureReason, submittedAt: null })).toBe(false);
+    }
+  });
+
+  it('is true for an expired attempt that was delivered, and when the date is unknown', () => {
+    expect(
+      isDelivered({
+        status: 'FAILED',
+        closureReason: 'EXPIRED',
+        submittedAt: '2026-11-01T10:00:00Z',
+      }),
+    ).toBe(true);
+    expect(isDelivered({ status: 'FAILED', closureReason: 'EXPIRED' })).toBe(true);
   });
 });

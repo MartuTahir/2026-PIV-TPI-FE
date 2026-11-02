@@ -1,11 +1,12 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 
-import { vi } from 'vitest';
+import { MockInstance, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { CourseLookupService } from '../../../../data-access/course-lookup.service';
+import { ALL_HISTORY_FROM } from '../../data-access/ingestion-monitor.model';
 import { IngestionMonitorService } from '../../data-access/ingestion-monitor.service';
 import {
   failure,
@@ -18,13 +19,16 @@ import {
 import {
   IngestionMonitorPageComponent,
   MONITOR_REFRESH_MS,
+  viewOf,
 } from './ingestion-monitor-page.component';
 
 describe('IngestionMonitorPageComponent', () => {
   let fixture: ComponentFixture<IngestionMonitorPageComponent>;
   let fakes: MonitorFakes;
+  let navigate: MockInstance<Router['navigate']>;
 
-  async function createFixture(team = ''): Promise<void> {
+  /** Opens the page with the given route inputs (`view`, `source`, `period` and the old `team`). */
+  async function createFixture(inputs: Record<string, string> = {}): Promise<void> {
     fakes = monitorFakes();
     await TestBed.configureTestingModule({
       imports: [IngestionMonitorPageComponent],
@@ -45,13 +49,20 @@ describe('IngestionMonitorPageComponent', () => {
         },
       })
       .compileComponents();
+    navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(IngestionMonitorPageComponent);
-    fixture.componentRef.setInput('team', team);
+    for (const [name, value] of Object.entries(inputs)) {
+      fixture.componentRef.setInput(name, value);
+    }
     fixture.detectChanges();
   }
 
   function text(): string {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  function element(selector: string): Element | null {
+    return (fixture.nativeElement as HTMLElement).querySelector(selector);
   }
 
   afterEach(() => vi.useRealTimers());
@@ -65,7 +76,7 @@ describe('IngestionMonitorPageComponent', () => {
     fixture.detectChanges();
 
     // THEN
-    const busy = (fixture.nativeElement as HTMLElement).querySelector('[aria-busy="true"]');
+    const busy = element('[aria-busy="true"]');
     expect(busy).not.toBeNull();
   });
 
@@ -88,7 +99,6 @@ describe('IngestionMonitorPageComponent', () => {
         }),
       ]),
     });
-    fakes.failures.set({ value: page([failure()]) });
     fixture.detectChanges();
 
     // THEN
@@ -99,29 +109,102 @@ describe('IngestionMonitorPageComponent', () => {
     expect(text()).toContain('1 de 2');
   });
 
-  it('sourceAction_opensTheListAndTakesTheReaderDownToIt', async () => {
+  it('noView_showsOnlyTheSourcesUnderTheSummary', async () => {
+    // GIVEN / WHEN
+    await createFixture();
+    fakes.overview.set({ value: overview([sourceOverview()]) });
+    fixture.detectChanges();
+
+    // THEN: the lists are views of their own, not panels under the sources
+    expect(element('app-ingestion-sources-table')).not.toBeNull();
+    expect(element('app-ingestion-failures-panel')).toBeNull();
+    expect(element('app-ingestion-history-panel')).toBeNull();
+  });
+
+  it('viewErrors_showsTheErrorsAloneWithTheWholeWidth', async () => {
+    // GIVEN / WHEN
+    await createFixture({ view: 'errors' });
+    fakes.overview.set({ value: overview([sourceOverview()]) });
+    fakes.failures.set({ value: page([failure()]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect(element('app-ingestion-failures-panel')).not.toBeNull();
+    expect(element('app-ingestion-sources-table')).toBeNull();
+    expect(element('a[aria-current="page"]')?.textContent?.trim()).toBe('Errores');
+  });
+
+  it('viewEvents_showsTheReceivedEvents', async () => {
+    // GIVEN / WHEN
+    await createFixture({ view: 'events' });
+    fakes.overview.set({ value: overview([sourceOverview()]) });
+    fixture.detectChanges();
+
+    // THEN
+    expect(element('app-ingestion-history-panel')).not.toBeNull();
+    expect(element('app-ingestion-sources-table')).toBeNull();
+  });
+
+  it('viewOf_unknownValue_isTheSources', () => {
+    expect(viewOf('errors')).toBe('failures');
+    expect(viewOf('events')).toBe('history');
+    expect(viewOf('')).toBe('sources');
+    expect(viewOf('anything')).toBe('sources');
+  });
+
+  it('views_carryThePeriodAndTheSourceInTheirLinks', async () => {
+    // GIVEN
+    await createFixture({ period: '7d', source: 'T03' });
+    fakes.overview.set({ value: overview([sourceOverview()]) });
+    fixture.detectChanges();
+
+    // WHEN
+    const links = [...(fixture.nativeElement as HTMLElement).querySelectorAll('a.tpi-tab')].map(
+      link => link.getAttribute('href'),
+    );
+
+    // THEN
+    expect(links).toEqual([
+      '/?period=7d&source=T03',
+      '/?view=errors&period=7d&source=T03',
+      '/?view=events&period=7d&source=T03',
+    ]);
+  });
+
+  it('sourceAction_opensThatViewFilteredBySource', async () => {
     // GIVEN
     await createFixture();
     fakes.overview.set({ value: overview([sourceOverview({ sourceTeam: 'T03' })]) });
     fixture.detectChanges();
-    const scrolled = vi.fn();
-    Element.prototype.scrollIntoView = scrolled;
+    navigate.mockClear();
 
     // WHEN
     (
       fixture.componentInstance as unknown as {
-        onSourceAction: (event: { sourceTeam: string; action: 'history' }) => void;
+        onSourceAction: (event: { sourceTeam: string; action: 'failures' }) => void;
       }
-    ).onSourceAction({ sourceTeam: 'T03', action: 'history' });
+    ).onSourceAction({ sourceTeam: 'T03', action: 'failures' });
+
+    // THEN: a new entry of the history, so the back button returns to the sources
+    expect(fixture.componentInstance.sourceTeam()).toBe('T03');
+    const extras = navigate.mock.calls.at(-1)?.[1];
+    expect(extras?.queryParams).toEqual({ view: 'errors', period: null, source: 'T03' });
+    expect(extras?.replaceUrl).toBeUndefined();
+  });
+
+  it('sourceChange_isWrittenToTheUrlWithoutANewHistoryEntry', async () => {
+    // GIVEN
+    await createFixture({ view: 'events' });
+    navigate.mockClear();
+
+    // WHEN
+    fixture.componentInstance.sourceTeam.set('T05');
     fixture.detectChanges();
-    await fixture.whenStable();
 
     // THEN
-    const panel = (fixture.nativeElement as HTMLElement).querySelector('[role="tabpanel"]');
-    expect(fixture.componentInstance.activeTab()).toBe('history');
-    expect(fixture.componentInstance.sourceTeam()).toBe('T03');
-    expect(scrolled).toHaveBeenCalled();
-    expect(document.activeElement).toBe(panel);
+    const extras = navigate.mock.calls.at(-1)?.[1];
+    expect(extras?.queryParams).toEqual({ view: 'events', period: null, source: 'T05' });
+    expect(extras?.replaceUrl).toBe(true);
   });
 
   it('refresh_isAutomaticWithoutAnUpdateButton', async () => {
@@ -167,19 +250,19 @@ describe('IngestionMonitorPageComponent', () => {
   });
 
   it('periodChangeThenReadFails_showsNoFigureOfThePreviousPeriod', async () => {
-    // GIVEN the figures of 24 h on screen
+    // GIVEN the figures of the whole history on screen
     await createFixture();
     fakes.overview.set({ value: overview([sourceOverview({ status: 'ACTIVE' })]) });
     fixture.detectChanges();
 
     // WHEN the admin picks 7 days and that read fails
-    fixture.componentInstance.period.set('7d');
+    fixture.componentInstance.selectedPeriod.set('7d');
     fixture.detectChanges();
     expect(text()).not.toContain('Funcionando');
     fakes.overview.set({ error: new Error('down') });
     fixture.detectChanges();
 
-    // THEN nothing of 24 h stays under "7 days": the error is the one of a first read
+    // THEN nothing of the previous period stays under "7 days": the error is the one of a first read
     expect(text()).not.toContain('Funcionando');
     expect(text()).toContain('No se pudo cargar el estado de los eventos');
   });
@@ -196,22 +279,39 @@ describe('IngestionMonitorPageComponent', () => {
     expect(text()).toContain('No se pudo cargar el estado de los eventos');
   });
 
-  it('routeTeam_opensTheHistoryFilteredBySource', async () => {
-    // GIVEN / WHEN
-    await createFixture('T02');
+  it('routeTeam_opensTheReceivedEventsFilteredBySource', async () => {
+    // GIVEN / WHEN: the old `ingestion/:team` link
+    await createFixture({ team: 'T02' });
     fakes.overview.set({ value: overview([sourceOverview({ sourceTeam: 'T02' })]) });
     fixture.detectChanges();
 
     // THEN
-    expect(fixture.componentInstance.activeTab()).toBe('history');
+    expect(fixture.componentInstance.activeView()).toBe('history');
     expect(fixture.componentInstance.sourceTeam()).toBe('T02');
+  });
+
+  it('noPeriod_opensTheWholeHistory', async () => {
+    // GIVEN / WHEN
+    await createFixture();
+
+    // THEN: the "Todo" option is the first one and the one chosen
+    expect(fixture.componentInstance.selectedPeriod()).toBe('all');
+    expect(fakes.overviewFrom[0]()).toBe(ALL_HISTORY_FROM);
+  });
+
+  it('unknownPeriod_opensTheWholeHistory', async () => {
+    // GIVEN / WHEN
+    await createFixture({ period: '3y' });
+
+    // THEN
+    expect(fixture.componentInstance.selectedPeriod()).toBe('all');
   });
 
   it('period_isTheChosenWindowEndingNow', async () => {
     // GIVEN
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(new Date('2026-10-28T12:00:00.500Z'));
-    await createFixture();
+    await createFixture({ period: '24h' });
 
     // WHEN
     const from = fakes.overviewFrom[0]();
@@ -224,7 +324,7 @@ describe('IngestionMonitorPageComponent', () => {
     // GIVEN
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(new Date('2026-10-28T12:00:00Z'));
-    await createFixture();
+    await createFixture({ period: '24h' });
     const before = fakes.overviewFrom[0]();
 
     // WHEN
@@ -235,11 +335,25 @@ describe('IngestionMonitorPageComponent', () => {
     expect(fakes.overviewFrom[0]()).not.toBe(before);
   });
 
+  it('polling_overTheWholeHistory_readsTheOverviewAgain', async () => {
+    // GIVEN: its start never moves, so the request alone would not change
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-10-28T12:00:00Z'));
+    await createFixture();
+
+    // WHEN
+    vi.setSystemTime(new Date('2026-10-28T12:00:10Z'));
+    vi.advanceTimersByTime(MONITOR_REFRESH_MS);
+
+    // THEN
+    expect(fakes.overview.reloadCalls).toBe(1);
+  });
+
   it('refreshTwiceInTheSameSecond_reloadsAnyway', async () => {
     // GIVEN
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(new Date('2026-10-28T12:00:00Z'));
-    await createFixture();
+    await createFixture({ period: '24h' });
 
     // WHEN
     fixture.componentInstance.refresh();

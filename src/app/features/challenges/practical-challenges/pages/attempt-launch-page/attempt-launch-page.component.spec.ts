@@ -7,6 +7,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  AccentService,
   AppearanceService,
   GenericCountdownTimer,
   PaletteService,
@@ -14,7 +15,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { AccentService } from '../../../../../core/accent/accent.service';
 
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
@@ -261,7 +261,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       TestBed.inject(ThemeService).theme.set('light');
       TestBed.inject(AppearanceService).appearance.set('arcade');
       TestBed.inject(PaletteService).palette.set('neon');
-      TestBed.inject(AccentService).accent.set('#10b981');
+      TestBed.inject(AccentService).set('#10b981');
       fixture.detectChanges();
       const initial = fixture.componentInstance.runCommand();
       if (!initial?.ok) throw new Error('Expected a valid launch command');
@@ -276,7 +276,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     it('keeps the launch command available when cosmetic settings are invalid', () => {
       render();
       click('request-command');
-      TestBed.inject(AccentService).accent.set('#invalid');
+      // The kit's AccentService ignores a colour that is not hex, so the palette carries the bad value.
+      TestBed.inject(PaletteService).palette.set('invalid' as never);
       fixture.detectChanges();
       const command = fixture.componentInstance.runCommand();
       if (!command?.ok) throw new Error('Expected the launch command without appearance');

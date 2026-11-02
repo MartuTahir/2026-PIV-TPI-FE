@@ -35,7 +35,11 @@ import { isChatUrl } from '../../../chat/data-access/chat-notification-target';
 import { isPlaceholderPersonName } from '../../../chat/data-access/person-name';
 import { ChatPanelStateService } from '../../../chat/data-access/chat-panel-state.service';
 import { NotificationNavigatorService } from '../../data-access/notification-navigator.service';
-import { chatNotificationAuthorId, chatNotificationTitle } from '../../data-access/chat-bell-title';
+import { chatNotificationAuthorId } from '../../data-access/chat-bell-title';
+import {
+  resolveNotificationBody,
+  resolveNotificationTitle,
+} from '../../data-access/notification-localization';
 import { type UserNotification } from '../../data-access/models/notification.model';
 import { ChatNoticeDetails } from '../../data-access/chat-notice-details';
 import { filterTabLabel } from '../../data-access/notification-category-label';
@@ -244,14 +248,14 @@ export class NotificationBellComponent {
   }
 
   itemBody(item: UserNotification): string {
-    return this.notices.messageOf(item);
+    return resolveNotificationBody(item, this.i18n, this.notices.messageOf(item));
   }
 
   itemTitle(item: UserNotification): string {
     const authorId = chatNotificationAuthorId(item.title);
     const lookedUp = this.names.nameOf(authorId);
     const name = this.notices.nameFor(authorId) ?? lookedUp;
-    const title = chatNotificationTitle(item.title, name, item.notificationType, this.i18n);
+    const title = resolveNotificationTitle(item, this.i18n, name);
     if (name && isPlaceholderPersonName(title)) return name;
     return isPlaceholderPersonName(title) ? this.i18n.t('notifications.untitled') : title;
   }

@@ -15,6 +15,8 @@ export interface Skyline {
   clouds: THREE.Sprite[];
   /** Everything added to the scene, to dispose on destroy. */
   objs: THREE.Object3D[];
+  /** The silhouette skyscrapers instanced mesh. */
+  shell?: THREE.InstancedMesh;
 }
 
 const CLOUD_TINTS = [0x6d28d9, 0x3b82f6, 0x8b5cf6, 0x1d4ed8, 0xc026d3];
@@ -282,6 +284,7 @@ export function buildSkyline(c: SkylineContext): Skyline {
     c.scene,
   );
   out.objs.push(silhouettes);
+  out.shell = silhouettes;
 
   // The service already toggles skylineClouds. A non-rendered sprite is the static FX root;
   // amp=0 keeps its children fixed when driftClouds updates ordinary cloud sprites.

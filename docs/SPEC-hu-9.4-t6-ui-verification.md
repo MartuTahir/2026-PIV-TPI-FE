@@ -1,6 +1,6 @@
 # SPEC: HU-9.4-T6 — Verificación de UI (Decisión 18)
 
-> **Histórico:** este SPEC describe el dry-run de «Ejecución y límites» (HU-9.2-T8 / HU-9.4). La #1436 sacó de la pantalla la sección «Probar y publicar» (`dry-run-panel`, `dry-run-section`) y la #1512 (issue #1454) borró el resto del código (`auto-grading/data-access/dry-run/`) y las claves `autoGrading.dryRun.*`. Nada de lo que sigue describe el front actual; la implementación queda en el historial de Git.
+> **Histórico:** este SPEC describe el dry-run de «Ejecución y límites» (HU-9.2-T8 / HU-9.4). La #1436 sacó de la pantalla la sección «Probar y publicar» (`dry-run-panel`, `dry-run-section`) y la #1512 (issue #1454) borró el resto del código (`auto-grading/data-access/dry-run/`) y las claves `autoGrading.dryRun.*`; después se quitaron también los textos `errors.byCode.SANDBOX_DRY_RUN_*`. Nada de lo que sigue describe el front actual; la implementación queda en el historial de Git.
 
 ## 1. Contexto y Objetivos
 
