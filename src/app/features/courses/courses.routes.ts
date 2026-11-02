@@ -510,7 +510,7 @@ export const COURSES_ROUTES: Routes = [
         // The queue is the theoretical one: its backend asks for the theoretical correction code.
         canMatch: [permissionGuard('correctTheoreticalAnswers')],
         canActivate: [cohortProfessorGuard],
-        canDeactivate: [leaveConfirmationGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('../challenges/theoretical-challenges/pages/manual-correction-page/manual-correction-page.component').then(
             m => m.ManualCorrectionPageComponent,
