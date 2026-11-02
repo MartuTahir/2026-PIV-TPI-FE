@@ -1930,25 +1930,31 @@ export class RoadmapSectionNodesComponent {
     challengeId: string,
     publishVisible: boolean | undefined,
   ): void {
-    this.challenges.getOwnChallenges({ size: CATALOG_PAGE_SIZE }).subscribe({
-      next: page => {
-        const challenge = page.content.find(c => c.id === challengeId);
-        if (!challenge || challenge.status === 'ARCHIVED') {
-          this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
-          return;
-        }
-        const published = challenge.status === 'PUBLISHED';
-        this.feedback.ok(
-          this.i18n.t(
-            published ? 'roadmapNodes.linkedChallengeReady' : 'roadmapNodes.linkedChallengeDraft',
-            { name: challenge.title },
-          ),
-        );
-        if (published && publishVisible) this.store.updateAvailability(nodeId, true);
-        else this.store.reload();
-      },
-      error: () => this.store.reload(),
-    });
+    // A failed lookup only reloads the store: the node keeps what it had, so no toast.
+    this.challenges
+      .getOwnChallenges(
+        { size: CATALOG_PAGE_SIZE },
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
+      )
+      .subscribe({
+        next: page => {
+          const challenge = page.content.find(c => c.id === challengeId);
+          if (!challenge || challenge.status === 'ARCHIVED') {
+            this.feedback.error(this.i18n.t('roadmapNodes.createdChallengeMissing'));
+            return;
+          }
+          const published = challenge.status === 'PUBLISHED';
+          this.feedback.ok(
+            this.i18n.t(
+              published ? 'roadmapNodes.linkedChallengeReady' : 'roadmapNodes.linkedChallengeDraft',
+              { name: challenge.title },
+            ),
+          );
+          if (published && publishVisible) this.store.updateAvailability(nodeId, true);
+          else this.store.reload();
+        },
+        error: () => this.store.reload(),
+      });
   }
 
   private assignCreatedChallenge(unitId: string): void {

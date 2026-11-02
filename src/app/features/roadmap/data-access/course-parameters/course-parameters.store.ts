@@ -1,6 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 
-import { HttpGenericService } from '../../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../../core/http';
 import type { ApiResponse } from '../../../../core/models/api-response.model';
 import { RoadmapStore } from '../roadmap/roadmap.store';
 import {
@@ -25,7 +25,11 @@ export class CourseParametersStore {
   private readonly resource = this.http.resource<ApiResponse<BackendEffectiveParameters>>(() => {
     const id = this.roadmapStore.courseCohortId();
     return id
-      ? { url: `/roadmap/courses/${encodeURIComponent(id)}/effective-parameters` }
+      ? {
+          url: `/roadmap/courses/${encodeURIComponent(id)}/effective-parameters`,
+          // A failed read falls back to the platform base (see parameters): no toast.
+          context: skipErrorToast(),
+        }
       : undefined;
   });
 
