@@ -4,8 +4,8 @@ import {
   computed,
   inject,
   input,
+  model,
   output,
-  signal,
 } from '@angular/core';
 
 import { Router } from '@angular/router';
@@ -227,10 +227,10 @@ export class StudentCoursesComponent {
   /** The student opens a course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
 
-  readonly tab = signal<StudentCourseTab>('active');
-  readonly sort = signal<StudentCourseSort>('recent');
-  readonly search = signal('');
-  readonly view = signal<ViewMode>('cards');
+  readonly tab = model<StudentCourseTab>('active');
+  readonly sort = model<StudentCourseSort>('recent');
+  readonly search = model('');
+  readonly view = model<ViewMode>('cards');
 
   readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
@@ -275,7 +275,6 @@ export class StudentCoursesComponent {
       this.courses(),
       this.tab(),
       this.sort(),
-      this.search(),
       getCourseAccessTimestamps(),
       this.i18n.locale(),
     ),

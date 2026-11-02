@@ -373,15 +373,20 @@ export class CoursesService {
   /**
    * Declarative query resource to fetch the cohorts of the authenticated user
    * (any role, see {@link getMyCohorts}).
-   * Dynamically tracks signal reads for status, page, and size.
+   * Dynamically tracks signal reads for status, page, size, and server-side search.
    * `quiet` skips the global toast for a screen that shows the load error itself.
    */
   getMyCohortsResource(
     statusSignal?: () => CohortStatus | 'ALL' | null | undefined,
     pageSignal?: () => number,
     sizeSignal?: () => number,
+    searchOrOptions?: (() => string) | { quiet?: boolean },
     options: { quiet?: boolean } = {},
   ): HttpResourceRef<CourseCohortPageResponse | undefined> {
+    const searchSignal = typeof searchOrOptions === 'function' ? searchOrOptions : undefined;
+    const effectiveOptions =
+      typeof searchOrOptions === 'object' && searchOrOptions !== null ? searchOrOptions : options;
+
     return this.httpService.resource<CourseCohortPageResponse>(() => {
       const status = statusSignal?.();
       const page = pageSignal?.() ?? 0;
@@ -392,9 +397,11 @@ export class CoursesService {
       if (status && status !== 'ALL') {
         params.set('status', status);
       }
+      const search = searchSignal?.().trim();
+      if (search && search.length >= 3) params.set('search', search);
       return {
         url: `/course/course-cohorts/me?${params.toString()}`,
-        ...quietOptions(options.quiet),
+        ...quietOptions(effectiveOptions.quiet),
       };
     });
   }
