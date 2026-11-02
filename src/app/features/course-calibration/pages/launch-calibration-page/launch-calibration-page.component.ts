@@ -276,11 +276,18 @@ export class LaunchCalibrationPageComponent {
     () => this.activeRun.value()?.rubric_version_id ?? null,
   );
 
+  /** The last starts read, kept while a refresh fails so the history and its polling go on. */
+  private readonly knownGroups = linkedSignal<
+    { courseId: string | undefined; items: StabilityGroup[] | undefined },
+    StabilityGroup[]
+  >({
+    source: () => ({ courseId: this.courseId(), items: this.groups.value()?.items }),
+    computation: ({ courseId, items }, previous) =>
+      items ?? (previous && previous.source.courseId === courseId ? previous.value : []),
+  });
   /** The starts of the course, newest first. */
   private readonly allGroups = computed(() =>
-    [...(this.groups.value()?.items ?? [])].sort((a, b) =>
-      (b.created_at ?? '').localeCompare(a.created_at ?? ''),
-    ),
+    [...this.knownGroups()].sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
   );
   readonly total = computed(() => this.allGroups().length);
   readonly firstLoad = computed(() => !this.groups.value() && this.groups.isLoading());
