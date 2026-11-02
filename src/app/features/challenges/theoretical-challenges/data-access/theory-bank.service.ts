@@ -255,6 +255,7 @@ export class TheoryBankService {
       const { url, params } = bankPageRequest({ ...query, page: index, size: BANK_MAX_PAGE_SIZE });
       return this.httpService.get<BankPage<TheoryItemSummary>>(url, {
         params: params as Record<string, string | number>,
+        context: inlineErrors(),
       });
     };
     return page(0).pipe(

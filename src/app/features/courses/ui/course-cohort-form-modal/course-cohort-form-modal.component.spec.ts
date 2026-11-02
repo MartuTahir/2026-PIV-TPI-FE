@@ -16,6 +16,7 @@ import {
   ProfessorOption,
 } from './course-cohort-form-modal.component';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
+import type { TheoryItemSummary } from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 
 class MockAuthService {
   readonly currentUser = signal<{
@@ -91,6 +92,18 @@ const MOCK_CLONE_ROADMAP: Roadmap = {
     },
   ],
 };
+
+const MOCK_QUESTIONS: TheoryItemSummary[] = [1, 2].map(itemId => ({
+  itemId,
+  itemVersionId: itemId + 10,
+  versionNumber: 1,
+  statement: `Question ${itemId}`,
+  type: 'TRUE_FALSE',
+  authorId: 'professor-1',
+  totalVersions: 1,
+  createdAt: '2026-11-01T00:00:00Z',
+  usedInContents: 0,
+}));
 
 describe('CourseCohortFormModalComponent', () => {
   let component: CourseCohortFormModalComponent;
@@ -396,6 +409,25 @@ describe('CourseCohortFormModalComponent', () => {
     expect(component.selectedCloneSectionIds()).toEqual(new Set(['section-1']));
     expect(component.selectedCloneMaterialIds()).toEqual(new Set(['material-1']));
     expect(component.selectedCloneActivityIds()).toEqual(new Set(['challenge-node-1']));
+  });
+
+  it('lists the source question bank and allows selecting any subset independently', () => {
+    component.setCreationMode('CLONE');
+    component.selectOriginCohort(MOCK_EXISTING_COHORTS[0]);
+    fixture.componentRef.setInput('originQuestions', MOCK_QUESTIONS);
+    component.isCloneQuestionsDisclosureOpen.set(true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Question 1');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Question 2');
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set([1, 2]));
+
+    component.setCloneQuestionSelected(2, false);
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set([1]));
+    component.clearCloneQuestionsSelection();
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set());
+    component.selectAllCloneQuestions();
+    expect(component.selectedCloneQuestionIds()).toEqual(new Set([1, 2]));
   });
 
   it('shows a reading node with linked material even when the content list is empty', () => {
@@ -885,6 +917,7 @@ describe('CourseCohortFormModalComponent', () => {
             sectionIds: readonly string[];
             materialIds: readonly string[];
             activityIds: readonly string[];
+            questionIds: readonly number[];
           };
         }
       | undefined;
@@ -917,7 +950,9 @@ describe('CourseCohortFormModalComponent', () => {
     component.startDate.set('2027-04-01');
     component.endDate.set('2027-07-31');
     fixture.componentRef.setInput('originRoadmap', MOCK_CLONE_ROADMAP);
+    fixture.componentRef.setInput('originQuestions', MOCK_QUESTIONS);
     fixture.detectChanges();
+    component.setCloneQuestionSelected(2, false);
 
     component.submit(new Event('submit') as SubmitEvent);
 
@@ -944,6 +979,7 @@ describe('CourseCohortFormModalComponent', () => {
         sectionIds: ['section-1'],
         materialIds: ['material-1'],
         activityIds: ['challenge-node-1'],
+        questionIds: [1],
       },
     });
   });

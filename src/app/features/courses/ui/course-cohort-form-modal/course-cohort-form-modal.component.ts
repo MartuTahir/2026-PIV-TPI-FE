@@ -39,6 +39,10 @@ import {
 import { AuthService } from '../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { errorCodeMessageKey } from '../../../../core/models/problem-details.model';
+import {
+  theoryItemTypeLabel,
+  type TheoryItemSummary,
+} from '../../../challenges/theoretical-challenges/data-access/theory-bank.models';
 import { CourseBaseResponse } from '../../data-access/course-base.models';
 import type { CourseContent } from '../../data-access/course-content.models';
 import {
@@ -82,6 +86,7 @@ export interface CloneCourseContentSelection {
   readonly sectionIds: readonly string[];
   readonly materialIds: readonly string[];
   readonly activityIds: readonly string[];
+  readonly questionIds: readonly number[];
 }
 
 export interface ProfessorOption {
@@ -440,6 +445,73 @@ function cohortYear(startDate: string): number {
                         }
                       </div>
                     </generic-disclosure>
+                  }
+                  @if (selectedOriginCohortId()) {
+                    @if (originQuestionsLoading()) {
+                      <p role="status">{{ 'courses.cohortForm.cloneQuestionsLoading' | t }}</p>
+                    } @else if (originQuestionsError()) {
+                      <generic-callout
+                        tone="danger"
+                        [title]="'courses.cohortForm.cloneQuestionsTitle' | t"
+                      >
+                        <p>{{ originQuestionsError() }}</p>
+                        <generic-button
+                          action
+                          variant="ghost"
+                          size="sm"
+                          (click)="loadRetried.emit()"
+                        >
+                          {{ 'common.actions.retry' | t }}
+                        </generic-button>
+                      </generic-callout>
+                    } @else {
+                      <generic-disclosure
+                        [title]="'courses.cohortForm.cloneQuestionsTitle' | t"
+                        [summary]="'courses.cohortForm.cloneQuestionsHelp' | t"
+                        [count]="originQuestions().length"
+                        [(open)]="isCloneQuestionsDisclosureOpen"
+                      >
+                        <generic-button
+                          disclosureActions
+                          variant="link"
+                          size="sm"
+                          [disabled]="submitting() || originQuestions().length === 0"
+                          (click)="selectAllCloneQuestions()"
+                        >
+                          {{ 'courses.cohortForm.cloneContentAll' | t }}
+                        </generic-button>
+                        <generic-button
+                          disclosureActions
+                          variant="link"
+                          size="sm"
+                          [disabled]="submitting() || originQuestions().length === 0"
+                          (click)="clearCloneQuestionsSelection()"
+                        >
+                          {{ 'courses.cohortForm.cloneContentNone' | t }}
+                        </generic-button>
+                        @if (originQuestions().length === 0) {
+                          <p>{{ 'courses.cohortForm.cloneQuestionsEmpty' | t }}</p>
+                        } @else {
+                          <div class="clone-content-picker clone-question-picker">
+                            @for (question of originQuestions(); track question.itemId) {
+                              <div class="clone-content-item">
+                                <generic-checkbox
+                                  [label]="question.statement"
+                                  [checked]="isCloneQuestionSelected(question.itemId)"
+                                  [disabled]="submitting()"
+                                  (checkedChange)="
+                                    setCloneQuestionSelected(question.itemId, $event)
+                                  "
+                                />
+                                <generic-badge tone="secondary">
+                                  {{ questionTypeLabel(question.type) }}
+                                </generic-badge>
+                              </div>
+                            }
+                          </div>
+                        }
+                      </generic-disclosure>
+                    }
                   }
                 </div>
               </div>
@@ -1018,7 +1090,9 @@ function cohortYear(startDate: string): number {
                 submitting() ||
                 (creationMode() === 'NEW' && courseBases().length === 0) ||
                 (creationMode() === 'CLONE' &&
-                  (originRoadmapLoading() || !!originRoadmapError() || !originRoadmap()))
+                  (originRoadmapLoading() || !!originRoadmapError() || !originRoadmap())) ||
+                (creationMode() === 'CLONE' &&
+                  (originQuestionsLoading() || !!originQuestionsError()))
               "
             >
               {{
@@ -1314,6 +1388,9 @@ export class CourseCohortFormModalComponent {
   readonly originMaterials = input<CourseContent[]>([]);
   readonly originRoadmapLoading = input(false);
   readonly originRoadmapError = input('');
+  readonly originQuestions = input<TheoryItemSummary[]>([]);
+  readonly originQuestionsLoading = input(false);
+  readonly originQuestionsError = input('');
   readonly courseBases = input<CourseBaseResponse[]>([]);
   readonly professors = input<ProfessorOption[]>([]);
   readonly initialCourseBaseId = input<string>('');
@@ -1367,7 +1444,9 @@ export class CourseCohortFormModalComponent {
   readonly selectedCloneSectionIds = signal<ReadonlySet<string>>(new Set());
   readonly selectedCloneMaterialIds = signal<ReadonlySet<string>>(new Set());
   readonly selectedCloneActivityIds = signal<ReadonlySet<string>>(new Set());
+  readonly selectedCloneQuestionIds = signal<ReadonlySet<number>>(new Set());
   readonly isCloneContentDisclosureOpen = signal(true);
+  readonly isCloneQuestionsDisclosureOpen = signal(false);
   readonly openCloneSections = signal<Readonly<Record<string, boolean>>>({});
   readonly cloneSections = computed(() => {
     const roadmap = this.originRoadmap();
@@ -1935,6 +2014,11 @@ export class CourseCohortFormModalComponent {
     });
 
     effect(() => {
+      const questions = this.originQuestions();
+      untracked(() => this.selectedCloneQuestionIds.set(new Set(questions.map(q => q.itemId))));
+    });
+
+    effect(() => {
       if (!this.canEnableAi()) {
         this.aiEnabled.set(false);
       }
@@ -2082,6 +2166,32 @@ export class CourseCohortFormModalComponent {
 
   isCloneActivitySelected(activityId: string): boolean {
     return this.selectedCloneActivityIds().has(activityId);
+  }
+
+  questionTypeLabel(type: string): string {
+    this.i18n.lang();
+    return theoryItemTypeLabel(this.i18n, type);
+  }
+
+  isCloneQuestionSelected(questionId: number): boolean {
+    return this.selectedCloneQuestionIds().has(questionId);
+  }
+
+  setCloneQuestionSelected(questionId: number, checked: boolean): void {
+    const selected = new Set(this.selectedCloneQuestionIds());
+    if (checked) selected.add(questionId);
+    else selected.delete(questionId);
+    this.selectedCloneQuestionIds.set(selected);
+  }
+
+  selectAllCloneQuestions(): void {
+    this.selectedCloneQuestionIds.set(
+      new Set(this.originQuestions().map(question => question.itemId)),
+    );
+  }
+
+  clearCloneQuestionsSelection(): void {
+    this.selectedCloneQuestionIds.set(new Set());
   }
 
   selectAllCloneContent(): void {
@@ -2433,6 +2543,7 @@ export class CourseCohortFormModalComponent {
           sectionIds: [...this.selectedCloneSectionIds()],
           materialIds: [...this.selectedCloneMaterialIds()],
           activityIds: [...this.selectedCloneActivityIds()],
+          questionIds: [...this.selectedCloneQuestionIds()],
         },
         payload: {
           startDate: this.startDate().trim(),
