@@ -338,7 +338,8 @@ export class StudentAttemptsService {
     return from(studentIds).pipe(
       mergeMap(
         studentId =>
-          this.profileService.getPublicProfile(studentId).pipe(
+          // A missing profile only leaves the student unnamed: no toast per student.
+          this.profileService.getPublicProfile(studentId, { quiet: true }).pipe(
             map((profile): [string, PublicProfile | null] => [studentId, profile]),
             catchError((): Observable<[string, PublicProfile | null]> => of([studentId, null])),
           ),
