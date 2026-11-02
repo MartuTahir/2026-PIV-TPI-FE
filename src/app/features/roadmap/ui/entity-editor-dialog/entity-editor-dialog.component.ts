@@ -14,7 +14,6 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, map } from 'rxjs';
 
-import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ResolvedPersonNameComponent } from '../../../chat/ui/resolved-person-name/resolved-person-name.component';
 
 import {
@@ -554,7 +553,6 @@ export class EntityEditorDialogComponent implements OnInit {
   readonly challengeSelected = output<string>();
 
   private readonly i18n = inject(I18nPort);
-  private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly correctorRubricService = inject(AiCorrectorRubricService);
   private readonly document = inject(DOCUMENT);
@@ -1152,14 +1150,11 @@ export class EntityEditorDialogComponent implements OnInit {
   /** The node editor is split in tabs; the other kinds keep their short form in one column. */
   readonly showTabs = computed(() => this.kind() === 'node');
 
-  /** Whoever holds `viewNodeEditLog` sees the history; a node never saved has none. */
-  readonly showHistory = computed(
-    () =>
-      this.kind() === 'node' &&
-      !this.isNew() &&
-      !!this.nodeId() &&
-      this.permissions.can('viewNodeEditLog'),
-  );
+  /**
+   * The node edit history is hidden for every profile (PR #2058 review). The tab, its panel and
+   * the log load stay behind this switch, so turning it on again brings them back.
+   */
+  readonly showHistory = computed(() => false);
 
   /**
    * Tabs of the node editor. Rules only exist once the node has something it can require; the

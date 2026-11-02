@@ -112,13 +112,6 @@ const RULES = {
    * roadmap (`roadmap.graph.write`). The STUDENT pack lacks it, so a typed URL leads nowhere.
    */
   editRoadmap: ['PROFESSOR', 'GESTOR', 'ADMIN'],
-  /**
-   * The edit history of a roadmap node (`GET /nodes/{id}/edit-log`, `roadmap.graph-tools.read`).
-   * The backend also answers the owner PROFESSOR; the product shows the tab to GESTOR and ADMIN
-   * only. It is role-bound: the role and the code must both hold, so the PROFESSOR pack, which
-   * carries the code for other tools, never opens it.
-   */
-  viewNodeEditLog: ['GESTOR', 'ADMIN'],
   createStaffInvitations: ['ADMIN', 'GESTOR'],
   createUsers: ['ADMIN'],
   inviteUsers: ['ADMIN', 'GESTOR'],
@@ -313,6 +306,19 @@ const RULES = {
    * `llm.budget.read`, legacy roles ADMIN, GESTOR and PROFESSOR).
    */
   readCohortAiConsumption: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
+   * Approval, score distribution and challenge difficulty of the cohort summary tab. Computed from
+   * Motor's `GET /courses/{id}/grades/matrix` (`engine-challenge.grade-roster.read`, legacy roles
+   * PROFESSOR, ADMIN and GESTOR), plus the Roadmap graph and the Courses roster the gradebook
+   * already reads. Re-check it when the block moves to `grades/summary` (E1).
+   */
+  readCohortGradesSummary: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
+   * Practical deliveries, late ones and tutor usage of the cohort summary tab (Prácticos
+   * `GET /courses/{id}/attempts/summary`, `practical-challenge.course-attempt-summary.read`, legacy
+   * roles PROFESSOR, ADMIN and GESTOR).
+   */
+  readCohortPracticalSummary: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` authorizes STUDENT by role). */
   viewOwnInventory: ['STUDENT'],
   /**
@@ -443,9 +449,6 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'readCohortById',
   // `/me/items` is authorized by the STUDENT role; a catalogue snapshot must not hide it.
   'viewOwnInventory',
-  // `roadmap.graph-tools.read` also guards structure checks and course parameters, so the PROFESSOR
-  // pack holds it; the product shows the node history to GESTOR and ADMIN only.
-  'viewNodeEditLog',
   // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
   'correctTheoreticalAnswers',
   'resolveTheoreticalIntegrity',
@@ -483,7 +486,6 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageUsers: ['users.users.write'],
   openBackoffice: ['users.users.write'],
   editRoadmap: ['roadmap.graph.write'],
-  viewNodeEditLog: ['roadmap.graph-tools.read'],
   createStaffInvitations: ['users.staff-invitations.write'],
   createUsers: ['users.users.create'],
   inviteUsers: ['users.whitelist.write'],
@@ -525,6 +527,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readCohortRiskSummary: ['backoffice.reports.read'],
   readCohortSurveyKpis: ['backoffice.csat.read'],
   readCohortAiConsumption: ['llm.budget.read'],
+  readCohortGradesSummary: ['engine-challenge.grade-roster.read'],
+  readCohortPracticalSummary: ['practical-challenge.course-attempt-summary.read'],
   viewCourseCalibration: ['llm.calibrations.read'],
   readCourseRubrics: ['llm.rubric.read'],
   readCourseGoldenSets: ['llm.golden-set.read'],
