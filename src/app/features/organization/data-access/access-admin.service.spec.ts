@@ -151,7 +151,6 @@ describe('AccessAdminService', () => {
   it('creates organization packs with the API contract field names', () => {
     service
       .createOrganizationPack({
-        key: 'limited-observer',
         name: 'Observador',
         description: 'Solo lectura',
         permissions: ['users.users.read'],
@@ -161,7 +160,6 @@ describe('AccessAdminService', () => {
     const request = http.expectOne(API.organizationPacks);
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
-      key: 'limited-observer',
       name: 'Observador',
       description: 'Solo lectura',
       permissions: ['users.users.read'],
@@ -171,7 +169,6 @@ describe('AccessAdminService', () => {
 
   it('creates, edits, and deletes platform packs through the platform scope', () => {
     const definition = {
-      key: 'platform-observer',
       name: 'Platform observer',
       description: 'Read-only platform access',
       permissions: ['platform.account.read'],

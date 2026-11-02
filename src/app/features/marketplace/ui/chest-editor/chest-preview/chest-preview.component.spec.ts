@@ -20,6 +20,20 @@ describe('ChestPreviewComponent', () => {
     fixture = TestBed.createComponent(ChestPreviewComponent);
   });
 
+  it('draws the icon picked in the form', () => {
+    const art = (iconShape: number): string => {
+      fixture.componentRef.setInput('form', { ...emptyChestEditorForm(), iconShape });
+      fixture.detectChanges();
+      return (
+        (fixture.nativeElement as HTMLElement).querySelector('.chest-art-wrap svg')?.innerHTML ?? ''
+      );
+    };
+    const classic = art(1);
+
+    expect(classic).not.toBe('');
+    expect(art(3)).not.toBe(classic);
+  });
+
   it('renders fallback title and placeholder price when empty', () => {
     fixture.componentRef.setInput('form', emptyChestEditorForm());
     fixture.detectChanges();

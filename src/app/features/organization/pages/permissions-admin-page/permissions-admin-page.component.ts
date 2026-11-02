@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -33,6 +41,7 @@ import type {
 } from '@2026-p4-fe/ui';
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
+import { focusFirstInvalid } from '../../../../core/forms';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import {
   BreadcrumbService,
@@ -63,7 +72,6 @@ import {
 } from '../../ui/permission-browser/permission-browser.component';
 
 /** Same limits as `PackWriteRequests` in Users. */
-const KEY_MAX_LENGTH = 60;
 const NAME_MAX_LENGTH = 120;
 const DESCRIPTION_MAX_LENGTH = 500;
 
@@ -93,6 +101,14 @@ function mutationErrorKey(error: unknown): string {
     default:
       return 'organization.permissions.errors.generic';
   }
+}
+
+/** Same comparison as the backend: case and accents do not make a name different. */
+function comparableName(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase();
 }
 
 function toCamel(value: string): string {
@@ -143,6 +159,8 @@ export class PermissionsAdminPageComponent {
   private readonly service = inject(AccessAdminService);
   private readonly toast = inject(ToastService);
   private readonly capabilities = inject(UserCapabilitiesService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
 
   protected readonly scope: AccessScope =
     this.route.snapshot.data['scope'] === 'platform' ? 'platform' : 'organization';
@@ -162,7 +180,6 @@ export class PermissionsAdminPageComponent {
   protected readonly detailPack = signal<PermissionPack | null>(null);
 
   protected readonly editingPackId = signal<string | null>(null);
-  protected readonly packKey = signal('');
   protected readonly packNameInput = signal('');
   protected readonly packDescriptionInput = signal('');
   protected readonly createFrom = signal('');
@@ -171,6 +188,8 @@ export class PermissionsAdminPageComponent {
   protected readonly selectedCodes = signal<ReadonlySet<string>>(new Set<string>());
   protected readonly savingPack = signal(false);
   protected readonly packSubmitted = signal(false);
+  /** The name the backend refused; the field stops showing the error once it says something else. */
+  private readonly rejectedName = signal('');
 
   protected readonly deleteTarget = signal<PermissionPack | null>(null);
   protected readonly deleteConfirmationOpen = signal(false);
@@ -234,9 +253,7 @@ export class PermissionsAdminPageComponent {
         (type.length === 0 || type.includes(this.isCustomPack(pack) ? 'custom' : 'base')) &&
         (defaultFor.length === 0 || defaultFor.includes(role ?? 'none')) &&
         (!text ||
-          `${this.packName(pack)} ${pack.key} ${this.packDescription(pack)}`
-            .toLowerCase()
-            .includes(text))
+          `${this.packName(pack)} ${this.packDescription(pack)}`.toLowerCase().includes(text))
       );
     });
   });
@@ -288,7 +305,6 @@ export class PermissionsAdminPageComponent {
       return {
         packId: pack.id,
         name: this.packName(pack),
-        key: pack.key,
         description: this.packDescription(pack),
         type: this.packTypeLabel(pack),
         modified: pack.customized === true,
@@ -315,11 +331,15 @@ export class PermissionsAdminPageComponent {
       .filter(item => !(hideGovernance && ADMIN_GOVERNANCE.has(item.code)))
       .map(item => ({ ...item, locked: !this.capabilities.has(item.code) }));
   });
-  protected readonly keyError = computed(() =>
-    this.fieldProblem(this.packKey(), KEY_MAX_LENGTH, 'keyTooLong'),
-  );
-  protected readonly nameError = computed(() =>
-    this.fieldProblem(this.packNameInput(), NAME_MAX_LENGTH, 'nameTooLong'),
+  private readonly nameTaken = computed(() => {
+    const name = comparableName(this.packNameInput().trim());
+    if (!name || this.fieldsLocked()) return false;
+    return name === this.rejectedName() || this.nameIsTaken(name, this.editingPackId());
+  });
+  protected readonly nameError = computed(
+    () =>
+      this.fieldProblem(this.packNameInput(), NAME_MAX_LENGTH, 'nameTooLong') ||
+      (this.nameTaken() ? this.i18n.t('organization.permissions.validation.nameTaken') : ''),
   );
   protected readonly descriptionError = computed(() =>
     this.packDescriptionInput().trim().length > DESCRIPTION_MAX_LENGTH
@@ -562,7 +582,6 @@ export class PermissionsAdminPageComponent {
     this.detailPack.set(null);
     this.resetEditor();
     this.editingPackId.set(pack.id);
-    this.packKey.set(pack.key);
     this.packNameInput.set(pack.name);
     this.packDescriptionInput.set(pack.description ?? '');
     this.defaultRole.set(this.packDefaultRole(pack) ?? '');
@@ -614,16 +633,15 @@ export class PermissionsAdminPageComponent {
   protected savePack(): void {
     if (!this.canManage() || this.savingPack()) return;
     this.packSubmitted.set(true);
-    const key = this.packKey().trim();
     const name = this.packNameInput().trim();
     const description = this.packDescriptionInput().trim();
     const permissions = [...this.selectedCodes()].filter(code => this.scopedCodes().has(code));
     const editingId = this.editingPackId();
-    if ((!editingId && (!key || !name)) || permissions.length === 0) {
+    if ((!editingId && !name) || permissions.length === 0) {
       this.toast.error(this.i18n.t('organization.permissions.toasts.required'));
       return;
     }
-    if (key.length > KEY_MAX_LENGTH || name.length > NAME_MAX_LENGTH) {
+    if (name.length > NAME_MAX_LENGTH) {
       this.toast.error(this.i18n.t('organization.permissions.toasts.tooLong'));
       return;
     }
@@ -631,8 +649,8 @@ export class PermissionsAdminPageComponent {
       this.toast.error(this.i18n.t('organization.permissions.toasts.descriptionTooLong'));
       return;
     }
-    if (!editingId && this.visiblePacks().some(pack => pack.key === key)) {
-      this.toast.error(this.i18n.t('organization.permissions.toasts.duplicateKey'));
+    if (this.nameTaken()) {
+      this.focusNameError();
       return;
     }
 
@@ -641,7 +659,7 @@ export class PermissionsAdminPageComponent {
     const operation: Observable<unknown> = editingId
       ? this.scope === 'platform'
         ? this.service
-            .updatePlatformPack(editingId, { key, name, description, permissions })
+            .updatePlatformPack(editingId, { name, description, permissions })
             .pipe(
               concatMap(() =>
                 this.service.updatePackPermissions('platform', editingId, permissions),
@@ -649,7 +667,7 @@ export class PermissionsAdminPageComponent {
             )
         : this.service.updatePackPermissions(this.scope, editingId, permissions)
       : this.service
-          .createPack(this.scope, { key, name, description, permissions })
+          .createPack(this.scope, { name, description, permissions })
           .pipe(tap(pack => (createdId = pack.id)));
     const editing = this.editingPack();
     const wanted = (this.defaultRole() || null) as PermissionRole | null;
@@ -681,6 +699,12 @@ export class PermissionsAdminPageComponent {
         if (createdId) {
           this.editingPackId.set(createdId);
           this.packs.reload();
+        }
+        if (error instanceof ApiError && error.slug === 'permission-pack-name-taken') {
+          this.savingPack.set(false);
+          this.rejectedName.set(comparableName(name));
+          this.focusNameError();
+          return;
         }
         this.fail(error, () => this.savingPack.set(false));
       },
@@ -797,6 +821,22 @@ export class PermissionsAdminPageComponent {
     if (!this.touchedFields().includes(field)) this.touchedFields.update(list => [...list, field]);
   }
 
+  /** A base pack also answers to the names it shows in each language. */
+  private nameIsTaken(wanted: string, editingId: string | null): boolean {
+    return this.visiblePacks()
+      .filter(pack => pack.id !== editingId)
+      .some(pack =>
+        [pack.name, pack.nameEs, pack.nameEn].some(
+          known => known != null && comparableName(known) === wanted,
+        ),
+      );
+  }
+
+  /** The save bar stays at the bottom of a long form: bring the field with the error into view. */
+  private focusNameError(): void {
+    focusFirstInvalid(this.host.nativeElement, this.injector);
+  }
+
   private fieldProblem(value: string, max: number, tooLongKey: string): string {
     const text = value.trim();
     if (!text) {
@@ -820,8 +860,8 @@ export class PermissionsAdminPageComponent {
     this.packSubmitted.set(false);
     this.touchedFields.set([]);
     this.editingPackId.set(null);
-    this.packKey.set('');
     this.packNameInput.set('');
+    this.rejectedName.set('');
     this.packDescriptionInput.set('');
     this.createFrom.set('');
     this.defaultRole.set('');

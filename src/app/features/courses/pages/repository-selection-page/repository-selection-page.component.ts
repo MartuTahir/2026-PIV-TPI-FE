@@ -33,7 +33,7 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import type { HelpTopic } from '../../../../core/ui/help-hint/help-hint.models';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
-import { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { cohortDisplayName } from '../../data-access/cohort-settings.models';
 import {

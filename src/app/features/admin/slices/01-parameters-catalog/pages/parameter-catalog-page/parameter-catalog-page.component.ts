@@ -337,13 +337,14 @@ export class ParameterCatalogPageComponent {
     const response = this.capabilitiesResource.value();
     return response?.owner_microservice === this.capabilityOwner() ? (response.rejected ?? []) : [];
   });
+  /** Keys already in the registry: the drawer must not offer them again. */
+  readonly registeredKeys = computed(() => (this.parametersResource.value() ?? []).map(p => p.key));
   readonly isCreating = signal(false);
   readonly createError = signal<string | null>(null);
 
   /**
    * Parameters are created for the signed-in organization: the drawer pairs only with capabilities
-   * that admit an organization, or creates a free `org.` parameter. A session without an
-   * organization keeps the platform contract.
+   * that admit an organization. A session without an organization keeps the platform contract.
    */
   readonly organizationMode = computed(() => !!this.tokenStore.organizationId());
 

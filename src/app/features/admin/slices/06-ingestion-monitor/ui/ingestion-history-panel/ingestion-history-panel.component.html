@@ -3,24 +3,36 @@
   role="search"
   [attr.aria-label]="'admin.backoffice.ingestion.monitor.history.filtersLabel' | t"
 >
+  <!-- Same toolbar as the errors. It searches what the list shows (source, event), never an
+       identifier or a key; the order is the arrow of each header. -->
+  <generic-search-field
+    class="toolbar-search"
+    [label]="'admin.backoffice.ingestion.monitor.filters.search' | t"
+    [placeholder]="'admin.backoffice.ingestion.monitor.filters.searchHistoryPlaceholder' | t"
+    [clearLabel]="'admin.backoffice.ingestion.monitor.filters.searchClear' | t"
+    [(value)]="searchText"
+  />
   <generic-select
+    class="toolbar-filter"
     [label]="'admin.backoffice.ingestion.monitor.filters.source' | t"
     [options]="sourceOptions()"
     [value]="sourceTeam()"
     (valueChange)="setSource($event)"
   />
   <generic-select
+    class="toolbar-filter"
     [label]="'admin.backoffice.ingestion.monitor.filters.eventType' | t"
     [options]="typeOptions()"
     [value]="eventType()"
     (valueChange)="setType($event)"
   />
-  <generic-select
-    [label]="'admin.backoffice.ingestion.monitor.filters.order' | t"
-    [options]="orderOptions()"
-    [value]="order()"
-    (valueChange)="setOrder($event)"
-  />
+  <div class="toolbar-clear">
+    @if (hasFilters()) {
+      <generic-button variant="ghost" size="md" (click)="clearFilters()">
+        {{ 'common.actions.clearFilters' | t }}
+      </generic-button>
+    }
+  </div>
 </div>
 
 @if (reloadFailed()) {
@@ -44,35 +56,35 @@
       {{ 'admin.backoffice.ingestion.retry' | t }}
     </generic-button>
   </generic-callout>
+} @else if (rows().length === 0 && search().text !== '') {
+  <generic-empty-state
+    [title]="'admin.backoffice.ingestion.monitor.filters.noMatchesTitle' | t"
+    [description]="
+      'admin.backoffice.ingestion.monitor.filters.noMatches' | t: { text: search().text }
+    "
+  />
 } @else if (rows().length === 0) {
   <generic-empty-state
     [title]="'admin.backoffice.ingestion.noEventsTitle' | t"
     [description]="'admin.backoffice.ingestion.monitor.history.emptyDescription' | t"
   />
 } @else {
+  <!-- The table holds one page as it came: the pager below asks the backend for the others. -->
   <generic-table
     [columns]="columns()"
     [rows]="rows()"
     [searchable]="false"
-    [pageSize]="pageSize"
-    [total]="total()"
-    [page]="page()"
-    (pageChange)="page.set($event)"
+    [pageSize]="rows().length"
     rowKey="id"
     [selectedRowKey]="selectedId() || null"
     [expandOnRowClick]="false"
     [caption]="'admin.backoffice.ingestion.eventsCaption' | t"
-    [paginationLabels]="{
-      noun: 'admin.backoffice.ingestion.monitor.history.noun' | t,
-      showingLabel: 'common.pagination.showing' | t,
-      ofLabel: 'common.pagination.of' | t,
-      navLabel: 'admin.backoffice.ingestion.monitor.history.navLabel' | t,
-      previousLabel: 'common.pagination.previous' | t,
-      nextLabel: 'common.pagination.next' | t,
-      pageLabel: 'common.pagination.page' | t,
-    }"
+    (sortChange)="setSort($event)"
     (rowClick)="open($event)"
   >
+    <ng-template genericTableCell="receivedAt" let-row>{{ row.receivedAtLabel }}</ng-template>
+    <ng-template genericTableCell="sourceTeam" let-row>{{ row.sourceLabel }}</ng-template>
+    <ng-template genericTableCell="eventType" let-row>{{ row.eventLabel }}</ng-template>
     <!-- Text in every case, never colour alone. -->
     <ng-template genericTableCell="scope" let-row>
       @if (row.scopeKind === 'PLATFORM') {
@@ -82,6 +94,26 @@
       }
     </ng-template>
   </generic-table>
+
+  <div class="pager-row">
+    <generic-pagination
+      appAnnouncePagination
+      [noun]="'admin.backoffice.ingestion.monitor.history.noun' | t"
+      [navLabel]="'admin.backoffice.ingestion.monitor.history.navLabel' | t"
+      [showingLabel]="'common.pagination.showing' | t"
+      [ofLabel]="'common.pagination.of' | t"
+      [pageSizeLabel]="'admin.backoffice.ingestion.monitor.filters.pageSize' | t"
+      [previousLabel]="'common.pagination.previous' | t"
+      [nextLabel]="'common.pagination.next' | t"
+      [pageLabel]="'common.pagination.page' | t"
+      [page]="page()"
+      [pageSize]="pageSize()"
+      [pageSizeOptions]="pageSizes"
+      [total]="total()"
+      (pageChange)="page.set($event)"
+      (pageSizeChange)="setPageSize($event)"
+    />
+  </div>
 }
 
 <generic-drawer

@@ -32,7 +32,9 @@
       <span>{{ 'entityEditor.itemList.columns.icon' | t }}</span>
       <span>{{ 'entityEditor.itemList.columns.name' | t }}</span>
       <span>{{ 'entityEditor.itemList.columns.type' | t }}</span>
-      <span>{{ 'entityEditor.itemList.columns.effect' | t }}</span>
+      @if (showEffect()) {
+        <span>{{ 'entityEditor.itemList.columns.effect' | t }}</span>
+      }
     </div>
     <div
       class="item-list"
@@ -75,7 +77,9 @@
               {{ 'entityEditor.itemList.types.' + row.type | t }}
             </generic-badge>
           </span>
-          <span class="item-effect">{{ row.effectLabel }}</span>
+          @if (showEffect()) {
+            <span class="item-effect">{{ row.effectLabel }}</span>
+          }
         </button>
       }
     </div>

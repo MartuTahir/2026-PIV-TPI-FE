@@ -22,6 +22,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MARKET_FIXED_VIEWPORT_QUERY } from '../../../../core/layout/market-viewport.constants';
+import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 
 import {
   GenericButton,
@@ -535,6 +536,7 @@ export class CatalogPageComponent {
   private readonly logger = inject(LoggerService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly header = inject(MarketHeaderDataService);
+  private readonly walletFlight = inject(WalletFlightService);
 
   /**
    * Keys kept for a safe retry, one per course and offer: buying another offer, or
@@ -1011,6 +1013,11 @@ export class CatalogPageComponent {
 
   private endPurchaseSuccess(): void {
     this.clearSuccessTimer();
+    // Once the success step is gone, so the credited item leaves from where the modal was.
+    const offer = this.selectedOffer();
+    if (this.purchaseSuccess() && offer) {
+      this.walletFlight.fly(toShopOffer(this.i18n, offer, null).view);
+    }
     this.purchaseSuccess.set(null);
   }
 

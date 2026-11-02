@@ -1,0 +1,60 @@
+import { provideRouter } from '@angular/router';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
+import type { EntryItem } from '../../data-access/challenge-attempt/challenge-entry-items.service';
+import { ChallengeEntryConfirmComponent } from './challenge-entry-confirm.component';
+
+const shield: EntryItem = {
+  itemInstanceId: 'inst-1',
+  itemName: 'Escudo',
+  itemEffect: 'ABSORB_FAILURE',
+  art: { kind: 'shield', tier: 2, variant: 'amber' },
+};
+
+describe('ChallengeEntryConfirmComponent', () => {
+  let fixture: ComponentFixture<ChallengeEntryConfirmComponent>;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [ChallengeEntryConfirmComponent],
+      providers: [provideSpanishI18n(), provideRouter([])],
+    });
+    fixture = TestBed.createComponent(ChallengeEntryConfirmComponent);
+  });
+
+  function render(items: readonly EntryItem[] | null): void {
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('courseId', 'c-1');
+    fixture.componentRef.setInput('items', items);
+    fixture.detectChanges();
+  }
+
+  const dialog = (): HTMLElement | null =>
+    document.querySelector<HTMLElement>('[role="alertdialog"]');
+  const text = (): string => dialog()?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+
+  it('names the items it enters with, drawn as the professor chose them', () => {
+    render([shield]);
+
+    expect(text()).toContain('¿Entrás con estos ítems?');
+    expect(text()).toContain('Escudo');
+    expect(dialog()?.querySelector('generic-item-icon')).not.toBeNull();
+  });
+
+  it('says the student enters without items only when there are none', () => {
+    render([]);
+
+    expect(text()).toContain('No tenés ítems equipados que sirvan en este desafío');
+  });
+
+  it('says the items could not be seen, with the way to the inventory, when they were not read', () => {
+    render(null);
+
+    expect(text()).toContain('No pudimos ver tus ítems equipados');
+    expect(text()).not.toContain('entrás sin ítems');
+    expect(dialog()?.querySelector('app-inventory-link')).not.toBeNull();
+  });
+});

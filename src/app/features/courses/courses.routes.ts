@@ -3,7 +3,7 @@ import { ActivatedRouteSnapshot, RedirectFunction, Router, Routes } from '@angul
 
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { PermissionsService } from '../../core/services/permissions.service';
-import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
 
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
@@ -19,9 +19,7 @@ import { redirectChatGuard } from '../chat/data-access/redirect-chat.guard';
 import { CohortGeneralPageComponent } from './pages/cohort-general-page/cohort-general-page.component';
 import { CohortLayoutPageComponent } from './pages/cohort-layout-page/cohort-layout-page.component';
 import { CourseListPageComponent } from './pages/course-list-page/course-list-page.component';
-import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { provideRoadmapEditor } from '../roadmap/embeds';
-import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
 
@@ -92,12 +90,6 @@ export const COURSES_ROUTES: Routes = [
       ),
   },
   {
-    // A full page of its own, not a tab inside the cohort layout.
-    path: ':cohortId/community',
-    canActivate: [cohortMembershipGuard, pendingSurveyGuard],
-    loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
-  },
-  {
     path: ':cohortId/chat',
     canActivate: [redirectChatGuard, pendingSurveyGuard],
     children: [],
@@ -131,6 +123,11 @@ export const COURSES_ROUTES: Routes = [
     canActivateChild: [pendingSurveyGuard],
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'general' },
+      // A tab of the course: the layout owns the header, the tabs and the guards.
+      {
+        path: 'community',
+        loadChildren: () => import('../community/community.routes').then(m => m.COMMUNITY_ROUTES),
+      },
       {
         path: 'general/resources/new',
         title: titleOf('courses.resourcesEditor.addTitle'),
@@ -192,6 +189,32 @@ export const COURSES_ROUTES: Routes = [
             m => m.RepositorySelectionPageComponent,
           ),
       },
+      // «Añadir a la sección → Desafío»: the challenge and its node set once, the content last.
+      {
+        path: 'general/sections/:sectionId/challenge/new',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
+          ),
+      },
+      // The same page for a unit that exists only in its roadmap.
+      {
+        path: 'general/challenge/new',
+        title: titleOf('challengeNodeCreate.title'),
+        canMatch: [permissionGuard('authorChallenges')],
+        canActivate: [cohortProfessorGuard],
+        canDeactivate: [unsavedChangesGuard],
+        providers: provideRoadmapEditor(),
+        loadComponent: () =>
+          import('../roadmap/pages/challenge-node-create-page/challenge-node-create-page.component').then(
+            m => m.ChallengeNodeCreatePageComponent,
+          ),
+      },
       // An HTML page of the course, shown as a web page and never as source.
       {
         path: 'general/pages/:contentId',
@@ -248,6 +271,15 @@ export const COURSES_ROUTES: Routes = [
         loadComponent: () =>
           import('./pages/repository-viewer-page/repository-viewer-page.component').then(
             m => m.RepositoryViewerPageComponent,
+          ),
+      },
+      {
+        path: 'challenges/:challengeId/intro',
+        title: () => inject(I18nPort).t('courses.challengeIntro.routeTitle'),
+        canActivate: [cohortStudentGuard],
+        loadComponent: () =>
+          import('./pages/challenge-intro-page/challenge-intro-page.component').then(
+            m => m.ChallengeIntroPageComponent,
           ),
       },
       {
@@ -359,7 +391,7 @@ export const COURSES_ROUTES: Routes = [
           {
             path: 'manual',
             title: () => inject(I18nPort).t('courses.attendance.start.manual.title'),
-            canDeactivate: [leaveConfirmationGuard],
+            canDeactivate: [unsavedChangesGuard],
             loadComponent: () =>
               import('./pages/attendance/attendance-manual-page/attendance-manual-page.component').then(
                 m => m.AttendanceManualPageComponent,
@@ -368,7 +400,7 @@ export const COURSES_ROUTES: Routes = [
           {
             path: 'qr/:classId',
             title: () => inject(I18nPort).t('breadcrumb.attendanceQr'),
-            canDeactivate: [leaveConfirmationGuard],
+            canDeactivate: [unsavedChangesGuard],
             loadComponent: () =>
               import('./pages/attendance/attendance-qr-page/attendance-qr-page.component').then(
                 m => m.AttendanceQrPageComponent,
@@ -686,16 +718,50 @@ export const COURSES_ROUTES: Routes = [
             title: titleOf('courses.routes.calibration.title'),
             children: [
               {
+                // The hub: state, the course AI choices and the four ways to calibrate.
                 path: '',
                 pathMatch: 'full',
                 canDeactivate: [courseAiUnsavedChangesGuard],
                 loadComponent: () =>
-                  import('../course-calibration/pages/course-calibration-page/course-calibration-page.component').then(
-                    m => m.CourseCalibrationPageComponent,
+                  import('../course-calibration/pages/calibration-hub-page/calibration-hub-page.component').then(
+                    m => m.CalibrationHubPageComponent,
                   ),
                 data: {
                   title: 'courses.routes.calibration.title',
                   description: 'courses.routes.calibration.description',
+                },
+              },
+              {
+                // Creating a rubric with the platform AI or another AI (`?mode=ai|external`).
+                path: 'create',
+                title: titleOf('calibrationFlow.routes.create'),
+                canActivate: [
+                  cohortCapabilityGuard('createCourseRubric', 'ai-consumption/calibration'),
+                ],
+                // Leaving in the middle asks first, from any link or the Back button.
+                canDeactivate: [unsavedChangesGuard],
+                loadComponent: () =>
+                  import('../course-calibration/pages/authoring-flow-page/authoring-flow-page.component').then(
+                    m => m.AuthoringFlowPageComponent,
+                  ),
+                data: {
+                  title: 'calibrationFlow.routes.create',
+                  description: 'calibrationFlow.routes.createDescription',
+                },
+              },
+              {
+                path: 'launch',
+                title: titleOf('calibrationFlow.routes.launch'),
+                canActivate: [
+                  cohortCapabilityGuard('viewCourseCalibration', 'ai-consumption/providers'),
+                ],
+                loadComponent: () =>
+                  import('../course-calibration/pages/launch-calibration-page/launch-calibration-page.component').then(
+                    m => m.LaunchCalibrationPageComponent,
+                  ),
+                data: {
+                  title: 'calibrationFlow.routes.launch',
+                  description: 'calibrationFlow.routes.launchDescription',
                 },
               },
               {
@@ -766,7 +832,7 @@ export const COURSES_ROUTES: Routes = [
                     path: ':versionId',
                     title: titleOf('courses.routes.calibrationPack.title'),
                     // Leaving with edits not saved asks first, from any link or the Back button.
-                    canDeactivate: [leaveConfirmationGuard],
+                    canDeactivate: [unsavedChangesGuard],
                     loadComponent: () =>
                       import('../course-calibration/pages/rubric-pack-editor-page/rubric-pack-editor-page.component').then(
                         m => m.RubricPackEditorPageComponent,
@@ -837,7 +903,7 @@ export const COURSES_ROUTES: Routes = [
               {
                 path: 'runs/:runId',
                 title: titleOf('courses.routes.calibrationRun.title'),
-                canDeactivate: [pendingCorrectionsGuard],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/calibration-run-page/calibration-run-page.component').then(
                     m => m.CalibrationRunPageComponent,
@@ -851,7 +917,7 @@ export const COURSES_ROUTES: Routes = [
                 path: 'rubrics/:versionId',
                 title: titleOf('courses.routes.calibrationRubric.title'),
                 // Leaving with edits not saved asks first, from any link or the Back button.
-                canDeactivate: [leaveConfirmationGuard],
+                canDeactivate: [unsavedChangesGuard],
                 loadComponent: () =>
                   import('../course-calibration/pages/rubric-editor-page/rubric-editor-page.component').then(
                     m => m.RubricEditorPageComponent,
@@ -881,7 +947,7 @@ export const COURSES_ROUTES: Routes = [
                     path: 'cases/:caseId',
                     title: titleOf('courses.routes.calibrationCase.title'),
                     // Leaving with edits not saved asks first, from any link or the Back button.
-                    canDeactivate: [leaveConfirmationGuard],
+                    canDeactivate: [unsavedChangesGuard],
                     loadComponent: () =>
                       import('../course-calibration/pages/golden-set-case-page/golden-set-case-page.component').then(
                         m => m.GoldenSetCasePageComponent,

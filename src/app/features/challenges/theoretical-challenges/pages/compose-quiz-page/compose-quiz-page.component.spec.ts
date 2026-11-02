@@ -19,6 +19,7 @@ import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../../core/auth/auth.service';
+import { unsavedChangesGuard } from '../../../../../core/guards/unsaved-changes.guard';
 import { providePermissionsFromAuthRole } from '../../testing-permissions';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -41,7 +42,6 @@ import {
   TheoryItemSummary,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
-import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import {
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
@@ -1573,6 +1573,40 @@ describe('ComposeQuizPageComponent', () => {
       expect(createItem).toHaveBeenCalled();
       expect(compose).toHaveBeenCalled();
       expect(page.submitting()).toBe(false);
+    });
+
+    it('embedded, it saves the quiz of the challenge it is given and reports it instead of leaving', async () => {
+      // No course in the URL: the embedding page gives it.
+      route.snapshot = { queryParamMap: convertToParamMap({}) };
+      fixture.componentRef.setInput('embedded', true);
+      fixture.componentRef.setInput('hostCourseCohortId', courseCohortId);
+      const navigateByUrl = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+      const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      const saved = vi.fn();
+      page.saved.subscribe(saved);
+      await start();
+      page.addItem(firstQuestion);
+      await createOpenAnswer('HTTP no guarda estado.');
+      const created = '33333333-3333-4333-8333-333333333333';
+
+      page.save(created);
+
+      expect(createItem.mock.calls[0][1]).toBe(courseCohortId);
+      expect(compose.mock.calls[0][0]).toBe(created);
+      expect(compose.mock.calls[0][6]).toBe(courseCohortId);
+      expect(saved).toHaveBeenCalledWith(created);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('embedded, a quiz without questions is not saved, whatever the challenge', async () => {
+      fixture.componentRef.setInput('embedded', true);
+      await start();
+
+      expect(page.contentProblem()).not.toBeNull();
+      page.save('33333333-3333-4333-8333-333333333333');
+
+      expect(compose).not.toHaveBeenCalled();
     });
 
     it('without a course in the authoring context the composition carries no course', async () => {

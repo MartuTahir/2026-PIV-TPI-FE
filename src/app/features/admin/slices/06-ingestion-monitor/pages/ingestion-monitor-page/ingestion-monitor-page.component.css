@@ -43,19 +43,10 @@
   font-size: var(--fs-small);
 }
 
-.sources {
+/* Each view (sources, errors, received events) takes the whole width under the views bar. */
+.sources,
+.view {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
-}
-
-/* A source action scrolls here and moves the focus in (tabindex -1): the focus is not a click
-   target, so no ring; the margin keeps the panel clear of the top edge. */
-.tab-panel {
-  display: block;
-  scroll-margin-top: var(--space-4);
-}
-
-.tab-panel:focus {
-  outline: none;
 }

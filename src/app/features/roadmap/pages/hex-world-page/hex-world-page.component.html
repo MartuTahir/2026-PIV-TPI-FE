@@ -881,6 +881,14 @@
   </div>
 }
 
+<app-challenge-entry-confirm
+  [open]="entryConfirmation() !== null"
+  [items]="entryItems()"
+  [courseId]="entryConfirmation()?.command?.courseId ?? ''"
+  (confirmed)="confirmEntry()"
+  (cancelled)="cancelEntry()"
+/>
+
 <!-- Running out of lives after an attempt: said once, with the two ways out. -->
 @if (outOfLives()) {
   <app-out-of-lives-modal

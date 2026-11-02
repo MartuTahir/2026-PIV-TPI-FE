@@ -58,12 +58,14 @@
       />
     }
     <!-- Every entry that matches the filters, not only this page: JSON or CSV. -->
-    <app-admin-audit-export
-      [formats]="exportFormats"
-      [disabled]="exportDisabled()"
-      [exporting]="exporting()"
-      (exportRequested)="exportHistory($event)"
-    />
+    <div class="toolbar-actions">
+      <app-admin-audit-export
+        [formats]="exportFormats"
+        [disabled]="exportDisabled()"
+        [exporting]="exporting()"
+        (exportRequested)="exportHistory($event)"
+      />
+    </div>
   </div>
 
   <!-- Always mounted, so the start of a load is announced. -->
@@ -123,7 +125,8 @@
         (detailRequested)="showDetail($event)"
       />
       <p class="tpi-sr-only" aria-live="polite">{{ rangeLabel() }}</p>
-      @if (total() > pageSize) {
+      <!-- Always with entries, so the rows-per-page select stays in reach on the right. -->
+      @if (entries().length > 0) {
         <div class="pager-row">
           <generic-pagination
             appAnnouncePagination
@@ -137,10 +140,11 @@
             [pageLabel]="'common.pagination.page' | t"
             [summaryText]="rangeLabel()"
             [page]="page()"
-            [pageSize]="pageSize"
-            [pageSizeOptions]="[]"
+            [pageSize]="pageSize()"
+            [pageSizeOptions]="pageSizeOptions"
             [total]="total()"
             (pageChange)="goToPage($event)"
+            (pageSizeChange)="setPageSize($event)"
           />
         </div>
       }

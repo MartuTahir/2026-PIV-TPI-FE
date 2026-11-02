@@ -1,7 +1,15 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { GenericIcon, GenericItemIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import {
+  GenericButtonStyle,
+  GenericIcon,
+  GenericItemIcon,
+  GenericNavTabLink,
+  GenericNavTabs,
+  GenericTooltip,
+  type GenericNavTabItem,
+} from '@2026-p4-fe/ui';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
@@ -27,9 +35,12 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
 @Component({
   selector: 'app-course-market-header',
   imports: [
-    GenericIcon,
+    GenericNavTabLink,
+    GenericNavTabs,
     RouterLink,
     CourseSwitcherComponent,
+    GenericButtonStyle,
+    GenericIcon,
     GenericItemIcon,
     GenericTooltip,
     TPipe,
@@ -37,6 +48,13 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
   template: `
     <header class="head">
       <div class="tools">
+        <!-- #1369: only when the market was opened from the 3D world, back to the same unit. -->
+        @if (returnLink(); as back) {
+          <a genericButton variant="secondary" size="sm" [routerLink]="back">
+            <generic-icon name="arrow-left" [size]="16" label="" />
+            {{ 'marketplace.misc.header.backToWorld' | t }}
+          </a>
+        }
         <!-- Available coins (already net of the reserved ones) and, only when there are
              any, the coins held by purchases still in progress. -->
         @if (hasWallet()) {
@@ -78,17 +96,18 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
     </header>
     <h1 class="tpi-sr-only">{{ heading() }}</h1>
     <div class="navigation-row">
-      <nav class="tpi-tabs" [attr.aria-label]="'marketplace.misc.header.sectionsAria' | t">
-        @for (section of visibleSections(); track section.path) {
-          <a
-            class="tpi-tab"
-            [routerLink]="links()[section.path]"
-            [attr.aria-current]="currentSection() === section.path ? 'page' : null"
-          >
-            {{ section.label | t }}
+      <generic-nav-tabs
+        [items]="navItems()"
+        [activeId]="currentSection()"
+        align="center"
+        [navLabel]="'marketplace.misc.header.sectionsAria' | t"
+      >
+        <ng-template genericNavTabLink let-item let-active="active">
+          <a class="tpi-tab" [routerLink]="item.href" [attr.aria-current]="active ? 'page' : null">
+            {{ item.label }}
           </a>
-        }
-      </nav>
+        </ng-template>
+      </generic-nav-tabs>
       <div class="purchase-tracking"><ng-content /></div>
     </div>
   `,
@@ -104,8 +123,15 @@ export class CourseMarketHeaderComponent {
   readonly courses = input<readonly { readonly id: string; readonly name: string }[]>([]);
   /** True while the student's courses load; the course switcher waits for them. */
   readonly coursesLoading = input(false);
+  /** Local URL of the 3D world unit the market was opened from, or null. */
+  readonly returnTo = input<string | null>(null);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  /** The world URL carries its own query string, so the link takes it as a parsed tree. */
+  protected readonly returnLink = computed(() => {
+    const url = this.returnTo();
+    return url ? this.router.parseUrl(url) : null;
+  });
   readonly sections = COURSE_MARKET_SECTIONS;
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
@@ -117,6 +143,15 @@ export class CourseMarketHeaderComponent {
   readonly visibleSections = computed(() =>
     this.sections.filter(section => !['orders', 'inventory'].includes(section.path)),
   );
+  /** The sections in the language of the interface, as the kit tab bar reads them. */
+  protected readonly navItems = computed<GenericNavTabItem[]>(() => {
+    this.i18n.lang();
+    return this.visibleSections().map(section => ({
+      id: section.path,
+      label: this.i18n.t(section.label),
+      href: this.links()[section.path].join('/'),
+    }));
+  });
   readonly displayName = computed(() => {
     this.i18n.lang();
     const given = this.courseName();
@@ -173,8 +208,5 @@ export class CourseMarketHeaderComponent {
   protected changeCourse(id: string): void {
     const section = this.currentSection();
     void this.router.navigate(['/courses', id, 'market', ...(section ? [section] : [])]);
-  }
-  protected go(href: string | undefined): void {
-    if (href) void this.router.navigateByUrl(href);
   }
 }
