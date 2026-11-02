@@ -27873,7 +27873,8 @@
     }
   },
   "courseSwitcher": {
-    "label": "Course"
+    "label": "Course",
+    "otherCourses": "Other courses"
   },
   "userMiniProfile": {
     "open": "Show mini profile of {{ name }}",
