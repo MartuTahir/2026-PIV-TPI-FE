@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import { GenericStatusIcon, GenericTooltip } from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericStatusIcon, GenericTooltip } from '@2026-p4-fe/ui';
 
 /** Side of the "i" where the tooltip opens. */
 export type StaffHintPosition = 'top' | 'right' | 'bottom' | 'left';
@@ -15,12 +15,13 @@ export type StaffHintPosition = 'top' | 'right' | 'bottom' | 'left';
  * It is presentational: `HelpHintComponent` decides by role when to use it and passes the text
  * already translated, so it does not know about topics, roles or i18n.
  *
- * Built only from the library: `GenericTooltip` and `GenericStatusIcon`.
+ * Built only from the library: `GenericTooltip`, `GenericStatusIcon` and the kit button style
+ * (`<button genericButton>`), so the "i" is a kit control and not a raw `<button>`.
  */
 @Component({
   selector: 'app-staff-hint',
   standalone: true,
-  imports: [GenericStatusIcon, GenericTooltip],
+  imports: [GenericButtonStyle, GenericStatusIcon, GenericTooltip],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './staff-hint.component.html',
   styleUrl: './staff-hint.component.css',
