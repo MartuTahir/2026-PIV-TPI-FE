@@ -11418,6 +11418,11 @@
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
           "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
         },
+        "creditsCommitments": {
+          "title": "Adjustments and pending commitments",
+          "step1": "These amounts already affect the student assistance pool but do not appear as individual allocations.",
+          "step2": "For example, reservations or consumption differences recorded later."
+        },
         "estimated": {
           "title": "Estimated amounts",
           "step1": "Costs are calculated from consumed tokens and the configured pricing table.",
@@ -11430,9 +11435,9 @@
           "step3": "Debt: what was spent beyond the allocation."
         },
         "creditsCourse": {
-          "title": "Credits of the course students",
-          "step1": "Credits are the students' AI assistance budget: 1 USD equals 100,000 credits.",
-          "step2": "Here you see the student accounts added up, not the available budget of the course. The teaching team sees each student's detail."
+          "title": "Student budget",
+          "step1": "ADMIN authorizes the AI assistance budget for students in each course.",
+          "step2": "Teachers distribute that budget as Credits among the students in the course."
         },
         "creditsUsage": {
           "title": "AI usage",
@@ -11700,6 +11705,7 @@
         "disabledTitle": "Per-user view disabled",
         "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Features and Timeseries.",
         "coursesCaption": "AI usage by course",
+        "coursesNote": "The cost is the real AI usage, estimated with the price table. \"Allocated minus cost\" is not a balance: each course's credits are in Credits.",
         "title": "Usage by course",
         "tabLabel": "Choose which role to see",
         "coursesTab": "Courses",
@@ -11714,9 +11720,9 @@
         "columns": {
           "user": "User",
           "course": "Course",
-          "allocated": "Allocated",
-          "consumed": "Consumed",
-          "remaining": "Remaining",
+          "allocated": "Allocated to students (USD)",
+          "consumed": "Estimated physical cost",
+          "remaining": "Allocated minus cost",
           "calls": "Calls",
           "tokens": "Tokens"
         },
@@ -11920,15 +11926,15 @@
       },
       "credits": {
         "title": "Credits of the course students",
-        "lead": "Credits of the student accounts of a course, added up, and their AI usage.",
+        "lead": "Set the budget that teachers can distribute among the students in this course.",
         "course": {
           "picker": "Course",
           "emptyTitle": "Pick a course",
           "emptyDescription": "The course's credits are shown added up; the teaching team sees each student's detail.",
-          "balanceTitle": "Student credits",
-          "accounts": "Initialized student accounts: {{ count }}",
-          "noAccountsTitle": "No initialized accounts",
-          "noAccounts": "No student of the course has a credit account yet. AI usage may still exist: it is shown below.",
+          "balanceTitle": "Student Credits summary",
+          "accounts": "Credit accounts included: {{ count }}",
+          "noAccountsTitle": "No Credit accounts yet",
+          "noAccounts": "Once there are Credit accounts, their totals will appear here.",
           "usageTitle": "AI usage in the period",
           "physicalCost": "Recorded physical cost",
           "costIncomplete": "(known subtotal · incomplete)",
@@ -11939,12 +11945,13 @@
             "attempts": "Attempts",
             "tokens": "Tokens",
             "cost": "Physical cost"
-          }
+          },
+          "balanceDescription": "Combined totals of all student Credit accounts in the course."
         },
         "period": {
           "title": "Period",
           "default": "No custom dates",
-          "description": "Filters the AI usage; the balance is always the current one.",
+          "description": "Choose dates to view AI usage.",
           "from": "From",
           "to": "To",
           "apply": "Apply",
@@ -11978,7 +11985,8 @@
         "amount": {
           "unknown": "No data",
           "unknownHint": "Not enough information; it does not mean zero.",
-          "exact": "Exact: {{ value }} credits · {{ usd }}"
+          "exact": "Exact: {{ value }} credits · {{ usd }}",
+          "usd": "Equivalent: {{ usd }}"
         },
         "tokens": {
           "title": "Tokens",
@@ -12001,18 +12009,75 @@
           "formula": "Formula",
           "scale": "Precision",
           "scaleValue": "{{ scale }} decimals in exact credits",
-          "roundingMode": {
-            "FLOOR": "Downwards",
-            "DOWN": "Towards zero",
-            "CEILING": "Upwards"
-          },
           "note": "Credits represent the economic budget. A call's tokens and physical cost may differ from the charge posted to the student.",
-          "version": "Version",
-          "roundingOf": {
-            "available": "Rounding of the available",
-            "amounts": "Rounding of the amounts",
-            "debt": "Rounding of the debt"
-          }
+          "version": "Version"
+        },
+        "budget": {
+          "title": "Course student budget",
+          "total": "Authorized budget",
+          "credits": "{{ amount }} Credits",
+          "distributable": "Credits available to allocate",
+          "configure": "Configure budget",
+          "modify": "Change budget",
+          "newTotal": "New total budget in USD",
+          "currentTotal": "Current budget",
+          "course": "Course",
+          "reason": "Reason for the change",
+          "review": "Review change",
+          "checking": "Checking…",
+          "confirm": "Confirm change",
+          "loading": "Loading budget…",
+          "notConfigured": "No budget configured",
+          "notConfiguredDescription": "Set it so the teaching team can share credits among their students.",
+          "notConfiguredNote": "This course has no budget yet.",
+          "totalHint": "It is the course total; it does not add to the current one. 1 USD = 100,000 credits.",
+          "amountPlaceholder": "e.g. 10.00",
+          "zero": "The budget is 0: there are no credits to distribute.",
+          "pool": {
+            "title": "View budget details",
+            "allocated": "Credits allocated to students",
+            "committed": "Adjustments and pending commitments",
+            "available": "Pool accounting balance",
+            "version": "Budget version",
+            "asOf": "Data retrieved on",
+            "exact": "{{ value }} (exact: {{ exact }})",
+            "availableHint": "What remains after allocations and commitments. It may include fractions or be negative; to distribute credits, use Credits available to allocate.",
+            "auditTitle": "Audit details",
+            "auditHint": "The version is a reference number for identifying budget changes. The date shows when these data were retrieved, not when the budget was created."
+          },
+          "negative": "The course budget balance is negative.",
+          "courseUnavailable": "Wait for the course name to load before changing its budget.",
+          "saved": "Budget updated.",
+          "readError": "Could not load the budget",
+          "readFailed": "Could not load the budget. Retry the query before continuing.",
+          "changed": "The budget changed. Review the current value before confirming again.",
+          "unchanged": "The budget already has that value.",
+          "minimum": "The total budget cannot be less than {{ amount }}. Review the amount.",
+          "denied": "You do not have permission to change this budget. Check your session.",
+          "rejected": "Could not save the change. Review the amount and reason before continuing.",
+          "contributionsManaged": "Teachers contribute to this course, so its total is managed from contributions, not from here. No change was saved.",
+          "checkingResult": "We are checking whether the change was applied. Do not send it again.",
+          "uncertain": "Could not confirm the result. Check the budget before attempting another change.",
+          "leaveBlocked": "The change is being saved. Wait for the result before leaving.",
+          "rateLimited": "Too many requests. Wait a moment and try again; nothing was saved.",
+          "notFound": "The course was not found. Pick it again from the list.",
+          "differentResult": "The current budget differs from the requested amount. Review it before confirming another change.",
+          "reconciled": "The current budget matches the requested amount.",
+          "checkResult": "Check result",
+          "discardTitle": "Discard pending changes?",
+          "discardMessage": "The draft will be lost. If a submission was not confirmed, check the budget before changing it again.",
+          "discard": "Discard changes",
+          "keepEditing": "Keep editing",
+          "validation": {
+            "required": "Complete this field.",
+            "blank": "Enter a reason.",
+            "amount": "Enter a valid amount.",
+            "amountLimit": "The amount exceeds the allowed maximum.",
+            "amountDecimals": "Up to four decimal places are allowed.",
+            "amountAmbiguous": "Use 2 or 4 decimal places: 3 read as thousands.",
+            "maxLength": "Use a reason of up to 500 characters."
+          },
+          "distributableHint": "What teachers can distribute among students now."
         }
       }
     },
