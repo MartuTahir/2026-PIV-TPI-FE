@@ -97,6 +97,12 @@ export interface SettleOptions {
    * {@link SETTLEMENT_WINDOW_MS}, Motor and Accounting are read once, without waiting.
    */
   reopened?: boolean;
+  /**
+   * When the page's own service says the attempt was delivered (`AttemptResult.submittedAt`, with a
+   * zone). It decides whether a reopened attempt is recent; without it Motor's zoneless time is
+   * read as Buenos Aires time (see {@link deliveryInstant}).
+   */
+  deliveredAt?: string | null;
 }
 
 /** What Motor says about the attempt, kept for the summary of the challenge. */
@@ -122,7 +128,7 @@ export interface AttemptSettlementDetails {
   itemsUnavailable: boolean;
   /** The coins ledger could not be read, so the coins of the attempt are unknown. */
   coinsUnavailable?: boolean;
-  /** Lives the student has now, from the newest lives entry of the ledger; null when it has none. */
+  /** Lives the student has now, from the account; the newest lives entry when it could not be read. */
   livesNow: number | null;
   /** Most lives the student can have in the course, from the account; null when it could not be read. */
   maxLives: number | null;
@@ -184,7 +190,7 @@ interface AttemptMovements {
   adjusted: boolean;
   /** The lives entries of the attempt, newest first. */
   lifeEntries: BackendLivesMovement[];
-  /** Lives after the newest lives entry of the account, whatever caused it. */
+  /** Lives the student has now: the account, or else the newest lives entry, whatever caused it. */
   livesNow: number | null;
   maxLives: number | null;
   /** The items the item ledger shows for the attempt. */
@@ -268,9 +274,34 @@ export function factsOf(motor: MotorAttemptResult): AttemptFacts {
  * @returns the instant, or null when it is missing or unreadable
  */
 export function submittedInstant(submittedAt: string | null | undefined): number | null {
-  if (!submittedAt) return null;
-  const zoned = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(submittedAt);
-  const instant = Date.parse(zoned ? submittedAt : `${submittedAt}Z`);
+  return instantOf(submittedAt, 'Z');
+}
+
+/** Offset of Argentina, where Motor stamps its zoneless times; the country has no daylight saving. */
+const MOTOR_ZONE = '-03:00';
+
+/**
+ * When the student delivered, in milliseconds, for deciding whether the delivery is recent. Unlike
+ * {@link submittedInstant}, this is the real instant: the ledger window may be wider than the
+ * delivery, but "delivered moments ago" must not be off by three hours. It takes the delivery
+ * time of the theoretical service (it carries `Z`) and, when that is missing, reads Motor's
+ * zoneless `submitted_at` as Buenos Aires time.
+ * @param deliveredAt the delivery time of the theoretical service, with a zone
+ * @param motorSubmittedAt Motor's `submitted_at`, without a zone
+ * @returns the instant, or null when neither can be read
+ */
+export function deliveryInstant(
+  deliveredAt: string | null | undefined,
+  motorSubmittedAt: string | null | undefined,
+): number | null {
+  return instantOf(deliveredAt, 'Z') ?? instantOf(motorSubmittedAt, MOTOR_ZONE);
+}
+
+/** Parses a date-time, taking `assumedZone` for a value that carries none. */
+function instantOf(value: string | null | undefined, assumedZone: string): number | null {
+  if (!value) return null;
+  const zoned = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
+  const instant = Date.parse(zoned ? value : `${value}${assumedZone}`);
   return Number.isNaN(instant) ? null : instant;
 }
 
@@ -412,7 +443,7 @@ export class AttemptSettlementService {
         timeout(SETTLEMENT_READ_TIMEOUT_MS),
         catchError(() => of(undefined)),
         switchMap((result): Observable<AttemptSettlementStep> => {
-          const delivered = submittedInstant(result?.submittedAt);
+          const delivered = deliveryInstant(options.deliveredAt, result?.submittedAt);
           // Delivered moments ago (the student reloaded the page): the movements may still come.
           if (delivered === null || Date.now() - delivered < SETTLEMENT_WINDOW_MS) {
             return this.awaitSettlement(courseId, challengeId, attemptId).pipe(
@@ -621,8 +652,9 @@ export class AttemptSettlementService {
           return {
             ...base,
             lifeEntries: lifeRows.filter(entry => entry.sourceReferenceId === attemptId),
-            // The reads have no upper bound, so their first entry is still the newest of the account.
-            livesNow: lifeRows[0]?.livesAfter ?? account?.currentLives ?? null,
+            // The account is the truth: lives regenerate without leaving an entry, so the newest
+            // entry of a reopened old attempt could be stale. It is only the fallback.
+            livesNow: account?.currentLives ?? lifeRows[0]?.livesAfter ?? null,
             maxLives: account?.maxLives ?? null,
             items: usedItemsOf(contentOf(items), attemptId),
             itemsUnavailable: typeof items === 'string',

@@ -1099,8 +1099,11 @@ export class AttemptPageComponent {
    */
   readonly reward = signal<AttemptSettlementStep | null>(null);
 
-  /** A delivered attempt the page opened on, whose rewards are read once the course is known. */
-  private reopenedAttempt: string | null = null;
+  /**
+   * A delivered attempt the page opened on, whose rewards are read once the course is known, with
+   * the delivery time of this service (it carries a zone) that tells whether it is recent.
+   */
+  private reopenedAttempt: { attemptId: string; deliveredAt: string | null } | null = null;
 
   /** Current answers, by question version. */
   readonly answers = signal<Record<number, unknown>>({});
@@ -2008,16 +2011,25 @@ export class AttemptPageComponent {
    * Starts the settlement of a delivery: what the attempt changed in the student's account, read
    * from Motor and Accounting. It runs in the background, so the grade shows whatever it answers.
    * @param attemptId the delivered attempt
-   * @param reopened  the page opened on it after it was delivered: an old one is read once
+   * @param reopened  set when the page opened on it after it was delivered (an old one is read
+   *                  once), with the delivery time that tells whether it is recent
    */
-  private startReward(attemptId: string, reopened = false): void {
+  private startReward(
+    attemptId: string,
+    reopened: { deliveredAt: string | null } | null = null,
+  ): void {
     const challengeId = this.view()?.challengeId;
     if (!challengeId) return;
     // Accounting keeps one account per cohort: the one the roadmap opened the attempt with
     // (`?courseId=`), or else the one Motor names for the attempt. The course of roadmap's world is
     // another id, for which Accounting answers 404, so it is never used here.
     this.settlement
-      .settle(this.entryCourseId, challengeId, attemptId, { reopened })
+      .settle(
+        this.entryCourseId,
+        challengeId,
+        attemptId,
+        reopened ? { reopened: true, deliveredAt: reopened.deliveredAt } : { reopened: false },
+      )
       .pipe(takeUntil(this.attemptChanged), takeUntilDestroyed(this.destroyRef))
       .subscribe(step => this.reward.set(step));
   }
@@ -2028,10 +2040,10 @@ export class AttemptPageComponent {
    * that; it runs once, and not at all when the delivery of this very page already started it.
    */
   private startReopenedReward(): void {
-    const attemptId = this.reopenedAttempt;
-    if (!attemptId || this.reward() !== null) return;
+    const reopened = this.reopenedAttempt;
+    if (!reopened || this.reward() !== null) return;
     this.reopenedAttempt = null;
-    this.startReward(attemptId, true);
+    this.startReward(reopened.attemptId, { deliveredAt: reopened.deliveredAt });
   }
 
   /**
@@ -2149,7 +2161,7 @@ export class AttemptPageComponent {
           // starts once roadmap says the course. Other closings (no answers, late, expired) have none.
           this.reopenedAttempt =
             result.submitted && (result.status === 'GRADED' || result.status === 'UNDER_REVIEW')
-              ? attemptId
+              ? { attemptId, deliveredAt: result.submittedAt }
               : null;
           this.loadWorldAndPet(view.challengeId);
           this.result.set(result);
@@ -2213,7 +2225,11 @@ export class AttemptPageComponent {
   private loadWorldAndPet(challengeId: string | null | undefined): void {
     this.sceneReady.set(false);
     // Decoration must never hold the attempt: past this wait the walkway opens with what it has.
-    const giveUp = setTimeout(() => this.sceneReady.set(true), SCENE_WAIT_MS);
+    // The rewards of a reopened attempt do not wait for roadmap either: they do not need its answer.
+    const giveUp = setTimeout(() => {
+      this.sceneReady.set(true);
+      this.startReopenedReward();
+    }, SCENE_WAIT_MS);
     this.worlds
       .resolve(challengeId)
       .pipe(

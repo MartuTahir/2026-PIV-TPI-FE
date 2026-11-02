@@ -656,10 +656,13 @@ describe('AttemptPageComponent', () => {
   });
 
   describe('reopening a delivered attempt: the rewards are read again', () => {
+    const DELIVERED_AT = '2026-10-30T11:59:55Z';
+
     const delivered = (status: AttemptResult['status']): AttemptResult => ({
       ...open,
       status,
       submitted: true,
+      submittedAt: DELIVERED_AT,
       correction: 'IMMEDIATE',
       grade: 100,
       items: [{ itemVersionId: 7, pointsObtained: 100, pointsPossible: 100 }],
@@ -684,8 +687,30 @@ describe('AttemptPageComponent', () => {
       render();
 
       // Reopened: an old delivery is read once. Without ?courseId= the service takes Motor's cohort.
-      expect(settle()).toHaveBeenCalledWith(null, 'challenge-1', ATTEMPT, { reopened: true });
+      // It also hands over when this service says it was delivered: that tells a recent delivery.
+      expect(settle()).toHaveBeenCalledWith(null, 'challenge-1', ATTEMPT, {
+        reopened: true,
+        deliveredAt: DELIVERED_AT,
+      });
       expect(fixture.componentInstance.reward()).toEqual({ kind: 'settling' });
+    });
+
+    it('starts the settlement when roadmap never answers, once the scene wait is over', () => {
+      service.result.mockReturnValue(of(delivered('GRADED')));
+      vi.mocked(TestBed.inject(ChallengeWorldService).resolve).mockReturnValue(
+        new Subject<string | null>(),
+      );
+
+      render();
+      expect(settle()).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(3000);
+
+      expect(settle()).toHaveBeenCalledTimes(1);
+      expect(settle()).toHaveBeenCalledWith(null, 'challenge-1', ATTEMPT, {
+        reopened: true,
+        deliveredAt: DELIVERED_AT,
+      });
     });
 
     it('reads the account of the cohort in the route, not the course of roadmap', () => {
@@ -699,7 +724,10 @@ describe('AttemptPageComponent', () => {
       fixture.detectChanges();
       TestBed.tick();
 
-      expect(settle()).toHaveBeenCalledWith('cohort-1', 'challenge-1', ATTEMPT, { reopened: true });
+      expect(settle()).toHaveBeenCalledWith('cohort-1', 'challenge-1', ATTEMPT, {
+        reopened: true,
+        deliveredAt: DELIVERED_AT,
+      });
     });
 
     it('falls back to the course in the route when roadmap gives none', () => {

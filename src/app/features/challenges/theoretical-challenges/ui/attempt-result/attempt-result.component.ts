@@ -117,7 +117,7 @@ const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTo
       :host {
         display: flex;
         flex-direction: column;
-        gap: 1rem;
+        gap: var(--space-4);
         min-width: 0;
       }
 
@@ -130,8 +130,9 @@ const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTo
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.5rem 0.75rem;
-        margin: 0 0 1.75rem;
+        gap: var(--space-2) var(--space-3);
+        /* 1.75rem: no token between space-5 and space-6, so they are added. */
+        margin: 0 0 calc(var(--space-5) + var(--space-1));
       }
 
       .title {
@@ -142,16 +143,16 @@ const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTo
       /* More room on the left of everything in the card. */
       .head,
       .columns {
-        padding-inline-start: 1.5rem;
+        padding-inline-start: var(--space-5);
       }
 
       /* And the same room above "Resultado" as below the last row. */
       .head {
-        padding-block-start: 1.5rem;
+        padding-block-start: var(--space-5);
       }
 
       .columns {
-        padding-block-end: 1.5rem;
+        padding-block-end: var(--space-5);
       }
 
       /*
@@ -163,7 +164,8 @@ const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTo
         display: grid;
         grid-template-columns: minmax(0, 1fr);
         align-items: start;
-        gap: 1.5rem 5rem;
+        /* 5rem: the scale ends at space-7, so two tokens are added. */
+        gap: var(--space-5) calc(var(--space-7) + var(--space-6));
       }
 
       @media (width >= 60rem) {
@@ -179,7 +181,7 @@ const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTo
 
       /* The grade stands out; the count of right answers and the facts share the body size. */
       .grade {
-        margin: 0 0 0.25rem;
+        margin: 0 0 var(--space-1);
         font-size: var(--fs-h2);
       }
 
@@ -191,8 +193,8 @@ const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTo
       /* A part of its own: the facts of the delivery, apart from the grade and the count. */
       .facts {
         display: grid;
-        gap: 0.25rem;
-        margin: 3rem 0 0;
+        gap: var(--space-1);
+        margin: var(--space-7) 0 0;
         font-size: var(--fs-body);
         padding: 0;
         list-style: none;

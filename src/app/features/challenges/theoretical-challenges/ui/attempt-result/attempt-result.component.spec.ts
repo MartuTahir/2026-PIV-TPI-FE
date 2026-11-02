@@ -20,7 +20,10 @@ describe('AttemptResultComponent', () => {
     TestBed.configureTestingModule({
       providers: [
         provideSpanishI18n(),
-        { provide: RegionalFormatService, useValue: { dateTime: (value: string) => `<${value}>` } },
+        {
+          provide: RegionalFormatService,
+          useValue: { dateTime: (value: string): string => `<${value}>` },
+        },
       ],
     });
   });
@@ -176,11 +179,12 @@ describe('AttemptResultComponent', () => {
       ]);
     });
 
-    it('titles only the card: the attempt column has none and the rewards nest their groups under it', () => {
+    it('titles only the card: the attempt column has none and the rewards add one heading for the items', () => {
       const host = render(GRADED, passed);
       const headings = [...host.querySelectorAll('h1, h2, h3, h4, h5, h6')];
 
-      // "Resultado" (h2), then the groups of the rewards (h3): no level is skipped.
+      // "Resultado" (h2), then the items of the rewards (h3): no level is skipped. The resources
+      // and each item are not headings.
       expect(headings[0]?.tagName).toBe('H2');
       expect(headings.slice(1).every(heading => heading.tagName === 'H3')).toBe(true);
       expect(headings.slice(1).every(heading => heading.closest('app-attempt-reward'))).toBe(true);

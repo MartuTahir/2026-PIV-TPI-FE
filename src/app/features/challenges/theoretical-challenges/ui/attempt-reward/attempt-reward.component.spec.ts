@@ -175,7 +175,7 @@ describe('AttemptRewardComponent', () => {
   });
 
   describe('a failed attempt', () => {
-    const failed = (overrides: Partial<AttemptSettlementDetails> = {}) =>
+    const failed = (overrides: Partial<AttemptSettlementDetails> = {}): AttemptSettlementDetails =>
       details({
         facts: { verdict: 'failed', attemptNumber: 1, submittedAt: null, durationSeconds: null },
         ...overrides,
@@ -312,10 +312,29 @@ describe('AttemptRewardComponent', () => {
     const levels = (el: HTMLElement): string[] =>
       [...el.querySelectorAll('h2, h3, h4, h5, h6')].map(heading => heading.tagName);
 
-    it('uses h3 for the groups and h4 for the item names inside the result card', () => {
+    it('has a single h3, for the items, inside the result card', () => {
       const el = show(settled());
 
-      expect(levels(el)).toEqual(['H3', 'H3', 'H3', 'H3', 'H4']);
+      expect(levels(el)).toEqual(['H3']);
+      expect(el.querySelector('h3')?.textContent?.trim()).toBe(
+        i18n.t('attemptResult.reward.items.heading'),
+      );
+    });
+
+    it('lists the resources as terms and values, and the items as a list', () => {
+      const el = show(settled());
+
+      const resources = el.querySelector('dl.resources');
+      expect(
+        [...(resources?.querySelectorAll('dt') ?? [])].map(term => term.textContent?.trim()),
+      ).toEqual([
+        i18n.t('attemptResult.reward.livesLabel'),
+        i18n.t('attemptResult.reward.coinsLabel'),
+        i18n.t('attemptResult.reward.xpLabel'),
+      ]);
+      expect(resources?.querySelectorAll('dd').length).toBeGreaterThanOrEqual(3);
+      const items = [...el.querySelectorAll('ul.items > li .item-name')];
+      expect(items.map(name => name.textContent?.trim())).toEqual(['Elixir de XP']);
     });
 
     it('opens with a hidden h2 when it stands without the result card', () => {
@@ -324,7 +343,7 @@ describe('AttemptRewardComponent', () => {
 
       const first = el.querySelector('h2');
       expect(levels(el)[0]).toBe('H2');
-      expect(first?.classList).toContain('visually-hidden');
+      expect(first?.classList).toContain('tpi-sr-only');
       expect(first?.textContent?.trim()).toBe(i18n.t('attemptResult.reward.title'));
     });
   });

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { GenericIcon, GenericItemIcon, GenericProgress } from '@2026-p4-fe/ui';
 
-import { LifeOutcome, UsedItem } from '../../data-access/attempt-summary';
+import { LifeOutcome, SHIELD_ITEM_TYPE, UsedItem } from '../../data-access/attempt-summary';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
 import { itemArt } from '../../../../accounting/data-access/item-art';
 import { TPipe } from '../../../../../core/i18n';
@@ -44,7 +44,7 @@ interface RewardView {
       >
         <!-- Without the result card above it, the reward opens its own level under the page's h1. -->
         @if (standalone()) {
-          <h2 class="visually-hidden">{{ 'attemptResult.reward.title' | t }}</h2>
+          <h2 class="tpi-sr-only">{{ 'attemptResult.reward.title' | t }}</h2>
         }
         @switch (current.kind) {
           @case ('correcting') {
@@ -69,14 +69,16 @@ interface RewardView {
         }
         @if (view(); as v) {
           <div class="groups">
-            <ul class="lines resources">
-              <li class="res lives">
-                <span class="res-ico" aria-hidden="true">
-                  <generic-item-icon kind="heart" [size]="26" />
-                </span>
-                <h3 class="res-k">{{ 'attemptResult.reward.livesLabel' | t }}</h3>
+            <dl class="lines resources">
+              <div class="res lives">
+                <dt class="res-k">
+                  <span class="res-ico" aria-hidden="true">
+                    <generic-item-icon kind="heart" [size]="26" />
+                  </span>
+                  {{ 'attemptResult.reward.livesLabel' | t }}
+                </dt>
                 @if (v.livesNow !== null) {
-                  <div class="res-v">
+                  <dd class="res-v">
                     @if (v.maxLives !== null) {
                       <generic-progress
                         [hearts]="true"
@@ -89,40 +91,44 @@ interface RewardView {
                     } @else {
                       <span class="res-num">{{ v.livesNow }}</span>
                     }
-                  </div>
+                  </dd>
                 }
-                <p class="hint lives-hint">
+                <dd class="hint lives-hint">
                   {{
                     'attemptResult.reward.lives.' +
                       (v.lifeOutcome === 'shielded' ? 'unchanged' : v.lifeOutcome) | t
                   }}
-                </p>
-              </li>
-              <li class="res coins">
-                <span class="res-ico" aria-hidden="true">
-                  <generic-item-icon kind="coin" [size]="26" />
-                </span>
-                <h3 class="res-k">{{ 'attemptResult.reward.coinsLabel' | t }}</h3>
+                </dd>
+              </div>
+              <div class="res coins">
+                <dt class="res-k">
+                  <span class="res-ico" aria-hidden="true">
+                    <generic-item-icon kind="coin" [size]="26" />
+                  </span>
+                  {{ 'attemptResult.reward.coinsLabel' | t }}
+                </dt>
                 @if (v.coinsUnavailable) {
-                  <p class="hint">{{ 'attemptResult.reward.coins.unavailable' | t }}</p>
+                  <dd class="hint">{{ 'attemptResult.reward.coins.unavailable' | t }}</dd>
                 } @else if (v.coins > 0) {
-                  <p class="res-num amount-coins">{{ signed(v.coins) }}</p>
+                  <dd class="res-num amount-coins">{{ signed(v.coins) }}</dd>
                 } @else {
-                  <p class="hint">{{ 'attemptResult.reward.coins.none' | t }}</p>
+                  <dd class="hint">{{ 'attemptResult.reward.coins.none' | t }}</dd>
                 }
-              </li>
-              <li class="res xp">
-                <span class="res-ico" aria-hidden="true">
-                  <generic-icon name="star" [size]="22" />
-                </span>
-                <h3 class="res-k">{{ 'attemptResult.reward.xpLabel' | t }}</h3>
+              </div>
+              <div class="res xp">
+                <dt class="res-k">
+                  <span class="res-ico" aria-hidden="true">
+                    <generic-icon name="star" [size]="22" />
+                  </span>
+                  {{ 'attemptResult.reward.xpLabel' | t }}
+                </dt>
                 @if (v.xp > 0) {
-                  <p class="res-num amount-xp">{{ signed(v.xp) }}</p>
+                  <dd class="res-num amount-xp">{{ signed(v.xp) }}</dd>
                 } @else {
-                  <p class="hint">{{ 'attemptResult.reward.xp.none' | t }}</p>
+                  <dd class="hint">{{ 'attemptResult.reward.xp.none' | t }}</dd>
                 }
-              </li>
-            </ul>
+              </div>
+            </dl>
             <div class="items-col">
               <h3 class="items-heading">{{ 'attemptResult.reward.items.heading' | t }}</h3>
               @if (v.itemsUnavailable) {
@@ -141,9 +147,9 @@ interface RewardView {
                           [size]="26"
                         />
                       </span>
-                      <h4 class="item-name">{{ row.item.name }}</h4>
+                      <span class="item-name">{{ row.item.name }}</span>
                       <p class="hint">
-                        @if (v.lifeOutcome === 'shielded' && row.item.type === 'SHIELD') {
+                        @if (v.lifeOutcome === 'shielded' && row.item.type === shieldType) {
                           {{ 'attemptResult.reward.lives.shielded' | t }}
                         } @else if (row.item.outcome === 'consumed') {
                           {{ 'attemptResult.reward.items.consumed' | t }}
@@ -171,7 +177,7 @@ interface RewardView {
     `
       .reward {
         display: grid;
-        gap: 0.75rem;
+        gap: var(--space-3);
         align-content: start;
         min-width: 0;
       }
@@ -192,19 +198,10 @@ interface RewardView {
 
       .lines {
         display: grid;
-        gap: 0.5rem;
+        gap: var(--space-2);
         margin: 0;
         padding: 0;
         list-style: none;
-      }
-
-      .visually-hidden {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
       }
 
       /* The colors of the inventory: gold coins, red lives, blue XP. */
@@ -225,12 +222,15 @@ interface RewardView {
 
       /* The same tinted box the inventory draws around each resource. */
       .res-ico {
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block-start: 50%;
+        transform: translateY(-50%);
         display: flex;
-        flex: none;
         align-items: center;
         justify-content: center;
-        width: 2.75rem;
-        height: 2.75rem;
+        width: var(--res-ico-size);
+        height: var(--res-ico-size);
         color: var(--c);
         background: color-mix(in srgb, var(--cf) 16%, transparent);
         border: var(--border-width) solid color-mix(in srgb, var(--cf) 45%, transparent);
@@ -245,17 +245,19 @@ interface RewardView {
         line-height: 1.3;
       }
 
-      /* One resource, as in the inventory: the icon on the left, its name and its value beside it. */
+      /*
+       * One resource, as in the inventory: the icon on the left, its name and its value beside it.
+       * A description list only holds terms and values, so the icon sits inside the term and the
+       * row places it, centered against the lines of text.
+       */
       .res {
+        --res-ico-size: 2.75rem;
+        position: relative;
         display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        column-gap: var(--space-3);
-        align-items: center;
+        align-content: center;
+        min-block-size: var(--res-ico-size);
+        padding-inline-start: calc(var(--res-ico-size) + var(--space-3));
         min-width: 0;
-      }
-
-      .res > .res-ico {
-        grid-row: 1 / span 3;
       }
 
       .res-k {
@@ -271,6 +273,7 @@ interface RewardView {
       .res-v,
       .hint,
       .item-name {
+        display: block;
         margin: 0;
       }
 
@@ -280,12 +283,14 @@ interface RewardView {
         /* The items column has a fixed width, with or without items, so the blocks never move. */
         grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
         align-items: start;
-        gap: 1.5rem 3.4rem;
+        /* 3.4rem: the scale ends at space-7, so two tokens are added (3.5rem). */
+        gap: var(--space-5) calc(var(--space-7) + var(--space-2));
       }
 
       /* Room between the lives, the coins and the XP. */
       .lines.resources {
-        gap: 1.75rem;
+        /* 1.75rem: no token between space-5 and space-6, so they are added. */
+        gap: calc(var(--space-5) + var(--space-1));
         /* Against the items: the resources hug the block on their right, which keeps its place. */
         justify-self: end;
         /* A fixed width too, so the gap to the items looks the same whatever the sentences say. */
@@ -296,9 +301,9 @@ interface RewardView {
         /* On the right, with a fixed width: a long name breaks into two lines instead of widening the block. */
         justify-self: end;
         inline-size: 100%;
-        margin-block-start: -1.75rem;
+        margin-block-start: calc(-1 * (var(--space-5) + var(--space-1)));
         display: grid;
-        gap: 1.25rem;
+        gap: calc(var(--space-4) + var(--space-1));
         align-content: start;
         min-width: 0;
       }
@@ -367,6 +372,9 @@ interface RewardView {
 export class AttemptRewardComponent {
   /** The settlement step to show; null while there is nothing to show. */
   readonly step = input<AttemptSettlementStep | null>(null);
+
+  /** The type of item that absorbs a failure, to word its line in the template. */
+  protected readonly shieldType = SHIELD_ITEM_TYPE;
 
   /** Shown without the result card around it, so it carries its own h2 for the page outline. */
   readonly standalone = input(false);

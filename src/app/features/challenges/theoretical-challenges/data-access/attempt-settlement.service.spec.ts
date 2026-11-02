@@ -27,6 +27,7 @@ import {
   ledgerFrom,
   pollUntil,
   submittedInstant,
+  deliveryInstant,
   summarizeMovements,
 } from './attempt-settlement.service';
 
@@ -477,6 +478,27 @@ describe('AttemptSettlementService', () => {
       expect(withoutAccount.at(-1)).toMatchObject({ kind: 'settled', maxLives: null });
     });
 
+    it('takes the lives now from the account, and from the newest entry only without it', async () => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, { ...MOTOR_FACTS, verdict: 'FAILED' }));
+      routes[LIVES_PATH] = (): Observable<unknown> =>
+        of(page([{ ...life(ATTEMPT, -1), livesAfter: 2 }]));
+      // Lives regenerate without leaving an entry: the account is ahead of the ledger.
+      routes[ACCOUNT_PATH] = (): Observable<unknown> => of({ currentLives: 4, maxLives: 5 });
+      const withAccount: AttemptSettlementStep[] = [];
+
+      run(withAccount);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(withAccount.at(-1)).toMatchObject({ lifeOutcome: 'lost', livesNow: 4 });
+
+      routes[ACCOUNT_PATH] = (): Observable<unknown> => throwError(() => new Error('500'));
+      const withoutAccount: AttemptSettlementStep[] = [];
+      run(withoutAccount);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(withoutAccount.at(-1)).toMatchObject({ lifeOutcome: 'lost', livesNow: 2 });
+    });
+
     it('keeps the facts when the ledgers never answer', async () => {
       routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, MOTOR_FACTS));
       routes[COINS_PATH] = (): Observable<unknown> => throwError(() => new Error('500'));
@@ -804,6 +826,70 @@ describe('AttemptSettlementService', () => {
       expect(calls(COINS_PATH)).toBe(0);
     });
 
+    // 12:00:00Z is 09:00:00 in Buenos Aires, where Motor stamps its zoneless times.
+    const SECONDS_AGO_MOTOR = '2026-10-30T08:59:55';
+    const SECONDS_AGO_ZONED = '2026-10-30T11:59:55Z';
+    const LONG_AGO_ZONED = '2026-10-27T12:58:00Z';
+
+    const reopenWithMovementsLate = async (
+      motorSubmittedAt: string,
+      options: SettleOptions,
+    ): Promise<AttemptSettlementStep[]> => {
+      routes[MOTOR_PATH] = sequence(
+        motor('COMPLETED', 12, { verdict: 'PASSED', submittedAt: motorSubmittedAt }),
+      );
+      routes[COINS_PATH] = sequence(page<BackendCoinsMovement>([]), page([coin(ATTEMPT, 50)]));
+      const steps: AttemptSettlementStep[] = [];
+
+      run(steps, options);
+      await vi.advanceTimersByTimeAsync(SETTLEMENT_RETRY_MS + 1);
+      return steps;
+    };
+
+    it('waits for the rewards when the theoretical service says it was delivered seconds ago', async () => {
+      // Motor's own time is far in the past here: the delivery time of the page is the one that counts.
+      const steps = await reopenWithMovementsLate(DELIVERED, {
+        reopened: true,
+        deliveredAt: SECONDS_AGO_ZONED,
+      });
+
+      expect(calls(COINS_PATH)).toBe(2);
+      expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 50 });
+    });
+
+    it('waits when only Motor says it, reading its zoneless time as Buenos Aires time', async () => {
+      const steps = await reopenWithMovementsLate(SECONDS_AGO_MOTOR, { reopened: true });
+
+      expect(calls(COINS_PATH)).toBe(2);
+      expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 50 });
+    });
+
+    it('falls back to Motor when the page has no delivery time', async () => {
+      const steps = await reopenWithMovementsLate(SECONDS_AGO_MOTOR, {
+        reopened: true,
+        deliveredAt: null,
+      });
+
+      expect(calls(COINS_PATH)).toBe(2);
+      expect(steps.at(-1)).toMatchObject({ kind: 'settled', coins: 50 });
+    });
+
+    it('reads once for an old delivery, whichever service tells the time', async () => {
+      // Delivered a minute ago in Buenos Aires: past the window, so no wait (read as UTC it would be 3 h).
+      await reopenWithMovementsLate('2026-10-30T08:59:00', { reopened: true });
+
+      expect(calls(COINS_PATH)).toBe(1);
+    });
+
+    it('reads once when the page says the delivery was long ago', async () => {
+      await reopenWithMovementsLate(SECONDS_AGO_MOTOR, {
+        reopened: true,
+        deliveredAt: LONG_AGO_ZONED,
+      });
+
+      expect(calls(COINS_PATH)).toBe(1);
+    });
+
     it('still waits when the attempt was delivered moments ago (a reload)', async () => {
       routes[MOTOR_PATH] = sequence(
         motor('COMPLETED', 12, { verdict: 'PASSED', submittedAt: '2026-10-30T11:59:55Z' }),
@@ -837,6 +923,26 @@ describe('the delivery time of the ledger window', () => {
       '2026-10-27T09:56:00.250Z',
     );
     expect(ledgerFrom({ submittedAt: null } as MotorAttemptResult)).toBeUndefined();
+  });
+});
+
+describe('the delivery time that tells a recent delivery', () => {
+  it('keeps the zone of the page time and reads a zoneless Motor time as Buenos Aires time', () => {
+    expect(deliveryInstant('2026-10-27T12:58:00Z', null)).toBe(Date.parse('2026-10-27T12:58:00Z'));
+    expect(deliveryInstant(null, '2026-10-27T09:58:00')).toBe(Date.parse('2026-10-27T12:58:00Z'));
+    expect(deliveryInstant(undefined, '2026-10-27T09:58:00-03:00')).toBe(
+      Date.parse('2026-10-27T12:58:00Z'),
+    );
+  });
+
+  it('prefers the page time, skips one it cannot read, and is null without any', () => {
+    expect(deliveryInstant('2026-10-27T12:58:00Z', '2026-01-01T00:00:00')).toBe(
+      Date.parse('2026-10-27T12:58:00Z'),
+    );
+    expect(deliveryInstant('not a date', '2026-10-27T09:58:00')).toBe(
+      Date.parse('2026-10-27T12:58:00Z'),
+    );
+    expect(deliveryInstant(null, null)).toBeNull();
   });
 });
 
