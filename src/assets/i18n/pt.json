@@ -4169,7 +4169,7 @@
     "language": "Idioma",
     "items": {
       "dashboard": "Página inicial",
-      "courses": "Cursos",
+      "courses": "Meus cursos",
       "challenges": "Desafios",
       "accounting": "Inventário",
       "marketplace": "Mercado",
@@ -4189,6 +4189,18 @@
     "home": "Plataforma, ir ao início",
     "breadcrumb": "Trilha de navegação",
     "breadcrumbHome": "Página inicial",
+    "changeCourse": "Trocar de curso",
+    "yourCourses": "Seus cursos",
+    "allCourses": "Ver todos os meus cursos",
+    "quickSearch": {
+      "label": "Ir a um curso ou tela",
+      "placeholder": "Buscar",
+      "clear": "Limpar busca",
+      "results": "Resultados",
+      "recent": "Recentes",
+      "empty": "Não encontramos nada com esse nome.",
+      "course": "Curso"
+    },
     "skipToContent": "Pular para o conteúdo",
     "account": {
       "arcade": "Arcade",
@@ -14126,8 +14138,8 @@
       "failure": {
         "forbiddenTitle": "Sem acesso a este curso",
         "forbiddenMessage": "Você não tem permissão para ver o painel deste curso.",
-        "notFoundTitle": "Curso não encontrado",
-        "notFoundMessage": "Não existe nenhum curso com esse identificador. Verifique e tente novamente.",
+        "notFoundTitle": "Não encontramos este curso no painel",
+        "notFoundMessage": "O curso não está disponível no painel: pode não existir, ainda não ter dados ou você pode não ter acesso. Confira o curso selecionado.",
         "badRequestTitle": "Identificador de curso inválido",
         "badRequestMessage": "O identificador do curso não é válido. Verifique e tente novamente.",
         "genericTitle": "Não foi possível carregar o painel",
@@ -21158,6 +21170,7 @@
     "tutorBlocked": "A consulta foi bloqueada por políticas de moderação.",
     "tutorSessionNotReady": "A sessão do tutor ainda não está disponível para esta tentativa.",
     "tutorConnection": "Verifique sua conexão e tente enviar a consulta novamente.",
+    "tutorInvalidMaterial": "A seleção de material não é válida. Revise-a e envie sua consulta novamente.",
     "resetFailed": "Os arquivos de desafio originais não puderam ser recuperados.",
     "saveBusy": "Outro salvamento está em andamento. Aguarde alguns segundos e tente novamente.",
     "saveFailedAction": "Não foi possível salvar",
@@ -21250,7 +21263,12 @@
       "hintSubmitted": "A tentativa entregue fica disponível em modo de leitura.",
       "hintLimit": "O limite do tutor foi atingido para esta tentativa.",
       "hintSending": "O tutor está processando sua consulta…",
-      "hintDefault": "Você também pode enviar com Ctrl + Enter."
+      "hintDefault": "Você também pode enviar com Ctrl + Enter.",
+      "materialsTitle": "Material do tutor",
+      "materialsHint": "Escolha qual material o tutor pode usar. Sua escolha vale para cada consulta desta tentativa.",
+      "materialsLimitHint": "Você atingiu o limite de {{ max }} materiais. Desmarque um para liberar um lugar.",
+      "materialsAll": "Todo o material permitido",
+      "materialsSelected": "Apenas o material escolhido"
     },
     "resolution": {
       "title": "Espaço de resolução",
@@ -33367,6 +33385,7 @@
         "onlyExceptions": "Somente exceções",
         "lockedTitle": "Esta conta não pode ser editada",
         "lockedDescription": "É a única conta superadministradora ativa da plataforma: se perdesse uma permissão, a plataforma ficaria sem superadministrador.",
+        "packsError": "Não conseguimos carregar os pacotes que podem ser adicionados. Os que a conta já tem continuam iguais. Tente de novo para adicionar um.",
         "removePack": "Remover pacote",
         "removePackAria": "Remover o pacote {{ name }}",
         "removePackTitle": "Remover o pacote {{ name }}?",

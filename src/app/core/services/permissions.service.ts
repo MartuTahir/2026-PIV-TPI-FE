@@ -242,8 +242,14 @@ const RULES = {
   startCourseCalibration: ['PROFESSOR'],
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
-  /** The teacher panel; T02 checks course membership for each request. */
-  viewTeacherPanel: ['ADMIN'],
+  /**
+   * The teacher panel of one course: Backoffice `GET /reports/courses/{id}/teacher` is
+   * `@RequirePermission(backoffice.reports.read, legacyRoles = {ADMIN, PROFESSOR})`, and the
+   * catalogue gives that code to the ADMIN and PROFESSOR packs. The front only opens the door: the
+   * Backoffice asks T02 whether the PROFESSOR teaches that course (403 when not) and its row-level
+   * security keeps the rest out. A GESTOR is left out, as in the endpoint's legacy roles.
+   */
+  viewTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
    * The teacher panel of every course of the organization together (Backoffice
    * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
@@ -259,7 +265,7 @@ const RULES = {
    * left without the panel it can read. A course (`reports/teacher/:courseId`) still needs
    * `viewTeacherPanel`. This role table is only their union.
    */
-  openTeacherPanel: ['ADMIN'],
+  openTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
    * The badge catalogue of a course (roadmap `/courses/{id}/badges`, `roadmap.badges.read`). The
    * GESTOR pack holds no badge code, so a GESTOR acting as teacher would only get 403s.

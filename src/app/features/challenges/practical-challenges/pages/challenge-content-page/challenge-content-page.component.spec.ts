@@ -3039,7 +3039,7 @@ describe('ChallengeContentPageComponent', () => {
 
       const crumbs = fixture.componentInstance.parentCrumb();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Programming', path: RETURN_URL },
       ]);
       expect(JSON.stringify(crumbs)).not.toContain('/challenges');

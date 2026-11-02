@@ -2,7 +2,7 @@
   display: contents;
 }
 
-/* The kit bar lays out the breadcrumb and the actions; this only makes it the sticky shell bar. */
+/* The kit bar lays out the brand and the actions; this only makes it the shell bar. */
 .topbar {
   position: sticky;
   top: 0;
@@ -16,12 +16,6 @@
 
   /* Container queries follow the rendered width under CSS zoom; media queries do not. */
   container-type: inline-size;
-}
-
-/* The kit bar only sets a min-height: stretch it so its rows center on the whole bar height. */
-.topbar ::ng-deep .tpi-campus-breadcrumb {
-  /* The breadcrumb keeps a bottom margin for page flow; in the bar it would push it off the actions' center. */
-  margin: 0;
 }
 
 .topbar ::ng-deep .start,
@@ -46,6 +40,15 @@
   min-width: 0;
 }
 
+/* Centered on the whole bar, whatever the brand and the actions measure. */
+.quick-search {
+  position: absolute;
+  inset-inline-start: 50%;
+  top: 50%;
+  width: min(32.5rem, 40vw);
+  transform: translate(-50%, -50%);
+}
+
 .brand {
   display: flex;
   flex: 0 0 auto;
@@ -58,7 +61,7 @@
 
 /* The desktop rail owns the identity; the top bar brand returns when that rail is hidden. */
 @media (width > 820px) {
-  .brand {
+  .topbar:not(.with-brand) .brand {
     display: none;
   }
 }
@@ -66,6 +69,10 @@
 @media (width <= 820px) {
   .brand {
     max-width: 8rem;
+  }
+
+  .quick-search {
+    display: none;
   }
 }
 
