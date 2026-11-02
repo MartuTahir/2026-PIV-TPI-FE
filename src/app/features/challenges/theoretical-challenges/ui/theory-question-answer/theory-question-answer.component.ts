@@ -145,6 +145,11 @@ import {
                 [correctOptionId]="correctChoice()"
                 (valueChange)="chooseOption($event)"
               />
+              @if (canClearChoice()) {
+                <generic-button variant="ghost" size="sm" (click)="clearChoice()">
+                  {{ 'theoryQuestion.clearAnswer' | t }}
+                </generic-button>
+              }
             }
           }
           @case ('TRUE_FALSE') {
@@ -170,6 +175,11 @@ import {
                 [value]="trueFalseValue()"
                 (valueChange)="chooseTrueFalse($event)"
               />
+              @if (canClearChoice()) {
+                <generic-button variant="ghost" size="sm" (click)="clearChoice()">
+                  {{ 'theoryQuestion.clearAnswer' | t }}
+                </generic-button>
+              }
             }
           }
           @case ('SHORT_ANSWER') {
@@ -857,6 +867,20 @@ export class TheoryQuestionAnswerComponent {
     this.pressedPicked = null;
     // Stops the label from clicking the radio again, which would pick it back.
     event.preventDefault();
+    this.response.set(undefined);
+  }
+
+  /** Whether a single choice or a true/false has an answer the student can still take back. */
+  protected readonly canClearChoice = computed(
+    () =>
+      !this.disabled() &&
+      (this.type() === 'TRUE_FALSE' ||
+        (this.type() === 'MULTIPLE_CHOICE' && !this.isMultipleAnswers())) &&
+      (this.selectedChoice() !== null || this.trueFalseValue() !== undefined),
+  );
+
+  /** Takes the answer back with the keyboard too: the repeated click only exists for the pointer. */
+  protected clearChoice(): void {
     this.response.set(undefined);
   }
 

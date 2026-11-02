@@ -41,7 +41,14 @@ describe('AttemptSummaryComponent', () => {
     const host = render({
       result: graded,
       elapsedMs: 247_000,
-      reward: { kind: 'settled', coins: 10, lives: 0, adjusted: false, passed: true },
+      reward: {
+        kind: 'settled',
+        coins: 10,
+        lives: 0,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+      },
     });
 
     const text = host.textContent ?? '';
@@ -84,6 +91,7 @@ describe('AttemptSummaryComponent', () => {
       xp: 20,
       adjusted: false,
       passed,
+      verdict: passed ? 'passed' : 'failed',
     });
 
     expect(
@@ -95,6 +103,35 @@ describe('AttemptSummaryComponent', () => {
     expect(render({ result: graded, reward: null }).querySelector('.verdict')).toBeNull();
   });
 
+  it('tells the verdict from Motor even when the ledger gave no movements', () => {
+    const verdict = (kind: 'nothing' | 'timeout', value: 'passed' | 'failed' | 'unknown') =>
+      render({ result: graded, reward: { kind, verdict: value } }).querySelector('.verdict')
+        ?.textContent;
+
+    expect(verdict('nothing', 'passed')).toContain('verdict.passed.title');
+    expect(verdict('timeout', 'failed')).toContain('verdict.failed.title');
+  });
+
+  it('does not tell failed when the verdict is unknown or Motor did not answer', () => {
+    expect(
+      render({ result: graded, reward: { kind: 'nothing', verdict: 'unknown' } }).querySelector(
+        '.verdict',
+      ),
+    ).toBeNull();
+    expect(
+      render({ result: graded, reward: { kind: 'timeout' } }).querySelector('.verdict'),
+    ).toBeNull();
+  });
+
+  it('shows no data, not zero coins, when the settlement timed out', () => {
+    const coins = (reward: AttemptSettlementStep) =>
+      render({ result: graded, reward }).querySelector('.stat-coins')?.textContent ?? '';
+
+    expect(coins({ kind: 'timeout' })).toContain('attemptResult.summary.noData');
+    expect(coins({ kind: 'nothing', verdict: 'passed' })).not.toContain('noData');
+    expect(coins({ kind: 'nothing', verdict: 'passed' })).toContain('0');
+  });
+
   it('shows the experience, the correct questions and one map cell per question', () => {
     const host = render({
       result: {
@@ -104,7 +141,15 @@ describe('AttemptSummaryComponent', () => {
           { itemVersionId: 2, pointsObtained: 0, pointsPossible: 50 },
         ],
       },
-      reward: { kind: 'settled', coins: 5, lives: 0, xp: 20, adjusted: false, passed: true },
+      reward: {
+        kind: 'settled',
+        coins: 5,
+        lives: 0,
+        xp: 20,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+      },
     });
 
     expect(host.textContent).toContain('+20');

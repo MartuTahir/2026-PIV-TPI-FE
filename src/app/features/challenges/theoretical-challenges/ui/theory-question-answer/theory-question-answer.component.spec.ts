@@ -133,6 +133,51 @@ describe('TheoryQuestionAnswerComponent', () => {
     expect(el.querySelector('input, textarea, select')).toBeNull();
   });
 
+  describe('taking an answer back with the keyboard', () => {
+    const clearButton = (el: HTMLElement): HTMLButtonElement | null =>
+      Array.from(el.querySelectorAll('button')).find(button =>
+        (button.textContent ?? '').includes('Quitar respuesta'),
+      ) ?? null;
+
+    it('offers it for an answered single choice and clears the response', () => {
+      const { fixture } = render({
+        type: 'MULTIPLE_CHOICE',
+        payload: { options: ['Uno', 'Dos'], multipleAnswers: false },
+        response: { selectedIndex: 1 },
+      });
+      const el = fixture.nativeElement as HTMLElement;
+
+      clearButton(el)?.click();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.response()).toBeUndefined();
+      expect(clearButton(el)).toBeNull();
+    });
+
+    it('offers it for an answered true/false, but not without an answer, with checkboxes or once disabled', () => {
+      const trueFalse = render({ type: 'TRUE_FALSE', payload: {}, response: { value: true } });
+      expect(clearButton(trueFalse.fixture.nativeElement as HTMLElement)).not.toBeNull();
+
+      const empty = render({ type: 'TRUE_FALSE', payload: {} });
+      expect(clearButton(empty.fixture.nativeElement as HTMLElement)).toBeNull();
+
+      const multiple = render({
+        type: 'MULTIPLE_CHOICE',
+        payload: { options: ['Uno', 'Dos'], multipleAnswers: true },
+        response: { selectedIndexes: [0] },
+      });
+      expect(clearButton(multiple.fixture.nativeElement as HTMLElement)).toBeNull();
+
+      const locked = render({
+        type: 'TRUE_FALSE',
+        payload: {},
+        response: { value: true },
+        disabled: true,
+      });
+      expect(clearButton(locked.fixture.nativeElement as HTMLElement)).toBeNull();
+    });
+  });
+
   it('renders generic-multiple-choice when multipleAnswers is false or omitted', () => {
     const { fixture } = render({
       type: 'MULTIPLE_CHOICE',

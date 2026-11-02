@@ -25660,6 +25660,7 @@
     }
   },
   "theoryQuestion": {
+    "clearAnswer": "Clear answer",
     "true": "True",
     "false": "False",
     "points": "{{ points }} pts",
@@ -25708,6 +25709,7 @@
       "coins": "Coins",
       "lives": "Lives",
       "calculating": "Calculating…",
+      "noData": "No data",
       "pending": "Pending",
       "backToRoadmap": "Back to roadmap",
       "backToCourse": "Back to course"

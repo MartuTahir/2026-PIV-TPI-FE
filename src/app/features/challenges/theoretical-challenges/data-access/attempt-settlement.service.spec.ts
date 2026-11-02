@@ -144,7 +144,15 @@ describe('AttemptSettlementService', () => {
     expect(steps).toEqual([
       { kind: 'correcting' },
       { kind: 'settling' },
-      { kind: 'settled', coins: 50, lives: 0, xp: 12, adjusted: false, passed: true },
+      {
+        kind: 'settled',
+        coins: 50,
+        lives: 0,
+        xp: 12,
+        adjusted: false,
+        passed: true,
+        verdict: 'passed',
+      },
     ]);
   });
 
@@ -169,7 +177,7 @@ describe('AttemptSettlementService', () => {
     run(steps);
     await vi.advanceTimersByTimeAsync(SETTLEMENT_WINDOW_MS + SETTLEMENT_RETRY_MS);
 
-    expect(steps.at(-1)).toEqual({ kind: 'timeout' });
+    expect(steps.at(-1)).toEqual({ kind: 'timeout', verdict: 'passed' });
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -182,7 +190,7 @@ describe('AttemptSettlementService', () => {
     run(steps);
     await vi.advanceTimersByTimeAsync(1);
 
-    expect(steps.at(-1)).toEqual({ kind: 'nothing' });
+    expect(steps.at(-1)).toEqual({ kind: 'nothing', verdict: 'passed' });
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -205,6 +213,7 @@ describe('AttemptSettlementService', () => {
       xp: 12,
       adjusted: false,
       passed: true,
+      verdict: 'passed',
     });
   });
 
@@ -222,6 +231,7 @@ describe('AttemptSettlementService', () => {
       xp: 12,
       adjusted: false,
       passed: true,
+      verdict: 'passed',
     });
     expect(reload).not.toHaveBeenCalled();
 
@@ -230,26 +240,31 @@ describe('AttemptSettlementService', () => {
   });
 
   it.each([
-    ['PASSED', true],
-    ['FAILED', false],
-    [null, false],
-  ])('marks the settlement passed only for a PASSED verdict, here %s', async (verdict, passed) => {
-    routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, verdict));
-    routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
-    const steps: AttemptSettlementStep[] = [];
+    ['PASSED', true, 'passed'],
+    ['FAILED', false, 'failed'],
+    [null, false, 'unknown'],
+    ['PENDING', false, 'unknown'],
+  ] as const)(
+    'marks the settlement passed only for a PASSED verdict and keeps unknown apart from failed, here %s',
+    async (verdict, passed, told) => {
+      routes[MOTOR_PATH] = sequence(motor('COMPLETED', 12, verdict));
+      routes[COINS_PATH] = (): Observable<unknown> => of(page([coin(ATTEMPT, 50)]));
+      const steps: AttemptSettlementStep[] = [];
 
-    run(steps);
-    await vi.advanceTimersByTimeAsync(1);
+      run(steps);
+      await vi.advanceTimersByTimeAsync(1);
 
-    expect(steps.at(-1)).toEqual({
-      kind: 'settled',
-      coins: 50,
-      lives: 0,
-      xp: 12,
-      adjusted: false,
-      passed,
-    });
-  });
+      expect(steps.at(-1)).toEqual({
+        kind: 'settled',
+        coins: 50,
+        lives: 0,
+        xp: 12,
+        adjusted: false,
+        passed,
+        verdict: told,
+      });
+    },
+  );
 
   it('reads the life lost by a failed attempt', async () => {
     routes[MOTOR_PATH] = sequence(motor('COMPLETED', 0, 'FAILED'));
@@ -266,6 +281,7 @@ describe('AttemptSettlementService', () => {
       xp: 0,
       adjusted: false,
       passed: false,
+      verdict: 'failed',
     });
   });
 
@@ -285,6 +301,7 @@ describe('AttemptSettlementService', () => {
       xp: 0,
       adjusted: true,
       passed: true,
+      verdict: 'passed',
     });
   });
 
@@ -326,6 +343,7 @@ describe('AttemptSettlementService', () => {
       xp: 40,
       adjusted: false,
       passed: true,
+      verdict: 'passed',
     });
   });
 

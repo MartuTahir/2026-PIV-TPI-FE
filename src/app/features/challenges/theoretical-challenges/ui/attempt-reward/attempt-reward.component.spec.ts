@@ -48,6 +48,7 @@ describe('AttemptRewardComponent', () => {
       xp: 12,
       adjusted: false,
       passed: true,
+      verdict: 'passed',
     });
 
     expect(region()?.getAttribute('aria-busy')).toBe('false');
@@ -58,7 +59,14 @@ describe('AttemptRewardComponent', () => {
   });
 
   it('shows the life lost by a failed attempt as a debit', () => {
-    const el = show({ kind: 'settled', coins: 0, lives: -1, adjusted: false, passed: false });
+    const el = show({
+      kind: 'settled',
+      coins: 0,
+      lives: -1,
+      adjusted: false,
+      passed: false,
+      verdict: 'failed',
+    });
 
     expect(el.querySelector('.chip-coins')).toBeNull();
     const lives = el.querySelector('.chip-lives');
@@ -67,18 +75,25 @@ describe('AttemptRewardComponent', () => {
   });
 
   it('shows the grade change note when the movement is a reversal', () => {
-    const el = show({ kind: 'settled', coins: -20, lives: 0, adjusted: true, passed: true });
+    const el = show({
+      kind: 'settled',
+      coins: -20,
+      lives: 0,
+      adjusted: true,
+      passed: true,
+      verdict: 'passed',
+    });
 
     expect(el.textContent).toContain(i18n.t('attemptResult.reward.adjusted'));
     expect(el.querySelector('.chip-coins')?.classList.contains('is-debit')).toBe(true);
   });
 
   it.each([
-    ['nothing', 'attemptResult.reward.nothing'],
-    ['pending-manual', 'attemptResult.reward.pendingManual'],
-    ['timeout', 'attemptResult.reward.timeout'],
-  ] as const)('explains the %s state in text and without any chip', (kind, key) => {
-    const el = show({ kind });
+    [{ kind: 'nothing', verdict: 'passed' }, 'attemptResult.reward.nothing'],
+    [{ kind: 'pending-manual' }, 'attemptResult.reward.pendingManual'],
+    [{ kind: 'timeout' }, 'attemptResult.reward.timeout'],
+  ] as const)('explains the %s state in text and without any chip', (step, key) => {
+    const el = show(step);
 
     expect(el.textContent).toContain(i18n.t(key));
     expect(el.querySelector('.chips')).toBeNull();

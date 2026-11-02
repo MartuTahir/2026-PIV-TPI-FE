@@ -3025,6 +3025,7 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
       lives: 0,
       adjusted: false,
       passed: true,
+      verdict: 'passed',
     });
 
     expect(host.querySelector('app-arcade-coin-rain')).not.toBeNull();
@@ -3037,6 +3038,7 @@ describe('ArcadeWalkwayComponent: the coins rain, only for a pass', () => {
       lives: -1,
       adjusted: false,
       passed: false,
+      verdict: 'failed',
     });
 
     expect(host.querySelector('app-arcade-coin-rain')).toBeNull();

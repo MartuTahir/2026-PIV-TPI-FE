@@ -105,7 +105,7 @@ export const formatDuration = (ms: number): string => {
               }
             </div>
           }
-          <div class="stat">
+          <div class="stat stat-coins">
             <dt>{{ 'attemptResult.summary.coins' | t }}</dt>
             <dd>
               <generic-icon name="coin" [size]="20" />
@@ -391,7 +391,9 @@ export class AttemptSummaryComponent {
     if (step === null || step.kind === 'correcting' || step.kind === 'settling') {
       return this.i18n.t('attemptResult.summary.calculating');
     }
-    return step.kind === 'pending-manual' ? this.i18n.t('attemptResult.summary.pending') : '0';
+    if (step.kind === 'pending-manual') return this.i18n.t('attemptResult.summary.pending');
+    // A timeout is an unknown amount, not zero: only a definitive "nothing" shows 0.
+    return step.kind === 'timeout' ? this.i18n.t('attemptResult.summary.noData') : '0';
   });
 
   /** The lives lost or won, shown only when the delivery changed them. */
@@ -401,14 +403,22 @@ export class AttemptSummaryComponent {
     return step.lives > 0 ? `+${step.lives}` : String(step.lives);
   });
 
-  /** Passed or not, once graded and settled: Motor's verdict. Null while it is not known. */
+  /**
+   * Passed or failed, from Motor's verdict once graded: it does not wait for the ledger. Null
+   * while Motor has not answered or its verdict is not one of the two.
+   */
   protected readonly verdict = computed(() => {
     this.i18n.lang();
     const step = this.reward();
-    if (this.result().status !== 'GRADED' || step?.kind !== 'settled') return null;
-    const key = step.passed ? 'passed' : 'failed';
+    if (this.result().status !== 'GRADED') return null;
+    const key =
+      step?.kind === 'settled' || step?.kind === 'nothing' || step?.kind === 'timeout'
+        ? (step.verdict ?? null)
+        : null;
+    // Unknown is told to nobody: a missing verdict must not read as failed, so the grade speaks alone.
+    if (key === null || key === 'unknown') return null;
     return {
-      passed: step.passed,
+      passed: key === 'passed',
       title: this.i18n.t(`attemptResult.summary.verdict.${key}.title`),
       message: this.i18n.t(`attemptResult.summary.verdict.${key}.message`),
     };
