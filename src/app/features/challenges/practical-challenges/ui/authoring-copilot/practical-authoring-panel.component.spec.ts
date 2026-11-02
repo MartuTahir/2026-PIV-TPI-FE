@@ -337,7 +337,9 @@ describe('PracticalAuthoringPanelComponent', () => {
     const preview = rows[1].querySelector<HTMLButtonElement>(
       '[data-testid="copilot-file-preview"] button',
     )!;
+    expect(preview.textContent?.trim()).toBe('Main.java');
     expect(preview.getAttribute('aria-label')).toBe('Ver el cambio de src/test/Main.java');
+    expect(preview.getAttribute('aria-label')).toContain(preview.textContent?.trim());
     preview.click();
     expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
     expect(previewed).toEqual(['src/test/Main.java']);

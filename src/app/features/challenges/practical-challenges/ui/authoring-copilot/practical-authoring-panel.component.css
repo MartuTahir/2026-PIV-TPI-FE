@@ -123,6 +123,13 @@
   max-width: 100%;
 }
 
+.proposal-file generic-button {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
 .selection-count {
   margin: 0;
   color: var(--tpi-text-secondary);

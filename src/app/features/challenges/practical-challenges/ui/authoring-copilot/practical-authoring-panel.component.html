@@ -182,7 +182,7 @@
                       [ariaLabel]="'practicalAuthoringCopilot.previewOf' | t: { path: file.path }"
                       (click)="previewFile.emit(file.path)"
                     >
-                      {{ 'practicalAuthoringCopilot.preview' | t }}
+                      {{ file.basename }}
                     </generic-button>
                   </div>
                 </li>
