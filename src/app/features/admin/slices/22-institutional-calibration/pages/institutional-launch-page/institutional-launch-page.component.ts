@@ -129,11 +129,18 @@ export class InstitutionalLaunchPageComponent {
     () => toEvaluatorCandidate(this.target.hasValue() ? this.target.value() : null)?.id ?? '',
   );
 
+  private readonly templateItems = computed(() =>
+    this.templates.hasValue() ? this.templates.value().items : [],
+  );
+  private readonly goldenSetItems = computed(() =>
+    this.goldenSets.hasValue() ? this.goldenSets.value().items : [],
+  );
+
   readonly published = computed(() =>
-    (this.templates.value()?.items ?? []).filter(item => item.state === 'PUBLISHED'),
+    this.templateItems().filter(item => item.state === 'PUBLISHED'),
   );
   readonly cases = computed(() =>
-    (this.goldenSets.value()?.items ?? [])
+    this.goldenSetItems()
       .filter(item => item.state === 'PUBLISHED')
       .sort((a, b) => b.version - a.version),
   );
@@ -285,11 +292,11 @@ export class InstitutionalLaunchPageComponent {
     this.i18n.lang();
     const run = this.selected();
     if (!run) return null;
-    const template = this.templates.value()?.items.find(i => i.id === run.rubric_version_id);
+    const template = this.templateItems().find(i => i.id === run.rubric_version_id);
     const labels = new Map(
       (template?.dimensions ?? []).map(item => [item.key as string, item.label ?? item.key]),
     );
-    const set = this.goldenSets.value()?.items.find(i => i.id === run.golden_set_version_id);
+    const set = this.goldenSetItems().find(i => i.id === run.golden_set_version_id);
     return {
       id: run.id,
       status: runStatus(run, null),
@@ -364,7 +371,7 @@ export class InstitutionalLaunchPageComponent {
 
   private rubricLabel(run: Pick<HistoryRun, 'rubric_version_id'>): string {
     return (
-      versionLabel(this.templates.value()?.items.find(i => i.id === run.rubric_version_id)) ||
+      versionLabel(this.templateItems().find(i => i.id === run.rubric_version_id)) ||
       this.i18n.t('calibrationFlow.history.unknownRubric')
     );
   }

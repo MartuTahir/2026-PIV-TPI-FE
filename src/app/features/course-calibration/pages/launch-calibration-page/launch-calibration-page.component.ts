@@ -274,12 +274,12 @@ export class LaunchCalibrationPageComponent {
 
   /** The starts of the course, newest first. */
   private readonly allGroups = computed(() =>
-    [...(this.groups.value()?.items ?? [])].sort((a, b) =>
+    [...(this.groups.hasValue() ? this.groups.value().items : [])].sort((a, b) =>
       (b.created_at ?? '').localeCompare(a.created_at ?? ''),
     ),
   );
   readonly total = computed(() => this.allGroups().length);
-  readonly firstLoad = computed(() => !this.groups.value() && this.groups.isLoading());
+  readonly firstLoad = computed(() => !this.groups.hasValue() && this.groups.isLoading());
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -344,9 +344,9 @@ export class LaunchCalibrationPageComponent {
   readonly runNotFound = computed(
     () =>
       !!this.selectedId() &&
+      this.groups.hasValue() &&
       !this.groups.error() &&
       !this.groups.isLoading() &&
-      !!this.groups.value() &&
       !this.selectedGroup(),
   );
   private openedFromQuery: string | null = null;

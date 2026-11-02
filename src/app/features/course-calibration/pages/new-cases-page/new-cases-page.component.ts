@@ -58,13 +58,11 @@ export class NewCasesPageComponent {
   /** The published rubric the cases are for; null while it loads or when it does not exist. */
   readonly rubric = computed(
     () =>
-      this.packs
-        .value()
-        ?.items.find(
-          item => item.id === this.query().get('rubric') && item.state === 'PUBLISHED',
-        ) ?? null,
+      (this.packs.hasValue() ? this.packs.value().items : []).find(
+        item => item.id === this.query().get('rubric') && item.state === 'PUBLISHED',
+      ) ?? null,
   );
-  readonly loading = computed(() => !this.packs.value() && !this.packs.error());
+  readonly loading = computed(() => !this.packs.hasValue() && !this.packs.error());
   readonly criteria = computed(() => {
     const rubric = this.rubric();
     return rubric ? rubricStartOf(rubric).criteria : [];

@@ -113,8 +113,10 @@ export class InstitutionalCalibrationHubPageComponent {
   readonly currentName = computed(() => {
     const pair = this.pair();
     if (!pair) return '';
-    const rubric = versionLabel(this.templates.value()?.items.find(i => i.id === pair.rubricId));
-    const cases = versionLabel(this.goldenSets.value()?.items.find(i => i.id === pair.goldenSetId));
+    const templates = this.templates.hasValue() ? this.templates.value().items : [];
+    const goldenSets = this.goldenSets.hasValue() ? this.goldenSets.value().items : [];
+    const rubric = versionLabel(templates.find(i => i.id === pair.rubricId));
+    const cases = versionLabel(goldenSets.find(i => i.id === pair.goldenSetId));
     return [rubric, cases].filter(part => !!part).join(' · ');
   });
 

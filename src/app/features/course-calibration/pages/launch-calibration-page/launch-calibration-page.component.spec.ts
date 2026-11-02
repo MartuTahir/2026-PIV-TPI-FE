@@ -22,15 +22,20 @@ interface FakeResource<T> {
   value: WritableSignal<T | undefined>;
   error: WritableSignal<unknown>;
   isLoading: WritableSignal<boolean>;
+  hasValue: () => boolean;
   reload: ReturnType<typeof vi.fn>;
 }
 
-const resource = <T>(value: T | undefined, error?: unknown): FakeResource<T> => ({
-  value: signal(value),
-  error: signal(error),
-  isLoading: signal(false),
-  reload: vi.fn(),
-});
+const resource = <T>(value: T | undefined, error?: unknown): FakeResource<T> => {
+  const current = signal(value);
+  return {
+    value: current,
+    error: signal(error),
+    isLoading: signal(false),
+    hasValue: () => current() !== undefined,
+    reload: vi.fn(),
+  };
+};
 
 const packs = {
   items: [
