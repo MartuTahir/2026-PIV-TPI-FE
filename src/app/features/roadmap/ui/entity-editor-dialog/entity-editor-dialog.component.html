@@ -183,14 +183,7 @@
           <p>{{ title().trim() || ('entityEditor.titlePlaceholder' | t) }}</p>
         </div>
         <generic-badge tone="neutral" appearance="soft" size="md">
-          {{
-            (dirty()
-              ? 'entityEditor.header.unsavedBadge'
-              : showTabs()
-                ? 'entityEditor.header.nodeBadge'
-                : 'entityEditor.header.breadcrumbNode'
-            ) | t
-          }}
+          {{ dirty() ? ('entityEditor.header.unsavedBadge' | t) : recordLabel() }}
         </generic-badge>
       </div>
     </header>

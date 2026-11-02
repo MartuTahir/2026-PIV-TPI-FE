@@ -4049,21 +4049,29 @@
       "showRecommended": "See only the recommended"
     },
     "suggested": {
-      "title": "Your course has no XP, level or streak badges",
-      "description": "Start by creating the suggested badges. You can change or remove them afterwards.",
-      "create": "Create suggested badges",
       "creating": "Creating…",
       "panelTitle": "Suggested badges",
-      "cardPick": "Pick",
-      "cardPicked": "Picked",
-      "panelHelp": "Pick which ones to create in this course. You can edit or remove them later.",
+      "panelHelp": "Choose which badges to create and change their values if you want. You can edit or remove them later.",
+      "allCreated": "All suggested badges are already in this course.",
       "selectAll": "Select all",
       "selectNone": "None",
+      "valueLabel": {
+        "MIN_XP": "XP required",
+        "LEVEL_REACHED": "Level required",
+        "MAX_STREAK": "Streak days"
+      },
+      "valueInvalid": "Enter a whole number between 1 and {{ max }}.",
+      "duplicateValue": "Another badge already has this name or the same criterion and value.",
+      "streakName": "Consistency · {{ value }} days",
       "selected": "{{ count }} of {{ total }} selected",
       "createSelected": "Create {{ count }} badges",
       "exists": "Already exists",
-      "doneTitle": "Suggested badges",
-      "done": "Badges created: {{ created }}. Already there: {{ existing }}.",
+      "doneNone": "The selected badges already existed",
+      "doneOne": "1 badge created",
+      "doneMany": "{{ created }} badges created",
+      "existingOne": "One already existed.",
+      "existingMany": "{{ existing }} already existed.",
+      "dismiss": "Dismiss",
       "failedTitle": "Not all the suggested badges could be created",
       "items": {
         "xpBronze": "XP milestone · Bronze",
@@ -23402,8 +23410,11 @@
     "minutesPerAttempt": "Minutes per attempt.",
     "header": {
       "breadcrumbRoot": "Course map editor",
-      "breadcrumbNode": "Challenge node",
-      "nodeBadge": "Challenge node",
+      "kind": {
+        "section": "Unit",
+        "module": "Subsection",
+        "attachment": "Attachment"
+      },
       "unsavedBadge": "Unsaved changes"
     },
     "overrides": {

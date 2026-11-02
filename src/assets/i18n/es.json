@@ -4049,21 +4049,29 @@
       "showRecommended": "Ver solo los recomendados"
     },
     "suggested": {
-      "title": "Tu curso no tiene insignias de XP, nivel ni racha",
-      "description": "Empezá creando las insignias sugeridas. Después podés cambiarlas o quitarlas.",
-      "create": "Crear insignias sugeridas",
       "creating": "Creando…",
       "panelTitle": "Insignias sugeridas",
-      "cardPick": "Elegir",
-      "cardPicked": "Elegida",
-      "panelHelp": "Elegí cuáles querés crear en este curso. Después podés editarlas o quitarlas.",
+      "panelHelp": "Elegí cuáles crear y, si querés, cambiá sus valores. También podés editarlas o quitarlas después.",
+      "allCreated": "Todas las insignias sugeridas ya están en el curso.",
       "selectAll": "Elegir todas",
       "selectNone": "Ninguna",
+      "valueLabel": {
+        "MIN_XP": "XP necesarios",
+        "LEVEL_REACHED": "Nivel requerido",
+        "MAX_STREAK": "Días de racha"
+      },
+      "valueInvalid": "Ingresá un número entero entre 1 y {{ max }}.",
+      "duplicateValue": "Ya hay otra insignia con este nombre o con el mismo criterio y valor.",
+      "streakName": "Constancia · {{ value }} días",
       "selected": "{{ count }} de {{ total }} elegidas",
       "createSelected": "Crear {{ count }} insignias",
       "exists": "Ya existe",
-      "doneTitle": "Insignias sugeridas",
-      "done": "Insignias creadas: {{ created }}. Ya existían: {{ existing }}.",
+      "doneNone": "Las insignias elegidas ya existían",
+      "doneOne": "Se creó 1 insignia",
+      "doneMany": "Se crearon {{ created }} insignias",
+      "existingOne": "Una ya existía.",
+      "existingMany": "{{ existing }} ya existían.",
+      "dismiss": "Cerrar",
       "failedTitle": "No se pudieron crear todas las sugeridas",
       "items": {
         "xpBronze": "Hito de XP · Bronce",
@@ -23402,8 +23410,11 @@
     "minutesPerAttempt": "Minutos por intento.",
     "header": {
       "breadcrumbRoot": "Editor de recorrido",
-      "breadcrumbNode": "Nodo de desafío",
-      "nodeBadge": "Nodo de desafío",
+      "kind": {
+        "section": "Unidad",
+        "module": "Subsección",
+        "attachment": "Adjunto"
+      },
       "unsavedBadge": "Cambios sin guardar"
     },
     "overrides": {

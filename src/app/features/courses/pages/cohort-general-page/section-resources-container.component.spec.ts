@@ -649,6 +649,22 @@ describe('SectionResourcesContainerComponent', () => {
       );
     });
 
+    it('marks a recovery challenge as such, since it only opens when no life is left', () => {
+      const node = challenge({ type: 'theoretical-challenge', livesPolicy: 'RECOVERY' });
+
+      expect(fixture.componentInstance.challengeDetails(node)).toBe(
+        'Desafío teórico · Recuperación de vida · Obligatorio · Abierto al entrar a la unidad',
+      );
+    });
+
+    it('does not mark a challenge that spends lives or one that needs none', () => {
+      for (const livesPolicy of ['STANDARD', 'LLM'] as const) {
+        const details = fixture.componentInstance.challengeDetails(challenge({ livesPolicy }));
+
+        expect(details).not.toContain('Recuperación de vida');
+      }
+    });
+
     it('leaves out the difficulty and the XP of the challenge', () => {
       const details = fixture.componentInstance.challengeDetails(
         challenge({ difficulty: 'MEDIUM' }),

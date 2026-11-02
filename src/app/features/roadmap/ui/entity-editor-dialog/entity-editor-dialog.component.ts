@@ -207,6 +207,13 @@ function normalizeCourseSectionId(value: string | undefined): string | undefined
 
 export type EditorKind = 'section' | 'module' | 'attachment' | 'node';
 
+/** How the header names a record that is not a node. */
+const RECORD_KIND_LABEL: Record<Exclude<EditorKind, 'node'>, string> = {
+  section: 'entityEditor.header.kind.section',
+  module: 'entityEditor.header.kind.module',
+  attachment: 'entityEditor.header.kind.attachment',
+};
+
 /** Tabs the node editor shows: identity, availability, rules (when it has any) and appearance. */
 export type NodeEditorTab = 'identity' | 'availability' | 'rules' | 'history';
 
@@ -2305,12 +2312,22 @@ export class EntityEditorDialogComponent implements OnInit {
     return this.i18n.t(this.nodeTypeLabel[this.nodeType()] ?? 'roadmapLabels.nodeType.theory');
   });
 
+  /**
+   * What the header calls the record being edited: a node is named by its type (a reading is not a
+   * «challenge node»), any other record by its own kind.
+   */
+  readonly recordLabel = computed(() => {
+    this.i18n.lang();
+    const kind = this.kind();
+    return kind === 'node' ? this.nodeTypeLabelOf() : this.i18n.t(RECORD_KIND_LABEL[kind]);
+  });
+
   /** Trail of the header: where the editor sits, then the kind of record it edits. */
   readonly breadcrumbItems = computed<GenericBreadcrumbItem[]>(() => {
     this.i18n.lang();
     return [
       { id: 'editor', label: this.i18n.t('entityEditor.header.breadcrumbRoot') },
-      { id: 'node', label: this.i18n.t('entityEditor.header.breadcrumbNode') },
+      { id: 'node', label: this.recordLabel() },
     ];
   });
 
