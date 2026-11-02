@@ -2,13 +2,13 @@ import { inject } from '@angular/core';
 import { ActivatedRouteSnapshot, Routes, Router, UrlTree } from '@angular/router';
 
 import { I18nPort } from '../../../core/i18n';
+import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { GENERATOR_ENABLED } from './generator-flag';
 import { Role } from '../../../core/models/auth.model';
 import { permissionGuard } from '../../../core/guards/permission.guard';
 import { TokenStoreService } from '../../../core/services/token-store.service';
 
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
-import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { COHORT_PARAM, GENERATOR_COURSE_PARAM, generatorUrl } from './data-access/course-bank';
 
 /**

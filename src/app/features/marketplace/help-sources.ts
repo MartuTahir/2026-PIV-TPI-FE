@@ -1,5 +1,5 @@
 import type { HelpSources } from '../../core/ui/help-hint/help-hint.models';
-import type { MARKETPLACE_HELP_TOPICS } from './help-topics';
+import type { MARKET_CATALOG_HELP_TOPICS, MARKETPLACE_HELP_TOPICS } from './help-topics';
 
 const OWNER = 'defined by market team, 2026-10-30';
 
@@ -43,15 +43,6 @@ export const MARKETPLACE_HELP_SOURCES: Readonly<
     '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.goals.manage.createSubtitle)',
     OWNER,
   ],
-  salesAnalysis: [
-    '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.professor.analysis.subtitle)',
-    OWNER,
-  ],
-  salesCatalog: [
-    '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.professor.analysis.catalogHint)',
-    OWNER,
-  ],
-  salesHistory: ['2026-PIV-TPI-FE:src/assets/i18n/es.json (salesSummary.history.hint)', OWNER],
   offerPick: ['2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.help.offerPick.step1)', OWNER],
   offerGeneral: [
     '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.help.offerGeneral.step1)',
@@ -97,5 +88,22 @@ export const MARKETPLACE_HELP_SOURCES: Readonly<
   goalBenefit: [
     '2026-PIV-TPI-FE:src/assets/i18n/es.json (marketplace.help.goalBenefit.step1)',
     OWNER,
+  ],
+};
+
+/** Who proposed the texts; Mercado, which owns the concept, still has to approve them. */
+const PROPOSED = 'proposed by Aylen Garcia Maestri (Group 12, Accounting), 2026-11-01';
+
+/** Evidence behind each help; only the spec reads this file, so it stays out of the bundle. */
+export const MARKET_CATALOG_HELP_SOURCES: Readonly<
+  Record<keyof typeof MARKET_CATALOG_HELP_TOPICS, HelpSources>
+> = {
+  catalog: [
+    '2026-PIV-TPI-FE:src/app/features/marketplace/data-access/catalog-manage.service.ts (mapOffer)',
+    PROPOSED,
+  ],
+  catalogSpent: [
+    '2026-PIV-TPI-FE:src/app/features/accounting/pages/staff-economy-page/staff-economy.service.ts (storeSalesResource: total_coins_spent of tpi-market sales/summary)',
+    PROPOSED,
   ],
 };

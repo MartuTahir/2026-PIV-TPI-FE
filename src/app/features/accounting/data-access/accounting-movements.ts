@@ -182,6 +182,7 @@ export const COIN_KIND_KEYS: Readonly<Record<BackendCoinsMovement['movementType'
   COLLECTIVE_FORFEIT_DEBIT: 'accounting.movements.kinds.coins.COLLECTIVE_FORFEIT_DEBIT',
   CHALLENGE_ADJUSTMENT_CREDIT: GRADE_CORRECTION_KEY,
   CHALLENGE_ADJUSTMENT_DEBIT: GRADE_CORRECTION_KEY,
+  CHEST_REWARD_CREDIT: 'accounting.movements.kinds.coins.CHEST_REWARD_CREDIT',
   COINS_REVERSAL: 'accounting.movements.kinds.coins.COINS_REVERSAL',
 };
 
@@ -600,7 +601,7 @@ export function groupMovementsByDay(
  * is before `FIRST_YEAR`. `setFullYear` keeps years 0-99 as they are (`new Date(2, 0, 1)` would
  * be 1902).
  */
-function localDay(text: string): Date | undefined {
+export function localDay(text: string): Date | undefined {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (!match) {
     return undefined;
@@ -621,6 +622,6 @@ function dayKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
-function normalize(text: string): string {
+export function normalize(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }

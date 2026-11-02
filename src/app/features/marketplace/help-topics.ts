@@ -15,9 +15,6 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
     | 'manageChests'
     | 'manageAuctions'
     | 'manageGoals'
-    | 'salesAnalysis'
-    | 'salesCatalog'
-    | 'salesHistory'
     | 'offerPick'
     | 'offerGeneral'
     | 'offerPricing'
@@ -106,21 +103,6 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
       'marketplace.help.manageGoals.step3',
     ],
   },
-  salesAnalysis: {
-    id: 'salesAnalysis',
-    titleKey: 'marketplace.help.salesAnalysis.title',
-    stepKeys: ['marketplace.help.salesAnalysis.step1'],
-  },
-  salesCatalog: {
-    id: 'salesCatalog',
-    titleKey: 'marketplace.help.salesCatalog.title',
-    stepKeys: ['marketplace.help.salesCatalog.step1'],
-  },
-  salesHistory: {
-    id: 'salesHistory',
-    titleKey: 'marketplace.help.salesHistory.title',
-    stepKeys: ['marketplace.help.salesHistory.step1'],
-  },
   offerPick: {
     id: 'offerPick',
     titleKey: 'marketplace.help.offerPick.title',
@@ -185,5 +167,25 @@ export const MARKETPLACE_HELP_TOPICS: Readonly<
     id: 'goalBenefit',
     titleKey: 'marketplace.help.goalBenefit.title',
     stepKeys: ['marketplace.help.goalBenefit.step1'],
+  },
+};
+
+/** Help of the catalog figures that the staff economy screen shows; the concept is Mercado's. */
+export const MARKET_CATALOG_HELP_TOPICS: Readonly<Record<'catalog' | 'catalogSpent', HelpTopic>> = {
+  catalog: {
+    id: 'catalog',
+    titleKey: 'marketplace.professor.catalogHelp.catalog.title',
+    stepKeys: [
+      'marketplace.professor.catalogHelp.catalog.step1',
+      'marketplace.professor.catalogHelp.catalog.step2',
+    ],
+  },
+  catalogSpent: {
+    id: 'catalogSpent',
+    titleKey: 'marketplace.professor.catalogHelp.catalogSpent.title',
+    stepKeys: [
+      'marketplace.professor.catalogHelp.catalogSpent.step1',
+      'marketplace.professor.catalogHelp.catalogSpent.step2',
+    ],
   },
 };
