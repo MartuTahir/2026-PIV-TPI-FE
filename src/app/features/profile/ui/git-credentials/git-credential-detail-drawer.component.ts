@@ -102,9 +102,10 @@ export class GitCredentialDetailDrawerComponent {
   readonly editOpen = signal(false);
   readonly editName = linkedSignal(() => this.credential()?.deviceLabel ?? '');
   readonly editGroup = linkedSignal(() => this.credential()?.group?.groupId ?? GROUP_PICKER_NONE);
-  private readonly selectedGroup = signal<{ readonly groupId: string; readonly name: string } | null>(
-    null,
-  );
+  private readonly selectedGroup = signal<{
+    readonly groupId: string;
+    readonly name: string;
+  } | null>(null);
 
   readonly statusKey = computed(() => {
     const status = this.credential()?.status;
@@ -240,9 +241,7 @@ export class GitCredentialDetailDrawerComponent {
     this.editGroup.set(value);
     const group = this.groups().find(candidate => candidate.groupId === value);
     const originalGroup = this.credential()?.group;
-    this.selectedGroup.set(
-      group ?? (originalGroup?.groupId === value ? originalGroup : null),
-    );
+    this.selectedGroup.set(group ?? (originalGroup?.groupId === value ? originalGroup : null));
   }
 
   save(): void {
