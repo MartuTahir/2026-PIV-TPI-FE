@@ -5653,6 +5653,8 @@
       "loading": "Loading quiz...",
       "errorTitle": "Could not load quiz",
       "errorDescription": "We could not load the preview. Try again.",
+      "emptyTitle": "No questions",
+      "empty": "This content has no questions to show yet.",
       "forbidden": "You do not have permission to preview this quiz.",
       "notAvailable": "This quiz is not available to preview from this account."
     },
@@ -11039,6 +11041,7 @@
           "undeclaredOne": "1 provider with usage has no declared funds: its spend has no balance to come off.",
           "undeclaredMany": "{{ count }} providers with usage have no declared funds: their spend has no balance to come off."
         },
+        "rankingFailed": "We could not load the ranking by feature.",
         "empty": {
           "title": "No usage in this month",
           "description": "There were no AI calls in the chosen month. Try another month."
@@ -14448,10 +14451,6 @@
           "invitationEmail": "The provider email must match the invitation email."
         }
       }
-    },
-    "avatar": {
-      "title": "Choose your avatar",
-      "lead": "Choose an avatar for your profile."
     },
     "tour": {
       "title": "Welcome to the platform!",
@@ -20198,6 +20197,8 @@
       "readOnly": "You have read access; allocations cannot be changed.",
       "denied": "You do not have permission to view this cohort.",
       "unavailable": "The service is temporarily unavailable.",
+      "rosterFailed": "We could not load the course student list, so names may be missing.",
+      "rosterIncomplete": "The student list is incomplete, so some names may be missing.",
       "loading": "Loading data",
       "domain": "Feature",
       "calls": "Calls",
@@ -22102,9 +22103,7 @@
     "finish": "Finish ✅",
     "finishHint": "Open the material to be able to finish.",
     "challengeTitle": "Challenge: {{ title }}",
-    "tryAgain": "Try again! 💪",
     "keepExploring": "keep exploring",
-    "wrong": "❌ That is not it.",
     "contentLoading": "Loading content",
     "contentErrorTitle": "The content could not be loaded",
     "contentNotYours": "This content does not belong to your course.",
@@ -22117,6 +22116,7 @@
     "backTo": "← Back to {{ name }}",
     "challengeBtn": "Challenge ⚔️",
     "viewDetail": "View detail",
+    "challengeUnavailable": "This challenge is not available yet: your teacher has not assigned one.",
     "towerPassed": "Tower passed ✅",
     "repeat": "Repeat",
     "failedScore": "Not passed · score {{ score }}",
@@ -22162,8 +22162,6 @@
       "effectsOff": "⏸️ Effects off",
       "newStretch": "🌫️ New stretch cleared!",
       "librarianSaved": "📚 {{ name }} saved it in the Library",
-      "practiceCorrect": "✅ Correct! (practice)",
-      "towerPassed": "✅ Tower passed!",
       "unitDone": "🏆 Unit completed!",
       "deleted": "⚠️ This unit was deleted by the teacher",
       "unitUpdated": "📝 Unit updated: {{ name }}",
@@ -22345,6 +22343,12 @@
     "goToInUnit": "Go to {{ name }} ({{ unit }})"
   },
   "nodeWizard": {
+    "discard": {
+      "title": "Discard what you entered?",
+      "message": "The node or unit you were building is not created yet. If you close the assistant, what you chose and wrote is lost.",
+      "confirm": "Discard",
+      "cancel": "Stay in the assistant"
+    },
     "title": "Node assistant",
     "subtitle": "Unit, type, detail, prerequisites and review before saving",
     "step": {
@@ -22886,6 +22890,12 @@
     "reenableHint": "Tick “Available” so students see the node again with the new challenge.",
     "retries": "Empty = uses the challenge's ({{ n }})",
     "cancel": "Cancel",
+    "discard": {
+      "title": "Discard the node changes?",
+      "message": "What you changed in this node is not saved yet. If you close, it is lost.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    },
     "save": "Save",
     "noMaterial": "No material",
     "materialMissing": "Material not available in Subjects",
@@ -23062,6 +23072,14 @@
     },
     "noRoadmapTitle": "No roadmap assigned",
     "noRoadmapDescription": "There is no roadmap visible to you in this course yet.",
+    "loadErrorTitle": "We could not read the subject's roadmap",
+    "loadErrorBody": "The nodes of each section cannot be shown or edited until it is read. Check your connection and select Retry.",
+    "guideDiscard": {
+      "title": "Discard the guide changes?",
+      "message": "You changed the guide's name or look and did not save it. If you go on, the changes are lost.",
+      "discard": "Discard changes",
+      "stay": "Keep editing"
+    },
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
     "retiredTitle": "Units retired in Subjects",
@@ -23181,6 +23199,10 @@
       "title": "The roadmaps could not be loaded"
     },
     "edit": {
+      "discardTitle": "Discard the roadmap changes?",
+      "discardMessage": "You changed the name, the XP scope or who sees it and did not save it. If you close, it is lost.",
+      "discardConfirm": "Discard changes",
+      "discardCancel": "Keep editing",
       "title": "Edit roadmap"
     },
     "columns": {
@@ -23574,6 +23596,12 @@
     "templateFailed": "The roadmap could not be created from the template. Refresh the page to check whether it was created before trying again."
   },
   "rulesWizard": {
+    "discard": {
+      "title": "Discard the rule changes?",
+      "message": "What you chose in this rule is not saved yet. If you close, the saved rule stays.",
+      "confirm": "Discard changes",
+      "cancel": "Keep editing"
+    },
     "misplaced": "It no longer comes before this node: untick it to take it out of the rule.",
     "modeQuestion": "Do they all count or is one enough?",
     "modeAll": "All the ticked ones",
@@ -24663,6 +24691,7 @@
       "add": "Add",
       "listLabel": "Your categories",
       "noun": "categories",
+      "emptyTitle": "No categories",
       "empty": "You have no categories yet. Create the first one to organize the bank.",
       "loadFailed": "The categories could not be loaded",
       "countOne": "1 question",
@@ -30899,6 +30928,8 @@
     "done": "assigned",
     "pendingAssignment": "assignment pending",
     "pendingCreate": "creation pending",
+    "remove": "Remove",
+    "removeAria": "Remove roadmap {{ n }}",
     "add": "Add roadmap",
     "saving": "Saving…",
     "confirm": "Confirm",
@@ -31111,6 +31142,7 @@
       "changesHeading": "Changes to apply",
       "copyPrompt": "Copy instructions",
       "promptCopied": "The instructions were copied to the clipboard.",
+      "assetError": "We could not get the file. Try again.",
       "promptCopyError": "We couldn't copy the instructions. Download the file to open them.",
       "fields": {
         "title": "Title",
@@ -31243,6 +31275,8 @@
       "aiDenied": "This course does not have AI use enabled.",
       "aiUnknown": "Could not verify whether the course allows AI.",
       "aiRetry": "Retry",
+      "xpRetry": "Retry",
+      "xpUnavailable": "We could not load the experience values, so this field is blocked.",
       "aiNoCourse": "AI use is enabled when creating the challenge from a course.",
       "aiEditLocked": "AI use cannot be changed when editing.",
       "aiTutor": "Tutor",

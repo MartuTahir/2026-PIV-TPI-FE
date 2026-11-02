@@ -5653,6 +5653,8 @@
       "loading": "Procurando o questionário...",
       "errorTitle": "Não conseguimos trazer o questionário",
       "errorDescription": "Não foi possível carregar a prévia. Tente novamente.",
+      "emptyTitle": "Sem perguntas",
+      "empty": "Este conteúdo ainda não tem perguntas para mostrar.",
       "forbidden": "Você não tem permissão para abrir a prévia deste questionário.",
       "notAvailable": "Este questionário não está disponível para prévia nesta conta."
     },
@@ -11136,6 +11138,7 @@
           "undeclaredOne": "1 fornecedor com uso não tem fundos declarados: seu consumo não tem saldo do qual ser descontado.",
           "undeclaredMany": "{{ count }} fornecedores com uso não têm fundos declarados: seu consumo não tem saldo do qual ser descontado."
         },
+        "rankingFailed": "Não foi possível carregar o ranking por funcionalidade.",
         "empty": {
           "title": "Sem consumo neste mês",
           "description": "Não houve chamadas de IA no mês escolhido. Tente outro mês."
@@ -14448,10 +14451,6 @@
           "invitationEmail": "O e-mail do provedor deve coincidir com o e-mail do convite."
         }
       }
-    },
-    "avatar": {
-      "title": "Escolha seu avatar",
-      "lead": "Escolha um avatar para o seu perfil."
     },
     "tour": {
       "title": "Bem-vindo à plataforma!",
@@ -20169,6 +20168,8 @@
       "readOnly": "Você tem permissão para consultar; as atribuições não podem ser modificadas.",
       "denied": "Você não tem permissão para consultar esta coorte.",
       "unavailable": "O serviço está temporariamente indisponível.",
+      "rosterFailed": "Não foi possível carregar a lista de alunos do curso, por isso os nomes podem estar faltando.",
+      "rosterIncomplete": "A lista de alunos está incompleta, então alguns nomes podem estar faltando.",
       "loading": "Carregando dados",
       "domain": "Funcionalidade",
       "calls": "Chamadas",
@@ -22073,9 +22074,7 @@
     "finish": "Concluir ✅",
     "finishHint": "Abra o material para poder finalizar.",
     "challengeTitle": "Desafio: {{ title }}",
-    "tryAgain": "Tente novamente! 💪",
     "keepExploring": "continuar explorando",
-    "wrong": "❌ Não é essa.",
     "contentLoading": "Carregando conteúdo",
     "contentErrorTitle": "Não foi possível carregar o conteúdo",
     "contentNotYours": "Este conteúdo não pertence ao seu curso.",
@@ -22088,6 +22087,7 @@
     "backTo": "← Voltar com {{ name }}",
     "challengeBtn": "Desafio ⚔️",
     "viewDetail": "Ver detalhes",
+    "challengeUnavailable": "Este desafio ainda não está disponível: seu professor ainda não atribuiu um.",
     "towerPassed": "Torre superada ✅",
     "repeat": "Repetir",
     "failedScore": "Reprovado · nota {{ score }}",
@@ -22133,8 +22133,6 @@
       "effectsOff": "⏸️ Efeitos desativados",
       "newStretch": "🌫️ Novo trecho liberado!",
       "librarianSaved": "📚 {{ name }} guardou na Biblioteca",
-      "practiceCorrect": "✅ Correto! (prática)",
-      "towerPassed": "✅Torre superada!",
       "unitDone": "🏆 Unidade concluída!",
       "deleted": "⚠️ Esta unidade foi excluída pelo professor",
       "unitUpdated": "📝 Unidade atualizada: {{ name }}",
@@ -22316,6 +22314,12 @@
     "goToInUnit": "Ir para {{ name }} ({{ unit }})"
   },
   "nodeWizard": {
+    "discard": {
+      "title": "Descartar o que você preencheu?",
+      "message": "O nó ou a unidade que você estava montando ainda não foi criado. Se fechar o assistente, o que você escolheu e escreveu será perdido.",
+      "confirm": "Descartar",
+      "cancel": "Continuar no assistente"
+    },
     "title": "Assistente de nó",
     "subtitle": "Unidade, tipo, detalhe, pré-requisitos e revisão antes de salvar",
     "step": {
@@ -22846,6 +22850,12 @@
     "reenableHint": "Marque «Disponível» para que os alunos voltem a ver o nó com o desafio novo.",
     "retries": "Vazio = usa o do desafio ({{ n }})",
     "cancel": "Cancelar",
+    "discard": {
+      "title": "Descartar as alterações do nó?",
+      "message": "O que você alterou neste nó ainda não foi salvo. Se fechar, será perdido.",
+      "confirm": "Descartar alterações",
+      "cancel": "Continuar editando"
+    },
     "save": "Salvar",
     "noMaterial": "Sem materiais",
     "materialMissing": "Material não disponível em Disciplinas",
@@ -23033,6 +23043,14 @@
     },
     "noRoadmapTitle": "Você não tem um roteiro atribuído",
     "noRoadmapDescription": "Ainda não há um roteiro visível para você nesta disciplina.",
+    "loadErrorTitle": "Não conseguimos ler o roteiro da disciplina",
+    "loadErrorBody": "Os nós de cada seção não podem ser exibidos nem editados até que ele seja lido. Verifique sua conexão e toque em Tentar novamente.",
+    "guideDiscard": {
+      "title": "Descartar as alterações do guia?",
+      "message": "Você mudou o nome ou a aparência do guia e não salvou. Se continuar, as alterações serão perdidas.",
+      "discard": "Descartar alterações",
+      "stay": "Continuar editando"
+    },
     "syncErrorTitle": "As unidades não foram atualizadas a partir de Disciplinas",
     "retry": "Tentar novamente",
     "retiredTitle": "Unidades desativadas em Disciplinas",
@@ -23152,6 +23170,10 @@
       "title": "Não foi possível carregar os roteiros"
     },
     "edit": {
+      "discardTitle": "Descartar as alterações do roteiro?",
+      "discardMessage": "Você mudou o nome, o alcance de XP ou quem o vê e não salvou. Se fechar, será perdido.",
+      "discardConfirm": "Descartar alterações",
+      "discardCancel": "Continuar editando",
       "title": "Editar roteiro"
     },
     "columns": {
@@ -23545,6 +23567,12 @@
     "templateFailed": "Não foi possível criar o roteiro a partir do template. Atualize a página para verificar se foi criado antes de tentar de novo."
   },
   "rulesWizard": {
+    "discard": {
+      "title": "Descartar as alterações da regra?",
+      "message": "O que você escolheu nesta regra ainda não foi salvo. Se fechar, fica a regra salva.",
+      "confirm": "Descartar alterações",
+      "cancel": "Continuar editando"
+    },
     "misplaced": "Já não vem antes deste nó: desmarque-o para tirá-lo da regra.",
     "modeQuestion": "Tem que ser todos ou basta um?",
     "modeAll": "Todos os marcados",
@@ -24634,6 +24662,7 @@
       "add": "Adicionar",
       "listLabel": "Suas categorias",
       "noun": "categorias",
+      "emptyTitle": "Sem categorias",
       "empty": "Você ainda não tem categorias. Crie a primeira para organizar o banco.",
       "loadFailed": "Não foi possível carregar as categorias",
       "countOne": "1 pergunta",
@@ -31003,6 +31032,8 @@
     "done": "atribuído",
     "pendingAssignment": "pendente de atribuição",
     "pendingCreate": "criação pendente",
+    "remove": "Remover",
+    "removeAria": "Remover o roteiro {{ n }}",
     "add": "Adicionar roteiro",
     "saving": "Salvando…",
     "confirm": "Confirmar",
@@ -31215,6 +31246,7 @@
       "changesHeading": "Mudanças a serem aplicadas",
       "copyPrompt": "Copiar instruções",
       "promptCopied": "Copiamos as instruções para a área de transferência.",
+      "assetError": "Não foi possível obter o arquivo. Tente novamente.",
       "promptCopyError": "Não foi possível copiar as instruções. Baixe o arquivo para abri-las.",
       "fields": {
         "title": "Título",
@@ -31347,6 +31379,8 @@
       "aiDenied": "Este curso não possui o uso de IA habilitado.",
       "aiUnknown": "Não foi possível verificar se o curso permite IA.",
       "aiRetry": "Tentar novamente",
+      "xpRetry": "Tentar novamente",
+      "xpUnavailable": "Não foi possível carregar os valores de experiência, por isso este campo está bloqueado.",
       "aiNoCourse": "O uso de IA é habilitado ao criar o desafio a partir de um curso.",
       "aiEditLocked": "O uso de IA não pode ser alterado durante a edição.",
       "aiTutor": "Tutor",

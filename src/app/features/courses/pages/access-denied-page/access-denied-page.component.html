@@ -8,8 +8,8 @@
   <p>{{ 'courses.accessDenied.body' | t }}</p>
 
   <div class="actions">
-    <generic-button variant="primary" size="md" (click)="goToCourses()">
+    <a genericButton variant="primary" size="md" routerLink="/courses">
       {{ 'courses.accessDenied.back' | t }}
-    </generic-button>
+    </a>
   </div>
 </section>

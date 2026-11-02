@@ -69,7 +69,7 @@ import { SurveyProfessorTabsComponent } from '../survey-professor-tabs/survey-pr
       [title]="modalTitle()"
       [subtitle]="modalSubtitle()"
       size="lg"
-      [dismissable]="!isMandatory()"
+      [dismissable]="canLeave()"
       [closeLabel]="'common.close' | t"
       (closed)="onModalClosed()"
     >
@@ -242,6 +242,13 @@ export class SurveyModalComponent {
     return this.mandatory() || !!this.survey();
   });
 
+  /**
+   * Whether the student may close the modal. A mandatory survey cannot be closed, except while its
+   * form failed to load: there is nothing to answer, and a retry that keeps failing must not trap
+   * the student. The survey stays pending and can be opened again from the list.
+   */
+  readonly canLeave = computed(() => !this.isMandatory() || !!this.loadError());
+
   /** Asks the container to load the form again after a failure. */
   readonly retry = output<void>();
   /** Complete answers; the container submits them and closes the modal on success. */
@@ -405,7 +412,7 @@ export class SurveyModalComponent {
   }
 
   onModalClosed(): void {
-    if (this.isMandatory()) {
+    if (!this.canLeave()) {
       this.open.set(true);
       return;
     }

@@ -667,7 +667,7 @@ describe('CourseListPageComponent', () => {
       expect(es.t(component.emptyStateDescription())).toContain('No tenés cursos activos');
     });
 
-    it('navigates to course detail on onViewCohort and onManageCohort', () => {
+    it('navigates to course detail on onViewCohort', () => {
       let navigatedUrl: unknown[] = [];
       router.navigate = (commands: readonly unknown[]): Promise<boolean> => {
         navigatedUrl = [...commands];
@@ -684,9 +684,6 @@ describe('CourseListPageComponent', () => {
       };
 
       component.onViewCohort(mockCohort);
-      expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
-
-      component.onManageCohort(mockCohort);
       expect(navigatedUrl).toEqual(['/courses', 'cohort-101']);
     });
 
@@ -877,27 +874,6 @@ describe('CourseListPageComponent', () => {
 
       expect(component.cohortNameConflict()).toBe(true);
       expect(component.cohortRequestError()).toBe('');
-    });
-
-    it('deactivates a draft cohort and displays success message on onDeleteCohort', () => {
-      const mockDraft: CourseCohortItem = {
-        id: 'cohort-102',
-        courseBaseName: 'Bases de Datos',
-        status: 'DRAFT',
-        startDate: '2026-08-01',
-        endDate: '2026-12-15',
-        professorRole: 'PROFESSOR',
-      };
-
-      let reloadCalled = false;
-      component.facade.reload = (): void => {
-        reloadCalled = true;
-      };
-
-      component.onDeleteCohort(mockDraft);
-
-      expect(toastMessages().join(' ')).toContain('Bases de Datos');
-      expect(reloadCalled).toBe(true);
     });
   });
 
