@@ -53,6 +53,17 @@ export function hostOf(url: string): string {
 }
 
 /**
+ * @param url an absolute URL
+ * @returns the last two labels of its host, without port ("svc.env.chilecentral.azurecontainerapps.io"
+ *   gives "azurecontainerapps.io"), so a card names the platform and not the service behind it
+ */
+export function parentDomainOf(url: string): string {
+  const host = hostOf(url).replace(/:\d+$/, '');
+  const labels = host.split('.');
+  return labels.length > 2 ? labels.slice(-2).join('.') : host;
+}
+
+/**
  * The base URL as the detail shows it: scheme, host and path, never the user, password, query
  * or fragment, which may carry a key.
  *

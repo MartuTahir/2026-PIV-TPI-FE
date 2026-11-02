@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { displayUrl, hostOf } from './llm-provider-presets';
+import { displayUrl, hostOf, parentDomainOf } from './llm-provider-presets';
 
 describe('llm-provider-presets', () => {
   describe('hostOf', () => {
@@ -18,6 +18,19 @@ describe('llm-provider-presets', () => {
       ['localhost:11434', 'localhost:11434'],
     ])('keepsOnlyTheHostOfATextThatIsNotAUrl_%s', (url, host) => {
       expect(hostOf(url)).toBe(host);
+    });
+  });
+
+  describe('parentDomainOf', () => {
+    it.each([
+      [
+        'https://tpi-llm-toxicity.orangepebble-8aa71ef1.chilecentral.azurecontainerapps.io',
+        'azurecontainerapps.io',
+      ],
+      ['https://svc.example.com:8443/v1', 'example.com'],
+      ['http://localhost:11434', 'localhost'],
+    ])('keepsTheLastTwoLabelsOf_%s', (url, domain) => {
+      expect(parentDomainOf(url)).toBe(domain);
     });
   });
 

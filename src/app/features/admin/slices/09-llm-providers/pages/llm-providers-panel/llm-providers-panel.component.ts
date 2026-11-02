@@ -44,7 +44,7 @@ import {
   toProviderProblem,
   usageLabel,
 } from '../../data-access/llm-provider.models';
-import { FIXED_DESTINATIONS, hostOf } from '../../data-access/llm-provider-presets';
+import { FIXED_DESTINATIONS, hostOf, parentDomainOf } from '../../data-access/llm-provider-presets';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import { LLM_PROVIDERS_HELP_TOPICS } from '../../help-topics';
 import {
@@ -341,7 +341,7 @@ export class LlmProvidersPanelComponent {
   destination(card: ProviderCard): string {
     const baseUrl = card.configuration['baseUrl'];
     if (baseUrl) {
-      return hostOf(baseUrl);
+      return card.providerKey === 'onnx-toxicity' ? parentDomainOf(baseUrl) : hostOf(baseUrl);
     }
     const fixed = FIXED_DESTINATIONS[card.providerKey];
     return fixed ? hostOf(fixed) : this.i18n.t('admin.llm.providers.insideService');
