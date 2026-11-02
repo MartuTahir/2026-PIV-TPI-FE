@@ -2,7 +2,6 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { API } from '../../../core/config/api.config';
@@ -27,12 +26,26 @@ describe('PlatformAccountsService', () => {
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
 
-  it('loads a zero-based page and converts account fields from snake_case', async () => {
-    const query = signal({ page: 1, size: 10 });
-    const resource = TestBed.runInInjectionContext(() => service.page(query));
+  it('reads the whole directory quietly only when the screen shows the failure itself', () => {
+    TestBed.runInInjectionContext(() => service.all(() => true, { quiet: true }));
+    TestBed.tick();
+    const quietRead = http.expectOne(`${API.platformAccounts}?page=0&size=100`);
+    expect(quietRead.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    quietRead.flush({ items: [], page: 0, size: 100, total_elements: 0, total_pages: 1 });
+
+    // The account access page only uses it to protect the last active account: the toast stays.
+    TestBed.runInInjectionContext(() => service.all(() => true));
+    TestBed.tick();
+    const toastedRead = http.expectOne(`${API.platformAccounts}?page=0&size=100`);
+    expect(toastedRead.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    toastedRead.flush({ items: [], page: 0, size: 100, total_elements: 0, total_pages: 1 });
+  });
+
+  it('reads the directory from page 0 and converts account fields from snake_case', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.all(() => true));
     TestBed.tick();
 
-    const request = http.expectOne(`${API.platformAccounts}?page=1&size=10`);
+    const request = http.expectOne(`${API.platformAccounts}?page=0&size=100`);
     expect(request.request.method).toBe('GET');
     request.flush({
       items: [
@@ -45,16 +58,16 @@ describe('PlatformAccountsService', () => {
           created_at: '2026-10-01T00:00:00Z',
         },
       ],
-      page: 1,
-      size: 10,
-      total_elements: 11,
-      total_pages: 2,
+      page: 0,
+      size: 100,
+      total_elements: 1,
+      total_pages: 1,
     });
     await TestBed.inject(ApplicationRef).whenStable();
 
     expect(resource.value()?.items[0]?.createdAt).toBe('2026-10-01T00:00:00Z');
     expect(resource.value()?.items[0]?.organizationId).toBeNull();
-    expect(resource.value()?.totalElements).toBe(11);
+    expect(resource.value()?.totalElements).toBe(1);
   });
 
   it('invites by email with the packs and reads the invitation from snake_case', () => {
@@ -65,6 +78,7 @@ describe('PlatformAccountsService', () => {
 
     const request = http.expectOne(API.platformAccountInvitations);
     expect(request.request.method).toBe('POST');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     expect(request.request.body).toEqual({ email: 'ada@example.edu', pack_ids: ['pack-1'] });
     request.flush({
       id: 'invitation-1',
@@ -94,11 +108,13 @@ describe('PlatformAccountsService', () => {
     service.suspend('account-1').subscribe();
     const suspend = http.expectOne(API.suspendPlatformAccount('account-1'));
     expect(suspend.request.method).toBe('POST');
+    expect(suspend.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     suspend.flush(null, { status: 204, statusText: 'No Content' });
 
     service.reactivate('account-1').subscribe();
     const reactivate = http.expectOne(API.reactivatePlatformAccount('account-1'));
     expect(reactivate.request.method).toBe('POST');
+    expect(reactivate.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     reactivate.flush(null, { status: 204, statusText: 'No Content' });
   });
 

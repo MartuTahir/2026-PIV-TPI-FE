@@ -201,6 +201,15 @@
               </h2>
             </div>
             <div class="head-buttons">
+              <generic-view-toggle
+                class="view-toggle"
+                [(mode)]="listView"
+                [groupLabel]="'myQuiz.composer.view.label' | t"
+                [cardsLabel]="'myQuiz.composer.view.cards' | t"
+                [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
+                [listLabel]="'myQuiz.composer.view.list' | t"
+                [listTitle]="'myQuiz.composer.view.listTitle' | t"
+              />
               @if (isEditing()) {
                 @if (canDeactivate()) {
                   <generic-button
@@ -237,16 +246,6 @@
               </generic-button>
             </div>
           </header>
-          <div class="list-bar" role="group" [attr.aria-label]="'myQuiz.composer.toolsLabel' | t">
-            <generic-view-toggle
-              [(mode)]="listView"
-              [groupLabel]="'myQuiz.composer.view.label' | t"
-              [cardsLabel]="'myQuiz.composer.view.cards' | t"
-              [cardsTitle]="'myQuiz.composer.view.cardsTitle' | t"
-              [listLabel]="'myQuiz.composer.view.list' | t"
-              [listTitle]="'myQuiz.composer.view.listTitle' | t"
-            />
-          </div>
           <div class="quiz-list-frame">
             @if (selected().length === 0) {
               <generic-empty-state [title]="'myQuiz.empty.title' | t">

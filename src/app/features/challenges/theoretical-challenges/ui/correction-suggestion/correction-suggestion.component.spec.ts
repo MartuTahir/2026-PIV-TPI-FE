@@ -31,6 +31,7 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
       met: false,
       points: '1,00',
       justification: 'Menciona el orden pero no la búsqueda.',
+      criteria: [],
     });
 
     expect(text(fixture)).toContain('La IA, con tu rúbrica:');
@@ -39,6 +40,58 @@ describe('CorrectionSuggestionComponent (HU123)', () => {
     expect(text(fixture)).toContain('Menciona el orden pero no la búsqueda.');
     expect(text(fixture)).toContain('Solo la ves vos');
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-disclosure')).toBeNull();
+  });
+
+  describe('breakdown by criterion (D24 T-R3)', () => {
+    const withCriteria = (): Extract<SuggestionView, { kind: 'rubric' }> => ({
+      kind: 'rubric',
+      met: true,
+      points: '6,00',
+      justification: 'Define bien, sin ejemplo.',
+      criteria: [
+        {
+          key: 'concepto',
+          name: 'Concepto',
+          weight: '60',
+          score: '100',
+          justification: 'Lo define.',
+        },
+        { key: 'ejemplo', name: 'Ejemplo', weight: '40', score: '0', justification: 'No da uno.' },
+      ],
+    });
+
+    it('shows one row per criterion with its name, weight, score and justification', () => {
+      const fixture = render(withCriteria());
+      const host = fixture.nativeElement as HTMLElement;
+      const rows = Array.from(host.querySelectorAll('.criterion')).map(
+        row => row.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      );
+
+      expect(host.querySelector('.criteria-title')?.textContent).toContain('Desglose por criterio');
+      expect(rows).toEqual([
+        'Concepto peso 60 % · logra 100 % Lo define.',
+        'Ejemplo peso 40 % · logra 0 % No da uno.',
+      ]);
+    });
+
+    it('keeps the total the service suggested, without adding the rows again', () => {
+      expect(text(render(withCriteria()))).toContain('sugiere 6,00 / 10');
+    });
+
+    it('names the list by its title, for screen readers', () => {
+      const host = render(withCriteria()).nativeElement as HTMLElement;
+      const section = host.querySelector('section.criteria');
+      const title = host.querySelector('.criteria-title');
+
+      expect(section?.getAttribute('aria-labelledby')).toBe(title?.id);
+      expect(title?.id).toBeTruthy();
+    });
+
+    it('shows no breakdown for a rubric of one text', () => {
+      const host = render({ ...withCriteria(), criteria: [] }).nativeElement as HTMLElement;
+
+      expect(host.querySelector('.criteria')).toBeNull();
+    });
   });
 
   it('shows the found and the missing terms of a suggestion by key terms', () => {

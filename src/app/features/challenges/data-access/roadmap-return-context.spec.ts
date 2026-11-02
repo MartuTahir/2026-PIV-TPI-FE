@@ -103,7 +103,7 @@ describe('returning from attempts to the roadmap', () => {
     TestBed.tick();
     expect(context.target()?.url).toBe(world);
     expect(context.parents()?.map(crumb => crumb.label)).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Programación IV',
       'Roadmap',
       'Unidad 1',
@@ -113,7 +113,7 @@ describe('returning from attempts to the roadmap', () => {
       '/o/acme/roadmap/play/course-1/unit-1?roadmap=map-2',
     );
     expect(breadcrumbs.items().map(crumb => crumb.label)).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Programación IV',
       'Roadmap',
       'Unidad 1',
@@ -126,7 +126,7 @@ describe('returning from attempts to the roadmap', () => {
     TestBed.tick();
     expect(context.target()?.url).toBe(world);
     expect(breadcrumbs.items().map(crumb => crumb.label)).toEqual([
-      'Cursos',
+      'Mis cursos',
       'Programación IV',
       'Roadmap',
       'Unidad 1',

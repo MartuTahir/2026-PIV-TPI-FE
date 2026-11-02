@@ -33,7 +33,8 @@
   border: 0;
 }
 
-.ai-retry {
+.ai-retry,
+.xp-retry {
   margin-left: var(--space-1);
 }
 

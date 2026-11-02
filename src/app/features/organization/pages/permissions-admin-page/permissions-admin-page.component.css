@@ -89,7 +89,7 @@ h4 {
   grid-column: 1 / -1;
 }
 
-/* The description takes the whole row; "Partir de" and "Predeterminado para" share the next one. */
+/* The name and the description take a whole row each; "Partir de" and "Predeterminado para" share the next one. */
 .fields .desc {
   grid-column: 1 / -1;
 }
@@ -125,11 +125,6 @@ h4 {
   margin-left: var(--space-3);
 }
 
-.pack-name {
-  display: grid;
-  gap: var(--space-1);
-}
-
 /* A long description keeps its place: one line with an ellipsis; the whole text is in the pack detail. */
 .pack-desc {
   display: block;
@@ -154,13 +149,7 @@ h4 {
   font-size: var(--fs-h3);
 }
 
-.pack-key {
-  color: var(--tpi-text-secondary);
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-}
-
-/* Long unbroken words (a description, a key) wrap instead of pushing the panel sideways. */
+/* Long unbroken words wrap instead of pushing the panel sideways. */
 .detail {
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;
@@ -188,6 +177,7 @@ h4 {
 
   .fields > *,
   .fields .desc,
+  .fields .desc-edit,
   .fields .from,
   .fields .default-for {
     grid-column: 1 / -1;

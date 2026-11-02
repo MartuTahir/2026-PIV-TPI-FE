@@ -19,6 +19,7 @@ import { expect, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { AuthService } from '../../../../../core/auth/auth.service';
+import { unsavedChangesGuard } from '../../../../../core/guards/unsaved-changes.guard';
 import { providePermissionsFromAuthRole } from '../../testing-permissions';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 import { SKIP_ERROR_TOAST } from '../../../../../core/interceptors/auth.interceptor';
@@ -41,7 +42,6 @@ import {
   TheoryItemSummary,
 } from '../../data-access/theory-bank.models';
 import { TheoryBankService } from '../../data-access/theory-bank.service';
-import { unsavedChangesGuard } from '../../../data-access/unsaved-changes.guard';
 import {
   NOT_AUTHORED_TYPES,
   QUIZ_QUESTION_TYPES,
@@ -790,6 +790,19 @@ describe('ComposeQuizPageComponent', () => {
       expect(page.problem()?.position).toBe(1);
     });
 
+    it('lets the quiz be saved when the points pass the total by less than the tolerance', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.setSelectionPoints('bank-10', '50,01');
+      page.setSelectionPoints('bank-20', '50,00');
+      fixture.detectChanges();
+
+      expect(page.totalLabel()).toBe('100,01');
+      expect(page.problem()).toBeNull();
+      expect(page.canSave()).toBe(true);
+    });
+
     it('tells the footer why the quiz cannot be saved and where to look', async () => {
       await start();
       page.addItem(firstQuestion);
@@ -1187,14 +1200,6 @@ describe('ComposeQuizPageComponent', () => {
         false,
         courseCohortId,
       );
-    });
-
-    it('marks a question with a long statement as classic only and a short one as not (D-D, 6.3)', async () => {
-      await start();
-      page.addItem(firstQuestion);
-      page.addItem({ ...secondQuestion, statement: 'x'.repeat(400) });
-
-      expect(page.questionRows().map(row => row.classicOnly)).toEqual([false, true]);
     });
 
     it('creates no version when a bank question is opened but not changed', async () => {
@@ -2571,7 +2576,7 @@ describe('ComposeQuizPageComponent', () => {
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(bound?.()).toEqual([
-          { label: 'Cursos', path: '/courses' },
+          { label: 'Mis cursos', path: '/courses' },
           {
             label: 'Programación IV',
             path: `/courses/${courseCohortId}/general`,

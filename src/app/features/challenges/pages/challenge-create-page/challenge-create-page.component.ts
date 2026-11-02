@@ -34,6 +34,7 @@ import {
 import { HttpGenericService } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
+import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { CourseCohortDetail } from '../../../courses/data-access/cohort-detail.models';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { cohortDisplayName } from '../../../courses/data-access/cohort-settings.models';
@@ -60,7 +61,6 @@ import { ChallengesService } from '../../data-access/challenges.service';
 import { inlineErrors } from '../../data-access/challenge-error-message';
 import { watchChallengeResourceRetries } from '../../data-access/challenge-resource-retries';
 import { CREATE_SETTINGS, createChallengeDraftForm } from '../../data-access/challenge-draft-form';
-import { LeaveConfirmable } from '../../data-access/unsaved-changes.guard';
 import {
   ChallengeSettings,
   CHALLENGE_ITEM_EFFECTS,
@@ -357,6 +357,13 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
 
   retryAiPermission(): void {
     this.aiCohortResource.reload();
+  }
+
+  /** The base XP could not be loaded, which leaves its field blocked. */
+  protected readonly xpUnavailable = computed(() => this.authoringParameters.failed());
+
+  protected retryXpParameters(): void {
+    this.authoringParameters.reload();
   }
   /** Modality the entry URL fixes, only when it carries a platform value. */
   private readonly requestedType = computed<ChallengeType | null>(() => {
@@ -812,13 +819,11 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     effect(() => {
       if (this.isEditing()) return;
       const permission = this.aiPermission();
-      const llmAllowed = this.settings().llmAllowed;
       const aiEvaluator = this.aiEvaluator();
       if (permission !== 'allowed' || this.nodeUsesAi() === false) {
         untracked(() => {
-          if (llmAllowed) {
-            this.settings.update(s => ({ ...s, llmAllowed: false }));
-          }
+          // Only the evaluator is cleared here: the tutor follows the challenge's own setting and
+          // each node decides its AI at runtime, so hiding the block never rewrites that default.
           if (aiEvaluator) {
             this.aiEvaluator.set(false);
           }
@@ -871,10 +876,9 @@ export class ChallengeCreatePageComponent implements LeaveConfirmable {
     });
   }
 
-  /** Whether the AI travels on: an edit keeps it, a new challenge needs the course to allow it. */
+  /** Keep the challenge's tutor preference; node/course permissions are resolved when an attempt starts. */
   private llmAllowedToSend(): boolean {
-    const chosen = Boolean(this.settings().llmAllowed);
-    return this.isEditing() ? chosen : chosen && this.aiPermission() === 'allowed';
+    return Boolean(this.settings().llmAllowed);
   }
 
   /**

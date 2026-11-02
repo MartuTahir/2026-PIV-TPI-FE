@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { MultiSelectDropdownComponent } from '../../../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import { AuditFilters } from '../../data-access/admin-audit.models';
 import { todayIsoDate, weekAgoIsoDate } from '../../../../utils/date-range.util';
 import { GROUPED_EVENT_CATEGORIES } from '../../data-access/audit-event-types';
@@ -77,7 +78,14 @@ export const PERIOD_OPTIONS: { value: string; labelKey: string }[] = [
 @Component({
   selector: 'app-admin-audit-filters',
   standalone: true,
-  imports: [GenericSearchField, GenericSelect, GenericButton, GenericButtonStyle, TPipe],
+  imports: [
+    GenericSearchField,
+    GenericSelect,
+    GenericButton,
+    GenericButtonStyle,
+    MultiSelectDropdownComponent,
+    TPipe,
+  ],
   templateUrl: './admin-audit-filters.component.html',
   styleUrl: './admin-audit-filters.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -107,6 +115,8 @@ export class AdminAuditFiltersComponent {
   readonly search = signal('');
   readonly selectedEvents = signal<string[]>([]);
   readonly period = signal(DEFAULT_PERIOD);
+  /** Period the filter falls back to if its dropdown reports no choice. */
+  protected readonly defaultPeriod = DEFAULT_PERIOD;
   readonly customFrom = signal('');
   readonly customTo = signal('');
   /** Local today (`yyyy-MM-dd`): caps the custom range pickers; refreshed when a date field takes focus. */

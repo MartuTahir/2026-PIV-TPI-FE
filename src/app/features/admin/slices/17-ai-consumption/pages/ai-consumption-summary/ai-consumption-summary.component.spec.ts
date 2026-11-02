@@ -422,6 +422,44 @@ describe('AiConsumptionSummaryComponent', () => {
     expect(element().textContent).not.toContain('cursos sin IA');
   });
 
+  it('says the ranking could not load and retries only the ranking, keeping the summary', async () => {
+    // GIVEN the summary answers but the domains request fails
+    open();
+    expectSummary().flush(wireSummary());
+    controller
+      .expectOne(candidate => candidate.url === DOMAINS_URL)
+      .flush(
+        { status: 503, error: 'dependency_unavailable' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+    await settle();
+
+    // THEN the month still shows, with a notice where the ranking would be
+    expect(element().querySelector('app-month-metrics')).not.toBeNull();
+    expect(element().querySelector('app-domain-cost-ranking')).toBeNull();
+    const notice = element().querySelector('.ranking-failed');
+    expect(notice?.textContent).toContain('No pudimos cargar el ranking de funcionalidades.');
+
+    // WHEN the admin retries it
+    notice?.querySelector<HTMLButtonElement>('[action] button')?.click();
+    TestBed.tick();
+
+    // THEN only the domains are asked again
+    controller.expectNone(candidate => candidate.url === SUMMARY_URL);
+    const again = controller.expectOne(candidate => candidate.url === DOMAINS_URL);
+    again.flush({ period: { from: '', to: '' }, include_non_ai: false, items: [] });
+    await settle();
+    expect(element().querySelector('.ranking-failed')).toBeNull();
+  });
+
+  it('shows no ranking notice while the domains answer', async () => {
+    open();
+    expectSummary().flush(wireSummary());
+    await settle();
+
+    expect(element().querySelector('.ranking-failed')).toBeNull();
+  });
+
   it('shows the failure of the service and offers a retry that asks again', async () => {
     // GIVEN the service is down
     open();

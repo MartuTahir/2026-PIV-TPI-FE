@@ -325,7 +325,7 @@
 }
 
 .tile-card.summary-card {
-  min-height: 20rem;
+  min-height: 0;
   gap: var(--space-3);
 }
 
