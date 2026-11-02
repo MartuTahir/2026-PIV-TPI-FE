@@ -7931,7 +7931,8 @@
         "announcementWon": "Parabéns! Você obteve {{ name }}, raridade {{ rarity }}.",
         "confirmedTitle": "Compra confirmada!",
         "confirmedPrizePending": "Compra realizada com sucesso! Seu prêmio aparecerá no seu inventário ou pedidos de compra.",
-        "retryLoadPrize": "Tentar carregar prêmio novamente"
+        "retryLoadPrize": "Tentar carregar prêmio novamente",
+        "coinsCreditedSoon": "As moedas são creditadas no seu saldo em alguns segundos."
       },
       "editor": {
         "titleCreate": "Montar baú",

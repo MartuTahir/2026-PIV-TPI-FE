@@ -7895,7 +7895,8 @@
         "announcementWon": "Congratulations! You obtained {{ name }}, rarity {{ rarity }}.",
         "confirmedTitle": "Purchase confirmed!",
         "confirmedPrizePending": "Purchase successful! Your prize will appear in your inventory or purchase orders.",
-        "retryLoadPrize": "Retry loading prize"
+        "retryLoadPrize": "Retry loading prize",
+        "coinsCreditedSoon": "The coins reach your balance in a few seconds."
       },
       "editor": {
         "titleCreate": "Build chest",

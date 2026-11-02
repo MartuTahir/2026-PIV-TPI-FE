@@ -7895,7 +7895,8 @@
         "announcementWon": "¡Felicitaciones! Has obtenido {{ name }}, de rareza {{ rarity }}.",
         "confirmedTitle": "¡Compra confirmada!",
         "confirmedPrizePending": "¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.",
-        "retryLoadPrize": "Reintentar cargar premio"
+        "retryLoadPrize": "Reintentar cargar premio",
+        "coinsCreditedSoon": "Las monedas se acreditan en tu saldo en unos segundos."
       },
       "editor": {
         "titleCreate": "Armar cofre",

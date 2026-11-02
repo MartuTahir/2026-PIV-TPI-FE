@@ -31,6 +31,7 @@ import {
   ChestStudentView,
   OrderChestReward,
   compareRarity,
+  isCoinsPrize,
   toChestOrderStatusEvent,
 } from '../../data-access/chest.models';
 import { chestPrizeKind, chestPrizeLabel } from '../../data-access/chest-prize-display';
@@ -51,6 +52,13 @@ import {
   ChestSpinRound,
 } from '../../ui/chest-roulette/chest-roulette.component';
 import { MarketHeaderComponent } from '../market-header/market-header.component';
+
+/**
+ * When the account is read again after a coins prize, counted from the roulette stop: Accounting
+ * credits the coins a few seconds after the order is confirmed (DEC-034), so the reload that
+ * follows the stop may still show the balance without them.
+ */
+export const CHEST_COINS_CREDIT_RELOADS_MS: readonly number[] = [2000, 5000, 10000];
 
 /**
  * Course chests student page (US-12003 & US-12004).
@@ -149,16 +157,24 @@ import { MarketHeaderComponent } from '../market-header/market-header.component'
                       [variant]="prizeIconVariant(prize.iconVariant)"
                       [size]="32"
                     />
-                    <span class="won-text">
-                      @if (lifeNotCredited()) {
-                        {{
-                          'marketplace.chests.student.lifeNotCredited'
-                            | t: { name: wonPrizeLabel(prize) }
-                        }}
-                      } @else {
-                        {{
-                          'marketplace.chests.student.youWon' | t: { name: wonPrizeLabel(prize) }
-                        }}
+                    <span class="won-texts">
+                      <span class="won-text">
+                        @if (lifeNotCredited()) {
+                          {{
+                            'marketplace.chests.student.lifeNotCredited'
+                              | t: { name: wonPrizeLabel(prize) }
+                          }}
+                        } @else {
+                          {{
+                            'marketplace.chests.student.youWon' | t: { name: wonPrizeLabel(prize) }
+                          }}
+                        }
+                      </span>
+                      @if (wonCoins()) {
+                        <!-- Accounting credits the coins after the order is confirmed (DEC-034). -->
+                        <span class="won-note">
+                          {{ 'marketplace.chests.student.coinsCreditedSoon' | t }}
+                        </span>
                       }
                     </span>
                   </div>
@@ -327,9 +343,22 @@ export class CourseChestsStudentPageComponent {
   );
   readonly confirmedPendingPrize = signal<string | null>(null);
   readonly announcement = signal('');
+  /** The drawn prize is coins: they reach the balance a few seconds later. */
+  readonly wonCoins = computed(() => {
+    const prize = this.wonPrize();
+    return prize != null && isCoinsPrize(prize);
+  });
+
+  /** Balance before the last opening was charged, to know when the coins of its prize arrived. */
+  private balanceAtOpen = 0;
+  private creditReloads: ReturnType<typeof setTimeout>[] = [];
 
   private readonly purchaseKeys = new Map<number, string>();
   private currentNonce = 0;
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.cancelCreditReloads());
+  }
 
   protected readonly isBusy = computed(
     () => this.purchasing() || this.tracking() || this.spinning(),
@@ -381,6 +410,8 @@ export class CourseChestsStudentPageComponent {
       this.purchaseKeys.delete(chest.chestId);
     }
 
+    this.cancelCreditReloads();
+    this.balanceAtOpen = this.balance();
     this.purchasing.set(true);
     this.wonPrize.set(null);
     this.confirmedPendingPrize.set(null);
@@ -504,17 +535,47 @@ export class CourseChestsStudentPageComponent {
 
     const prizeName = this.wonPrizeLabel(prize);
     const rarityLabel = this.i18n.t(`marketplace.chests.rarity.${prize.rarity}`);
+    const won = this.lifeNotCredited()
+      ? this.i18n.t('marketplace.chests.student.lifeNotCredited', { name: prizeName })
+      : this.i18n.t('marketplace.chests.student.announcementWon', {
+          name: prizeName,
+          rarity: rarityLabel,
+        });
     this.announcement.set(
-      this.lifeNotCredited()
-        ? this.i18n.t('marketplace.chests.student.lifeNotCredited', { name: prizeName })
-        : this.i18n.t('marketplace.chests.student.announcementWon', {
-            name: prizeName,
-            rarity: rarityLabel,
-          }),
+      this.wonCoins()
+        ? `${won} ${this.i18n.t('marketplace.chests.student.coinsCreditedSoon')}`
+        : won,
     );
 
     this.headerData.reloadAccount();
     this.chestsResource.reload();
+    if (this.wonCoins()) {
+      this.reloadUntilCoinsCredited(prize.coinAmount ?? 0);
+    }
+  }
+
+  /**
+   * Reads the account again at {@link CHEST_COINS_CREDIT_RELOADS_MS} until the balance shows the
+   * coins: the chest price charged and `coinAmount` credited on the balance before the opening.
+   */
+  private reloadUntilCoinsCredited(coinAmount: number): void {
+    this.cancelCreditReloads();
+    const price = this.selected()?.coinPrice ?? 0;
+    const credited = this.balanceAtOpen - price + coinAmount;
+    this.creditReloads = CHEST_COINS_CREDIT_RELOADS_MS.map(delay =>
+      setTimeout(() => {
+        if (this.balance() >= credited) {
+          this.cancelCreditReloads();
+          return;
+        }
+        this.headerData.reloadAccount();
+      }, delay),
+    );
+  }
+
+  private cancelCreditReloads(): void {
+    this.creditReloads.forEach(timer => clearTimeout(timer));
+    this.creditReloads = [];
   }
 
   onPageChange(p: number): void {

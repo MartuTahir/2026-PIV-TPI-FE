@@ -2,7 +2,7 @@ import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Subject, of } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -19,7 +19,10 @@ import {
   CourseWallet,
   MarketHeaderDataService,
 } from '../../data-access/market-header-data.service';
-import { CourseChestsStudentPageComponent } from './course-chests-student-page.component';
+import {
+  CHEST_COINS_CREDIT_RELOADS_MS,
+  CourseChestsStudentPageComponent,
+} from './course-chests-student-page.component';
 
 describe('CourseChestsStudentPageComponent', () => {
   let fixture: ComponentFixture<CourseChestsStudentPageComponent>;
@@ -29,7 +32,7 @@ describe('CourseChestsStudentPageComponent', () => {
   let isLoadingSignal: WritableSignal<boolean>;
   let errorSignal: WritableSignal<unknown>;
 
-  let mockWallet: CourseWallet | null;
+  let mockWallet: WritableSignal<CourseWallet | null>;
   let mockLives: { currentLives: number; maxLives: number } | undefined;
   let reloadAccountSpy: () => void;
   let reloadChestsSpy: () => void;
@@ -108,7 +111,7 @@ describe('CourseChestsStudentPageComponent', () => {
     isLoadingSignal = signal(false);
     errorSignal = signal(undefined);
 
-    mockWallet = { available: 300, reserved: 0 };
+    mockWallet = signal<CourseWallet | null>({ available: 300, reserved: 0 });
     mockLives = undefined;
     reloadAccountSpy = vi.fn();
     reloadChestsSpy = vi.fn();
@@ -140,7 +143,7 @@ describe('CourseChestsStudentPageComponent', () => {
     };
 
     const mockHeaderData = {
-      walletOf: vi.fn().mockImplementation(() => mockWallet),
+      walletOf: vi.fn().mockImplementation(() => mockWallet()),
       accountOf: vi.fn().mockImplementation(() => mockLives),
       reloadAccount: reloadAccountSpy,
       openAccount: vi.fn(),
@@ -188,6 +191,9 @@ describe('CourseChestsStudentPageComponent', () => {
           'marketplace.chests.student.confirmedPrizePending':
             '¡Compra realizada con éxito! Tu premio aparecerá en tu inventario o en tus órdenes de compra.',
           'marketplace.chests.student.retryLoadPrize': 'Reintentar cargar premio',
+          'marketplace.chests.student.coinsCreditedSoon':
+            'Las monedas se acreditan en tu saldo en unos segundos.',
+          'marketplace.chests.coinsPrize.nameMany': '{{ amount }} monedas',
           'marketplace.chests.rarity.COMMON': 'Común',
           'marketplace.chests.rarity.RARE': 'Raro',
           'marketplace.chests.rarity.EPIC': 'Épico',
@@ -520,5 +526,99 @@ describe('CourseChestsStudentPageComponent', () => {
     component.retryLoadPrize();
     const mockService = TestBed.inject(ChestStudentService);
     expect(mockService.getOrder).toHaveBeenCalledWith('ord-pending');
+  });
+
+  describe('a coins prize (DEC-034)', () => {
+    const coins: OrderChestReward = {
+      rewardId: 502,
+      chestId: 10,
+      chestName: 'Cofre Novato',
+      rewardName: '150 monedas',
+      rarity: 'EPIC',
+      rewardKind: 'COINS',
+      coinAmount: 150,
+      itemValue: 150,
+    };
+
+    /** Opens the first chest (price 100, balance 300) and stops the roulette on the coins. */
+    function winCoins(): void {
+      component.selectChest(mockChests[0]);
+      component.openChest(mockChests[0]);
+      component.onRouletteStopped(coins);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => vi.useRealTimers());
+
+    it('names the coins by their amount and says they reach the balance in a few seconds', () => {
+      winCoins();
+
+      const banner = (fixture.nativeElement as HTMLElement).querySelector('.won-banner')!;
+      expect(banner.textContent).toContain('¡Obtuviste: 150 monedas!');
+      expect(banner.querySelector('.won-note')?.textContent).toContain(
+        'Las monedas se acreditan en tu saldo en unos segundos.',
+      );
+      expect(component.announcement()).toContain('se acreditan en tu saldo');
+    });
+
+    it('says nothing about a credit for an item prize', () => {
+      component.selectChest(mockChests[0]);
+      component.openChest(mockChests[0]);
+      component.onRouletteStopped(mockDrawnPrize);
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.won-note')).toBeNull();
+      expect(component.announcement()).not.toContain('se acreditan');
+    });
+
+    it('reads the balance again after 2, 5 and 10 seconds while the coins are missing', () => {
+      vi.useFakeTimers();
+      winCoins();
+      const reload = vi.mocked(reloadAccountSpy);
+      reload.mockClear();
+
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_RELOADS_MS[0]);
+      expect(reload).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_RELOADS_MS[2]);
+      expect(reload).toHaveBeenCalledTimes(3);
+    });
+
+    it('stops reading the balance once it shows the coins', () => {
+      vi.useFakeTimers();
+      winCoins();
+      const reload = vi.mocked(reloadAccountSpy);
+      reload.mockClear();
+
+      // 300 before the opening, 100 charged, 150 credited.
+      mockWallet.set({ available: 350, reserved: 0 });
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_RELOADS_MS[2]);
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('does not read the balance again for an item prize', () => {
+      vi.useFakeTimers();
+      component.selectChest(mockChests[0]);
+      component.openChest(mockChests[0]);
+      component.onRouletteStopped(mockDrawnPrize);
+      const reload = vi.mocked(reloadAccountSpy);
+      reload.mockClear();
+
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_RELOADS_MS[2]);
+
+      expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('drops the pending reads when the page goes away', () => {
+      vi.useFakeTimers();
+      winCoins();
+      const reload = vi.mocked(reloadAccountSpy);
+      reload.mockClear();
+
+      fixture.destroy();
+      vi.advanceTimersByTime(CHEST_COINS_CREDIT_RELOADS_MS[2]);
+
+      expect(reload).not.toHaveBeenCalled();
+    });
   });
 });
