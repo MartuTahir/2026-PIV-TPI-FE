@@ -12,6 +12,8 @@ import { provideRouter } from '@angular/router';
 import { catchError, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import {
@@ -85,6 +87,7 @@ describe('AuctionDetailManagePageComponent', () => {
       providers: [
         provideRouter([]),
         provideSpanishI18n(),
+        provideSystemSettingsTesting(),
         provideHttpClient(
           withInterceptors(
             problemJson ? [asApiError, caseConverterInterceptor] : [caseConverterInterceptor],
@@ -200,10 +203,10 @@ describe('AuctionDetailManagePageComponent', () => {
         `${textOf(row.querySelector('dt')!).trim()} ${textOf(row.querySelector('dd')!).trim()}`,
     );
     expect(timeline).toEqual([
-      `Apertura ${formatAuctionDateTime('2026-10-19T18:00:00')}`,
+      `Apertura ${formatAuctionDateTime('2026-10-19T18:00:00', TestBed.inject(RegionalFormatService))}`,
       'Duración 3 días',
-      `Fase final desde ${formatAuctionDateTime('2026-10-22T17:30:00')}`,
-      `Cierre ${formatAuctionDateTime('2026-10-22T18:00:00')}`,
+      `Fase final desde ${formatAuctionDateTime('2026-10-22T17:30:00', TestBed.inject(RegionalFormatService))}`,
+      `Cierre ${formatAuctionDateTime('2026-10-22T18:00:00', TestBed.inject(RegionalFormatService))}`,
     ]);
     expect(text()).toContain('Resultado al cierre');
   });

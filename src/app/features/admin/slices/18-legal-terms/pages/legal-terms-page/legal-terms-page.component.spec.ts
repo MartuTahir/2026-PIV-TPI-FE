@@ -6,6 +6,7 @@ import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 
 import { elementOf, textOf } from '../../../../../../testing/dom.testing';
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ApiError, ProblemDetails } from '../../../../../../core/models/problem-details.model';
 import { FillDrawerHeightDirective } from '../../../../../../core/ui/fill-drawer-height/fill-drawer-height.directive';
@@ -151,7 +152,11 @@ async function createFixture(
   const { service, versionsResource, settingsResource } = fakeAdminTermsService(versions, settings);
   await TestBed.configureTestingModule({
     imports: [LegalTermsPageComponent],
-    providers: [provideFakeI18n(), { provide: AdminTermsService, useValue: service }],
+    providers: [
+      provideFakeI18n(),
+      provideSystemSettingsTesting(),
+      { provide: AdminTermsService, useValue: service },
+    ],
   }).compileComponents();
   const fixture = TestBed.createComponent(LegalTermsPageComponent);
   fixture.detectChanges();

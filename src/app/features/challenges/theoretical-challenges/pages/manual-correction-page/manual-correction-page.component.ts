@@ -83,6 +83,7 @@ import {
 import { MiniProfileService, sameIds } from '../../../../../core/services/mini-profile.service';
 import { IntegrityFlagsBadgeComponent } from '../../ui/integrity-flags-badge.component';
 import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
+import { RegionalFormatService } from '../../../../../core/format';
 import { httpStatusOf } from '../../../../../core/models/problem-details.model';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { OpenAnswerTextPipe } from '../../ui/open-answer-text.pipe';
@@ -1342,6 +1343,7 @@ interface GroupDeadline {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ManualCorrectionPageComponent {
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
   private historyRequest: Subscription | null = null;
   private historyRequestId = 0;
@@ -1808,13 +1810,7 @@ export class ManualCorrectionPageComponent {
     return {
       dueAt,
       timeLeft: formatTimeLeft(this.i18n, dueAt, new Date(this.now())),
-      when: new Date(dueAt).toLocaleString(this.i18n.locale(), {
-        day: '2-digit',
-        month: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        hourCycle: 'h23',
-      }),
+      when: this.regionalFormat.dateTime(dueAt),
     };
   }
 
@@ -2320,14 +2316,7 @@ export class ManualCorrectionPageComponent {
     if (isNaN(date.getTime())) {
       return dateStr;
     }
-    return date.toLocaleString(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    });
+    return this.regionalFormat.dateTime(dateStr);
   }
 
   private setError(correctionId: string, message: string | null): void {

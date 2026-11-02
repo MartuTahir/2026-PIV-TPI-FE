@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 
+import { SystemSettingsService } from '../../../../core/config/system-settings';
+import { createSystemSettingsStub } from '../../../../core/config/system-settings/system-settings.testing';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { disclosureToggle, isDisclosureOpen } from '../../../../testing/disclosure.testing';
 import { DashboardAccessibleChartComponent } from '../../../dashboard/ui/dashboard-accessible-chart/dashboard-accessible-chart.component';
@@ -50,7 +52,10 @@ describe('CohortGradesSummaryComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [CohortGradesSummaryComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: SystemSettingsService, useValue: createSystemSettingsStub() },
+      ],
     }).compileComponents();
     fixture = TestBed.createComponent(CohortGradesSummaryComponent);
   });

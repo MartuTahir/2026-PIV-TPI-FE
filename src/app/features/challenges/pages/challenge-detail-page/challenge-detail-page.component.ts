@@ -28,6 +28,7 @@ import {
   GenericTextarea,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { skipErrorToast } from '../../../../core/http';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
@@ -103,6 +104,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ChallengeDetailPageComponent implements LeaveConfirmable {
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -177,7 +179,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   /** Opening date shown in the publish choice. */
   readonly scheduledOpeningLabel = computed(() => {
     const opensAt = this.loadedOpensAt();
-    return opensAt ? new Date(opensAt).toLocaleString(this.i18n.lang()) : '';
+    return opensAt ? this.regionalFormat.dateTime(opensAt) : '';
   });
   readonly opensAtError = computed(() => {
     this.i18n.lang();

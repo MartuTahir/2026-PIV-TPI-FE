@@ -135,6 +135,7 @@ export class RankingDetailComponent {
 
   private readonly badgesData = inject(BadgesDataPort);
   private readonly auth = inject(AuthService);
+  private readonly format = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   /** What the drawn badge images depend on; shared by every screen that draws them. */
   private readonly insigniaThemeKey = injectInsigniaThemeKey();

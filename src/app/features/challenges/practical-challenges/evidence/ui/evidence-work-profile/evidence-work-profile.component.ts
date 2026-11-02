@@ -25,6 +25,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { HttpGenericService } from '../../../../../../core/http';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import { EvidenceInfoHintComponent } from '../evidence-info-hint/evidence-info-hint.component';
@@ -184,6 +185,7 @@ const MAX_PAGES = 40;
 export class EvidenceWorkProfileComponent {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly destroyRef = inject(DestroyRef);
 
   /** The attempt whose work is profiled. */
@@ -281,7 +283,7 @@ export class EvidenceWorkProfileComponent {
         ? 'evidencePanel.integrity.work.absenceOpen'
         : 'evidencePanel.integrity.work.absenceLine',
       {
-        time: formatEvidenceTimestamp(new Date(absence.fromMs).toISOString(), this.i18n.locale()),
+        time: formatEvidenceTimestamp(new Date(absence.fromMs).toISOString(), this.regionalFormat),
         duration: this.durationText(absence.durationMs),
       },
     );
@@ -293,7 +295,7 @@ export class EvidenceWorkProfileComponent {
         ? 'evidencePanel.integrity.work.pasteLine'
         : 'evidencePanel.integrity.work.insertionLine',
       {
-        time: formatEvidenceTimestamp(new Date(mark.atMs).toISOString(), this.i18n.locale()),
+        time: formatEvidenceTimestamp(new Date(mark.atMs).toISOString(), this.regionalFormat),
         file: mark.file ?? this.i18n.t('evidencePanel.integrity.work.unknownFile'),
       },
     );

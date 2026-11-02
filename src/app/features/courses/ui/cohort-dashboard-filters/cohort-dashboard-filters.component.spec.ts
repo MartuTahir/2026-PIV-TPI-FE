@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
   CohortDashboardFilters,
@@ -223,6 +224,8 @@ describe('CohortDashboardFiltersComponent', () => {
     // THEN
     const live = el().querySelector('p.applied-status[aria-live="polite"]');
     expect(live?.textContent).toContain('Ada Lovelace');
-    expect(live?.textContent).toContain('1 de septiembre de 2026');
+    expect(live?.textContent).toContain(
+      TestBed.inject(RegionalFormatService).date('2026-09-01', 'UTC'),
+    );
   });
 });

@@ -101,7 +101,7 @@ import {
   type NodeWizardResult,
   type SectionWizardResult,
 } from '../../../roadmap/ui/node-creation-wizard/node-creation-wizard.component';
-import { formatIsoDay } from '../../../../core/format';
+import { RegionalFormatService } from '../../../../core/format';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { sectionLockState } from '../../../roadmap/domain/unlock-rules';
@@ -564,6 +564,7 @@ export class CohortGeneralPageComponent {
   private readonly restrictionsService = inject(SectionRestrictionsService);
   private readonly sectionsService = inject(SectionsService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly toast = inject(ToastService);
   private readonly permissions = inject(PermissionsService);
   private readonly nodeDrafts = inject(NodeDraftStorage);
@@ -1125,7 +1126,7 @@ export class CohortGeneralPageComponent {
   }
 
   private formatRestrictionDate(value: string): string {
-    return formatIsoDay(value, this.i18n.locale()) ?? value;
+    return this.regionalFormat.date(value, 'UTC') || value;
   }
 
   /** Returns the direct children of one section in sibling order. */

@@ -1267,7 +1267,7 @@
             <ul class="edit-log">
               @for (entry of entries; track entry.editedAt) {
                 <li>
-                  <strong>{{ entry.editedAt | date: 'short' }}</strong>
+                  <strong>{{ entry.editedAt | appDateTime }}</strong>
                   · {{ 'entityEditor.history.author' | t }}: {{ entry.editedBy ?? '—' }}
                   <br />
                   {{ 'entityEditor.history.fields' | t }}: {{ entry.changedFields.join(', ') }}

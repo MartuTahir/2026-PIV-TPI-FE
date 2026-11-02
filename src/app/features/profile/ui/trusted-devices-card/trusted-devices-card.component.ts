@@ -29,6 +29,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { PROFILE_HELP_TOPICS } from '../../help-topics';
 import { formatRelativeTime } from '../../../../core/format/relative-time';
@@ -85,6 +86,7 @@ interface DeviceRow {
 })
 export class TrustedDevicesCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -119,13 +121,10 @@ export class TrustedDevicesCardComponent {
         device,
         title: displayName(device),
         subtitle: device.name ? automaticLabel(device) : null,
-        createdExact: new Date(device.createdAt).toLocaleString(locale, {
-          dateStyle: 'medium',
-          timeStyle: 'short',
-        }),
+        createdExact: this.format.dateTime(device.createdAt),
         location: [device.city, device.country].filter(Boolean).join(', '),
         lastUsedRelative: formatRelativeTime(lastUsed, { locale, now }),
-        lastUsedExact: lastUsed.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }),
+        lastUsedExact: this.format.dateTime(lastUsed),
       };
     });
   });

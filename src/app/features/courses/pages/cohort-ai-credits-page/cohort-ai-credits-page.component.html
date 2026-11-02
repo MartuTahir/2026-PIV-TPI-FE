@@ -61,10 +61,7 @@
         <h2 id="course-balance-title">{{ 'courseAiCredits.balance.title' | t }}</h2>
         @if (displayed(); as data) {
           <p class="updated">
-            {{
-              'courseAiCredits.summary.updated'
-                | t: { date: (data.asOf | date: 'dd/MM/yyyy HH:mm' : 'UTC' : i18n.locale()) ?? '' }
-            }}
+            {{ 'courseAiCredits.summary.updated' | t: { date: (data.asOf | appDateTime) ?? '' } }}
           </p>
         }
       </div>

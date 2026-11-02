@@ -1,4 +1,4 @@
-import { DatePipe, DOCUMENT, NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   type OnInit,
@@ -51,6 +51,7 @@ import {
   GenericTooltip,
 } from '@2026-p4-fe/ui';
 
+import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -357,7 +358,7 @@ interface PublishedResource {
   standalone: true,
   imports: [
     NgTemplateOutlet,
-    DatePipe,
+    AppDateTimePipe,
     AllowedItemsPickerComponent,
     QuizEditActionComponent,
     OverlayFocusDirective,

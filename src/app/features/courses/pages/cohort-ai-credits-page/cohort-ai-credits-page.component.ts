@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { userErrorMessage } from '../../../../core/http/user-error-message';
+import { AppDateTimePipe } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import type {
   CourseCreditQuery,
@@ -83,7 +83,7 @@ interface CreditStudent {
 @Component({
   selector: 'app-cohort-ai-credits-page',
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     RouterLink,
     TPipe,
     GenericButton,

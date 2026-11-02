@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GenericBadge } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../../core/i18n';
+import { provideSystemSettingsTesting } from '../../../../core/config/system-settings/system-settings.testing';
+import { RegionalFormatService } from '../../../../core/format';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { AuctionListItem } from '../../data-access/auction-manage.models';
 import { AuctionAction, toAuctionCardView } from '../../data-access/auction-manage-view';
@@ -34,12 +36,15 @@ describe('AuctionCardComponent', () => {
   async function render(auction: Partial<AuctionListItem> = {}): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
       imports: [AuctionCardComponent],
-      providers: [provideRouter([]), provideSpanishI18n()],
+      providers: [provideRouter([]), provideSpanishI18n(), provideSystemSettingsTesting()],
     }).compileComponents();
     fixture = TestBed.createComponent(AuctionCardComponent);
     fixture.componentRef.setInput(
       'auction',
-      toAuctionCardView(TestBed.inject(I18nPort), { ...AUCTION, ...auction }),
+      toAuctionCardView(TestBed.inject(I18nPort), TestBed.inject(RegionalFormatService), {
+        ...AUCTION,
+        ...auction,
+      }),
     );
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
@@ -70,7 +75,10 @@ describe('AuctionCardComponent', () => {
     const root = await render({ status: 'CLOSED' });
     expect(root.querySelector('.auction-card')?.classList).toContain('is-inactive');
 
-    fixture.componentRef.setInput('auction', toAuctionCardView(TestBed.inject(I18nPort), AUCTION));
+    fixture.componentRef.setInput(
+      'auction',
+      toAuctionCardView(TestBed.inject(I18nPort), TestBed.inject(RegionalFormatService), AUCTION),
+    );
     fixture.detectChanges();
     expect(root.querySelector('.auction-card')?.classList).not.toContain('is-inactive');
   });

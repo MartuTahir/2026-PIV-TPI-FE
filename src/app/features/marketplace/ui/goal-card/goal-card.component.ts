@@ -21,6 +21,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import { GoalSummary } from '../../data-access/course-goals-manage.models';
 import { goalDeadlineState, goalOverTargetPercent } from '../../data-access/goal-deadline';
@@ -226,6 +227,7 @@ import { injectManageMarketLink } from '../../data-access/manage-market-link';
 })
 export class GoalCardComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   protected readonly link = injectManageMarketLink();
 
@@ -299,7 +301,7 @@ export class GoalCardComponent {
 
   readonly deadlineDate = computed(() => {
     this.i18n.lang();
-    return goalClosingDate(this.i18n, this.goal().closesAt);
+    return goalClosingDate(this.i18n, this.format, this.goal().closesAt);
   });
 
   /** Time left of an OPEN goal on the page clock, with the same wording as the detail page. */

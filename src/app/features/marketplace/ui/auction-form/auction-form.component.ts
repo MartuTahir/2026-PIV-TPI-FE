@@ -30,6 +30,7 @@ import {
   GenericTimeField,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { ItemType } from '../../data-access/catalog-manage.models';
@@ -416,6 +417,7 @@ function defaultStart(now: Date): string {
 })
 export class AuctionFormComponent {
   protected readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
@@ -549,7 +551,7 @@ export class AuctionFormComponent {
     this.i18n.lang();
     const value = this.value();
     const request = toLaunchRequest(value);
-    return toAuctionCardView(this.i18n, {
+    return toAuctionCardView(this.i18n, this.format, {
       id: 'preview',
       status: 'OPEN',
       mode: value.mode,
