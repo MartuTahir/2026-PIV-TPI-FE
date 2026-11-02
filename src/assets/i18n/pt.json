@@ -31762,6 +31762,7 @@
           "notAvailable": "Não disponível",
           "reason": {
             "noData": "Ainda não houve aulas.",
+            "noClassesInPeriod": "Não houve aulas no período.",
             "insufficientSample": "Média indisponível pela regra de amostra mínima.",
             "unavailable": "O serviço não informou a média."
           }

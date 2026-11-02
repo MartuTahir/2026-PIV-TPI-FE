@@ -161,6 +161,25 @@ describe('CohortDashboardFiltersComponent', () => {
     expect(reset().disabled).toBe(true);
   });
 
+  it('filters_resetWithTheDefaultOfTheCohort_emitsItAndIsOffWhileItIsShown', () => {
+    // GIVEN: the page gives the default of a cohort that ended in July
+    const cohortDefaults = { studentId: '', from: '2026-03-01', to: '2026-07-15' };
+    fixture.componentRef.setInput('defaults', cohortDefaults);
+    render({ studentId: '', from: '2026-09-01', to: '2026-09-30' });
+    const reset = (): HTMLButtonElement =>
+      el().querySelector<HTMLButtonElement>('generic-button.reset button')!;
+
+    // WHEN
+    reset().click();
+
+    // THEN: the twelve weeks are no longer the default, the period of the cohort is
+    expect(emitted).toEqual([cohortDefaults]);
+    render(DEFAULTS);
+    expect(reset().disabled).toBe(false);
+    render(cohortDefaults);
+    expect(reset().disabled).toBe(true);
+  });
+
   it('filters_studentChosen_linksToTheirWholeProgress', () => {
     // GIVEN
     fixture.componentRef.setInput(

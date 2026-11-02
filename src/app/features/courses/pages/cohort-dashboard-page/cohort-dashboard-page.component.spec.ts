@@ -20,6 +20,20 @@ import { dayInStudentZone, lastIsoWeeksRange } from '../../data-access/cohort-xp
 import { CohortDashboardPageComponent } from './cohort-dashboard-page.component';
 import { CohortDashboardFiltersState } from './cohort-dashboard-filters.state';
 
+/** The cohort of the shared context, with the dates the default period comes from. */
+interface LoadedCohort {
+  id: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+/** A cohort that ended long ago: the last twelve weeks hold none of its days. */
+const FINISHED_COHORT: LoadedCohort = {
+  id: 'cohort-a',
+  startDate: '2025-03-03',
+  endDate: '2025-07-15',
+};
+
 /** The page as the tests reach its filters, which the template binds. */
 interface PageWithFilters {
   filters: CohortDashboardFiltersState;
@@ -234,7 +248,7 @@ describe('CohortDashboardPageComponent', () => {
   let fixture: ComponentFixture<CohortDashboardPageComponent>;
   let http: HttpTestingController;
   let routeCohort: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
-  let loadedCohort: WritableSignal<{ id: string } | null>;
+  let loadedCohort: WritableSignal<LoadedCohort | null>;
   let canView: WritableSignal<boolean>;
   let canReadAttendance: WritableSignal<boolean>;
   /** The capabilities of the blocks of other backends the person holds right now (#1725). */
@@ -296,7 +310,7 @@ describe('CohortDashboardPageComponent', () => {
 
   beforeEach(async () => {
     routeCohort = new BehaviorSubject(convertToParamMap({ cohortId: 'cohort-a' }));
-    loadedCohort = signal<{ id: string } | null>({ id: 'cohort-a' });
+    loadedCohort = signal<LoadedCohort | null>({ id: 'cohort-a' });
     canView = signal(true);
     canReadAttendance = signal(true);
     blockCapabilities = signal(new Set(BLOCK_CAPABILITIES));
@@ -737,6 +751,71 @@ describe('CohortDashboardPageComponent', () => {
     progress.flush(wireProgress('cohort-a'));
     xp.flush(wireTimeline('cohort-a'));
     community.flush(wireCommunity('cohort-a'));
+  });
+
+  it('page_cohortFinishedLongAgo_opensOnItsWholeCourseInEveryRead', () => {
+    // GIVEN
+    loadedCohort.set(FINISHED_COHORT);
+
+    // WHEN
+    fixture.detectChanges();
+
+    // THEN: summaries, weekly XP and AI usage ask the days of the cohort, not the last 12 weeks
+    const { summary, progress, xp, community } = reads('cohort-a');
+    const ai = http.expectOne(req => req.url === aiUrl('cohort-a'));
+    for (const request of [summary, progress, xp, ai]) {
+      expect(request.request.params.get('from')).toBe('2025-03-03');
+      expect(request.request.params.get('to')).toBe('2025-07-15');
+    }
+    summary.flush(wireSummary('cohort-a'));
+    progress.flush(wireProgress('cohort-a'));
+    xp.flush(wireTimeline('cohort-a'));
+    community.flush(wireCommunity('cohort-a'));
+    ai.flush(wireAi('cohort-a', '2025-03-03', '2025-07-15'));
+  });
+
+  it('page_cohortDatesArriveWithTheCohort_noReadEverAsksAProvisionalPeriod', () => {
+    // GIVEN: the shared context still holds another cohort, so nothing may be read yet
+    loadedCohort.set({ id: 'cohort-previous' });
+    fixture.detectChanges();
+    http.expectNone(() => true);
+
+    // WHEN: the cohort of the URL arrives with its dates
+    loadedCohort.set(FINISHED_COHORT);
+    fixture.detectChanges();
+
+    // THEN: the first read of every block already carries the period of the cohort
+    const withPeriod = http.match(req => req.params.has('from'));
+    expect(withPeriod.length).toBeGreaterThanOrEqual(4);
+    for (const request of withPeriod) {
+      expect(request.request.params.get('from')).toBe('2025-03-03');
+      expect(request.request.params.get('to')).toBe('2025-07-15');
+    }
+    http.match(() => true);
+  });
+
+  it('page_cohortDefaultPeriod_isNotWrittenInTheUrl', async () => {
+    // GIVEN
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    loadedCohort.set(FINISHED_COHORT);
+    fixture.detectChanges();
+    answerAll('cohort-a');
+    await settle();
+
+    // WHEN: the toolbar hands the same default back with a student
+    (fixture.componentInstance as unknown as PageWithFilters).filters.change({
+      studentId: 'student-1',
+      from: '2025-03-03',
+      to: '2025-07-15',
+    });
+
+    // THEN: only the student reaches the URL
+    expect(navigate.mock.calls[0][1]?.queryParams).toEqual({
+      student: 'student-1',
+      from: null,
+      to: null,
+    });
+    http.match(() => true);
   });
 
   it('page_periodInTheUrl_reachesBothSummariesAndTheWeeklyXp', () => {

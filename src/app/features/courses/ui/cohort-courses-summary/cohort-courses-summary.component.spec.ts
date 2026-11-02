@@ -196,6 +196,21 @@ describe('CohortCoursesSummaryComponent', () => {
     expect(text()).not.toMatch(/0\s?%/);
   });
 
+  it('ready_noClassesInThePeriod_saysSoInsteadOfNoClassesYet', () => {
+    // GIVEN: Courses counted only the classes of the period and there were none
+    const noClasses = summary({
+      period: PERIOD,
+      attendance: { status: 'NO_DATA', classesGiven: 0, averagePercent: null, flaggedStudents: 0 },
+    });
+
+    // WHEN
+    show({ state: 'ready', summary: noClasses });
+
+    // THEN
+    expect(text()).toContain('No hubo clases en el período.');
+    expect(text()).not.toContain('Todavía no se dieron clases.');
+  });
+
   it('ready_emptyCohort_showsRealZerosWithAnExplanation', () => {
     // GIVEN
     const empty = summary({

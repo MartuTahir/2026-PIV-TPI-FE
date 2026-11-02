@@ -168,6 +168,15 @@ describe('CohortCommunitySummaryComponent', () => {
     expect(statNamed('Primera respuesta (mediana)')).toContain('No disponible');
   });
 
+  it('ready_noData_doesNotSayTheFiguresAreCurrentWhenThereAreNone', () => {
+    // GIVEN / WHEN
+    show({ state: 'ready', stats: NO_DATA });
+
+    // THEN
+    expect(text()).toContain('Todavía no hay publicaciones en la comunidad.');
+    expect(text()).not.toContain('Cifras del momento');
+  });
+
   it('ready_saysItsFiguresDoNotDependOnThePeriod', () => {
     // GIVEN / WHEN
     show({ state: 'ready', stats: stats() });

@@ -160,6 +160,38 @@ describe('toAttendanceView', () => {
     expect(view.classesGiven).toBe(0);
   });
 
+  it('toAttendanceView_noClassesInTheAppliedPeriod_saysItOfThePeriod', () => {
+    // GIVEN: Courses applied a period and counted no class in it
+    const none = summary({
+      period: { from: '2026-08-03', to: '2026-10-25' },
+      attendance: { status: 'NO_DATA', classesGiven: 0, averagePercent: null, flaggedStudents: 0 },
+    });
+
+    // WHEN
+    const view = toAttendanceView(none);
+
+    // THEN: not "no classes yet", which would be false for a cohort with classes before
+    expect(view.average).toEqual({ kind: 'noClassesInPeriod' });
+  });
+
+  it('toAttendanceView_insufficientSampleInAPeriod_keepsItsOwnReason', () => {
+    // GIVEN / WHEN
+    const view = toAttendanceView(
+      summary({
+        period: { from: '2026-08-03', to: '2026-10-25' },
+        attendance: {
+          status: 'INSUFFICIENT_SAMPLE',
+          classesGiven: 3,
+          averagePercent: null,
+          flaggedStudents: 0,
+        },
+      }),
+    );
+
+    // THEN
+    expect(view.average).toEqual({ kind: 'insufficientSample' });
+  });
+
   it('toAttendanceView_okStatusWithoutValue_isUnavailableNeverZero', () => {
     // GIVEN: a response that contradicts itself must not be drawn as 0 %
     const broken = summary({

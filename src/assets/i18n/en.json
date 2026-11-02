@@ -31630,6 +31630,7 @@
           "notAvailable": "Not available",
           "reason": {
             "noData": "No classes have been given yet.",
+            "noClassesInPeriod": "No classes in the period.",
             "insufficientSample": "Average not available because of the minimum sample rule.",
             "unavailable": "The service did not report the average."
           }

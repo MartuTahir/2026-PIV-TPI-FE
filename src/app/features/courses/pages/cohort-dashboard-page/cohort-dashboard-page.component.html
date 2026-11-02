@@ -9,6 +9,7 @@
   <app-cohort-dashboard-filters
     [filters]="filters.draft()"
     [today]="filters.today"
+    [defaults]="filters.defaults()"
     [applied]="filters.period()"
     [appliedStudentName]="filters.student()?.name ?? null"
     [students]="filters.students()"

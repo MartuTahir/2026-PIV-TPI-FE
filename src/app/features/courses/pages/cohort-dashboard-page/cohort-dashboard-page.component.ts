@@ -125,10 +125,13 @@ export class CohortDashboardPageComponent {
    * Student and period of the tab, kept in the URL. The student applies to the weekly XP and to
    * the attendance of that student. The period, always a valid one, also reaches the cohort
    * attendance (Courses), the average XP (Roadmap) and the AI usage; the toolbar always shows one
-   * (the last twelve weeks by default), so it is always sent and every "of the period" on screen
-   * is the period the toolbar shows.
+   * (by default the course of the cohort, see `defaultPeriod`), so it is always sent and every
+   * "of the period" on screen is the period the toolbar shows.
    */
-  protected readonly filters = createCohortDashboardFilters(this.cohortId);
+  protected readonly filters = createCohortDashboardFilters(
+    this.cohortId,
+    computed(() => (this.cohortId() ? this.facade.cohort() : null)),
+  );
 
   /** Enrollments, groups and team (current) and the attendance of the period: Courses. */
   protected readonly courses = this.blockOf(

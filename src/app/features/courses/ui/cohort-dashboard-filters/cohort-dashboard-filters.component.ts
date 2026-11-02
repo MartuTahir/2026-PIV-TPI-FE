@@ -66,6 +66,11 @@ export class CohortDashboardFiltersComponent {
   readonly filters = input.required<CohortDashboardFilters>();
   /** Latest day that may be asked, `YYYY-MM-DD` in the student zone. */
   readonly today = input.required<string>();
+  /**
+   * The filters "reset" goes back to, from the dates of the cohort; without them, the last twelve
+   * ISO weeks before `today`.
+   */
+  readonly defaults = input<CohortDashboardFilters | null>(null);
   /** The period of the numbers on screen. */
   readonly applied = input.required<XpWeekRange>();
   /** Name of the student the numbers on screen belong to; `null` for the whole cohort. */
@@ -148,8 +153,12 @@ export class CohortDashboardFiltersComponent {
     });
   });
 
+  private readonly defaultFilters = computed<CohortDashboardFilters>(
+    () => this.defaults() ?? defaultDashboardFilters(this.today()),
+  );
+
   protected readonly isDefault = computed<boolean>(() =>
-    sameDashboardFilters(this.filters(), defaultDashboardFilters(this.today())),
+    sameDashboardFilters(this.filters(), this.defaultFilters()),
   );
 
   protected setStudent(studentId: string): void {
@@ -169,6 +178,6 @@ export class CohortDashboardFiltersComponent {
   }
 
   protected reset(): void {
-    this.filtersChange.emit(defaultDashboardFilters(this.today()));
+    this.filtersChange.emit(this.defaultFilters());
   }
 }

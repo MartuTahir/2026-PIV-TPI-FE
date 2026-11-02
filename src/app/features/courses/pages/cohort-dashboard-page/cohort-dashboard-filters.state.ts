@@ -23,10 +23,12 @@ import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
 import {
   CohortDashboardFilters,
   CohortDashboardQuery,
+  CohortDates,
   CohortDashboardStudentOption,
   FROM_QUERY_PARAM,
   STUDENT_QUERY_PARAM,
   TO_QUERY_PARAM,
+  defaultDashboardFilters,
   filtersFromQuery,
   filtersToQuery,
   periodProblem,
@@ -57,6 +59,8 @@ const FORBIDDEN = 403;
 export interface CohortDashboardFiltersState {
   /** Latest day that may be asked, fixed for the life of the page so a retry asks the same. */
   readonly today: string;
+  /** The filters the tab opens with, and the ones "reset" goes back to: from the cohort dates. */
+  readonly defaults: Signal<CohortDashboardFilters>;
   /** The filters as the person leaves them in the toolbar, valid or not. */
   readonly draft: WritableSignal<CohortDashboardFilters>;
   /** The period the reads ask for: always a valid one. */
@@ -117,10 +121,17 @@ function valueOf<T>(resource: HttpResourceRef<T | undefined>): T | undefined {
  * any id never reaches Roadmap or Courses; once the roster answered without them, the id is taken
  * out of the URL and the toolbar says why. Must be called in an injection context.
  *
+ * The default period comes from the dates of the cohort (see `defaultPeriod`). Every read waits for
+ * `cohortId`, which is only set once the cohort of the URL is loaded, and the dates come with that
+ * same cohort: no read ever asks a provisional period. Until then the toolbar shows the twelve-week
+ * fallback without reading anything.
+ *
  * @param cohortId the cohort the reads may run for, or `undefined` while they may not
+ * @param cohortDates the days of that cohort, or `null` while they are not known
  */
 export function createCohortDashboardFilters(
   cohortId: Signal<string | undefined>,
+  cohortDates: Signal<CohortDates | null> = signal(null),
 ): CohortDashboardFiltersState {
   const route = inject(ActivatedRoute);
   const router = inject(Router);
@@ -140,7 +151,20 @@ export function createCohortDashboardFilters(
     ),
     { initialValue: {} },
   );
-  const applied = computed(() => filtersFromQuery(query(), today), {
+  const dates = computed<CohortDates | null>(
+    () => {
+      const cohort = cohortDates();
+      return cohort ? { startDate: cohort.startDate, endDate: cohort.endDate } : null;
+    },
+    {
+      equal: (first, second) =>
+        first?.startDate === second?.startDate && first?.endDate === second?.endDate,
+    },
+  );
+  const defaults = computed(() => defaultDashboardFilters(today, dates()), {
+    equal: sameDashboardFilters,
+  });
+  const applied = computed(() => filtersFromQuery(query(), today, dates()), {
     equal: sameDashboardFilters,
   });
   const draft = linkedSignal(() => applied());
@@ -254,6 +278,7 @@ export function createCohortDashboardFilters(
 
   return {
     today,
+    defaults,
     draft,
     period,
     roster: {
@@ -289,7 +314,7 @@ export function createCohortDashboardFilters(
       ) {
         return;
       }
-      writeQuery(filtersToQuery(next, today));
+      writeQuery(filtersToQuery(next, today, dates()));
     },
   };
 }

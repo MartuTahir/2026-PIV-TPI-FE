@@ -34,8 +34,8 @@
             <generic-stat [label]="stat.label" [value]="stat.value" [hint]="stat.hint" />
           }
         </div>
+        <p class="note scope">{{ 'dashboards.course.summary.currentFigures' | t }}</p>
       }
-      <p class="note scope">{{ 'dashboards.course.summary.currentFigures' | t }}</p>
       <div class="footer">
         @if (generatedAt(); as updated) {
           <p class="note">

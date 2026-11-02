@@ -28,6 +28,95 @@ describe('defaultDashboardFilters', () => {
   });
 });
 
+describe('defaultDashboardFilters with the dates of the cohort', () => {
+  it('defaultDashboardFilters_cohortInProgress_goesFromItsStartToToday', () => {
+    // GIVEN / WHEN
+    const filters = defaultDashboardFilters(TODAY, {
+      startDate: '2026-08-01',
+      endDate: '2026-12-01',
+    });
+
+    // THEN
+    expect(filters).toEqual({ studentId: '', from: '2026-08-01', to: TODAY });
+  });
+
+  it('defaultDashboardFilters_cohortFinishedMonthsAgo_coversItsWholeCourse', () => {
+    // GIVEN / WHEN: it ended in July, so the last twelve weeks would hold no class and no XP
+    const filters = defaultDashboardFilters(TODAY, {
+      startDate: '2026-03-01',
+      endDate: '2026-07-15',
+    });
+
+    // THEN
+    expect(filters).toEqual({ studentId: '', from: '2026-03-01', to: '2026-07-15' });
+  });
+
+  it('defaultDashboardFilters_cohortWithoutEnd_goesUpToToday', () => {
+    // GIVEN / WHEN / THEN
+    expect(defaultDashboardFilters(TODAY, { startDate: '2026-08-01', endDate: '' })).toEqual({
+      studentId: '',
+      from: '2026-08-01',
+      to: TODAY,
+    });
+  });
+
+  it('defaultDashboardFilters_cohortWithoutStart_keepsTheLastTwelveIsoWeeks', () => {
+    // GIVEN / WHEN / THEN
+    expect(defaultDashboardFilters(TODAY, { startDate: null, endDate: '2026-12-01' })).toEqual(
+      defaultDashboardFilters(TODAY),
+    );
+    expect(defaultDashboardFilters(TODAY, null)).toEqual(defaultDashboardFilters(TODAY));
+  });
+
+  it('defaultDashboardFilters_cohortLongerThanFiftyThreeWeeks_keepsItsLastFiftyThreeWeeks', () => {
+    // GIVEN: still running, started almost two years ago
+    const running = defaultDashboardFilters(TODAY, {
+      startDate: '2025-01-10',
+      endDate: '2026-12-31',
+    });
+    // GIVEN: finished, and longer than the cap too
+    const finished = defaultDashboardFilters(TODAY, {
+      startDate: '2024-01-01',
+      endDate: '2025-06-30',
+    });
+
+    // THEN: the longest period Roadmap answers, ending on the last day that counts
+    expect(running).toEqual({ studentId: '', from: '2025-10-21', to: TODAY });
+    expect(finished).toEqual({ studentId: '', from: '2024-06-24', to: '2025-06-30' });
+    expect(periodProblem(running.from, running.to, TODAY)).toBeNull();
+    expect(periodProblem(finished.from, finished.to, TODAY)).toBeNull();
+  });
+
+  it('defaultDashboardFilters_cohortNotStartedYet_isOnlyToday', () => {
+    // GIVEN / WHEN: no day of the cohort can be asked yet, and the future cannot be asked
+    const filters = defaultDashboardFilters(TODAY, {
+      startDate: '2026-11-10',
+      endDate: '2027-03-01',
+    });
+
+    // THEN
+    expect(filters).toEqual({ studentId: '', from: TODAY, to: TODAY });
+    expect(periodProblem(filters.from, filters.to, TODAY)).toBeNull();
+  });
+
+  it('defaultDashboardFilters_datesWithATime_useTheirDay', () => {
+    // GIVEN / WHEN / THEN
+    expect(
+      defaultDashboardFilters(TODAY, {
+        startDate: '2026-08-01T00:00:00',
+        endDate: '2026-09-15T23:59:59Z',
+      }),
+    ).toEqual({ studentId: '', from: '2026-08-01', to: '2026-09-15' });
+  });
+
+  it('defaultDashboardFilters_unreadableStart_keepsTheLastTwelveIsoWeeks', () => {
+    // GIVEN / WHEN / THEN
+    expect(defaultDashboardFilters(TODAY, { startDate: 'soon', endDate: '2026-12-01' })).toEqual(
+      defaultDashboardFilters(TODAY),
+    );
+  });
+});
+
 describe('periodProblem', () => {
   it('periodProblem_sameDay_isValid', () => {
     // GIVEN / WHEN / THEN
@@ -113,6 +202,47 @@ describe('filtersFromQuery', () => {
   it('filtersFromQuery_onlyOneEnd_fallsBackToTheDefaultPeriod', () => {
     // GIVEN / WHEN / THEN
     expect(filtersFromQuery({ from: '2026-09-01' }, TODAY)).toEqual(defaultDashboardFilters(TODAY));
+  });
+});
+
+describe('filters and the dates of the cohort', () => {
+  const COHORT = { startDate: '2026-03-01', endDate: '2026-07-15' };
+
+  it('filtersFromQuery_noParams_givesTheDefaultOfTheCohort', () => {
+    // GIVEN / WHEN / THEN
+    expect(filtersFromQuery({}, TODAY, COHORT)).toEqual({
+      studentId: '',
+      from: '2026-03-01',
+      to: '2026-07-15',
+    });
+  });
+
+  it('filtersFromQuery_invalidPeriod_fallsBackToTheDefaultOfTheCohort', () => {
+    // GIVEN / WHEN / THEN
+    expect(filtersFromQuery({ from: '2026-09-30', to: '2026-09-01' }, TODAY, COHORT)).toEqual({
+      studentId: '',
+      from: '2026-03-01',
+      to: '2026-07-15',
+    });
+  });
+
+  it('filtersToQuery_defaultOfTheCohort_isRemovedFromTheUrl', () => {
+    // GIVEN / WHEN / THEN
+    expect(
+      filtersToQuery({ studentId: '', from: '2026-03-01', to: '2026-07-15' }, TODAY, COHORT),
+    ).toEqual({ student: null, from: null, to: null });
+  });
+
+  it('filtersToQuery_twelveWeeksOnACohortWithDates_isAPeriodOfItsOwn', () => {
+    // GIVEN: the old default is no longer the default of this cohort
+    const twelveWeeks = defaultDashboardFilters(TODAY);
+
+    // WHEN / THEN
+    expect(filtersToQuery(twelveWeeks, TODAY, COHORT)).toEqual({
+      student: null,
+      from: twelveWeeks.from,
+      to: twelveWeeks.to,
+    });
   });
 });
 

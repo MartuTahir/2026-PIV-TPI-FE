@@ -26,7 +26,7 @@ export interface CohortEnrollmentView {
 /** What the attendance average can show: the value, or the reason there is none. Never a 0. */
 export type AttendanceAverage =
   | { readonly kind: 'value'; readonly percent: number }
-  | { readonly kind: 'noData' | 'insufficientSample' | 'unavailable' };
+  | { readonly kind: 'noData' | 'noClassesInPeriod' | 'insufficientSample' | 'unavailable' };
 
 /** What the attendance card shows. */
 export interface CohortAttendanceView {
@@ -56,22 +56,28 @@ export function toEnrollmentView(summary: CohortSummary): CohortEnrollmentView {
 
 /**
  * Only the attendance average depends on the attendance status: the classes given and the flagged
- * students are shown as they come, so a hidden average does not hide them.
+ * students are shown as they come, so a hidden average does not hide them. `NO_DATA` under a period
+ * Courses applied means no class in that period, not that no class was ever given.
  *
  * @param summary counters of the cohort, as Courses sent them
  * @returns the numbers of the attendance card
  */
 export function toAttendanceView(summary: CohortSummary): CohortAttendanceView {
   const { status, averagePercent, classesGiven, flaggedStudents } = summary.attendance;
-  return { average: attendanceAverage(status, averagePercent), classesGiven, flaggedStudents };
+  return {
+    average: attendanceAverage(status, averagePercent, summary.period !== null),
+    classesGiven,
+    flaggedStudents,
+  };
 }
 
 function attendanceAverage(
   status: DashboardDataStatus,
   averagePercent: number | null,
+  inPeriod: boolean,
 ): AttendanceAverage {
   if (status === 'NO_DATA') {
-    return { kind: 'noData' };
+    return { kind: inPeriod ? 'noClassesInPeriod' : 'noData' };
   }
   if (status === 'INSUFFICIENT_SAMPLE') {
     return { kind: 'insufficientSample' };
