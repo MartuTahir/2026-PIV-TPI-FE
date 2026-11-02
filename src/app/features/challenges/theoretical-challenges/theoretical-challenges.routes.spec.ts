@@ -19,9 +19,9 @@ import {
   CapabilityLoadState,
   UserCapabilitiesService,
 } from '../../../core/services/user-capabilities.service';
+import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { fakeTokenStore, runCanMatchGuard } from '../../../testing/route-guard.testing';
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
-import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
 /** HU86/HU87: the review of a generated draft. */

@@ -264,6 +264,32 @@
   cursor: pointer;
 }
 
+button.menu-item.character-btn {
+  justify-content: flex-start;
+  height: auto;
+  min-height: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-weight: 500;
+  text-align: left;
+  transform: none;
+}
+
+button.menu-item.character-btn:hover {
+  background: var(--bg-surface-alt);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+
+button.menu-item.character-btn:active {
+  transform: none;
+}
+
 .menu-item .tpi-icon {
   color: var(--text-muted);
 }

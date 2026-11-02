@@ -15,15 +15,18 @@
   } @else if (logoEnabled) {
     <app-organization-brand class="tpi-brand brand" [homePath]="homePath()" />
   }
-  <!-- On the role's home the trail is empty: the bar shows only the home shortcut. -->
-  <generic-breadcrumb
-    [items]="breadcrumb.items()"
-    [showHome]="true"
-    [homeLabel]="'navbar.breadcrumbHome' | t"
-    [navLabel]="'navbar.breadcrumb' | t"
-    (homeClick)="goHome()"
-    (itemClick)="breadcrumb.go($event)"
-  />
+  <!-- On the role's home the trail is empty: the bar shows only the home shortcut. On platform
+       there is no home shortcut, so an empty trail would leave an empty navigation landmark. -->
+  @if (!isPlatform() || breadcrumb.items().length) {
+    <generic-breadcrumb
+      [items]="breadcrumb.items()"
+      [showHome]="!isPlatform()"
+      [homeLabel]="'navbar.breadcrumbHome' | t"
+      [navLabel]="'navbar.breadcrumb' | t"
+      (homeClick)="goHome()"
+      (itemClick)="breadcrumb.go($event)"
+    />
+  }
 
   <div end class="actions">
     @if (hasOrganizationContext()) {
@@ -126,6 +129,22 @@
                 }
               </a>
             </li>
+            @if (canEditCharacter()) {
+              <li>
+                <button
+                  type="button"
+                  genericButton
+                  variant="ghost"
+                  class="menu-item character-btn"
+                  (click)="openCharacterModal()"
+                >
+                  <svg class="tpi-icon" aria-hidden="true" focusable="false">
+                    <use href="#nav-shirt" />
+                  </svg>
+                  {{ 'navbar.account.character' | t }}
+                </button>
+              </li>
+            }
             @if (managesAiKeys()) {
               <li>
                 <a
@@ -211,3 +230,7 @@
   destructive
   (confirmed)="signOut.emit()"
 />
+
+@if (characterModalOpen()) {
+  <app-character-modal [(open)]="characterModalOpen" />
+}

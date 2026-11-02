@@ -1,3 +1,8 @@
+/* The items the attempt entered with sit above the attempt, apart from it. */
+.entry-items {
+  margin-block-end: var(--page-gap);
+}
+
 .attempt {
   display: grid;
   gap: var(--page-gap);

@@ -62,6 +62,7 @@ import { ToastService } from '../../../../../core/services/toast.service';
 import { TokenStoreService } from '../../../../../core/services/token-store.service';
 import { PermissionsService } from '../../../../../core/services/permissions.service';
 
+import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
 import { supportsStatementPreview } from '../../data-access/statement-preview';
 import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
@@ -172,9 +173,8 @@ import {
   RefactoringBaselineNotice,
   refactoringBaselineMatchesCommits,
   refactoringBaselineNotice,
-  isRefactoringTestFile,
   refactoringPreviewNotice,
-  refactoringPreviewProblem,
+  refactoringDraftPreviewProblem,
   refactoringPreviewRequestProblem,
   refactoringPreviewStatus,
   refactoringRunRequestProblem,
@@ -207,7 +207,6 @@ import {
   applyAcceptedDecision,
   validateAuthoringAcceptance,
 } from '../../ui/authoring-copilot/practical-authoring-acceptance';
-import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 import { RubricAuthoringTabComponent } from '../rubric-authoring-tab/rubric-authoring-tab.component';
 import { RetestNoticeComponent } from '../../retest/ui/retest-notice/retest-notice.component';
 import { buildTestsScope } from '../../auto-grading/data-access/execution-target/execution-target.models';
@@ -4808,7 +4807,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     if (this.rerunningRefactoringBaseline()) return;
     const files = this.refactoringPreviewFiles();
     const signature = draftFilesSignature(this.refactoringPreviewSignatureFiles());
-    const problem = refactoringPreviewProblem(files, this.language());
+    const problem = refactoringDraftPreviewProblem(files, this.language());
     if (problem) {
       this.toast.error(this.i18n.t(problem.key, problem.params));
       return;
@@ -4816,7 +4815,7 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     const id = this.challengeId();
     this.rerunningRefactoringBaseline.set(true);
     this.service
-      .rerunRefactoringBaseline(files, signature)
+      .rerunRefactoringBaseline(files, signature, 'draft')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -4831,9 +4830,12 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
       });
   }
 
-  /** Files the draft preview evaluates: the editor code, without the hidden or visible tests. */
+  /**
+   * Files the draft preview evaluates: the complete editor snapshot (sources, visible tests,
+   * private tests, grading configuration and refactoring policy), saved or not.
+   */
   private refactoringPreviewFiles(): readonly WorkspaceFileDto[] {
-    return this.draftFiles().filter(file => !isRefactoringTestFile(file.path, this.language()));
+    return this.draftFiles().map(file => ({ path: file.path, content: file.content }));
   }
 
   /** Files that identify the preview: documentation never changes what the analyzer measures. */

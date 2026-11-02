@@ -49,13 +49,69 @@ function appliesTo(row: BagRow, { content, exam }: ChallengeContext): boolean {
   }
 }
 
+/** What the selection order reads of a unit. */
+type SelectionKey = Pick<EquippedUnit, 'id' | 'bought' | 'usesLeft'>;
+
 /**
  * The order a challenge picks equipped units in: bought first, then fewer uses left, then id
  * (Accounting `ChallengeItemSelector.SELECTION_ORDER`). Accounting compares ids as UUIDs; two units
  * bought in the same millisecond with the same uses left are the only case this may read apart.
  */
-function pickedFirst(a: EquippedUnit, b: EquippedUnit): number {
+function pickedFirst(a: SelectionKey, b: SelectionKey): number {
   return a.bought - b.bought || a.usesLeft - b.usesLeft || a.id.localeCompare(b.id);
+}
+
+/** An owned instance as `GET /me/items` reports it, with what the reservation reads of it. */
+export interface OwnedUnit {
+  itemInstanceId: string;
+  status: string;
+  itemEffect?: string | null;
+  /** Row of the backpack the unit is equipped in (`equipped_row`); null when it is not. */
+  equippedRow?: BagRow | null;
+  createdDatetime?: string;
+  remainingUses?: number;
+}
+
+/**
+ * Equipped units a challenge would reserve when the student enters it, as Accounting
+ * `ChallengeItemSelector` picks them: the ones whose backpack row applies, oldest first, one per effect
+ * (units with no effect are all taken). This screen does not know the teacher's item policy of the
+ * challenge (allowed effects, cap), so the challenge may still take fewer of them.
+ * @param units every instance of the student in the course
+ * @param content what the challenge is about
+ * @param exam whether the attempt is an exam; unknown here, so by default it is not
+ */
+export function unitsForChallenge<T extends OwnedUnit>(
+  units: readonly T[],
+  content: ChallengeContext['content'],
+  exam = false,
+): T[] {
+  // The same order the backpack uses to tell the spare units apart (pickedFirst).
+  const key = (unit: T): SelectionKey => {
+    const parsed = Date.parse(unit.createdDatetime ?? '');
+    return {
+      id: unit.itemInstanceId,
+      bought: Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed,
+      usesLeft: unit.remainingUses ?? 0,
+    };
+  };
+  const seen = new Set<string>();
+  return units
+    .filter(
+      unit =>
+        unit.status === 'EQUIPPED' &&
+        unit.equippedRow != null &&
+        appliesTo(unit.equippedRow, { content, exam }),
+    )
+    .map(unit => ({ unit, order: key(unit) }))
+    .sort((a, b) => pickedFirst(a.order, b.order))
+    .map(({ unit }) => unit)
+    .filter(unit => {
+      if (!unit.itemEffect) return true;
+      if (seen.has(unit.itemEffect)) return false;
+      seen.add(unit.itemEffect);
+      return true;
+    });
 }
 
 function boughtAt(item: AccountingItem, id: string): number {

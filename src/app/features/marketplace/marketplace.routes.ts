@@ -15,7 +15,8 @@ import {
 import { CatalogManagePageComponent } from './pages/catalog-manage-page/catalog-manage-page.component';
 import { PublishOfferPageComponent } from './pages/publish-offer-page/publish-offer-page.component';
 import { EditOfferPageComponent } from './pages/edit-offer-page/edit-offer-page.component';
-import { SalesSummaryPageComponent } from './pages/sales-summary-page/sales-summary-page.component';
+import { StaffEconomyPageComponent } from '../accounting/pages/staff-economy-page/staff-economy-page.component';
+import { StaffMovementsShellComponent } from '../accounting/pages/staff-movements-shell/staff-movements-shell.component';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { CourseGoalsManagePageComponent } from './pages/course-goals-manage-page/course-goals-manage-page.component';
 import { PublishGoalPageComponent } from './pages/publish-goal-page/publish-goal-page.component';
@@ -56,10 +57,21 @@ export const MANAGE_COURSE_ROUTES: Routes = [
     title: () => inject(I18nPort).t('marketplace.manage.editTitle'),
     component: EditOfferPageComponent,
   },
+  // The section was called Análisis: its old links land on the screen that replaced it.
+  { path: 'sales', redirectTo: 'movements', pathMatch: 'full' },
   {
-    path: 'sales',
-    title: () => inject(I18nPort).t('marketplace.professor.nav.analysis'),
-    component: SalesSummaryPageComponent,
+    path: 'movements',
+    title: () => inject(I18nPort).t('marketplace.professor.nav.movements'),
+    component: StaffMovementsShellComponent,
+    children: [
+      { path: '', pathMatch: 'full', component: StaffEconomyPageComponent },
+      {
+        // The ranking as it is, with its own routes: it reads its course from `ranking/:courseId`.
+        path: 'ranking',
+        data: { embedded: true },
+        loadChildren: () => import('../ranking/ranking.routes').then(m => m.RANKING_ROUTES),
+      },
+    ],
   },
   {
     path: 'auctions',
