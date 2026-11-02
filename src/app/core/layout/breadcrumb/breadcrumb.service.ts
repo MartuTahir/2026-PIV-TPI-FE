@@ -18,6 +18,7 @@ import {
   isPlatformRoute,
   organizationPathPrefix,
   scopeOrganizationPath,
+  stripOrganizationRoutePrefix,
 } from '../../organization/organization-route.util';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
@@ -54,7 +55,7 @@ export interface PageCrumb {
 }
 
 /**
- * Trail shown in the top bar, so no screen draws its own breadcrumb.
+ * Trail shown under the top bar, so no screen draws its own breadcrumb.
  *
  * Built from the router: the shell section that owns the URL, then every route of the active
  * branch that declares a `title` (resolved at navigation time, so it follows the language on the
@@ -82,7 +83,7 @@ export class BreadcrumbService {
   /** Pages that name their own parent crumb; the last one that answers wins. */
   private readonly parents = signal<readonly (() => ParentCrumb)[]>([]);
 
-  private readonly trail = computed<PageCrumb[]>(() => {
+  readonly trail = computed<PageCrumb[]>(() => {
     const url = this.url();
     this.i18n.lang();
     const trail: PageCrumb[] = [];
@@ -97,6 +98,14 @@ export class BreadcrumbService {
         ? navigationFor(this.tokenStore.roles(), can)
         : navigationForRole(role, can);
     const section = [...menu.primary, ...menu.secondary].find(item => isNavItemActive(item, url));
+    // The home page itself: the home crumb of the trail would only repeat it.
+    if (
+      section &&
+      HOME_PATHS.has(section.path) &&
+      stripOrganizationRoutePrefix(url) === section.path
+    ) {
+      return [];
+    }
     // The home shortcut already is the role's first destination: do not say it twice.
     const sources = this.sources();
     const sectionCrumb: PageCrumb | null =
