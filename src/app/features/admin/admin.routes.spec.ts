@@ -451,8 +451,16 @@ describe('ADMIN_ROUTES', () => {
 
     // The terms are platform-wide: the screen lives under /platform and is not mounted here.
     it('mounts no legal terms screen in the organization Backoffice', () => {
-      expect(BACKOFFICE_ROUTES.some(route => route.path === 'legal/terms')).toBe(false);
-      expect(ADMIN_ROUTES.some(route => route.path === 'legal/terms')).toBe(false);
+      const mountsTerms = (route: Route): boolean =>
+        route.path === 'legal/terms' && route.redirectTo === undefined;
+      expect(BACKOFFICE_ROUTES.some(mountsTerms)).toBe(false);
+      expect(ADMIN_ROUTES.some(mountsTerms)).toBe(false);
+    });
+
+    it('sends an old link to the organization terms screen to the platform one', () => {
+      const legacy = BACKOFFICE_ROUTES.find(route => route.path === 'legal/terms');
+      expect(legacy?.redirectTo).toBe('/platform/legal/terms');
+      expect(legacy?.pathMatch).toBe('full');
     });
 
     // The report builder backend serves ADMIN and PROFESSOR, but /admin does not let a PROFESSOR

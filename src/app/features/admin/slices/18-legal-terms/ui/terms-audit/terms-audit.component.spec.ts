@@ -258,6 +258,23 @@ describe('TermsAuditComponent', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it('leaves a later page and a filter being typed alone, so no row shifts under the reader', async () => {
+    vi.useFakeTimers();
+    const { fixture, reload } = await create();
+    open(fixture);
+
+    (fixture.componentInstance as unknown as { page: { set: (page: number) => void } }).page.set(1);
+    vi.advanceTimersByTime(10_000);
+    expect(reload).not.toHaveBeenCalled();
+
+    // Back on the first page, a filter typed right before the next tick is still resting at it.
+    (fixture.componentInstance as unknown as { page: { set: (page: number) => void } }).page.set(0);
+    vi.advanceTimersByTime(9_900);
+    page(fixture).setText('user', 'so');
+    vi.advanceTimersByTime(200);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('waits for the typing to rest before filtering by version or person', async () => {
     vi.useFakeTimers();
     const { fixture, asked } = await create();

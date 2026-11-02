@@ -126,9 +126,11 @@ export class TermsAuditComponent {
     inject(DestroyRef).onDestroy(() => this.clearPause());
     // No service pushes audit events, and people accept or withdraw from their own sessions (often
     // another tab): while the log is open, read it again so new entries show without a reload.
+    // Newest first, so new entries only land on the first page: a later page is left alone, its
+    // rows never shift under the reader, and neither is a filter still being typed.
     pollEvery(
       () => {
-        if (this.open()) this.auditResource.reload();
+        if (this.open() && this.page() === 0 && this.pause === null) this.auditResource.reload();
       },
       { intervalMs: AUDIT_POLL_MS, isBusy: () => this.auditResource.isLoading() },
     );

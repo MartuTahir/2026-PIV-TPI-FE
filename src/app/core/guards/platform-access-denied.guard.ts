@@ -2,6 +2,7 @@ import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 
+import { platformNavigation } from '../layout/navigation/navigation';
 import { safeReturnUrl } from '../utils/safe-return-url';
 import { Capability, PermissionsService } from '../services/permissions.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
@@ -16,6 +17,7 @@ function destinationCapability(path: string): Capability | null {
     return 'readPlatformAccess';
   }
   if (path === '/platform/accounts') return 'readPlatformAccounts';
+  if (path === '/platform/legal/terms') return 'manageTerms';
   return null;
 }
 
@@ -35,9 +37,13 @@ export const platformAccessDeniedGuard: CanActivateFn = (_route, state) => {
       if (candidate && capability && permissions.can(capability)) {
         return router.parseUrl(candidate);
       }
-      return permissions.can('readPlatformOrganizations')
-        ? router.createUrlTree(['/platform'])
-        : true;
+      if (permissions.can('readPlatformOrganizations')) return router.createUrlTree(['/platform']);
+      // Landing on the platform home without access to it (an account that only manages the terms,
+      // say): open the first destination the account has instead of a dead end. A denied page the
+      // person asked for by name keeps its explanation.
+      const landing = !destination || destination === '/platform';
+      const first = platformNavigation(c => permissions.can(c)).primary[0];
+      return landing && first ? router.createUrlTree([first.path]) : true;
     }),
     catchError(() => of(true)),
   );

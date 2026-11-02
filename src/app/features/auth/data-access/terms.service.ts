@@ -142,7 +142,7 @@ export class TermsService {
         { termsVersion },
         { context: skipErrorToast() },
       )
-      .pipe(tap(() => this.markOwnChange()));
+      .pipe(tap({ complete: () => this.markOwnChange() }));
   }
 
   /**
@@ -207,7 +207,7 @@ export class TermsService {
         {},
         { context: skipErrorToast() },
       )
-      .pipe(tap(() => this.markOwnChange()));
+      .pipe(tap({ complete: () => this.markOwnChange() }));
   }
 
   private markOwnChange(): void {
