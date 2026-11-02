@@ -817,7 +817,6 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewCourseAttempts', 'engine-challenge.course-attempt.read'],
     ['manageBadges', 'roadmap.badges.read'],
     ['readChallengePool', 'roadmap.challenge-pool.read'],
-    ['viewNodeEditLog', 'roadmap.graph-tools.read'],
     ['readGoalContributors', 'market.goal-contributors.read'],
     ['viewUserStats', 'users.stats.read'],
     ['viewOrganizationEconomy', 'accounting.economy.read'],
@@ -903,6 +902,13 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     expect(
       permissionsFor('PROFESSOR', 'ready', ['accounting.inventory.read']).can('viewOwnInventory'),
     ).toBe(false);
+  });
+
+  it('keeps the node edit history closed to a PROFESSOR that holds its code', () => {
+    const codes = ['roadmap.graph-tools.read'];
+    expect(permissionsFor('PROFESSOR', 'ready', codes).can('viewNodeEditLog')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('GESTOR', 'ready', codes).can('viewNodeEditLog')).toBe(true);
   });
 
   it('keeps rubric templates closed to a GESTOR that holds the rubric codes', () => {

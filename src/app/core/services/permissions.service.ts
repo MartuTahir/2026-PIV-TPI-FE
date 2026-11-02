@@ -114,8 +114,9 @@ const RULES = {
   editRoadmap: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /**
    * The edit history of a roadmap node (`GET /nodes/{id}/edit-log`, `roadmap.graph-tools.read`).
-   * The backend also answers the owner PROFESSOR; the product shows the tab to GESTOR and ADMIN, and
-   * the snapshot decides it once ready, so a pack that drops the code hides it without a deploy.
+   * The backend also answers the owner PROFESSOR; the product shows the tab to GESTOR and ADMIN
+   * only. It is role-bound: the role and the code must both hold, so the PROFESSOR pack, which
+   * carries the code for other tools, never opens it.
    */
   viewNodeEditLog: ['GESTOR', 'ADMIN'],
   createStaffInvitations: ['ADMIN', 'GESTOR'],
@@ -442,6 +443,9 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'readCohortById',
   // `/me/items` is authorized by the STUDENT role; a catalogue snapshot must not hide it.
   'viewOwnInventory',
+  // `roadmap.graph-tools.read` also guards structure checks and course parameters, so the PROFESSOR
+  // pack holds it; the product shows the node history to GESTOR and ADMIN only.
+  'viewNodeEditLog',
   // `requireCorrector` asks for the PROFESSOR role of the course on top of `correction.write`.
   'correctTheoreticalAnswers',
   'resolveTheoreticalIntegrity',

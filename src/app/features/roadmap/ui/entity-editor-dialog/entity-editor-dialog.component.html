@@ -1256,7 +1256,7 @@
             <p>{{ 'entityEditor.history.empty' | t }}</p>
           } @else {
             <ul class="edit-log">
-              @for (entry of entries; track entry.editedAt) {
+              @for (entry of entries; track $index) {
                 <li>
                   <strong>{{ entry.editedAt | date: 'short' }}</strong>
                   · {{ 'entityEditor.history.author' | t }}:

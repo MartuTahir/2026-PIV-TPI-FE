@@ -1336,6 +1336,10 @@ export class EntityEditorDialogComponent implements OnInit {
       if (this.resourcePublishedNoticeTimer) clearTimeout(this.resourcePublishedNoticeTimer);
     });
     effect(() => {
+      // The permission snapshot can arrive with the dialog open and take the tab away.
+      if (this.showTabs() && this.stepIndex() < 0) this.activeTab.set('identity');
+    });
+    effect(() => {
       const nodeId = this.nodeId();
       if (this.activeTab() !== 'history' || !this.showHistory() || !nodeId) return;
       untracked(() => {

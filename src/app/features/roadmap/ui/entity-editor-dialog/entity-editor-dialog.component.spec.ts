@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { EMPTY, of } from 'rxjs';
@@ -3318,9 +3319,11 @@ describe('EntityEditorDialogComponent (history tab)', () => {
   const getNodeEditLog = vi.fn(() => of(log));
   const request = vi.fn();
   let log: NodeEditLogEntry[];
+  const permitted = signal(true);
 
   beforeEach(() => {
     log = [entry];
+    permitted.set(true);
     getNodeEditLog.mockClear();
     request.mockClear();
   });
@@ -3329,12 +3332,13 @@ describe('EntityEditorDialogComponent (history tab)', () => {
     isNew: boolean,
     allowed = true,
   ): Promise<ComponentFixture<EntityEditorDialogComponent>> {
+    permitted.set(allowed);
     TestBed.configureTestingModule({
       imports: [EntityEditorDialogComponent],
       providers: [
         provideSpanishI18n(),
         { provide: RoadmapDataPort, useValue: { getNodeEditLog } },
-        { provide: PermissionsService, useValue: { can: (): boolean => allowed } },
+        { provide: PermissionsService, useValue: { can: (): boolean => permitted() } },
         {
           provide: ChatPeopleNamesService,
           useValue: {
@@ -3406,6 +3410,21 @@ describe('EntityEditorDialogComponent (history tab)', () => {
 
     expect(request).not.toHaveBeenCalled();
     expect(text).toContain('—');
+  });
+
+  it('goes back to the first tab when the permission is lost with the history open', async () => {
+    const fixture = await open(false);
+    fixture.componentInstance.activeTab.set('history');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    permitted.set(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.activeTab()).toBe('identity');
+    expect(fixture.componentInstance.tabs().map(tab => tab.id)).not.toContain('history');
   });
 
   it('has no history tab on a new node', async () => {
