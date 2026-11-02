@@ -32771,7 +32771,8 @@
         "brand": "Plataforma",
         "permissions": "Roles y permisos",
         "accounts": "Cuentas de plataforma",
-        "basePacks": "Paquetes base"
+        "basePacks": "Paquetes base",
+        "legalTerms": "Términos y Condiciones"
       },
       "readDeniedDescription": "Podés volver a la lista cuando una persona administradora te asigne el permiso de lectura.",
       "actionFailed": "No pudimos aplicar el cambio",
@@ -33732,6 +33733,11 @@
       "body": "El alumno comienza con este texto. Podés incluir una pista o la estructura de la consulta.",
       "file": "editor-inicial.sql"
     },
+    "source": {
+      "label": "Archivo de la respuesta en el repositorio",
+      "hint": "Opcional. Con un archivo acá, el alumno resuelve el ejercicio en la app de escritorio (cuando la plataforma lo habilita) y entrega ese archivo del repositorio. Vacío, se resuelve en el navegador.",
+      "placeholder": "solution.sql"
+    },
     "datasets": {
       "title": "Conjuntos de datos",
       "hint": "Cargá los registros que se usarán para ejecutar la consulta del alumno y la solución del profesor.",
@@ -33786,6 +33792,8 @@
       "datasetsInvalid": "La clave necesita entre 1 y 5 conjuntos de datos con identificadores únicos válidos.",
       "seedTooLong": "Los datos iniciales de cada conjunto admiten hasta 100.000 caracteres.",
       "toleranceInvalid": "La tolerancia numérica guardada debe ser un número mayor o igual a cero.",
+      "sourceInvalid": "El archivo de la respuesta debe ser una ruta relativa al repositorio que termine en .sql, de hasta 5 carpetas y 120 caracteres, sin nombres reservados.",
+      "sourceReserved": "starter.sql es el texto inicial del editor: elegí otro archivo para la respuesta.",
       "schemaRejected": "Revisá el esquema inicial: usá sentencias CREATE, ALTER o INSERT válidas para la base del ejercicio.",
       "referenceRejected": "Revisá la solución de referencia: debe ejecutarse correctamente con el tipo de tarea y los datos iniciales.",
       "verifyRejected": "Revisá la consulta de verificación: debe ser una única consulta SELECT que lea el estado final y produzca el resultado esperado.",

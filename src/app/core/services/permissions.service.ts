@@ -147,6 +147,8 @@ const RULES = {
    * organization, so it never gets it.
    */
   manageOrganizationGitLinkSettings: ['ADMIN'],
+  /** The maximum of trusted devices of the signed-in organization. */
+  manageOrganizationTrustedDevices: ['ADMIN'],
   /**
    * Organization alerts and the manual alerts list. Backoffice reads both with organization-wide
    * scope (`ReportScopeResolver`), which only ADMIN and GESTOR get: a PROFESSOR holds
@@ -232,8 +234,10 @@ const RULES = {
   startInstitutionalCalibration: ['ADMIN'],
   /**
    * Publishing/scheduling terms-of-service versions (Users `/admin/legal/terms-versions`:
-   * `users.legal-terms.read` to list, `users.legal-terms.write` to change); GESTOR has no access
-   * at all (DEC-T07), so the ADMIN role stays on top of the codes.
+   * `users.legal-terms.read` to list, `users.legal-terms.write` to change). The terms are
+   * platform-wide, so this is a platform capability (in `PLATFORM_CAPABILITIES`): a platform
+   * account holding the codes gets it and an organization session never does. The role table
+   * entry only completes the record; a platform account has no usable role.
    */
   manageTerms: ['ADMIN'],
   /**
@@ -433,6 +437,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'manageBasePacks',
   'managePlatformOrganizationDomains',
   'viewPlatformUserStats',
+  'manageTerms',
 ];
 
 /**
@@ -449,7 +454,6 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'viewAiRubricTemplates',
   'authorInstitutionalRubric',
   'editGlobalConfig',
-  'manageTerms',
   'viewAlerts',
   'viewPlatformKpis',
   'viewPlatformTeacherPanel',
@@ -587,6 +591,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
   manageOrganizationGit: ['backoffice.git.write'],
   manageOrganizationGitLinkSettings: ['users.organization.write'],
+  manageOrganizationTrustedDevices: ['users.organization.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
   readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],

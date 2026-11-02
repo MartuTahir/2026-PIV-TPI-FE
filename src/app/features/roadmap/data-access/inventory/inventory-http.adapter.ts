@@ -61,7 +61,8 @@ export class HttpInventoryAdapter extends InventoryDataPort {
 
   getInventory(courseId: string): Observable<InventoryView> {
     const url = `/api/roadmap/courses/${encodeURIComponent(courseId)}/inventory`;
-    return this.http.get<unknown>(url).pipe(
+    // Like the resource above: the inventory page shows a failed read in its own callout.
+    return this.http.get<unknown>(url, { context: skipErrorToast() }).pipe(
       map(body => mapToInventoryView(body, courseId)),
       catchError((error: unknown) => toInventoryApiError(error)),
     );

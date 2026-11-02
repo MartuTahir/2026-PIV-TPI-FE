@@ -181,6 +181,24 @@ describe('TermsService commands with their own error message', () => {
     req.flush(null, { status: 500, statusText: 'Server Error' });
   });
 
+  it('counts each own acceptance or withdrawal that succeeded, and none that failed', () => {
+    expect(service.ownAcceptanceChanges()).toBe(0);
+
+    service.acceptTerms('v2').subscribe({ error: () => undefined });
+    http
+      .expectOne('/api/users/me/terms/accept')
+      .flush(null, { status: 500, statusText: 'Server Error' });
+    expect(service.ownAcceptanceChanges()).toBe(0);
+
+    service.acceptTerms('v2').subscribe();
+    http.expectOne('/api/users/me/terms/accept').flush(null);
+    expect(service.ownAcceptanceChanges()).toBe(1);
+
+    service.withdrawPreAcceptance().subscribe();
+    http.expectOne('/api/users/me/terms/withdraw-pre-acceptance').flush(null);
+    expect(service.ownAcceptanceChanges()).toBe(2);
+  });
+
   it('reads the version lists and a past version without the interceptor toast', () => {
     TestBed.runInInjectionContext(() => {
       service.historyResource(() => 0);

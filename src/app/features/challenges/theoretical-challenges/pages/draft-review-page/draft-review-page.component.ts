@@ -74,7 +74,7 @@ import {
   toImportedItem,
 } from '../../data-access/question-import';
 import { parseBackendError } from '../../data-access/theory-bank.models';
-import { errorCodeMessage } from '../../../../../core/http';
+import { errorCodeMessage, skipErrorToast } from '../../../../../core/http';
 import { GENERATOR_COURSE_PARAM, bankUrl } from '../../data-access/course-bank';
 import {
   DraftQuestionAction,
@@ -1513,7 +1513,10 @@ export class DraftReviewPageComponent {
     let done: string;
     switch (action.kind) {
       case 'review':
-        call = this.generator.reviewQuestion(cohortId, requestId, question.id, action.status);
+        // Every action of this page says its failure in actionError.
+        call = this.generator.reviewQuestion(cohortId, requestId, question.id, action.status, {
+          context: skipErrorToast(),
+        });
         done = this.t('theoretical.draftReview.announcements.reviewed', {
           position: question.position,
           status: this.t('theoretical.draftReview.status.' + action.status),
@@ -1576,7 +1579,9 @@ export class DraftReviewPageComponent {
     from(questions)
       .pipe(
         concatMap(question =>
-          this.generator.reviewQuestion(this.cohortId(), this.requestId(), question.id, status),
+          this.generator.reviewQuestion(this.cohortId(), this.requestId(), question.id, status, {
+            context: skipErrorToast(),
+          }),
         ),
       )
       .subscribe({
@@ -1608,6 +1613,7 @@ export class DraftReviewPageComponent {
         this.cohortId(),
         this.requestId(),
         acknowledgeRetiredSources ? { acknowledgeRetiredSources: true } : {},
+        { context: skipErrorToast() },
       )
       .subscribe({
         next: approved => {
@@ -1675,7 +1681,7 @@ export class DraftReviewPageComponent {
             aiCorrection: courseHasAi,
           });
           const result: Observable<ImportResult> = request
-            ? this.importer.importItem(request, courseCohortId).pipe(
+            ? this.importer.importItem(request, courseCohortId, { context: skipErrorToast() }).pipe(
                 map(({ created, outsideCourse, categoriesApplied }): ImportResult => ({
                   position: question.position,
                   outcome: created ? 'created' : 'existing',

@@ -10,7 +10,7 @@ import {
   untracked,
 } from '@angular/core';
 
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, skipErrorToast } from '../../../core/http';
 import { I18nPort } from '../../../core/i18n';
 import { ToastService } from '../../../core/services/toast.service';
 import { PermissionsService } from '../../../core/services/permissions.service';
@@ -38,7 +38,10 @@ export class TeachingOptionsService {
   private readonly pages = signal<HttpResourceRef<CourseCohortPageResponse | undefined>[]>([]);
   private readonly details = signal<HttpResourceRef<CourseCohortDetail | undefined>[]>([]);
   private readonly first = this.http.resource<CourseCohortPageResponse>(() =>
-    this.owner() ? { url: '/course/course-cohorts/me?page=0&size=100' } : undefined,
+    // The pickers fall back to no courses when it fails, and say so: no toast.
+    this.owner()
+      ? { url: '/course/course-cohorts/me?page=0&size=100', context: skipErrorToast() }
+      : undefined,
   );
   private readonly detailIds = new Set<string>();
   private loadedOwner: string | null = null;

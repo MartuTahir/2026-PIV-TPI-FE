@@ -1,4 +1,4 @@
-import { Type } from '@angular/core';
+import { Component, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   CanMatchFn,
@@ -6,9 +6,11 @@ import {
   MaybeAsync,
   PartialMatchRouteSnapshot,
   Route,
+  Router,
   UrlTree,
   provideRouter,
 } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import {
   GROUPS,
@@ -449,22 +451,39 @@ describe('ADMIN_ROUTES', () => {
       });
     }
 
-    for (const path of ['legal/terms']) {
-      it(`sends a GESTOR holding the terms codes away from "${path}" (DEC-T07)`, () => {
-        signInWithPermissions(['GESTOR'], ['users.legal-terms.read', 'users.legal-terms.write']);
+    // The terms are platform-wide: the screen lives under /platform and is not mounted here.
+    it('mounts no legal terms screen in the organization Backoffice', () => {
+      const mountsTerms = (route: Route): boolean =>
+        route.path === 'legal/terms' && route.redirectTo === undefined;
+      expect(BACKOFFICE_ROUTES.some(mountsTerms)).toBe(false);
+      expect(ADMIN_ROUTES.some(mountsTerms)).toBe(false);
+    });
 
-        const [result] = runCanMatch(path);
+    it('sends an old link to the organization terms screen to the platform one', () => {
+      const legacy = BACKOFFICE_ROUTES.find(route => route.path === 'legal/terms');
+      expect(legacy?.redirectTo).toBe('/platform/legal/terms');
+      expect(legacy?.pathMatch).toBe('full');
+    });
 
-        expect(result).toBeInstanceOf(UrlTree);
-        expect((result as UrlTree).toString()).toBe('/dashboard');
+    it('lands an old link on the platform terms screen through the real router', async () => {
+      const legacy = BACKOFFICE_ROUTES.find(route => route.path === 'legal/terms')!;
+      @Component({ template: '' })
+      class PlatformTermsStub {}
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            { path: 'admin', children: [legacy] },
+            { path: 'platform/legal/terms', component: PlatformTermsStub },
+          ]),
+        ],
       });
+      const harness = await RouterTestingHarness.create();
 
-      it(`lets an ADMIN holding the terms codes into "${path}"`, () => {
-        signInWithPermissions(['ADMIN'], ['users.legal-terms.read']);
+      await harness.navigateByUrl('/admin/legal/terms');
 
-        expect(runCanMatch(path)).toEqual([true]);
-      });
-    }
+      expect(TestBed.inject(Router).url).toBe('/platform/legal/terms');
+    });
 
     // The report builder backend serves ADMIN and PROFESSOR, but /admin does not let a PROFESSOR
     // in yet; meanwhile the guard keeps out the GESTOR, who would only get 403s.
