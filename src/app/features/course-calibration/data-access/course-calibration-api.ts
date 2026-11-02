@@ -169,11 +169,18 @@ export class CourseRubricsService {
     );
   }
 
-  /** Published institutional templates a course rubric starts from. */
-  templatesResource(when: () => boolean): CalibrationResource<Page<RubricVersion>> {
+  /**
+   * Published institutional templates a course rubric starts from.
+   *
+   * @param options `QUIET_WIRE` when the screen shows a failed read itself
+   */
+  templatesResource(
+    when: () => boolean,
+    options: WireOptions = WIRE,
+  ): CalibrationResource<Page<RubricVersion>> {
     return safe(
       this.http.resource<Page<RubricVersion>>(() =>
-        when() ? { url: '/llm/rubric-templates', context: WIRE.context } : undefined,
+        when() ? { url: '/llm/rubric-templates', context: options.context } : undefined,
       ),
     );
   }
