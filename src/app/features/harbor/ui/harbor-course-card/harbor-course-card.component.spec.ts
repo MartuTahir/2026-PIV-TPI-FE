@@ -107,7 +107,7 @@ describe('HarborCourseCardComponent', () => {
     fixture.componentInstance.opened.subscribe(openedSpy);
 
     const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
-      'a[href="/ranking/c-1"]',
+      'a[href="/courses/c-1/ranking"]',
     )!;
     link.click();
 
