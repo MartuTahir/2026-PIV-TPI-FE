@@ -57,4 +57,14 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(text()).not.toContain('entrás sin ítems');
     expect(dialog()?.querySelector('app-inventory-link')).not.toBeNull();
   });
+
+  it.each([
+    ['with items', [shield]],
+    ['without items, to equip some first', []],
+  ] as const)('offers the way to the inventory %s', (_case, items) => {
+    render(items);
+
+    const link = dialog()?.querySelector('a.inventory-link');
+    expect(link?.getAttribute('href')).toBe('/accounting/inventory?course=c-1');
+  });
 });
