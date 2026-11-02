@@ -83,12 +83,12 @@ describe('TestCardComponent', () => {
 
   it('shows the local errors as text under their fields when touched', () => {
     render({
-      errors: { name: 'required', points: 'notInteger' },
+      errors: { name: 'required', points: 'min' },
       allTouched: true,
     });
 
     expect(host.textContent).toContain('Escribí un nombre.');
-    expect(host.textContent).toContain('El puntaje tiene que ser un número entero.');
+    expect(host.textContent).toContain('El puntaje mínimo es 1.');
   });
 
   it('does not show required errors prematurely on a fresh untouched card and keeps emphasis="none"', () => {

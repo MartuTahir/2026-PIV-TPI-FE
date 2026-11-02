@@ -28700,7 +28700,6 @@
         "idTrailingDot": "El ID no puede terminar en punto.",
         "idDuplicate": "Ya hay otra prueba con este ID.",
         "pointsRequired": "Indicá el puntaje.",
-        "pointsNotInteger": "El puntaje tiene que ser un número entero.",
         "pointsMin": "El puntaje mínimo es 1.",
         "scoringRequired": "Elegí un modo de puntaje.",
         "scoringInvalid": "Elegí un modo de puntaje válido.",
