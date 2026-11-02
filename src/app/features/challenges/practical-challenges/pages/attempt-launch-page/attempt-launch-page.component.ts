@@ -40,6 +40,7 @@ import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-l
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { mandatoryConditionKind } from '../../data-access/mandatory-conditions';
 import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
@@ -135,6 +136,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           [markdown]="statementIsMarkdown()"
           [loading]="detailLoading()"
           [failed]="detailFailed()"
+          [mandatoryKind]="mandatoryKind()"
         />
 
         @if (firstLanguageDownload()) {
@@ -448,6 +450,8 @@ export class AttemptLaunchPageComponent {
   readonly statementIsMarkdown = computed(() =>
     rendersStatementAsMarkdown(this.challengeDetail()?.type),
   );
+  /** The requirement every new attempt of this challenge is pinned to, from its exact type. */
+  readonly mandatoryKind = computed(() => mandatoryConditionKind(this.challengeDetail()?.type));
   /** Language, difficulty and modality as chips; empty until the challenge is read. */
   readonly languageCatalog = inject(LanguageCatalogService);
   readonly firstLanguageDownload = computed(() => {

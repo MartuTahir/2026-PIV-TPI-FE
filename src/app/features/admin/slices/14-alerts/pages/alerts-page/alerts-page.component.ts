@@ -158,7 +158,7 @@ export class AlertsPageComponent {
     computed(() => this.canManageThresholds && this.thresholdsOpened()),
   );
   readonly alertQuery = signal<AlertPageQuery>(
-    { page: 0, size: 6 },
+    { page: 0, size: 6, status: 'ACTIVE' },
     {
       equal: (a, b) =>
         a.page === b.page &&

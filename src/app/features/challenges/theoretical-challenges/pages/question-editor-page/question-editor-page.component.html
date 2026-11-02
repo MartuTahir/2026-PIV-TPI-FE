@@ -42,8 +42,9 @@
     }
 
     <!-- One form per type visited: the ones the professor left keep what was written, out of sight. -->
-    @for (type of visitedTypes(); track type) {
-      <div class="editor-slot" [hidden]="type !== selectedType()">
+    @for (entry of formSlots(); track entry.id) {
+      @let type = entry.type;
+      <div #slot class="editor-slot" [hidden]="type !== selectedType()">
         <app-theory-item-form
           class="editor-form"
           [courseHasAi]="courseHasAi()"
@@ -74,7 +75,8 @@
       @if (isEditMode()) {
         <generic-button
           class="delete-action"
-          variant="danger"
+          variant="ghost"
+          [destructive]="true"
           [disabled]="isDeleting()"
           (click)="openDeleteModal()"
         >
@@ -84,20 +86,38 @@
         </generic-button>
       }
     </div>
-    <generic-button
-      variant="primary"
-      [disabled]="isSaving() || courseLoading()"
-      (click)="saveQuestion()"
-    >
-      @if (isSaving()) {
-        {{ 'theoryBankUi.editor.saving' | t }}
-      } @else if (isEditMode()) {
-        <!-- Saving makes the next version; the toast names it, the button just says it saves. -->
-        {{ 'theoryBankUi.editor.saveChanges' | t }}
-      } @else {
-        {{ 'theoryBankUi.editor.create' | t }}
+    <div class="foot-end">
+      @if (!isEditMode()) {
+        <generic-button
+          variant="secondary"
+          [disabled]="isSaving() || courseLoading()"
+          (click)="saveAndCreateAnother()"
+        >
+          {{ 'theoryBankUi.editor.createAndNew' | t }}
+        </generic-button>
       }
-    </generic-button>
+      <generic-tooltip
+        #saveTip
+        [text]="'theoryBankUi.editor.saveShortcut' | t: { keys: shortcutKeys }"
+        position="top"
+      >
+        <generic-button
+          variant="primary"
+          [ariaDescribedBy]="saveTip.tooltipId"
+          [disabled]="isSaving() || courseLoading()"
+          (click)="saveQuestion()"
+        >
+          @if (isSaving()) {
+            {{ 'theoryBankUi.editor.saving' | t }}
+          } @else if (isEditMode()) {
+            <!-- Saving makes the next version; the toast names it, the button just says it saves. -->
+            {{ 'theoryBankUi.editor.saveChanges' | t }}
+          } @else {
+            {{ 'theoryBankUi.editor.create' | t }}
+          }
+        </generic-button>
+      </generic-tooltip>
+    </div>
   </ng-container>
 </app-question-workspace>
 

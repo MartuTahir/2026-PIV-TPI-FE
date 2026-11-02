@@ -21,6 +21,7 @@ import {
   GenericCallout,
   GenericConfirmModal,
   GenericPageLoading,
+  GenericTooltip,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
@@ -57,6 +58,37 @@ import { questionTypeChoicesOf } from '../../ui/question-type-picker/question-ty
 import { StatementViewComponent } from '../../ui/statement-view/statement-view.component';
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
 
+/** UI preference: the type of the last question the professor created, which a new one starts as. */
+export const LAST_TYPE_KEY = 'tpi.pref.challenges.questionEditor.lastType';
+
+/** The type a new question starts as until the professor has created one. */
+export const DEFAULT_NEW_TYPE: TheoryItemType = 'MULTIPLE_CHOICE';
+
+/**
+ * The type a new question starts as: the last one created, or the default.
+ * @returns a type the editor can write
+ */
+const startingType = (): TheoryItemType => {
+  try {
+    const saved = localStorage.getItem(LAST_TYPE_KEY);
+    return EDITABLE_THEORY_ITEM_TYPES.find(type => type === saved) ?? DEFAULT_NEW_TYPE;
+  } catch {
+    return DEFAULT_NEW_TYPE;
+  }
+};
+
+/**
+ * Remembers the type of a question just created for the next new one.
+ * @param type the type created
+ */
+const rememberType = (type: TheoryItemType): void => {
+  try {
+    localStorage.setItem(LAST_TYPE_KEY, type);
+  } catch {
+    // The preference is a convenience: without storage the default type is used.
+  }
+};
+
 /**
  * Whether two category choices hold the same categories, in any order.
  * @param a one choice
@@ -89,6 +121,7 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
     GenericConfirmModal,
     GenericCallout,
     GenericPageLoading,
+    GenericTooltip,
     QuestionWorkspaceComponent,
     TheoryItemFormComponent,
     RecalculationConfirmComponent,
@@ -99,6 +132,8 @@ function sameIds(a: readonly number[], b: readonly number[]): boolean {
   templateUrl: './question-editor-page.component.html',
   styleUrl: './question-editor-page.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  // Ctrl/Cmd + Enter saves from any field of the form, which is inside the panel.
+  host: { '(document:keydown)': 'onShortcut($event)' },
 })
 export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   private readonly i18n = inject(I18nPort);
@@ -157,7 +192,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
   // Existing item details in edit mode (HU59 #3023)
   readonly activeItem = signal<TheoryItem | null>(null);
 
-  /** The type being written, which a new question picks in the panel; none until then. */
+  /** The type being written: a new question starts as the last type created and can change it in the panel. */
   readonly selectedType = signal<TheoryItemType | null>(null);
 
   /**
@@ -168,6 +203,31 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
   /** One form per type visited; the fields of each type live in the shared form. */
   private readonly forms = viewChildren(TheoryItemFormComponent);
+
+  /** The wrappers of those forms, where the one in sight is the one that is not hidden. */
+  private readonly slots = viewChildren<ElementRef<HTMLElement>>('slot');
+
+  /**
+   * Counts, per type, the questions saved with "save and create another": a new count makes the
+   * page build the form of that type again, blank, since a form only starts from its seed once
+   * (its fields are linked to a seed that never changes for a new question). The forms of the
+   * other types are not rebuilt, so what was written in them survives.
+   */
+  readonly formsGeneration = signal<Partial<Record<TheoryItemType, number>>>({});
+
+  /** The forms to render, each with an identity that changes with the generation of its type. */
+  readonly formSlots = computed(() =>
+    this.visitedTypes().map(type => ({
+      type,
+      id: type + ':' + (this.formsGeneration()[type] ?? 0),
+    })),
+  );
+
+  /** The keys that save, as the button says them. */
+  readonly shortcutKeys =
+    typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+      ? '⌘ Enter'
+      : 'Ctrl Enter';
 
   /** The statement and type-specific fields (HU59 #3021, HU70 #3472) of the type being written. */
   private readonly form = computed(() =>
@@ -265,6 +325,9 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       this.loadItem(Number(id));
     } else if (from) {
       this.loadSource(from);
+    } else {
+      // A new question starts as the last type created, so the form is there from the start.
+      this.openType(startingType());
     }
   }
 
@@ -285,6 +348,7 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       error: () => {
         // The panel opens blank, so the way out is said in a toast, not in a callout it would hide.
         this.toast.error(this.i18n.t('theoryBankUi.editor.copyFailed'));
+        this.openType(startingType());
         this.isLoading.set(false);
       },
     });
@@ -317,8 +381,14 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
 
   // --- Save / Submit ---
 
-  /** Saves the question of the type being written and goes back to the bank. */
-  saveQuestion(): void {
+  /**
+   * Saves the question of the type being written and goes back to the bank; or, for a new one
+   * saved with "create another", stays to write the next.
+   * @param andNew a new question was saved to start the next one, without leaving the page
+   */
+  saveQuestion(andNew = false): void {
+    // The button is disabled while saving; the shortcut is not, so it asks here.
+    if (this.isSaving()) return;
     this.fieldErrors.set({});
     this.generalError.set(null);
 
@@ -386,8 +456,13 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
       this.bankService.createItem(request, cohortId).subscribe({
         next: response => {
           this.isSaving.set(false);
+          rememberType(dto.type);
           this.categoryService.reload();
           this.toast.success(this.i18n.t('theoryBankUi.created'));
+          if (andNew) {
+            this.startNext();
+            return;
+          }
           // Saved: the professor leaves with nothing to lose, so the guard does not ask.
           void this.leave.runUnguarded(() =>
             this.router.navigate(this.bankLink(), {
@@ -398,6 +473,53 @@ export class QuestionEditorPageComponent implements OnInit, LeaveConfirmable {
         error: err => this.showSaveError(err),
       });
     }
+  }
+
+  /** Saves a new question and keeps the panel open for the next one, of the same type and categories. */
+  saveAndCreateAnother(): void {
+    if (!this.isEditMode()) {
+      this.saveQuestion(true);
+    }
+  }
+
+  /**
+   * Ctrl/Cmd + Enter saves, as the button of the footer does, while the panel is in sight.
+   * @param event the key pressed anywhere on the page
+   */
+  onShortcut(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey) || event.repeat) return;
+    if (event.defaultPrevented || event.isComposing || !this.workspaceOpen()) return;
+    // Enter inside an open menu, listbox or dialog belongs to it, not to the editor.
+    const popup = '[role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]';
+    if (event.target instanceof Element && event.target.closest(popup)) return;
+    event.preventDefault();
+    this.saveQuestion();
+  }
+
+  /**
+   * After a new question was saved to write another: a blank form of the same type, the same
+   * categories, no leftover error, and the focus on the first field. The forms of the other types
+   * keep their drafts. The saved form is the new starting point, so the guard has nothing to ask
+   * about it.
+   */
+  private startNext(): void {
+    this.sourceItem.set(null);
+    this.fieldErrors.set({});
+    this.generalError.set(null);
+    this.resetCategories(this.selectedCategoryIds());
+    const type = this.selectedType();
+    if (type) {
+      this.formsGeneration.update(all => ({ ...all, [type]: (all[type] ?? 0) + 1 }));
+    }
+    afterNextRender(
+      () =>
+        this.slots()
+          .map(slot => slot.nativeElement)
+          .find(slot => !slot.hidden)
+          ?.querySelector<HTMLElement>('textarea, input:not([type="hidden"])')
+          ?.focus(),
+      { injector: this.injector },
+    );
   }
 
   /**

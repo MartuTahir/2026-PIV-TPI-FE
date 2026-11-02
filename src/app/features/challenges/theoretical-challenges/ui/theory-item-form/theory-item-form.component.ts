@@ -34,6 +34,8 @@ import {
   GenericIcon,
   GenericIconButton,
   GenericInput,
+  GenericRadioGroup,
+  GenericRadioOption,
   GenericSelect,
   GenericSelectOption,
   GenericSwitch,
@@ -702,6 +704,7 @@ const seedFrom = (item: TheoryItem | null): FormSeed => {
     GenericIcon,
     GenericIconButton,
     GenericInput,
+    GenericRadioGroup,
     GenericSelect,
     GenericSwitch,
     GenericTextarea,
@@ -839,6 +842,15 @@ export class TheoryItemFormComponent {
 
   // 2. TRUE_FALSE
   readonly tfCorrectValue = linkedSignal(() => this.seed().tfCorrectValue);
+
+  /** The two answers as equal, neutral radios: the kit group gives the arrow keys and the dot. */
+  readonly tfOptions = computed((): GenericRadioOption[] => {
+    this.i18n.lang();
+    return [
+      { value: 'true', label: this.i18n.t('theoryForm.true') },
+      { value: 'false', label: this.i18n.t('theoryForm.false') },
+    ];
+  });
 
   // 3. MATCHING
   readonly matchingLeft = linkedSignal(() => this.seed().matchingLeft);

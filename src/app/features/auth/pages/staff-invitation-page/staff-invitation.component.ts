@@ -26,7 +26,11 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { authScopedPath, isPlatformNamespace } from '../../../../core/auth/auth-navigation.util';
+import {
+  authScopedPath,
+  defaultAuthenticatedPath,
+  isPlatformNamespace,
+} from '../../../../core/auth/auth-navigation.util';
 import { OrganizationContextService } from '../../../../core/organization/organization-context.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -506,7 +510,7 @@ export class StaffInvitationComponent {
   }
 
   protected goToPortal(): void {
-    void this.router.navigateByUrl(this.onPlatform ? '/platform' : '/dashboard');
+    void this.router.navigateByUrl(defaultAuthenticatedPath(this.router));
   }
 
   protected resendOtp(): void {

@@ -61,6 +61,8 @@ export interface CourseGradeMatrixCell {
   status: ChallengeProgressStatus;
   attemptsUsed: number | null;
   pendingCorrection: boolean | null;
+  /** Submitted after the deadline; optional because older Motor builds do not send it. */
+  late?: boolean | null;
 }
 
 /** One student of Motor's grade matrix. */

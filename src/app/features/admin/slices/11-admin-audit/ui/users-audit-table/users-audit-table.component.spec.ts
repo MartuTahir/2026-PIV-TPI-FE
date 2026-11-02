@@ -48,7 +48,8 @@ describe('UsersAuditTableComponent', () => {
     expect(row).toEqual(
       expect.objectContaining({
         rowId: ROLE_CHANGE.rowId,
-        changedAt: '27/10/2026 12:00',
+        changedAt: ROLE_CHANGE.changedAt,
+        changedAtLabel: '27/10/2026 12:00',
         actor: 'Ana Pérez',
         action: 'Actualización de rol',
         kind: 'Cuentas',
@@ -104,6 +105,40 @@ describe('UsersAuditTableComponent', () => {
 
     // THEN
     expect(button?.getAttribute('aria-label')).toBe('Ver detalles de Beto Gómez');
+    expect(requested).toEqual([ROLE_CHANGE.rowId]);
+  });
+
+  it('everyDataColumn_isSortableAndTheActionsColumnIsNot', () => {
+    // GIVEN / WHEN
+    render([ROLE_CHANGE]);
+
+    // THEN
+    const sortable = fixture.componentInstance
+      .columns()
+      .map(column => [column.key, !!column.sortable]);
+    expect(sortable).toEqual([
+      ['changedAt', true],
+      ['actor', true],
+      ['action', true],
+      ['kind', true],
+      ['subject', true],
+      ['actions', false],
+    ]);
+  });
+
+  it('cardsView_showsOneCardPerEntryWithItsDetailButton', () => {
+    // GIVEN
+    const requested: string[] = [];
+    fixture.componentInstance.detailRequested.subscribe((id: string) => requested.push(id));
+    fixture.componentRef.setInput('view', 'cards');
+
+    // WHEN
+    const element = render([ROLE_CHANGE, { ...ROLE_CHANGE, rowId: 'other' }]);
+
+    // THEN
+    expect(element.querySelectorAll('li.audit-card')).toHaveLength(2);
+    expect(element.querySelector('generic-table')).toBeNull();
+    element.querySelector<HTMLButtonElement>('li.audit-card button')?.click();
     expect(requested).toEqual([ROLE_CHANGE.rowId]);
   });
 

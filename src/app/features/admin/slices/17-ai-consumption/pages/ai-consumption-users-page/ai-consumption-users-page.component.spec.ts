@@ -396,7 +396,7 @@ describe('AiConsumptionUsersPageComponent', () => {
       // GIVEN
       await render(answer({ items: students(25) }));
       const header = Array.from(host().querySelectorAll<HTMLButtonElement>('th button')).find(
-        button => button.textContent?.includes('Consumido'),
+        button => button.textContent?.includes('Costo físico estimado'),
       )!;
 
       // WHEN: first click, smallest first

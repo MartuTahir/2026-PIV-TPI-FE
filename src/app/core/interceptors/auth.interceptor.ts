@@ -70,6 +70,7 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'provider-invalid-identity',
   'secondary-email-taken',
   'institutional-email',
+  'same-as-main-email',
   'secondary-already-verified',
   'secondary-not-found',
   'pending-mismatch',
@@ -237,7 +238,7 @@ function readProblemBody(body: unknown): unknown {
 export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
 
 /** Longest wait the automatic 503 retry will honour, in seconds. */
-const MAX_RETRY_AFTER_SECONDS = 30;
+export const MAX_RETRY_AFTER_SECONDS = 30;
 
 /**
  * Keeps `Retry-After` available to the authoring flows that read it (the silent
@@ -359,7 +360,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     switch (slug) {
       case 'session-closed':
       case 'session-superseded':
-      case 'not-authenticated': {
+      case 'not-authenticated':
+      case 'account-suspended': {
+        // A suspension ends the session like a closed one: straight to the login with its own
+        // notice, never through the account-pending screen. On the login page itself the screen
+        // shows the refusal inline.
         const url = currentUrl();
         const organizationSlug = activeOrganizationSlug();
         const loginTree = organizationLoginTree(router, url, organizationSlug, slug);
