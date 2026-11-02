@@ -9,7 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { finalize, interval } from 'rxjs';
 
@@ -353,6 +353,9 @@ export class LaunchCalibrationPageComponent {
 
   /** The per-case numbers of each finished run of the open start, by run id. */
   private readonly runMetrics = signal<ReadonlyMap<string, RunMetric[]>>(new Map());
+  /** Runs whose numbers are on their way, so a refresh of the history does not ask twice. */
+  private readonly metricsInFlight = new Set<string>();
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly detail = computed<RunDetail | null>(() => {
     this.i18n.lang();
@@ -430,12 +433,22 @@ export class LaunchCalibrationPageComponent {
       if (!courseId || !group) return;
       const known = untracked(this.runMetrics);
       for (const run of group.runs) {
-        if (!isFinalRun(run.state) || known.has(run.id)) continue;
-        this.runs.metrics(courseId, run.id).subscribe({
-          next: answer =>
-            this.runMetrics.update(map => new Map(map).set(run.id, answer.metrics ?? [])),
-          error: () => undefined,
-        });
+        if (!isFinalRun(run.state) || known.has(run.id) || this.metricsInFlight.has(run.id)) {
+          continue;
+        }
+        this.metricsInFlight.add(run.id);
+        this.runs
+          .metrics(courseId, run.id)
+          .pipe(
+            takeUntilDestroyed(this.destroyRef),
+            finalize(() => this.metricsInFlight.delete(run.id)),
+          )
+          .subscribe({
+            next: answer =>
+              this.runMetrics.update(map => new Map(map).set(run.id, answer.metrics ?? [])),
+            // The next change of the start asks again; the table stays empty meanwhile.
+            error: () => undefined,
+          });
       }
     });
     // A start takes minutes: the history follows it while one is going.
@@ -443,7 +456,7 @@ export class LaunchCalibrationPageComponent {
       const running = this.allGroups().some(group => group.state === 'RUNNING');
       if (running && !this.groups.isLoading()) this.groups.reload();
     });
-    inject(DestroyRef).onDestroy(() => refresh.unsubscribe());
+    this.destroyRef.onDestroy(() => refresh.unsubscribe());
   }
 
   openRun(id: string): void {
