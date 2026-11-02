@@ -35,7 +35,8 @@ const SETTINGS = {
   quality_variation_enabled: true,
   ai_adjustment_enabled: true,
   items_allowed: true,
-  allowed_item_effects: [],
+  // Items allowed need at least one effect: an empty list is refused by the form.
+  allowed_item_effects: ['SHIELD', 'BOOST_XP', 'BOOST_COINS'],
   max_items_per_attempt: null,
   llm_allowed: false,
   results_visibility: 'ON_CORRECTION',
@@ -234,7 +235,9 @@ test.describe('editing a challenge from its roadmap node', () => {
     await expect(chips.last()).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('keeps the plain save to the list when it does not come from a node', async ({ page }) => {
+  test('keeps the plain save to the courses when it does not come from a node', async ({
+    page,
+  }) => {
     const { updates } = await installBackend(page, true);
     await page.goto(`/challenges/${CHALLENGE_ID}/edit`, { waitUntil: 'domcontentloaded' });
 
@@ -243,6 +246,7 @@ test.describe('editing a challenge from its roadmap node', () => {
 
     await page.getByTestId('submit-challenge').click();
     await expect.poll(() => updates.length, { timeout: 30_000 }).toBe(1);
-    await page.waitForURL(url => url.pathname === '/challenges', { timeout: 30_000 });
+    // No node, return path or course in the address: the edit leaves for the list of courses.
+    await page.waitForURL(url => url.pathname === '/courses', { timeout: 30_000 });
   });
 });
