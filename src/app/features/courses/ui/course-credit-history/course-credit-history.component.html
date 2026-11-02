@@ -103,11 +103,13 @@
     </header>
 
     <p>{{ domain(item.domain) }}</p>
-    <generic-badge tone="neutral" appearance="outline">
+    <generic-badge tone="neutral" appearance="outline" size="sm">
       {{ labelKey('qualities', item.quality) | t }}
     </generic-badge>
     @if (item.late) {
-      <generic-badge tone="gold">{{ 'aiCredits.history.late' | t }}</generic-badge>
+      <generic-badge tone="gold" appearance="soft" size="sm">
+        {{ 'aiCredits.history.late' | t }}
+      </generic-badge>
     }
     @if (item.direction !== 'NOT_POSTED') {
       <app-credit-amount
@@ -115,12 +117,11 @@
         [amount]="item.postedDelta"
         [direction]="item.direction"
       />
-      <p>{{ usd(item.postedDelta?.usd) }}</p>
     } @else {
       <p>{{ 'aiCredits.direction.NOT_POSTED' | t }}</p>
     }
     @if (item.reservation; as reservation) {
-      <generic-badge tone="neutral" appearance="outline">
+      <generic-badge tone="neutral" appearance="outline" size="sm">
         {{ labelKey('reservationStates', reservation.state) | t }}
       </generic-badge>
       <generic-section-card
@@ -129,13 +130,10 @@
       >
         <div class="metrics">
           @for (key of reservationKeys; track key) {
-            <div>
-              <app-credit-amount
-                [label]="'courseAiCredits.reservation.' + key | t"
-                [amount]="reservation[key]"
-              />
-              <p>{{ usd(reservation[key]?.usd) }}</p>
-            </div>
+            <app-credit-amount
+              [label]="'courseAiCredits.reservation.' + key | t"
+              [amount]="reservation[key]"
+            />
           }
         </div>
         @if (reservation.releasedAmount === null) {
