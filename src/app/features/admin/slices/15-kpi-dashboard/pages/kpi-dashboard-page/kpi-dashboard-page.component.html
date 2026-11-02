@@ -175,10 +175,12 @@
               </generic-title>
               <app-help-hint [topic]="help.starDistribution" />
             </div>
+            <!-- ui-kit#360: in the donut view the kit clips the fifth legend entry (fixed viewBox). -->
             <app-dashboard-accessible-chart
               chartType="bar"
               [caption]="'admin.kpiDashboard.distribution.chartCaption' | t"
               [chartData]="starChartPoints()"
+              [height]="chartHeight"
             />
             <dl class="star-distribution">
               @for (star of stars; track star) {
@@ -206,7 +208,7 @@
                 chartType="donut"
                 [caption]="'admin.kpiDashboard.npsChart.caption' | t"
                 [chartData]="npsChartPoints()"
-                [valueFormat]="formatPercent"
+                [height]="chartHeight"
               />
             </div>
           }

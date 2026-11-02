@@ -162,13 +162,14 @@ describe('KpiDashboardPageComponent', () => {
         .queryAll(By.directive(DashboardAccessibleChartComponent))
         .map(chart => chart.componentInstance as DashboardAccessibleChartComponent);
 
+    /** 5 detractors (scores 1-6), 10 passives (7-8) and 35 promoters (9-10): 50 answers. */
     const NPS = {
-      score: 40,
-      promotersPct: 60,
+      score: 60,
+      promotersPct: 70,
       passivesPct: 20,
-      detractorsPct: 20,
-      responses: 100,
-      distribution: {},
+      detractorsPct: 10,
+      responses: 50,
+      distribution: { '1': 2, '6': 3, '7': 4, '8': 6, '9': 10, '10': 25 },
     };
 
     it('draws the stars as a bar chart named by a text caption', () => {
@@ -185,6 +186,13 @@ describe('KpiDashboardPageComponent', () => {
       ]);
     });
 
+    it('gives both charts a fixed height, so they do not stretch to the width of the page', () => {
+      kpi.set({ ...PLATFORM_KPI, nps: NPS });
+      fixture.detectChanges();
+
+      expect(charts().map(chart => chart.height())).toEqual([240, 240]);
+    });
+
     it('keeps the list of stars as the text alternative of the chart', () => {
       expect(host().querySelectorAll('.star-distribution .star-row')).toHaveLength(5);
     });
@@ -196,19 +204,21 @@ describe('KpiDashboardPageComponent', () => {
       expect(charts()).toHaveLength(0);
     });
 
-    it('draws the NPS split as a donut of promoters, passives and detractors', () => {
+    it('draws the NPS split as a donut of answers, so its center is the real total', () => {
       kpi.set({ ...PLATFORM_KPI, nps: NPS });
       fixture.detectChanges();
 
       const [, nps] = charts();
+      const total = nps.chartData().reduce((sum, point) => sum + point.value, 0);
 
       expect(charts()).toHaveLength(2);
       expect(nps.chartType()).toBe('donut');
       expect(nps.chartData()).toEqual([
-        { label: 'Promotores', value: 60 },
-        { label: 'Pasivos', value: 20 },
-        { label: 'Detractores', value: 20 },
+        { label: 'Promotores', value: 35 },
+        { label: 'Pasivos', value: 10 },
+        { label: 'Detractores', value: 5 },
       ]);
+      expect(total).toBe(NPS.responses);
     });
 
     it('draws no NPS chart when its shares are hidden', () => {

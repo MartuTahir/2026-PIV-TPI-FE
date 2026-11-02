@@ -10984,7 +10984,7 @@
       },
       "npsChart": {
         "title": "NPS breakdown",
-        "caption": "Share of promoters, passives and detractors",
+        "caption": "Number of answers from promoters, passives and detractors",
         "promoters": "Promoters",
         "passives": "Passives",
         "detractors": "Detractors"

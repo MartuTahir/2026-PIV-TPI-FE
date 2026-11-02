@@ -10984,7 +10984,7 @@
       },
       "npsChart": {
         "title": "Distribuição do NPS",
-        "caption": "Percentual de promotores, neutros e detratores",
+        "caption": "Quantidade de respostas de promotores, neutros e detratores",
         "promoters": "Promotores",
         "passives": "Neutros",
         "detractors": "Detratores"
