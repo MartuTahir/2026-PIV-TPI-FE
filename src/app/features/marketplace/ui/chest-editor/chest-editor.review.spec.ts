@@ -333,4 +333,19 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
     fixture.detectChanges();
     expect(component.step()).toBe(2);
   });
+
+  it('names a coins prize by its amount in the warnings and in the request names', () => {
+    component.patch({ name: 'Cofre Nuevo', coinPrice: '100' });
+    component.addCoinsPrize(1500);
+    component.goTo(3);
+    fixture.detectChanges();
+
+    expect(component.warningTexts()).toContain('1.500 monedas vale más que el cofre.');
+
+    component.act('saveDraft');
+    expect(emitted[0].prizeNames).toEqual(['1.500 monedas']);
+    expect(emitted[0].request.prizes).toEqual([
+      expect.objectContaining({ rewardKind: 'COINS', coinAmount: 1500 }),
+    ]);
+  });
 });

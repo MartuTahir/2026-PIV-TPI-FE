@@ -2,7 +2,7 @@ import { I18nPort } from '../../../core/i18n';
 
 /**
  * Number of prizes of a chest with the right plural ("1 premio", "3 premios").
- * Shared by the list card and row, and by the step editor that replaces chest-form.
+ * Shared by the list card and row, and by the step editor.
  */
 export function chestPrizeCountText(count: number, i18n: I18nPort): string {
   return count === 1

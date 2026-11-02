@@ -250,6 +250,16 @@ describe('ChestEditorSession', () => {
 describe('chestEditorFieldErrors', () => {
   const i18n = spanishI18n();
 
+  it('names a coins prize the market refused, by its amount', () => {
+    const result = chestEditorFieldErrors(
+      [{ field: 'prizes[0].reward_kind', message: 'Coins prizes are not available.' }],
+      ['1.500 monedas'],
+      i18n,
+    );
+    expect(result.refusedPrizes).toEqual(['1.500 monedas']);
+    expect(result.fields['prizes']).not.toContain('Coins');
+  });
+
   it.each([
     ['name', 'name'],
     ['description', 'description'],

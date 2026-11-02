@@ -7,12 +7,6 @@
     [backLink]="link(courseId(), 'chests')"
     [backLabel]="'marketplace.chests.manage.backToSection' | t"
   >
-    @if (errorDetail(); as message) {
-      <generic-callout tone="danger" [title]="'marketplace.chests.manage.createFailedTitle' | t">
-        <p>{{ message }}</p>
-      </generic-callout>
-    }
-
     @if (closed()) {
       <app-course-closed-notice audience="professor" />
     } @else if (professorReadOnly()) {
@@ -30,7 +24,7 @@
         [retryLabel]="'marketplace.manage.retry' | t"
         (retry)="offersResource.reload()"
       />
-    } @else if (useWizard()) {
+    } @else {
       <app-chest-editor
         [courseId]="courseId()"
         [initialChest]="session.chest()"
@@ -42,17 +36,6 @@
         [reloaded]="session.reloaded()"
         (submitted)="session.submit($event)"
         (reloadRequested)="session.reload()"
-        (cancelled)="goBack()"
-      />
-    } @else {
-      <app-chest-form
-        [courseId]="courseId()"
-        [availableOffers]="availableOffers()"
-        [createOfferLink]="createOfferLink()"
-        [serverErrors]="serverErrors()"
-        [serverWarnings]="serverWarnings()"
-        [submitting]="isSubmitting()"
-        (save)="onSubmit($event)"
         (cancelled)="goBack()"
       />
     }

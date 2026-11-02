@@ -12,7 +12,6 @@ import { ToastService } from '../../../../core/services/toast.service';
 import { courseMarketContextDouble } from '../../../../testing/course-market-context.testing';
 import { CatalogManageService } from '../../data-access/catalog-manage.service';
 import { ChestManageService } from '../../data-access/chest-manage.service';
-import { CHEST_STEP_EDITOR_ENABLED } from '../../data-access/chest-step-editor.flag';
 import { ChestEditorSubmit } from '../../data-access/chest-editor-session';
 import { ChestResponse } from '../../data-access/chest.models';
 import { ChestEditorComponent } from '../../ui/chest-editor/chest-editor.component';
@@ -42,8 +41,7 @@ describe('ChestPublishManagePageComponent', () => {
   let reloadOffers: ReturnType<typeof vi.fn>;
   let offersLoading: ReturnType<typeof signal<boolean>>;
 
-  /** Builds the page; `stepEditorEnabled` stands for `environment.chestStepEditorEnabled`. */
-  async function setup(stepEditorEnabled = true): Promise<void> {
+  async function setup(): Promise<void> {
     chestService = {
       create: vi.fn(() => of(MOCK_CREATED)),
       publish: vi.fn(() => of({ ...MOCK_CREATED, status: 'PUBLISHED' })),
@@ -84,7 +82,6 @@ describe('ChestPublishManagePageComponent', () => {
         }),
         { provide: PermissionsService, useValue: permissions },
         { provide: ToastService, useValue: toast },
-        { provide: CHEST_STEP_EDITOR_ENABLED, useValue: stepEditorEnabled },
       ],
     }).compileComponents();
 
@@ -102,31 +99,16 @@ describe('ChestPublishManagePageComponent', () => {
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-  it('renders the page title and the chest form', () => {
+  it('renders the page title and the step editor', () => {
     expect(host().textContent).toContain('Crear cofre');
-    expect(host().querySelector('app-chest-form')).not.toBeNull();
-  });
-
-  it('calls create on the chest service when the form submits', () => {
-    const payload = {
-      name: 'Nuevo Cofre',
-      coinPrice: 150,
-      showProbabilities: true,
-      rarityWeights: { common: 60, rare: 25, epic: 12, legendary: 3 },
-      purchaseLimit: null,
-      prizes: [],
-    };
-
-    fixture.componentInstance.onSubmit(payload);
-
-    expect(chestService.create).toHaveBeenCalledWith('C1', payload);
+    expect(host().querySelector('app-chest-editor')).not.toBeNull();
   });
 
   it('shows a load error with a retry instead of an empty prize picker when the offers fail', () => {
     offersError.set(new Error('502'));
     fixture.detectChanges();
 
-    expect(host().querySelector('app-chest-form')).toBeNull();
+    expect(host().querySelector('app-chest-editor')).toBeNull();
     const errorState = host().querySelector('app-error-state')!;
     expect(errorState.textContent).toContain('No se pudieron cargar las ofertas del curso');
 
@@ -142,36 +124,8 @@ describe('ChestPublishManagePageComponent', () => {
     fixture.detectChanges();
 
     expect(host().querySelector('generic-skeleton')).not.toBeNull();
-    expect(host().querySelector('app-chest-form')).toBeNull();
-    expect(host().textContent).not.toContain('No hay ofertas');
-  });
-
-  it('renders app-chest-editor when the query param is wizard=true', () => {
-    fixture.componentRef.setInput('wizard', 'true');
-    fixture.detectChanges();
-
-    expect(host().querySelector('app-chest-editor')).not.toBeNull();
-    expect(host().querySelector('app-chest-form')).toBeNull();
-  });
-
-  it('keeps the chest form for wizard=false or a bare wizard param', () => {
-    for (const value of ['false', '']) {
-      fixture.componentRef.setInput('wizard', value);
-      fixture.detectChanges();
-
-      expect(host().querySelector('app-chest-form')).not.toBeNull();
-      expect(host().querySelector('app-chest-editor')).toBeNull();
-    }
-  });
-
-  it('keeps the chest form when the environment turns the step editor off', async () => {
-    TestBed.resetTestingModule();
-    await setup(false);
-    fixture.componentRef.setInput('wizard', 'true');
-    fixture.detectChanges();
-
-    expect(host().querySelector('app-chest-form')).not.toBeNull();
     expect(host().querySelector('app-chest-editor')).toBeNull();
+    expect(host().textContent).not.toContain('No hay ofertas');
   });
 
   describe('with the step editor (#14156)', () => {
@@ -183,11 +137,6 @@ describe('ChestPublishManagePageComponent', () => {
       request: { name: 'Nuevo Cofre', coinPrice: 150, prizes: [] },
       dirty,
       prizeNames: [],
-    });
-
-    beforeEach(() => {
-      fixture.componentRef.setInput('wizard', 'true');
-      fixture.detectChanges();
     });
 
     it('saves a draft, toasts and goes back to the list', () => {
