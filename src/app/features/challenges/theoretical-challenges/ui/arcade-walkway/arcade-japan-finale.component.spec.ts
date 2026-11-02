@@ -54,6 +54,10 @@ describe('Japan guardian finale', () => {
     expect(finale.boarding()).toBeGreaterThan(0);
     finale.elapsed.set(3000);
     expect(finale.boarding()).toBe(1);
+    expect(walkway.tourX()).toBeNull();
+    // The page releases delivery feedback before the scene can start its review tour.
+    fixture.componentRef.setInput('delivery', 'idle');
+    fixture.detectChanges();
     walkway.finishSpecialFinale();
     fixture.detectChanges();
     expect(walkway.rescueActive()).toBe(false);

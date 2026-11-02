@@ -34,13 +34,15 @@
     <ng-content select="[sceneCornerEnd]" />
   </div>
   <!-- Parallax: the ground moves with the world, the trees slower the farther they are. -->
-  @for (layer of art().layers; track layer.image) {
+  @for (layer of renderedLayers(); track layer.image) {
     <div
       class="layer"
       [class.panning]="panning()"
       [style.background-image]="'url(' + layer.image + ')'"
-      [style.width.px]="layerWidth(layer.depth)"
-      [style.transform]="parallax(layer.depth)"
+      [style.width.px]="layer.width"
+      [style.left.px]="layer.left"
+      [style.transform]="layer.transform"
+      [style.background-position-x]="layer.backgroundPosition"
       [style.translate]="'0 ' + cameraY() * layer.depth + 'cqh'"
     ></div>
   }
@@ -152,6 +154,7 @@
         [style.left.px]="screenLeft(npcX(i), levelOf(npcX(i)))"
         [style.bottom]="screenLift(npcX(i), levelOf(npcX(i)))"
         [mode]="'npc'"
+        [animated]="animatedNpcs()[i]"
         [spriteStyle]="spriteStyle(character(i).idle)"
         [answered]="isAnswered(question.itemVersionId)"
         [outcome]="outcomeOf(i)"

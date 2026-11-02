@@ -642,6 +642,45 @@ describe('ArcadeWalkwayComponent', () => {
     }
   });
 
+  for (const world of ROADMAP_WORLDS) {
+    it(`bounds background surfaces and offscreen animations in a long ${world} level`, () => {
+      const host = render('FREE', {}, world);
+      fixture.componentRef.setInput('interactive', false);
+      const longRun = Array.from({ length: 80 }, (_, index) => ({
+        ...questions[0],
+        itemVersionId: 100 + index,
+      }));
+      fixture.componentRef.setInput('questions', longRun);
+      fixture.detectChanges();
+      walkway.measure(1280, 720);
+      for (const at of [0, 40, 79]) {
+        walkway.playerX.set(walkway.npcX(at));
+        fixture.detectChanges();
+        const layers = Array.from(host.querySelectorAll<HTMLElement>('.layer'));
+        expect(layers.length).toBe(sceneArt(world).layers.length);
+        for (const layer of layers) {
+          expect(Number.parseFloat(layer.style.width)).toBeLessThanOrEqual(3082);
+        }
+        const sprites = Array.from(host.querySelectorAll<HTMLElement>('.npc .sprite'));
+        expect(sprites.length).toBe(80);
+        expect(
+          sprites.filter(sprite => sprite.style.animationPlayState === 'running').length,
+        ).toBeLessThan(12);
+        expect(sprites[at].style.animationPlayState).toBe('running');
+        expect(sprites[at === 0 ? 79 : 0].style.animationPlayState).toBe('paused');
+      }
+      // Review glides must cover the full interpolated path, including distant jumps.
+      walkway.emptySubmission.set(true);
+      fixture.componentRef.setInput('submitted', true);
+      fixture.detectChanges();
+      expect(walkway.renderedLayers()[0].backgroundPosition).toBe('520px');
+      expect(walkway.renderedLayers()[0].left).toBe(-520);
+      expect(walkway.renderedLayers()[0].width).toBe(
+        walkway.layerWidth(sceneArt(world).layers[0].depth),
+      );
+    });
+  }
+
   describe('in each scene', () => {
     /** Five characters: more than any scene draws, so they take turns. */
     const many: StudentQuestion[] = [7, 8, 9, 10, 11].map(itemVersionId => ({

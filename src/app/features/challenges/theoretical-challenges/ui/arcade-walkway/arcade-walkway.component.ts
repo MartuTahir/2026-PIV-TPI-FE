@@ -94,6 +94,7 @@ const machineMechanic = (spot: Spot | undefined): 'TYPEWRITER' | 'CALCULATOR' | 
         ? 'LECTERN'
         : null;
 import { LevelLayout, WALKWAY_LAYOUT } from './walkway-layout';
+import { layerRenderWindow } from './walkway-render-window';
 import {
   buildTerrain,
   Ladder,
@@ -1292,6 +1293,43 @@ export class ArcadeWalkwayComponent {
 
   /** Whether the camera glides between characters (after the delivery) instead of following the walk. */
   readonly panning = computed(() => this.tourHold() && this.tourX() === null);
+
+  /** Stable between viewport boundaries, so NPC animation membership is not rebuilt per frame. */
+  private readonly cameraBand = computed(() =>
+    Math.floor(this.cameraX() / Math.max(1, this.viewportWidth())),
+  );
+
+  readonly animatedNpcs = computed(() => {
+    const width = this.viewportWidth();
+    const band = this.cameraBand();
+    const margin = (this.art().spriteSize * this.viewportHeight()) / 100;
+    const from = (band - 1) * width - margin;
+    const to = (band + 3) * width + margin;
+    const gliding = this.panning();
+    return this.questions().map((_, index) => {
+      const x = this.npcX(index);
+      return gliding || (x >= from && x <= to);
+    });
+  });
+
+  /** Background surfaces stay bounded while their artwork keeps its original world alignment. */
+  readonly renderedLayers = computed(() =>
+    this.art().layers.map(layer => {
+      const camera = Math.round(this.cameraX() * layer.depth);
+      const fullWidth = this.layerWidth(layer.depth);
+      const window = layerRenderWindow(camera, this.viewportWidth(), fullWidth, REVIEW_LEFT_REACH);
+      // CSS glides interpolate the camera between two positions. Keep the whole path covered
+      // during review; changing the window's left edge must never animate its texture origin.
+      const gliding = this.panning();
+      return {
+        ...layer,
+        width: gliding ? fullWidth : window.width,
+        left: gliding ? -REVIEW_LEFT_REACH : window.left,
+        transform: `translate3d(${window.translate}px, 0, 0)`,
+        backgroundPosition: `${gliding ? REVIEW_LEFT_REACH : window.backgroundPosition}px`,
+      };
+    }),
+  );
 
   /**
    * How far the world drops, in cqh: it follows the height of the player, so a high floor

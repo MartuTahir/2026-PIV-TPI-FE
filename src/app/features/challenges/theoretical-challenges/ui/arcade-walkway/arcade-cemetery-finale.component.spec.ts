@@ -66,6 +66,10 @@ describe('Cemetery ferryman', () => {
     fixture.componentRef.setInput('outcomes', {});
     fixture.detectChanges();
     fixture.detectChanges();
+    expect(walkway.tourX()).toBeNull();
+    // Model the page finishing its delivery feedback, not an indefinitely pending request.
+    fixture.componentRef.setInput('delivery', 'idle');
+    fixture.detectChanges();
   };
 
   it('rings and boards only after successful registration, without submitting twice', () => {
