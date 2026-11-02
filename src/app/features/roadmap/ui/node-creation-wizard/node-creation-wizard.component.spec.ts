@@ -158,7 +158,7 @@ describe('NodeCreationWizardComponent shared editor', () => {
 });
 
 describe('NodeCreationWizardComponent discard confirmation (audit 2026-10-27, theme 05)', () => {
-  async function createStepped() {
+  async function createStepped(draft?: NodeWizardDraft) {
     await TestBed.configureTestingModule({
       imports: [NodeCreationWizardComponent],
       providers: [provideFakeI18n()],
@@ -166,7 +166,10 @@ describe('NodeCreationWizardComponent discard confirmation (audit 2026-10-27, th
     const fixture = TestBed.createComponent(NodeCreationWizardComponent);
     fixture.componentRef.setInput('sections', SECTIONS);
     fixture.componentRef.setInput('initialSectionId', 'unit');
+    if (draft) fixture.componentRef.setInput('initialDraft', draft);
     fixture.detectChanges();
+    // The baseline waits for the first render, when the defaults have settled.
+    await fixture.whenStable();
     return fixture;
   }
 
@@ -200,5 +203,36 @@ describe('NodeCreationWizardComponent discard confirmation (audit 2026-10-27, th
     component.requestCancel();
     component.confirmDiscard();
     expect(cancelled).toHaveBeenCalledOnce();
+  });
+
+  it('asks before dropping a restored draft: it is work of the teacher', async () => {
+    const fixture = await createStepped({
+      sectionId: 'unit',
+      nodeType: 'theory',
+      position: '',
+      name: 'Lectura guardada',
+      description: '',
+      contentId: '',
+      challengeId: '',
+      difficulty: 'MEDIUM',
+      isMandatory: true,
+      livesPolicy: 'STANDARD',
+      usesAi: false,
+      available: true,
+      availableFromField: '',
+      availableUntilField: '',
+      allowedRetriesField: '',
+      timeLimitField: '',
+      ruleIds: [],
+      ruleMode: 'AND',
+    });
+    const component = fixture.componentInstance;
+    const cancelled = vi.fn();
+    component.cancelled.subscribe(cancelled);
+
+    component.requestCancel();
+
+    expect(component.discardConfirmationOpen()).toBe(true);
+    expect(cancelled).not.toHaveBeenCalled();
   });
 });

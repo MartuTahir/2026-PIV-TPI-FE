@@ -1,10 +1,12 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
   Component,
   ChangeDetectionStrategy,
   computed,
   effect,
   inject,
+  Injector,
   input,
   OnInit,
   output,
@@ -1653,10 +1655,15 @@ export class NodeCreationWizardComponent implements OnInit {
         operands: [requirementLeaf(prerequisite)],
       });
     }
-    this.baseline.set(this.fingerprint());
+    // A restored draft is the teacher's work: closing asks. Otherwise the defaults settle first (the
+    // difficulty effect turns «MEDIUM» into a key PAR-01 offers), so the baseline waits for the
+    // first render; taken here, an untouched assistant would read as changed.
+    if (this.initialDraft()) this.baseline.set('');
+    else afterNextRender(() => this.baseline.set(this.fingerprint()), { injector: this.injector });
   }
 
-  /** What the assistant held when it opened; a draft restored after that is the teacher's work. */
+  private readonly injector = inject(Injector);
+  /** What the assistant held once its defaults settled; null until then, '' with a draft. */
   private readonly baseline = signal<string | null>(null);
   /** Something was chosen or typed: closing the assistant asks before discarding it. */
   readonly dirty = computed(() => {

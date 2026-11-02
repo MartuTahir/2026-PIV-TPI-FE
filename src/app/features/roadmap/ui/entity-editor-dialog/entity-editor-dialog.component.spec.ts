@@ -21,6 +21,7 @@ import {
   EntityEditorDialogComponent,
   type EditChallengeRequest,
   type EditorResult,
+  type NodeEditorTab,
 } from './entity-editor-dialog.component';
 
 const READY: MaterialChoices = {
@@ -3499,6 +3500,8 @@ describe('EntityEditorDialogComponent — nothing typed is lost or saved twice (
 
     component.save();
     fixture.componentRef.setInput('saving', true);
+    // A new node is a wizard: «Guardar» is on its last step only.
+    component.activeTab.set(component.tabs().at(-1)!.id as NodeEditorTab);
     fixture.detectChanges();
     component.save();
 
