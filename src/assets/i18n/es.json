@@ -32695,7 +32695,8 @@
         "brand": "Plataforma",
         "permissions": "Roles y permisos",
         "accounts": "Cuentas de plataforma",
-        "basePacks": "Paquetes base"
+        "basePacks": "Paquetes base",
+        "legalTerms": "Términos y Condiciones"
       },
       "readDeniedDescription": "Podés volver a la lista cuando una persona administradora te asigne el permiso de lectura.",
       "actionFailed": "No pudimos aplicar el cambio",

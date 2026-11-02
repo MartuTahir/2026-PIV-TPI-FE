@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { WritableSignal, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpResourceRef } from '@angular/common/http';
 import { describe, expect, it, vi } from 'vitest';
@@ -195,6 +195,21 @@ describe('MyTermsHistoryComponent', () => {
     ownChanges.update(count => count + 1);
     await fixture.whenStable();
     expect(resource.reload).toHaveBeenCalledOnce();
+  });
+
+  it('takes a reader on a later page back to the first one, where the new entry lands', async () => {
+    const resource = fakeResource({ value: eventsPage([]) });
+    const fixture = await createFixture(resource);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const page = (fixture.componentInstance as unknown as { page: WritableSignal<number> }).page;
+    page.set(1);
+    await fixture.whenStable();
+
+    ownChanges.update(count => count + 1);
+    await fixture.whenStable();
+    expect(page()).toBe(0);
+    expect(resource.reload).not.toHaveBeenCalled();
   });
 
   it('reads the log again when the terms changed on the server behind the caller', async () => {

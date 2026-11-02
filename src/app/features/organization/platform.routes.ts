@@ -93,7 +93,7 @@ export const PLATFORM_ROUTES: Routes = [
           {
             // The terms are platform-wide: the screen lives only here, not in the organization Backoffice.
             path: 'legal/terms',
-            title: () => inject(I18nPort).t('admin.backoffice.sections.legalTerms'),
+            title: () => inject(I18nPort).t('organization.platform.navigation.legalTerms'),
             canMatch: [permissionGuard('manageTerms', '/platform/access-denied')],
             loadComponent: () =>
               import('../admin/slices/18-legal-terms/pages/legal-terms-page/legal-terms-page.component').then(

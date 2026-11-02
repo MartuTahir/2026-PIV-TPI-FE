@@ -158,7 +158,7 @@ export function platformNavigation(can: (capability: Capability) => boolean): Ro
     {
       item: {
         path: '/platform/legal/terms',
-        labelKey: 'admin.backoffice.sections.legalTerms',
+        labelKey: 'organization.platform.navigation.legalTerms',
         icon: 'report',
       },
       capability: 'manageTerms',

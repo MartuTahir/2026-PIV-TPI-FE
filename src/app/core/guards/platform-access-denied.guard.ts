@@ -38,12 +38,13 @@ export const platformAccessDeniedGuard: CanActivateFn = (_route, state) => {
         return router.parseUrl(candidate);
       }
       if (permissions.can('readPlatformOrganizations')) return router.createUrlTree(['/platform']);
-      // Landing on the platform home without access to it (an account that only manages the terms,
-      // say): open the first destination the account has instead of a dead end. A denied page the
-      // person asked for by name keeps its explanation.
-      const landing = !destination || destination === '/platform';
+      // Sent here from the platform home it cannot open (an account that only manages the terms,
+      // say): open the first destination the account has instead of a dead end. Only from the home:
+      // opening this page directly, or being denied a page asked for by name, keeps the explanation.
+      // No loop: that destination passes the same capability check, and a later denial of it comes
+      // back with its own returnUrl, which is not the home.
       const first = platformNavigation(c => permissions.can(c)).primary[0];
-      return landing && first ? router.createUrlTree([first.path]) : true;
+      return destination === '/platform' && first ? router.createUrlTree([first.path]) : true;
     }),
     catchError(() => of(true)),
   );

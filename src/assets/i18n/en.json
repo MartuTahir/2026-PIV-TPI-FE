@@ -32695,7 +32695,8 @@
         "brand": "Platform",
         "permissions": "Roles and permissions",
         "accounts": "Platform accounts",
-        "basePacks": "Base packs"
+        "basePacks": "Base packs",
+        "legalTerms": "Terms and Conditions"
       },
       "readDeniedDescription": "You can return to the list when a platform administrator grants you read access.",
       "actionFailed": "We could not apply the change",

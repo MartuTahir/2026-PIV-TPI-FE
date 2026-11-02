@@ -1,4 +1,4 @@
-import { Type } from '@angular/core';
+import { Component, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   CanMatchFn,
@@ -6,9 +6,11 @@ import {
   MaybeAsync,
   PartialMatchRouteSnapshot,
   Route,
+  Router,
   UrlTree,
   provideRouter,
 } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 
 import {
   GROUPS,
@@ -461,6 +463,26 @@ describe('ADMIN_ROUTES', () => {
       const legacy = BACKOFFICE_ROUTES.find(route => route.path === 'legal/terms');
       expect(legacy?.redirectTo).toBe('/platform/legal/terms');
       expect(legacy?.pathMatch).toBe('full');
+    });
+
+    it('lands an old link on the platform terms screen through the real router', async () => {
+      const legacy = BACKOFFICE_ROUTES.find(route => route.path === 'legal/terms')!;
+      @Component({ template: '' })
+      class PlatformTermsStub {}
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter([
+            { path: 'admin', children: [legacy] },
+            { path: 'platform/legal/terms', component: PlatformTermsStub },
+          ]),
+        ],
+      });
+      const harness = await RouterTestingHarness.create();
+
+      await harness.navigateByUrl('/admin/legal/terms');
+
+      expect(TestBed.inject(Router).url).toBe('/platform/legal/terms');
     });
 
     // The report builder backend serves ADMIN and PROFESSOR, but /admin does not let a PROFESSOR

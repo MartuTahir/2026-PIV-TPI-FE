@@ -71,8 +71,13 @@ describe('platformAccessDeniedGuard', () => {
 
     const landed = await check('/platform/access-denied?returnUrl=%2Fplatform');
     expect(router.serializeUrl(landed as UrlTree)).toBe('/platform/legal/terms');
-    const reloaded = await check('/platform/access-denied');
-    expect(router.serializeUrl(reloaded as UrlTree)).toBe('/platform/legal/terms');
+  });
+
+  it('keeps explaining when the page is opened directly, with no home to come from', async () => {
+    configure();
+    granted.add('manageTerms');
+
+    expect(await check('/platform/access-denied')).toBe(true);
   });
 
   it('returns to the terms screen once the fresh snapshot grants it', async () => {
