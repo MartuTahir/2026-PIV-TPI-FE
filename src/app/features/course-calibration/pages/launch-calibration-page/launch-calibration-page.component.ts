@@ -176,8 +176,17 @@ export class LaunchCalibrationPageComponent {
 
   // ---- Choosing ---------------------------------------------------------------------------
 
+  // An httpResource throws on `value()` after a failure: every read asks `hasValue()` first.
+  private readonly packItems = computed(() =>
+    this.packs.hasValue() ? this.packs.value().items : [],
+  );
+  private readonly setItems = computed(() => (this.sets.hasValue() ? this.sets.value().items : []));
+  private readonly activeCalibrationId = computed(() =>
+    this.active.hasValue() ? this.active.value().calibration_run_id : null,
+  );
+
   readonly published = computed(() =>
-    (this.packs.value()?.items ?? []).filter(item => item.state === 'PUBLISHED'),
+    this.packItems().filter(item => item.state === 'PUBLISHED'),
   );
 
   readonly rubricId = linkedSignal(() => {
@@ -186,7 +195,7 @@ export class LaunchCalibrationPageComponent {
     return list.find(item => item.id === wanted)?.id ?? list[0]?.id ?? '';
   });
 
-  readonly cases = computed(() => casesForRubric(this.sets.value()?.items ?? [], this.rubricId()));
+  readonly cases = computed(() => casesForRubric(this.setItems(), this.rubricId()));
   readonly casesId = linkedSignal(() => this.cases()[0]?.id ?? '');
 
   readonly rubricOptions = computed<GenericSelectOption[]>(() => {
@@ -266,11 +275,11 @@ export class LaunchCalibrationPageComponent {
 
   private readonly activeRun = inject(ChallengeCalibrationService).runResource(() => {
     const courseId = this.courseId();
-    const runId = this.active.value()?.calibration_run_id;
+    const runId = this.activeCalibrationId();
     return courseId && runId ? { courseId, runId } : undefined;
   }, QUIET_WIRE);
   private readonly activeRubricId = computed(
-    () => this.activeRun.value()?.rubric_version_id ?? null,
+    () => (this.activeRun.hasValue() ? this.activeRun.value().rubric_version_id : null) ?? null,
   );
 
   /** The starts of the course, newest first. */
@@ -322,7 +331,7 @@ export class LaunchCalibrationPageComponent {
 
   /** A start reads as one: running until its 3 runs end, passed only if the 3 agree. */
   private groupStatus(group: StabilityGroup): RunStatus {
-    const activeId = this.active.value()?.calibration_run_id ?? null;
+    const activeId = this.activeCalibrationId();
     if (group.runs.some(run => run.id === activeId)) return 'active';
     if (group.state === 'STABLE_PASSED') return 'passed';
     if (group.state === 'RUNNING') return 'running';
@@ -363,7 +372,7 @@ export class LaunchCalibrationPageComponent {
     const group = this.selectedGroup();
     const lead = group ? leadRun(group) : null;
     if (!group || !lead) return null;
-    const pack = this.packs.value()?.items.find(item => item.id === lead.rubric_version_id);
+    const pack = this.packItems().find(item => item.id === lead.rubric_version_id);
     const labels = new Map((pack?.dimensions ?? []).map(item => [item.key, item.label]));
     const named = (metrics: RunMetric[]) =>
       differenceByCriterion(metrics).map(item => ({
@@ -371,7 +380,7 @@ export class LaunchCalibrationPageComponent {
         name: labels.get(item.key) ?? item.key,
       }));
     const all = group.runs.flatMap(run => this.runMetrics().get(run.id) ?? []);
-    const set = this.sets.value()?.items.find(item => item.id === lead.golden_set_version_id);
+    const set = this.setItems().find(item => item.id === lead.golden_set_version_id);
     // "Caso 2" is the second case of the golden set, as the teacher wrote them.
     const caseOrder = [...(set?.cases ?? [])]
       .sort((a, b) => a.order - b.order)
@@ -603,7 +612,7 @@ export class LaunchCalibrationPageComponent {
   protected readonly canChange = AUTHORING_SERVER_SUPPORT.nextVersion;
 
   private rubricLabel(run: Pick<HistoryRun, 'rubric_version_id'>): string {
-    const pack = this.packs.value()?.items.find(item => item.id === run?.rubric_version_id);
+    const pack = this.packItems().find(item => item.id === run?.rubric_version_id);
     return pack
       ? `${pack.name} · v${pack.version}`
       : this.i18n.t('calibrationFlow.history.unknownRubric');
