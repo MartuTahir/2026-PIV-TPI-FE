@@ -50,6 +50,70 @@ describe('RoadmapLayoutStore fallback', () => {
     expect(localStorage.getItem(key)).toBeNull();
   });
 
+  it('migrates legacy data from an empty server document with its ETag', async () => {
+    localStorage.setItem(key, JSON.stringify([['section', { x: 3, y: 4 }]]));
+    const saveLayout = vi.fn((_id: string, document: RoadmapLayoutDocument, _etag: string) =>
+      of({ document, etag: '"1"' }),
+    );
+    const port = {
+      loadLayout: () => of({ document: { regions: [], edges: [] }, etag: '"0"' }),
+      saveLayout,
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(saveLayout).toHaveBeenCalledTimes(1);
+    expect(saveLayout).toHaveBeenCalledWith(
+      'roadmap',
+      { regions: [{ regionId: 'section', offsetX: 3, offsetY: 4 }], edges: [] },
+      '"0"',
+    );
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+
+  it('does not migrate an empty server document without local data', async () => {
+    const saveLayout = vi.fn();
+    const port = {
+      loadLayout: () => of({ document: { regions: [], edges: [] }, etag: '"0"' }),
+      saveLayout,
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await Promise.resolve();
+    expect(saveLayout).not.toHaveBeenCalled();
+    expect(store.regionOffsets().size).toBe(0);
+    expect(store.edgeRoutes().size).toBe(0);
+  });
+
+  it('adopts a non-empty server document without migrating local data', async () => {
+    localStorage.setItem(key, JSON.stringify([['section', { x: 3, y: 4 }]]));
+    const saveLayout = vi.fn();
+    const port = {
+      loadLayout: () =>
+        of({
+          document: { regions: [{ regionId: 'server', offsetX: 8, offsetY: 9 }], edges: [] },
+          etag: '"1"',
+        }),
+      saveLayout,
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await Promise.resolve();
+    expect(saveLayout).not.toHaveBeenCalled();
+    expect(store.regionOffsets().get('server')).toEqual({ x: 8, y: 9 });
+  });
+
   it('never migrates for read-only users and retains data on failed migration', async () => {
     localStorage.setItem(key, JSON.stringify([['section', { x: 3, y: 4 }]]));
     let saves = 0;

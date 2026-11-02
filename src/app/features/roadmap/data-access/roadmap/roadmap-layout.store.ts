@@ -132,8 +132,21 @@ export class RoadmapLayoutStore {
       if (generation !== this.generation) return;
       if (result) {
         this.etag = result.etag;
-        this.remote = true;
         const backupBase = this.readPending();
+        // An unsaved backend layout is an empty 200 document with a version-zero ETag.
+        if (
+          !result.document.regions.length &&
+          !result.document.edges.length &&
+          this.canWrite &&
+          !backupBase &&
+          this.revision === 0 &&
+          (this.regionOffsets().size || this.edgeRoutes().size)
+        ) {
+          this.missing = true;
+          await this.migrate(generation);
+          return;
+        }
+        this.remote = true;
         this.base = result.document;
         this.savedGeometries = new Map(result.document.edges.map(e => [e.key, edgeGeometry(e)]));
         if (backupBase && this.canWrite && this.revision === 0) {
@@ -179,7 +192,9 @@ export class RoadmapLayoutStore {
     const revision = this.revision;
     this.migrating = true;
     try {
-      const result = await firstValueFrom(this.port!.saveLayout(this.roadmapId, document, '*'));
+      const result = await firstValueFrom(
+        this.port!.saveLayout(this.roadmapId, document, this.etag ?? '*'),
+      );
       if (generation !== this.generation) return;
       this.etag = result.etag;
       this.remote = true;
