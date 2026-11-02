@@ -198,6 +198,11 @@ export class LlmProvidersPanelComponent {
   private scopePath: string | undefined;
 
   readonly scope = input.required<LlmScope>();
+  /**
+   * What each key spent this month, by key id and already formatted. Only the teacher's own keys
+   * have it: the card then leads with it, and the detail shows it as its first block.
+   */
+  readonly spentByKey = input<Readonly<Record<string, string>>>({});
   /** "Ir a Modelos LLM" from the remove confirmation. */
   readonly goToModels = output<void>();
   /** A key was added, edited, rotated or removed: whoever shows the same keys refreshes them. */

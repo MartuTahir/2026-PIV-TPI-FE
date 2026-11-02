@@ -42,6 +42,40 @@ describe('LlmProviderDetailDrawerComponent', () => {
     return term?.nextElementSibling?.textContent?.replace(/\s+/g, ' ').trim();
   };
 
+  describe('consumption', () => {
+    const FUNDS = {
+      fundedUsd: '20.0000',
+      consumedUsd: '7.5000',
+      remainingUsd: '12.5000',
+      since: '2026-10-01T10:00:00Z',
+      lastMovement: { kind: 'SET', amountUsd: '20.0000', by: 'u-1', at: '2026-10-01T10:00:00Z' },
+    } as const;
+
+    it('anOwnKeyOpensWithWhatItSpentAndWhatIsLeft', () => {
+      const host = render({ ...GROQ_CARD, funds: FUNDS }, { spent: 'US$ 7,50' });
+
+      expect(text(host)).toContain('Consumo');
+      expect(text(host)).toContain('de US$ 20,00');
+      expect(text(host)).toContain('Gastado este mes');
+      expect(text(host)).toContain('US$ 7,50');
+      expect(text(host)).toContain('Saldo aproximado');
+      expect(host.querySelector('.meter i')?.getAttribute('style')).toContain('38%');
+    });
+
+    it('theExplanationOfTheSectionLivesInItsInfoButton', () => {
+      const host = render({ ...GROQ_CARD, funds: FUNDS }, { spent: 'US$ 7,50' });
+
+      expect(text(host)).not.toContain('Solo lo ves vos');
+      expect(host.querySelector('.consumption app-help-hint')).not.toBeNull();
+    });
+
+    it('aKeyThatIsNotMineHasNoConsumptionBlock', () => {
+      const host = render(GROQ_CARD);
+
+      expect(host.querySelector('.consumption')).toBeNull();
+    });
+  });
+
   describe('dialog', () => {
     it('isADialogNamedAfterTheProvider', () => {
       const host = render(GROQ_CARD);

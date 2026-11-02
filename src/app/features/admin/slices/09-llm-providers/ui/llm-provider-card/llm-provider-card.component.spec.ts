@@ -51,6 +51,33 @@ describe('LlmProviderCardComponent', () => {
   }
 
   describe('content', () => {
+    it('anOwnKeyLeadsWithWhatItSpentThisMonth_andShowsItsBalanceAsABar', () => {
+      const host = render({ ...GROQ_CARD, funds: FUNDS }, { spent: 'US$ 7,50' });
+
+      expect(text(host)).toContain('Gastado este mes');
+      expect(text(host)).toContain('US$ 7,50');
+      expect(text(host)).not.toContain('Usado por');
+      expect(host.querySelector('.meter i')?.getAttribute('style')).toContain('38%');
+      expect(host.querySelector('.meter')?.classList.contains('out')).toBe(false);
+    });
+
+    it('anOwnKeyWithNoBalanceLeftTurnsItsBarAndBalanceRed', () => {
+      const host = render(
+        { ...GROQ_CARD, funds: { ...FUNDS, remainingUsd: '0.0000' } },
+        { spent: 'US$ 20,00' },
+      );
+
+      expect(host.querySelector('.meter')?.classList.contains('out')).toBe(true);
+      expect(host.querySelector('.balance')?.classList.contains('spent')).toBe(true);
+    });
+
+    it('aKeyWithoutSpendingKeepsTheUsageLine', () => {
+      const host = render(GROQ_CARD);
+
+      expect(text(host)).toContain('Usado por 2 funciones');
+      expect(host.querySelector('.meter')).toBeNull();
+    });
+
     it('showsOnlyTheEssentials_nameProtocolDestinationAndHowManyFunctionsUseIt', () => {
       const host = render(GROQ_CARD);
 

@@ -24,7 +24,11 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { formatUsd } from '../../../17-ai-consumption/data-access/decimal-usd';
-import { ProviderCard, ProviderTestState } from '../../data-access/llm-provider.models';
+import {
+  keyFundsMeter,
+  ProviderCard,
+  ProviderTestState,
+} from '../../data-access/llm-provider.models';
 import { LlmProviderStatusComponent } from '../llm-provider-status/llm-provider-status.component';
 
 // The test result moved to the models; it stays importable from here for the screens that used it.
@@ -88,6 +92,12 @@ export class LlmProviderCardComponent {
   /** Whether the card shows its drag handle (the panel lets the person reorder the providers). */
   readonly sortable = input(false);
 
+  /**
+   * What the key spent this month, already formatted ("US$ 8,40"). Only the teacher's own keys
+   * have it: the card then leads with it, instead of how many functions use the provider.
+   */
+  readonly spent = input<string | null>(null);
+
   readonly action = output<ProviderCardAction>();
   /** The handle was used with the keyboard: the panel moves the card one place. */
   readonly moveRequested = output<-1 | 1>();
@@ -125,6 +135,9 @@ export class LlmProviderCardComponent {
       spent: Number(funds.remainingUsd) < 0,
     };
   });
+
+  /** The bar of the balance: only a key with a loaded balance has one. */
+  readonly meter = computed(() => (this.builtin() ? null : keyFundsMeter(this.card().funds)));
 
   readonly menuItems = computed<GenericMenuItem[]>(() => {
     const items: GenericMenuItem[] = [

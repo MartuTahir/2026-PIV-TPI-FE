@@ -1,19 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 
-import { GenericSkeleton } from '@2026-p4-fe/ui';
+import { GenericButton, GenericCallout, GenericSkeleton } from '@2026-p4-fe/ui';
 
 import { AuthService } from '../../../../core/auth/auth.service';
-import { TPipe } from '../../../../core/i18n';
+import { I18nPort, TPipe } from '../../../../core/i18n';
+import { httpStatusOf } from '../../../../core/models/problem-details.model';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
   LlmScope,
   MINE_SCOPE,
 } from '../../../admin/slices/09-llm-providers/data-access/llm-provider.models';
 import { LlmProvidersPanelComponent } from '../../../admin/slices/09-llm-providers/pages/llm-providers-panel/llm-providers-panel.component';
+import { AiConsumptionService } from '../../../admin/slices/17-ai-consumption/data-access/ai-consumption.service';
+import { formatUsd } from '../../../admin/slices/17-ai-consumption/data-access/decimal-usd';
 import { LlmFunctionsPanelComponent } from '../../../admin/slices/10-llm-models/pages/llm-functions-panel/llm-functions-panel.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { MyKeysConsumptionComponent } from '../my-keys-consumption/my-keys-consumption.component';
 import { CourseAiSectionNavComponent } from '../../ui/course-ai-section-nav/course-ai-section-nav.component';
 import { CourseAiSettingsComponent } from '../course-ai-settings/course-ai-settings.component';
 import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.component';
@@ -23,13 +25,14 @@ import { CourseAiPanelComponent } from '../course-ai-panel/course-ai-panel.compo
   selector: 'app-cohort-ai-settings-page',
   imports: [
     CourseAiPanelComponent,
+    GenericButton,
+    GenericCallout,
     GenericSkeleton,
     HelpHintComponent,
     CourseAiSectionNavComponent,
     CourseAiSettingsComponent,
     LlmFunctionsPanelComponent,
     LlmProvidersPanelComponent,
-    MyKeysConsumptionComponent,
     TPipe,
   ],
   templateUrl: './cohort-ai-settings-page.component.html',
@@ -41,11 +44,40 @@ export class CohortAiSettingsPageComponent {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  private readonly i18n = inject(I18nPort);
   readonly section: 'models' | 'providers' =
     this.route.snapshot.data['section'] === 'models' ? 'models' : 'providers';
 
   /** The keys a teacher manages here are their own, the same ones as in the account. */
   readonly mine = MINE_SCOPE;
+
+  /**
+   * What each of the teacher's keys spent this month: the cards show it, so it is only loaded
+   * where the keys are. A teacher without keys gets a 404, which is not an error.
+   */
+  readonly myKeys =
+    this.section === 'providers' ? inject(AiConsumptionService).myCredentialsResource() : null;
+
+  /** The spending could not be read (a 404 only means there is nothing to show). */
+  readonly consumptionFailed = computed(() => {
+    const error = this.myKeys?.error();
+    return !!error && httpStatusOf(error) !== 404;
+  });
+
+  /** The month's spending by key id, formatted, for the cards and their detail. */
+  readonly spentByKey = computed<Record<string, string>>(() => {
+    const funds = this.myKeys;
+    if (!funds || funds.error()) {
+      return {};
+    }
+    const locale = this.i18n.locale();
+    return Object.fromEntries(
+      (funds.value()?.items ?? []).map(item => [
+        item.credentialId,
+        formatUsd(item.periodSpentUsd ?? '0', locale),
+      ]),
+    );
+  });
 
   /** An ADMIN changes the platform models of the course; a teacher only reads them. */
   readonly isAdmin = computed(() => this.auth.currentUser()?.role === 'ADMIN');

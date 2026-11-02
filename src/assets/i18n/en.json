@@ -11344,6 +11344,8 @@
         "retry": "Retry",
         "topUpToast": "Funds added to {{ key }}.",
         "correctToast": "Balance of {{ key }} corrected.",
+        "previewTopUp": "It will be {{ amount }}",
+        "previewCorrect": "Difference from the estimate: {{ amount }}",
         "errors": {
           "amountRequired": "The amount is required.",
           "amountInvalid": "The amount must be a positive number with up to 4 decimals.",
@@ -13006,7 +13008,10 @@
           "kindEmbedding": "Embeddings",
           "usedBy": "Used by",
           "inCourse": "(in a course)",
-          "noUsage": "No function uses this provider."
+          "noUsage": "No function uses this provider.",
+          "consumption": "Usage",
+          "connection": "Connection",
+          "ofFunded": "of {{ funded }}"
         },
         "drawer": {
           "addTitle": "Add provider",

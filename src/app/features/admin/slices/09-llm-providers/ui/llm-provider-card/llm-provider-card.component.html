@@ -69,10 +69,29 @@
     />
   </div>
 
-  <div class="usage">
-    <p class="usage-line">{{ usageText() }}</p>
+  <div class="usage" [class.consumption]="spent() !== null">
+    @if (spent() !== null) {
+      <!-- Own keys: what it spent this month and what is left; who uses it is in the detail. -->
+      <p class="spent-line">
+        <span class="label">{{ 'courses.aiSettings.consumption.spent' | t }}</span>
+        <b class="amount">{{ spent() }}</b>
+      </p>
+    } @else {
+      <p class="usage-line">{{ usageText() }}</p>
+    }
     @if (balance(); as line) {
-      <p class="balance" [class.spent]="line.spent">{{ line.text }}</p>
+      <p class="balance" [class.spent]="line.spent || !!meter()?.depleted">{{ line.text }}</p>
+    }
+    @if (spent() !== null && meter(); as bar) {
+      <!-- The balance line above says the same in words, so the bar is only a picture. -->
+      <div
+        class="meter"
+        aria-hidden="true"
+        [class.warn]="!bar.depleted && bar.percent >= 80"
+        [class.out]="bar.depleted"
+      >
+        <i [style.width.%]="bar.percent"></i>
+      </div>
     }
   </div>
 </article>

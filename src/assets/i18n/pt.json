@@ -11477,6 +11477,8 @@
         "retry": "Tentar novamente",
         "topUpToast": "Saldo adicionado a {{ key }}.",
         "correctToast": "O saldo de {{ key }} foi corrigido.",
+        "previewTopUp": "Ficará em {{ amount }}",
+        "previewCorrect": "Diferença em relação à estimativa: {{ amount }}",
         "errors": {
           "amountRequired": "O valor é obrigatório.",
           "amountInvalid": "O valor deve ser um número positivo com até 4 casas decimais.",
@@ -13042,7 +13044,10 @@
           "kindEmbedding": "Embeddings",
           "usedBy": "Usado por",
           "inCourse": "(em um curso)",
-          "noUsage": "Nenhuma função usa este provedor."
+          "noUsage": "Nenhuma função usa este provedor.",
+          "consumption": "Consumo",
+          "connection": "Conexão",
+          "ofFunded": "de {{ funded }}"
         },
         "drawer": {
           "addTitle": "Adicionar fornecedor",

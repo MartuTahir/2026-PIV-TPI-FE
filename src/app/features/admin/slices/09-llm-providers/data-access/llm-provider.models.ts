@@ -314,3 +314,32 @@ export function modelKindLabel(kind: string, i18n: Pick<Translator, 't'>): strin
   }
   return kind || '—';
 }
+
+/** How much of the loaded balance of a key is spent, for the bar of the card and the detail. */
+export interface KeyFundsMeter {
+  /** Share of the loaded balance already spent, 0 to 100. */
+  readonly percent: number;
+  /** Nothing is left: the provider will refuse the calls of the key. */
+  readonly depleted: boolean;
+}
+
+/**
+ * The bar of a key: only a key with a loaded balance has one.
+ *
+ * @param funds approximate balance of the key, when llm-service sends it
+ * @returns the share spent, or null when no balance was ever loaded
+ */
+export function keyFundsMeter(funds: KeyFunds | null | undefined): KeyFundsMeter | null {
+  if (!funds?.lastMovement) {
+    return null;
+  }
+  const funded = Number(funds.fundedUsd);
+  if (!(funded > 0)) {
+    return null;
+  }
+  const remaining = Number(funds.remainingUsd);
+  return {
+    percent: Math.min(100, Math.max(0, Math.round(((funded - remaining) / funded) * 100))),
+    depleted: remaining <= 0,
+  };
+}
