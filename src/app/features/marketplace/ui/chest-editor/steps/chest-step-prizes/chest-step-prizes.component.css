@@ -80,9 +80,12 @@
   max-width: 100%;
 }
 
-/* The button lines up with the field, under the field's label; the hint can grow below. */
+/* The button lines up with the field, under its label; the hint and the error grow below. The
+   offset is one line of the label (the kit's .tpi-field: --fs-small, the inherited line height)
+   plus the kit's 5px field gap, so it follows a larger text size. The button sets its own size. */
 .coins-add generic-button {
-  margin-top: var(--space-5);
+  font-size: var(--fs-small);
+  margin-top: calc(1lh + 5px);
 }
 
 .filter-bar {
