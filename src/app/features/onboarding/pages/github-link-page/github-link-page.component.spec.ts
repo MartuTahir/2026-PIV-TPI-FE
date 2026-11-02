@@ -14,6 +14,7 @@ describe('GithubLinkPageComponent', () => {
   beforeEach(() => {
     gitLinkRequired.set(true);
     refreshFails = false;
+    listFails = false;
     onRefresh = (): void => undefined;
   });
 
@@ -30,13 +31,14 @@ describe('GithubLinkPageComponent', () => {
   let patchOnboardingClaims: ReturnType<typeof vi.fn>;
   let list: ReturnType<typeof vi.fn>;
   let refreshFails = false;
+  let listFails = false;
   let links: { provider: string; username: string; linkedAt: string }[];
   /** The OAuth callback left a notice for the providers list. */
   let hasNotice = false;
 
-  function setup(): void {
+  async function setup(): Promise<void> {
     navigate = vi.fn().mockResolvedValue(true);
-    list = vi.fn(() => of(links));
+    list = vi.fn(() => (listFails ? throwError(() => new Error('down')) : of(links)));
     patchOnboardingClaims = vi.fn();
     TestBed.configureTestingModule({
       imports: [GithubLinkPageComponent],
@@ -75,6 +77,8 @@ describe('GithubLinkPageComponent', () => {
     fixture = TestBed.createComponent(GithubLinkPageComponent);
     host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
   }
 
   function finishTour(): void {
@@ -93,11 +97,11 @@ describe('GithubLinkPageComponent', () => {
     hasNotice = false;
   });
 
-  it('leaves the read of the links to the providers list when it has a notice to show', () => {
+  it('leaves the read of the links to the providers list when it has a notice to show', async () => {
     onboardingPending = true;
     links = [];
     hasNotice = true;
-    setup();
+    await setup();
 
     // One read, by the list: the page would ignore its own answer while the notice is shown.
     expect(list).toHaveBeenCalledTimes(1);
@@ -106,10 +110,10 @@ describe('GithubLinkPageComponent', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('shows a loading state and enters when a provider is already linked', () => {
+  it('shows a loading state and enters when a provider is already linked', async () => {
     onboardingPending = false;
     links = [{ provider: 'GITHUB', username: 'ana', linkedAt: '2026-10-10T00:00:00Z' }];
-    setup();
+    await setup();
 
     expect(host.querySelector('generic-spinner')).not.toBeNull();
     expect(host.textContent).toContain(t('onboarding.entering'));
@@ -117,30 +121,40 @@ describe('GithubLinkPageComponent', () => {
     expect(navigate).toHaveBeenCalledWith('/dashboard');
   });
 
-  it('enters when the tour alone already closed onboarding', () => {
+  it('goes on with the tour when the links cannot be read', async () => {
+    onboardingPending = true;
+    links = [];
+    listFails = true;
+    await setup();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(host.textContent).toContain(t('onboarding.stepCount', { current: 1, total: 3 }));
+  });
+
+  it('enters when the tour alone already closed onboarding', async () => {
     onboardingPending = false;
     links = [];
-    setup();
+    await setup();
     finishTour();
 
     expect(navigate).toHaveBeenCalledWith('/dashboard');
     expect(host.textContent).not.toContain(t('onboarding.steps.repositories.body'));
   });
 
-  it('shows the provider step when a link is still required', () => {
+  it('shows the provider step when a link is still required', async () => {
     onboardingPending = true;
     links = [];
-    setup();
+    await setup();
     finishTour();
 
     expect(navigate).not.toHaveBeenCalled();
     expect(host.textContent).toContain(t('onboarding.steps.repositories.body'));
   });
 
-  it('shows named, locked progress steps and account highlights with a line icon', () => {
+  it('shows named, locked progress steps and account highlights with a line icon', async () => {
     onboardingPending = false;
     links = [];
-    setup();
+    await setup();
 
     const stepper = host.querySelector('generic-stepper');
     const stepButtons = stepper?.querySelectorAll('button');
@@ -157,10 +171,10 @@ describe('GithubLinkPageComponent', () => {
     expect(host.textContent).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 
-  it('shows security highlights on the second tour step', () => {
+  it('shows security highlights on the second tour step', async () => {
     onboardingPending = false;
     links = [];
-    setup();
+    await setup();
 
     const nextButton = Array.from(host.querySelectorAll('button')).find(
       item => item.textContent?.trim() === t('onboarding.next'),
@@ -173,10 +187,10 @@ describe('GithubLinkPageComponent', () => {
     expect(host.textContent).toContain(t('onboarding.steps.security.highlights.emailCode'));
   });
 
-  it('goes back one step at a time and has no back button on the first one', () => {
+  it('goes back one step at a time and has no back button on the first one', async () => {
     onboardingPending = false;
     links = [];
-    setup();
+    await setup();
     const find = (label: string): HTMLButtonElement | undefined =>
       Array.from(host.querySelectorAll('button')).find(item => item.textContent?.trim() === label);
 
@@ -192,10 +206,10 @@ describe('GithubLinkPageComponent', () => {
     expect(find(t('onboarding.back'))).toBeUndefined();
   });
 
-  it('puts the actions on the right, with Back before Continue', () => {
+  it('puts the actions on the right, with Back before Continue', async () => {
     onboardingPending = false;
     links = [];
-    setup();
+    await setup();
     Array.from(host.querySelectorAll('button'))
       .find(item => item.textContent?.trim() === t('onboarding.next'))
       ?.click();
@@ -207,10 +221,10 @@ describe('GithubLinkPageComponent', () => {
     expect(labels).toEqual([t('onboarding.back'), t('onboarding.continue')]);
   });
 
-  it('explains every provider and the invitation email in the repository step', () => {
+  it('explains every provider and the invitation email in the repository step', async () => {
     onboardingPending = true;
     links = [];
-    setup();
+    await setup();
     finishTour();
 
     expect(host.textContent).toContain(t('onboarding.stepCount', { current: 3, total: 3 }));
@@ -224,10 +238,10 @@ describe('GithubLinkPageComponent', () => {
     );
   });
 
-  it('shows a Vincular row for each of the three providers in the provider step', () => {
+  it('shows a Vincular row for each of the three providers in the provider step', async () => {
     onboardingPending = true;
     links = [];
-    setup();
+    await setup();
     finishTour();
 
     const labels = Array.from(host.querySelectorAll('app-linked-providers li strong')).map(item =>
@@ -247,10 +261,10 @@ describe('GithubLinkPageComponent', () => {
       fixture.detectChanges();
     }
 
-    beforeEach(() => {
+    beforeEach(async () => {
       onboardingPending = true;
       links = [];
-      setup();
+      await setup();
       finishTour();
     });
 
@@ -285,9 +299,9 @@ describe('GithubLinkPageComponent', () => {
       links = [];
     });
 
-    it('goes straight to the tour without listing links and drops the repositories step', () => {
+    it('goes straight to the tour without listing links and drops the repositories step', async () => {
       onboardingPending = false;
-      setup();
+      await setup();
 
       expect(list).not.toHaveBeenCalled();
       const stepper = host.querySelector('generic-stepper');
@@ -295,19 +309,19 @@ describe('GithubLinkPageComponent', () => {
       expect(host.textContent).toContain(t('onboarding.stepCount', { current: 1, total: 2 }));
     });
 
-    it('enters the dashboard once the server confirms the tour closed onboarding', () => {
+    it('enters the dashboard once the server confirms the tour closed onboarding', async () => {
       onboardingPending = false;
-      setup();
+      await setup();
       finishTour();
 
       expect(patchOnboardingClaims).toHaveBeenCalled();
       expect(navigate).toHaveBeenCalledWith('/dashboard');
     });
 
-    it('keeps onboarding pending and offers a retry when the refresh after the tour fails', () => {
+    it('keeps onboarding pending and offers a retry when the refresh after the tour fails', async () => {
       onboardingPending = true;
       refreshFails = true;
-      setup();
+      await setup();
       finishTour();
 
       expect(patchOnboardingClaims).not.toHaveBeenCalled();
@@ -325,9 +339,9 @@ describe('GithubLinkPageComponent', () => {
       expect(navigate).toHaveBeenCalledWith('/dashboard');
     });
 
-    it('shows the repositories step when an admin requires linking during the tour', () => {
+    it('shows the repositories step when an admin requires linking during the tour', async () => {
       onboardingPending = true;
-      setup();
+      await setup();
       onRefresh = (): void => gitLinkRequired.set(true);
       finishTour();
 
@@ -335,6 +349,8 @@ describe('GithubLinkPageComponent', () => {
       expect(host.textContent).toContain(t('onboarding.steps.repositories.body'));
       const stepper = host.querySelector('generic-stepper');
       expect(stepper?.textContent).toContain(t('onboarding.stepper.repositories'));
+      // The check was decided when the page opened: only the providers list reads the links.
+      expect(list).not.toHaveBeenCalledWith();
     });
   });
 });

@@ -1,63 +1,157 @@
 .student-progress {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--page-gap);
 }
 
-.page-head {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.course-name {
-  margin: 0;
-  font-weight: 600;
-}
-
-.subtitle,
 .hint {
   margin: 0;
   color: var(--tpi-text-secondary);
 }
 
-.progress-grid {
+.level-max {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.card-body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-  gap: 0.75rem;
-}
-
-.level-row {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 1rem;
-}
-
-.level-xp {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
   gap: 0.5rem;
 }
 
-.grade-head {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+.level-max-number {
+  font-weight: 600;
 }
 
-.card-link {
-  align-self: flex-start;
+/* The game card: level and map (plus the economy for staff) as columns split by a hairline. */
+.game {
+  --columns: 2;
+
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: var(--space-6);
+  margin-top: var(--space-4);
+}
+
+/* Staff also read the coins and lives of the student, between level and map. */
+.game.with-economy {
+  --columns: 3;
+}
+
+.game-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.game-part + .game-part {
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--tpi-border);
+}
+
+.level-xp {
+  min-width: 0;
+}
+
+.economy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Same distance from the card title as the columns of the other cards. */
+.agenda {
+  margin-top: var(--space-4);
+}
+
+/* Numbers in one line, each with its name above it. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.fact dt {
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-micro);
+}
+
+.fact dd {
+  margin: 0;
+  color: var(--tpi-text);
+  font-size: var(--fs-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The coursework card: one row per area, name and status, its numbers, the way to its tab. */
+.standing {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-4);
+}
+
+.standing-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 12rem) minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-6);
+  align-items: center;
+  padding-block: var(--space-4);
+}
+
+.standing-row + .standing-row {
+  border-top: 1px solid var(--tpi-border);
+}
+
+.standing-row:first-child {
+  padding-top: 0;
+}
+
+.standing-row:last-child {
+  padding-bottom: 0;
+}
+
+.row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.row-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.row-action {
+  justify-self: end;
+}
+
+@media (width <= 40rem) {
+  .game,
+  .game.with-economy {
+    --columns: 1;
+  }
+
+  .standing-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .row-action {
+    justify-self: start;
+  }
+
+  .game-part + .game-part {
+    padding-top: var(--space-4);
+    padding-left: 0;
+    border-top: 1px solid var(--tpi-border);
+    border-left: 0;
+  }
 }

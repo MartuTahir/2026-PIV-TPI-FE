@@ -185,34 +185,42 @@ describe('ChallengeDefinitionCardComponent', () => {
       expect(elementOf(fixture).querySelector('generic-callout[role="alert"]')).toBeNull();
     });
 
-    it('asks inline before SQL alone replaces the pick and keeps only SQL once confirmed', () => {
+    it('uses SQL as H2 beside Java without changing the other selection', () => {
       const store = TestBed.inject(TechnologySelectionStore);
-      fakeLanguageCatalog().options.set([option('java'), option('sql-query', { kind: 'neutral' })]);
+      fakeLanguageCatalog().options.set([
+        option('java', { language: 'JAVA' }),
+        option('angular', { kind: 'frontend' }),
+        option('sql-query', { kind: 'neutral' }),
+        option('h2', { kind: 'persistence' }),
+      ]);
       store.toggle('java', true);
+      store.toggle('angular', true);
       fixture.detectChanges();
-      boxes()[1]?.click();
+      boxes()[2]?.click();
       fixture.detectChanges();
-      expect(store.selection()).toEqual(['java']);
-      const alert = elementOf(fixture).querySelector('generic-callout[role="alert"]');
-      expect(alert?.textContent).toContain('Pasar a solo SQL');
-      alert?.querySelectorAll('button')[0]?.click();
-      fixture.detectChanges();
-      expect(store.selection()).toEqual(['sql-query']);
-      expect(boxes()[0]?.getAttribute('aria-disabled')).toBe('true');
+      expect(store.selection()).toEqual(['java', 'angular', 'h2']);
+      expect(boxes()[2]?.querySelector('.card-role')?.textContent?.trim()).toBe('Persistencia');
+      expect(elementOf(fixture).querySelector('generic-callout[role="alert"]')).toBeNull();
     });
 
-    it('cancels the SQL switch without changing selection', () => {
+    it('blocks SQL beside a non-Java technology without changing the selection', () => {
       const store = TestBed.inject(TechnologySelectionStore);
-      fakeLanguageCatalog().options.set([option('java'), option('sql-query', { kind: 'neutral' })]);
-      store.toggle('java', true);
+      fakeLanguageCatalog().options.set([
+        option('csharp', { language: 'CSHARP' }),
+        option('sql-query', { kind: 'neutral' }),
+        option('h2', { kind: 'persistence' }),
+      ]);
+      store.toggle('csharp', true);
       fixture.detectChanges();
       boxes()[1]?.click();
       fixture.detectChanges();
-      const alert = elementOf(fixture).querySelector('generic-callout[role="alert"]');
-      alert?.querySelectorAll('button')[1]?.click();
+      expect(boxes()[1]?.getAttribute('aria-disabled')).toBe('true');
+      boxes()[1]?.focus();
       fixture.detectChanges();
-      expect(store.selection()).toEqual(['java']);
-      expect(elementOf(fixture).querySelector('generic-callout[role="alert"]')).toBeNull();
+      expect(elementOf(fixture).querySelector('.feedback')?.textContent).toContain(
+        'marcá Java primero',
+      );
+      expect(store.selection()).toEqual(['csharp']);
     });
 
     it('uses SQL as the H2 database of a Java project and drops it when Java is unticked', () => {
@@ -232,6 +240,28 @@ describe('ChallengeDefinitionCardComponent', () => {
       boxes()[0]?.click();
       fixture.detectChanges();
       expect(store.selection()).toEqual([]);
+      expect(elementOf(fixture).textContent).toContain(
+        'Se desmarcó la base H2 porque requiere Java',
+      );
+    });
+
+    it('shows the catalog reason when H2 is unavailable beside Java', () => {
+      const store = TestBed.inject(TechnologySelectionStore);
+      fakeLanguageCatalog().options.set([
+        option('java', { language: 'JAVA' }),
+        option('sql-query', { kind: 'neutral' }),
+        option('h2', { kind: 'persistence', available: false, reason: 'Falta la plantilla base' }),
+      ]);
+      store.toggle('java', true);
+      fixture.detectChanges();
+      boxes()[1]?.focus();
+      fixture.detectChanges();
+      expect(boxes()[1]?.getAttribute('aria-disabled')).toBe('true');
+      expect(elementOf(fixture).querySelector('.feedback')?.textContent).toContain(
+        'Falta la plantilla base',
+      );
+      boxes()[1]?.click();
+      expect(store.selection()).toEqual(['java']);
     });
 
     it('shows an unavailable technology disabled with the reason the catalog published', () => {
