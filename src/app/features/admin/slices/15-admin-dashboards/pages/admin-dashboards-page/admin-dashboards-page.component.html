@@ -278,7 +278,7 @@
           @if (userActivityWindowChartPoints().length > 0) {
             <generic-card class="chart-card" fill stack>
               <app-dashboard-accessible-chart
-                chartType="donut"
+                chartType="bar"
                 [heading]="'admin.dashboards.users.activityWindowChart' | t"
                 [caption]="'admin.dashboards.users.caption' | t"
                 [chartData]="userActivityWindowChartPoints()"
