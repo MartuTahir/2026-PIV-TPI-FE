@@ -24485,13 +24485,16 @@
       "NO_EXAMS": "Sem exames"
     }
   },
+  "desktopGate": {
+    "title": "Esta seção requer um computador",
+    "note": "Não está disponível em celulares, tablets nem telas pequenas.",
+    "action": "Voltar aos meus cursos"
+  },
   "roadmapShell": {
     "streak": "{{ n }} dias consecutivos",
     "streakBest": "Sequência máxima: {{ n }} dias",
     "streakLost": "Sem sequência",
-    "lives": "{{ filled }} de {{ max }} vidas",
-    "desktopTitle": "Esta seção requer um computador",
-    "desktopNote": "O editor e o mapa não funcionam em telas pequenas."
+    "lives": "{{ filled }} de {{ max }} vidas"
   },
   "teacherHome": {
     "bar": "VISÃO DO PROFESSOR",

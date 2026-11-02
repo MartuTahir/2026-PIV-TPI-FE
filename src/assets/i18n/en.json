@@ -24502,13 +24502,16 @@
     "noneToEquipTitle": "You have no items to equip right now",
     "noneToEquipBody": "Items that are in use or already spent do not show up here."
   },
+  "desktopGate": {
+    "title": "This section requires a computer",
+    "note": "It is not available on phones, tablets or small screens.",
+    "action": "Back to my courses"
+  },
   "roadmapShell": {
     "streak": "{{ n }} day streak",
     "streakBest": "Best streak: {{ n }} days",
     "streakLost": "No streak yet",
-    "lives": "{{ filled }} of {{ max }} lives",
-    "desktopTitle": "This section requires a computer",
-    "desktopNote": "The editor and the map do not work on small screens."
+    "lives": "{{ filled }} of {{ max }} lives"
   },
   "teacherHome": {
     "bar": "TEACHER VIEW",

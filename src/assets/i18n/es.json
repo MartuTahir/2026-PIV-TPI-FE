@@ -24502,13 +24502,16 @@
     "noneToEquipTitle": "No tenés ítems para equipar ahora",
     "noneToEquipBody": "Los ítems que están en uso o que ya se gastaron no aparecen acá."
   },
+  "desktopGate": {
+    "title": "Esta sección requiere una computadora",
+    "note": "No está disponible en celulares, tablets ni pantallas chicas.",
+    "action": "Volver a mis cursos"
+  },
   "roadmapShell": {
     "streak": "{{ n }} días de racha",
     "streakBest": "Racha máxima: {{ n }} días",
     "streakLost": "Sin racha",
-    "lives": "{{ filled }} de {{ max }} vidas",
-    "desktopTitle": "Esta sección requiere una computadora",
-    "desktopNote": "El editor y el mapa no funcionan en pantallas chicas."
+    "lives": "{{ filled }} de {{ max }} vidas"
   },
   "teacherHome": {
     "bar": "VISTA DEL PROFESOR",
