@@ -15616,7 +15616,6 @@
     },
     "studentProgress": {
       "title": "My progress",
-      "subtitle": "Your progress, economy and results in this course.",
       "errorTitle": "We could not load this section",
       "errorHint": "Try again in a few seconds.",
       "retry": "Retry",
@@ -15624,12 +15623,10 @@
         "title": "Roadmap progress",
         "xp": "Total XP",
         "streak": "Current streak",
-        "bestStreak": "Best streak: {{ days }} days",
-        "completed": "Completed nodes",
-        "completion": "Roadmap completion",
         "locked": "{{ count }} locked nodes",
         "empty": "There is no roadmap progress yet.",
-        "open": "Open the roadmap"
+        "open": "Open the roadmap",
+        "nodesOf": "{{ done }} of {{ total }} nodes completed"
       },
       "level": {
         "title": "Level and experience",
@@ -15642,16 +15639,13 @@
       },
       "account": {
         "title": "Course economy",
-        "coins": "Coins",
-        "lives": "Lives",
-        "empty": "The course account is not available yet."
+        "empty": "The course account is not available yet.",
+        "livesOf": "{{ lives }} of {{ max }} lives",
+        "coinsLabel": "Coins:",
+        "coinsUnit": "coins"
       },
       "grade": {
         "title": "Grade",
-        "threshold": "Passing score: {{ score }}",
-        "passed": "Passed",
-        "failed": "Failed",
-        "pending": "Pending",
         "pendingCorrection": "Pending correction",
         "untitled": "Untitled challenge",
         "noChallenges": "There are no graded challenges yet.",
@@ -15674,27 +15668,33 @@
           "gradedEmpty": "There are no graded challenges yet.",
           "ungradedEmpty": "There are no challenges left to grade.",
           "close": "Close"
-        }
+        },
+        "current": "Current grade",
+        "passed": "Passed",
+        "failed": "Failed",
+        "pending": "Pending",
+        "inCorrection": "Awaiting correction"
       },
       "attendance": {
         "title": "Attendance",
         "percent": "Attendance",
-        "classes": "Classes given",
-        "absences": "Absences",
         "flagged": "You reached the course absence threshold.",
         "flaggedStaff": "The student reached the course absence threshold.",
         "empty": "There is no attendance recorded yet.",
-        "open": "View my attendance"
+        "open": "View my attendance",
+        "absences": "Absences",
+        "classes": "Classes held"
       },
       "ranking": {
         "title": "Ranking",
-        "position": "Position",
-        "percentile": "Percentile",
         "zoneP90": "Top 10%",
         "zoneP10": "Bottom 10%",
         "zoneNone": "No zone",
         "empty": "The ranking is not available yet.",
-        "open": "View ranking"
+        "open": "View ranking",
+        "position": "Place",
+        "percentile": "Percentile",
+        "ofTotal": "{{ position }} of {{ total }}"
       },
       "agenda": {
         "title": "Upcoming challenges",
@@ -15759,17 +15759,17 @@
           "summary": "{{ level }} · Factors: {{ count }}"
         }
       },
-      "summary": {
-        "roadmap": "XP: {{ xp }} · Nodes: {{ done }} / {{ total }}",
-        "level": "Level {{ level }} · XP: {{ current }} / {{ required }}",
-        "levelMax": "Level {{ level }} · Max level",
-        "levelOnly": "Level {{ level }}",
-        "account": "Coins: {{ coins }} · Lives: {{ lives }} / {{ max }}",
-        "grade": "Grade: {{ score }} · Passed: {{ passed }} · Failed: {{ failed }}",
-        "gradeNoScore": "Passed: {{ passed }} · Failed: {{ failed }}",
-        "attendance": "Attendance: {{ percent }}% · Absences: {{ absences }}",
-        "attendanceNoPercent": "Classes given: {{ classes }} · Absences: {{ absences }}",
-        "ranking": "Position: {{ position }} / {{ total }} · Percentile: {{ percentile }}"
+      "activity": {
+        "weekXp": "XP this week",
+        "day": "day",
+        "days": "days",
+        "bestStreak": "Best streak"
+      },
+      "game": {
+        "title": "Your game in this course"
+      },
+      "standing": {
+        "title": "Your coursework"
       }
     }
   },
@@ -29954,7 +29954,6 @@
     "reviewed": "Reviewed",
     "allReviewed": {
       "title": "Attempt reviewed",
-
       "back": "Back to the integrity review"
     },
     "flagsExplanation": "Open integrity alerts on this answer, such as text pasted from outside or leaving the exam. They do not change the grade: review them in Integrity review.",
@@ -30312,6 +30311,14 @@
           "forbidden": {
             "title": "You don't have access to the weekly XP",
             "description": "It's available to whoever manages the course and to the teacher who owns the cohort."
+          },
+          "own": {
+            "title": "Your XP per week",
+            "caption": "Your XP per week over the last {{ weeks }} weeks, up to {{ to }}",
+            "period": "Last {{ weeks }} weeks, up to {{ to }}.",
+            "noData": {
+              "description": "Once you earn XP in this course, you will see it here week by week."
+            }
           }
         },
         "error": {

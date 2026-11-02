@@ -15616,7 +15616,6 @@
     },
     "studentProgress": {
       "title": "Mi progreso",
-      "subtitle": "Tu avance, tu economía y tus resultados en este curso.",
       "errorTitle": "No pudimos cargar esta sección",
       "errorHint": "Probá de nuevo en unos segundos.",
       "retry": "Reintentar",
@@ -15624,12 +15623,10 @@
         "title": "Progreso en el mapa",
         "xp": "XP total",
         "streak": "Racha actual",
-        "bestStreak": "Mejor racha: {{ days }} días",
-        "completed": "Nodos completados",
-        "completion": "Avance del mapa",
         "locked": "{{ count }} nodos bloqueados",
         "empty": "Todavía no hay progreso en el mapa.",
-        "open": "Abrir el mapa"
+        "open": "Abrir el mapa",
+        "nodesOf": "{{ done }} de {{ total }} nodos completados"
       },
       "level": {
         "title": "Nivel y experiencia",
@@ -15642,16 +15639,13 @@
       },
       "account": {
         "title": "Economía del curso",
-        "coins": "Monedas",
-        "lives": "Vidas",
-        "empty": "La cuenta del curso todavía no está disponible."
+        "empty": "La cuenta del curso todavía no está disponible.",
+        "livesOf": "{{ lives }} de {{ max }} vidas",
+        "coinsLabel": "Monedas:",
+        "coinsUnit": "monedas"
       },
       "grade": {
         "title": "Calificación",
-        "threshold": "Aprobación: {{ score }}",
-        "passed": "Aprobados",
-        "failed": "Desaprobados",
-        "pending": "Pendientes",
         "pendingCorrection": "Corrección pendiente",
         "untitled": "Desafío sin título",
         "noChallenges": "Todavía no hay desafíos calificados.",
@@ -15674,27 +15668,33 @@
           "gradedEmpty": "Todavía no hay desafíos corregidos.",
           "ungradedEmpty": "No hay desafíos sin corregir.",
           "close": "Cerrar"
-        }
+        },
+        "current": "Nota actual",
+        "passed": "Aprobados",
+        "failed": "Desaprobados",
+        "pending": "Pendientes",
+        "inCorrection": "En corrección"
       },
       "attendance": {
         "title": "Asistencia",
         "percent": "Asistencia",
-        "classes": "Clases dadas",
-        "absences": "Faltas",
         "flagged": "Alcanzaste el umbral de faltas del curso.",
         "flaggedStaff": "Alcanzó el umbral de faltas del curso.",
         "empty": "Todavía no hay asistencias registradas.",
-        "open": "Ver mi asistencia"
+        "open": "Ver mi asistencia",
+        "absences": "Faltas",
+        "classes": "Clases dadas"
       },
       "ranking": {
         "title": "Ranking",
-        "position": "Posición",
-        "percentile": "Percentil",
         "zoneP90": "Top 10%",
         "zoneP10": "Último 10%",
         "zoneNone": "Sin zona",
         "empty": "El ranking todavía no está disponible.",
-        "open": "Ver ranking"
+        "open": "Ver ranking",
+        "position": "Puesto",
+        "percentile": "Percentil",
+        "ofTotal": "{{ position }} de {{ total }}"
       },
       "agenda": {
         "title": "Próximos desafíos",
@@ -15759,17 +15759,17 @@
           "summary": "{{ level }} · Factores: {{ count }}"
         }
       },
-      "summary": {
-        "roadmap": "XP: {{ xp }} · Nodos: {{ done }} / {{ total }}",
-        "level": "Nivel {{ level }} · XP: {{ current }} / {{ required }}",
-        "levelMax": "Nivel {{ level }} · Nivel máximo",
-        "levelOnly": "Nivel {{ level }}",
-        "account": "Monedas: {{ coins }} · Vidas: {{ lives }} / {{ max }}",
-        "grade": "Nota: {{ score }} · Aprobados: {{ passed }} · Desaprobados: {{ failed }}",
-        "gradeNoScore": "Aprobados: {{ passed }} · Desaprobados: {{ failed }}",
-        "attendance": "Asistencia: {{ percent }}% · Faltas: {{ absences }}",
-        "attendanceNoPercent": "Clases dadas: {{ classes }} · Faltas: {{ absences }}",
-        "ranking": "Posición: {{ position }} / {{ total }} · Percentil: {{ percentile }}"
+      "activity": {
+        "weekXp": "XP esta semana",
+        "day": "día",
+        "days": "días",
+        "bestStreak": "Mejor racha"
+      },
+      "game": {
+        "title": "Tu juego en el curso"
+      },
+      "standing": {
+        "title": "Tu cursada"
       }
     }
   },
@@ -29954,7 +29954,6 @@
     "reviewed": "Revisada",
     "allReviewed": {
       "title": "Intento revisado",
-
       "back": "Volver a la revisión de integridad"
     },
     "flagsExplanation": "Alertas de integridad abiertas en esta respuesta, como texto pegado de afuera o salidas del examen. No cambian la nota: revisalas en Revisión de integridad.",
@@ -30312,6 +30311,14 @@
           "forbidden": {
             "title": "No tenés acceso a la XP semanal",
             "description": "La ven quienes administran el curso y quien lo dicta, si es dueño de la cohorte."
+          },
+          "own": {
+            "title": "Tu XP por semana",
+            "caption": "Tu XP por semana en las últimas {{ weeks }} semanas, hasta el {{ to }}",
+            "period": "Últimas {{ weeks }} semanas, hasta el {{ to }}.",
+            "noData": {
+              "description": "Cuando sumes XP en el curso, la vas a ver acá semana a semana."
+            }
           }
         },
         "error": {
