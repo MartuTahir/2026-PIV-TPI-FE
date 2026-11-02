@@ -19747,6 +19747,7 @@
         "searchChallenge": "Buscar desafío",
         "searchChallengePlaceholder": "Buscar por nombre...",
         "noChallengesFound": "No se encontraron desafíos",
+        "submissions": "Ver entregas",
         "reviewQueue": "Entregas a revisar",
         "recalculate": "Recalcular notas"
       },
@@ -22413,7 +22414,7 @@
     "answer": "Respuesta",
     "help": {
       "title": "Corrección de preguntas abiertas",
-      "step1": "Acá están las respuestas abiertas de tus cuestionarios, agrupadas por desafío. No se muestra quién las escribió, para que la corrección sea justa.",
+      "step1": "Las respuestas abiertas están agrupadas por cuestionario. Al entrar se muestra una respuesta por vez, con su pregunta y los criterios de evaluación disponibles.",
       "step2": "Las sugerencias de la IA solo las ves vos: el alumno ve únicamente la nota y la devolución que le escribas."
     },
     "title": "Corrección de preguntas abiertas",
@@ -22438,6 +22439,15 @@
     "gradeLabel": "Nota (0 a {{ max }})",
     "saving": "Guardando...",
     "settle": "Asentar nota",
+    "saveAndContinue": "Guardar y continuar",
+    "saveAndFinish": "Guardar y finalizar",
+    "saveChange": "Guardar cambio",
+    "leave": {
+      "title": "¿Salir sin guardar la corrección?",
+      "message": "Hay notas o devoluciones sin guardar. Si sales de esta sección se perderán esos cambios.",
+      "confirm": "Salir sin guardar",
+      "cancel": "Seguir corrigiendo"
+    },
     "historyTitle": "Historial auditado de corrección",
     "historyLoading": "Cargando historial...",
     "errorTitle": "No pudimos completar la corrección",
@@ -22463,32 +22473,37 @@
     "group": {
       "untitled": "Desafío sin nombre ({{ position }})",
       "teacherDue": "Tu plazo vence {{ timeLeft }}; después, las respuestas pasan a la IA",
-      "teacherDueWithDate": "Tu plazo vence {{ timeLeft }} ({{ when }})",
       "closes": "La corrección cierra {{ timeLeft }}",
-      "closesWithDate": "La corrección cierra {{ timeLeft }} ({{ when }})",
       "progressLabel": "Avance de la corrección",
       "progress": "{{ done }} de {{ total }} corregidas"
     },
-    "card": {
-      "pending": "{{ count }} por corregir",
-      "period": "Se tomó del {{ from }} al {{ to }}",
-      "until": "Entregas hasta el {{ to }}",
-      "since": "Abierto desde el {{ from }}",
-      "done": "Todo corregido",
-      "start": "Corregir",
-      "review": "Ver corregidas",
-      "urgent": "Vence {{ timeLeft }}",
-      "actionOn": "{{ action }}: {{ subject }}"
-    },
     "focus": {
-      "back": "Volver",
+      "backToTracking": "Volver al seguimiento de entregas",
+      "backToGrades": "Volver a calificaciones",
+      "questionPosition": "Pregunta {{ position }} de {{ total }}",
+      "studentAnswer": "Respuesta del estudiante",
+      "completedAnswers": "Respuestas corregidas",
       "criteriaColumn": "Cómo corregirla",
       "rubric": "Tu rúbrica",
       "position": "Respuesta {{ position }} de {{ total }}",
       "student": "Alumno: {{ name }}",
       "gradedBadge": "Corregida",
       "doneTitle": "¡Listo! Corregiste todas las respuestas de este desafío",
-      "nextChallenge": "Seguir con {{ title }}"
+      "nextChallenge": "Seguir con {{ title }}",
+      "status": "Respuesta {{ position }} de {{ total }} · {{ done }} corregidas · {{ left }} pendientes",
+      "stripLabel": "Respuestas de este desafío",
+      "previous": "Anterior",
+      "previousLabel": "Respuesta anterior",
+      "next": "Siguiente",
+      "nextLabel": "Respuesta siguiente",
+      "stripHint": "Tocá una respuesta para verla o corregirla de nuevo.",
+      "chipScore": "{{ points }}/{{ scale }}",
+      "chipPending": "Pendiente",
+      "chipGradedLabel": "Respuesta {{ position }}, corregida: {{ points }} de {{ scale }}",
+      "chipPendingLabel": "Respuesta {{ position }}, pendiente",
+      "savedNext": "Guardada: {{ points }} de {{ max }}. Ahora respuesta {{ position }} de {{ total }}.",
+      "savedLast": "Guardada: {{ points }} de {{ max }}. No quedan respuestas pendientes.",
+      "savedChange": "Cambio guardado: {{ points }} de {{ max }}."
     },
     "row": {
       "suspect": "Sospechosa",
@@ -22531,7 +22546,7 @@
       "sent": "Lo que le escribiste al alumno",
       "none": "Sin devolución: el alumno solo ve la nota.",
       "label": "Devolución para el alumno (opcional)",
-      "hint": "Es lo único de la corrección que ve el alumno.",
+      "hint": "El estudiante verá la nota y esta devolución.",
       "useAsBase": "Usar la justificación de la IA como base",
       "replaceTitle": "¿Reemplazar la devolución?",
       "replaceMessage": "Se borra lo que escribiste y se pone la justificación de la IA para que la edites.",
@@ -22561,23 +22576,6 @@
       "max": "Máximo",
       "set": "Poner {{ value }} de nota"
     },
-    "view": {
-      "label": "Vista de los desafíos por corregir",
-      "cards": "Tarjetas",
-      "cardsTitle": "Ver los desafíos como tarjetas",
-      "list": "Lista",
-      "listTitle": "Ver los desafíos en una tabla"
-    },
-    "table": {
-      "challenge": "Desafío",
-      "pending": "Estado",
-      "progress": "Corregidas",
-      "teacherDue": "Tu plazo vence",
-      "closes": "La corrección cierra",
-      "action": "Acción"
-    },
-    "listNoun": "desafíos",
-    "listPagination": "Páginas de desafíos por corregir",
     "errors": {
       "forbidden": "No tenés permiso para corregir esta respuesta.",
       "notAvailable": "Esta respuesta no está disponible para corregir desde esta cuenta.",

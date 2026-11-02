@@ -56,10 +56,11 @@
         [challengeId]="challengeFilter()"
         [(viewMode)]="viewMode"
         [canExport]="visibleRows().length > 0"
-        [correctionsLink]="correctionsLink()"
+        [submissionItems]="submissionItems()"
         [reviewQueueLink]="reviewQueueLink()"
         [recalculationLink]="recalculationLink()"
         (challengeChange)="setChallengeFilter($event)"
+        (submissionsRequested)="openSubmissions($event)"
         (exportRequested)="exportCsv()"
       />
 

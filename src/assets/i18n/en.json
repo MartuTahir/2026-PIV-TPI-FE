@@ -19747,6 +19747,7 @@
         "searchChallenge": "Search challenge",
         "searchChallengePlaceholder": "Search by title...",
         "noChallengesFound": "No challenges found",
+        "submissions": "View submissions",
         "reviewQueue": "Submissions to review",
         "recalculate": "Recalculate grades"
       },
@@ -22413,7 +22414,7 @@
     "answer": "Answer",
     "help": {
       "title": "Open answer grading",
-      "step1": "Here are the open answers of your quizzes, grouped by challenge. Who wrote them is not shown, so the grading stays fair.",
+      "step1": "Open answers are grouped by quiz. Open a quiz to grade one answer at a time, with its question and the available grading criteria.",
       "step2": "Only you see the AI suggestions: the student only sees the grade and the feedback you write."
     },
     "title": "Open answer grading",
@@ -22438,6 +22439,15 @@
     "gradeLabel": "Grade (0 to {{ max }})",
     "saving": "Saving...",
     "settle": "Settle grade",
+    "saveAndContinue": "Save and continue",
+    "saveAndFinish": "Save and finish",
+    "saveChange": "Save change",
+    "leave": {
+      "title": "Leave without saving the correction?",
+      "message": "Some grades or feedback have not been saved. Leaving this section will discard those changes.",
+      "confirm": "Leave without saving",
+      "cancel": "Continue grading"
+    },
     "historyTitle": "Audited grading history",
     "historyLoading": "Loading history...",
     "errorTitle": "We could not complete grading",
@@ -22463,32 +22473,37 @@
     "group": {
       "untitled": "Untitled challenge ({{ position }})",
       "teacherDue": "Your deadline ends {{ timeLeft }}; after that, the answers go to the AI",
-      "teacherDueWithDate": "Your deadline ends {{ timeLeft }} ({{ when }})",
       "closes": "Grading closes {{ timeLeft }}",
-      "closesWithDate": "Grading closes {{ timeLeft }} ({{ when }})",
       "progressLabel": "Grading progress",
       "progress": "{{ done }} of {{ total }} graded"
     },
-    "card": {
-      "pending": "{{ count }} to grade",
-      "period": "Taken from {{ from }} to {{ to }}",
-      "until": "Submissions until {{ to }}",
-      "since": "Open since {{ from }}",
-      "done": "All graded",
-      "start": "Grade",
-      "review": "See graded",
-      "urgent": "Due {{ timeLeft }}",
-      "actionOn": "{{ action }}: {{ subject }}"
-    },
     "focus": {
-      "back": "Back",
+      "backToTracking": "Back to submissions tracking",
+      "backToGrades": "Back to grades",
+      "questionPosition": "Question {{ position }} of {{ total }}",
+      "studentAnswer": "Student answer",
+      "completedAnswers": "Graded answers",
       "criteriaColumn": "How to grade it",
       "rubric": "Your rubric",
       "position": "Answer {{ position }} of {{ total }}",
       "student": "Student: {{ name }}",
       "gradedBadge": "Graded",
       "doneTitle": "Done! You graded every answer of this challenge",
-      "nextChallenge": "Continue with {{ title }}"
+      "nextChallenge": "Continue with {{ title }}",
+      "status": "Answer {{ position }} of {{ total }} · {{ done }} graded · {{ left }} pending",
+      "stripLabel": "Answers of this challenge",
+      "previous": "Previous",
+      "previousLabel": "Previous answer",
+      "next": "Next",
+      "nextLabel": "Next answer",
+      "stripHint": "Select an answer to see it or grade it again.",
+      "chipScore": "{{ points }}/{{ scale }}",
+      "chipPending": "Pending",
+      "chipGradedLabel": "Answer {{ position }}, graded: {{ points }} of {{ scale }}",
+      "chipPendingLabel": "Answer {{ position }}, pending",
+      "savedNext": "Saved: {{ points }} of {{ max }}. Now answer {{ position }} of {{ total }}.",
+      "savedLast": "Saved: {{ points }} of {{ max }}. No pending answers left.",
+      "savedChange": "Change saved: {{ points }} of {{ max }}."
     },
     "row": {
       "suspect": "Suspicious",
@@ -22531,7 +22546,7 @@
       "sent": "What you wrote to the student",
       "none": "No feedback: the student only sees the grade.",
       "label": "Feedback for the student (optional)",
-      "hint": "It is the only part of the correction the student sees.",
+      "hint": "The student will see the grade and this feedback.",
       "useAsBase": "Use the AI justification as a starting point",
       "replaceTitle": "Replace the feedback?",
       "replaceMessage": "What you wrote is deleted and the AI justification is put in its place for you to edit.",
@@ -22561,23 +22576,6 @@
       "max": "Maximum",
       "set": "Set the grade to {{ value }}"
     },
-    "view": {
-      "label": "View of the challenges to grade",
-      "cards": "Cards",
-      "cardsTitle": "Show the challenges as cards",
-      "list": "List",
-      "listTitle": "Show the challenges in a table"
-    },
-    "table": {
-      "challenge": "Challenge",
-      "pending": "Status",
-      "progress": "Graded",
-      "teacherDue": "Your deadline",
-      "closes": "Grading closes",
-      "action": "Action"
-    },
-    "listNoun": "challenges",
-    "listPagination": "Pages of challenges to grade",
     "errors": {
       "forbidden": "You do not have permission to grade this answer.",
       "notAvailable": "This answer is not available for grading from this account.",
