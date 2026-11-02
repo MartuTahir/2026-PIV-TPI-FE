@@ -25497,7 +25497,12 @@
         "priority": "Prioridad",
         "priorityHint": "Número entero desde 1. Las más altas se corrigen primero.",
         "noParams": "Esta evaluación no tiene parámetros para configurar.",
-        "remove": "Quitar del plan"
+        "remove": "Quitar del plan",
+        "removeConfirm": {
+          "title": "¿Quitar del plan?",
+          "message": "Se quita esta evaluación del plan y se pierde lo que escribiste en ella.",
+          "confirm": "Quitar"
+        }
       },
       "prompt": {
         "title": "Prompt de la IA",

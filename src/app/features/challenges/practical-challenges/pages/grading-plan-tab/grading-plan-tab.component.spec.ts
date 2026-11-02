@@ -200,6 +200,34 @@ describe('GradingPlanTabComponent', () => {
     expect(tab().pendingPreset()).toBeNull();
   });
 
+  it('asks before taking an evaluation out of the plan, and keeps it if the teacher cancels', () => {
+    render();
+    const before = tab().draft()?.items.length;
+
+    tab().askRemoveItem(0);
+
+    expect(tab().removalIndex()).toBe(0);
+    expect(tab().draft()?.items.length).toBe(before);
+
+    tab().cancelRemoveItem();
+    expect(tab().removalIndex()).toBeNull();
+    expect(tab().draft()?.items.length).toBe(before);
+
+    tab().askRemoveItem(0);
+    tab().confirmRemoveItem();
+    expect(tab().removalIndex()).toBeNull();
+    expect(tab().draft()?.items.length).toBe((before ?? 0) - 1);
+  });
+
+  it('asks nothing while a save is in flight', () => {
+    render();
+    tab().saving.set(true);
+
+    tab().askRemoveItem(0);
+
+    expect(tab().removalIndex()).toBeNull();
+  });
+
   it('explains the built-in level of the starting point, and says nothing for Personalizada', () => {
     service['presets'].mockReturnValue(resource({ language: 'JAVA', presets: [TEST_PRESET] }));
     render();

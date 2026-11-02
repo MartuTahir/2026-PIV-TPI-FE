@@ -25497,7 +25497,12 @@
         "priority": "Priority",
         "priorityHint": "Whole number from 1. Higher ones are graded first.",
         "noParams": "This evaluation has no parameters to configure.",
-        "remove": "Remove from the plan"
+        "remove": "Remove from the plan",
+        "removeConfirm": {
+          "title": "Remove it from the plan?",
+          "message": "This evaluation leaves the plan and what you wrote in it is lost.",
+          "confirm": "Remove"
+        }
       },
       "prompt": {
         "title": "AI prompt",
