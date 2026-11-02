@@ -103,6 +103,7 @@ export class ChatPeopleNamesService {
   }
 
   private fetch(ids: readonly string[]): void {
+    // error-toast-exempt: a background read; on a failure the callers keep their own fallback.
     this.http
       .get<readonly ChatPersonName[] | null>(PEOPLE_API, {
         params: { ids: ids.join(',') },

@@ -19,6 +19,7 @@ import {
   GenericButton,
   GenericButtonStyle,
   GenericCallout,
+  GenericConfirmModal,
   GenericImportButton,
   GenericInput,
   GenericOtpInput,
@@ -43,6 +44,7 @@ import { PasswordStrength } from '../../ui/password-strength/password-strength';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { NAMES_MAX_LENGTH, passwordFitsLimit } from '../../data-access/account-field-limits';
 import { invitationErrorMessage } from '../../data-access/invitation-errors';
+import { isSameEmail } from '../../data-access/invitation-session';
 import { consumeInvitationToken } from '../../data-access/invitation-token';
 import {
   StaffInvitationPeek,
@@ -50,7 +52,8 @@ import {
 } from '../../data-access/staff-invitation.service';
 import { TermsAcceptanceComponent } from '../../ui/terms-acceptance/terms-acceptance.component';
 
-type InvitationState = 'confirm' | 'loading' | 'register' | 'otp' | 'login' | 'signIn' | 'error';
+type InvitationState =
+  'confirm' | 'loading' | 'otherSession' | 'register' | 'otp' | 'login' | 'signIn' | 'error';
 
 /** The registration form is two screens: the details first, then the optional photo. */
 type RegisterPhase = 'data' | 'photo';
@@ -103,6 +106,7 @@ function isTransientFailure(error: unknown): boolean {
     GenericButton,
     GenericButtonStyle,
     GenericCallout,
+    GenericConfirmModal,
     GenericImportButton,
     GenericInput,
     GenericOtpInput,
@@ -186,11 +190,30 @@ export class StaffInvitationComponent {
   /** The invited address, shown read-only: the invitation fixes it. */
   protected readonly email = computed(() => this.invitation()?.email ?? '');
 
+  protected readonly loggingOut = signal(false);
+  protected readonly logoutConfirmOpen = signal(false);
+
+  /** Email of the session this browser holds. Null with no session, or while a gate hides `/me`. */
+  protected readonly sessionEmail = computed(() => this.authService.currentUser()?.email ?? null);
+
+  /**
+   * The browser holds the session of another account. The invitation opens none, so that session
+   * would still be there at the end and the sign-in link would land on it instead of the login.
+   * A session whose email is unknown counts: nothing proves it belongs to the invited person.
+   */
+  protected readonly hasOtherSession = computed(() => {
+    if (!this.authService.isAuthenticated()) return false;
+    const session = this.sessionEmail();
+    const invited = this.invitation()?.email;
+    return session === null || invited === undefined || !isSameEmail(session, invited);
+  });
+
   /** Step of the progress strip for the screen on screen; none for the error screen. */
   protected readonly stepperStep = computed<InvitationStep | null>(() => {
     switch (this.state()) {
       case 'confirm':
       case 'loading':
+      case 'otherSession':
         return 'invitation';
       case 'register':
         return this.registerPhase() === 'data' ? 'data' : 'photo';
@@ -379,14 +402,34 @@ export class StaffInvitationComponent {
       next: response => {
         this.busy.set(false);
         this.invitation.set(response);
-        if (response.nextStep === 'register') this.go(() => this.state.set('register'));
-        else if (response.nextStep === 'sign_in') this.go(() => this.state.set('signIn'));
-        else this.showInvalid();
+        if (this.hasOtherSession()) this.go(() => this.state.set('otherSession'));
+        else this.continueToNextStep();
       },
       error: (error: unknown) => {
         this.busy.set(false);
         this.showFailure(error, 'confirm');
       },
+    });
+  }
+
+  /** Moves to the screen the account needs. */
+  protected continueToNextStep(): void {
+    const nextStep = this.invitation()?.nextStep;
+    if (nextStep === 'register') this.go(() => this.state.set('register'));
+    else if (nextStep === 'sign_in') this.go(() => this.state.set('signIn'));
+    else this.showInvalid();
+  }
+
+  /** Closes the other account's session. The token stays in memory, so the invitation goes on. */
+  protected logoutAndContinue(): void {
+    if (this.loggingOut()) return;
+    this.loggingOut.set(true);
+    this.authService.logout().subscribe({
+      next: () => {
+        this.loggingOut.set(false);
+        this.continueToNextStep();
+      },
+      error: () => this.loggingOut.set(false),
     });
   }
 

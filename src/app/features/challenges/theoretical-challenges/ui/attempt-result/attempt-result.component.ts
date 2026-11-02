@@ -53,6 +53,12 @@ const NOTICE_TONES: Readonly<Partial<Record<AttemptResultStatus, GenericStatusTo
   LATE_REJECTED: 'danger',
 };
 
+/** States the summary of the classic view already tells, so the compact result shows no notice. */
+const SUMMARIZED_STATES: ReadonlySet<AttemptResultStatus> = new Set<AttemptResultStatus>([
+  'UNDER_REVIEW',
+  'NO_ANSWERS',
+]);
+
 /**
  * Classifies what the student got in a question.
  * @param item the points obtained and possible
@@ -131,19 +137,21 @@ export const toResultRows = (
       </generic-callout>
     }
     @if (
-      result().status === 'GRADED' ||
-      (detail() && result().status === 'UNDER_REVIEW' && rows().length > 0)
+      (!compact() && result().status === 'GRADED') ||
+      (detail() && rows().length > 0 && (result().status === 'UNDER_REVIEW' || compact()))
     ) {
       <generic-card padding="md">
         <h3>
           {{
-            (result().status === 'GRADED'
-              ? 'attemptResult.result'
-              : 'attemptResult.partialCorrection'
+            (compact()
+              ? 'attemptResult.detail'
+              : result().status === 'GRADED'
+                ? 'attemptResult.result'
+                : 'attemptResult.partialCorrection'
             ) | t
           }}
         </h3>
-        @if (result().status === 'GRADED') {
+        @if (result().status === 'GRADED' && !compact()) {
           <div class="grade-row">
             <p class="grade">
               {{ 'attemptResult.yourGrade' | t }}
@@ -282,6 +290,12 @@ export class AttemptResultComponent {
    */
   readonly detail = input(true);
 
+  /**
+   * The summary above already tells the grade, the reward and "En corrección": only the detail
+   * per question and the notices of the other states stay here.
+   */
+  readonly compact = input(false);
+
   /** What the delivery changed in the account, shown next to the grade; null shows nothing. */
   readonly reward = input<AttemptSettlementStep | null>(null);
 
@@ -295,7 +309,7 @@ export class AttemptResultComponent {
   readonly notice = computed(() => {
     this.i18n.lang();
     const status = this.result().status;
-    const tone = NOTICE_TONES[status];
+    const tone = this.compact() && SUMMARIZED_STATES.has(status) ? undefined : NOTICE_TONES[status];
     const action = this.onTimeLimit();
     const key =
       status === 'DEADLINE_PASSED' && engineClosesAtTimeUp(action) ? `${status}_${action}` : status;

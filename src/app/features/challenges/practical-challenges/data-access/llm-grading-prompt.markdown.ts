@@ -12,13 +12,14 @@ export interface PromptText {
   readonly outputSchemaJson: string;
 }
 
-type PolicyBlock = 'base' | 'comments' | 'refactoring';
+type PolicyBlock = 'base' | 'comments' | 'refactoring' | 'readable';
 
 /** The blocks that make up the policy of each template version, in the order the backend joins them. */
 const POLICY_BLOCKS: Readonly<Record<string, readonly PolicyBlock[]>> = {
   'practical-grading-v1': ['base'],
   'practical-grading-v2': ['base', 'comments'],
   'practical-grading-v3': ['base', 'comments', 'refactoring'],
+  'practical-grading-v4': ['base', 'readable'],
 };
 
 const KNOWN_PLACEHOLDERS: ReadonlySet<string> = new Set([

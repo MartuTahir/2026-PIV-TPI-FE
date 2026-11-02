@@ -50,6 +50,6 @@ describe('LlmModelsPageComponent', () => {
 
     expect(fixture.componentInstance.scope).toEqual({ kind: 'global' });
     fixture.componentInstance.goToCalibration();
-    expect(navigate).toHaveBeenCalledWith(['../golden-set/runs'], { relativeTo: route });
+    expect(navigate).toHaveBeenCalledWith(['../golden-set/launch'], { relativeTo: route });
   });
 });

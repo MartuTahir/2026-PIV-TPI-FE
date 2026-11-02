@@ -4,12 +4,13 @@ import { TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { snakeToCamel, transformKeys } from '../../../../core/utils/case-converter.util';
+import movements from '../../testing/credits/professor-history.json';
 import wire from '../../testing/credits/professor-reservations.json';
 import type { ProfessorCreditHistory } from '../../data-access/course-ai-credit.models';
 import { CourseCreditHistoryComponent } from './course-credit-history.component';
 
 describe('CourseCreditHistoryComponent', () => {
-  it('separates reservations from debits, preserves unknown releases and shows USD only as reported', async () => {
+  it('separates reservations from debits, preserves unknown releases and shows credits without USD', async () => {
     await TestBed.configureTestingModule({
       imports: [CourseCreditHistoryComponent],
       providers: [provideSpanishI18n()],
@@ -25,6 +26,8 @@ describe('CourseCreditHistoryComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('generic-tabs')).toBeNull();
     expect(text).toContain('Saldo apartado');
     expect(text).not.toContain('Créditos descontados');
+    // The professor reads credits; the USD of each entry stays in the consumption reports.
+    expect(text).not.toMatch(/US\$|USD/);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector('generic-section-card'),
     ).not.toBeNull();
@@ -35,6 +38,23 @@ describe('CourseCreditHistoryComponent', () => {
     expect(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.entries > li > generic-card'),
     ).toHaveLength(data.items.length);
+  });
+  it('shows the posted movements in credits only and flags a late one as attention', async () => {
+    await TestBed.configureTestingModule({
+      imports: [CourseCreditHistoryComponent],
+      providers: [provideSpanishI18n()],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CourseCreditHistoryComponent);
+    const data = transformKeys(movements, snakeToCamel) as ProfessorCreditHistory;
+    fixture.componentRef.setInput('items', data.items);
+    fixture.componentRef.setInput('asOf', data.asOf);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('1.000');
+    expect(host.textContent).not.toMatch(/US\$|USD/);
+    const late = host.querySelector('generic-badge[tone="gold"]');
+    expect(late?.getAttribute('appearance')).toBe('soft');
+    expect(late?.getAttribute('size')).toBe('sm');
   });
   it('allows continuing an empty page, emits the next action and hides retries for denied access', async () => {
     await TestBed.configureTestingModule({

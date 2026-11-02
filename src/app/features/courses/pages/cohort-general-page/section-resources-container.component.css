@@ -1,12 +1,14 @@
 /* The challenges and the readings of the student are one list, however it is cut in runs. */
 .student-nodes {
   display: grid;
-  gap: var(--space-2);
+}
+
+.student-nodes > * + *:not(:empty) {
+  border-block-start: var(--border-width) solid var(--border-subtle);
 }
 
 .challenge-list {
   display: grid;
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -14,122 +16,69 @@
 
 .challenge-list li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
-  padding: 0.65rem 0.75rem;
-  border: 1px solid var(--tpi-border);
-  border-radius: 8px;
-  background: var(--tpi-surface);
+  padding-block: var(--space-3);
 }
 
-.challenge-list li.node-resolved {
-  border-color: color-mix(in srgb, var(--tpi-success) 42%, var(--tpi-border));
+.challenge-list li + li {
+  border-block-start: var(--border-width) solid var(--border-subtle);
 }
 
 .node-icon {
   display: grid;
   place-items: center;
-  color: var(--tpi-primary);
-}
-
-.node-resolved .node-icon {
-  color: var(--tpi-success);
-}
-
-.node-blocked .node-icon {
   color: var(--tpi-text-secondary);
 }
 
 .node-copy {
   display: grid;
   min-width: 0;
-  gap: 0.15rem;
+  gap: var(--space-1);
 }
 
-/* The title opens the challenge, but it keeps the look of the row: no underline, no color change. */
-.node-title-link,
-.node-title {
-  display: inline-flex;
-  max-width: 100%;
+/* The state on the right carries the color: every title reads the same. */
+.node-title,
+.node-name {
   overflow: hidden;
-  color: var(--tpi-primary);
-  font-weight: 700;
+  color: var(--tpi-text);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.node-state-heading-blocked .node-name {
+  color: var(--tpi-text-secondary);
+}
+
+.node-title-link {
+  display: inline-flex;
+  max-width: 100%;
+}
+
+.node-title-link .node-name {
+  color: var(--tpi-primary);
 }
 
 .node-title-link ::ng-deep .tpi-linkbtn {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  color: var(--tpi-primary);
+  max-width: 100%;
   text-decoration: none;
   cursor: pointer;
 }
 
-.node-title-link:hover,
-.node-title-link:active,
-.node-title-link:focus,
-.node-title-link ::ng-deep .tpi-linkbtn:hover,
-.node-title-link ::ng-deep .tpi-linkbtn:active,
-.node-title-link ::ng-deep .tpi-linkbtn:focus {
-  color: var(--tpi-primary);
-  text-decoration: none;
-}
-
-.node-head,
-.node-state-heading {
+.node-state-heading-blocked {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: var(--space-2);
-}
-
-.node-status-badge {
-  margin-left: auto;
-  flex-shrink: 0;
+  color: var(--tpi-text-secondary);
 }
 
 .node-state-icon {
   flex: none;
-}
-
-.node-name {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.node-state-label {
-  flex: none;
-  color: var(--tpi-text-secondary);
-  font-size: var(--fs-micro);
-  font-weight: 600;
-}
-
-.node-title {
-  cursor: default;
-}
-
-.node-resolved .node-state-heading {
-  color: var(--tpi-success);
-}
-
-.node-resolved .node-title,
-.node-resolved .node-state-label {
-  color: var(--tpi-success);
-}
-
-.node-state-heading-blocked {
-  color: var(--tpi-text-secondary);
-}
-
-.node-blocked .node-title-link,
-.node-state-heading-blocked .node-name {
-  color: var(--tpi-text-secondary);
 }
 
 .node-details {
@@ -137,14 +86,17 @@
   font-size: var(--fs-micro);
 }
 
-.node-passed {
-  color: var(--tpi-success);
-  font-size: var(--fs-micro);
+.node-side {
+  display: flex;
+  font-size: var(--fs-small);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
 }
 
 .node-actions {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -162,14 +114,19 @@
  */
 .challenge-list li.dep-focus,
 .challenge-list li[data-jump='true'] {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
+  box-shadow:
+    var(--space-1) 0 0 var(--bg-surface-alt),
+    calc(-1 * var(--space-1)) 0 0 var(--bg-surface-alt);
 }
 
 .challenge-list li.dep-prerequisite {
-  border-color: var(--tpi-primary);
+  border-radius: var(--radius-control);
+  background: var(--bg-surface-alt);
 }
 
-.challenge-list li.dep-dimmed {
+/* The rest only fades when there is a dependency to point at. */
+.challenge-list:has(.dep-prerequisite) li.dep-dimmed {
   opacity: 0.7;
 }

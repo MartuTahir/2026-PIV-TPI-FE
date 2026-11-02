@@ -79,7 +79,7 @@
                 <a
                   class="course"
                   [class.row]="view() === 'list'"
-                  [routerLink]="['/ranking', course.id]"
+                  [routerLink]="['/courses', course.id, 'ranking']"
                   (click)="open($event, course.id)"
                 >
                   <generic-card [padding]="view() === 'cards' ? 'md' : 'sm'" class="course-card">

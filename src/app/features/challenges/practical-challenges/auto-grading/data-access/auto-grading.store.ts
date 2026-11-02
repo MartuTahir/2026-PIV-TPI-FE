@@ -401,7 +401,8 @@ export const AutoGradingStore = signalStore(
         if (hasLocalErrors()) {
           return 'cardErrors';
         }
-        if (computeTotals(store.cards()).points !== 100) {
+        const total = computeTotals(store.cards()).points;
+        if (Math.abs(total - 100) > 0.005) {
           return 'points';
         }
       }
@@ -434,7 +435,8 @@ export const AutoGradingStore = signalStore(
           );
         case 'points': {
           const points = computeTotals(store.cards()).points;
-          const diff = Math.abs(100 - points);
+          // Rounded to avoid a raw float artifact (100 - 93.33 === 6.670000000000002) in the message.
+          const diff = Math.round(Math.abs(100 - points) * 100) / 100;
           const missing = points < 100;
           const key = `autoGrading.totals.${missing ? 'missing' : 'over'}${diff === 1 ? 'One' : ''}`;
           const verb = missing ? 'Sumá' : 'Reducí';

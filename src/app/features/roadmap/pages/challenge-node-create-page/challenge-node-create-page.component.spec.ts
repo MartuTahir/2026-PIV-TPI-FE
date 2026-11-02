@@ -24,15 +24,20 @@ import { ChallengeAuthoringService } from '../../../challenges/practical-challen
 import {
   provideFakeLanguageCatalog,
   publishingOption,
+  fakeLanguageCatalog,
 } from '../../../challenges/practical-challenges/data-access/language-catalog-testing';
 import { JAVA_LANGUAGE } from '../../../challenges/practical-challenges/data-access/language-registry';
 import { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
-import { type WebStackOption } from '../../../challenges/practical-challenges/data-access/technology-selection.models';
+import type {
+  TechnologyOption,
+  WebStackOption,
+} from '../../../challenges/practical-challenges/data-access/technology-selection.models';
 import {
   type FakeTechnologySelectionStore,
   provideFakeTechnologySelection,
 } from '../../../challenges/practical-challenges/data-access/technology-selection-testing';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
+import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
 import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
 import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
 import {
@@ -171,6 +176,7 @@ async function createPage(options: { realTemplate?: boolean } = {}): Promise<voi
     set: realTemplate
       ? {
           imports: [
+            TechnologyIconComponent,
             WebStackSelectorComponent,
             WebStackCatalogNoticeComponent,
             NgTemplateOutlet,
@@ -1211,5 +1217,137 @@ describe('ChallengeNodeCreatePageComponent — the web stacks of «Contenido»',
     page.ngOnInit();
 
     expect(selection().chosenStackId()).toBe(SPRING.id);
+  });
+});
+
+describe('ChallengeNodeCreatePageComponent — the technologies of «Contenido»', () => {
+  const JAVA: TechnologyOption = {
+    id: 'java',
+    name: 'Java',
+    language: 'JAVA',
+    framework: null,
+    kind: 'backend',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
+  const SQL: TechnologyOption = {
+    id: 'sql-query',
+    name: 'SQL',
+    language: 'SQL',
+    framework: null,
+    kind: 'neutral',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
+  const H2: TechnologyOption = {
+    id: 'h2',
+    name: 'H2',
+    language: null,
+    framework: null,
+    kind: 'persistence',
+    available: true,
+    reason: null,
+    combinations: [],
+  };
+
+  const selection = (): FakeTechnologySelectionStore =>
+    page.form.selection as unknown as FakeTechnologySelectionStore;
+
+  /** The catalog the backend publishes for the pick: Java, its H2, and SQL. */
+  function publishCatalog(options: readonly TechnologyOption[] = [JAVA, SQL, H2]): void {
+    fakeLanguageCatalog().options.set(options);
+    fixture.detectChanges();
+  }
+
+  function draw(): HTMLElement {
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  beforeEach(async () => {
+    await createPage({ realTemplate: true });
+    publishCatalog();
+    reachPracticalContent();
+  });
+
+  afterEach(() => {
+    TestBed.inject(HttpTestingController)
+      .match(() => true)
+      .forEach(request => request.flush({}));
+  });
+
+  it('draws one brand icon per technology row, the database one for SQL', () => {
+    const root = draw();
+    const rows = root.querySelectorAll('.cn-tech-row');
+
+    expect(rows).toHaveLength(2);
+    expect(root.querySelectorAll('.cn-tech-row app-technology-icon .icon-frame')).toHaveLength(2);
+    // SQL keeps the database symbol of the shared icon component in both modes.
+    expect(root.querySelector('.cn-tech-row app-technology-icon .database-icon')).not.toBeNull();
+  });
+
+  it('draws the SQL row as the H2 database of the project once Java is picked', () => {
+    selection().selection.set(['java']);
+    const [sqlRow] = page.queryRows();
+
+    expect(sqlRow).toMatchObject({
+      value: 'sql-query',
+      toggleId: 'sql-query',
+      kind: 'persistence',
+      label: 'Base H2 en la app',
+      kindLabel: 'Persistencia',
+      picked: false,
+      disabled: false,
+      reason: '',
+    });
+    expect(sqlRow.description).toContain('schema.sql');
+    // The row is drawn as the project database, not as a silent switch.
+    expect(draw().textContent).toContain('Base H2 en memoria dentro de la app Java');
+  });
+
+  it('draws the SQL row as a query exercise on its own', () => {
+    selection().selection.set(['sql-query']);
+    const [sqlRow] = page.queryRows();
+
+    expect(sqlRow).toMatchObject({
+      value: 'sql-query',
+      kind: 'neutral',
+      label: 'Consultas SQL',
+      kindLabel: 'Consulta',
+      picked: true,
+    });
+  });
+
+  it('keeps the other technologies blocked, and says why, while SQL is alone', () => {
+    selection().selection.set(['sql-query']);
+    const java = page.technologyRows().find(row => row.value === 'java');
+
+    expect(java).toMatchObject({ disabled: true, picked: false });
+    expect(java?.reason).toContain('Un ejercicio de solo SQL no lleva otras tecnologías');
+  });
+
+  it('asks for Java first when the SQL row cannot be the database', () => {
+    selection().selection.set(['csharp']);
+    const [sqlRow] = page.queryRows();
+
+    expect(sqlRow).toMatchObject({ disabled: true, kind: 'neutral' });
+    expect(sqlRow.reason).toContain('La base H2 es de apps Java');
+  });
+
+  it('carries the catalog reason when the platform offers no H2', () => {
+    publishCatalog([JAVA, SQL, { ...H2, available: false, reason: 'Falta la plantilla base' }]);
+    selection().selection.set(['java']);
+    const [sqlRow] = page.queryRows();
+
+    expect(sqlRow).toMatchObject({ disabled: true, kind: 'persistence' });
+    expect(sqlRow.reason).toContain('Falta la plantilla base');
+  });
+
+  it('shows the notice when Java took the H2 out with it', () => {
+    selection().h2RemovedWithJava.set(true);
+
+    expect(draw().textContent).toContain('Se desmarcó la base H2 porque requiere Java.');
   });
 });

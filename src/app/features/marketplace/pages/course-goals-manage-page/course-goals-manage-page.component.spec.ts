@@ -1247,7 +1247,7 @@ describe('CourseGoalsManagePageComponent', () => {
       expect(fixture.componentInstance.publishModalOpen()).toBe(false);
 
       const cardButtons = Array.from(
-        element().querySelectorAll<HTMLButtonElement>('app-goal-card button'),
+        element().querySelectorAll<HTMLButtonElement>('app-goal-card .card-actions button'),
       );
       expect(cardButtons.length).toBeGreaterThan(0);
       expect(cardButtons.every(b => b.disabled)).toBe(true);

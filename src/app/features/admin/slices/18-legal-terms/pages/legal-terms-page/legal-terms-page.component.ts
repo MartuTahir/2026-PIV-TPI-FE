@@ -249,9 +249,10 @@ function semVerOf(code: string | null | undefined): SemVer {
 }
 
 /**
- * TyC admin panel (DEC-T07, ADMIN only — `manageTerms`). Create/edit a draft with every
- * role's text in every supported locale, schedule/cancel it (scenario 7c: only one
- * `SCHEDULED` at a time), delete a draft that never left `DRAFT`.
+ * TyC admin panel (DEC-T07): platform only, behind `manageTerms`, mounted under
+ * `/platform/legal/terms`. Create/edit a draft with every role's text in every supported
+ * locale, schedule/cancel it (scenario 7c: only one `SCHEDULED` at a time), delete a draft
+ * that never left `DRAFT`.
  */
 @Component({
   selector: 'app-legal-terms-page',
