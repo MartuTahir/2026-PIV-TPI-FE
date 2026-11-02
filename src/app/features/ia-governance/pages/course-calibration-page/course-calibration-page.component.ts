@@ -87,7 +87,7 @@ const COURSE_STATUS_LABELS: Record<ProjectedCourseStatus, string> = {
         <generic-button
           variant="ghost"
           size="sm"
-          routerLink="/admin/ia-governance/alerts"
+          routerLink="/admin/alerts"
           [attr.aria-label]="'iaGovernance.calibration.seeAllAria' | t"
         >
           {{ 'iaGovernance.calibration.seeAll' | t }}

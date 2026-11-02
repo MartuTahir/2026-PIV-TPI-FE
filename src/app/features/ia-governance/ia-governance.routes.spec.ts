@@ -17,7 +17,7 @@ describe('IA_GOVERNANCE_ROUTES', () => {
   it('gives every screen a breadcrumb, so the top bar is never empty', () => {
     const found = screens(IA_GOVERNANCE_ROUTES);
 
-    expect(found.map(route => route.path)).toEqual(['alerts', 'calibration/:courseId']);
+    expect(found.map(route => route.path)).toEqual(['calibration/:courseId']);
     expect(found.every(route => route.data?.['titled'] === true)).toBe(true);
   });
 

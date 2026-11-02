@@ -12,21 +12,10 @@ import { I18nPort } from '../../core/i18n';
  * coordinating the removal with the backend team.
  */
 export const IA_GOVERNANCE_ROUTES: Routes = [
-  // The console is for the professor as well as the ADMIN, so it hangs from no Backoffice group.
-  // Its first crumb is the alerts list, which the calibration screen (the deep link target) has as
-  // its way back; the list itself is titled the same, so the top bar does not repeat it.
   {
     path: '',
-    title: () => inject(I18nPort).t('breadcrumb.iaAlerts'),
+    title: () => inject(I18nPort).t('breadcrumb.iaCalibration'),
     children: [
-      {
-        path: 'alerts',
-        title: () => inject(I18nPort).t('breadcrumb.iaAlerts'),
-        loadComponent: () =>
-          import('./pages/governance-alerts-page/governance-alerts-page.component').then(
-            m => m.GovernanceAlertsPageComponent,
-          ),
-      },
       {
         path: 'calibration/:courseId',
         title: () => inject(I18nPort).t('breadcrumb.iaCalibration'),
@@ -35,7 +24,8 @@ export const IA_GOVERNANCE_ROUTES: Routes = [
             m => m.CourseCalibrationPageComponent,
           ),
       },
-      { path: '', redirectTo: 'alerts', pathMatch: 'full' },
+      { path: 'alerts', redirectTo: '/admin/alerts', pathMatch: 'full' },
+      { path: '', redirectTo: '/admin/alerts', pathMatch: 'full' },
     ],
   },
 ];

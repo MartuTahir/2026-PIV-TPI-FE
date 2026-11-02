@@ -88,7 +88,7 @@ describe('CourseCalibrationPageComponent', () => {
     const links = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav.links a'));
     expect(links.map(link => link.getAttribute('href'))).toEqual([
       '/admin/ia-governance/calibration/c1',
-      '/admin/ia-governance/alerts',
+      '/admin/alerts',
     ]);
   });
 
