@@ -12,6 +12,12 @@
         [value]="typed().action"
         (valueChange)="setAction($event)"
       />
+      <generic-select
+        [label]="'admin.legalTerms.audit.filterRole' | t"
+        [options]="roleOptions()"
+        [value]="typed().role"
+        (valueChange)="setRole($event)"
+      />
       <generic-input
         [label]="'admin.legalTerms.audit.filterVersion' | t"
         [placeholder]="'admin.legalTerms.audit.filterVersionPlaceholder' | t"

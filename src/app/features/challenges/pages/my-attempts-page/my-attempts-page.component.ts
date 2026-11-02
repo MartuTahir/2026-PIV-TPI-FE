@@ -206,6 +206,7 @@ export class MyAttemptsPageComponent {
         late: detail.late,
         actionUrl: action?.url ?? null,
         actionChallengeId: action?.queryParams?.['challengeId'] ?? null,
+        actionCourseId: action?.queryParams?.['courseId'] ?? null,
         action: action ? this.i18n.t(action.key) : null,
         actionLabel: action
           ? this.i18n.t('myAttempts.actionNamed', {

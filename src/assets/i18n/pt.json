@@ -22,6 +22,11 @@
       }
     }
   },
+  "legalText": {
+    "newTab": "(abre em outra aba)",
+    "table": "Tabela",
+    "footnotes": "Notas"
+  },
   "termsAcceptance": {
     "loading": "Carregando os termos atuais…",
     "loadError": "Não foi possível carregar os termos atuais. Tente novamente em alguns segundos.",
@@ -89,6 +94,7 @@
       "action": "Voltar ao início"
     },
     "byCode": {
+      "PAYLOAD_TOO_LARGE": "O conteúdo enviado ultrapassa o tamanho máximo permitido. Reduza-o e tente novamente.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "Para criar ou guardar um prático, você precisa vincular sua conta do GitHub e completar seu nome de usuário e e-mail de autor. Vincule-os pelo seu perfil e tente novamente.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "Não foi possível verificar se sua conta está habilitada para criar práticos. Tente novamente em instantes; seu formulário foi mantido.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "Este formato não preserva todas as perguntas ou seus critérios. Escolha JSON para baixar o banco completo.",
@@ -9967,9 +9973,17 @@
   "webStackSelector": {
     "legend": "Stack do backend",
     "hint": "Escolha o stack em que o backend do desafio é executado. As opções desativadas não estão disponíveis agora.",
-    "framework": "Framework: {{ framework }}",
-    "persistence": "Persistência: {{ persistence }}",
-    "noPersistence": "Sem persistência",
+    "summary": "{{ language }} · {{ persistence }}",
+    "framework": {
+      "springBoot": "Spring Boot",
+      "aspNetCore": "ASP.NET Core"
+    },
+    "persistence": {
+      "none": "sem banco de dados",
+      "jpaH2": "JPA + H2 em memória",
+      "efcoreSqlite": "EF Core + SQLite em memória",
+      "unspecified": "banco de dados não especificado"
+    },
     "noStack": "Sem stack específico",
     "noStackDescription": "A plataforma usa o stack padrão dela para o backend.",
     "notOffered": "Não é oferecido para este tipo de desafio",
@@ -11051,6 +11065,10 @@
         "showingRange": "Mostrando {{ from }}–{{ to }} de {{ total }} movimentos",
         "filterAction": "Movimento",
         "allActions": "Todos",
+
+        "filterRole": "Perfil",
+
+        "allRoles": "Todos",
         "filterVersion": "Versão",
         "filterVersionPlaceholder": "Ex. 1.0.4",
         "filterUser": "Pessoa",
@@ -11124,6 +11142,7 @@
       "cancelScheduleConfirmText": "A versão retornará ao status de rascunho e não entrará em vigor automaticamente. Os usuários que já haviam visto o aviso desta versão também serão avisados de que o lançamento foi cancelado.",
       "errors": {
         "validation": "Revise o conteúdo: falta algo no idioma de reserva (fallback).",
+        "tooLarge": "O conteúdo é longo demais: somando todos os perfis e idiomas, ele ultrapassa o limite de {{ maxKb }} KB. Encurte o texto e salve novamente.",
         "saveFailed": "Não foi possível salvar o rascunho. Tente novamente em alguns segundos.",
         "scheduleFailed": "Não conseguimos programar a versão. Tente de novo em alguns segundos.",
         "cancelScheduleFailed": "Não foi possível cancelar a programação. Tente novamente em alguns segundos.",
@@ -12521,7 +12540,8 @@
         "settings": "Configuração do sistema",
         "dashboards": "Painéis",
         "organization": "Organização",
-        "permissions": "Perfis e permissões"
+        "permissions": "Perfis e permissões",
+        "academicSummary": "Resumo acadêmico"
       },
       "screens": {
         "parameterHistory": "Histórico de {{ name }}",
@@ -14867,6 +14887,99 @@
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmada",
         "FAILED": "Falha"
+      }
+    },
+    "academicSummary": {
+      "title": "Resumo acadêmico",
+      "subtitle": "Indicadores globais e agregados de todos os cursos",
+      "scopeHelp": "Escopo e privacidade",
+      "privacyNotice": "Os indicadores são agregados por coorte e plataforma. Nenhum dado pessoal de alunos é coletado ou exibido.",
+      "loading": "Carregando resumo acadêmico…",
+      "kpis": {
+        "title": "Indicadores globais da plataforma",
+        "approval": "Aprovação global",
+        "enrollments": "Matrículas avaliadas",
+        "risk": "Distribuição de risco",
+        "riskHigh": "Risco alto",
+        "riskMedium": "Risco médio",
+        "riskLow": "Risco baixo",
+        "noData": "Sem dados",
+        "insufficientSample": "Amostra insuficiente",
+        "help": "Indicadores da plataforma calculados pelo motor de relatórios"
+      },
+      "filters": {
+        "from": "De",
+        "to": "Até",
+        "searchPlaceholder": "Pesquisar por curso ou indicador…",
+        "searchLabel": "Pesquisar no resumo",
+        "clearSearch": "Limpar pesquisa",
+        "viewMode": "Modo de visualização",
+        "viewCards": "Cartões",
+        "viewList": "Tabela",
+        "course": "Curso",
+        "sectionAria": "Filtros e cursos"
+      },
+      "table": {
+        "caption": "Métricas consolidadas por curso",
+        "course": "Curso",
+        "activeStudents": "Alunos ativos",
+        "approvalRate": "Aprovação",
+        "failureRate": "Reprovação",
+        "promotionRate": "Promoção",
+        "dropoutRate": "Evasão",
+        "lateSubmissions": "Entregas atrasadas",
+        "actions": "Ações",
+        "actionsAria": "Ações de {{ name }}",
+        "viewDetail": "Ver detalhes",
+        "empty": "Nenhum curso encontrado para o período selecionado.",
+        "noMatch": "Nenhum curso corresponde à pesquisa."
+      },
+      "card": {
+        "courseId": "Coorte: {{ id }}",
+        "activeStudents": "Alunos ativos",
+        "approval": "Aprovação",
+        "failure": "Reprovação",
+        "promotion": "Promoção",
+        "dropout": "Evasão",
+        "lateSubmissions": "Entregas atrasadas"
+      },
+      "drawer": {
+        "title": "Detalhes da coorte",
+        "subtitle": "Métricas agregadas do período",
+        "close": "Fechar detalhes",
+        "cohortId": "Identificador da coorte",
+        "professors": "Corpo docente",
+        "loadingProfessors": "Carregando professores…",
+        "noProfessors": "Nenhum professor atribuído",
+        "activeStudents": "Alunos com atividade",
+        "approvalRate": "Taxa de aprovação",
+        "failureRate": "Taxa de reprovação",
+        "promotionRate": "Taxa de promoção",
+        "dropoutRate": "Taxa de evasão",
+        "lateSubmissions": "Entregas fora do prazo",
+        "emptyText": "Sem dados",
+        "goToCohort": "Ir para o resumo da coorte",
+        "privacyNotice": "Este painel exibe apenas dados consolidados. O acompanhamento individual de estudantes é feito no painel docente."
+      },
+      "pagination": {
+        "noun": "cursos",
+        "showing": "Mostrando"
+      },
+      "freshness": {
+        "asOf": "Data de cálculo: {{ date }}",
+        "stale": "Dados possivelmente desatualizados"
+      },
+      "loadError": {
+        "title": "Erro ao carregar resumo",
+        "body": "Não foi possível obter os dados agregados dos cursos."
+      },
+      "help": {
+        "summary": {
+          "title": "Resumo acadêmico",
+          "step1": "Oferece uma visão consolidada e em tempo real dos principais indicadores de desempenho acadêmico de cada curso no período selecionado.",
+          "step2": "Permite comparar taxas de aprovação, reprovação, promoção, evasão e entregas em atraso sem expor dados individuais dos alunos.",
+          "step3": "Os dados são sincronizados periodicamente por sondagem automática a cada 5 segundos."
+        }
       }
     }
   },
@@ -26610,6 +26723,10 @@
       "rootPath": {
         "label": "Pasta raiz",
         "hint": "Pasta relativa, sem “..”. Não pode coincidir com a de outro componente nem ficar dentro dela."
+      },
+      "exampleEndpoints": {
+        "label": "Quero endpoints de exemplo",
+        "hint": "Copia também os endpoints de exemplo que a plantilha traz. Afeta apenas este componente e nunca entra na composição."
       },
       "noTechnology": "No momento não é possível adicionar componentes: não há tecnologias disponíveis.",
       "add": "Adicionar",

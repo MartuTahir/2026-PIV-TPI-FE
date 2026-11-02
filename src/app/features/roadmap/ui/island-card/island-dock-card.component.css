@@ -231,14 +231,47 @@
   line-height: 1.08;
 }
 
-.island-desc {
-  display: -webkit-box;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-  margin-top: calc(var(--space-1) / 2);
-  overflow: hidden;
+/* The description of the unit: a bubble in the material of the biome, over the card, with the
+   whole text, while the title is hovered or focused. */
+.island-tip {
+  position: absolute;
+  bottom: calc(100% + 1.5rem);
+  left: 50%;
+  z-index: 30;
+  display: none;
+  width: max-content;
+  max-width: 19rem;
+  padding: 0.5rem 0.75rem;
+  border: 3px solid var(--stone-edge);
+  border-radius: 0.8rem;
+  background: var(--face);
+  box-shadow: 0 8px 18px color-mix(in srgb, black 45%, transparent);
+  color: var(--ink);
   font-size: var(--fs-small);
-  opacity: 0.8;
+  line-height: 1.35;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.island-tip::after {
+  content: '';
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  z-index: -1;
+  width: 14px;
+  height: 14px;
+  background: var(--stone-edge);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.island-tip-title {
+  display: block;
+  margin-bottom: 0.15rem;
+}
+
+.island-card:has(.island-head:is(:hover, :focus-visible)) .island-tip {
+  display: block;
 }
 
 /* The stars of the student: a bar with one segment for each, and a star that glows at the end. */

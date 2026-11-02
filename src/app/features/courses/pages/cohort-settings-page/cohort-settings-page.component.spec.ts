@@ -555,11 +555,10 @@ describe('CohortSettingsPageComponent', () => {
     it('explains the pending check in the modal and keeps confirmation disabled', () => {
       // Even a cached approval must not allow confirmation while it is being refreshed.
       facade.setCohort({ ...draft, calibrationStatus: 'APPROVED' });
+      component.openConfirmation();
       const response = new Subject<CourseCohortDetail>();
       service.getCohortById.mockReturnValueOnce(response.asObservable());
-
-      openAnotherInstance();
-      component.openConfirmation();
+      facade.reload();
       fixture.detectChanges();
 
       const requirement = document.querySelector(

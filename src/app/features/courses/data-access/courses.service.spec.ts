@@ -115,6 +115,44 @@ describe('CoursesService', () => {
     service = TestBed.inject(CoursesService);
   });
 
+  it('sends trimmed server search with pagination and omits undefined status', () => {
+    service.getMyCohortsResource(
+      () => undefined,
+      () => 2,
+      () => 10,
+      () => '  PIV & SQL  ',
+      { quiet: true },
+    );
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/me?page=2&size=10&search=PIV+%26+SQL',
+    );
+    expect(httpService.resourceContext?.get(SKIP_ERROR_TOAST)).toBe(true);
+  });
+
+  it('omits searches shorter than three trimmed characters', () => {
+    for (const query of ['', 'a', 'al', ' al ', '   ']) {
+      service.getMyCohortsResource(
+        () => 'ALL',
+        () => 0,
+        () => 10,
+        () => query,
+      );
+      expect(httpService.resourceEndpoint).toBe('/course/course-cohorts/me?page=0&size=10');
+    }
+  });
+
+  it('sends a search with exactly three trimmed characters', () => {
+    service.getMyCohortsResource(
+      () => 'ALL',
+      () => 0,
+      () => 10,
+      () => ' alg ',
+    );
+    expect(httpService.resourceEndpoint).toBe(
+      '/course/course-cohorts/me?page=0&size=10&search=alg',
+    );
+  });
+
   it('queries an institution by name', () => {
     service.getInstitutionByName('Universidad Tecnológica Nacional').subscribe();
 

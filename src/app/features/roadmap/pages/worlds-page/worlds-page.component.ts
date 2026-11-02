@@ -20,7 +20,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subscription, catchError, map, of } from 'rxjs';
 import { I18nPort, TPipe } from '../../../../core/i18n';
@@ -35,6 +35,8 @@ import {
   organizationPathPrefix,
   scopeOrganizationPath,
 } from '../../../../core/organization/organization-route.util';
+import { SectionsService } from '../../../courses/data-access/sections.service';
+import { unitDescriptionOf } from '../../domain/unit-description';
 import { SyncChannelService } from '../../data-access/roadmap/sync-channel.service';
 import { UnlockBaselineStore } from '../../data-access/roadmap/unlock-baseline.store';
 import type { Section } from '../../domain/world-gen/world-types';
@@ -479,6 +481,23 @@ export class WorldsPageComponent implements OnDestroy {
         }
       : null;
   });
+  /**
+   * Descriptions of the units by the id of their Courses section: the roadmap stores none, Courses
+   * does (the teacher writes them there). Read quietly: without them the cards simply have none.
+   */
+  private readonly coursesSections = inject(SectionsService);
+  private readonly unitDescriptions = rxResource({
+    params: () => this.course()?.id,
+    stream: ({ params }) =>
+      this.coursesSections.getAllActiveSections(params).pipe(
+        map(
+          sections =>
+            new Map(sections.map(section => [section.id, section.description ?? ''] as const)),
+        ),
+        catchError(() => of(new Map<string, string>())),
+      ),
+  });
+
   /** Returns to the course that opened this archipelago; standalone entry points fall back to the catalog. */
   protected readonly fromHarbor = computed(
     () =>
@@ -578,9 +597,17 @@ export class WorldsPageComponent implements OnDestroy {
   };
 
   protected readonly chosenId = signal<string | null>(null);
-  protected readonly chosen = computed(
-    () => this.course()?.sections.find(x => x.id === this.chosenId()) ?? null,
-  );
+  protected readonly chosen = computed(() => {
+    const unit = this.course()?.sections.find(x => x.id === this.chosenId());
+    if (!unit) return null;
+    // the card shows the description from Courses, in a bubble over the title
+    const description = unitDescriptionOf(
+      unit.id,
+      this.store.roadmap()?.sections ?? [],
+      this.unitDescriptions.value(),
+    );
+    return description ? { ...unit, description } : unit;
+  });
 
   protected readonly hoveredId = signal<string | null>(null);
   protected readonly hoverPos = signal<{ x: number; y: number }>({ x: 0, y: 0 });

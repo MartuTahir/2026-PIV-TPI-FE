@@ -1,5 +1,12 @@
 <section class="parameter-catalog">
-  <generic-title [level]="1">{{ 'admin.backoffice.parameters.catalog.title' | t }}</generic-title>
+  <generic-title [level]="1">{{ pageTitle() }}</generic-title>
+
+  <generic-tabs
+    idPrefix="parameters-tabs"
+    [tabs]="tabs()"
+    [activeId]="activeTab()"
+    (activeIdChange)="selectTab($event)"
+  />
 
   <header class="page-head">
     <div class="param-filters">
@@ -9,11 +16,26 @@
         [placeholder]="'admin.backoffice.parameters.catalog.search.placeholder' | t"
         [(value)]="searchQuery"
       />
+      <generic-segmented
+        [label]="'admin.backoffice.parameters.catalog.filter.statusLabel' | t"
+        [options]="statusOptions()"
+        [value]="statusFilter()"
+        (valueChange)="setStatusFilter($event)"
+      />
     </div>
 
     <div class="head-actions">
       @if (!isReadOnly()) {
-        <generic-button variant="primary" (click)="openCreateDrawer()">
+        <generic-button
+          variant="primary"
+          [disabled]="activeTab() === 'course'"
+          [attr.title]="
+            activeTab() === 'course'
+              ? ('admin.backoffice.parameters.create.courseDisabledHint' | t)
+              : null
+          "
+          (click)="openCreateDrawer()"
+        >
           + {{ 'admin.backoffice.parameters.create.button' | t }}
         </generic-button>
         <app-help-hint [topic]="help.catalog" />
@@ -50,10 +72,9 @@
     } @else {
       <generic-table
         [caption]="'admin.backoffice.parameters.catalog.caption' | t"
-        [columns]="columns"
-        [rows]="rows()"
+        [columns]="columns()"
+        [rows]="pagedRows()"
         [searchable]="false"
-        [pageSize]="pageSize"
         [emptyMessage]="'admin.backoffice.parameters.catalog.noMatch' | t"
       >
         <ng-template genericTableCell="key" let-row>
@@ -114,6 +135,18 @@
           />
         </ng-template>
       </generic-table>
+
+      <div class="pager-row">
+        <generic-pagination
+          appAnnouncePagination
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [pageSizeOptions]="pageSizeOptions"
+          [total]="filteredParameters().length"
+          (pageChange)="onPageChange($event)"
+          (pageSizeChange)="onPageSizeChange($event)"
+        />
+      </div>
     }
   </div>
 
@@ -138,7 +171,7 @@
 
   <app-parameter-create-drawer
     [open]="isCreateDrawerOpen()"
-    defaultClassification="COURSE"
+    [defaultClassification]="activeTab() === 'system' ? 'SYSTEM' : 'COURSE'"
     [organizationMode]="organizationMode()"
     [(ownerMicroservice)]="capabilityOwner"
     [capabilities]="capabilities()"
@@ -148,7 +181,6 @@
     [capabilitiesFailed]="capabilitiesFailed()"
     [submitting]="isCreating()"
     [requestError]="createError()"
-    [existingKeys]="registeredKeys()"
     (created)="createParameter($event)"
     (retryCapabilities)="retryCapabilities()"
     (cancelled)="closeCreateDrawer()"

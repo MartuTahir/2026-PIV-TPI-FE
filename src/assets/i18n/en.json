@@ -22,6 +22,11 @@
       }
     }
   },
+  "legalText": {
+    "newTab": "(opens in another tab)",
+    "table": "Table",
+    "footnotes": "Notes"
+  },
   "termsAcceptance": {
     "loading": "Loading the current terms…",
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
@@ -89,6 +94,7 @@
       "action": "Back to start"
     },
     "byCode": {
+      "PAYLOAD_TOO_LARGE": "What you sent exceeds the maximum allowed size. Reduce it and try again.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
@@ -9975,9 +9981,17 @@
   "webStackSelector": {
     "legend": "Backend stack",
     "hint": "Choose the stack the challenge backend runs on. Greyed-out options are not available now.",
-    "framework": "Framework: {{ framework }}",
-    "persistence": "Persistence: {{ persistence }}",
-    "noPersistence": "No persistence",
+    "summary": "{{ language }} · {{ persistence }}",
+    "framework": {
+      "springBoot": "Spring Boot",
+      "aspNetCore": "ASP.NET Core"
+    },
+    "persistence": {
+      "none": "no database",
+      "jpaH2": "JPA + H2 in memory",
+      "efcoreSqlite": "EF Core + SQLite in memory",
+      "unspecified": "database not specified"
+    },
     "noStack": "No specific stack",
     "noStackDescription": "The platform uses its default stack for the backend.",
     "notOffered": "Not offered for this challenge type",
@@ -11059,6 +11073,10 @@
         "showingRange": "Showing {{ from }}–{{ to }} of {{ total }} entries",
         "filterAction": "Entry",
         "allActions": "All",
+
+        "filterRole": "Role",
+
+        "allRoles": "All",
         "filterVersion": "Version",
         "filterVersionPlaceholder": "E.g. 1.0.4",
         "filterUser": "Person",
@@ -11132,6 +11150,7 @@
       "cancelScheduleConfirmText": "The version will return to draft status and will not take effect automatically. Users who already saw this version's notice will also be told the launch was cancelled.",
       "errors": {
         "validation": "Check the content: something is missing in the fallback language.",
+        "tooLarge": "The content is too long: across all roles and languages it exceeds the {{ maxKb }} KB limit. Shorten the text and save again.",
         "saveFailed": "We couldn't save the draft. Try again in a few seconds.",
         "scheduleFailed": "We couldn't schedule the version. Try again in a few seconds.",
         "cancelScheduleFailed": "We couldn't cancel the schedule. Try again in a few seconds.",
@@ -12529,7 +12548,8 @@
         "dashboards": "Dashboards",
         "organization": "Organization",
         "permissions": "Roles and permissions",
-        "aiCredits": "Credits"
+        "aiCredits": "Credits",
+        "academicSummary": "Academic summary"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -12546,6 +12566,7 @@
           "title": "Edit parameter",
           "close": "Close editing",
           "requestErrorTitle": "The parameter could not be changed",
+          "successToast": "Parameter {{ key }} was updated successfully.",
           "forbidden": "You are not allowed to change parameters. If you need to change one, ask an administrator.",
           "notRetroactiveTitle": "This change is not retroactive",
           "notRetroactiveBody": "The change takes effect from the moment it is saved and does not affect historical records.",
@@ -12610,6 +12631,12 @@
             "label": "Search parameter",
             "placeholder": "Search by key, name or description"
           },
+          "filter": {
+            "statusLabel": "Parameter status",
+            "active": "Active",
+            "inactive": "Inactive",
+            "all": "All"
+          },
           "noMatch": "No parameter matches the search.",
           "readOnlyHint": "Only ADMIN can edit parameters",
           "notInRegistry": "No value in the registry",
@@ -12623,10 +12650,17 @@
           "noMicroBadge": "Not connected yet",
           "plannedBadge": "Waiting for {{ micro }}",
           "driftBadge": "Differs from declared",
-          "deprecatedBadge": "Deprecated"
+          "deprecatedBadge": "Deprecated",
+          "columns": {
+            "key": "Key",
+            "name": "Parameter",
+            "value": "Current value",
+            "actions": "Actions"
+          }
         },
         "create": {
           "button": "Create parameter",
+          "courseDisabledHint": "Parameter creation is only allowed in System parameters.",
           "title": "New parameter",
           "subtitle": "Select and configure a platform setting.",
           "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",
@@ -12831,6 +12865,10 @@
           "successToast": "Parameter {{ key }} was successfully deleted.",
           "requestErrorTitle": "Could not delete parameter",
           "forbidden": "You do not have permission to delete parameters."
+        },
+        "tabs": {
+          "course": "Course global parameters",
+          "system": "System parameters"
         }
       },
       "home": {
@@ -14658,7 +14696,8 @@
           "expired": "The connection expired or was already used. Start a new one.",
           "failed": "We couldn't complete the connection. Try again."
         }
-      }
+      },
+      "createConfigButton": "Create configuration"
     },
     "goldenSetCases": {
       "readOnlyPermission": "Your access allows you to view reference cases, but not create, edit, delete or publish versions.",
@@ -14767,7 +14806,13 @@
         "countCol": "Number of courses",
         "totalEnrollments": "Total enrollments",
         "activeEnrollments": "Active enrollments",
-        "totalProfessors": "Total professors"
+        "totalProfessors": "Total professors",
+        "activeEnrollmentRate": "Active enrollment rate",
+        "avgEnrollmentsPerCourse": "Average students per course",
+        "studentsPerProfessor": "Teaching Load (Students per Professor)",
+        "enrollmentStatusChart": "Active vs Inactive Enrollments",
+        "activeEnrollmentsLabel": "Active Enrollments",
+        "inactiveEnrollmentsLabel": "Inactive Enrollments"
       },
       "userStatuses": {
         "ACTIVE": "Active",
@@ -14802,7 +14847,19 @@
         "error": "Could not load user metrics.",
         "activeLast24h": "Active in last 24h",
         "activeLast7d": "Active in last 7 days",
-        "twoFactorEnabledPct": "Users with 2FA enabled"
+        "twoFactorEnabledPct": "Users with 2FA enabled",
+        "activeLast30d": "Active last 30 days",
+        "studentsCount": "Total students",
+        "professorsCount": "Total professors",
+        "gestorsCount": "Total managers",
+        "adminsCount": "Total administrators",
+        "stickinessRatio": "Daily Adoption Rate (DAU/MAU)",
+        "signupsChart": "New Registered Users by Month",
+        "activityWindowChart": "User Activity Window (24h / 7d / 30d)",
+        "active24hLabel": "Last 24 hours",
+        "active7dLabel": "Last 7 days",
+        "active30dLabel": "Last 30 days",
+        "registeredUsersUnit": "registered users"
       },
       "accounting": {
         "title": "Economy Metrics",
@@ -14818,7 +14875,12 @@
         "coinsSpent": "Coins spent",
         "cohortsWithAccounts": "Cohorts with active accounts",
         "studentsWithoutLives": "Students without lives",
-        "error": "Could not load economy metrics."
+        "error": "Could not load economy metrics.",
+        "coinsReserved": "Reserved coins",
+        "avgCoinsPerStudent": "Average coins per student",
+        "livesLost": "Total lost lives",
+        "studentsWithoutLivesPct": "% At-Risk Students (No Lives)",
+        "coinsVelocity": "Spent / Earned Ratio"
       },
       "filters": {
         "label": "Date filter",
@@ -14870,11 +14932,108 @@
         "grossRevenue": "Gross revenue",
         "activeOffers": "Active offers",
         "orderStatusChart": "Order distribution by status",
-        "error": "Failed to load market metrics."
+        "error": "Failed to load market metrics.",
+        "confirmedOrders": "Confirmed orders",
+        "failedOrders": "Failed orders",
+        "orderSuccessRate": "Order success rate",
+        "avgTicket": "Average Order Value"
       },
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmed",
         "FAILED": "Failed"
+      }
+    },
+    "academicSummary": {
+      "title": "Academic summary",
+      "subtitle": "Global and aggregate indicators across all courses",
+      "scopeHelp": "Scope and privacy",
+      "privacyNotice": "Indicators are aggregated at cohort and platform level. No personal student data is collected or shown.",
+      "loading": "Loading academic summary…",
+      "kpis": {
+        "title": "Global platform indicators",
+        "approval": "Global approval",
+        "enrollments": "Evaluated enrollments",
+        "risk": "Risk distribution",
+        "riskHigh": "High risk",
+        "riskMedium": "Medium risk",
+        "riskLow": "Low risk",
+        "noData": "No data",
+        "insufficientSample": "Insufficient sample",
+        "help": "Platform indicators computed by the reporting engine"
+      },
+      "filters": {
+        "from": "From",
+        "to": "To",
+        "searchPlaceholder": "Search by course or indicator…",
+        "searchLabel": "Search summary",
+        "clearSearch": "Clear search",
+        "viewMode": "Display mode",
+        "viewCards": "Cards",
+        "viewList": "Table",
+        "course": "Course",
+        "sectionAria": "Filters and courses"
+      },
+      "table": {
+        "caption": "Consolidated metrics by course",
+        "course": "Course",
+        "activeStudents": "Active students",
+        "approvalRate": "Approval",
+        "failureRate": "Failure",
+        "promotionRate": "Promotion",
+        "dropoutRate": "Dropout",
+        "lateSubmissions": "Late submissions",
+        "actions": "Actions",
+        "actionsAria": "Actions for {{ name }}",
+        "viewDetail": "View detail",
+        "empty": "No courses found for the selected period.",
+        "noMatch": "No courses match your search."
+      },
+      "card": {
+        "courseId": "Cohort: {{ id }}",
+        "activeStudents": "Active students",
+        "approval": "Approval",
+        "failure": "Failure",
+        "promotion": "Promotion",
+        "dropout": "Dropout",
+        "lateSubmissions": "Late submissions"
+      },
+      "drawer": {
+        "title": "Cohort detail",
+        "subtitle": "Aggregate metrics for the period",
+        "close": "Close detail",
+        "cohortId": "Cohort identifier",
+        "professors": "Teaching staff",
+        "loadingProfessors": "Loading professors…",
+        "noProfessors": "No professors assigned",
+        "activeStudents": "Students with activity",
+        "approvalRate": "Approval rate",
+        "failureRate": "Failure rate",
+        "promotionRate": "Promotion rate",
+        "dropoutRate": "Dropout rate",
+        "lateSubmissions": "Late submissions",
+        "emptyText": "No data",
+        "goToCohort": "Go to cohort summary",
+        "privacyNotice": "This panel shows only consolidated data. Individual student monitoring takes place in the teacher panel."
+      },
+      "pagination": {
+        "noun": "courses",
+        "showing": "Showing"
+      },
+      "freshness": {
+        "asOf": "Calculated at: {{ date }}",
+        "stale": "Data might be outdated"
+      },
+      "loadError": {
+        "title": "Error loading summary",
+        "body": "Could not retrieve aggregate course data."
+      },
+      "help": {
+        "summary": {
+          "title": "Academic summary",
+          "step1": "Provides a consolidated, real-time view of key academic performance metrics for each course during the selected period.",
+          "step2": "Allows comparing approval, failure, promotion, dropout, and late submission rates without exposing individual student data.",
+          "step3": "Data synchronizes periodically through automatic polling every 5 seconds."
+        }
       }
     }
   },
@@ -26502,6 +26661,10 @@
       "rootPath": {
         "label": "Root folder",
         "hint": "A relative folder without “..”. It cannot match the folder of another component or sit inside it."
+      },
+      "exampleEndpoints": {
+        "label": "I want example endpoints",
+        "hint": "Also copies the example endpoints the template ships. It only affects this component and never enters the composition."
       },
       "noTechnology": "Components cannot be added right now: no technologies are available.",
       "add": "Add",
