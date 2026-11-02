@@ -31714,6 +31714,7 @@
           "listLabel": "Student comments",
           "loadMore": "Show more comments",
           "loadingMore": "Loading more comments...",
+          "noMore": "There are no more comments.",
           "moreError": "We could not load more comments. The ones you see are still available.",
           "empty": {
             "title": "No comments to show yet",

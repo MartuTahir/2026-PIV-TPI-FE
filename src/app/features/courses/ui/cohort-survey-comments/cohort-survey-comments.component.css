@@ -52,7 +52,14 @@
   border-block-start: none;
 }
 
-.comment:focus-visible {
+.end {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  text-align: center;
+}
+
+.comment:focus-visible,
+.end:focus-visible {
   outline: 2px solid var(--tpi-primary);
   outline-offset: 2px;
 }

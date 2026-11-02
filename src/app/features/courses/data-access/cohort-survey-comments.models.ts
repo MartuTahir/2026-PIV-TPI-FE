@@ -1,3 +1,7 @@
+import { InjectionToken } from '@angular/core';
+
+import { generateUuidV4 } from '../../../core/utils/secure-random-uuid';
+
 /**
  * Free-text comments that the students leave in the survey of a cohort (Courses
  * `GET /course-cohorts/{id}/survey/analytics/comments`).
@@ -7,6 +11,16 @@
  * only the text of each comment and the text of its question, never the id of the answer, so
  * nothing on screen points back to who wrote it or when.
  */
+
+/**
+ * Random part of the seed of the order, created once per session in memory (never stored). With
+ * it the order of a page cannot be rebuilt from the id of the cohort alone, and it still does not
+ * change while the session lasts. Tests provide a fixed value.
+ */
+export const SURVEY_COMMENTS_SHUFFLE_NONCE = new InjectionToken<string>(
+  'SURVEY_COMMENTS_SHUFFLE_NONCE',
+  { providedIn: 'root', factory: (): string => generateUuidV4() },
+);
 
 /** Comments asked per page; a page with fewer means there are no more. */
 export const SURVEY_COMMENTS_PAGE_SIZE = 20;

@@ -4,11 +4,15 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { BlockState } from '../../../../core/utils/block-state';
 import {
   CohortSurveyComment,
+  SURVEY_COMMENTS_SHUFFLE_NONCE,
   seededShuffle,
 } from '../../data-access/cohort-survey-comments.models';
 import { CohortSurveyCommentsComponent } from './cohort-survey-comments.component';
 
 const QUESTION = '¿Qué mejorarías del curso?';
+
+/** The random part of the seed, fixed so the order of every case is known. */
+const NONCE = 'test-nonce';
 
 const page = (prefix: string, length: number): CohortSurveyComment[] =>
   Array.from({ length }, (_, index) => ({
@@ -33,7 +37,10 @@ describe('CohortSurveyCommentsComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [CohortSurveyCommentsComponent],
-      providers: [provideSpanishI18n()],
+      providers: [
+        provideSpanishI18n(),
+        { provide: SURVEY_COMMENTS_SHUFFLE_NONCE, useValue: NONCE },
+      ],
     });
     fixture = TestBed.createComponent(CohortSurveyCommentsComponent);
     retries = 0;
@@ -53,6 +60,9 @@ describe('CohortSurveyCommentsComponent', () => {
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   }
+
+  const moreButton = (host: HTMLElement): HTMLButtonElement | null =>
+    host.querySelector<HTMLButtonElement>('.more button');
 
   const drawnTexts = (host: HTMLElement): string[] =>
     Array.from(host.querySelectorAll('li.comment')).map(item => item.textContent?.trim() ?? '');
@@ -88,10 +98,10 @@ describe('CohortSurveyCommentsComponent', () => {
     // WHEN
     const host = render('ready', { pages: [first, second], seed: 'cohort-1' });
 
-    // THEN: each page shuffled with its own seed, the second one after the first
+    // THEN: each page shuffled with the nonce, the cohort and its index, the second after the first
     const expected = [
-      ...seededShuffle(first, 'cohort-1:0'),
-      ...seededShuffle(second, 'cohort-1:1'),
+      ...seededShuffle(first, `${NONCE}:cohort-1:0`),
+      ...seededShuffle(second, `${NONCE}:cohort-1:1`),
     ].map(comment => comment.text);
     expect(drawnTexts(host)).toEqual(expected);
     expect(drawnTexts(host).slice(0, 20)).not.toEqual(first.map(comment => comment.text));
@@ -115,14 +125,23 @@ describe('CohortSurveyCommentsComponent', () => {
     const host = render('ready', { pages: [first], hasMore: true });
 
     // WHEN
-    host.querySelector<HTMLButtonElement>('.more button')?.click();
+    moreButton(host)?.focus();
+    moreButton(host)?.click();
     render('ready', { pages: [first], hasMore: true, loadingMore: true });
 
-    // THEN: the button stays, disabled, and says it is loading
+    // THEN: the button stays focusable but aria-disabled, says it is loading and keeps the focus
     expect(moreAsked).toBe(1);
-    const busy = host.querySelector<HTMLButtonElement>('.more button');
-    expect(busy?.disabled).toBe(true);
+    const busy = moreButton(host);
+    expect(busy?.disabled).toBe(false);
+    expect(busy?.getAttribute('aria-disabled')).toBe('true');
     expect(busy?.textContent).toContain('Cargando más comentarios...');
+    expect(document.activeElement).toBe(busy);
+
+    // WHEN: it is pressed again while the page loads
+    busy?.click();
+
+    // THEN: nothing more is asked
+    expect(moreAsked).toBe(1);
 
     // WHEN: the last page arrives
     const second = page('Segunda', 3);
@@ -134,6 +153,91 @@ describe('CohortSurveyCommentsComponent', () => {
     const items = host.querySelectorAll<HTMLElement>('li.comment');
     expect(items.length).toBe(23);
     expect(document.activeElement).toBe(items[20]);
+  });
+
+  it('render_nextPageFails_movesTheFocusToTheRetryAndBackToShowMoreWhileItRetries', async () => {
+    // GIVEN: "Ver más" pressed from the keyboard
+    const first = page('Primera', 20);
+    const host = render('ready', { pages: [first], hasMore: true });
+    moreButton(host)?.focus();
+    moreButton(host)?.click();
+    render('ready', { pages: [first], hasMore: true, loadingMore: true });
+
+    // WHEN: the page fails
+    render('ready', { pages: [first], hasMore: true, moreFailed: true });
+    await fixture.whenStable();
+
+    // THEN: the focus is on the retry of the callout
+    const retryButton = host.querySelector<HTMLButtonElement>('generic-callout button');
+    expect(retryButton).not.toBeNull();
+    expect(document.activeElement).toBe(retryButton);
+
+    // WHEN: the retry is pressed and the page loads again
+    retryButton?.click();
+    render('ready', { pages: [first], hasMore: true, loadingMore: true });
+    await fixture.whenStable();
+
+    // THEN: the retry is gone and "Ver más" holds the focus
+    expect(retries).toBe(1);
+    expect(document.activeElement).toBe(moreButton(host));
+
+    // WHEN: the page arrives
+    render('ready', { pages: [first, page('Segunda', 2)], hasMore: false });
+    await fixture.whenStable();
+
+    // THEN
+    expect(document.activeElement).toBe(host.querySelectorAll<HTMLElement>('li.comment')[20]);
+  });
+
+  it('render_nextPageEmpty_saysThereAreNoMoreAndFocusesThatNote', async () => {
+    // GIVEN: exactly twenty comments, so "Ver más" is offered
+    const first = page('Primera', 20);
+    const host = render('ready', { pages: [first], hasMore: true });
+    moreButton(host)?.focus();
+    moreButton(host)?.click();
+    render('ready', { pages: [first], hasMore: true, loadingMore: true });
+
+    // WHEN: the next page comes back empty
+    render('ready', { pages: [first, []], hasMore: false });
+    await fixture.whenStable();
+
+    // THEN: no button, the end is written and announced, and the focus is on it
+    const end = host.querySelector<HTMLElement>('.end');
+    expect(moreButton(host)).toBeNull();
+    expect(end?.textContent).toContain('No hay más comentarios.');
+    expect(host.querySelector('.content > [role="status"]')?.textContent).toContain(
+      'No hay más comentarios.',
+    );
+    expect(document.activeElement).toBe(end);
+    expect(drawnTexts(host).length).toBe(20);
+  });
+
+  it('render_cohortChangesWhileAPageIsPending_dropsThePendingFocus', async () => {
+    // GIVEN: "Ver más" pressed on cohort 1
+    const host = render('ready', { pages: [page('Primera', 20)], hasMore: true });
+    moreButton(host)?.focus();
+    moreButton(host)?.click();
+    render('ready', { pages: [page('Primera', 20)], hasMore: true, loadingMore: true });
+
+    // WHEN: the tab moves to cohort 2, whose first page is longer than the pending index
+    render('ready', { pages: [page('Otra', 25)], seed: 'cohort-2', hasMore: false });
+    await fixture.whenStable();
+
+    // THEN: the focus is not moved into the comments of the other cohort
+    const items = host.querySelectorAll<HTMLElement>('li.comment');
+    expect(items.length).toBe(25);
+    expect(document.activeElement).not.toBe(items[20]);
+
+    // WHEN: cohort 2 later gets a second page
+    render('ready', { pages: [page('Otra', 25), page('Más', 2)], seed: 'cohort-2' });
+    await fixture.whenStable();
+
+    // THEN: still nothing steals the focus
+    expect(
+      Array.from(host.querySelectorAll<HTMLElement>('li.comment')).includes(
+        document.activeElement as HTMLElement,
+      ),
+    ).toBe(false);
   });
 
   it('render_lastPageNotFull_offersNoShowMore', () => {

@@ -31846,6 +31846,7 @@
           "listLabel": "Comentários dos alunos",
           "loadMore": "Ver mais comentários",
           "loadingMore": "Carregando mais comentários...",
+          "noMore": "Não há mais comentários.",
           "moreError": "Não foi possível carregar mais comentários. Os que você já vê continuam disponíveis.",
           "empty": {
             "title": "Ainda não há comentários para mostrar",

@@ -52,10 +52,22 @@
               }
             </ul>
 
+            @if (noMore()) {
+              <p #endNote class="end" tabindex="-1">
+                {{ 'dashboards.course.summary.surveyComments.noMore' | t }}
+              </p>
+            }
+
             @if (moreFailed()) {
               <generic-callout tone="danger">
                 {{ 'dashboards.course.summary.surveyComments.moreError' | t }}
-                <generic-button action variant="secondary" size="sm" (click)="retry.emit()">
+                <generic-button
+                  #moreRetry
+                  action
+                  variant="secondary"
+                  size="sm"
+                  (click)="retryMore()"
+                >
                   {{ 'common.actions.retry' | t }}
                 </generic-button>
               </generic-callout>
@@ -63,10 +75,14 @@
 
             @if (showMore()) {
               <div class="more">
-                <generic-button
+                <!-- aria-disabled, not disabled: a disabled button would drop the keyboard focus. -->
+                <button
+                  #moreButton
+                  genericButton
+                  type="button"
                   variant="secondary"
                   size="sm"
-                  [disabled]="loadingMore()"
+                  [attr.aria-disabled]="loadingMore() || null"
                   (click)="askMore()"
                 >
                   @if (loadingMore()) {
@@ -74,12 +90,14 @@
                   } @else {
                     {{ 'dashboards.course.summary.surveyComments.loadMore' | t }}
                   }
-                </generic-button>
+                </button>
               </div>
             }
             <span class="tpi-sr-only" role="status">
               @if (loadingMore()) {
                 {{ 'dashboards.course.summary.surveyComments.loadingMore' | t }}
+              } @else if (noMore()) {
+                {{ 'dashboards.course.summary.surveyComments.noMore' | t }}
               }
             </span>
           </div>
