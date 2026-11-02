@@ -949,6 +949,19 @@
       "GENERAL": "General",
       "CUSTOM_CRITERIA": "Teacher criteria"
     },
+    "criterion": {
+      "clear_naming": "Clear names and conventions",
+      "error_handling": "Error handling",
+      "inheritance_polymorphism": "Inheritance and polymorphism",
+      "no_dead_code": "No dead code",
+      "no_debug_code": "No debugging code",
+      "no_duplicated_code": "No duplicated code",
+      "project_structure": "Project structure",
+      "short_functions": "Short and simple functions",
+      "single_responsibility": "Single responsibility",
+      "student_tests": "Tests written by the student",
+      "text_count": "Text count in the project"
+    },
     "dimensionState": {
       "PENDING_SANDBOX": "Waiting for execution",
       "NOT_APPLICABLE": "Does not apply",

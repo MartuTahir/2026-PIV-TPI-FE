@@ -949,6 +949,19 @@
       "GENERAL": "Geral",
       "CUSTOM_CRITERIA": "Critérios do professor"
     },
+    "criterion": {
+      "clear_naming": "Nomes claros e convenções",
+      "error_handling": "Tratamento de erros",
+      "inheritance_polymorphism": "Herança e polimorfismo",
+      "no_dead_code": "Sem código morto",
+      "no_debug_code": "Sem código de depuração",
+      "no_duplicated_code": "Sem duplicação de código",
+      "project_structure": "Estrutura do projeto",
+      "short_functions": "Funções curtas e simples",
+      "single_responsibility": "Responsabilidade única",
+      "student_tests": "Testes escritos pelo aluno",
+      "text_count": "Contagem de texto no projeto"
+    },
     "dimensionState": {
       "PENDING_SANDBOX": "Execução pendente",
       "NOT_APPLICABLE": "Não se aplica",
