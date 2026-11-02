@@ -98,8 +98,11 @@ export class NewCasesPageComponent {
   );
   readonly saving = signal(false);
   readonly error = signal('');
-  /** One Idempotency-Key per screen, so a double click or a retry starts one run. */
-  private readonly key = crypto.randomUUID();
+  /**
+   * One Idempotency-Key per content, so a double click or a retry starts one run. The server
+   * refuses the same key with other content, so any edit takes a new one.
+   */
+  private key = crypto.randomUUID();
 
   readonly launchLink = computed(() => [
     '/courses',
@@ -109,7 +112,13 @@ export class NewCasesPageComponent {
     'launch',
   ]);
 
+  rename(value: string): void {
+    this.name.set(value);
+    this.key = crypto.randomUUID();
+  }
+
   updateCase(change: { index: number; value: CaseDraft }): void {
+    this.key = crypto.randomUUID();
     this.cases.update(list =>
       list.map((item, position) => (position === change.index ? change.value : item)),
     );
@@ -148,6 +157,7 @@ export class NewCasesPageComponent {
         },
         error: (failure: unknown) => {
           const code = authoringErrorCode(failure);
+          if (code === 'LLM_IDEMPOTENCY_KEY_REUSED') this.key = crypto.randomUUID();
           this.error.set(
             this.i18n.t(
               code === 'LLM_GOLDEN_SET_NAME_TAKEN'
