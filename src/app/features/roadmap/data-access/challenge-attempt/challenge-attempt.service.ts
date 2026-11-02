@@ -88,9 +88,11 @@ const GATE_REASONS: ReadonlySet<string> = new Set<GateReason>([
 ]);
 
 /**
- * Longest wait for the gate pre-check. It is a courtesy (the Motor re-evaluates the gate when the
- * attempt is created), so a slow answer must not hold the attempt back: past this the attempt is
- * requested anyway, typed from the node's lives policy.
+ * Longest wait for the gate pre-check. For a regular attempt it is a courtesy (the Motor
+ * re-evaluates the gate when the attempt is created), so a slow answer must not hold the
+ * attempt back: past this the attempt is requested anyway, typed from the node's lives
+ * policy. A recovery (`LIVES`) node is the exception: it cannot decide whether to open
+ * without the gate, so a timeout stops the opening instead of guessing.
  */
 export const GATE_PRECHECK_TIMEOUT_MS = 3000;
 
@@ -388,7 +390,10 @@ export class ChallengeAttemptService {
     this.request = undefined;
     this.setPending({ command, studentId, challengeId: command.challengeId });
     const practical = command.nodeType !== 'theoretical-challenge';
-    if (practical) {
+    // A recovery node is only offered with no free lives: asking the gate first avoids opening its
+    // preparing screen just to bounce back when the student still has lives.
+    const gateFirst = practical && attemptKindOf(command.livesPolicy, command.isExam) === 'LIVES';
+    if (practical && !gateFirst) {
       // The screen is the answer to the click: it does not wait for the gate.
       void this.showPreparing(command, studentId);
     }
@@ -397,11 +402,16 @@ export class ChallengeAttemptService {
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
             this.showBlocked(eligibility.reason);
-            if (practical) {
+            if (practical && !gateFirst) {
               const reattaching = this.reattaching;
               if (reattaching) void reattaching.then(() => this.leavePreparing(command));
               else this.leavePreparing(command);
             }
+            return EMPTY;
+          }
+          // Without the gate answer a recovery node cannot know whether it is offered: never open it.
+          if (gateFirst && !eligibility) {
+            this.toast.error(this.i18n.t('attemptGate.openFailed'));
             return EMPTY;
           }
           const challengeId = eligibility?.challengeId ?? command.challengeId;
@@ -414,8 +424,14 @@ export class ChallengeAttemptService {
             attemptType:
               eligibility?.attemptType ?? attemptKindOf(command.livesPolicy, command.isExam),
           };
-          if (practical) this.followChallenge(command, challengeId);
           this.request = { challengeId, payload, entryItems };
+          if (gateFirst) {
+            // The gate already answered: the preparing screen can be shown now, without waiting
+            // for it, and the attempt is asked for right after.
+            void this.showPreparing(command, studentId, challengeId);
+            return this.createAttempt(this.request, command.courseId, studentId);
+          }
+          if (practical) this.followChallenge(command, challengeId);
           return this.createAttempt(
             this.request,
             command.courseId,
@@ -529,6 +545,7 @@ export class ChallengeAttemptService {
       )
       .subscribe({
         next: attempt => {
+          command.opened?.(attempt.attemptId);
           if (command.nodeType === 'theoretical-challenge') {
             void this.navigate(command, attempt, studentId);
             return;
@@ -786,10 +803,12 @@ export class ChallengeAttemptService {
   /**
    * Asks the gate with the student's own session (HU-48, T-31.6): the student pre-check endpoint
    * answers with the same `GateService`, reasons and order as the Motor's gate, for the student of
-   * the token only. The pre-check is never a hard block: the Motor re-evaluates the gate when the
-   * attempt is created, so if the pre-check cannot be consulted (network, a backend without the
-   * endpoint) it returns `null` and the attempt is requested anyway, typed from the node's lives
-   * policy. Its failures are silent: the Motor's answer is the one the student sees.
+   * the token only. For a regular attempt the pre-check is not a hard block: the Motor re-evaluates
+   * the gate when the attempt is created, so if the pre-check cannot be consulted (network, a
+   * backend without the endpoint) it returns `null` and the attempt is requested anyway, typed from
+   * the node's lives policy. A recovery (`LIVES`) node does treat it as a block: it is only offered
+   * without free lives, so `null` stops the opening. Its failures are silent: the Motor's answer is
+   * the one the student sees.
    */
   private evaluateGate(courseId: string, nodeId: string): Observable<ChallengeEligibility | null> {
     return this.http

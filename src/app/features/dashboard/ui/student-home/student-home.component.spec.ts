@@ -248,8 +248,8 @@ describe('StudentHomeComponent', () => {
     const component = fixture.componentInstance as unknown as {
       openAttempt(item: MyAttempt): void;
     };
-    component.openAttempt(attempt());
-    expect(navigateByUrl).toHaveBeenCalledWith('/challenges/theoretical/attempts/attempt-1/review');
+    component.openAttempt(attempt({ courseId: '' }));
+    expect(navigateByUrl).toHaveBeenCalledWith('/challenges/theoretical/attempts/attempt-1');
   });
 
   it('openAttempt_whenTheActionHasQueryParams_buildsTheUrlTree', () => {

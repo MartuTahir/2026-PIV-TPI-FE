@@ -15,13 +15,15 @@ import {
   AttemptSettlementService,
   AttemptSettlementStep,
   REWARD_ANIMATION_MS,
+  summarizeMovements,
+} from './attempt-settlement.service';
+import {
   SETTLEMENT_ASKS,
   SETTLEMENT_READ_TIMEOUT_MS,
   SETTLEMENT_RETRY_MS,
   SETTLEMENT_WINDOW_MS,
   pollUntil,
-  summarizeMovements,
-} from './attempt-settlement.service';
+} from '../../data-access/settlement-polling';
 
 const COURSE = 'course-1';
 const CHALLENGE = 'challenge-1';

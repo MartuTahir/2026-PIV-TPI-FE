@@ -120,7 +120,7 @@ export type GitLinkField =
 export type TrustedDevicesField =
   | { status: 'loading' }
   | { status: 'failed' }
-  | { status: 'ready'; value: string; error: string | null; editable: boolean };
+  | { status: 'ready'; value: string; error: string | null };
 
 /** A change to one of the report limits. */
 export interface ReportLimitChange {
@@ -205,6 +205,7 @@ export class SystemSettingsFormComponent {
   readonly gitLink = input<GitLinkField>({ status: 'loading' });
   /** The Users switch is a platform policy: the page only offers it with its capability. */
   readonly showGitLink = input(false);
+  readonly showTrustedDevices = input(false);
   readonly trustedDevices = input<TrustedDevicesField>({ status: 'loading' });
 
   /** Clock cycle of the chosen date-time pattern; `none` when it shows only the date. */

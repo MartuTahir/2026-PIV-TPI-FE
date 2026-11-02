@@ -76,7 +76,12 @@ export function myAttemptAction(
       : { url, key: 'myAttempts.continue' };
   }
   if (attempt.type === 'THEORETICAL' && attempt.detail.status === 'COMPLETED') {
-    return { url: `/challenges/theoretical/attempts/${id}/review`, key: 'myAttempts.review' };
+    // The summary of the attempt; "Ver mis respuestas" goes on from it to the answers. Its course
+    // travels with it: without it, "Volver al curso" has no course to go back to.
+    const url = `/challenges/theoretical/attempts/${id}`;
+    return attempt.courseId
+      ? { url, key: 'myAttempts.review', queryParams: { courseId: attempt.courseId } }
+      : { url, key: 'myAttempts.review' };
   }
   if (attempt.type === 'PRACTICAL' && attempt.detail.status === 'COMPLETED') {
     return {

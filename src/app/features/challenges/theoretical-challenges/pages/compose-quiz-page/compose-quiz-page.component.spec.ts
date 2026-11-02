@@ -2153,6 +2153,282 @@ describe('ComposeQuizPageComponent', () => {
     });
   });
 
+  describe('question pool: draw for each student', () => {
+    const manyQuestions = (count: number): TheoryItemSummary[] =>
+      Array.from({ length: count }, (_, index) => ({
+        ...firstQuestion,
+        itemId: 100 + index,
+        itemVersionId: 100 + index,
+        statement: `Pregunta ${index + 1}`,
+      }));
+
+    it('turns on with the same points for every question and 3 each student by default', async () => {
+      await start();
+      [firstQuestion, secondQuestion, thirdQuestion].forEach(question => page.addItem(question));
+
+      page.onRandomDrawChange(true);
+
+      expect(page.randomDraw()).toBe(true);
+      expect(page.drawAmount()).toBe(3);
+      expect(points()).toEqual(['33,33', '33,33', '33,33']);
+      // What one student can score: 3 x 33,33, within the tolerance of the full score.
+      expect(page.totalCents()).toBe(9999);
+      expect(page.canSave()).toBe(true);
+    });
+
+    it('composes one rule over every question, with the same points and the random order', async () => {
+      await start();
+      [firstQuestion, secondQuestion, thirdQuestion].forEach(question => page.addItem(question));
+
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(2);
+      page.save();
+
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [
+          { itemVersionId: 10, order: 1, points: 50, drawRule: 1 },
+          { itemVersionId: 20, order: 2, points: 50, drawRule: 1 },
+          { itemVersionId: 40, order: 3, points: 50, drawRule: 1 },
+        ],
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+        true,
+        courseCohortId,
+        [{ rule: 1, drawCount: 2 }],
+      );
+    });
+
+    it('keeps the amount between 1 and the questions of the quiz', async () => {
+      await start();
+      [firstQuestion, secondQuestion, thirdQuestion].forEach(question => page.addItem(question));
+      page.onRandomDrawChange(true);
+
+      page.onDrawCountChange(9);
+      expect(page.drawAmount()).toBe(3);
+      page.onDrawCountChange(0);
+      expect(page.drawAmount()).toBe(1);
+      expect(points()).toEqual(['100,00', '100,00', '100,00']);
+    });
+
+    it('splits again when a question is added or removed while the draw is on', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(2);
+      expect(points()).toEqual(['50,00', '50,00']);
+
+      page.addItem(thirdQuestion);
+
+      // Still 2 each: three questions are worth 50 each, one student gets two of them.
+      expect(page.drawAmount()).toBe(2);
+      expect(points()).toEqual(['50,00', '50,00', '50,00']);
+    });
+
+    it('does not let an open question into the draw and offers to take it out', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      await createOpenAnswer('Explicá con un ejemplo.');
+
+      page.onRandomDrawChange(true);
+      fixture.detectChanges();
+
+      expect(page.drawExcluded()).toEqual([2]);
+      expect(page.canSave()).toBe(false);
+      expect(page.contentProblem()?.text).toContain('abiertas');
+      expect(page.contentProblem()?.position).toBe(2);
+      expect(element.textContent).toContain('Quitala para poder sortear');
+
+      page.removeOpenQuestions();
+
+      expect(page.selected()).toHaveLength(1);
+      expect(page.drawExcluded()).toEqual([]);
+      expect(page.canSave()).toBe(true);
+    });
+
+    it('accepts an open question while the draw is off', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      await createOpenAnswer('Explicá con un ejemplo.');
+
+      expect(page.drawExcluded()).toEqual([]);
+      expect(page.canSave()).toBe(true);
+    });
+
+    it('refuses an amount whose even split does not add up to the full score', async () => {
+      await start(manyQuestions(18));
+      manyQuestions(18).forEach(question => page.addItem(question));
+      page.onRandomDrawChange(true);
+
+      page.onDrawCountChange(18);
+
+      expect(page.canSave()).toBe(false);
+      expect(page.contentProblem()?.text).toContain('18');
+      page.onDrawCountChange(17);
+      expect(page.canSave()).toBe(true);
+    });
+
+    it('keeps asking 3 each student when the draw is turned on before the questions are added', async () => {
+      await start();
+      page.onRandomDrawChange(true);
+
+      manyQuestions(10).forEach(question => page.addItem(question));
+
+      expect(page.drawAmount()).toBe(3);
+      expect(points()[0]).toBe('33,33');
+    });
+
+    it('steps over the amounts whose split does not close and stops at the last one that does', async () => {
+      await start();
+      manyQuestions(19).forEach(question => page.addItem(question));
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(17);
+
+      expect(page.drawMore()).toBeNull();
+      page.onDrawStep(1);
+      expect(page.drawAmount()).toBe(17);
+      page.onDrawStep(-1);
+      expect(page.drawAmount()).toBe(16);
+      expect(page.drawMore()).toBe(17);
+    });
+
+    it('goes back to the automatic split and to fixed questions when it is turned off', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      page.onRandomDrawChange(true);
+      page.onDrawCountChange(1);
+      expect(points()).toEqual(['100,00', '100,00']);
+
+      page.onRandomDrawChange(false);
+      page.save();
+
+      expect(points()).toEqual(['50,00', '50,00']);
+      expect(compose).toHaveBeenCalledWith(
+        challengeId,
+        [
+          { itemVersionId: 10, order: 1, points: 50 },
+          { itemVersionId: 20, order: 2, points: 50 },
+        ],
+        'CLASSIC',
+        'FREE',
+        'WALKWAY',
+        false,
+        courseCohortId,
+      );
+    });
+
+    it('drops the points, the lock and the random order switch from the screen', async () => {
+      await start();
+      page.addItem(firstQuestion);
+      page.addItem(secondQuestion);
+      fixture.detectChanges();
+      expect(element.querySelector('li[app-quiz-question-row] .points')).not.toBeNull();
+      expect(element.querySelector('app-quiz-score-footer .random-order-field')).not.toBeNull();
+
+      page.onRandomDrawChange(true);
+      fixture.detectChanges();
+
+      expect(element.querySelector('li[app-quiz-question-row] .points')).toBeNull();
+      expect(element.querySelector('app-quiz-score-footer .random-order-field')).toBeNull();
+      expect(element.textContent).toContain('Cada alumno recibe');
+    });
+
+    describe('editing a saved pool', () => {
+      const poolQuiz = (overrides: Partial<TeacherContent> = {}): TeacherContent => ({
+        contentId: 'content-9',
+        questions: [71, 72, 73].map((itemVersionId, index) => ({
+          itemVersionId,
+          itemId: itemVersionId - 60,
+          statement: `Pregunta ${index + 1}`,
+          type: 'TRUE_FALSE' as const,
+          points: 50,
+          payload: {},
+          criterion: { correctValue: true },
+          drawRule: 1,
+        })),
+        navigation: 'FREE',
+        shuffleQuestions: true,
+        presentationMode: 'CLASSIC',
+        levelKind: 'WALKWAY',
+        drawRules: [{ rule: 1, drawCount: 2 }],
+        ...overrides,
+      });
+
+      async function startEditing(content: TeacherContent): Promise<void> {
+        loadForEdit.mockReturnValue(
+          of({ challengeId, openAttempts: 0, submittedAttempts: 0, content }),
+        );
+        route.snapshot = { queryParamMap: convertToParamMap({ courseCohortId }) };
+        fixture.componentRef.setInput('challengeId', challengeId);
+        fixture.componentRef.setInput('edit', '1');
+        fixture.detectChanges();
+        TestBed.tick();
+        await fixture.whenStable();
+        fixture.detectChanges();
+      }
+
+      it('opens a pool of one rule over every question with the draw on', async () => {
+        await startEditing(poolQuiz());
+
+        expect(page.randomDraw()).toBe(true);
+        expect(page.drawAmount()).toBe(2);
+        expect(page.drawBlocked()).toBeNull();
+      });
+
+      it('sends the pool back from the switch, not as it was read', async () => {
+        await startEditing(poolQuiz());
+        page.onDrawCountChange(3);
+
+        page.save();
+
+        const [, body] = update.mock.calls[0] as [string, { content: Record<string, unknown> }];
+        expect(body.content['drawRules']).toEqual([{ rule: 1, drawCount: 3 }]);
+        expect(body.content['shuffleQuestions']).toBe(true);
+        expect(body.content['items']).toEqual([
+          { itemVersionId: 71, order: 1, points: 33.33, drawRule: 1 },
+          { itemVersionId: 72, order: 2, points: 33.33, drawRule: 1 },
+          { itemVersionId: 73, order: 3, points: 33.33, drawRule: 1 },
+        ]);
+      });
+
+      it('turns the pool off into fixed questions when the professor switches it off', async () => {
+        await startEditing(poolQuiz());
+        page.onRandomDrawChange(false);
+
+        page.save();
+
+        const [, body] = update.mock.calls[0] as [string, { content: Record<string, unknown> }];
+        expect(body.content['drawRules']).toBeUndefined();
+        expect(body.content['items']).toEqual([
+          { itemVersionId: 71, order: 1, points: 33.33 },
+          { itemVersionId: 72, order: 2, points: 33.33 },
+          { itemVersionId: 73, order: 3, points: 33.33 },
+        ]);
+      });
+
+      it('shows a pool with fixed questions next to drawn ones as read only', async () => {
+        const mixed = poolQuiz();
+        mixed.questions[0] = { ...mixed.questions[0], drawRule: undefined };
+        await startEditing(mixed);
+
+        expect(page.randomDraw()).toBe(false);
+        expect(page.drawBlocked()).toBe('unsupported');
+        page.onRandomDrawChange(true);
+        expect(page.randomDraw()).toBe(false);
+      });
+
+      it('has no draw switch for a wizard quiz', async () => {
+        await startEditing(poolQuiz({ quizMode: 'WIZARD', drawRules: undefined }));
+
+        expect(page.drawBlocked()).toBe('wizard');
+        expect(element.querySelector('.draw-toggle')).toBeNull();
+      });
+    });
+  });
+
   describe('editing a saved quiz', () => {
     const savedQuiz: TeacherContent = {
       contentId: 'content-1',
@@ -2288,6 +2564,32 @@ describe('ComposeQuizPageComponent', () => {
         questionEdits: [],
       });
       expect(navigateByUrl).toHaveBeenCalledWith('/courses');
+    });
+
+    it('sends back the question pool of the quiz, so replacing it keeps the draw', async () => {
+      const [first, second] = savedQuiz.questions;
+      loadForEdit.mockReturnValue(
+        of({
+          challengeId,
+          openAttempts: 0,
+          submittedAttempts: 0,
+          content: {
+            ...savedQuiz,
+            questions: [
+              { ...first, drawRule: 1 },
+              { ...second, drawRule: 1 },
+            ],
+            drawRules: [{ rule: 1, drawCount: 1 }],
+          },
+        }),
+      );
+      await startEditing();
+
+      page.save();
+
+      const sent = update.mock.calls[0]?.[1] as EditContentRequest | undefined;
+      expect(sent?.content.items.map(item => item.drawRule)).toEqual([1, 1]);
+      expect(sent?.content.drawRules).toEqual([{ rule: 1, drawCount: 1 }]);
     });
 
     it('sends back the question pool of the quiz, so replacing it keeps the draw', async () => {

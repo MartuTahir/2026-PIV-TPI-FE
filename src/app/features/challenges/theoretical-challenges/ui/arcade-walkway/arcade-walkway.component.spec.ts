@@ -2453,11 +2453,11 @@ describe('ArcadeWalkwayComponent', () => {
       };
 
       /** Shows the walkway submitted and waiting for the professor, under reduced motion. */
-      const renderUnderReview = (hasRoadmap = false): HTMLElement => {
+      const renderUnderReview = (hasCourse = false): HTMLElement => {
         setReducedMotion(true);
         const host = render();
         fixture.componentRef.setInput('awaitingReview', true);
-        fixture.componentRef.setInput('hasRoadmap', hasRoadmap);
+        fixture.componentRef.setInput('hasCourse', hasCourse);
         fixture.componentRef.setInput('submitted', true);
         fixture.componentRef.setInput('outcomes', underReview);
         fixture.detectChanges();
@@ -2481,7 +2481,7 @@ describe('ArcadeWalkwayComponent', () => {
         expect(bubbles(host)).toContain('…');
       });
 
-      it('always offers the way out: the roadmap when the attempt came from there, else the home', () => {
+      it('always offers the way out: the course when the attempt knows it, else the home', () => {
         const without = renderUnderReview(false);
         expect(without.querySelector('.finish-back')?.textContent).toContain('Ir al inicio');
 
@@ -2489,7 +2489,7 @@ describe('ArcadeWalkwayComponent', () => {
         const host = renderUnderReview(true);
         const emitted = vi.fn();
         walkway.leave.subscribe(emitted);
-        expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al roadmap');
+        expect(host.querySelector('.finish-back')?.textContent).toContain('Volver al curso');
 
         host.querySelector<HTMLButtonElement>('.finish-back')?.click();
 

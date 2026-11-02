@@ -37,7 +37,7 @@ export type DependencyRole = 'focus' | 'prerequisite' | 'dimmed' | null;
 export interface ResourceNodeInfo {
   /** Name of the reading node: the teacher's title, which may differ from the file's. */
   readonly name: string;
-  readonly state: 'resolved' | 'available' | 'blocked';
+  readonly state: 'resolved' | 'available' | 'blocked' | 'loading';
   readonly chips: readonly PrerequisiteChip[];
   readonly modeKey: string | null;
 }
@@ -103,6 +103,8 @@ export interface ResourceEntry {
                   }
                   @if (info?.state === 'blocked') {
                     <span class="resource-title resource-title-blocked">{{ titleOf(row) }}</span>
+                  } @else if (info?.state === 'loading') {
+                    <span class="resource-title">{{ titleOf(row) }}</span>
                   } @else if (content.type === 'GITHUB_REPO') {
                     <!-- A repository opens its folders under its row, without leaving the page. -->
                     <generic-button
@@ -160,6 +162,11 @@ export interface ResourceEntry {
                     tone="neutral"
                     [label]="'studentNodeStatus.pendingReading' | t"
                   />
+                } @else if (info?.state === 'loading') {
+                  <generic-status-label
+                    tone="neutral"
+                    [label]="'roadmapNodes.studentStatus.loading' | t"
+                  />
                 }
                 @if (isFirst && showCompletion()) {
                   <generic-checkbox
@@ -172,7 +179,12 @@ export interface ResourceEntry {
                   />
                 }
               </span>
-              @if (content.type === 'GITHUB_REPO' && info?.state !== 'blocked' && isExpanded(row)) {
+              @if (
+                content.type === 'GITHUB_REPO' &&
+                info?.state !== 'blocked' &&
+                info?.state !== 'loading' &&
+                isExpanded(row)
+              ) {
                 <app-repository-folder-tree
                   class="repository-contents"
                   [contentId]="content.id"

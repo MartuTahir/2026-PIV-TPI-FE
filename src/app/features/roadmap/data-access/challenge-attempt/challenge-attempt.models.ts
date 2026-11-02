@@ -96,4 +96,6 @@ export interface OpenAttemptCommand {
    * stake, the way back) goes here, so a declined question leaves nothing behind.
    */
   entering?: () => void;
+  /** Runs once the Motor answers with the attempt, before the screen goes to it. */
+  opened?: (attemptId: string) => void;
 }
