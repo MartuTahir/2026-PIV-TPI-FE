@@ -1685,7 +1685,14 @@ export class LearningMapCanvasComponent {
       const layout = this.layout();
       const size = this.viewportSize();
       // Only once the viewport has a real size: fitting into a zero-height box picks the minimum zoom.
-      if (this.fitted || size.width === 0 || size.height === 0 || layout.width === 0) return;
+      if (
+        this.fitted ||
+        size.width <= 0 ||
+        size.height <= 0 ||
+        layout.content.width <= 0 ||
+        layout.content.height <= 0
+      )
+        return;
       this.fitted = true;
       untracked(() => this.fit());
     });
@@ -2320,9 +2327,9 @@ export class LearningMapCanvasComponent {
   // Camera: the world never scrolls, the camera moves over it (translate + scale).
   // ---------------------------------------------------------------------------------------------
 
-  /** Moves the camera; it may go past the map, never so far that the map leaves the screen. */
+  /** Moves the camera freely, with only a numeric safety limit. */
   private setCamera(next: MapCamera): void {
-    this.camera.set(clampCamera(next, this.layout().content, this.viewportSize()));
+    this.camera.set(clampCamera(next));
   }
 
   /** Zooms around the viewport centre (toolbar buttons, `+` and `-`), within the zoom limits. */
@@ -2482,11 +2489,7 @@ export class LearningMapCanvasComponent {
     if (!events.length) return;
     let camera = this.camera();
     for (const event of events) {
-      camera = clampCamera(
-        zoomAt(camera, camera.zoom * event.factor, event.x, event.y),
-        this.layout().content,
-        this.viewportSize(),
-      );
+      camera = clampCamera(zoomAt(camera, camera.zoom * event.factor, event.x, event.y));
     }
     this.setCamera(camera);
     const last = events[events.length - 1];
