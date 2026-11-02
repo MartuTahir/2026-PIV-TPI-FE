@@ -21766,7 +21766,7 @@
     "answers": "Respostas",
     "correctOptionN": "Opção {{ n }} correta",
     "statementAndAnswer": "Enunciado e resposta",
-    "tfStatementPlaceholder": "Escreva a afirmação...",
+    "tfStatementPlaceholder": "Escreva uma afirmação. Ex.: Uma classe pode herdar de duas classes em Java",
     "correctAnswer": "Resposta correta",
     "true": "Verdadeiro",
     "false": "Falso",
@@ -25313,6 +25313,13 @@
     "countOne": "{{ n }} pergunta",
     "countMany": "{{ n }} perguntas",
     "pageStatus": "Página {{ page }} de {{ pages }}",
+    "countFilteredOne": "{{ n }} pergunta com estes filtros",
+    "countFilteredMany": "{{ n }} perguntas com estes filtros",
+    "createdNotice": {
+      "message": "A pergunta foi criada em {{ where }}, mas os filtros atuais não a mostram.",
+      "show": "Ver",
+      "dismiss": "Fechar aviso"
+    },
     "generate": "Gerar com IA",
     "newQuestion": "Nova pergunta",
     "newQuestionByHand": "Escrevê-la à mão",
@@ -25368,6 +25375,8 @@
       "saving": "Salvando...",
       "saveAs": "Salvar como v{{ number }}",
       "create": "Criar pergunta",
+      "createAndNew": "Salvar e criar outra",
+      "saveShortcut": "Atalho: {{ keys }}",
       "discardConfirm": {
         "title": "Desativar esta pergunta?",
         "message": "Deixa de estar disponível para novos questionários. Suas versões anteriores e as entregas dos alunos são mantidas.",
@@ -25497,7 +25506,12 @@
       "discard": "Cancelar inscrição"
     },
     "preview": {
-      "title": "Pergunta",
+      "version": "Versão {{ number }}",
+      "navLabel": "Navegação entre perguntas",
+      "position": "Pergunta {{ current }} de {{ total }}",
+      "moreActions": "Mais ações",
+      "previous": "Pergunta anterior",
+      "next": "Próxima pergunta",
       "studentView": "É assim que o aluno vê",
       "loading": "Carregando pergunta...",
       "failed": "Não foi possível carregar a pergunta"
