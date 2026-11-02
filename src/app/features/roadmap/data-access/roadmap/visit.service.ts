@@ -1,23 +1,25 @@
 import { Injectable, signal } from '@angular/core';
 
 interface Progress {
-  v: string[]; // finished attachments (Finish button)
-  p: string[]; // tower challenges passed (moduleId)
   /**
    * ponytail: per-browser localStorage, upgrade to a backend field later.
    * Challenge nodes the student has opened/entered without an attempt.
    */
-  o?: string[];
+  o: string[];
 }
 
+/**
+ * Reads what a browser saved. Older versions also kept the chests read (`v`, or a bare array) and
+ * the towers passed by the removed local quiz (`p`); both are left out, since only the backend
+ * says what was read or passed, so the next write drops them.
+ */
 function migrate(raw: string | null): Progress {
-  if (!raw) return { v: [], p: [], o: [] };
+  if (!raw) return { o: [] };
   try {
-    const j = JSON.parse(raw) as Progress | string[];
-    if (Array.isArray(j)) return { v: j, p: [], o: [] };
-    return { v: j.v ?? [], p: j.p ?? [], o: j.o ?? [] };
+    const j = JSON.parse(raw) as Partial<Progress> | string[];
+    return { o: Array.isArray(j) ? [] : (j.o ?? []) };
   } catch {
-    return { v: [], p: [], o: [] };
+    return { o: [] };
   }
 }
 
@@ -31,7 +33,7 @@ export class VisitService {
     try {
       return migrate(localStorage.getItem(this.k(courseId)));
     } catch {
-      return { v: [], p: [], o: [] };
+      return { o: [] };
     }
   }
 
@@ -44,26 +46,13 @@ export class VisitService {
     }
   }
 
-  list(courseId: string): string[] {
-    return this.read(courseId).v;
-  }
-
-  mark(courseId: string, id: string): string[] {
-    const p = this.read(courseId);
-    if (!p.v.includes(id)) {
-      p.v.push(id);
-      this.write(courseId, p);
-    }
-    return p.v;
-  }
-
   /**
    * ponytail: per-browser localStorage, upgrade to a backend field later.
    * Returns whether a challenge node has been opened/entered by the student.
    */
   isChallengeOpened(courseId: string, nodeId: string): boolean {
     this._change();
-    return (this.read(courseId).o ?? []).includes(nodeId);
+    return this.read(courseId).o.includes(nodeId);
   }
 
   /**
@@ -72,7 +61,7 @@ export class VisitService {
    */
   openChallenge(courseId: string, nodeId: string): string[] {
     const p = this.read(courseId);
-    const opened = p.o ?? [];
+    const opened = p.o;
     if (opened.includes(nodeId)) return opened;
     p.o = [...opened, nodeId];
     this.write(courseId, p);

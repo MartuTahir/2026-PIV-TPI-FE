@@ -1023,9 +1023,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
     }
   });
   readonly atCastle = signal(false);
-  // What this browser marked (VisitService), only after the backend confirmed it. The backend's
-  // completed nodes (RoadmapStore.completedNodeIds) are merged in below: a content read or a
-  // challenge the Motor approved on another device also shows up here.
+  // Readings the backend confirmed while this island is open, kept until the progress read brings
+  // them back: markContentRead only reloads the progress, so this shows the chest read at once.
+  // Nothing is kept in the browser: a mark left by an older version, or by a POST that failed, is
+  // not a reading. The backend's completed nodes (RoadmapStore.completedNodeIds) are merged in
+  // below: a content read or a challenge the Motor approved on another device also shows up here.
   private readonly localVisited = signal<string[]>([]);
   // Chest and tower ids of this island's layout, so a completed node is counted only where it is.
   private readonly layoutIds = signal({ chests: new Set<string>(), towers: new Set<string>() });
@@ -1332,7 +1334,7 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       chests: new Set(this.layout.attachments.map(a => a.attachmentId)),
       towers: new Set(this.layout.modules.map(m => m.moduleId)),
     });
-    this.localVisited.set(this.visits.list(id));
+    this.localVisited.set([]);
 
     // Character created in the avatar editor (modular config); without config, legacy Knight.
     // The avatar is global: load the student's one before building, whatever the course.
@@ -2080,9 +2082,11 @@ export class HexWorldPageComponent implements AfterViewInit, OnDestroy {
       // and the chest stays unread. Both reloads wait for `onOk` too, since reloading in parallel
       // raced the write and could still read back the pre-read state (T-19.3).
       this.store.markContentRead(attachmentId, () => {
-        if (this.aid() === courseId) {
-          this.localVisited.set(this.visits.mark(courseId, attachmentId));
-        }
+        // The student may be on another island by now: this answer is about the one they left.
+        if (this.aid() !== courseId) return;
+        this.localVisited.update(ids =>
+          ids.includes(attachmentId) ? ids : [...ids, attachmentId],
+        );
         this.unitContent.reload();
         if (firstRead) {
           this.audio.playUnlock();

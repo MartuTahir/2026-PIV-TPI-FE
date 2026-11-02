@@ -447,8 +447,8 @@ export class RoadmapStore {
   );
   /**
    * Nodes the backend reports as `completed` for the student: contents already read (HU-06) and
-   * challenges the Motor approved (HU-03). The archipelago and the island read this instead of
-   * only the browser's `VisitService`, so what they show is the student's real progress.
+   * challenges the Motor approved (HU-03). The archipelago and the island count readings and
+   * passed towers only from here, so what they show is the student's real progress.
    */
   readonly completedNodeIds = computed(
     () =>
