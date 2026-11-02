@@ -7,6 +7,7 @@ import { firstValueFrom } from 'rxjs';
 import { vi } from 'vitest';
 
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 
 import { ChallengeAuthoringService } from './challenge-authoring.service';
 import { ChallengeType, EvaluationStatus } from './practical-challenges.models';
@@ -115,6 +116,7 @@ describe('practical-challenge wire contract (snake_case)', () => {
     const pending = firstValueFrom(service.getTutorMaterials()).catch((error: unknown) => error);
 
     const request = http.expectOne('/api/practical-challenge/attempts/intento-1/tutor/materials');
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     request.flush({ title: 'Unavailable' }, { status: 503, statusText: 'Service Unavailable' });
 
     expect(((await pending) as { status: number }).status).toBe(503);

@@ -388,7 +388,7 @@ export class PracticalChallengesService {
     }
     const path = tutorMaterialsEndpoint(intentoId);
     return this.httpService
-      .get<TutorMaterialsResponse>(path)
+      .get<TutorMaterialsResponse>(path, { context: skipErrorToast() })
       .pipe(catchError(error => throwError(() => this.toWriteError(error, `GET ${path}`))));
   }
 
