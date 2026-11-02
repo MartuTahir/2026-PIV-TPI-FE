@@ -10,12 +10,7 @@ import {
   signal,
 } from '@angular/core';
 
-import {
-  GenericButtonStyle,
-  GenericItemIcon,
-  GenericStatusIcon,
-  GenericStreakFlame,
-} from '@2026-p4-fe/ui';
+import { GenericButtonStyle, GenericItemIcon, GenericStatusIcon } from '@2026-p4-fe/ui';
 
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nParams, I18nPort, TPipe } from '../../../../../core/i18n';
@@ -93,7 +88,7 @@ const STATUS_TONES: Readonly<Record<CheckStatus, 'success' | 'danger' | 'warning
  */
 @Component({
   selector: 'app-result-summary',
-  imports: [GenericButtonStyle, GenericItemIcon, GenericStatusIcon, GenericStreakFlame, TPipe],
+  imports: [GenericButtonStyle, GenericItemIcon, GenericStatusIcon, TPipe],
   templateUrl: './result-summary.component.html',
   styleUrl: './result-summary.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
