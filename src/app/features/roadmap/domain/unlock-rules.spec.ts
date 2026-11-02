@@ -823,10 +823,12 @@ describe('mixed rule candidate kinds', () => {
     ).toBe(false);
   });
 
-  it('does not list a saved node leaf as a missing section', () => {
+  it('lists a saved node leaf by name as a blocked summary candidate', () => {
     const first = section('u1', ['a']);
     const second = section('u2', []);
     second.rule = { op: 'AND', operands: [{ elementId: 'a', elementType: 'NODE' }] };
-    expect(unitRuleCandidates([first, second], 'u2').some(item => item.id === 'a')).toBe(false);
+    expect(unitRuleCandidates([first, second], 'u2').filter(item => item.id === 'a')).toEqual([
+      { id: 'a', name: first.activities[0].name, blocked: true, misplaced: false },
+    ]);
   });
 });

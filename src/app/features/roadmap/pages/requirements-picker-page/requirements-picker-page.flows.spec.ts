@@ -153,7 +153,7 @@ interface Mounted {
  * Mounts the screen for one owner. `returnUrl` defaults to the graph editor with a query of its
  * own, so the tests can see that the editor's query survives the trip back.
  */
-function mount(query: Record<string, string>): Mounted {
+function mount(query: Record<string, string>, sections = courseSections()): Mounted {
   const params = new BehaviorSubject(convertToParamMap({ id: COURSE }));
   const queryMap = new BehaviorSubject(
     convertToParamMap({ returnUrl: `${GRAPH_URL}?view=units`, ...query }),
@@ -176,7 +176,7 @@ function mount(query: Record<string, string>): Mounted {
       {
         provide: RoadmapStore,
         useValue: {
-          sections: signal(courseSections()),
+          sections: signal(sections),
           connections: signal(CONNECTIONS),
           roadmapStatus: signal('ready'),
           ensureOpen: vi.fn(),
@@ -366,6 +366,93 @@ describe('RequirementsPickerPage flows: saving', () => {
     expect(saveRules).not.toHaveBeenCalled();
   });
 
+  it('saves a mixed unit and typed node rule', () => {
+    const { page, saveUnitRules } = unitOwner();
+    pick(page, 'n1', 'u2');
+    page.save();
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'u5',
+      expect.objectContaining({
+        rule: {
+          op: 'AND',
+          operands: [{ elementId: 'u2' }, { elementId: 'n1', elementType: 'NODE' }],
+        },
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('preserves a node type when moving it into a group', () => {
+    const { page, saveUnitRules } = unitOwner();
+    pick(page, 'n1', 'u2');
+    page.openCombine();
+    page.comboAddGroup();
+    page.comboMoveLeaf('n1', '1');
+    page.applyCombine();
+    page.save();
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'u5',
+      expect.objectContaining({
+        rule: {
+          op: 'AND',
+          operands: [
+            { elementId: 'u2' },
+            { op: 'AND', operands: [{ elementId: 'n1', elementType: 'NODE' }] },
+          ],
+        },
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('reads a saved typed node as picked and retains it on a subsequent save', () => {
+    const sections = courseSections();
+    sections[4].rule = { op: 'AND', operands: [{ elementId: 'n1', elementType: 'NODE' }] };
+    const { page, saveUnitRules, navigate } = mount({ owner: 'section', id: 'u5' }, sections);
+    expect(candidate(page, 'u1')?.contents.find(item => item.id === 'n1')?.picked).toBe(true);
+    page.save();
+    expect(saveUnitRules).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalled();
+    pick(page, 'u2');
+    page.save();
+    expect(saveUnitRules).toHaveBeenCalledWith(
+      'u5',
+      expect.objectContaining({
+        rule: {
+          op: 'AND',
+          operands: [{ elementId: 'u2' }, { elementId: 'n1', elementType: 'NODE' }],
+        },
+      }),
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it('refuses optional nodes and nodes inside the owner', () => {
+    const { page } = unitOwner();
+    pick(page, 'n6', 'n8', 'n9');
+    expect(page.leafIds()).toEqual([]);
+    expect(candidate(page, 'u3')?.contents.find(item => item.id === 'n6')?.eligible).toBe(false);
+  });
+
+  it('keeps eligible nodes visible in a refused unit', () => {
+    const sections = courseSections();
+    sections[0].activities[2].rule = {
+      op: 'AND',
+      operands: [{ elementId: 'u5', elementType: 'SECTION' }],
+    };
+    const { page } = mount({ owner: 'section', id: 'u5' }, sections);
+    expect(candidate(page, 'u1')?.eligible).toBe(false);
+    expect(candidate(page, 'u1')?.contents.find(item => item.id === 'n1')?.eligible).toBe(true);
+    expect(candidate(page, 'u1')?.contents.find(item => item.id === 'n2')?.eligible).toBe(false);
+    page.setListFilter('available');
+    expect(candidateIds(page)).toContain('u1');
+    pick(page, 'n1');
+    expect(page.leafIds()).toContain('n1');
+  });
+
   // A minimum XP cannot travel in the flat body, so it goes as a tree (backend contract,
   // `RuleSaveRequest.rule`: only when a flat list would lose something).
   // Given «Redes» with «Fundamentos» picked
@@ -504,14 +591,14 @@ describe('RequirementsPickerPage flows: search and filters', () => {
   // «Todas / Disponibles / Seleccionadas» replaces a second list of picks (screen doc, «Filter»).
   // Given «Redes» with «Fundamentos» picked
   // When each filter is chosen, then an unknown value
-  // Then available drops picked and refused units, picked shows only u1, all shows everything,
+  // Then available retains u1 because it has unpicked nodes, picked shows u1, all shows everything,
   // and the unknown value leaves the last filter in place
   it('filters the list by available, picked and all', () => {
     const { page } = unitOwner();
     pick(page, 'u1');
 
     page.setListFilter('available');
-    expect(candidateIds(page)).toEqual(['u2', 'u3']);
+    expect(candidateIds(page)).toEqual(['u1', 'u2', 'u3']);
 
     page.setListFilter('picked');
     expect(candidateIds(page)).toEqual(['u1']);
@@ -632,13 +719,56 @@ describe('RequirementsPickerPage flows: unit contents accordion', () => {
     const { page } = unitOwner();
 
     expect(candidate(page, 'u1')?.contents).toEqual([
-      { id: 'n1', name: 'Variables', type: 'Contenido', requires: 0 },
-      { id: 'n2', name: 'Quiz de variables', type: 'Desafío teórico', requires: 1 },
+      {
+        id: 'n1',
+        name: 'Variables',
+        type: 'Contenido',
+        requires: 0,
+        eligible: true,
+        picked: false,
+        short: '',
+        full: '',
+      },
+      {
+        id: 'n2',
+        name: 'Quiz de variables',
+        type: 'Desafío teórico',
+        requires: 1,
+        eligible: true,
+        picked: false,
+        short: '',
+        full: '',
+      },
     ]);
     expect(candidate(page, 'u3')?.contents).toEqual([
-      { id: 'n4', name: 'Matrices', type: 'Contenido', requires: 0 },
-      { id: 'n5', name: 'Examen de álgebra', type: 'Examen final', requires: 3 },
-      { id: 'n6', name: 'Lectura extra', type: 'Contenido', requires: 0 },
+      {
+        id: 'n4',
+        name: 'Matrices',
+        type: 'Contenido',
+        requires: 0,
+        eligible: true,
+        picked: false,
+        short: '',
+        full: '',
+      },
+      {
+        id: 'n5',
+        name: 'Examen de álgebra',
+        type: 'Examen final',
+        requires: 3,
+        eligible: true,
+        picked: false,
+        short: '',
+        full: '',
+      },
+      expect.objectContaining({
+        id: 'n6',
+        name: 'Lectura extra',
+        type: 'Contenido',
+        requires: 0,
+        eligible: false,
+        picked: false,
+      }),
     ]);
   });
 
