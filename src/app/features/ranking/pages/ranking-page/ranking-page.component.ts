@@ -401,9 +401,11 @@ const TIEBREAK_KEY: Record<TiebreakCriterion, string> = {
     TPipe,
   ],
   host: {
-    '[class.immersive]': 'immersive()',
-    '[attr.data-shell-mode]': "immersive() ? 'fullbleed' : null",
-    '[attr.data-shell-fullbleed]': "immersive() ? '' : null",
+    '[class.immersive]': 'fullScreen()',
+    '[attr.data-shell-mode]': "fullScreen() ? 'fullbleed' : null",
+    '[attr.data-shell-fullbleed]': "fullScreen() ? '' : null",
+    // Inside the course the scene takes the whole window: the course header and tabs step aside.
+    '[attr.data-focus-task]': "fullScreen() ? '' : null",
   },
   templateUrl: './ranking-page.component.html',
   styleUrls: [
@@ -1515,28 +1517,44 @@ export class RankingPageComponent {
       this.podium().some(step => step.lead),
   );
 
-  /** What a staff member picked: they open on the plain page and may go to the scene. */
-  private readonly staffScene = signal(readRankingScene());
-
   /**
-   * The tab is the 3D scene, for a student always and for the rest by choice: the shell gives it
-   * the whole viewport and the list lives in a panel over it.
+   * What the person picked, kept in this browser: every role opens on the plain page, unless the
+   * link that brought them asked for the scene (the archipelago's ranking button does).
    */
-  protected readonly immersive = computed(
-    () => this.sceneAvailable() && (this.isStudent() || this.staffScene()),
+  private readonly sceneChosen = signal(
+    // The URL, and with it history.state, is written after this page is created: read the
+    // navigation that is bringing us here.
+    (this.router.currentNavigation()?.extras.state as { scene?: string } | undefined)?.scene ===
+      '3d' || readRankingScene(),
   );
 
-  protected setStaffScene(scene: boolean): void {
-    this.staffScene.set(scene);
+  /**
+   * The tab is the 3D scene when the person chose it: the shell gives it the whole viewport and
+   * the list lives in a panel over it. The scene shows what the role may see, like the list.
+   */
+  protected readonly immersive = computed(() => this.sceneAvailable() && this.sceneChosen());
+
+  /**
+   * The ranking of a course that will open as the scene, still loading: the page takes the whole
+   * window and one spinner from the start, so the plain page never flashes before the scene.
+   */
+  private readonly sceneLoading = computed(
+    () => !!this.courseId() && this.loading() && this.sceneChosen(),
+  );
+
+  /** The page takes the whole window: the scene, or the wait for it. */
+  protected readonly fullScreen = computed(() => this.immersive() || this.sceneLoading());
+
+  protected setScene(scene: boolean): void {
+    this.sceneChosen.set(scene);
     storeRankingScene(scene);
     this.panelOpen.set(false);
     this.inspectedTier.set(null);
   }
 
-  /** Staff go back to their table; a student, who has no plain page, to where they came from. */
+  /** Back to the plain page of the ranking, for every role. */
   protected leaveScene(): void {
-    if (!this.isStudent()) return this.setStaffScene(false);
-    void this.router.navigate([this.choices().length > 1 ? '/ranking' : '/dashboard']);
+    this.setScene(false);
   }
 
   /** The scene and the figures of the podium are in: until then a spinner covers the page. */

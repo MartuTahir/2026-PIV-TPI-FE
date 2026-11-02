@@ -186,6 +186,17 @@ function supportsWebgl(): boolean {
                 <app-streak class="worlds-streak" [current]="streak()" [max]="maxStreak()" />
               }
             </div>
+            <!-- The course's ranking, one step from the map, straight into its 3D podium. -->
+            <a
+              genericButton
+              variant="secondary"
+              class="worlds-ranking"
+              [routerLink]="rankingLink()"
+              [state]="{ scene: '3d' }"
+            >
+              <generic-icon name="trophy" [size]="16" aria-hidden="true" />
+              {{ 'courses.nav.ranking' | t }}
+            </a>
             <generic-button
               variant="secondary"
               [ariaLabel]="'worldMenu.title' | t"
@@ -513,6 +524,11 @@ export class WorldsPageComponent implements OnDestroy {
     }
     return courseId ? ['/courses', courseId] : ['/courses'];
   });
+  protected readonly rankingLink = computed(() => [
+    '/courses',
+    this.course()?.id ?? this.courseId,
+    'ranking',
+  ]);
   private readonly roles = inject(RoadmapRoleService);
   private readonly breadcrumbs = inject(BreadcrumbService);
   private readonly logger = inject(LoggerService);

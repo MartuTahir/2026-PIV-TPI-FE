@@ -66,6 +66,8 @@ export class PodiumScene {
   private readonly stage = new PodiumStage();
   private readonly lights: StageLights;
   private readonly environment: Environment;
+  /** Settles once the world and the font of its signs are in: the page shows it all at once. */
+  readonly ready: Promise<void>;
   private readonly effects: Effects = buildEffects();
   private readonly avatars = new Map<RankingPodiumStageStep['tier'], PodiumAvatar>();
   private readonly title: TitleBanner = buildTitleBanner();
@@ -173,9 +175,12 @@ export class PodiumScene {
     }
     this.fit();
     // The texts are drawn on textures: once the page font is there, draw them again with it.
-    void document.fonts?.ready.then(() => {
+    const fonts = (document.fonts?.ready ?? Promise.resolve()).then(() => {
       if (!this.disposed && this.content) this.setContent(this.content);
     });
+    this.ready = Promise.all([this.environment.ready, fonts.catch(() => undefined)]).then(
+      () => undefined,
+    );
   }
 
   /** Redraws with new steps (another course, another order): the scene is kept, not rebuilt. */

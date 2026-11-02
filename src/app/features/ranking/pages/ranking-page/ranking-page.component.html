@@ -1,8 +1,11 @@
-<section class="ranking-page" [class.immersive]="immersive()">
+<section class="ranking-page" [class.immersive]="fullScreen()">
   <!-- One spinner over the whole page until the data, the scene and the figures are all in. -->
-  @if (immersive() && !podiumSettled()) {
+  @if (fullScreen() && !podiumSettled()) {
     <div class="page-loading page-loading-cover" aria-busy="true">
-      <generic-spinner size="lg" [label]="'ranking.podium3d.loading' | t" />
+      <generic-spinner
+        size="lg"
+        [label]="(loading() ? 'ranking.page.loading' : 'ranking.podium3d.loading') | t"
+      />
     </div>
   }
   <ng-template #pageHeader>
@@ -171,12 +174,12 @@
               (valueChange)="onGroupsMode($event)"
             />
           }
-          @if (staff() && sceneAvailable() && !immersive()) {
+          @if (sceneAvailable() && !immersive()) {
             <generic-button
               class="scene-btn"
               variant="secondary"
               size="sm"
-              (click)="setStaffScene(true)"
+              (click)="setScene(true)"
             >
               {{ 'ranking.podium3d.sceneView' | t }}
             </generic-button>
@@ -236,7 +239,7 @@
           (opened)="onCourseChange($event)"
         />
       }
-    } @else if (loading()) {
+    } @else if (loading() && !fullScreen()) {
       <div class="page-loading" aria-busy="true">
         <generic-spinner size="lg" [label]="'ranking.page.loading' | t" />
       </div>

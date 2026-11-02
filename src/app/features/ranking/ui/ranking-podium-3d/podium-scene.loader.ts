@@ -16,6 +16,8 @@ export const PODIUM_DANCE_LOADER = new InjectionToken<PodiumDanceLoader>('PODIUM
 
 /** What the stage needs of the scene: new steps, the camera controls, and a way to free it. */
 export interface PodiumSceneHandle {
+  /** Settles once everything the scene loads by itself is in; absent means it is ready now. */
+  readonly ready?: Promise<void>;
   setSteps(steps: readonly RankingPodiumStageStep[]): void;
   /** One step of the arrows around the podium: -1 to the left, 1 to the right. */
   rotate(direction: -1 | 1): void;

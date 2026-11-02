@@ -105,6 +105,8 @@ export class RankingPodium3dComponent {
    * the steps do later.
    */
   protected readonly stageSettled = signal(false);
+  /** The scene's own world (models, fonts) is in, not only its first frame. */
+  private readonly worldReady = signal(false);
   protected readonly musicEnabled = signal(false);
   private musicMutedByUser = false;
   private readonly score = new PodiumScore();
@@ -345,7 +347,7 @@ export class RankingPodium3dComponent {
     const ready =
       occupied.length > 0 && occupied.every(step => this.avatars.get(step.tier)?.loaded);
     this.presentationReady.set(ready);
-    if (this.sceneState() !== 'loading' && (ready || occupied.length === 0)) {
+    if (this.sceneState() !== 'loading' && this.worldReady() && (ready || occupied.length === 0)) {
       this.markSettled();
     }
     const key = this.presentationKey();
@@ -562,6 +564,11 @@ export class RankingPodium3dComponent {
       });
       this.sceneState.set('ready');
       this.syncAvatars(this.steps());
+      void (scene.ready ?? Promise.resolve()).then(() => {
+        if (this.destroyed) return;
+        this.worldReady.set(true);
+        this.maybePresent();
+      });
     } catch {
       this.sceneState.set('unavailable');
       this.markSettled();

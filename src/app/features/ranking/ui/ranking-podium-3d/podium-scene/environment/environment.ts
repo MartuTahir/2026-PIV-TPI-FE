@@ -9,6 +9,8 @@ import { buildMeadow, ISLAND, type Meadow } from './meadow';
 export interface Environment {
   /** Moves what moves: the swell of the lake and the clouds. Not calling it leaves them still. */
   update(seconds: number): void;
+  /** Settles once the meadow (houses, trees, models) is in the scene, or failed to load. */
+  readonly ready: Promise<void>;
   dispose(): void;
 }
 
@@ -81,17 +83,20 @@ export function buildEnvironment(renderer: THREE.WebGLRenderer, scene: THREE.Sce
 
   let meadow: Meadow | null = null;
   let disposed = false;
-  void buildMeadow(() => disposed).then(built => {
-    if (!built) return;
-    if (disposed) {
-      built.dispose();
-      return;
-    }
-    meadow = built;
-    group.add(built.group);
-  });
+  const ready = buildMeadow(() => disposed)
+    .then(built => {
+      if (!built) return;
+      if (disposed) {
+        built.dispose();
+        return;
+      }
+      meadow = built;
+      group.add(built.group);
+    })
+    .catch(() => undefined);
 
   return {
+    ready,
     update: seconds => {
       // The swell and the clouds only move when there is motion to show.
       if (seconds > 0) lake.update(seconds);

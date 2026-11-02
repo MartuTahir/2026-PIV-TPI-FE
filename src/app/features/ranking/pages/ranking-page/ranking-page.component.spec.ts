@@ -98,8 +98,12 @@ function row(position: number, over: Partial<RankingRow> = {}): RankingRow {
 /** Role of the signed-in user: the 3D scene is only for students. */
 let signedInRole: string | null = null;
 beforeEach(() => (signedInRole = null));
-const signedIn = (): Provider[] =>
-  signedInRole
+afterEach(() => localStorage.removeItem('tpi.view.ranking.scene'));
+const signedIn = (): Provider[] => {
+  // The scene specs sign in as a student who already picked the 3D view.
+  if (signedInRole === 'STUDENT' && localStorage.getItem('tpi.view.ranking.scene') === null)
+    localStorage.setItem('tpi.view.ranking.scene', 'true');
+  return signedInRole
     ? [
         {
           provide: AuthService,
@@ -109,6 +113,7 @@ const signedIn = (): Provider[] =>
         },
       ]
     : [];
+};
 
 function create(view: StaffRankingView | null): HTMLElement {
   TestBed.configureTestingModule({
@@ -1081,17 +1086,24 @@ describe('RankingPageComponent', () => {
       app.tick();
       expect(el.classList).not.toContain('immersive');
       expect(el.querySelector('.staff-table')).not.toBeNull();
-      localStorage.removeItem('tpi.view.ranking.scene');
+      localStorage.setItem('tpi.view.ranking.scene', 'false');
     });
 
-    it('takes a student with one course home from the scene', () => {
+    it('gives a student the plain page with a way to the scene, and back', () => {
       signedInRole = 'STUDENT';
+      localStorage.setItem('tpi.view.ranking.scene', 'false');
       const el = create(staffOf(3));
-      const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+      const app = TestBed.inject(ApplicationRef);
+
+      expect(el.classList).not.toContain('immersive');
+      el.querySelector<HTMLButtonElement>('.scene-btn button')!.click();
+      app.tick();
+      expect(el.classList).toContain('immersive');
 
       el.querySelector<HTMLButtonElement>('.podium3d-back')!.click();
-
-      expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+      app.tick();
+      expect(el.classList).not.toContain('immersive');
+      expect(localStorage.getItem('tpi.view.ranking.scene')).toBe('false');
     });
 
     it('keeps the classic page when nobody is ranked yet', () => {
