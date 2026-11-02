@@ -10332,6 +10332,8 @@
         "idLabel": "Identificador (Trigger ID)",
         "idPlaceholder": "EJ: NUEVO_DESAFIO_PUBLICADO",
         "idHint": "El identificador no puede modificarse una vez creado.",
+        "nameHint": "El nombre no puede modificarse una vez creado.",
+        "createDefaultsHint": "El disparador se crea activo y con el canal In-App. Podés cambiar su estado después de crearlo.",
         "nameLabel": "Nombre Descriptivo",
         "namePlaceholder": "Ej: Aviso de nuevo desafío disponible",
         "nameRequired": "El nombre del disparador es obligatorio.",

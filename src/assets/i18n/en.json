@@ -10332,6 +10332,8 @@
         "idLabel": "Identifier (Trigger ID)",
         "idPlaceholder": "E.G.: CHALLENGE_PUBLISHED",
         "idHint": "The identifier cannot be changed once created.",
+        "nameHint": "The name cannot be changed once created.",
+        "createDefaultsHint": "The trigger is created active on the In-App channel. You can change its status after creating it.",
         "nameLabel": "Descriptive name",
         "namePlaceholder": "E.g. New challenge available notice",
         "nameRequired": "The trigger name is required.",
