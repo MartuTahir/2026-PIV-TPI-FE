@@ -27,6 +27,39 @@
       </div>
     }
 
+    @if (coinPrizesEnabled) {
+      <!-- Coins need no offer, so they can be added on a course without offers (DEC-035 H6). -->
+      <generic-card padding="sm" class="coins-card">
+        <section class="coins-prize" aria-labelledby="chest-coins-prize-title">
+          <generic-item-icon kind="coin" [size]="40" aria-hidden="true" />
+          <div class="coins-text">
+            <h3 id="chest-coins-prize-title" class="coins-title">
+              {{ 'marketplace.chests.editor.prizes.coins.title' | t }}
+            </h3>
+            <p class="coins-desc">{{ 'marketplace.chests.editor.prizes.coins.description' | t }}</p>
+          </div>
+          <form class="coins-add" (submit)="$event.preventDefault(); addCoins()">
+            <generic-input
+              class="coins-amount tpi-num"
+              type="text"
+              inputmode="numeric"
+              [appCodeField]="digitChar"
+              [maxlength]="coinAmountLength"
+              [label]="'marketplace.chests.manage.form.coinAmountLabel' | t"
+              [placeholder]="'marketplace.chests.manage.form.pricePlaceholder' | t"
+              [hint]="coinAmountHint()"
+              [error]="coinAmountError()"
+              [value]="coinAmount()"
+              (valueChange)="onCoinAmountChange($event)"
+            />
+            <generic-button type="submit" size="sm" variant="primary" [disabled]="full()">
+              {{ 'marketplace.chests.editor.prizes.coins.add' | t }}
+            </generic-button>
+          </form>
+        </section>
+      </generic-card>
+    }
+
     @if (offers().length === 0) {
       <generic-empty-state
         [title]="'marketplace.chests.editor.prizes.emptyTitle' | t"

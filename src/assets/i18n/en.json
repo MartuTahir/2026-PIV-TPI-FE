@@ -8020,6 +8020,11 @@
         "EPIC": "Epic",
         "LEGENDARY": "Legendary"
       },
+      "coinsPrize": {
+        "nameOne": "{{ amount }} coin",
+        "nameMany": "{{ amount }} coins",
+        "type": "Coins"
+      },
       "manage": {
         "title": "Chests",
         "create": "New chest",
@@ -8137,7 +8142,13 @@
           "noPrizesError": "The chest needs at least one prize.",
           "weightRangeError": "Enter a number from 0 to 1000.",
           "priceHint": "From 1 to 999,999 coins.",
-          "limitMaxHint": "From 1 to 999."
+          "limitMaxHint": "From 1 to 999.",
+          "addCoinsPrize": "Add coins prize",
+          "prizeColumn": "Prize",
+          "coinAmountLabel": "Coin amount",
+          "coinAmountHint": "From 1 to 999,999 coins.",
+          "coinAmountError": "Enter a whole number from 1 to 999,999.",
+          "coinsUnavailable": "Coins prizes are not enabled yet. Remove this prize or pick an offer."
         },
         "list": {
           "countOne": "1 chest",
@@ -8267,7 +8278,9 @@
         "announcementWon": "Congratulations! You obtained {{ name }}, rarity {{ rarity }}.",
         "confirmedTitle": "Purchase confirmed!",
         "confirmedPrizePending": "Purchase successful! Your prize will appear in your inventory or purchase orders.",
-        "retryLoadPrize": "Retry loading prize"
+        "retryLoadPrize": "Retry loading prize",
+        "coinsCreditedSoon": "The coins reach your balance in a few seconds.",
+        "coinsCreditLate": "The coins have not reached your balance yet. Check it again in a few minutes."
       },
       "editor": {
         "titleCreate": "Build chest",
@@ -8334,7 +8347,12 @@
           "blocked": "Cannot be picked: {{ reason }}.",
           "repeated": "It is {{ count }} times in the chest.",
           "keptCopy": "It is in the chest with its saved copy. If you remove it, you will not be able to pick it again.",
-          "emptyTitle": "The course has no offers to give as a prize"
+          "emptyTitle": "The course has no offers to give as a prize",
+          "coins": {
+            "title": "Coins",
+            "description": "A prize that adds coins to the student's balance, with no catalog offer.",
+            "add": "Add coins"
+          }
         },
         "help": {
           "showProbabilities": {
@@ -15546,7 +15564,8 @@
       "otherSession": {
         "prefix": "You are signed in as",
         "middle": "; this invitation is for",
-        "suffix": "."
+        "suffix": ".",
+        "unknown": "Another session is open in this browser."
       },
       "loggingOut": "Signing out…",
       "logoutAndContinue": "Sign out and continue",
