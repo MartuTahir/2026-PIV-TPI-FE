@@ -1,0 +1,49 @@
+:host {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.library {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.origin {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.library-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.save-form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.problems {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

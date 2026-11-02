@@ -8615,6 +8615,76 @@
       "proposalStale": "A proposta foi pedida com outro enunciado ou critério, então ficou desatualizada. Peça outra ou descarte-a.",
       "catalogFailedTitle": "Não foi possível trazer as rubricas predefinidas",
       "catalogFailedBody": "Você pode escrever o critério à mão e salvar a pergunta mesmo assim.",
+      "criteria": {
+        "add": "Adicionar critérios",
+        "addRow": "Adicionar critério",
+        "legend": "Critérios com peso",
+        "intro": "Divida a nota em critérios. A IA pontua cada um segundo seu peso. O aluno nunca os vê.",
+        "row": "Critério {{ position }}",
+        "nameLabel": "Nome do critério {{ position }}",
+        "namePlaceholder": "Ex.: Explica o conceito",
+        "descriptionLabel": "O que se espera no critério {{ position }}",
+        "descriptionPlaceholder": "O que a resposta precisa ter para cumpri-lo",
+        "weightLabel": "Peso do critério {{ position }}",
+        "remove": "Remover o critério {{ position }}",
+        "sum": "Soma: {{ sum }} / 100",
+        "limit": "Você chegou ao máximo de {{ max }} critérios.",
+        "total": "Texto total: {{ count }} / {{ max }}",
+        "totalHint": "Soma os nomes, as descrições e a instrução geral.",
+        "generalLabel": "Instrução geral (opcional)",
+        "generalHint": "A IA a aplica à resposta toda, além dos critérios. O aluno nunca a vê."
+      },
+      "library": {
+        "fromLibrary": "Da biblioteca · v{{ version }}",
+        "saveRow": "Salvar o critério {{ position }} na biblioteca",
+        "updateRow": "Atualizar o critério {{ position }} na biblioteca",
+        "loadRubric": "Carregar uma rubrica salva",
+        "addCriterion": "Adicionar um critério salvo",
+        "saveRubric": "Salvar como rubrica",
+        "fromRubric": "Copiados de uma rubrica da biblioteca (versão {{ version }}). Mudá-los aqui não muda a biblioteca.",
+        "pickRubricTitle": "Rubricas salvas do curso",
+        "pickCriterionTitle": "Critérios salvos do curso",
+        "pickHint": "São copiados para esta pergunta: mudá-los depois não muda a biblioteca.",
+        "close": "Fechar",
+        "searchLabel": "Buscar",
+        "searchPlaceholder": "Nome ou descrição",
+        "clearSearch": "Limpar a busca",
+        "loading": "Buscando na biblioteca…",
+        "retry": "Tentar de novo",
+        "searchFailed": "Não foi possível buscar na biblioteca.",
+        "notProfessor": "Você não é docente deste curso, então não pode usar a biblioteca dele.",
+        "noWrite": "Você tem acesso somente leitura neste curso: não pode salvar na biblioteca.",
+        "emptyRubrics": "Não há rubricas salvas",
+        "emptyCriteria": "Não há critérios salvos",
+        "emptyHint": "Tente outra busca, ou salve os de uma pergunta para reutilizá-los.",
+        "criteriaOf": "Critérios de {{ name }}",
+        "criterionWeight": "{{ name }} · {{ weight }}%",
+        "use": "Usar",
+        "useNamed": "Usar “{{ name }}”",
+        "alreadyAdded": "Já está nesta pergunta",
+        "noun": "resultados",
+        "replaceTitle": "Substituir os critérios?",
+        "replaceMessage": "A rubrica “{{ name }}” substitui os {{ count }} critérios e a instrução geral desta pergunta.",
+        "replaceConfirm": "Substituir",
+        "cancel": "Cancelar",
+        "loadedRubric": "A rubrica “{{ name }}” foi copiada",
+        "saveTitle": "Salvar como rubrica do curso",
+        "saveHint": "Qualquer docente do curso poderá usá-la. Os critérios novos também são salvos soltos.",
+        "nameLabel": "Nome da rubrica",
+        "descriptionLabel": "Descrição (opcional)",
+        "save": "Salvar na biblioteca",
+        "saveNew": "Salvar como nova",
+        "update": "Atualizar a rubrica de origem",
+        "saving": "Salvando…",
+        "savedRubric": "Rubrica “{{ name }}” salva na biblioteca",
+        "updatedRubric": "Rubrica “{{ name }}” atualizada (versão {{ version }})",
+        "savedCriterion": "Critério “{{ name }}” salvo na biblioteca",
+        "criterionFailed": "Não foi possível salvar o critério {{ position }}: {{ reason }}",
+        "rubricFailed": "Não foi possível salvar a rubrica",
+        "rowProblem": "Critério {{ position }}: {{ reason }}",
+        "reload": "Trazer a versão atual do critério {{ position }}",
+        "unlink": "Salvar o critério {{ position }} como novo"
+      },
       "hints": {
         "courseWithoutAi": "Este curso não utiliza IA, portanto o assistente não está disponível.",
         "noCourse": "Abra a pergunta a partir de um curso para usar o assistente.",
@@ -9418,12 +9488,14 @@
     },
     "sqlName": "Consultas SQL",
     "sqlRole": "Exercício somente de SQL",
-    "sqlRoleWithJava": "Banco de dados do projeto",
-    "sqlExclusive": "Consultas SQL é escolhido sozinho. Desmarque para usar outras tecnologias.",
+    "sqlRoleWithJava": "Persistência",
+    "sqlExclusive": "Um exercício somente de SQL não usa outras tecnologias. Desmarque SQL para escolher outras.",
+    "sqlNeedsJava": "O banco H2 é para apps Java: marque Java primeiro. Para um exercício somente de SQL, desmarque as outras tecnologias.",
     "sqlDescription": "Sozinho, é um exercício de consultas: o aluno escreve SQL sobre as tabelas que você define e a correção compara os resultados. Com Java, é o banco de dados do projeto.",
     "h2Name": "Banco H2 no app",
     "h2Role": "Com Java",
-    "h2Description": "O app Java do aluno usa um banco H2 em memória, carregado com o seu schema.sql e data.sql.",
+    "h2Description": "Banco H2 em memória dentro do app Java, carregado com o seu schema.sql e data.sql.",
+    "h2RemovedWithJava": "O banco H2 foi desmarcado porque requer Java.",
     "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro."
   },
   "webStackSelector": {
@@ -10035,8 +10107,7 @@
           "notification": "Notificação",
           "actions": "Ações"
         },
-        "delete": "Excluir alerta",
-        "deleteLabel": "Excluir alerta de {{ indicator }} — {{ course }}"
+        "delete": "Excluir alerta"
       },
       "units": {
         "days": "dias"
@@ -21447,6 +21518,10 @@
       "termsSource": "Por termos-chave:",
       "rubricMet": "Atende à rubrica",
       "rubricNotMet": "Não atende à rubrica",
+      "criteria": {
+        "title": "Detalhamento por critério",
+        "numbers": "peso {{ weight }}% · atinge {{ score }}%"
+      },
       "correct": "Correta",
       "incorrect": "Incorreta",
       "points": "sugere {{ points }} / {{ scale }}",
@@ -23945,6 +24020,19 @@
   },
   "theoryBank": {
     "errors": {
+      "library": {
+        "criterion": {
+          "version_required": "Falta a versão do critério da biblioteca",
+          "not_found": "Este critério não está mais na biblioteca do curso",
+          "version_not_found": "Essa versão do critério não existe mais na biblioteca",
+          "version_stale": "Outro docente mudou este critério na biblioteca (está na versão {{ currentVersion }})"
+        },
+        "rubric": {
+          "name_required": "Dê um nome à rubrica",
+          "name_too_long": "O nome aceita até 100 caracteres",
+          "description_too_long": "A descrição aceita até 1000 caracteres"
+        }
+      },
       "item": {
         "statement": {
           "required": "O enunciado não pode estar vazio"
@@ -24064,7 +24152,22 @@
           },
           "open_answer": {
             "must_be_object": "A rubrica não é válida",
-            "rubric_must_be_text": "A rubrica precisa ser texto"
+            "rubric_must_be_text": "A rubrica precisa ser texto",
+            "criteria_must_be_array": "Os critérios não são válidos",
+            "criteria_count": "A rubrica precisa ter entre 1 e 10 critérios",
+            "criteria_key_invalid": "A chave do critério não é válida",
+            "criteria_key_repeated": "Há dois critérios com a mesma chave",
+            "criteria_name_required": "Dê um nome ao critério",
+            "criteria_name_too_long": "O nome aceita até 100 caracteres",
+            "criteria_description_required": "Descreva o critério",
+            "criteria_description_too_long": "A descrição aceita até 1000 caracteres",
+            "criteria_weight_invalid": "O peso precisa ser maior que 0 e até 100",
+            "criteria_weight_scale": "O peso aceita até 2 casas decimais",
+            "criteria_weights_sum": "Os pesos precisam somar 100",
+            "criteria_text_too_long": "Os critérios e a instrução geral passam de 4000 caracteres",
+            "saved_rubric_ref_invalid": "A rubrica salva não é válida",
+            "rubric_ref_requires_grading_instructions": "A rubrica predefinida precisa de uma instrução para a IA",
+            "saved_criterion_ref_invalid": "O critério da biblioteca não é válido"
           },
           "short_answer": {
             "answers_min_size": "Informe pelo menos uma resposta válida.",
