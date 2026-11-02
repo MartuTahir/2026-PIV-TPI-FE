@@ -273,6 +273,15 @@ export const ADMIN_ROUTES: Routes = [
             m => m.TeacherPanelPageComponent,
           ),
       },
+      // 22-academic-summary: consolidated course indicators for administration (ADMIN-only)
+      {
+        path: 'reports/academic-summary',
+        canMatch: [permissionGuard('viewAcademicSummary')],
+        loadComponent: () =>
+          import('./slices/22-academic-summary/pages/academic-summary-page/academic-summary-page.component').then(
+            m => m.AcademicSummaryPageComponent,
+          ),
+      },
       // 15-kpi-dashboard (HU13, ADMIN-only platform view)
       {
         path: 'reports/kpis',
