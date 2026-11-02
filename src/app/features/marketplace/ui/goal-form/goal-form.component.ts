@@ -86,6 +86,8 @@ function parseAmount(raw: string): number | undefined {
  * Implements §3.1 cross-validations, CA2 reward item restrictions, and CA3 student-protection
  * restricted edit rules (D12) when contributions exist.
  */
+let nextLegendGroup = 0;
+
 @Component({
   selector: 'app-goal-form',
   standalone: true,
@@ -114,9 +116,9 @@ function parseAmount(raw: string): number | undefined {
 
       <!-- Step 1: Goal Information -->
       <generic-card class="form-section">
-        <fieldset class="pane">
+        <fieldset class="pane" [attr.aria-labelledby]="legendId('1')">
           <legend class="pane-title">
-            <span>{{ 'marketplace.goals.manage.form.legend' | t }}</span>
+            <span [id]="legendId('1')">{{ 'marketplace.goals.manage.form.legend' | t }}</span>
             <app-help-hint [topic]="helpTopics.goalInfo" />
           </legend>
 
@@ -165,9 +167,9 @@ function parseAmount(raw: string): number | undefined {
 
       <!-- Step 2: Benefit Type & Details -->
       <generic-card class="form-section">
-        <fieldset class="pane">
+        <fieldset class="pane" [attr.aria-labelledby]="legendId('2')">
           <legend class="pane-title">
-            <span>{{ 'marketplace.goals.manage.form.benefitType' | t }}</span>
+            <span [id]="legendId('2')">{{ 'marketplace.goals.manage.form.benefitType' | t }}</span>
             <app-help-hint [topic]="helpTopics.goalBenefit" />
           </legend>
 
@@ -593,6 +595,13 @@ function parseAmount(raw: string): number | undefined {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GoalFormComponent {
+  private readonly legendPrefix = 'goal-form-legend-' + nextLegendGroup++;
+
+  /** Id of the title of a group that has a help button: the group is named by it, not by the whole legend. */
+  protected legendId(key: string): string {
+    return this.legendPrefix + '-' + key;
+  }
+
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
 

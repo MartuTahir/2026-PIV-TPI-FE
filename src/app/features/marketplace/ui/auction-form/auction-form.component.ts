@@ -84,6 +84,8 @@ function defaultStart(now: Date): string {
  * card as the students would see it. Presentational: it validates each step before moving on and
  * emits the whole form; the page turns it into requests.
  */
+let nextLegendGroup = 0;
+
 @Component({
   selector: 'app-auction-form',
   imports: [
@@ -115,9 +117,9 @@ function defaultStart(now: Date): string {
 
           @switch (step()) {
             @case (0) {
-              <fieldset class="pane" tabindex="-1">
+              <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('1')">
                 <legend class="pane-title">
-                  <span>{{ t('typeTitle') }}</span>
+                  <span [id]="legendId('1')">{{ t('typeTitle') }}</span>
                   <app-help-hint [topic]="helpTopics.auctionType" />
                 </legend>
                 <!-- TODO(ui-kit#pending): GenericOptionCards has no disabled option, so the life
@@ -137,9 +139,9 @@ function defaultStart(now: Date): string {
               </fieldset>
             }
             @case (1) {
-              <fieldset class="pane" tabindex="-1">
+              <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('2')">
                 <legend class="pane-title">
-                  <span>{{ t('infoTitle') }}</span>
+                  <span [id]="legendId('2')">{{ t('infoTitle') }}</span>
                   <app-help-hint [topic]="helpTopics.auctionInfo" />
                 </legend>
                 <p class="pane-sub">{{ t('requiredNote') }}</p>
@@ -246,9 +248,9 @@ function defaultStart(now: Date): string {
               </fieldset>
             }
             @case (2) {
-              <fieldset class="pane" tabindex="-1">
+              <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('3')">
                 <legend class="pane-title">
-                  <span>{{ t('rulesTitle') }}</span>
+                  <span [id]="legendId('3')">{{ t('rulesTitle') }}</span>
                   <app-help-hint [topic]="helpTopics.auctionRules" />
                 </legend>
                 <p class="pane-sub">{{ t('requiredNote') }}</p>
@@ -349,9 +351,9 @@ function defaultStart(now: Date): string {
               </fieldset>
             }
             @default {
-              <fieldset class="pane" tabindex="-1">
+              <fieldset class="pane" tabindex="-1" [attr.aria-labelledby]="legendId('4')">
                 <legend class="pane-title">
-                  <span>{{ t('launchTitle') }}</span>
+                  <span [id]="legendId('4')">{{ t('launchTitle') }}</span>
                   <app-help-hint [topic]="helpTopics.auctionLaunch" />
                 </legend>
                 <generic-radio-group
@@ -427,6 +429,13 @@ function defaultStart(now: Date): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuctionFormComponent {
+  private readonly legendPrefix = 'auction-form-legend-' + nextLegendGroup++;
+
+  /** Id of the title of a group that has a help button: the group is named by it, not by the whole legend. */
+  protected legendId(key: string): string {
+    return this.legendPrefix + '-' + key;
+  }
+
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   protected readonly i18n = inject(I18nPort);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);

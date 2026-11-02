@@ -182,6 +182,8 @@ function cardOf(
  * it locked, the form opens on the information step and the offer's current
  * values pre-fill every field.
  */
+let nextLegendGroup = 0;
+
 @Component({
   selector: 'app-offer-form',
   standalone: true,
@@ -214,9 +216,9 @@ function cardOf(
 
         @switch (activeStepId()) {
           @case ('template') {
-            <fieldset class="offer-pane">
+            <fieldset class="offer-pane" [attr.aria-labelledby]="legendId('1')">
               <legend class="pane-title">
-                <span>{{ 'marketplace.offerForm.pickTitle' | t }}</span>
+                <span [id]="legendId('1')">{{ 'marketplace.offerForm.pickTitle' | t }}</span>
                 <app-help-hint [topic]="helpTopics.offerPick" />
               </legend>
               <app-template-picker
@@ -229,9 +231,9 @@ function cardOf(
           }
 
           @case ('general') {
-            <fieldset class="offer-pane has-aside">
+            <fieldset class="offer-pane has-aside" [attr.aria-labelledby]="legendId('2')">
               <legend class="pane-title beside-aside">
-                <span>{{ 'marketplace.offerForm.generalTitle' | t }}</span>
+                <span [id]="legendId('2')">{{ 'marketplace.offerForm.generalTitle' | t }}</span>
                 <app-help-hint [topic]="helpTopics.offerGeneral" />
               </legend>
               <app-item-icon-picker
@@ -275,9 +277,9 @@ function cardOf(
           }
 
           @case ('pricing') {
-            <fieldset class="offer-pane pricing-pane">
+            <fieldset class="offer-pane pricing-pane" [attr.aria-labelledby]="legendId('3')">
               <legend class="pane-title">
-                <span>{{ 'marketplace.offerForm.pricingTitle' | t }}</span>
+                <span [id]="legendId('3')">{{ 'marketplace.offerForm.pricingTitle' | t }}</span>
                 <app-help-hint [topic]="helpTopics.offerPricing" />
               </legend>
               <div class="tpi-form-grid pricing-grid">
@@ -315,9 +317,11 @@ function cardOf(
                   (paste)="onStockPaste($event)"
                   [error]="stockError()"
                 />
-                <fieldset class="duration-fields tpi-full">
+                <fieldset class="duration-fields tpi-full" [attr.aria-labelledby]="legendId('4')">
                   <legend class="duration-heading">
-                    <span>{{ 'marketplace.offerForm.duration.title' | t }}</span>
+                    <span [id]="legendId('4')">
+                      {{ 'marketplace.offerForm.duration.title' | t }}
+                    </span>
                     <app-help-hint [topic]="helpTopics.offerDuration" />
                   </legend>
                   <div class="duration-row">
@@ -680,6 +684,13 @@ function cardOf(
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class OfferFormComponent {
+  private readonly legendPrefix = 'offer-form-legend-' + nextLegendGroup++;
+
+  /** Id of the title of a group that has a help button: the group is named by it, not by the whole legend. */
+  protected legendId(key: string): string {
+    return this.legendPrefix + '-' + key;
+  }
+
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
 
