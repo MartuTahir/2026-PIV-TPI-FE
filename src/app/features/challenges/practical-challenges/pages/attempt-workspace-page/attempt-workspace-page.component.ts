@@ -10,6 +10,8 @@ import {
 } from '@angular/core';
 import { DatePipe } from '@angular/common';
 
+import { Subscription } from 'rxjs';
+
 import {
   GenericButton,
   GenericCallout,
@@ -802,6 +804,7 @@ export class AttemptWorkspacePageComponent {
    * Attempt id whose tutor material list has already been requested.
    */
   private loadedTutorMaterialsAttemptId: string | undefined;
+  private tutorMaterialsSubscription: Subscription | undefined;
 
   /**
    * Attempt id whose tutor session has already been requested, so a re-render
@@ -846,6 +849,14 @@ export class AttemptWorkspacePageComponent {
       });
     });
 
+    effect(onCleanup => {
+      this.intentoId();
+      this.tutorMaterials.set([]);
+      this.tutorSelectedMaterialIds.set([]);
+      this.loadedTutorMaterialsAttemptId = undefined;
+      onCleanup(() => this.tutorMaterialsSubscription?.unsubscribe());
+    });
+
     // Loads the material the student can restrict the tutor to. Any failure
     // (403, 404, 502, 503) leaves the list empty: the chat works without it.
     effect(() => {
@@ -857,7 +868,7 @@ export class AttemptWorkspacePageComponent {
         return;
       }
       this.loadedTutorMaterialsAttemptId = attemptId;
-      this.service.getTutorMaterials().subscribe({
+      this.tutorMaterialsSubscription = this.service.getTutorMaterials().subscribe({
         next: response => this.tutorMaterials.set(response.items ?? []),
         error: () => this.tutorMaterials.set([]),
       });

@@ -839,6 +839,32 @@ describe('AttemptWorkspacePageComponent', () => {
       expect(fixture.componentInstance.tutorMaterials()).toEqual([]);
     });
 
+    it('clears selection and cancels material reads on attempt change and destroy', () => {
+      const first = new Subject<{ items: { id: string; name: string }[] }>();
+      const second = new Subject<{ items: { id: string; name: string }[] }>();
+      serviceStub.getTutorMaterials.mockReturnValueOnce(first).mockReturnValueOnce(second);
+      makeReady([{ path: 'src/Main.java', content: 'class Main {}' }]);
+      fixture.detectChanges();
+      first.next({ items: [{ id: 'old', name: 'Old' }] });
+      fixture.componentInstance.tutorSelectedMaterialIds.set(['old']);
+      fixture.detectChanges();
+      expect(serviceStub.getTutorMaterials).toHaveBeenCalledTimes(1);
+
+      fixture.componentRef.setInput('intentoId', 'intento-2');
+      fixture.detectChanges();
+      expect(first.observed).toBe(false);
+      expect(fixture.componentInstance.tutorMaterials()).toEqual([]);
+      expect(fixture.componentInstance.tutorSelectedMaterialIds()).toEqual([]);
+      first.next({ items: [{ id: 'stale', name: 'Stale' }] });
+      second.next({ items: [{ id: 'new', name: 'New' }] });
+      expect(fixture.componentInstance.tutorMaterials()).toEqual([{ id: 'new', name: 'New' }]);
+
+      fixture.destroy();
+      expect(second.observed).toBe(false);
+      second.next({ items: [{ id: 'late', name: 'Late' }] });
+      expect(fixture.componentInstance.tutorMaterials()).toEqual([{ id: 'new', name: 'New' }]);
+    });
+
     it('sets generic tutorError and resets tutorSending on connection error', () => {
       serviceStub.sendTutorMessage.mockReturnValue(
         throwError(() => new Error('Connection failed')),
