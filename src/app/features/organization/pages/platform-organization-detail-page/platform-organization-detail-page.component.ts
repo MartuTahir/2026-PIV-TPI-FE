@@ -37,7 +37,7 @@ import { OrganizationBrandPreviewComponent } from '../../ui/organization-brand-p
 import { OrganizationLogoPickerComponent } from '../../ui/organization-logo-picker/organization-logo-picker.component';
 import { AllowedDomainListComponent } from '../../ui/allowed-domain-list/allowed-domain-list.component';
 import { DISPLAY_NAME_MAX_LENGTH } from '../../data-access/organization-branding.models';
-import { logoFileProblem, logoUploadErrorKey } from '../../data-access/organization-logo.models';
+import { logoFileProblemKey, logoUploadErrorKey } from '../../data-access/organization-logo.models';
 import {
   platformOrganizationErrorKind,
   platformOrganizationFieldErrors,
@@ -283,14 +283,10 @@ export class PlatformOrganizationDetailPageComponent {
   /** Validates the picked image, then uploads and confirms it; the page shows the response. */
   protected uploadLogo(file: File): void {
     const id = this.organizationId();
-    if (!id || this.logoBusy() || !this.canEditBrand()) return;
-    const problem = logoFileProblem(file);
+    if (!id || this.logoBusy() || this.mutationLoading() || !this.canEditBrand()) return;
+    const problem = logoFileProblemKey(file);
     if (problem) {
-      this.logoError.set(
-        problem === 'type'
-          ? 'organization.platform.brand.logoErrorType'
-          : 'organization.platform.brand.logoErrorSize',
-      );
+      this.logoError.set(problem);
       return;
     }
     this.logoError.set('');
@@ -302,7 +298,10 @@ export class PlatformOrganizationDetailPageComponent {
         next: updated => {
           if (!this.isCurrent(id)) return;
           this.logoUploading.set(false);
-          this.organization.set(updated);
+          // Only the logo: the PUT response need not carry everything the detail GET does.
+          this.organization.update(
+            organization => organization && { ...organization, logoUrl: updated.logoUrl },
+          );
           this.toast.success(this.i18n.t('organization.platform.brand.logoUpdated'));
         },
         error: (error: unknown) => {
@@ -315,7 +314,15 @@ export class PlatformOrganizationDetailPageComponent {
 
   protected removeLogo(): void {
     const id = this.organizationId();
-    if (!id || !this.organization.value() || this.logoBusy() || !this.canEditBrand()) return;
+    if (
+      !id ||
+      !this.organization.value() ||
+      this.logoBusy() ||
+      this.mutationLoading() ||
+      !this.canEditBrand()
+    ) {
+      return;
+    }
     this.logoError.set('');
     this.logoRemoving.set(true);
     this.organizations

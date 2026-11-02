@@ -134,7 +134,7 @@
               [name]="previewName()"
               [logoUrl]="organizationValue.logoUrl || ''"
               [uploading]="logoUploading()"
-              [disabled]="saving() || logoRemoving()"
+              [disabled]="saving() || logoRemoving() || mutationLoading()"
               [error]="logoError()"
               (fileSelected)="uploadLogo($event)"
               (removed)="removeLogo()"

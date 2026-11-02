@@ -253,7 +253,7 @@ describe('PlatformOrganizationsService', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200 }));
     const file = new File(['x'], 'logo.png', { type: 'image/png' });
     let key = '';
-    service.uploadLogoForCreate(file).subscribe(k => (key = k));
+    service.uploadLogoFile(file).subscribe(k => (key = k));
 
     // The file is shrunk first (async), so the presign request goes out a tick later.
     (await vi.waitFor(() => http.expectOne(API.platformOrganizationLogoUploadUrl))).flush({
@@ -269,7 +269,7 @@ describe('PlatformOrganizationsService', () => {
     const file = new File(['x'], 'logo.png', { type: 'image/png' });
     Object.defineProperty(file, 'size', { value: LOGO_MAX_BYTES + 1 });
     let error: unknown;
-    service.uploadLogoForCreate(file).subscribe({ error: (e: unknown) => (error = e) });
+    service.uploadLogoFile(file).subscribe({ error: (e: unknown) => (error = e) });
 
     await vi.waitFor(() => expect(error).toBeInstanceOf(LogoTooLargeError));
     http.expectNone(API.platformOrganizationLogoUploadUrl);

@@ -1,4 +1,4 @@
-import { Observable, from, map } from 'rxjs';
+import { Observable, defer, finalize, from, map } from 'rxjs';
 
 /**
  * PUTs the bytes straight to object storage.
@@ -13,16 +13,23 @@ export function putFileToPresignedUrl(
   file: File,
   contentType: string = file.type,
 ): Observable<void> {
-  return from(
-    fetch(url, {
-      method: 'PUT',
-      body: file,
-      headers: { 'Content-Type': contentType },
-      credentials: 'omit',
-    }),
-  ).pipe(
-    map(res => {
-      if (!res.ok) throw new Error(`Upload failed with status ${res.status}`);
-    }),
-  );
+  // Lazy and cancellable: the PUT starts on subscribe, a retry sends it again, an unsubscribe aborts it.
+  return defer(() => {
+    const controller = new AbortController();
+    return from(
+      fetch(url, {
+        method: 'PUT',
+        body: file,
+        headers: { 'Content-Type': contentType },
+        credentials: 'omit',
+        signal: controller.signal,
+      }),
+    ).pipe(
+      map(res => {
+        if (!res.ok) throw new Error(`Upload failed with status ${res.status}`);
+      }),
+      // Aborting after completion is a no-op, so this only cuts an upload that is still running.
+      finalize(() => controller.abort()),
+    );
+  });
 }

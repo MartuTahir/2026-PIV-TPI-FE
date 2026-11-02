@@ -27,7 +27,7 @@ import {
   platformOrganizationFieldErrors,
 } from '../../data-access/platform-organizations.errors';
 import { DISPLAY_NAME_MAX_LENGTH } from '../../data-access/organization-branding.models';
-import { logoFileProblem, logoUploadErrorKey } from '../../data-access/organization-logo.models';
+import { logoFileProblemKey, logoUploadErrorKey } from '../../data-access/organization-logo.models';
 import {
   normalizeAllowedEmailDomain,
   parseAllowedEmailDomains,
@@ -75,8 +75,10 @@ export class PlatformOrganizationCreatePageComponent {
   readonly name = signal('');
   readonly displayName = signal('');
   /**
-   * The picked logo. It is only uploaded when the form is submitted, so replacing, removing or
-   * leaving without creating never leaves an object in storage that nothing references.
+   * The picked logo. It is only uploaded when the form is submitted, so replacing or removing it
+   * before submitting uploads nothing. If the upload succeeds but the create request fails, the
+   * object stays in storage and is reused on retry; it is orphaned only if the user then removes
+   * the logo or leaves (reclaiming unreferenced keys is up to a backend cleanup).
    */
   readonly logoFile = signal<File | null>(null);
   /** Local object URL of the picked file, so the preview works before the organization exists. */
@@ -223,13 +225,9 @@ export class PlatformOrganizationCreatePageComponent {
   /** Validates the picked image and previews it locally; the upload happens on submit. */
   protected selectLogo(file: File): void {
     if (this.logoUploading() || this.loading()) return;
-    const problem = logoFileProblem(file);
+    const problem = logoFileProblemKey(file);
     if (problem) {
-      this.logoError.set(
-        problem === 'type'
-          ? 'organization.platform.brand.logoErrorType'
-          : 'organization.platform.brand.logoErrorSize',
-      );
+      this.logoError.set(problem);
       return;
     }
     this.logoError.set('');
@@ -294,6 +292,7 @@ export class PlatformOrganizationCreatePageComponent {
   protected submit(): void {
     this.submitted.set(true);
     this.serverFieldErrors.set([]);
+    this.logoError.set('');
     if (this.allowedDomainDraft().trim()) this.addAllowedDomain();
     if (!this.isValid() || this.loading() || this.logoUploading()) return;
 
@@ -310,15 +309,14 @@ export class PlatformOrganizationCreatePageComponent {
       .pipe(
         catchError((error: unknown) => {
           this.loading.set(false);
+          // Shown inline by the picker only; a toast would repeat the same message.
           this.logoError.set(logoUploadErrorKey(error));
-          this.toast.error(this.i18n.t(logoUploadErrorKey(error)));
           return EMPTY;
         }),
         switchMap(logoKey =>
           this.organizations.create({ ...baseRequest, ...(logoKey && { logoKey }) }),
         ),
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.logoUploading.set(false)),
       )
       .subscribe({
         next: organization => {
@@ -346,9 +344,11 @@ export class PlatformOrganizationCreatePageComponent {
     if (!file) return of(null);
     if (this.uploadedLogo?.file === file) return of(this.uploadedLogo.key);
     this.logoUploading.set(true);
-    return this.organizations
-      .uploadLogoForCreate(file)
-      .pipe(tap(key => (this.uploadedLogo = { file, key })));
+    return this.organizations.uploadLogoFile(file).pipe(
+      tap(key => (this.uploadedLogo = { file, key })),
+      // Off as soon as the upload ends (or fails/is cancelled), not when the create request ends.
+      finalize(() => this.logoUploading.set(false)),
+    );
   }
 
   private clearServerFieldError(field: PlatformOrganizationField): void {

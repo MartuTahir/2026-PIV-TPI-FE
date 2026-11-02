@@ -18,6 +18,7 @@ describe('putFileToPresignedUrl', () => {
       body: file,
       headers: { 'Content-Type': 'image/png' },
       credentials: 'omit',
+      signal: expect.any(AbortSignal) as AbortSignal,
     });
   });
 
@@ -32,6 +33,37 @@ describe('putFileToPresignedUrl', () => {
       'https://storage/put',
       expect.objectContaining({ headers: { 'Content-Type': 'application/pdf' } }),
     );
+  });
+
+  it('sends nothing until subscribed and sends again on every subscription', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', fetchMock);
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+
+    const upload$ = putFileToPresignedUrl('https://storage/put', file);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await firstValueFrom(upload$);
+    await firstValueFrom(upload$);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('aborts the request when the subscriber leaves before it finishes', () => {
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_: string, init: RequestInit) => {
+        signal = init.signal ?? undefined;
+        return new Promise(() => undefined);
+      }),
+    );
+    const file = new File(['x'], 'logo.png', { type: 'image/png' });
+
+    const subscription = putFileToPresignedUrl('https://storage/put', file).subscribe();
+    expect(signal?.aborted).toBe(false);
+    subscription.unsubscribe();
+
+    expect(signal?.aborted).toBe(true);
   });
 
   it('fails when storage rejects the upload', async () => {

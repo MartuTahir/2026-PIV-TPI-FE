@@ -7,6 +7,7 @@ import {
   LogoTooLargeError,
   downscaleLogo,
   logoFileProblem,
+  logoFileProblemKey,
   logoUploadErrorKey,
 } from './organization-logo.models';
 
@@ -36,6 +37,18 @@ describe('logoFileProblem', () => {
   it('rejects an absurdly large source file', () => {
     expect(logoFileProblem(file('image/png', LOGO_MAX_SOURCE_BYTES))).toBeNull();
     expect(logoFileProblem(file('image/png', LOGO_MAX_SOURCE_BYTES + 1))).toBe('size');
+  });
+});
+
+describe('logoFileProblemKey', () => {
+  it('gives each problem its own message, and null for a good file', () => {
+    expect(logoFileProblemKey(file('image/svg+xml'))).toBe(
+      'organization.platform.brand.logoErrorType',
+    );
+    expect(logoFileProblemKey(file('image/png', LOGO_MAX_SOURCE_BYTES + 1))).toBe(
+      'organization.platform.brand.logoErrorSourceSize',
+    );
+    expect(logoFileProblemKey(file('image/png'))).toBeNull();
   });
 });
 

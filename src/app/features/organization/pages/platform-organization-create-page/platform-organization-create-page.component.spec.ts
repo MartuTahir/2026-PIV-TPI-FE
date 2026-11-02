@@ -39,7 +39,7 @@ const createdOrganization: PlatformOrganization = {
 
 describe('PlatformOrganizationCreatePageComponent', () => {
   let create: ReturnType<typeof vi.fn>;
-  let uploadLogoForCreate: ReturnType<typeof vi.fn>;
+  let uploadLogoFile: ReturnType<typeof vi.fn>;
   let navigate: ReturnType<typeof vi.spyOn>;
   const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   let fixture: ComponentFixture<PlatformOrganizationCreatePageComponent>;
@@ -50,7 +50,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     create = vi.fn((_: CreatePlatformOrganizationRequest): Observable<PlatformOrganization> =>
       of(createdOrganization),
     );
-    uploadLogoForCreate = vi.fn((_: File): Observable<string> => of('logos/key-1'));
+    uploadLogoFile = vi.fn((_: File): Observable<string> => of('logos/key-1'));
     URL.createObjectURL = vi.fn(() => 'blob:logo');
     URL.revokeObjectURL = vi.fn();
     TestBed.configureTestingModule({
@@ -59,7 +59,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
         provideRouter([]),
         provideSpanishI18n(),
         { provide: ToastService, useValue: toast },
-        { provide: PlatformOrganizationsService, useValue: { create, uploadLogoForCreate } },
+        { provide: PlatformOrganizationsService, useValue: { create, uploadLogoFile } },
       ],
     });
     navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -357,14 +357,14 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     fixture.componentInstance.displayName.set(' Ingeniería ');
     pickLogo();
 
-    expect(uploadLogoForCreate).not.toHaveBeenCalled();
+    expect(uploadLogoFile).not.toHaveBeenCalled();
     const preview = root().querySelector('app-organization-brand-preview');
     expect(preview?.textContent).toContain('Ingeniería');
     expect(preview?.querySelector('img')?.getAttribute('src')).toBe('blob:logo');
 
     submitForm();
 
-    expect(uploadLogoForCreate).toHaveBeenCalledOnce();
+    expect(uploadLogoFile).toHaveBeenCalledOnce();
     const request = create.mock.calls[0][0] as CreatePlatformOrganizationRequest;
     expect(request.displayName).toBe('Ingeniería');
     expect(request.logoKey).toBe('logos/key-1');
@@ -380,8 +380,8 @@ describe('PlatformOrganizationCreatePageComponent', () => {
 
     submitForm();
 
-    expect(uploadLogoForCreate).toHaveBeenCalledOnce();
-    expect(uploadLogoForCreate).toHaveBeenCalledWith(second);
+    expect(uploadLogoFile).toHaveBeenCalledOnce();
+    expect(uploadLogoFile).toHaveBeenCalledWith(second);
   });
 
   it('omits branding when empty and falls back to the name in the preview', () => {
@@ -399,14 +399,14 @@ describe('PlatformOrganizationCreatePageComponent', () => {
 
   it('blocks a second submit while the logo is uploading', () => {
     const pending = new Subject<string>();
-    uploadLogoForCreate.mockReturnValueOnce(pending);
+    uploadLogoFile.mockReturnValueOnce(pending);
     fillForm();
     pickLogo();
     submitForm();
 
     expect(picker().uploading()).toBe(true);
     submitForm();
-    expect(uploadLogoForCreate).toHaveBeenCalledOnce();
+    expect(uploadLogoFile).toHaveBeenCalledOnce();
     expect(create).not.toHaveBeenCalled();
 
     pending.next('logos/key-2');
@@ -421,20 +421,18 @@ describe('PlatformOrganizationCreatePageComponent', () => {
   it('rejects a file of the wrong type or size without uploading it', () => {
     fillForm();
     pickLogo(new File(['x'], 'logo.svg', { type: 'image/svg+xml' }));
-    expect(uploadLogoForCreate).not.toHaveBeenCalled();
+    expect(uploadLogoFile).not.toHaveBeenCalled();
     expect(root().textContent).toContain('JPG, PNG o WebP');
 
     const big = new File(['x'], 'logo.png', { type: 'image/png' });
     Object.defineProperty(big, 'size', { value: 21 * 1024 * 1024 });
     pickLogo(big);
-    expect(uploadLogoForCreate).not.toHaveBeenCalled();
-    expect(root().textContent).toContain('demasiado pesado');
+    expect(uploadLogoFile).not.toHaveBeenCalled();
+    expect(root().textContent).toContain('supera los 20 MB');
   });
 
   it('explains an upload failure at submit, keeps the form and does not create the organization', () => {
-    uploadLogoForCreate.mockReturnValueOnce(
-      throwError(() => new HttpErrorResponse({ status: 503 })),
-    );
+    uploadLogoFile.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
     fillForm();
     pickLogo();
     submitForm();
@@ -443,10 +441,26 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     expect(create).not.toHaveBeenCalled();
     expect(root().textContent).toContain('almacenamiento de imágenes no está disponible');
     expect(picker().uploading()).toBe(false);
+    // Shown inline only: a toast would repeat the same message.
+    expect(toast.error).not.toHaveBeenCalled();
 
     submitForm();
-    expect(uploadLogoForCreate).toHaveBeenCalledTimes(2);
+    fixture.detectChanges();
+    expect(uploadLogoFile).toHaveBeenCalledTimes(2);
     expect(create).toHaveBeenCalledOnce();
+    expect(root().textContent).not.toContain('almacenamiento de imágenes no está disponible');
+  });
+
+  it('stops reporting the logo as uploading once the upload ends, while the create request runs', () => {
+    const creating = new Subject<PlatformOrganization>();
+    create.mockReturnValueOnce(creating);
+    fillForm();
+    pickLogo();
+    submitForm();
+    fixture.detectChanges();
+
+    expect(create).toHaveBeenCalledOnce();
+    expect(picker().uploading()).toBe(false);
   });
 
   it('reuses the uploaded key when the create request fails and is retried', () => {
@@ -456,7 +470,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
     submitForm();
     submitForm();
 
-    expect(uploadLogoForCreate).toHaveBeenCalledOnce();
+    expect(uploadLogoFile).toHaveBeenCalledOnce();
     expect(create).toHaveBeenCalledTimes(2);
     expect((create.mock.calls[1][0] as CreatePlatformOrganizationRequest).logoKey).toBe(
       'logos/key-1',
@@ -465,7 +479,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
 
   it('ignores an upload that finishes after the page was destroyed', () => {
     const pending = new Subject<string>();
-    uploadLogoForCreate.mockReturnValueOnce(pending);
+    uploadLogoFile.mockReturnValueOnce(pending);
     fillForm();
     pickLogo();
     submitForm();
@@ -484,7 +498,7 @@ describe('PlatformOrganizationCreatePageComponent', () => {
 
     expect(root().querySelector('app-organization-brand-preview img')).toBeNull();
     submitForm();
-    expect(uploadLogoForCreate).not.toHaveBeenCalled();
+    expect(uploadLogoFile).not.toHaveBeenCalled();
     expect((create.mock.calls[0][0] as CreatePlatformOrganizationRequest).logoKey).toBeUndefined();
   });
 

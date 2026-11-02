@@ -137,6 +137,7 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     removeAllowedDomain: (domain: string) => void;
     openSuspendConfirmation: () => void;
     confirmSuspend: () => void;
+    removeLogo: () => void;
   }
 
   function internals(): Internals {
@@ -376,9 +377,40 @@ describe('PlatformOrganizationDetailPageComponent', () => {
     pickLogo();
 
     expect(uploadLogo).toHaveBeenCalledWith('org-1', expect.any(File));
-    expect(resource.set).toHaveBeenCalledWith(expect.objectContaining({ logoUrl: '/logo/2' }));
+    expect(resource.value()?.logoUrl).toBe('/logo/2');
     expect(picker().logoUrl()).toBe('/logo/2');
     expect(toast.success).toHaveBeenCalledWith('El logo quedó actualizado.');
+  });
+
+  it('only takes the logo from the confirm response, keeping the rest of the organization', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, allowedEmailDomains: ['example.com'] });
+    uploadLogo.mockReturnValueOnce(of({ logoUrl: '/logo/2' } as PlatformOrganization));
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.detectChanges();
+
+    pickLogo();
+
+    expect(resource.value()).toEqual(
+      expect.objectContaining({ allowedEmailDomains: ['example.com'], logoUrl: '/logo/2' }),
+    );
+  });
+
+  it('does not upload or remove a logo while a lifecycle action runs', () => {
+    brandPermission.set(true);
+    resource.value.set({ ...activeOrganization, logoUrl: '/logo/1' });
+    fixture.detectChanges();
+    internals().startEdit();
+    fixture.componentInstance.mutationLoading.set(true);
+    fixture.detectChanges();
+
+    expect(picker().disabled()).toBe(true);
+    pickLogo();
+    internals().removeLogo();
+
+    expect(uploadLogo).not.toHaveBeenCalled();
+    expect(deleteLogo).not.toHaveBeenCalled();
   });
 
   it('rejects a wrong file type or size without calling the API', () => {

@@ -21,6 +21,18 @@ export function logoFileProblem(file: File): LogoFileProblem | null {
   return null;
 }
 
+/** Translation key for a rejected picked file, or null when it is fine. Shared by both pages. */
+export function logoFileProblemKey(file: File): string | null {
+  switch (logoFileProblem(file)) {
+    case 'type':
+      return 'organization.platform.brand.logoErrorType';
+    case 'size':
+      return 'organization.platform.brand.logoErrorSourceSize';
+    default:
+      return null;
+  }
+}
+
 /** Longest side, in pixels, of the logo that gets uploaded: it never shows larger than this. */
 export const LOGO_MAX_SIDE = 512;
 

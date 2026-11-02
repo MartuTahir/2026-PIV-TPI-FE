@@ -5,8 +5,7 @@ import { rxResource } from '@angular/core/rxjs-interop';
 import { Observable, from, map, switchMap, throwError } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
-import { HttpGenericService, skipErrorToast } from '../../../core/http';
-import { putFileToPresignedUrl } from '../../../core/http/presigned-upload';
+import { HttpGenericService, putFileToPresignedUrl, skipErrorToast } from '../../../core/http';
 import {
   CreatePlatformOrganizationRequest,
   OrganizationLogoUploadUrl,
@@ -88,7 +87,7 @@ export class PlatformOrganizationsService {
     );
   }
 
-  /** Replaces the login name, logo and accent color shown for an organization. */
+  /** Replaces the login name and accent color shown for an organization; the logo has its own endpoints. */
   updateBranding(id: string, body: UpdatePlatformOrganizationBrandingRequest): Observable<void> {
     return this.http.put<void, UpdatePlatformOrganizationBrandingRequest>(
       API.platformOrganizationBranding(id),
@@ -121,11 +120,11 @@ export class PlatformOrganizationsService {
 
   /** Existing organization: presign, PUT the bytes, confirm; emits the updated organization. */
   uploadLogo(id: string, file: File): Observable<PlatformOrganization> {
-    return this.uploadLogoForCreate(file).pipe(switchMap(key => this.confirmLogo(id, key)));
+    return this.uploadLogoFile(file).pipe(switchMap(key => this.confirmLogo(id, key)));
   }
 
-  /** New organization: shrink (then enforce the size cap on the result), presign and PUT the bytes; emits the key the create request carries. */
-  uploadLogoForCreate(file: File): Observable<string> {
+  /** Shared by create and edit: shrink (then enforce the size cap on the result), presign and PUT the bytes; emits the storage key. */
+  uploadLogoFile(file: File): Observable<string> {
     return from(downscaleLogo(file)).pipe(
       switchMap(small =>
         small.size > LOGO_MAX_BYTES
