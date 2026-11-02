@@ -17,15 +17,15 @@ import {
 } from '@angular/core';
 
 import {
+  AccentService,
   AppearanceService,
-  ThemeService,
-  PaletteService,
   GenericButton,
   GenericCallout,
   GenericStatusLabel,
+  PaletteService,
+  ThemeService,
 } from '@2026-p4-fe/ui';
 
-import { AccentService } from '../../../../../core/accent/accent.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';

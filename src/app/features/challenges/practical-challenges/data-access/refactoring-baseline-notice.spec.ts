@@ -12,6 +12,7 @@ import {
   refactoringBaselineNotice,
   refactoringMetricsComparison,
   refactoringPreviewNotice,
+  refactoringDraftPreviewProblem,
   refactoringPreviewProblem,
   refactoringPreviewRequestProblem,
   refactoringPreviewStatus,
@@ -488,5 +489,57 @@ describe('refactoringMetricsComparison', () => {
     expect(comparison.hasMetrics).toBe(true);
     expect(comparison.rows.find(row => row.key === 'complexityScore')?.baseline).toBeNull();
     expect(comparison.rows.find(row => row.key === 'complexityScore')?.draft).toBe(52.5);
+  });
+});
+
+describe('refactoring preview stage failures', () => {
+  it.each([
+    ['GIT_CONFIGURATION', 'gitConfiguration'],
+    ['SNAPSHOT_CREATION', 'snapshotCreation'],
+    ['SNAPSHOT_PERSISTENCE', 'snapshotPersistence'],
+    ['SANDBOX_DISPATCH', 'sandboxDispatch'],
+  ])('explains %s without displaying server diagnostics', (stage, key) => {
+    const notice = refactoringPreviewNotice(
+      preview('FAILED', {
+        errorCode: 'PRACTICAL_PREVIEW_' + stage + '_FAILED',
+        reason: 'private diagnostics',
+      }),
+    );
+    expect(notice?.detailKey).toBe('practicalAuthoringV2.previewErrors.' + key);
+    expect(JSON.stringify(notice)).not.toContain('private diagnostics');
+  });
+});
+
+describe('refactoringDraftPreviewProblem', () => {
+  const file = (path: string, content = 'class A {}'): { path: string; content: string } => ({
+    path,
+    content,
+  });
+  const java = languageDefinition('JAVA');
+
+  it('accepts the complete draft, tests and configuration included', () => {
+    expect(
+      refactoringDraftPreviewProblem(
+        [
+          file('src/main/java/A.java'),
+          file('src/test/java/ATest.java'),
+          file('tests/grading.yml', 'x'),
+          file('tests/refactoring.yml', 'x'),
+        ],
+        java,
+      ),
+    ).toBeNull();
+  });
+
+  it('still rejects unsafe paths, oversized drafts and drafts without sources', () => {
+    expect(refactoringDraftPreviewProblem([file('../A.java')], java)?.key).toContain(
+      'previewUnsafePath',
+    );
+    expect(
+      refactoringDraftPreviewProblem([file('src/A.java', 'x'.repeat(600 * 1024))], java)?.key,
+    ).toContain('previewLimits.size');
+    expect(refactoringDraftPreviewProblem([file('README.md')], java)?.key).toContain(
+      'previewLimits.source',
+    );
   });
 });

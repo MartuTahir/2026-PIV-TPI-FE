@@ -45,6 +45,7 @@ describe('TechnologySelectorComponent', () => {
       'frontend',
       'neutral',
     ]);
+    expect(cards().every(card => card.querySelector('app-technology-icon .icon-frame'))).toBe(true);
     expect(
       cards().every(
         card => card.getAttribute('aria-describedby') === host().querySelector('.feedback')?.id,
@@ -59,6 +60,9 @@ describe('TechnologySelectorComponent', () => {
     fixture.componentRef.setInput('selection', ['java']);
     fixture.detectChanges();
     expect(cards()[0].getAttribute('aria-pressed')).toBe('true');
+    expect(cards()[0].querySelector('app-technology-icon img')?.getAttribute('src')).toBe(
+      'assets/icons/tech/java.svg',
+    );
     cards()[0].focus();
     cards()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     cards()[0].click();
@@ -91,9 +95,7 @@ describe('TechnologySelectorComponent', () => {
     expect(host().querySelector('.feedback')?.textContent).toContain('Sola, es un ejercicio');
     fixture.componentRef.setInput('selection', ['java']);
     fixture.detectChanges();
-    expect(cards()[2].querySelector('.card-role')?.textContent?.trim()).toBe(
-      'Base de datos del proyecto',
-    );
+    expect(cards()[2].querySelector('.card-role')?.textContent?.trim()).toBe('Persistencia');
     cards()[2].focus();
     cards()[2].dispatchEvent(new Event('focus'));
     fixture.detectChanges();
@@ -129,7 +131,7 @@ describe('TechnologySelectorComponent', () => {
     cards()[0].click();
     fixture.detectChanges();
     expect(toggles).toEqual([]);
-    expect(host().querySelector('.feedback')?.textContent).toContain('se elige solo');
+    expect(host().querySelector('.feedback')?.textContent).toContain('Desmarcá SQL');
     cards()[2].click();
     expect(toggles).toEqual([{ id: 'sql-query', checked: false }]);
   });
@@ -139,5 +141,31 @@ describe('TechnologySelectorComponent', () => {
     fixture.componentRef.setInput('reasons', { angular: 'No disponible ahora' });
     fixture.detectChanges();
     expect(cards()[1].getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('blocks SQL next to a non-Java technology and explains the required transition', () => {
+    const toggles: TechnologyToggle[] = [];
+    fixture.componentInstance.toggled.subscribe(toggle => toggles.push(toggle));
+    fixture.componentRef.setInput('selection', ['angular']);
+    fixture.detectChanges();
+    cards()[2].focus();
+    fixture.detectChanges();
+    expect(cards()[2].getAttribute('aria-disabled')).toBe('true');
+    expect(cards()[2].getAttribute('aria-describedby')).toBe(
+      host().querySelector('.feedback')?.id ?? null,
+    );
+    expect(host().querySelector('.feedback')?.textContent).toContain('marcá Java primero');
+    cards()[2].click();
+    expect(toggles).toEqual([]);
+  });
+
+  it('uses the H2 catalog reason when SQL is the database of a Java app', () => {
+    fixture.componentRef.setInput('selection', ['java']);
+    fixture.componentRef.setInput('reasons', { h2: 'Falta la plantilla base' });
+    fixture.detectChanges();
+    cards()[2].focus();
+    fixture.detectChanges();
+    expect(cards()[2].getAttribute('aria-disabled')).toBe('true');
+    expect(host().querySelector('.feedback')?.textContent).toContain('Falta la plantilla base');
   });
 });

@@ -15,15 +15,16 @@ import {
   GenericBadge,
   GenericButton,
   GenericCard,
+  GenericDropdown,
   GenericEmptyState,
   GenericInput,
-  GenericIcon,
-  GenericTooltip,
+  GenericMenuItem,
   GenericPagination,
   GenericSkeleton,
   GenericSegmented,
   GenericSegmentedOption,
   GenericTable,
+  GenericTableAction,
   GenericTableCell,
   GenericTableColumn,
   GenericTableRow,
@@ -104,10 +105,9 @@ interface AlertFilters {
     GenericBadge,
     GenericButton,
     GenericCard,
+    GenericDropdown,
     GenericEmptyState,
     GenericInput,
-    GenericIcon,
-    GenericTooltip,
     GenericPagination,
     GenericSkeleton,
     GenericSegmented,
@@ -255,7 +255,28 @@ export class ActiveAlertsListComponent {
       { key: 'value', header: header('value') },
       { key: 'triggeredAt', header: header('triggeredAt') },
       { key: 'notification', header: header('notification') },
-      { key: 'actions', header: header('actions'), align: 'right' },
+    ];
+  });
+
+  /**
+   * The only row action: deleting, in the kit's ⋮ menu like every table of the platform with a
+   * destructive action (`ui-standardization` tables §4.2). The page asks for confirmation.
+   */
+  readonly rowActions = computed<GenericTableAction[]>(() => {
+    this.i18n.lang();
+    return [{ id: 'delete', label: this.i18n.t('common.actions.delete'), danger: true }];
+  });
+
+  /** The same action in each card's ⋮, off while a deletion is pending. */
+  readonly cardActions = computed<GenericMenuItem[]>(() => {
+    this.i18n.lang();
+    return [
+      {
+        id: 'delete',
+        label: this.i18n.t('common.actions.delete'),
+        danger: true,
+        disabled: this.deleting(),
+      },
     ];
   });
 
@@ -264,6 +285,8 @@ export class ActiveAlertsListComponent {
     this.i18n.lang();
     return this.visible().map(alert => ({
       id: alert.id,
+      // Not a column: it names the row's ⋮ menu, so two alerts of one indicator stay apart.
+      name: this.alertName(alert),
       indicator: this.getIndicatorLabel(alert),
       course: this.courseLabel(alert),
       status: this.statusLabel(alert),
@@ -278,11 +301,22 @@ export class ActiveAlertsListComponent {
     return this.visible().find(alert => alert.id === row['id']);
   }
 
-  deleteLabel(alert: Alert): string {
-    return this.i18n.t('admin.alerts.list.deleteLabel', {
-      indicator: this.getIndicatorLabel(alert),
-      course: this.courseLabel(alert),
-    });
+  /** A pick in a row's ⋮ menu: the page confirms before deleting. */
+  onRowAction(row: GenericTableRow): void {
+    const alert = this.alertOf(row);
+    if (alert) {
+      this.delete.emit(alert);
+    }
+  }
+
+  /** "Días de inactividad — Programación IV": tells apart two alerts of one indicator. */
+  alertName(alert: Alert): string {
+    return `${this.getIndicatorLabel(alert)} — ${this.courseLabel(alert)}`;
+  }
+
+  /** Name of a card's ⋮, worded like the table's ("Acciones: …") so both views read the same. */
+  actionsLabel(alert: Alert): string {
+    return `${this.i18n.t(`${LIST_KEYS}.columns.actions`)}: ${this.alertName(alert)}`;
   }
 
   setMode(mode: ViewMode): void {

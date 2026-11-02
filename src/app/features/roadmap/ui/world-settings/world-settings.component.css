@@ -201,14 +201,20 @@ generic-modal.world-settings-modal .tpi-modal-foot {
   outline-offset: var(--space-1);
 }
 
-/* Four compact pillars fit one panel; suggestions paginate instead of stacking. */
-.world-menu-wellbeing-pillars {
-  display: grid;
-  flex: 1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
+/* Paginated sections (pillars and improvement suggestions) fit one panel. */
+.world-menu-pillars-section,
+.world-menu-improvements {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   min-height: 0;
-  gap: var(--space-2);
+  gap: var(--space-3);
+}
+
+.world-menu-pillars-section generic-card,
+.world-menu-improvements generic-card {
+  align-self: flex-start;
+  width: 100%;
 }
 
 /* Give each wellbeing card the same dark surface as the general-score card. */
@@ -218,40 +224,88 @@ generic-modal.world-settings-modal .tpi-modal-foot {
 
 .world-menu-wellbeing-pillar {
   display: grid;
-  gap: var(--space-1);
-  font-size: var(--fs-micro);
+  gap: var(--space-2);
+  font-size: var(--fs-small);
 }
 
 .world-menu-wellbeing-pillar header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.world-menu-pillar-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.world-menu-pillar-name {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.world-menu-pillar-score {
+  display: flex;
+  align-items: baseline;
   gap: var(--space-1);
 }
 
-.world-menu-wellbeing-pillar ul {
+.world-menu-pillar-score-value {
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.world-menu-pillar-score-out {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.world-menu-pillar-details {
   list-style: none;
   padding: 0;
   margin: 0;
   color: var(--text-muted);
+  display: grid;
+  gap: var(--space-1);
+}
+
+.world-menu-pillar-contribution {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}
+
+.world-menu-pillar-excluded {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+}
+
+.world-menu-pillar-excluded-title {
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.world-menu-pillar-excluded-hint {
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+  line-height: 1.5;
 }
 
 .world-menu-pillar-weak {
   border-left: 2px solid var(--accent-gold-fill);
   padding-left: var(--space-2);
-}
-
-.world-menu-improvements {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  gap: var(--space-3);
-}
-
-.world-menu-improvements generic-card {
-  align-self: flex-start;
-  width: 100%;
 }
 
 .world-menu-improvement-pager {

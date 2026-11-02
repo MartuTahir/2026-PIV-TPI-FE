@@ -1,3 +1,4 @@
+import { CourseAttemptItem, isDelivered } from '../../data-access/submission-tracking.models';
 import { I18nPort } from '../../../../core/i18n';
 import { describeCriterion, describeResponse } from './attempt-review';
 import { ReviewAnswerLine, ReviewOutcome } from './attempt-review.models';
@@ -30,6 +31,25 @@ export const STANDARD_ADJUSTMENT_REASON = 'Ajuste del docente sin motivo indicad
  */
 export const teacherReviewEndpoint = (attemptId: string): string =>
   `${THEORY_PATH}/attempts/${encodeURIComponent(attemptId)}/teacher-review`;
+
+/**
+ * The delivered attempts of one student, first to last: by their number, and by start when a number is missing.
+ * @param items the attempts of the whole course
+ * @param studentId the student whose attempts are wanted
+ * @returns the delivered attempts of that student in the order they were made
+ */
+export const attemptsOfStudent = (
+  items: readonly CourseAttemptItem[],
+  studentId: string,
+): CourseAttemptItem[] =>
+  items
+    .filter(item => item.studentId === studentId && isDelivered(item))
+    .sort(
+      (a, b) =>
+        (a.attemptNumber ?? Number.MAX_SAFE_INTEGER) -
+          (b.attemptNumber ?? Number.MAX_SAFE_INTEGER) ||
+        (a.startedAt ?? '').localeCompare(b.startedAt ?? ''),
+    );
 
 /**
  * Builds the endpoint that sets the total grade of an attempt by hand.
@@ -109,6 +129,8 @@ export interface GradeRectification {
   readonly origin: RectificationOrigin | (string & {});
   /** The id of who made the change; the screen names it as the professor, never shows the id. */
   readonly actorId: string | null;
+  /** The full name of who made the change, or null when it is not known. */
+  readonly actorName: string | null;
   /** When the change was confirmed (ISO-8601 UTC). */
   readonly rectifiedAt: string | null;
 }
@@ -163,6 +185,8 @@ export interface GradeRectificationWire {
   readonly origin: string;
   readonly reason: string | null;
   readonly actorId: string | null;
+  /** Full name of the author, resolved by the back; absent or null when it could not be. */
+  readonly actorName?: string | null;
   readonly rectifiedAt: string | null;
 }
 
@@ -267,6 +291,7 @@ export const buildTeacherReview = (
       reason: reasonOf(entry.reason),
       origin: entry.origin,
       actorId: entry.actorId,
+      actorName: textOrNull(entry.actorName),
       rectifiedAt: entry.rectifiedAt,
     })),
   };

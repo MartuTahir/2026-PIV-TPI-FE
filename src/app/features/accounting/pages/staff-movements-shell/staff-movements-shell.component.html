@@ -1,0 +1,12 @@
+<section class="page">
+  <app-manage-market-nav [courseId]="courseId()" section="movements" />
+  <div class="screens">
+    <generic-segmented
+      [label]="'accounting.staffEconomy.screensLabel' | t"
+      [options]="options()"
+      [value]="screen()"
+      (valueChange)="pick($event)"
+    />
+  </div>
+  <router-outlet />
+</section>

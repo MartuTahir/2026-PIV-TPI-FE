@@ -32,7 +32,8 @@ describe('BreadcrumbService', () => {
             ],
           },
           { path: 'other', component: PageStub },
-          { path: 'dashboard', component: PageStub },
+          // Titled like the home crumb, as the real route is.
+          { path: 'dashboard', component: PageStub, title: 'Inicio' },
         ]),
         provideFakeI18n({ 'navbar.items.courses': 'Cursos' }),
       ],
@@ -54,7 +55,7 @@ describe('BreadcrumbService', () => {
     expect(service.items().map(item => item.label)).toEqual(['Cursos', 'Mis cursos']);
   });
 
-  it('leaves out the section that is the role home', async () => {
+  it('is empty on the role home, which the home crumb already names', async () => {
     const { service, router } = setup();
     await router.navigateByUrl('/dashboard');
 

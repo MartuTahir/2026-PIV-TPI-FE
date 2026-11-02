@@ -198,6 +198,14 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       display: none;
     }
 
+    /* Creating a rubric takes the whole window (focused mode): the course header and its tabs
+       step aside, and the page keeps its own way back. */
+    :host:has([data-focus-task]) app-cohort-professor-header,
+    :host:has([data-focus-task]) app-cohort-professor-nav,
+    :host:has([data-focus-task]) .sticky-nav-sentinel {
+      display: none;
+    }
+
     /* A task page that leaves the course (adding a challenge to a section) hides the tabs too: the
        breadcrumb and its back link already say where it belongs and how to go back. */
     :host:has([data-hide-course-nav]) app-cohort-professor-nav,

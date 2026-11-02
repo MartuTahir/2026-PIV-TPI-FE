@@ -3,7 +3,6 @@ import { Router } from '@angular/router';
 
 import {
   GenericButton,
-  GenericCallout,
   GenericCard,
   GenericConfirmModal,
   GenericSubtitle,
@@ -22,7 +21,6 @@ import { ChangePasswordFormComponent } from '../../ui/change-password-form/chang
   imports: [
     ChangePasswordFormComponent,
     GenericButton,
-    GenericCallout,
     GenericCard,
     GenericConfirmModal,
     GenericSubtitle,

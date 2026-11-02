@@ -601,7 +601,7 @@ describe('SubmissionTrackingPageComponent', () => {
       expect(bound).toBeDefined();
       const crumbs = bound?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Course', path: '/courses/cohort-1/general' },
         { label: 'Calificaciones', path: '/courses/cohort-1/grades' },
       ]);
