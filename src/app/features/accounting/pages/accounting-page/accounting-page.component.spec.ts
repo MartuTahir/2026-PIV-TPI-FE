@@ -857,13 +857,33 @@ describe('AccountingPageComponent', () => {
 
     it('offers the way back to the challenge the student came from, in the inventory only', async () => {
       const back = encodeURIComponent('/o/tup/roadmap/play/c-1?roadmap=r-2&group=g-1');
-      const { host, harness } = await open(`/accounting/inventory?returnTo=${back}`);
+      const { host, harness } = await open(
+        `/accounting/inventory?course=${first.courseId}&returnTo=${back}`,
+      );
 
       const link = host.querySelector<HTMLAnchorElement>('app-back-link a');
       expect(link?.textContent).toContain('Volver al desafío');
       expect(link?.getAttribute('href')).toBe('/o/tup/roadmap/play/c-1?roadmap=r-2&group=g-1');
 
-      await harness.navigateByUrl(`/accounting?returnTo=${back}`);
+      await harness.navigateByUrl(`/accounting?course=${first.courseId}&returnTo=${back}`);
+      expect(host.textContent).not.toContain('Volver al desafío');
+    });
+
+    it('keeps the way back through a detour to the movements', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
+      const { host } = await open(
+        `/accounting/movements?course=${first.courseId}&returnTo=${back}`,
+      );
+
+      // The way back to the wallet, and from it to the inventory, carries the challenge along.
+      const toWallet = host.querySelector<HTMLAnchorElement>('app-back-link a');
+      expect(toWallet?.getAttribute('href')).toContain(`returnTo=${back}`);
+    });
+
+    it('offers no way back when the backpack opened another course than the challenge', async () => {
+      const back = encodeURIComponent('/o/tup/roadmap/play/c-1');
+      const { host } = await open(`/accounting/inventory?course=unknown-course&returnTo=${back}`);
+
       expect(host.textContent).not.toContain('Volver al desafío');
     });
 

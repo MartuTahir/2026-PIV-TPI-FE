@@ -365,9 +365,20 @@ export class AccountingPageComponent {
    * address travels in the URL, so only an internal path is followed (`safeReturnUrl`).
    */
   protected readonly returnTo = computed(() => {
-    const url = this.isInventory() ? safeReturnUrl(this.returnParam()) : null;
+    // Only for the course it was opened for: another course is not the challenge's.
+    const sameCourse = !!this.courseId() && this.courseId() === this.courseParam();
+    const url = this.isInventory() && sameCourse ? safeReturnUrl(this.returnParam()) : null;
     return url ? this.router.parseUrl(url) : null;
   });
+
+  /**
+   * `returnTo` as it travels between the views of the page (wallet, movements, inventory), so a
+   * detour through the movements does not lose the way back; only an internal path goes on.
+   */
+  private returnQuery(): { returnTo?: string } {
+    const url = safeReturnUrl(this.returnParam());
+    return url ? { returnTo: url } : {};
+  }
 
   /**
    * Course last seen on this page in the tab, kept per organization and account. A signal, not a
@@ -654,6 +665,7 @@ export class AccountingPageComponent {
     return {
       ...(courseId ? { course: courseId } : {}),
       ...(scope === 'auctions' ? { scope } : {}),
+      ...this.returnQuery(),
     };
   }
 
@@ -676,7 +688,7 @@ export class AccountingPageComponent {
   protected goToInventory(): void {
     const courseId = this.courseId();
     void this.router.navigate(['/accounting/inventory'], {
-      queryParams: courseId ? { course: courseId } : undefined,
+      queryParams: { ...(courseId ? { course: courseId } : {}), ...this.returnQuery() },
     });
   }
 
