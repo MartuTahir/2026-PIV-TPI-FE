@@ -342,7 +342,12 @@ export class LaunchCalibrationPageComponent {
   });
   /** The run of `?run=` does not exist (any more) in this course. */
   readonly runNotFound = computed(
-    () => !!this.selectedId() && !!this.groups.value() && !this.selectedGroup(),
+    () =>
+      !!this.selectedId() &&
+      !this.groups.error() &&
+      !this.groups.isLoading() &&
+      !!this.groups.value() &&
+      !this.selectedGroup(),
   );
   private openedFromQuery: string | null = null;
 
