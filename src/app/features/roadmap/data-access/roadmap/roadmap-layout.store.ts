@@ -133,12 +133,13 @@ export class RoadmapLayoutStore {
       if (result) {
         this.etag = result.etag;
         const backupBase = this.readPending();
-        // An unsaved backend layout is an empty 200 document with a version-zero ETag.
+        // Empty server documents have opaque tags, so only an unsynced browser can migrate.
         if (
           !result.document.regions.length &&
           !result.document.edges.length &&
           this.canWrite &&
           !backupBase &&
+          !this.hasSynced() &&
           this.revision === 0 &&
           (this.regionOffsets().size || this.edgeRoutes().size)
         ) {
@@ -146,6 +147,7 @@ export class RoadmapLayoutStore {
           await this.migrate(generation);
           return;
         }
+        this.writeSynced(this.key);
         this.remote = true;
         this.base = result.document;
         this.savedGeometries = new Map(result.document.edges.map(e => [e.key, edgeGeometry(e)]));
@@ -159,6 +161,7 @@ export class RoadmapLayoutStore {
           const maps = layoutMaps(result.document);
           this.regionOffsets.set(maps.offsets);
           this.edgeRoutes.set(maps.routes);
+          if (!backupBase) this.clearLocal();
         } else this.schedule();
       } else {
         this.missing = true;
@@ -196,6 +199,7 @@ export class RoadmapLayoutStore {
         this.port!.saveLayout(this.roadmapId, document, this.etag ?? '*'),
       );
       if (generation !== this.generation) return;
+      this.writeSynced(this.key);
       this.etag = result.etag;
       this.remote = true;
       this.missing = false;
@@ -286,6 +290,7 @@ export class RoadmapLayoutStore {
         this.etag = result.etag;
         this.base = result.document;
       }
+      this.writeSynced(backupKey);
       // Only the backup this save confirmed goes: a later edit (made while it was in flight) keeps
       // its copy, and its marker, for the next open.
       if (revision === this.revision && this.hasPending(backupKey)) this.settlePending(backupKey);
@@ -331,6 +336,7 @@ export class RoadmapLayoutStore {
           await firstValueFrom(this.port.resetLayout(id, latest.etag));
         }
         if (generation === this.generation) {
+          this.writeSynced(this.key);
           this.remote = false;
           this.etag = null;
           this.base = null;
@@ -344,6 +350,22 @@ export class RoadmapLayoutStore {
         }
       }
     } else this.clearLocal();
+  }
+  private hasSynced(): boolean {
+    if (!this.key || typeof localStorage === 'undefined') return false;
+    try {
+      return localStorage.getItem(`${this.key}.synced`) !== null;
+    } catch {
+      return false;
+    }
+  }
+  private writeSynced(key: string): void {
+    if (!key || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(`${key}.synced`, '1');
+    } catch {
+      /* Session only. */
+    }
   }
   /** Marks the local copy as newer than the server's, with the document it was edited from. */
   private writePending(): void {

@@ -11,6 +11,7 @@ describe('RoadmapLayoutStore fallback', () => {
   afterEach(() => {
     localStorage.removeItem(key);
     localStorage.removeItem(`${key}.routes`);
+    localStorage.removeItem(`${key}.synced`);
     TestBed.resetTestingModule();
   });
 
@@ -76,6 +77,26 @@ describe('RoadmapLayoutStore fallback', () => {
     expect(localStorage.getItem(key)).toBeNull();
   });
 
+  it('adopts an empty server document instead of migrating a previously synced local copy', async () => {
+    localStorage.setItem(key, JSON.stringify([['section', { x: 3, y: 4 }]]));
+    localStorage.setItem(`${key}.synced`, '1');
+    const saveLayout = vi.fn();
+    const port = {
+      loadLayout: () => of({ document: { regions: [], edges: [] }, etag: 'opaque-tag' }),
+      saveLayout,
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await Promise.resolve();
+    expect(saveLayout).not.toHaveBeenCalled();
+    expect(store.regionOffsets().size).toBe(0);
+    expect(store.edgeRoutes().size).toBe(0);
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+
   it('does not migrate an empty server document without local data', async () => {
     const saveLayout = vi.fn();
     const port = {
@@ -112,6 +133,7 @@ describe('RoadmapLayoutStore fallback', () => {
     await Promise.resolve();
     expect(saveLayout).not.toHaveBeenCalled();
     expect(store.regionOffsets().get('server')).toEqual({ x: 8, y: 9 });
+    expect(localStorage.getItem(`${key}.synced`)).toBe('1');
   });
 
   it('never migrates for read-only users and retains data on failed migration', async () => {
@@ -209,7 +231,8 @@ describe('RoadmapLayoutStore remote saves', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
     vi.useRealTimers();
-    for (const suffix of ['', '.routes', '.pending']) localStorage.removeItem(key + suffix);
+    for (const suffix of ['', '.routes', '.pending', '.synced'])
+      localStorage.removeItem(key + suffix);
     TestBed.resetTestingModule();
   });
 
@@ -227,6 +250,23 @@ describe('RoadmapLayoutStore remote saves', () => {
     expect(JSON.parse(localStorage.getItem(`${key}.pending`) ?? 'null')).toEqual(region(0));
     store.setOffsets(new Map([['A', { x: 20, y: 0 }]]));
     expect(JSON.parse(localStorage.getItem(`${key}.pending`) ?? 'null')).toEqual(region(0));
+  });
+
+  it('marks a successful save as synced', async () => {
+    const port = {
+      loadLayout: () => of({ document: region(0), etag: 'e1' }),
+      saveLayout: (_id: string, document: RoadmapLayoutDocument) => of({ document, etag: 'e2' }),
+    };
+    TestBed.configureTestingModule({
+      providers: [RoadmapLayoutStore, { provide: RoadmapDataPort, useValue: port }],
+    });
+    const store = TestBed.inject(RoadmapLayoutStore);
+    store.configure('roadmap', key, true, new Map());
+    await vi.advanceTimersByTimeAsync(0);
+    localStorage.removeItem(`${key}.synced`);
+    store.setOffsets(new Map([['A', { x: 10, y: 0 }]]));
+    await vi.advanceTimersByTimeAsync(600);
+    expect(localStorage.getItem(`${key}.synced`)).toBe('1');
   });
 
   it('keeps an edit made while a 412 is being resolved', async () => {
