@@ -113,7 +113,7 @@ describe('SalesSummaryPageComponent', () => {
   /** The query the page gives the purchase history; the history has its own panel spec. */
   let historyQuery: () => SalesHistoryQuery;
 
-  async function renderAs(role: Role): Promise<void> {
+  async function renderAs(role: Role, catalog: 'ok' | 'fails' = 'ok'): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [SalesSummaryPageComponent],
       providers: [
@@ -147,7 +147,11 @@ describe('SalesSummaryPageComponent', () => {
     // The Catálogo stats read the catalog of today, apart from the period.
     http
       .match(r => r.url === CATALOG_URL)
-      .forEach(request => request.flush(wireCatalogPage(WIRE_CATALOG)));
+      .forEach(request =>
+        catalog === 'ok'
+          ? request.flush(wireCatalogPage(WIRE_CATALOG))
+          : request.flush({}, { status: 500, statusText: 'Server Error' }),
+      );
   }
 
   afterEach(() => {
@@ -398,6 +402,17 @@ describe('SalesSummaryPageComponent', () => {
     expect(types[0]).toContain('6');
     expect(types[1]).toContain('Potenciador de XP');
     expect(types[1]).toContain('1');
+  });
+
+  it('says the units by type cannot be told when the catalog fails, instead of drawing empty bars', async () => {
+    await renderAs('PROFESSOR', 'fails');
+    http.expectOne(SUMMARY_URL).flush(WIRE_SUMMARY);
+    await settle();
+
+    const types = elementOf(fixture).querySelector('section.types');
+
+    expect(types?.querySelectorAll('.type-row').length).toBe(0);
+    expect(textOf(types ?? fixture)).toContain('No pudimos leer el catálogo');
   });
 
   it('waits until typing pauses before requesting the period', async () => {

@@ -4,8 +4,11 @@ import { I18nPort } from '../../../../core/i18n';
 import { ApiError } from '../../../../core/models/problem-details.model';
 import { ToastService } from '../../../../core/services/toast.service';
 import { AccountLinksState } from '../../data-access/account-links.state';
-import { SecondaryEmailApi, SecondaryEmailResult } from '../../data-access/secondary-email.api';
-import { SecondaryEmailCardComponent } from '../secondary-email-card/secondary-email-card.component';
+import { SecondaryEmailApi } from '../../data-access/secondary-email.api';
+import {
+  SecondaryEmailCardComponent,
+  SecondaryEmailOutcome,
+} from '../secondary-email-card/secondary-email-card.component';
 
 const ERROR_KEYS: Record<string, string> = {
   'secondary-email-taken': 'profile.secondaryEmail.errors.taken',
@@ -60,7 +63,7 @@ export class SecondaryEmailPanelComponent {
   );
   protected readonly busy = signal(false);
   protected readonly unlinkRequired = signal(false);
-  protected readonly outcome = signal<SecondaryEmailResult | null>(null);
+  protected readonly outcome = signal<SecondaryEmailOutcome | null>(null);
   private pendingEmail = '';
 
   request(email: string, acceptGoogleUnlink = false): void {
@@ -103,7 +106,7 @@ export class SecondaryEmailPanelComponent {
     this.api.confirm(email, code).subscribe({
       next: () => {
         this.busy.set(false);
-        this.outcome.set(null);
+        this.outcome.set('confirmed');
         if (this.provedByGoogle(email)) {
           this.toast.success(this.i18n.t('profile.secondaryEmail.savedFromGoogle'));
         } else {

@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { describe, expect, it } from 'vitest';
 
-import { organizationLoginTree, stripOrganizationRoutePrefix } from './organization-route.util';
+import {
+  organizationLoginTree,
+  stripOrganizationRoutePrefix,
+  withoutOrganizationPrefix,
+} from './organization-route.util';
 
 describe('stripOrganizationRoutePrefix', () => {
   it('removes the organization slug and URL suffix before matching a feature route', () => {
@@ -13,6 +17,20 @@ describe('stripOrganizationRoutePrefix', () => {
   it('keeps platform and unscoped routes intact', () => {
     expect(stripOrganizationRoutePrefix('/platform/accounts')).toBe('/platform/accounts');
     expect(stripOrganizationRoutePrefix('/admin/users')).toBe('/admin/users');
+  });
+});
+
+describe('withoutOrganizationPrefix', () => {
+  it('drops the organization segment and keeps the path, the query and the fragment', () => {
+    expect(withoutOrganizationPrefix('/o/tup/roadmap/play/c1/u1?unit=u2#npc')).toBe(
+      '/roadmap/play/c1/u1?unit=u2#npc',
+    );
+    expect(withoutOrganizationPrefix('/o/tup?x=1')).toBe('?x=1');
+  });
+
+  it('leaves an unscoped URL as it is', () => {
+    expect(withoutOrganizationPrefix('/roadmap/play/c1?unit=u2')).toBe('/roadmap/play/c1?unit=u2');
+    expect(withoutOrganizationPrefix('/organizations/tup')).toBe('/organizations/tup');
   });
 });
 

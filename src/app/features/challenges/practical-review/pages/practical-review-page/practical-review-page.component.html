@@ -478,6 +478,16 @@
             (criterionSelected)="selectCriterion($event)"
             (criterionHovered)="hoverBarCriterion($event)"
           />
+          @if (!isTeacher && attemptId(); as id) {
+            <app-attempt-life
+              [courseId]="current()?.courseId ?? null"
+              [attemptId]="id"
+              [ready]="gate() === 'visible'"
+              [startedAt]="current()?.startedAt ?? null"
+              [completedAt]="current()?.completedAt ?? null"
+              [approved]="current()?.verdict === 'PASSED'"
+            />
+          }
           @if (breakdown(); as result) {
             <app-result-breakdown
               [breakdown]="result"

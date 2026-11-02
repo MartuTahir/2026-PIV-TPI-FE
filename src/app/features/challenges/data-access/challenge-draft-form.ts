@@ -14,6 +14,7 @@ import {
 import {
   type ChallengeComposition,
   publishedChallengeTypes,
+  toChallengeComposition,
 } from '../practical-challenges/data-access/technology-selection.models';
 import { TechnologySelectionStore } from '../practical-challenges/data-access/technology-selection.store';
 import {
@@ -129,14 +130,8 @@ export function createChallengeDraftForm() {
   /** The composition the backend resolved, sent back at creation; undefined while unresolved. */
   const composition = computed<ChallengeComposition | undefined>(() => {
     const answer = selection.result();
-    return selection.resolved() && answer
-      ? {
-          technologies: answer.selection,
-          compositionVersion: answer.compositionVersion,
-          executionFunction: answer.executionFunction,
-          persistenceKind: answer.persistenceKind,
-        }
-      : undefined;
+    if (!selection.resolved() || !answer) return undefined;
+    return toChallengeComposition(answer, selection.chosenStackId());
   });
 
   /** Catalog technologies an imported language and frontend kind name; the resolver judges them. */
