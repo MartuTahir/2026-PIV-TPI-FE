@@ -13,6 +13,7 @@ import {
   unitsForChallenge,
 } from '../../../accounting/data-access/item-use';
 import type { AttemptStatus } from '../../../challenges/data-access/my-attempts.models';
+import { ChallengeIntroService } from '../../../courses/data-access/challenge-intro.service';
 import type { AttemptNodeType } from './challenge-attempt.models';
 
 /** Longest wait for the inventory before an attempt; past it the attempt opens as before. */
@@ -45,9 +46,14 @@ export interface EntryItems {
   blocked: EntryItem[];
 }
 
-/** The field of the challenge intro (`GET .../challenges/{id}/intro`) read before entering. */
-interface ChallengeIntroItems {
-  itemsAllowed?: boolean | null;
+/** What the caller already knows about the challenge's item rules. */
+export interface EntryItemsOptions {
+  /** Whether the node is an exam, where the exercises-only row does not go in. */
+  exam?: boolean;
+  /** Effects the node allows; absent when it does not restrict them. */
+  nodeEffects?: readonly string[];
+  /** Whether the challenge takes items, when the caller already read its intro. */
+  itemsAllowed?: boolean;
 }
 
 /** The fields of `GET /engine-challenge/attempts/me` read to find an open attempt. */
@@ -64,6 +70,7 @@ interface OwnAttemptsPage {
 export class ChallengeEntryItemsService {
   private readonly accounting = inject(AccountingApiService);
   private readonly http = inject(HttpGenericService);
+  private readonly intro = inject(ChallengeIntroService);
 
   /**
    * Equipped units a challenge of this node would reserve, and the ones its rules leave out; null
@@ -74,25 +81,31 @@ export class ChallengeEntryItemsService {
    * @param courseId course-cohort the attempt belongs to
    * @param challengeId challenge of the node
    * @param nodeType type of the challenge node
-   * @param exam whether the node is an exam, where the exercises-only row does not go in
-   * @param nodeEffects effects the node allows; absent when it does not restrict them
+   * @param options what the caller already knows: exam, the node's effects, the intro's answer
    */
   forChallenge(
     courseId: string,
     challengeId: string,
     nodeType: AttemptNodeType,
-    exam = false,
-    nodeEffects?: readonly string[],
+    options: EntryItemsOptions = {},
   ): Observable<EntryItems | null> {
     const content = nodeType === 'theoretical-challenge' ? 'THEORETICAL' : 'PRACTICAL';
+    const exam = options.exam === true;
     return forkJoin({
       inventory: this.accounting.getMyItems(courseId),
-      itemsAllowed: this.itemsAllowed(courseId, challengeId),
+      // A screen that already shows the intro passes its answer, so it is not read twice.
+      itemsAllowed:
+        options.itemsAllowed === undefined
+          ? this.itemsAllowed(courseId, challengeId)
+          : of(options.itemsAllowed),
     }).pipe(
       timeout({ first: ENTRY_ITEMS_TIMEOUT_MS }),
       map(({ inventory, itemsAllowed }) => {
         const units = inventory.items ?? [];
-        const rules: ChallengeItemRules = { itemsAllowed, allowedEffects: nodeEffects ?? null };
+        const rules: ChallengeItemRules = {
+          itemsAllowed,
+          allowedEffects: options.nodeEffects ?? null,
+        };
         return {
           items: unitsForChallenge(units, content, exam, rules).map(toEntryItem),
           blocked: unitsBlockedByChallenge(units, content, exam, rules).map(toEntryItem),
@@ -107,17 +120,12 @@ export class ChallengeEntryItemsService {
    * failed read never blocks an item the challenge may take.
    */
   private itemsAllowed(courseId: string, challengeId: string): Observable<boolean | null> {
-    return this.http
-      .get<ChallengeIntroItems>(
-        `/engine-challenge/courses/${encodeURIComponent(courseId)}/challenges/${encodeURIComponent(challengeId)}/intro`,
-        // A courtesy read: a failure leaves the rule unknown, without a toast.
-        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
-      )
-      .pipe(
-        timeout({ first: INTRO_TIMEOUT_MS }),
-        map(intro => (typeof intro?.itemsAllowed === 'boolean' ? intro.itemsAllowed : null)),
-        catchError(() => of(null)),
-      );
+    // A courtesy read: a failure leaves the rule unknown (the intro read raises no toast).
+    return this.intro.read(courseId, challengeId).pipe(
+      timeout({ first: INTRO_TIMEOUT_MS }),
+      map(intro => (typeof intro?.itemsAllowed === 'boolean' ? intro.itemsAllowed : null)),
+      catchError(() => of(null)),
+    );
   }
 
   /**

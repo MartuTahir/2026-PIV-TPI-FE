@@ -270,6 +270,7 @@ export class ChallengeIntroPageComponent {
     if (this.entryLocked()) return;
     const policy = this.livesPolicy();
     const sectionId = this.sectionId();
+    const itemsAllowed = this.data()?.itemsAllowed;
     const command: OpenAttemptCommand = {
       courseId: cohortId,
       nodeId,
@@ -281,6 +282,8 @@ export class ChallengeIntroPageComponent {
         : undefined,
       ...(this.isExam() ? { isExam: true } : {}),
       ...nodeItemEffects(this.itemEffects()),
+      // The intro is on screen: the entry question does not read it again.
+      ...(typeof itemsAllowed === 'boolean' ? { itemsAllowed } : {}),
       // Recorded only once the student really enters, not when they decline the items question.
       entering: () => {
         // If this attempt spends the last life, the world explains it when the student comes back.

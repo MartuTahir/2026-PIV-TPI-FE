@@ -112,6 +112,8 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(text()).toContain('Tus ítems equipados no entran en este desafío');
     expect(text()).not.toContain('No tenés ítems equipados');
     expect(dialog()?.querySelector('generic-badge')).not.toBeNull();
+    // Equipping is not the way in here: the hint would contradict the blocked list.
+    expect(text()).not.toContain('equipalos en tu inventario');
   });
 
   it('shows no blocked list when the challenge leaves nothing out', () => {

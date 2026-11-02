@@ -355,6 +355,7 @@ describe('ChallengeIntroPageComponent', () => {
         nodeType: 'practical-challenge',
         sectionId: 'unit-1',
         livesPolicy: 'STANDARD',
+        itemsAllowed: true,
       });
       expect(entering).toBeTypeOf('function');
     });
@@ -364,6 +365,12 @@ describe('ChallengeIntroPageComponent', () => {
       fixture.detectChanges();
       startButton().click();
       expect(open.mock.calls[0][0].allowedItemEffects).toEqual(['ABSORB_FAILURE', 'BOOST_XP']);
+    });
+
+    it('passes whether the challenge takes items, so the entry question does not read the intro again', () => {
+      setIntro({ itemsAllowed: false });
+      startButton().click();
+      expect(open.mock.calls[0][0].itemsAllowed).toBe(false);
     });
 
     it('reads an empty item effects value as a node that allows no item', () => {

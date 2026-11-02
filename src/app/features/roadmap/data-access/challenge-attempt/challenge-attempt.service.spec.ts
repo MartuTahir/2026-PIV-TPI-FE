@@ -134,13 +134,11 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
       service.open(command);
 
-      expect(entryItems).toHaveBeenCalledWith(
-        'c-1',
-        'chal-1',
-        'practical-challenge',
-        false,
-        undefined,
-      );
+      expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
+        exam: false,
+        nodeEffects: undefined,
+        itemsAllowed: undefined,
+      });
       expect(service.entryConfirmation()).toEqual({ command, items: [shield], blocked: [] });
       expect(service.isLocked('n-1')).toBe(true);
       httpTesting.expectNone(gateUrl);
@@ -260,13 +258,11 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
     it('names only the items an exam takes', () => {
       service.open({ ...command, isExam: true });
 
-      expect(entryItems).toHaveBeenCalledWith(
-        'c-1',
-        'chal-1',
-        'practical-challenge',
-        true,
-        undefined,
-      );
+      expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
+        exam: true,
+        nodeEffects: undefined,
+        itemsAllowed: undefined,
+      });
     });
 
     it('reads the items with the effects the node allows and keeps the ones it blocks', () => {
@@ -274,9 +270,11 @@ describe('ChallengeAttemptService · gate pre-check + Motor attempt', () => {
 
       service.open({ ...command, allowedItemEffects: ['BOOST_XP'] });
 
-      expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', false, [
-        'BOOST_XP',
-      ]);
+      expect(entryItems).toHaveBeenCalledWith('c-1', 'chal-1', 'practical-challenge', {
+        exam: false,
+        nodeEffects: ['BOOST_XP'],
+        itemsAllowed: undefined,
+      });
       expect(service.entryConfirmationItems()).toEqual([]);
       expect(service.entryConfirmationBlocked()).toEqual([shield]);
     });

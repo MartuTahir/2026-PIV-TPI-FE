@@ -91,6 +91,11 @@ export interface OpenAttemptCommand {
    */
   allowedItemEffects?: readonly string[];
   /**
+   * Whether the challenge takes items, when the screen already read its intro; absent when it
+   * did not, and the entry question reads it.
+   */
+  itemsAllowed?: boolean;
+  /**
    * Runs once the attempt is really asked for: when the student confirms the entry question, or
    * right away when an open attempt is resumed. What a screen records for an attempt (the lives at
    * stake, the way back) goes here, so a declined question leaves nothing behind.

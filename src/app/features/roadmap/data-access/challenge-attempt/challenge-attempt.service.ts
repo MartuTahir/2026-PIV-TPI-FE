@@ -295,13 +295,11 @@ export class ChallengeAttemptService {
     this._checkingEntry.set(true);
     this.entryCommand = command;
     this.entryCheck = forkJoin({
-      entry: this.entryItems.forChallenge(
-        command.courseId,
-        command.challengeId,
-        command.nodeType,
-        command.isExam === true,
-        command.allowedItemEffects,
-      ),
+      entry: this.entryItems.forChallenge(command.courseId, command.challengeId, command.nodeType, {
+        exam: command.isExam === true,
+        nodeEffects: command.allowedItemEffects,
+        itemsAllowed: command.itemsAllowed,
+      }),
       resuming: this.entryItems.hasOpenAttempt(command.courseId, command.challengeId),
     })
       .pipe(

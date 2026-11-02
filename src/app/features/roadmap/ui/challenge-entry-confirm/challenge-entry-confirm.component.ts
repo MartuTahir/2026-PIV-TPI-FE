@@ -55,7 +55,8 @@ interface EntryItemGroup {
           }
         </ul>
         <p class="note">{{ 'attemptEntry.unequipHint' | t }}</p>
-      } @else if (!unknown()) {
+      } @else if (!unknown() && blockedGroups().length === 0) {
+        <!-- With every equipped item blocked, equipping is not the way in: the hint would contradict the list. -->
         <p class="note">{{ 'attemptEntry.noItems.inventoryHint' | t }}</p>
       }
       @if (blockedGroups().length > 0) {

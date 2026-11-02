@@ -1,5 +1,6 @@
 import { HttpContext, HttpResourceRef } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import type { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
@@ -31,6 +32,11 @@ export interface ChallengeIntro {
   llmAllowed: boolean | null;
 }
 
+/** Path of a challenge introduction, shared by the live read and the one-off read. */
+function challengeIntroUrl(courseId: string, challengeId: string): string {
+  return `/engine-challenge/courses/${encodeURIComponent(courseId)}/challenges/${encodeURIComponent(challengeId)}/intro`;
+}
+
 /** Reads the introduction of a challenge for the student about to open it. */
 @Injectable({ providedIn: 'root' })
 export class ChallengeIntroService {
@@ -49,10 +55,22 @@ export class ChallengeIntroService {
       const challenge = challengeId();
       return course && challenge
         ? {
-            url: `/engine-challenge/courses/${encodeURIComponent(course)}/challenges/${encodeURIComponent(challenge)}/intro`,
+            url: challengeIntroUrl(course, challenge),
             context: new HttpContext().set(SKIP_ERROR_TOAST, true),
           }
         : undefined;
+    });
+  }
+
+  /**
+   * One-off read of a challenge introduction, for a check that runs once (the entry question).
+   * Its failures are handled by the caller, so they never raise the global toast.
+   * @param courseId course-cohort of the challenge
+   * @param challengeId challenge to read
+   */
+  read(courseId: string, challengeId: string): Observable<ChallengeIntro> {
+    return this.http.get<ChallengeIntro>(challengeIntroUrl(courseId, challengeId), {
+      context: new HttpContext().set(SKIP_ERROR_TOAST, true),
     });
   }
 }

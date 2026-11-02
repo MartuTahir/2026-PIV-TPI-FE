@@ -114,7 +114,7 @@ describe('ChallengeEntryItemsService', () => {
 
     // The node names the shield effect as the Motor does; the inventory calls it ABSORB_FAILURE.
     const entry = firstValueFrom(
-      service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', false, ['SHIELD']),
+      service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', { nodeEffects: ['SHIELD'] }),
     );
     answerIntro(true);
 
@@ -122,6 +122,33 @@ describe('ChallengeEntryItemsService', () => {
       items: [entryOf('s', 'ABSORB_FAILURE')],
       blocked: [entryOf('x', 'BOOST_XP'), entryOf('c', 'BOOST_COINS')],
     });
+  });
+
+  it('lists one unit per effect when the inventory names it by two aliases', async () => {
+    getMyItems.mockReturnValue(
+      of({
+        items: [
+          { ...unit('a', 'THEORETICAL'), itemEffect: 'XP_MULTIPLIER' },
+          { ...unit('b', 'THEORETICAL'), itemEffect: 'BOOST_XP' },
+        ],
+      }),
+    );
+
+    const entry = firstValueFrom(service.forChallenge('c-1', 'chal-1', 'theoretical-challenge'));
+    answerIntro(true);
+
+    expect((await entry)?.items).toHaveLength(1);
+  });
+
+  it('does not read the intro again when the screen already knows whether it takes items', async () => {
+    getMyItems.mockReturnValue(of({ items: [unit('t', 'THEORETICAL')] }));
+
+    const entry = await firstValueFrom(
+      service.forChallenge('c-1', 'chal-1', 'theoretical-challenge', { itemsAllowed: false }),
+    );
+
+    TestBed.inject(HttpTestingController).expectNone(req => req.url.endsWith(INTRO_URL.slice(4)));
+    expect(entry).toEqual({ items: [], blocked: [entryOf('t')] });
   });
 
   it('does not block a unit only because its row leaves it out', async () => {
