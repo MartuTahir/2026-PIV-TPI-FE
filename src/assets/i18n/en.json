@@ -267,6 +267,7 @@
       "USERS_INVITATION_LOCKED": "This invitation ran out of attempts. Ask for a new invitation to try again.",
       "USERS_SECONDARY_EMAIL_TAKEN": "That backup email already belongs to another account. Use a different one.",
       "USERS_INSTITUTIONAL_EMAIL": "The backup email must be a personal one, not an institutional one. Enter a different one.",
+      "USERS_SAME_AS_MAIN_EMAIL": "The backup email must be different from your main email. Enter a different one.",
       "USERS_SECONDARY_ALREADY_VERIFIED": "That backup email is already verified; there is no need to do it again.",
       "USERS_SECONDARY_NOT_FOUND": "Your account has no backup email. Add one from your profile.",
       "USERS_PENDING_MISMATCH": "That isn't the email we sent the code to. Enter the same one you used when requesting it.",
@@ -580,6 +581,7 @@
       "whitelist-request-expired": "This request expired before it was resolved, so it can no longer be processed. If it is still needed, a new one has to be created.",
       "secondary-email-taken": "That backup email already belongs to another account. Use a different one.",
       "institutional-email": "The backup email must be a personal one, not an institutional one. Enter a different one.",
+      "same-as-main-email": "The backup email must be different from your main email. Enter a different one.",
       "secondary-already-verified": "That backup email is already verified; there is no need to do it again.",
       "secondary-not-found": "Your account has no backup email. Add one from your profile.",
       "pending-mismatch": "That isn't the email we sent the code to. Enter the same one you used when requesting it.",
@@ -4651,7 +4653,7 @@
       "pending": "Pending",
       "verified": "Verified",
       "modalTitle": "Backup email",
-      "emailLabel": "Personal email",
+      "emailLabel": "Backup email",
       "codeLabel": "Code",
       "confirm": "Confirm",
       "cancel": "Cancel",
@@ -4670,6 +4672,7 @@
       "errors": {
         "taken": "That email is already used",
         "institutional": "It has to be a personal email",
+        "sameAsMain": "It must be different from your main email",
         "notVerified": "There is no verified backup email",
         "alreadyVerified": "That email is already verified",
         "notFound": "There is no backup email",
@@ -4680,7 +4683,7 @@
         "tooManyAttempts": "Wait a few seconds and try again",
         "unknown": "We couldn't process the request for your backup email. Check your connection or try again later."
       },
-      "emptyDescription": "Add a personal email as a backup.",
+      "emptyDescription": "Add a backup email.",
       "emptyTitle": "No backup email"
     },
     "identity": {
@@ -5251,7 +5254,7 @@
       },
       "secondaryEmail": {
         "title": "Secondary email",
-        "step1": "Add a personal email as a backup.",
+        "step1": "Add a backup email.",
         "step2": "It is an alternative email where you can also receive platform notices. If you link Google, its email becomes your secondary email.",
         "step3": "We send you a link or a code to verify it; it stays Pending until you use it. Once verified, at sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox."
       },

@@ -70,6 +70,7 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'provider-invalid-identity',
   'secondary-email-taken',
   'institutional-email',
+  'same-as-main-email',
   'secondary-already-verified',
   'secondary-not-found',
   'pending-mismatch',

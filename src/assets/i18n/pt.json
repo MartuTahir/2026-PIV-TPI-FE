@@ -267,6 +267,7 @@
       "USERS_INVITATION_LOCKED": "As tentativas deste convite foram esgotadas. Solicite um novo convite para tentar novamente.",
       "USERS_SECONDARY_EMAIL_TAKEN": "Esse e-mail de backup já pertence a outra conta. Use outro.",
       "USERS_INSTITUTIONAL_EMAIL": "O e-mail de backup deve ser pessoal, não institucional. Informe outro.",
+      "USERS_SAME_AS_MAIN_EMAIL": "O e-mail de backup deve ser diferente do seu e-mail principal. Informe outro.",
       "USERS_SECONDARY_ALREADY_VERIFIED": "Esse e-mail de backup já foi verificado, não há necessidade de repeti-lo.",
       "USERS_SECONDARY_NOT_FOUND": "Sua conta não tem um e-mail de backup. Adicione um pelo seu perfil.",
       "USERS_PENDING_MISMATCH": "Esse não é o e-mail para o qual enviamos o código. Insira o mesmo que você usou ao fazer o pedido.",
@@ -574,6 +575,7 @@
       "whitelist-request-expired": "Esta solicitação expirou antes de ser resolvida, por isso não pode mais ser processada. Se ainda for necessário, um novo deverá ser criado.",
       "secondary-email-taken": "Esse e-mail de backup já pertence a outra conta. Use outro.",
       "institutional-email": "O e-mail de backup deve ser pessoal, não institucional. Informe outro.",
+      "same-as-main-email": "O e-mail de backup deve ser diferente do seu e-mail principal. Informe outro.",
       "secondary-already-verified": "Esse e-mail de backup já foi verificado, não há necessidade de repeti-lo.",
       "secondary-not-found": "Sua conta não tem um e-mail de backup. Adicione um pelo seu perfil.",
       "pending-mismatch": "Esse não é o e-mail para o qual enviamos o código. Insira o mesmo que você usou ao fazer o pedido.",
@@ -4651,7 +4653,7 @@
       "pending": "Pendente",
       "verified": "Verificado",
       "modalTitle": "E-mail secundário",
-      "emailLabel": "E-mail pessoal",
+      "emailLabel": "E-mail de backup",
       "codeLabel": "Código",
       "confirm": "Confirmar",
       "cancel": "Cancelar",
@@ -4670,6 +4672,7 @@
       "errors": {
         "taken": "Esse e-mail já está em uso",
         "institutional": "Precisa ser um e-mail pessoal",
+        "sameAsMain": "Precisa ser diferente do seu e-mail principal",
         "notVerified": "Não há e-mail secundário verificado",
         "alreadyVerified": "Esse e-mail já foi verificado",
         "notFound": "Não há e-mail secundário",
@@ -4680,7 +4683,7 @@
         "tooManyAttempts": "Aguarde alguns segundos e tente novamente",
         "unknown": "Não foi possível processar o pedido do seu e-mail secundário. Verifique sua conexão ou tente novamente mais tarde."
       },
-      "emptyDescription": "Adicione um e-mail pessoal de backup.",
+      "emptyDescription": "Adicione um e-mail de backup.",
       "emptyTitle": "Sem email secundário"
     },
     "identity": {
@@ -5251,7 +5254,7 @@
       },
       "secondaryEmail": {
         "title": "E-mail secundário",
-        "step1": "Adicione um e-mail pessoal de backup.",
+        "step1": "Adicione um e-mail de backup.",
         "step2": "É um e-mail alternativo onde você também pode receber avisos da plataforma. Se vincular o Google, o e-mail dele passa a ser seu e-mail secundário.",
         "step3": "Enviamos um link ou código para verificá-lo; até você usá-lo, fica Pendente. Já verificado, na tela de login você pode pedir o código e a redefinição se não entrar com o e-mail institucional."
       },
