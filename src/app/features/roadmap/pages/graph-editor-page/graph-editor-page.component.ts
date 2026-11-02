@@ -3770,7 +3770,10 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.pendingInInspector.set(false);
     this.pendingError.set('');
     if (restoreFocus && trigger?.isConnected) {
-      afterNextRender(() => trigger.isConnected && trigger.focus(), { injector: this.injector });
+      // `preventScroll`: focusing a card inside the clipped map would scroll it and shift the view.
+      afterNextRender(() => trigger.isConnected && trigger.focus({ preventScroll: true }), {
+        injector: this.injector,
+      });
     }
     if (announce) this.announce('graphEditor.announce.pendingCancelled');
   }
