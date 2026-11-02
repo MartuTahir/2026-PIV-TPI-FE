@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GenericButton, GenericRadioGroup, GenericSegmented } from '@2026-p4-fe/ui';
 
@@ -28,7 +28,7 @@ describe('NewCasesModalComponent', () => {
   });
 
   it('asks how many cases and who writes them, for the rubric as published', () => {
-    expect(text()).toContain('Para «Entrega TP1 · v2».');
+    expect(text()).toContain('Casos nuevos para «Entrega TP1 · v2». La rúbrica no cambia.');
     const count = fixture.debugElement.query(By.directive(GenericSegmented))
       .componentInstance as GenericSegmented;
     expect(count.options().map(option => option.label)).toEqual(['3', '4', '5']);
@@ -47,6 +47,29 @@ describe('NewCasesModalComponent', () => {
     fixture.componentRef.setInput('available', true);
     fixture.detectChanges();
     expect(button('Empezar').disabled()).toBe(false);
+  });
+
+  it('starts only with cases written by hand and says how many', () => {
+    const begin = vi.fn();
+    fixture.componentInstance.begin.subscribe(begin);
+    fixture.componentRef.setInput('available', true);
+    fixture.detectChanges();
+    fixture.componentInstance['who'].set('ai');
+    fixture.detectChanges();
+    expect(button('Empezar').disabled()).toBe(true);
+    fixture.componentInstance['who'].set('manual');
+    fixture.componentInstance['count'].set('4');
+    fixture.detectChanges();
+    (
+      fixture.debugElement
+        .queryAll(By.directive(GenericButton))
+        .find(item => (item.nativeElement as HTMLElement).textContent?.trim() === 'Empezar')!
+        .nativeElement as HTMLElement
+    )
+      .querySelector('button')!
+      .click();
+    expect(begin).toHaveBeenCalledWith({ count: 4, who: 'manual' });
+    expect(fixture.componentInstance.open()).toBe(false);
   });
 
   it('closes with Cancel', () => {
