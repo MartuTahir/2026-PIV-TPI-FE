@@ -11,7 +11,6 @@ import {
 
 import {
   GenericButton,
-  GenericButtonStyle,
   GenericProgress,
   GenericSegmented,
   GenericSelectOption,
@@ -47,7 +46,6 @@ export function scoreTone(
   selector: 'app-quiz-score-footer',
   imports: [
     GenericButton,
-    GenericButtonStyle,
     GenericProgress,
     GenericSegmented,
     GenericSwitch,

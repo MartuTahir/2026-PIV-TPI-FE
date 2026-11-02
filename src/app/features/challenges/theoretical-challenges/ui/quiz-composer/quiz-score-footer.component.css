@@ -118,11 +118,6 @@
   align-items: center;
 }
 
-.help-dot:focus-visible {
-  outline: 2px solid var(--tpi-primary);
-  outline-offset: 2px;
-}
-
 /* The save button is the last one, in the right corner. */
 .save-button {
   margin-left: auto;
