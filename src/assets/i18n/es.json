@@ -11362,6 +11362,7 @@
           "minimum": "El presupuesto total no puede ser menor que {{ amount }}. Revisá el importe.",
           "denied": "No tenés permiso para modificar este presupuesto. Revisá tu sesión.",
           "rejected": "No se pudo guardar el cambio. Revisá el importe y el motivo antes de continuar.",
+          "contributionsManaged": "Este curso tiene aportes de docentes, así que su total se maneja desde la gestión de contribuciones y no desde acá. No se guardó ningún cambio.",
           "checkingResult": "Estamos consultando si el cambio se aplicó. No vuelvas a enviarlo.",
           "uncertain": "No se pudo confirmar el resultado. Consultá el presupuesto antes de intentar otro cambio.",
           "differentResult": "El presupuesto actual es distinto del solicitado. Revisalo antes de confirmar otro cambio.",

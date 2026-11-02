@@ -10698,6 +10698,7 @@
           "minimum": "O orçamento total não pode ser menor que {{ amount }}. Revise o valor.",
           "denied": "Você não tem permissão para alterar este orçamento. Verifique sua sessão.",
           "rejected": "Não foi possível salvar a alteração. Revise o valor e o motivo antes de continuar.",
+          "contributionsManaged": "Este curso tem contribuições de docentes, então o total é gerenciado pela gestão de contribuições, não por aqui. Nenhuma alteração foi salva.",
           "checkingResult": "Estamos consultando se a alteração foi aplicada. Não envie novamente.",
           "uncertain": "Não foi possível confirmar o resultado. Consulte o orçamento antes de tentar outra alteração.",
           "differentResult": "O orçamento atual é diferente do solicitado. Revise antes de confirmar outra alteração.",

@@ -1,4 +1,5 @@
 import { DatePipe, NgTemplateOutlet, formatDate } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -38,6 +39,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
@@ -86,6 +88,22 @@ import { AdminCreditAmountComponent } from '../../ui/admin-credit-amount/admin-c
 import { AdminCreditTokenUsageComponent } from '../../ui/admin-credit-token-usage/admin-credit-token-usage.component';
 import { ConsumptionStateComponent } from '../../ui/consumption-state/consumption-state.component';
 import { CourseBudgetEditorComponent } from '../../ui/course-budget-editor/course-budget-editor.component';
+
+/** `409` of a total change in a course whose teachers contribute; nothing was written. */
+const CONTRIBUTIONS_MANAGED = 'economic_contract_upgrade_required';
+
+/** The contract `code` of a failure, whether the auth interceptor wrapped it or not. */
+function problemCode(error: unknown): string | null {
+  if (error instanceof ApiError) return error.code;
+  if (!(error instanceof HttpErrorResponse)) return null;
+  const body: unknown = error.error;
+  return typeof body === 'object' &&
+    body !== null &&
+    'code' in body &&
+    typeof body.code === 'string'
+    ? body.code
+    : null;
+}
 
 type BudgetPhase =
   | 'idle'
@@ -645,7 +663,12 @@ export class AiCreditsCoursePageComponent {
           if (this.budgetChange() !== change || this.courseCohortId() !== change.courseCohortId)
             return;
           const problem = toConsumptionProblem(error);
-          if (problem.status === 0 || problem.status === 408 || problem.status >= 500) {
+          if (problem.status === 409 && problemCode(error) === CONTRIBUTIONS_MANAGED) {
+            // Teachers fund this course: its total is managed by contributions, so a retry
+            // with another amount cannot succeed and the editor closes.
+            this.resetBudgetEditor(true);
+            this.budgetNotice.set('contributionsManaged');
+          } else if (problem.status === 0 || problem.status === 408 || problem.status >= 500) {
             this.beginBudgetRead('reconciling');
           } else {
             this.budgetChange.set(null);

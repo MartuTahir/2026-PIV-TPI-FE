@@ -343,6 +343,30 @@ describe('ADMIN course budget workflow', () => {
     http.expectNone(PUT);
   });
 
+  it('closes the editor when teachers fund the course and never retries the total', async () => {
+    await setup();
+    await open();
+    await review();
+    page().confirmBudgetChange();
+    http.expectOne(PUT).flush(
+      {
+        status: 409,
+        code: 'economic_contract_upgrade_required',
+        params: {},
+        errors: [],
+        detail: 'SECRET TECHNICAL DETAIL',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await settle();
+    expect(page().budgetNotice()).toBe('contributionsManaged');
+    expect(page().budgetPhase()).toBe('idle');
+    expect(page().budgetEditorOpen()).toBe(false);
+    expect(text()).toContain('admin.aiConsumption.credits.budget.contributionsManaged');
+    expect(text()).not.toContain('SECRET TECHNICAL DETAIL');
+    http.expectNone(PUT);
+  });
+
   it('reconciles a lost response using reads and never claims an unconfirmed write succeeded', async () => {
     await setup();
     await open();
