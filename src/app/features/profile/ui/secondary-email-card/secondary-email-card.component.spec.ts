@@ -39,16 +39,16 @@ describe('SecondaryEmailCardComponent', () => {
 
   it('opens the add modal from an empty card', () => {
     create();
-    expect(host.textContent).not.toContain('Agregá un correo personal de respaldo.');
+    expect(host.textContent).not.toContain('Agregá un correo de respaldo.');
     expect(host.querySelector('app-help-hint')).not.toBeNull();
     clickLabel('Agregar correo');
-    expect(host.textContent).toContain('Correo personal');
+    expect(host.textContent).toContain('Correo de respaldo');
   });
 
   it('asks for the email and, when the parent reports code_required, for the code', () => {
     create();
     clickLabel('Agregar correo');
-    expect(host.textContent).toContain('Correo personal');
+    expect(host.textContent).toContain('Correo de respaldo');
     expect(host.textContent).not.toContain('Código');
     fixture.componentRef.setInput('outcome', 'code_required');
     fixture.detectChanges();

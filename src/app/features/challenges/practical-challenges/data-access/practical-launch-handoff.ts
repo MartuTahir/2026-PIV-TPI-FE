@@ -9,6 +9,11 @@ export interface PracticalLaunchProgress {
   readonly failure: string | null;
   /** The refusal is fixed by linking a Git account in the profile, not by retrying alone. */
   readonly gitLinkRequired?: boolean;
+  /**
+   * Whether the node lets this attempt use the assistant, as the gate answered it. Absent while
+   * the gate was not consulted, so the screen says nothing it does not know.
+   */
+  readonly aiAllowed?: boolean;
 }
 
 /** What the starter of the attempt lets the screen do. */
@@ -159,6 +164,15 @@ export class PracticalLaunchHandoff {
       ownerId: this.session().userId,
       progress: { challengeId, phase: 'preparing', failure: null },
     });
+  }
+
+  /**
+   * The gate said whether the node lets this attempt use the AI assistant. Only the node's
+   * effective permission travels: nothing is decided here.
+   * @param allowed effective node AI permission the gate answered
+   */
+  describeAi(allowed: boolean): void {
+    this.updateProgress(current => ({ ...current, aiAllowed: allowed }));
   }
 
   /**

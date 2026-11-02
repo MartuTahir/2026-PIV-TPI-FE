@@ -272,6 +272,8 @@
               (editingChange)="setPanelEditing($event)"
               [saving]="panelSaving()"
               [saveError]="panelSaveError()"
+              [xpUnavailable]="xpUnavailable()"
+              (xpRetry)="retryXpParameters()"
               [canViewTracking]="canViewTracking()"
               [trackingOptions]="trackingOptions()"
               [trackingLoading]="trackingLoading()"

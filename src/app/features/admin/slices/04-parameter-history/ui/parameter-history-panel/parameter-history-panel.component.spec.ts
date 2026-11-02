@@ -116,6 +116,17 @@ describe('ParameterHistoryPanelComponent', () => {
     expect(subtitle()).toBe('2 versions');
   });
 
+  it('explains an empty history with an empty state, not an info callout', async () => {
+    await create();
+
+    setInputs({ versions: [] });
+
+    const empty = host.querySelector('generic-empty-state');
+    expect(empty?.textContent).toContain('Sin historial');
+    expect(empty?.textContent).toContain('PAR-01');
+    expect(host.querySelector('generic-callout')).toBeNull();
+  });
+
   describe('while the history loads', () => {
     beforeEach(async () => {
       await create();

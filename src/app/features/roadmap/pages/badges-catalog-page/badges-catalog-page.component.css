@@ -186,15 +186,20 @@
   }
 }
 
-.new-badge {
+.badge-actions {
   display: flex;
-  width: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-3);
   margin-bottom: var(--space-5);
 }
 
-.new-badge ::ng-deep .btn {
-  flex: 1;
-  border-style: dashed;
+.suggested-outcome {
+  display: block;
+  margin-bottom: var(--space-4);
+}
+
+.suggested-outcome-success {
+  max-width: 34rem;
 }
 
 /* Cards of the modal where the teacher picks which suggested badges to create. */
@@ -209,11 +214,47 @@
   margin-bottom: var(--space-3);
 }
 
-.suggested-grid {
+.suggested-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin-bottom: var(--space-4);
+}
+
+.suggested-choice {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) minmax(7rem, 9rem);
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--tpi-border);
+  border-radius: var(--radius-control);
+  background: var(--tpi-surface);
+}
+
+.suggested-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.suggested-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (width < 640px) {
+  .suggested-choice {
+    grid-template-columns: 2rem minmax(0, 1fr);
+  }
+
+  .suggested-value {
+    grid-column: 2;
+  }
 }
 
 .suggested-footer {

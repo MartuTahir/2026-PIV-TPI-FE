@@ -8,6 +8,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { mockOverlayLayout } from '../../../../core/a11y/testing/overlay-focus-test-helpers';
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { LoggerService } from '../../../../core/logger/logger.service';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -243,6 +244,32 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     expect(control('Nuevo roadmap')).toBeDefined();
   });
 
+  it('reads the setting quietly and shows its failure next to the switch, once', async () => {
+    harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/teacher/course/c-1/roadmaps');
+    harness.detectChanges();
+    http.expectOne(LIST_URL).flush(envelope([PRIMARY]));
+    const settings = http.expectOne(SETTINGS_URL);
+    expect(settings.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    settings.flush(problem('internal'), { status: 500, statusText: 'Server Error' });
+    http.expectOne(GROUPS_URL).flush(GROUPS);
+    await settle();
+
+    expect(page().textContent).toContain('No se pudo leer el ajuste del curso');
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('sends the change of the setting without the global toast: the page explains it', async () => {
+    await open([PRIMARY], false);
+
+    page().querySelector<HTMLInputElement>('input[role="switch"]')?.click();
+    harness.detectChanges();
+    const request = http.expectOne(SETTINGS_URL);
+    expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    request.flush(envelope({ courseId: 'c-1', multipleRoadmapsAllowed: true }));
+    await settle();
+  });
+
   it('puts the switch back when the change fails', async () => {
     await open([PRIMARY], false);
 
@@ -428,6 +455,36 @@ describe('CourseRoadmapsPageComponent (T-57.3)', () => {
     request.flush(envelope({ ...PRACTICE, name: 'Práctico 2', progressScope: 'COURSE' }));
     await expectReload([PRIMARY, { ...PRACTICE, name: 'Práctico 2', progressScope: 'COURSE' }]);
 
+    expect(component().editOpen()).toBe(false);
+  });
+
+  it('closes the edit drawer at once when nothing was changed', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    click('Editar Práctico');
+    component().closeEdit();
+
+    expect(component().confirmEditDiscard()).toBe(false);
+    expect(component().editOpen()).toBe(false);
+  });
+
+  it('asks before the edit drawer drops unsaved changes, and keeps them to go on', async () => {
+    await open([PRIMARY, PRACTICE]);
+
+    click('Editar Práctico');
+    component().editName.set('Práctico 2');
+    harness.detectChanges();
+    component().closeEdit();
+
+    expect(component().confirmEditDiscard()).toBe(true);
+    expect(component().editOpen()).toBe(true);
+
+    component().resolveEditDiscard(false);
+    expect(component().editOpen()).toBe(true);
+    expect(component().editName()).toBe('Práctico 2');
+
+    component().closeEdit();
+    component().resolveEditDiscard(true);
     expect(component().editOpen()).toBe(false);
   });
 

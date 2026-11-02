@@ -12,7 +12,6 @@ export const ROADMAP_HELP_TOPICS: Readonly<
     | 'nodeUnlockMatch'
     | 'requirementsPicker'
     | 'combineRequirements'
-    | 'mentorGuide'
     | 'multipleRoadmaps',
     HelpTopic
   >
@@ -61,11 +60,6 @@ export const ROADMAP_HELP_TOPICS: Readonly<
       'requirementsPicker.help.combine.step2',
       'requirementsPicker.help.combine.step3',
     ],
-  },
-  mentorGuide: {
-    id: 'mentorGuide',
-    titleKey: 'mentorEditor.help.guide.title',
-    stepKeys: ['mentorEditor.help.guide.step1', 'mentorEditor.help.guide.step2'],
   },
   multipleRoadmaps: {
     id: 'multipleRoadmaps',

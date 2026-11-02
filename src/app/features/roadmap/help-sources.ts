@@ -32,11 +32,6 @@ export const ROADMAP_HELP_SOURCES: Readonly<Record<keyof typeof ROADMAP_HELP_TOP
       '2026-PIV-TPI-FE:src/assets/i18n/es.json (requirementsPicker.groupHint, requirementsPicker.combine.hint)',
       OWNER,
     ],
-    mentorGuide: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/ui/mentor-editor/mentor-editor.component.html (mentor-title, intro, fixed)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (mentorEditor.intro, mentorEditor.fixed)',
-      OWNER,
-    ],
     multipleRoadmaps: [
       '2026-PIV-TPI-FE:src/app/features/roadmap/pages/course-roadmaps-page/course-roadmaps-page.component.html (multiple.label, multiple.hint, multiple.needed)',
       '2026-PIV-TPI-FE:src/assets/i18n/es.json (courseRoadmaps.multiple.hint, courseRoadmaps.multiple.needed)',

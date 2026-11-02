@@ -20,7 +20,6 @@ import {
 } from '../../../features/harbor/data-access/avatar-config';
 import { AvatarModularService } from '../../../features/harbor/data-access/avatar-modular.service';
 import { HarborAvatarHudComponent } from '../../../features/harbor/ui/harbor-avatar-hud/harbor-avatar-hud.component';
-import { DEFAULT_MENTOR_LOOK } from '../../../features/roadmap/domain/npc/mentor-look';
 import { MentorPreviewComponent } from '../../../features/roadmap/ui/mentor-preview/mentor-preview.component';
 
 /**
@@ -61,7 +60,6 @@ import { MentorPreviewComponent } from '../../../features/roadmap/ui/mentor-prev
             <app-mentor-preview
               avatarPreview
               class="character-modal-preview"
-              [look]="previewLook"
               [avatarConfig]="draft()"
               [framing]="1.45"
               [name]="name()"
@@ -109,7 +107,6 @@ export class CharacterModalComponent {
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
-  protected readonly previewLook = DEFAULT_MENTOR_LOOK;
   protected readonly name = computed(() => {
     const user = this.auth.currentUser();
     return user ? `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() : '';

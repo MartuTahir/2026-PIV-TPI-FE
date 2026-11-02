@@ -131,9 +131,12 @@ export class RoadmapReturnContext {
   }
 
   /** Keep the origin when a row opens a review or the list's filters change. */
-  actionQuery(challengeId: string | null): Params | null {
+  actionQuery(challengeId: string | null, courseId: string | null = null): Params | null {
     const target = this.target();
-    const params: Params = challengeId ? { challengeId } : {};
+    const params: Params = {
+      ...(challengeId ? { challengeId } : {}),
+      ...(courseId ? { courseId } : {}),
+    };
     if (target) {
       Object.assign(params, this.originQuery(), { returnViaAttempts: 'true' });
     }

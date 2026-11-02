@@ -28,12 +28,11 @@
  */
 .island {
   position: absolute;
-  scale: var(--k, 1);
   top: 50%;
   left: 50%;
   width: 8.6rem;
   height: 8.6rem;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--k, 1));
 }
 
 .island::before,
@@ -71,8 +70,11 @@
   top: 0;
   left: 50%;
   z-index: 1;
+  display: grid;
+  place-items: center;
   width: 8.6rem;
   height: 8.6rem;
+  transform: translateX(-50%);
   filter: drop-shadow(0 8px 6px color-mix(in srgb, black 35%, transparent));
   animation:
     land 0.95s cubic-bezier(0.3, 1.5, 0.5, 1) both,

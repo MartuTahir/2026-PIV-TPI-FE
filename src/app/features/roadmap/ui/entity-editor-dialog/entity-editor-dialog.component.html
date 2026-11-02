@@ -4,7 +4,8 @@
     [open]="true"
     [size]="htmlEditorOpen() ? 'xl' : 'lg'"
     [ariaLabel]="heading() || ('entityEditor.defaultHeading' | t)"
-    (closed)="requestCancel()"
+    [confirmClose]="true"
+    (closeRequested)="requestCancel()"
   >
     <ng-container [ngTemplateOutlet]="editorBody" />
     <div footer><ng-container [ngTemplateOutlet]="editorFooter" /></div>
@@ -126,7 +127,7 @@
                 }}
               </span>
               <span [class.error]="htmlTooLarge()">
-                {{ 'courses.htmlPage.size' | t: { size: 1, max: 512 } }}
+                {{ 'courses.htmlPage.size' | t: { size: htmlSizeKb(), max: htmlMaxKb } }}
               </span>
             </div>
           </generic-card>
@@ -182,14 +183,7 @@
           <p>{{ title().trim() || ('entityEditor.titlePlaceholder' | t) }}</p>
         </div>
         <generic-badge tone="neutral" appearance="soft" size="md">
-          {{
-            (dirty()
-              ? 'entityEditor.header.unsavedBadge'
-              : showTabs()
-                ? 'entityEditor.header.nodeBadge'
-                : 'entityEditor.header.breadcrumbNode'
-            ) | t
-          }}
+          {{ dirty() ? ('entityEditor.header.unsavedBadge' | t) : recordLabel() }}
         </generic-badge>
       </div>
     </header>
@@ -1121,7 +1115,7 @@
                     [(checked)]="usesAi"
                     (checkedChange)="markOwn('ai')"
                   />
-                  @if (usesAi()) {
+                  @if (usesAi() || aiRolesOrigin() === 'own') {
                     <div
                       class="ai-roles"
                       role="group"
@@ -1136,6 +1130,47 @@
                         />
                       }
                     </div>
+                    @if (correctorRubricMissing()) {
+                      <generic-popover
+                        [triggerLabel]="'entityEditor.ai.correctorRubric.trigger' | t"
+                        [panelLabel]="'entityEditor.ai.correctorRubric.title' | t"
+                        [(open)]="correctorPopoverOpen"
+                      >
+                        <span popoverTrigger class="ai-corrector-warning">
+                          <generic-status-icon tone="warning" [size]="16" />
+                          <span>{{ 'entityEditor.ai.correctorRubric.missingShort' | t }}</span>
+                        </span>
+                        <div class="ai-corrector-rubric">
+                          <p class="ai-corrector-rubric-title">
+                            {{ 'entityEditor.ai.correctorRubric.title' | t }}
+                          </p>
+                          <p>{{ 'entityEditor.ai.correctorRubric.body' | t }}</p>
+                          <div class="ai-corrector-rubric-actions">
+                            <generic-button
+                              size="sm"
+                              variant="primary"
+                              (click)="openCorrectorRubric()"
+                            >
+                              {{ 'entityEditor.ai.correctorRubric.openRubric' | t }}
+                            </generic-button>
+                            <generic-button
+                              size="sm"
+                              variant="secondary"
+                              (click)="keepEditingCorrector()"
+                            >
+                              {{ 'entityEditor.ai.correctorRubric.keepEditing' | t }}
+                            </generic-button>
+                            <generic-button
+                              size="sm"
+                              variant="ghost"
+                              (click)="recheckCorrectorRubric()"
+                            >
+                              {{ 'entityEditor.ai.correctorRubric.recheck' | t }}
+                            </generic-button>
+                          </div>
+                        </div>
+                      </generic-popover>
+                    }
                   }
                   @if (isGroupOwn('ai')) {
                     <div class="group-reset">
@@ -1428,12 +1463,24 @@
         </generic-button>
       } @else {
         <generic-button size="sm" [disabled]="saveBlocked()" (click)="save()">
-          {{ 'entityEditor.save' | t }}
+          {{ (saving() ? 'courses.htmlPage.saving' : 'entityEditor.save') | t }}
         </generic-button>
       }
     }
   </div>
 </ng-template>
+
+<generic-confirm-modal
+  [open]="discardConfirmationOpen()"
+  [title]="'entityEditor.discard.title' | t"
+  [message]="'entityEditor.discard.message' | t"
+  [confirmLabel]="'entityEditor.discard.confirm' | t"
+  [cancelLabel]="'entityEditor.discard.cancel' | t"
+  [destructive]="true"
+  (confirmed)="confirmDiscardForm()"
+  (cancelled)="keepEditingForm()"
+/>
+
 <generic-confirm-modal
   [open]="richContentLeaveConfirmationOpen()"
   [title]="'courses.htmlPage.leave.title' | t"

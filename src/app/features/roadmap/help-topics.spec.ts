@@ -29,7 +29,6 @@ describe('ROADMAP_HELP_TOPICS', () => {
     expect(Object.keys(ROADMAP_HELP_TOPICS).sort()).toEqual([
       'combineRequirements',
       'mandatoryNode',
-      'mentorGuide',
       'multipleRoadmaps',
       'nodeName',
       'nodeUnlockMatch',

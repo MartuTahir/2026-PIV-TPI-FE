@@ -23,7 +23,7 @@ import { TPipe } from '../../../../core/i18n';
       [open]="true"
       [title]="'courses.sectionDelete.title' | t"
       [subtitle]="section().title"
-      size="md"
+      size="sm"
       [dismissable]="!submitting()"
       (closed)="cancelled.emit()"
     >
