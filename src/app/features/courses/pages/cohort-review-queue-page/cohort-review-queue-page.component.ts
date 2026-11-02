@@ -172,6 +172,11 @@ const LEVEL_TONES: Readonly<Record<ReviewLevel, 'neutral' | 'gold' | 'danger'>> 
           @if (failed()) {
             <p class="queue__status" role="alert">{{ 'courses.reviewQueue.pageFailed' | t }}</p>
           }
+          @if (truncated()) {
+            <p class="queue__status" role="status">
+              {{ 'courses.reviewQueue.truncated' | t: { count: rows().length } }}
+            </p>
+          }
         }
       }
     </section>
@@ -248,6 +253,8 @@ export class CohortReviewQueuePageComponent {
   private readonly attempts = signal<readonly CourseIntegrityRow[]>([]);
   readonly loading = signal(false);
   readonly failed = signal(false);
+  /** The list was cut before the last attempt: the board still had pages when the reading stopped. */
+  readonly truncated = signal(false);
   private reading?: Subscription;
 
   /** Every attempt read so far, the most urgent first. */
@@ -340,8 +347,11 @@ export class CohortReviewQueuePageComponent {
     this.attempts.set([]);
     this.loading.set(true);
     this.failed.set(false);
+    this.truncated.set(false);
+    let more = false;
     this.reading = this.board.pages(cohort, challenge, PAGE_SIZE).subscribe({
       next: page => {
+        more = page.nextCursor !== null;
         if (this.selected() === challenge) {
           this.attempts.update(rows => [...rows, ...page.attempts]);
         }
@@ -350,7 +360,10 @@ export class CohortReviewQueuePageComponent {
         this.failed.set(true);
         this.loading.set(false);
       },
-      complete: () => this.loading.set(false),
+      complete: () => {
+        this.truncated.set(more && this.selected() === challenge);
+        this.loading.set(false);
+      },
     });
   }
 

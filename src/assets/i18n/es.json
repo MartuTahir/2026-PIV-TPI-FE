@@ -16610,21 +16610,6 @@
         "viewAttempts": "Historial de intentos"
       },
       "table": {
-        "challenge": "Desafío",
-        "status": "Estado",
-        "score": "Nota",
-        "attempts": "Intentos",
-        "lastSubmission": "Última entrega",
-        "actions": "Acciones",
-        "caption": "Desafíos del curso con su estado, calificación e intentos",
-        "ariaLabel": "Tabla de intentos por desafío",
-        "noSubmission": "Sin entregas",
-        "viewAttempts": "Ver historial de intentos de {{ challenge }}"
-      },
-      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
-      "noun": "desafíos",
-      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío.",
-      "table": {
         "caption": "Tus desafíos con intentos en este curso",
         "challenge": "Desafío",
         "type": "Tipo",
@@ -16638,6 +16623,9 @@
         "view": "Ver intentos",
         "viewAttempts": "Ver los intentos de {{ title }}"
       },
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "desafíos",
+      "emptyBody": "Todavía no realizaste intentos en este curso. Los vas a encontrar acá después de comenzar un desafío.",
       "summary": {
         "xp": "XP ganada",
         "coins": "Monedas ganadas"
@@ -18892,7 +18880,8 @@
         "searchChallenge": "Buscar desafío",
         "searchChallengePlaceholder": "Buscar por nombre...",
         "noChallengesFound": "No se encontraron desafíos",
-        "reviewQueue": "Entregas a revisar"
+        "reviewQueue": "Entregas a revisar",
+        "recalculate": "Recalcular notas"
       },
       "table": {
         "caption": "Calificaciones de los alumnos por desafío",
@@ -20590,7 +20579,8 @@
       "status": {
         "submitted": "Entregado",
         "inProgress": "En curso"
-      }
+      },
+      "truncated": "La lista se cortó en {{ count }} intentos: se alcanzó el máximo que se lee por desafío y puede haber más."
     },
     "editedChallenge": {
       "title": "El desafío cambió",

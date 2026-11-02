@@ -35,6 +35,7 @@ const candidate = (attemptId: string, outdated: boolean): RetestCandidate => ({
 
 describe('EditedChallengeNoticeComponent', () => {
   let fixture: ComponentFixture<EditedChallengeNoticeComponent>;
+  let candidatesRead = vi.fn();
 
   const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
@@ -44,6 +45,7 @@ describe('EditedChallengeNoticeComponent', () => {
     canWrite?: boolean;
     allowed?: boolean;
   }): void => {
+    candidatesRead = vi.fn(() => of({ candidates: options.candidates ?? [] }));
     const params = new BehaviorSubject(
       convertToParamMap(options.edited ? { editedChallenge: options.edited } : {}),
     );
@@ -53,9 +55,7 @@ describe('EditedChallengeNoticeComponent', () => {
         provideFakeI18n(DICTIONARY),
         { provide: ActivatedRoute, useValue: { queryParamMap: params.asObservable() } },
         { provide: PermissionsService, useValue: { can: (): boolean => options.allowed ?? true } },
-        provideChallengeRetestStub({
-          candidates: () => of({ candidates: options.candidates ?? [] }),
-        }),
+        provideChallengeRetestStub({ candidates: candidatesRead }),
       ],
     });
     fixture = TestBed.createComponent(EditedChallengeNoticeComponent);
@@ -93,9 +93,11 @@ describe('EditedChallengeNoticeComponent', () => {
   it('shows nothing to a teacher who may not write or may not recalculate grades', () => {
     mount({ edited: 'ch-1', candidates: [candidate('a-1', true)], canWrite: false });
     expect(host().textContent?.trim()).toBe('');
+    expect(candidatesRead).not.toHaveBeenCalled();
     TestBed.resetTestingModule();
     mount({ edited: 'ch-1', candidates: [candidate('a-1', true)], allowed: false });
     expect(host().textContent?.trim()).toBe('');
+    expect(candidatesRead).not.toHaveBeenCalled();
   });
 
   it('drops the mark from the address when dismissed', () => {

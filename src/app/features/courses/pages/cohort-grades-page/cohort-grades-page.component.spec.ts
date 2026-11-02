@@ -455,6 +455,26 @@ describe('CohortGradesPageComponent', () => {
     expect(page.reviewQueueLink()).toBe('/courses/cohort-1/review-queue');
   });
 
+  it('offers the recalculation of the filtered practical challenge, never of a theoretical one', async () => {
+    const base = snapshot();
+    load = () =>
+      of({
+        ...base,
+        columns: [
+          { ...base.columns[0], contentType: 'PRACTICAL' },
+          { ...base.columns[0], challengeId: 'c2', title: 'Quiz', contentType: 'THEORETICAL' },
+        ],
+      });
+    await render();
+    const page = fixture.componentInstance;
+
+    expect(page.recalculationLink()).toBeNull();
+    page.setChallengeFilter('c1');
+    expect(page.recalculationLink()).toBe('/challenges/practical/recalculation/c1');
+    page.setChallengeFilter('c2');
+    expect(page.recalculationLink()).toBeNull();
+  });
+
   it('keeps the challenge filter and the challengeId query param in step', async () => {
     await render();
     const page = fixture.componentInstance;

@@ -18863,7 +18863,8 @@
         "searchChallenge": "Pesquisar desafio",
         "searchChallengePlaceholder": "Pesquisar por nome...",
         "noChallengesFound": "Nenhum desafio encontrado",
-        "reviewQueue": "Entregas a revisar"
+        "reviewQueue": "Entregas a revisar",
+        "recalculate": "Recalcular notas"
       },
       "table": {
         "caption": "Notas dos alunos por desafio",
@@ -20561,7 +20562,8 @@
       "status": {
         "submitted": "Entregue",
         "inProgress": "Em andamento"
-      }
+      },
+      "truncated": "A lista foi cortada em {{ count }} tentativas: o máximo lido por desafio foi atingido e pode haver mais."
     },
     "editedChallenge": {
       "title": "O desafio mudou",

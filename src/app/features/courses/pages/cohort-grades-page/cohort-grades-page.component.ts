@@ -293,6 +293,21 @@ export class CohortGradesPageComponent {
       : null;
   });
 
+  /**
+   * Recalculating grades is offered for one practical challenge at a time, the one the toolbar filters: it is
+   * the way into the recalculation page that does not depend on having just edited the challenge.
+   */
+  readonly recalculationLink = computed(() => {
+    const challengeId = this.challengeFilter();
+    const column = this.columns().find(candidate => candidate.challengeId === challengeId);
+    return challengeId &&
+      column &&
+      column.contentType !== 'THEORETICAL' &&
+      this.permissions.can('recalculateGrades')
+      ? '/challenges/practical/recalculation/' + encodeURIComponent(challengeId)
+      : null;
+  });
+
   /** How Motor computed the final grade, so the number can be read without guessing. */
   readonly policy = computed<string | null>(() => {
     this.i18n.lang();

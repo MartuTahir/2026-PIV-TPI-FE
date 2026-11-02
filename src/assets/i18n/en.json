@@ -16610,21 +16610,6 @@
         "viewAttempts": "Attempt history"
       },
       "table": {
-        "challenge": "Challenge",
-        "status": "Status",
-        "score": "Score",
-        "attempts": "Attempts",
-        "lastSubmission": "Last submission",
-        "actions": "Actions",
-        "caption": "Course challenges with their status, grade and attempts",
-        "ariaLabel": "Attempts by challenge table",
-        "noSubmission": "No submissions",
-        "viewAttempts": "View attempt history for {{ challenge }}"
-      },
-      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
-      "noun": "challenges",
-      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",
-      "table": {
         "caption": "Your challenges with attempts in this course",
         "challenge": "Challenge",
         "type": "Type",
@@ -16638,6 +16623,9 @@
         "view": "View attempts",
         "viewAttempts": "View the attempts of {{ title }}"
       },
+      "actionNamed": "{{ action }}: {{ title }}, {{ attempt }}",
+      "noun": "challenges",
+      "emptyBody": "You have not made any attempts in this course yet. They will appear here after you start a challenge.",
       "summary": {
         "xp": "XP earned",
         "coins": "Coins earned"
@@ -18892,7 +18880,8 @@
         "searchChallenge": "Search challenge",
         "searchChallengePlaceholder": "Search by title...",
         "noChallengesFound": "No challenges found",
-        "reviewQueue": "Submissions to review"
+        "reviewQueue": "Submissions to review",
+        "recalculate": "Recalculate grades"
       },
       "table": {
         "caption": "Student grades per challenge",
@@ -20590,7 +20579,8 @@
       "status": {
         "submitted": "Submitted",
         "inProgress": "In progress"
-      }
+      },
+      "truncated": "The list was cut at {{ count }} attempts: the most that is read per challenge was reached and there may be more."
     },
     "editedChallenge": {
       "title": "The challenge changed",

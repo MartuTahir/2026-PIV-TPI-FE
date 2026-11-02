@@ -91,6 +91,19 @@ describe('CohortGradesToolbarComponent', () => {
     expect(link?.textContent).toContain('Corregir pendientes');
   });
 
+  it('offers the recalculation of the filtered challenge only when the page passes the link', () => {
+    fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('a[href="/challenges/practical/recalculation/c1"]')).toBeNull();
+
+    fixture.componentRef.setInput('recalculationLink', '/challenges/practical/recalculation/c1');
+    fixture.detectChanges();
+    expect(
+      host.querySelector('a[href="/challenges/practical/recalculation/c1"]')?.textContent,
+    ).toContain('Recalcular notas');
+  });
+
   it('asks the page to export, and only when there is something to export', () => {
     fixture.componentRef.setInput('groupOptions', [{ value: '', label: 'Todos los grupos' }]);
     fixture.componentRef.setInput('canExport', false);

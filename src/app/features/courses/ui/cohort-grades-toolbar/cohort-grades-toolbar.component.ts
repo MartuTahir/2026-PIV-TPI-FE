@@ -130,6 +130,18 @@ import { SearchableSelectComponent } from '../../../../shared/ui/searchable-sele
               {{ 'courses.grades.toolbar.reviewQueue' | t }}
             </a>
           }
+          @if (recalculationLink(); as link) {
+            <a
+              genericButton
+              variant="secondary"
+              size="sm"
+              class="button-content"
+              [routerLink]="link"
+            >
+              <generic-icon name="calculator" [size]="14" label="" />
+              {{ 'courses.grades.toolbar.recalculate' | t }}
+            </a>
+          }
           @if (correctionsLink(); as link) {
             <a genericButton variant="ghost" size="sm" class="button-content" [routerLink]="link">
               <generic-icon name="edit" [size]="14" label="" />
@@ -171,6 +183,8 @@ export class CohortGradesToolbarComponent {
   readonly challengeOptions = input.required<GenericSelectOption[]>();
   /** Link to the submissions to review of the course; null hides it (only who may read attempt evidence). */
   readonly reviewQueueLink = input<string | null>(null);
+  /** Link to recalculate the grades of the challenge the toolbar filters; null hides it. */
+  readonly recalculationLink = input<string | null>(null);
   /** Link to the manual correction queue; null hides it (only professors may correct). */
   readonly correctionsLink = input<string | null>(null);
   /** False when the filters leave no student, so there is nothing to export. */

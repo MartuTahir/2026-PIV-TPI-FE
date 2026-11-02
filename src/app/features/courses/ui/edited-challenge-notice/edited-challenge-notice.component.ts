@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { map } from 'rxjs';
+import { Subscription, map } from 'rxjs';
 
 import { GenericButton, GenericButtonStyle, GenericCallout } from '@2026-p4-fe/ui';
 
@@ -74,6 +74,7 @@ export class EditedChallengeNoticeComponent {
   private readonly service = inject(ChallengeRetestService);
   private readonly permissions = inject(PermissionsService);
   private readonly destroyRef = inject(DestroyRef);
+  private reading?: Subscription;
 
   /** Whether the teacher may write in this course, as the course layout reads it. */
   readonly canWrite = input(false);
@@ -87,18 +88,20 @@ export class EditedChallengeNoticeComponent {
   /** How many eligible attempts were graded with an older version of the challenge. */
   protected readonly outdated = signal(0);
 
+  /** Whether this teacher may recalculate: nothing is asked of the backend before it is known. */
+  private readonly allowed = computed(
+    () => this.canWrite() && this.permissions.can('recalculateGrades'),
+  );
+
   protected readonly visible = computed(
-    () =>
-      this.outdated() > 0 &&
-      this.canWrite() &&
-      this.challengeId() !== '' &&
-      this.permissions.can('recalculateGrades'),
+    () => this.outdated() > 0 && this.allowed() && this.challengeId() !== '',
   );
 
   constructor() {
     effect(() => {
       const id = this.challengeId();
-      untracked(() => this.read(id));
+      const allowed = this.allowed();
+      untracked(() => this.read(allowed ? id : ''));
     });
   }
 
@@ -113,9 +116,10 @@ export class EditedChallengeNoticeComponent {
   }
 
   private read(id: string): void {
+    this.reading?.unsubscribe();
     this.outdated.set(0);
     if (!id) return;
-    this.service
+    this.reading = this.service
       .candidates(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

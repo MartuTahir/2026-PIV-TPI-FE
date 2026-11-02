@@ -10,8 +10,11 @@ import { CourseIntegrity, CourseIntegrityRow, courseIntegrityEndpoint } from './
 /** Attempts read per request; the backend accepts up to 100. */
 const PAGE_SIZE = 100;
 
-/** Pages read at most: a guard against a cursor that never ends, far above a real course. */
-const MAX_PAGES = 20;
+/**
+ * Pages read at most: a guard against a cursor that never ends. A screen that reads in pages of 25 reaches 2000
+ * attempts; one that is cut off tells the teacher (the last page it got still has a cursor).
+ */
+const MAX_PAGES = 80;
 
 /**
  * The signals of every attempt of a challenge in a course, read once and keyed by attempt, so the screen that

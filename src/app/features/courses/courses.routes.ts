@@ -485,6 +485,8 @@ export const COURSES_ROUTES: Routes = [
           description: 'courses.routes.grades.description',
         },
       },
+      // The integrity tab became the submissions to review: a saved link keeps working.
+      { path: 'integrity', redirectTo: 'review-queue', pathMatch: 'full' },
       {
         path: 'review-queue',
         title: titleOf('courses.routes.reviewQueue.title'),

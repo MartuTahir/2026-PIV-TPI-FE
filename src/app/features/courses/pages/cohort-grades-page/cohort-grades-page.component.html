@@ -61,6 +61,7 @@
         [canExport]="visibleRows().length > 0"
         [correctionsLink]="correctionsLink()"
         [reviewQueueLink]="reviewQueueLink()"
+        [recalculationLink]="recalculationLink()"
         (challengeChange)="setChallengeFilter($event)"
         (exportRequested)="exportCsv()"
       />

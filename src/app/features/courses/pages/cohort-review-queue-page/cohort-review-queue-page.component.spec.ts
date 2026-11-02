@@ -204,6 +204,25 @@ describe('CohortReviewQueuePageComponent', () => {
     expect(page.loading()).toBe(false);
   });
 
+  it('says when the list was cut before the last attempt, and not when it was read whole', async () => {
+    await choose('ch-1');
+    for (let index = 0; index < 80; index++) {
+      http
+        .expectOne(candidate => candidate.url === endpoint)
+        .flush(board([row('a-' + index, 'zoe', 1, null)], 'next-' + index));
+      await settle();
+    }
+    expect(fixture.componentInstance.truncated()).toBe(true);
+    expect(text()).toContain('La lista se cortó en 80 intentos');
+
+    fixture.componentInstance.load();
+    http
+      .expectOne(candidate => candidate.url === endpoint)
+      .flush(board([row('a-1', 'zoe', 1, null)]));
+    await settle();
+    expect(fixture.componentInstance.truncated()).toBe(false);
+  });
+
   it('keeps the chosen challenge in the address so a reload opens the same list', async () => {
     await settle();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
