@@ -176,3 +176,8 @@
     margin: 0;
   }
 }
+
+.balance-unavailable {
+  color: var(--text-muted);
+  font-size: var(--fs-small);
+}

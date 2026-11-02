@@ -105,8 +105,7 @@ import { ShopReach } from '../../data-access/shop-reach';
                 <span class="coin-unit">{{ label.unit }}</span>
               </span>
             } @else {
-              <span aria-hidden="true">—</span>
-              <span class="visually-hidden">
+              <span class="balance-unavailable">
                 {{ 'marketplace.misc.vitrina.shop.balanceUnavailable' | t }}
               </span>
             }
