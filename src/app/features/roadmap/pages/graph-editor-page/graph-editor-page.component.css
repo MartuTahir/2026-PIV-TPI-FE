@@ -277,10 +277,6 @@
   margin-inline-start: calc(-1 * var(--space-1));
 }
 
-.rules-button {
-  justify-self: start;
-}
-
 /* ---- Quick type picker at the drop: a small floating card, never a modal ---- */
 
 .relation-popover {
@@ -385,12 +381,6 @@
 }
 
 .mobile-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.section-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

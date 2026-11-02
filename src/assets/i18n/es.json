@@ -32730,23 +32730,18 @@
       "createShort": "Crear"
     },
     "panel": {
-      "tabData": "Datos",
       "tabRule": "Regla de desbloqueo",
       "empty": "Elegí un nodo del mapa para ver su regla.",
-      "otherDrafts": "Cambios sin guardar en: {{ names }}.",
-      "tabUnlock": "Desbloqueo"
+      "otherDrafts": "Cambios sin guardar en: {{ names }}."
     },
     "data": {
       "name": "Nombre",
       "mandatory": "Obligatorio para completar la unidad",
       "editHint": "Los demás datos del nodo se editan en el mapa del curso.",
       "nameHint": "Entre {{ min }} y {{ max }} caracteres.",
-      "nameTooShort": "El nombre necesita al menos {{ n }} caracteres.",
-      "nameTooLong": "El nombre admite hasta {{ n }} caracteres.",
       "mandatoryHint": "Solo un nodo obligatorio puede ser prerrequisito de otro.",
       "mandatoryFixed": "Este tipo de nodo mantiene su valor de obligatorio.",
       "errorTitle": "No se guardaron los datos",
-      "saveFailed": "Los datos no se guardaron. Volvé a intentar; lo que escribiste sigue acá.",
       "save": "Guardar datos",
       "saving": "Guardando…",
       "moveSection": {
@@ -32802,15 +32797,10 @@
       "connectOn": "Modo relacionar: elegí el origen y después el destino.",
       "connectOff": "Modo seleccionar.",
       "selected": "«{{ name }}», {{ unit }}. Se desbloquea con: {{ rule }}.",
-      "leafRemoved": "«{{ name }}» quitado de la regla (sin guardar).",
       "subgroupAdded": "{{ group }} creado y activo.",
-      "discarded": "Cambios descartados.",
-      "saved": "Regla de «{{ name }}» guardada.",
       "pending": "Relación propuesta: «{{ source }}» → «{{ target }}». Elegí el tipo.",
       "pendingCancelled": "Relación cancelada; no se creó nada.",
-      "requiresDrafted": "«{{ source }}» agregado a la regla de «{{ target }}». Guardá la regla para confirmarlo.",
-      "dataSaved": "Datos de «{{ name }}» guardados.",
-      "leafAdded": "Se agregó {{ name }} a {{ group }}."
+      "requiresSaved": "«{{ source }}» agregado como requisito de «{{ target }}»."
     },
     "edge": {
       "title": "Relación",
@@ -32847,10 +32837,8 @@
       "infoExplain": "Relación informativa: no bloquea el acceso.",
       "removeRelation": "Eliminar relación",
       "belongsOrigin": "Esta relación forma parte de la regla de desbloqueo del nodo de origen.",
-      "pendingTitle": "Pendiente de eliminación",
       "pendingBody": "La relación se eliminará cuando guardes los cambios de la regla.",
-      "undo": "Deshacer",
-      "undone": "Se restauró la relación."
+      "undo": "Deshacer"
     },
     "leave": {
       "title": "¿Salir sin guardar las reglas?",
@@ -32961,20 +32949,14 @@
     },
     "unlock": {
       "stateLabel": "Estado",
-      "stateAuto": "Se desbloquea automáticamente",
-      "stateEmpty": "Sin requisitos todavía",
       "stateAll": "Requiere todos los requisitos",
       "stateAny": "Requiere cualquiera de los requisitos",
       "question": "¿Cómo se desbloquea?",
-      "auto": "Automático",
-      "rules": "Con requisitos",
       "autoNote": "Disponible automáticamente",
       "group": "Grupo de requisitos",
       "active": "Activo",
       "match": "Cumplimiento",
       "matchHelp": "Todos: el alumno cumple cada requisito (Y). Cualquiera: alcanza con uno (O).",
-      "all": "Todos",
-      "any": "Cualquiera",
       "xp": "XP mínimo",
       "optional": "Opcional",
       "xpAria": "XP mínimo (opcional)",
@@ -32987,10 +32969,7 @@
       "addSubgroup": "Subgrupo",
       "noRequirements": "Todavía no hay requisitos. Usá «+ Agregar».",
       "leafKind": "Nodo requerido",
-      "subgroupMeta": "{{ mode }} · {{ n }} elementos",
       "addSelected": "Agregar ({{ n }})",
-      "countOne": "{{ n }} requisito",
-      "countMany": "{{ n }} requisitos",
       "info": "Más información",
       "pickerTitle": "Agregar requisito",
       "searchLabel": "Buscar nodo",
@@ -33007,7 +32986,6 @@
       "results": "Resultados"
     },
     "footer": {
-      "unsaved": "Sin guardar",
       "saved": "Guardado",
       "saving": "Guardando…",
       "discard": "Descartar",

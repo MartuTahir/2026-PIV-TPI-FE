@@ -31977,23 +31977,18 @@
       "createShort": "Criar"
     },
     "panel": {
-      "tabData": "Dados",
       "tabRule": "Regra de desbloqueio",
       "empty": "Escolha um nó do mapa para ver sua regra.",
-      "otherDrafts": "Alterações não salvas em: {{ names }}.",
-      "tabUnlock": "Desbloqueio"
+      "otherDrafts": "Alterações não salvas em: {{ names }}."
     },
     "data": {
       "name": "Nome",
       "mandatory": "Obrigatório para concluir a unidade",
       "editHint": "Os demais dados do nó são editados no mapa do curso.",
       "nameHint": "Entre {{ min }} e {{ max }} caracteres.",
-      "nameTooShort": "O nome precisa de pelo menos {{ n }} caracteres.",
-      "nameTooLong": "O nome admite até {{ n }} caracteres.",
       "mandatoryHint": "Só um nó obrigatório pode ser pré-requisito de outro.",
       "mandatoryFixed": "Este tipo de nó mantém seu valor de obrigatório.",
       "errorTitle": "Os dados não foram salvos",
-      "saveFailed": "Os dados não foram salvos. Tente novamente; o que você escreveu continua aqui.",
       "save": "Salvar dados",
       "saving": "Salvando…",
       "moveSection": {
@@ -32049,15 +32044,10 @@
       "connectOn": "Modo relacionar: escolha a origem e depois o destino.",
       "connectOff": "Modo selecionar.",
       "selected": "«{{ name }}», {{ unit }}. Desbloqueia com: {{ rule }}.",
-      "leafRemoved": "«{{ name }}» removido da regra (não salvo).",
       "subgroupAdded": "{{ group }} criado e ativo.",
-      "discarded": "Alterações descartadas.",
-      "saved": "Regra de «{{ name }}» salva.",
       "pending": "Relação proposta: «{{ source }}» → «{{ target }}». Escolha o tipo.",
       "pendingCancelled": "Relação cancelada; nada foi criado.",
-      "requiresDrafted": "«{{ source }}» adicionado à regra de «{{ target }}». Salve a regra para confirmar.",
-      "dataSaved": "Dados de «{{ name }}» salvos.",
-      "leafAdded": "{{ name }} adicionado a {{ group }}."
+      "requiresSaved": "«{{ source }}» adicionado como requisito de «{{ target }}»."
     },
     "edge": {
       "title": "Relação",
@@ -32094,10 +32084,8 @@
       "infoExplain": "Relação informativa: não bloqueia o acesso.",
       "removeRelation": "Excluir relação",
       "belongsOrigin": "Esta relação faz parte da regra de desbloqueio do nó de origem.",
-      "pendingTitle": "Exclusão pendente",
       "pendingBody": "A relação será excluída quando você salvar as alterações da regra.",
-      "undo": "Desfazer",
-      "undone": "A relação foi restaurada."
+      "undo": "Desfazer"
     },
     "leave": {
       "title": "Sair sem salvar as regras?",
@@ -32196,20 +32184,14 @@
     },
     "unlock": {
       "stateLabel": "Estado",
-      "stateAuto": "Desbloqueia automaticamente",
-      "stateEmpty": "Ainda sem requisitos",
       "stateAll": "Requer todos os requisitos",
       "stateAny": "Requer qualquer um dos requisitos",
       "question": "Como é desbloqueado?",
-      "auto": "Automático",
-      "rules": "Com requisitos",
       "autoNote": "Disponível automaticamente",
       "group": "Grupo de requisitos",
       "active": "Ativo",
       "match": "Cumprimento",
       "matchHelp": "Todos: o aluno cumpre cada requisito (E). Qualquer: basta um (OU).",
-      "all": "Todos",
-      "any": "Qualquer",
       "xp": "XP mínimo",
       "optional": "Opcional",
       "xpAria": "XP mínimo (opcional)",
@@ -32222,10 +32204,7 @@
       "addSubgroup": "Subgrupo",
       "noRequirements": "Ainda não há requisitos. Use «+ Adicionar».",
       "leafKind": "Nó exigido",
-      "subgroupMeta": "{{ mode }} · {{ n }} elementos",
       "addSelected": "Adicionar ({{ n }})",
-      "countOne": "{{ n }} requisito",
-      "countMany": "{{ n }} requisitos",
       "info": "Mais informações",
       "pickerTitle": "Adicionar requisito",
       "searchLabel": "Pesquisar nó",
@@ -32242,7 +32221,6 @@
       "results": "Resultados"
     },
     "footer": {
-      "unsaved": "Não salvo",
       "saved": "Salvo",
       "saving": "Salvando…",
       "discard": "Descartar",

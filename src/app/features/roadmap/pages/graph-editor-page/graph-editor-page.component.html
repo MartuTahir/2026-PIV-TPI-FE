@@ -513,7 +513,6 @@
             [kind]="relation.kind"
             [text]="selectedRelationText()"
             [view]="edgeView()"
-            [inDraft]="requiresInDraft()"
             [label]="edgeLabel()"
             [visible]="edgeVisible()"
             [labelMax]="nameMax"
@@ -526,8 +525,6 @@
             (visibleChange)="edgeVisible.set($event)"
             (save)="saveRelation()"
             (remove)="requestRemoveRelation()"
-            (removeFromRule)="removeRequiresFromDraft()"
-            (undo)="undoRemoveRequires()"
             (editRule)="editRequiresRule()"
           />
         } @else if (selectedUnit(); as unit) {

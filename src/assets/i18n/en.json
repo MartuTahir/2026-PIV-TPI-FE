@@ -32730,23 +32730,18 @@
       "createShort": "Create"
     },
     "panel": {
-      "tabData": "Data",
       "tabRule": "Unlock rule",
       "empty": "Choose a node on the map to see its rule.",
-      "otherDrafts": "Unsaved changes in: {{ names }}.",
-      "tabUnlock": "Unlock"
+      "otherDrafts": "Unsaved changes in: {{ names }}."
     },
     "data": {
       "name": "Name",
       "mandatory": "Mandatory to complete the unit",
       "editHint": "The rest of the node is edited on the course map.",
       "nameHint": "Between {{ min }} and {{ max }} characters.",
-      "nameTooShort": "The name needs at least {{ n }} characters.",
-      "nameTooLong": "The name allows up to {{ n }} characters.",
       "mandatoryHint": "Only a mandatory node can be a prerequisite of another one.",
       "mandatoryFixed": "This node type keeps its mandatory setting.",
       "errorTitle": "The data was not saved",
-      "saveFailed": "The data was not saved. Try again; what you typed is still here.",
       "save": "Save data",
       "saving": "Saving…",
       "moveSection": {
@@ -32802,15 +32797,10 @@
       "connectOn": "Connect mode: choose the source, then the target.",
       "connectOff": "Select mode.",
       "selected": "“{{ name }}”, {{ unit }}. Unlocks with: {{ rule }}.",
-      "leafRemoved": "“{{ name }}” removed from the rule (not saved).",
       "subgroupAdded": "{{ group }} created and active.",
-      "discarded": "Changes discarded.",
-      "saved": "Rule of “{{ name }}” saved.",
       "pending": "Proposed relation: “{{ source }}” → “{{ target }}”. Choose its type.",
       "pendingCancelled": "Relation cancelled; nothing was created.",
-      "requiresDrafted": "“{{ source }}” added to the rule of “{{ target }}”. Save the rule to confirm it.",
-      "dataSaved": "Data of “{{ name }}” saved.",
-      "leafAdded": "{{ name }} added to {{ group }}."
+      "requiresSaved": "“{{ source }}” added as a requirement of “{{ target }}”."
     },
     "edge": {
       "title": "Relation",
@@ -32847,10 +32837,8 @@
       "infoExplain": "Informational relation: it does not block access.",
       "removeRelation": "Remove relation",
       "belongsOrigin": "This relation is part of the unlock rule of the origin node.",
-      "pendingTitle": "Pending removal",
       "pendingBody": "The relation will be removed when you save the rule changes.",
-      "undo": "Undo",
-      "undone": "The relation was restored."
+      "undo": "Undo"
     },
     "leave": {
       "title": "Leave without saving the rules?",
@@ -32961,20 +32949,14 @@
     },
     "unlock": {
       "stateLabel": "Status",
-      "stateAuto": "Unlocks automatically",
-      "stateEmpty": "No requirements yet",
       "stateAll": "Requires every requirement",
       "stateAny": "Requires any requirement",
       "question": "How does it unlock?",
-      "auto": "Automatic",
-      "rules": "With requirements",
       "autoNote": "Available automatically",
       "group": "Requirement group",
       "active": "Active",
       "match": "Completion",
       "matchHelp": "All: the student meets every requirement (AND). Any: one is enough (OR).",
-      "all": "All",
-      "any": "Any",
       "xp": "Minimum XP",
       "optional": "Optional",
       "xpAria": "Minimum XP (optional)",
@@ -32987,10 +32969,7 @@
       "addSubgroup": "Subgroup",
       "noRequirements": "No requirements yet. Use «+ Add».",
       "leafKind": "Required node",
-      "subgroupMeta": "{{ mode }} · {{ n }} items",
       "addSelected": "Add ({{ n }})",
-      "countOne": "{{ n }} requirement",
-      "countMany": "{{ n }} requirements",
       "info": "More information",
       "pickerTitle": "Add requirement",
       "searchLabel": "Search node",
@@ -33007,7 +32986,6 @@
       "results": "Results"
     },
     "footer": {
-      "unsaved": "Unsaved",
       "saved": "Saved",
       "saving": "Saving…",
       "discard": "Discard",
