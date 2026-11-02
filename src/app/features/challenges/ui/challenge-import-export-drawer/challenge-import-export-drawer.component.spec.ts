@@ -124,7 +124,10 @@ describe('ChallengeImportExportDrawerComponent', () => {
         configurable: true,
         value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
       });
-      document.execCommand = vi.fn().mockReturnValue(true);
+      Object.defineProperty(document, 'execCommand', {
+        configurable: true,
+        value: vi.fn().mockReturnValue(true),
+      });
       const copy = root().querySelector<HTMLElement>('#copyPrompt button')!;
 
       await component.copyInstructions(copy);
