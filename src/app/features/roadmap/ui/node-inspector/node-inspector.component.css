@@ -122,10 +122,6 @@
   gap: var(--space-1);
 }
 
-.info {
-  color: var(--tpi-text-secondary);
-}
-
 /* Label | control rows: one line each while the panel is wide enough. */
 .rows {
   display: grid;

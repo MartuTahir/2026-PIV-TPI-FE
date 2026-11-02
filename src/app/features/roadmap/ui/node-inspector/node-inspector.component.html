@@ -66,6 +66,9 @@
           />
           <app-help-hint [topic]="helpTopics.mandatoryNode" />
         </div>
+        @if (!mandatoryEditable()) {
+          <p class="hint">{{ 'graphEditor.data.mandatoryFixed' | t }}</p>
+        }
         <div class="order-actions">
           <generic-button
             variant="secondary"
@@ -251,8 +254,8 @@
                 />
               }
 
-              <span class="row-label" aria-hidden="true">
-                {{ 'graphEditor.unlock.match' | t }}
+              <span class="row-label">
+                <span aria-hidden="true">{{ 'graphEditor.unlock.match' | t }}</span>
                 <app-help-hint [topic]="helpTopics.nodeUnlockMatch" />
               </span>
               <generic-segmented
