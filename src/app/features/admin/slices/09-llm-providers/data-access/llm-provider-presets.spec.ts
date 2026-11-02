@@ -34,6 +34,16 @@ describe('llm-provider-presets', () => {
     });
   });
 
+  describe('parentDomainOf with an IP address', () => {
+    it.each([
+      ['https://10.0.0.5', '10.0.0.5'],
+      ['https://10.0.0.5:8443/v1', '10.0.0.5'],
+      ['https://[::1]:8443', '[::1]'],
+    ])('keepsTheWholeAddressOf_%s', (url, address) => {
+      expect(parentDomainOf(url)).toBe(address);
+    });
+  });
+
   describe('displayUrl', () => {
     it.each([
       ['https://api.groq.com/openai/v1', 'https://api.groq.com/openai/v1'],

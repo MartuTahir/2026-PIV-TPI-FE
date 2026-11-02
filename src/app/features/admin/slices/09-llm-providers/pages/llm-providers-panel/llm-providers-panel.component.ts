@@ -44,7 +44,12 @@ import {
   toProviderProblem,
   usageLabel,
 } from '../../data-access/llm-provider.models';
-import { FIXED_DESTINATIONS, hostOf, parentDomainOf } from '../../data-access/llm-provider-presets';
+import {
+  FIXED_DESTINATIONS,
+  TOXICITY_PROTOCOL,
+  hostOf,
+  parentDomainOf,
+} from '../../data-access/llm-provider-presets';
 import { LlmProvidersService } from '../../data-access/llm-providers.service';
 import { LLM_PROVIDERS_HELP_TOPICS } from '../../help-topics';
 import {
@@ -341,10 +346,22 @@ export class LlmProvidersPanelComponent {
   destination(card: ProviderCard): string {
     const baseUrl = card.configuration['baseUrl'];
     if (baseUrl) {
-      return card.providerKey === 'onnx-toxicity' ? parentDomainOf(baseUrl) : hostOf(baseUrl);
+      return hostOf(baseUrl);
     }
     const fixed = FIXED_DESTINATIONS[card.providerKey];
     return fixed ? hostOf(fixed) : this.i18n.t('admin.llm.providers.insideService');
+  }
+
+  /**
+   * @param card a provider
+   * @returns what its card shows: the toxicity service names only the platform, the detail keeps
+   *   the full host so two services stay apart
+   */
+  cardDestination(card: ProviderCard): string {
+    const baseUrl = card.configuration['baseUrl'];
+    return baseUrl && card.providerKey === TOXICITY_PROTOCOL
+      ? parentDomainOf(baseUrl)
+      : this.destination(card);
   }
 
   /** @param mode cards or list, remembered for this screen */

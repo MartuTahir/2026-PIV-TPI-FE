@@ -38,6 +38,7 @@ import {
   FIXED_DESTINATIONS,
   OPENAI_COMPATIBLE,
   OPENAI_COMPATIBLE_PRESETS,
+  TOXICITY_PROTOCOL,
 } from '../../data-access/llm-provider-presets';
 import { ProviderTestState } from '../llm-provider-card/llm-provider-card.component';
 
@@ -59,9 +60,6 @@ export interface ProviderChanges {
 const NAME = 'displayName';
 /** Step 1 offers each OpenAI-compatible preset as its own card: `openai-compatible:groq`. */
 const PRESET_SEPARATOR = ':';
-/** Own toxicity classifier (ONNX, hosted on Azure): its base URL is the bare host. */
-const TOXICITY_PROTOCOL = 'onnx-toxicity';
-
 /** An HTTPS URL with a host and no blanks anywhere (`https://host/path`). */
 const HTTPS = /^https:\/\/[^\s/]+(\/\S*)?$/;
 
@@ -347,7 +345,7 @@ export class LlmProviderDrawerComponent {
       return '';
     }
     return this.protocol()?.key === TOXICITY_PROTOCOL
-      ? 'https://<servicio>.azurecontainerapps.io'
+      ? 'https://….azurecontainerapps.io'
       : 'https://…/v1';
   }
 

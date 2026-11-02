@@ -94,7 +94,7 @@
           <app-llm-provider-card
             [card]="card"
             [protocolName]="protocolName(card)"
-            [destination]="destination(card)"
+            [destination]="cardDestination(card)"
             [needsKey]="needsKeyFor(card)"
             [builtin]="!needsKeyFor(card)"
             [vaultDown]="vaultDown()"

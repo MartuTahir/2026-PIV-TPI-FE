@@ -151,6 +151,17 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.destination(GROQ_CARD)).toBe('api.groq.com');
     expect(panel.destination(ANTHROPIC_CARD)).toBe('api.anthropic.com');
     expect(panel.destination(ONNX_CARD)).toBe('dentro de llm-service');
+    expect(panel.cardDestination(GROQ_CARD)).toBe('api.groq.com');
+
+    const toxicity: ProviderCard = {
+      ...GROQ_CARD,
+      providerKey: 'onnx-toxicity',
+      configuration: { baseUrl: 'https://tpi-llm-toxicity.env.chilecentral.azurecontainerapps.io' },
+    };
+    expect(panel.cardDestination(toxicity)).toBe('azurecontainerapps.io');
+    expect(panel.destination(toxicity)).toBe(
+      'tpi-llm-toxicity.env.chilecentral.azurecontainerapps.io',
+    );
     expect(panel.present()).toEqual(['onnx-local']);
   });
 

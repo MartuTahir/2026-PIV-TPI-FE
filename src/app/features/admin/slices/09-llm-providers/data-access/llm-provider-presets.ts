@@ -52,13 +52,20 @@ export function hostOf(url: string): string {
   return parsed ? parsed.host : rawParts(url).authority;
 }
 
+/** The protocol of the own toxicity classifier (ONNX, hosted on Azure): its base URL is the bare host. */
+export const TOXICITY_PROTOCOL = 'onnx-toxicity';
+
 /**
  * @param url an absolute URL
- * @returns the last two labels of its host, without port ("svc.env.chilecentral.azurecontainerapps.io"
- *   gives "azurecontainerapps.io"), so a card names the platform and not the service behind it
+ * @returns the host without port when it is an IP address; otherwise its last two labels
+ *   ("svc.env.chilecentral.azurecontainerapps.io" gives "azurecontainerapps.io"), so a card names
+ *   the platform and not the service behind it
  */
 export function parentDomainOf(url: string): string {
   const host = hostOf(url).replace(/:\d+$/, '');
+  if (/^\d+(\.\d+){3}$/.test(host) || host.startsWith('[')) {
+    return host;
+  }
   const labels = host.split('.');
   return labels.length > 2 ? labels.slice(-2).join('.') : host;
 }

@@ -114,7 +114,7 @@ describe('LlmProviderDrawerComponent', () => {
 
     const [url, key] = drawer.configFields().concat(drawer.secretFields());
 
-    expect(drawer.fieldPlaceholder(url)).toBe('https://<servicio>.azurecontainerapps.io');
+    expect(drawer.fieldPlaceholder(url)).toBe('https://….azurecontainerapps.io');
     expect(drawer.fieldPlaceholder(key)).toBe('');
     expect(drawer.describe('onnx-toxicity')).toContain('toxicidad');
   });
