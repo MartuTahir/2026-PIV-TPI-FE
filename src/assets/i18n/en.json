@@ -12026,6 +12026,8 @@
           "checkingResult": "We are checking whether the change was applied. Do not send it again.",
           "uncertain": "Could not confirm the result. Check the budget before attempting another change.",
           "leaveBlocked": "The change is being saved. Wait for the result before leaving.",
+          "rateLimited": "Too many requests. Wait a moment and try again; nothing was saved.",
+          "notFound": "The course was not found. Pick it again from the list.",
           "differentResult": "The current budget differs from the requested amount. Review it before confirming another change.",
           "reconciled": "The current budget matches the requested amount.",
           "checkResult": "Check result",

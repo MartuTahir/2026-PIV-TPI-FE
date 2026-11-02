@@ -12026,6 +12026,8 @@
           "checkingResult": "Estamos consultando si el cambio se aplicó. No vuelvas a enviarlo.",
           "uncertain": "No se pudo confirmar el resultado. Consultá el presupuesto antes de intentar otro cambio.",
           "leaveBlocked": "Se está guardando el cambio. Esperá el resultado antes de salir.",
+          "rateLimited": "Hay demasiados pedidos. Esperá un momento y volvé a intentar; no se guardó nada.",
+          "notFound": "No se encontró el curso. Elegilo de nuevo en la lista.",
           "differentResult": "El presupuesto actual es distinto del solicitado. Revisalo antes de confirmar otro cambio.",
           "reconciled": "El presupuesto actual coincide con el solicitado.",
           "checkResult": "Consultar resultado",

@@ -684,9 +684,13 @@ export class AiCreditsCoursePageComponent {
             this.budgetNotice.set(
               problem.status === 401 || problem.status === 403
                 ? 'denied'
-                : problem.code === 'invalid_amount' && problem.minimumUsd
-                  ? 'minimum'
-                  : 'rejected',
+                : problem.status === 429
+                  ? 'rateLimited'
+                  : problem.status === 404
+                    ? 'notFound'
+                    : problem.code === 'invalid_amount' && problem.minimumUsd
+                      ? 'minimum'
+                      : 'rejected',
             );
           }
         },

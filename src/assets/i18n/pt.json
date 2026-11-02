@@ -11468,6 +11468,8 @@
           "checkingResult": "Estamos consultando se a alteração foi aplicada. Não envie novamente.",
           "uncertain": "Não foi possível confirmar o resultado. Consulte o orçamento antes de tentar outra alteração.",
           "leaveBlocked": "A alteração está sendo salva. Aguarde o resultado antes de sair.",
+          "rateLimited": "Muitas solicitações. Aguarde um momento e tente novamente; nada foi salvo.",
+          "notFound": "O curso não foi encontrado. Escolha-o novamente na lista.",
           "differentResult": "O orçamento atual é diferente do solicitado. Revise antes de confirmar outra alteração.",
           "reconciled": "O orçamento atual corresponde ao valor solicitado.",
           "checkResult": "Consultar resultado",
