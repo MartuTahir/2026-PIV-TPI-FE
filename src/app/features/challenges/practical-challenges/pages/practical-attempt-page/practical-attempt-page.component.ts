@@ -53,6 +53,8 @@ import {
   rangeLabel,
   toInlineResult,
 } from '../../data-access/inline-attempt.models';
+import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { InlineAttemptService } from '../../data-access/inline-attempt.service';
 import { isSqlUnsupported } from '../../data-access/sql-attempt.models';
 import { writeHttpFailure } from '../../data-access/write-http-error';
@@ -144,7 +146,10 @@ interface CodeSegment {
   template: `
     <generic-page-loading
       [title]="'inlineAttempt.loading' | t"
-      [loading]="!attemptDetail() || (!notInline() && viewResource.isLoading() && !view())"
+      [loading]="
+        !launchedHere() &&
+        (!attemptDetail() || (!notInline() && viewResource.isLoading() && !view()))
+      "
     />
     <tpi-grade-review-notice [attemptId]="attemptId()" />
     <!-- With which equipped items the student entered, and once graded which were spent. -->
@@ -164,7 +169,9 @@ interface CodeSegment {
           {{ 'inlineAttempt.retry' | t }}
         </generic-button>
       </generic-callout>
-    } @else if (notInline() || (attemptDetail() && !inlineMode() && !modeUnknown())) {
+    } @else if (
+      launchedHere() || notInline() || (attemptDetail() && !inlineMode() && !modeUnknown())
+    ) {
       <app-attempt-entry [attemptId]="attemptId()" />
     } @else if (sqlUnsupported()) {
       <generic-callout tone="info" [title]="'sqlAttempt.unsupportedTitle' | t">
@@ -605,6 +612,17 @@ export class PracticalAttemptPageComponent {
     return value?.id === this.attemptId() ? value : undefined;
   });
 
+  private readonly launchHandoff = inject(PracticalLaunchHandoff);
+  private readonly wizardProgress = inject(LaunchWizardProgressService);
+  /**
+   * The attempt comes from the preparing screen of a challenge launched in the app: the wizard is
+   * shown at once, without waiting to read how the attempt is solved, so the student goes from the
+   * preparing screen to the attempt without a loading screen in between.
+   */
+  readonly launchedHere = computed(() =>
+    this.wizardProgress.isLaunched(this.launchHandoff.launchedChallengeOf(this.attemptId())),
+  );
+
   /** Whether the attempt is solved in the browser. */
   readonly inlineMode = computed(
     () => this.attemptDetail()?.resolutionMode === ResolutionMode.Inline,
@@ -622,7 +640,9 @@ export class PracticalAttemptPageComponent {
 
   /** The inline attempt, read when the attempt says it is solved here or does not say how. */
   readonly viewResource = this.api.viewResource(() =>
-    this.inlineMode() || this.modeUnknown() ? this.attemptId() : undefined,
+    !this.launchedHere() && (this.inlineMode() || this.modeUnknown())
+      ? this.attemptId()
+      : undefined,
   );
 
   /** Whether the backend answered that the attempt is solved in the desktop app. */

@@ -2,6 +2,7 @@ import { ActivatedRouteSnapshot, ViewTransitionInfo } from '@angular/router';
 
 const INTRO_SEGMENT = /\/challenges\/[^/]+\/intro$/;
 const LAUNCH_SEGMENT = /\/challenges\/practical\/launch\/[^/]+$/;
+const ATTEMPT_SEGMENT = /\/challenges\/practical\/attempts\/[^/]+$/;
 
 /**
  * Path of a navigation, from the root. The router hands over the root snapshot of each state, so
@@ -29,13 +30,27 @@ export function isIntroToLaunch(from: ActivatedRouteSnapshot, to: ActivatedRoute
 }
 
 /**
+ * Whether a navigation goes from the preparing screen to the attempt it created: the same wizard
+ * is on both, so the boxes stay put instead of the page being replaced.
+ * @param from route the student leaves
+ * @param to route the student enters
+ * @returns true for launch wizard → attempt
+ */
+export function isLaunchToAttempt(
+  from: ActivatedRouteSnapshot,
+  to: ActivatedRouteSnapshot,
+): boolean {
+  return LAUNCH_SEGMENT.test(pathOf(from)) && ATTEMPT_SEGMENT.test(pathOf(to));
+}
+
+/**
  * Router hook of `withViewTransitions`: the browser would animate every navigation, so all of them
- * but the introduction → launch wizard one are skipped. The names that pair the boxes up live in
+ * but the introduction → launch wizard → attempt ones are skipped. The names that pair the boxes up live in
  * the end of `src/styles.css`.
  * @param info the transition the router created
  */
 export function limitViewTransition({ transition, from, to }: ViewTransitionInfo): void {
-  if (!isIntroToLaunch(from, to)) {
+  if (!isIntroToLaunch(from, to) && !isLaunchToAttempt(from, to)) {
     transition.skipTransition();
   }
 }

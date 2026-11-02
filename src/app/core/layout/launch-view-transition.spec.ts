@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ActivatedRouteSnapshot, ViewTransitionInfo } from '@angular/router';
 
-import { isIntroToLaunch, limitViewTransition } from './launch-view-transition';
+import { isIntroToLaunch, isLaunchToAttempt, limitViewTransition } from './launch-view-transition';
 
 /** A root snapshot whose primary children lead to the given path, one segment per level. */
 function snapshot(path: string): ActivatedRouteSnapshot {
@@ -33,6 +33,16 @@ describe('launch view transition', () => {
     expect(skipTransition).not.toHaveBeenCalled();
 
     limitViewTransition(info(launch, snapshot('/challenges/practical/attempts/a-1')));
+    expect(skipTransition).not.toHaveBeenCalled();
+
+    limitViewTransition(info(snapshot('/courses'), snapshot('/challenges/practical/attempts/a-1')));
     expect(skipTransition).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the wizard in place from the preparing screen to the attempt it created', () => {
+    const attempt = snapshot('/challenges/practical/attempts/a-1');
+    expect(isLaunchToAttempt(launch, attempt)).toBe(true);
+    expect(isLaunchToAttempt(intro, attempt)).toBe(false);
+    expect(isLaunchToAttempt(launch, snapshot('/courses'))).toBe(false);
   });
 });

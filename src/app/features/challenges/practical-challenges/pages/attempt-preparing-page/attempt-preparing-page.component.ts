@@ -21,7 +21,10 @@ import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-
 import { isInlineType } from '../../data-access/inline-attempt.models';
 import { launchIntroSummary } from '../../data-access/launch-intro-summary';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
-import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
+import {
+  LaunchWizardProgressService,
+  opensLaunchWizard,
+} from '../../data-access/launch-wizard-progress.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
@@ -225,6 +228,15 @@ export class AttemptPreparingPageComponent {
   });
 
   constructor() {
+    // The attempt screen that follows shows the wizard at once when it knows the challenge is
+    // launched in the app: this screen already read it, so it says so.
+    effect(() => {
+      const detail = this.challengeDetail();
+      const challengeId = this.progress()?.challengeId;
+      if (detail && challengeId && detail.id === challengeId && opensLaunchWizard(detail.type)) {
+        untracked(() => this.wizardProgress.markLaunched(challengeId));
+      }
+    });
     // The failure replaces the preparing state under the student's hands: the callout announces
     // it (it is a live region) and focus moves to the retry, but only on that transition, so a
     // page opened already failed or a refresh of the state never steals the focus.

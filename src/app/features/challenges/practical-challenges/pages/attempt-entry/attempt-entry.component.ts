@@ -15,7 +15,9 @@ import { GenericPageLoading } from '@2026-p4-fe/ui';
 import { TPipe } from '../../../../../core/i18n';
 
 import { ChallengeType } from '../../data-access/practical-challenges.models';
+import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
 
 /** What the entry shows: the lookup in progress, the browser game or the desktop app launch. */
@@ -64,8 +66,15 @@ export class AttemptEntryComponent {
   private readonly router = inject(Router);
 
   private readonly validId = computed(() => ATTEMPT_ID.test(this.attemptId() ?? ''));
+  private readonly launchHandoff = inject(PracticalLaunchHandoff);
+  private readonly wizardProgress = inject(LaunchWizardProgressService);
+  /** The preparing screen already read the challenge as launched in the app: nothing to decide. */
+  private readonly launchedHere = computed(() =>
+    this.wizardProgress.isLaunched(this.launchHandoff.launchedChallengeOf(this.attemptId())),
+  );
+
   private readonly attemptResource = this.challenges.attemptContextResource(() =>
-    this.validId() ? this.attemptId() : undefined,
+    this.validId() && !this.launchedHere() ? this.attemptId() : undefined,
   );
   private readonly attempt = computed(() => {
     const value = this.attemptResource.hasValue() ? this.attemptResource.value() : undefined;
@@ -86,6 +95,7 @@ export class AttemptEntryComponent {
   });
 
   readonly target = computed<AttemptEntryTarget>(() => {
+    if (this.launchedHere()) return 'launch';
     if (!this.validId() || this.redirectFailed() || this.attemptResource.error()) return 'launch';
     const attempt = this.attempt();
     if (!attempt) return 'resolving';

@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } fr
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../../core/interceptors/case-converter.interceptor';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
+import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
 import { ChallengeType } from '../../data-access/practical-challenges.models';
+import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { AttemptLaunchPageComponent } from '../attempt-launch-page/attempt-launch-page.component';
 import { AttemptEntryComponent } from './attempt-entry.component';
 
@@ -73,6 +75,27 @@ describe('AttemptEntryComponent', () => {
   });
 
   afterEach(() => http.verify({ ignoreCancelled: true }));
+
+  it('opens the launch page at once for an attempt the preparing screen handed over', () => {
+    const handoff = TestBed.inject(PracticalLaunchHandoff);
+    handoff.begin(CHALLENGE, { retry: vi.fn(), leave: vi.fn() });
+    TestBed.inject(LaunchWizardProgressService).markLaunched(CHALLENGE);
+    handoff.finish(ATTEMPT);
+    open();
+
+    expect(textOf(fixture)).toContain('launch page');
+    http.expectNone(ATTEMPT_URL);
+    http.expectNone(CHALLENGE_URL);
+  });
+
+  it('still reads an attempt the preparing screen did not hand over', async () => {
+    TestBed.inject(LaunchWizardProgressService).markLaunched(CHALLENGE);
+    open();
+    expect(textOf(fixture)).not.toContain('launch page');
+    await answerAttempt();
+    await answerChallenge(ChallengeType.AlgorithmsWithAutomaticTests);
+    expect(textOf(fixture)).toContain('launch page');
+  });
 
   it('sends a Sokoban attempt to the browser game, replacing the entry in the history', async () => {
     open();

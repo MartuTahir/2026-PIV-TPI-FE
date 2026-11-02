@@ -347,4 +347,31 @@ describe('PracticalLaunchHandoff', () => {
     expect(handoff.lateAttempt()).toBeNull();
     expect(handoff.consumeCodeRequest('att-9')).toBe(false);
   });
+
+  describe('challenge that launched an attempt', () => {
+    it('names the challenge still being created while the router moves to its attempt', () => {
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-1', { retry: vi.fn(), leave: vi.fn() });
+
+      expect(handoff.launchedChallengeOf('a-1')).toBe('ch-1');
+    });
+
+    it('names it for the handed-over attempt only, once the preparing screen is done', () => {
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-1', { retry: vi.fn(), leave: vi.fn() });
+      handoff.finish('a-1');
+
+      expect(handoff.launchedChallengeOf('a-1')).toBe('ch-1');
+      expect(handoff.launchedChallengeOf('a-2')).toBeNull();
+      expect(handoff.launchedChallengeOf(undefined)).toBeNull();
+    });
+
+    it('names nothing for a refused start', () => {
+      const handoff = new PracticalLaunchHandoff();
+      handoff.begin('ch-1', { retry: vi.fn(), leave: vi.fn() });
+      handoff.fail('No te quedan intentos');
+
+      expect(handoff.launchedChallengeOf('a-1')).toBeNull();
+    });
+  });
 });

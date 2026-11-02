@@ -95,6 +95,30 @@ export class PracticalLaunchHandoff {
     return current && this.belongsToCurrentSession(current.ownerId) ? current.progress : null;
   });
 
+  /** The attempt the preparing screen handed over last, with the challenge it was created for. */
+  private readonly finished = signal<{
+    readonly attemptId: string;
+    readonly challengeId: string;
+    readonly ownerId: string | null;
+  } | null>(null);
+
+  /**
+   * Challenge whose preparing screen leads to this attempt: the one still being created while the
+   * router moves to the attempt (the hand-over waits for the navigation to end), or the one the
+   * attempt was handed over for. Null for an attempt opened any other way.
+   * @param attemptId attempt on the screen
+   * @returns the challenge id, or null
+   */
+  launchedChallengeOf(attemptId: string | undefined): string | null {
+    if (!attemptId) return null;
+    const handed = this.finished();
+    if (handed?.attemptId === attemptId && this.belongsToCurrentSession(handed.ownerId)) {
+      return handed.challengeId;
+    }
+    const current = this.progress();
+    return current?.phase === 'preparing' ? current.challengeId : null;
+  }
+
   /** Every late attempt of the current student, oldest first. */
   readonly lateAttempts = computed<readonly LateAttempt[]>(() =>
     this.visibleLateAttempts().map(({ attemptId, queryParams }) => ({ attemptId, queryParams })),
@@ -140,6 +164,7 @@ export class PracticalLaunchHandoff {
     this.handlers = null;
     this.pending.set(null);
     this.codeRequest.set(null);
+    this.finished.set(null);
     this.stagedLateOpen = null;
     if (pending !== null) {
       // The request outlives the session: tell the starter so a late answer is announced
@@ -197,6 +222,11 @@ export class PracticalLaunchHandoff {
     this.handlers = null;
     this.pending.set(null);
     this.codeRequest.set({ attemptId, ownerId: current?.ownerId ?? null });
+    this.finished.set(
+      current
+        ? { attemptId, challengeId: current.progress.challengeId, ownerId: current.ownerId }
+        : null,
+    );
   }
 
   /** The student asked to try again after a failure. */
