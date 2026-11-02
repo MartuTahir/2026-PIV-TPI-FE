@@ -170,6 +170,8 @@ const RULES = {
    * `GET /reports/platform/overview`, `backoffice.overview.read`, legacy role ADMIN).
    */
   viewPlatformOverview: ['ADMIN'],
+  /** Academic summary across all courses of the organization. */
+  viewAcademicSummary: ['ADMIN'],
   /** The dynamic report builder and its exports. */
   useReportBuilder: ['ADMIN'],
   /**
@@ -547,6 +549,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAlertThresholds: ['backoffice.alerts.write'],
   viewPlatformKpis: ['backoffice.csat.read'],
   viewPlatformOverview: ['backoffice.overview.read'],
+  viewAcademicSummary: ['backoffice.overview.read'],
   useReportBuilder: ['backoffice.reports.read', 'backoffice.reports.write'],
   saveReportTemplates: ['backoffice.reports.write'],
   manageNotificationTriggers: ['notifications.triggers.write'],
