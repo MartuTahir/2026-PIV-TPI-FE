@@ -505,7 +505,8 @@
       "COURSE_INVITATION_NOTHING_TO_RESEND": "None of those invitations can be sent again in their current status. Reload the list.",
       "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "A group with this name already exists. Choose another name.",
       "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "You cannot increase the permission of an issued credential. Create a new one from the challenge.",
-      "GIT_CREDENTIAL_INACTIVE": "The credential is expired or revoked, so its permission cannot be changed."
+      "GIT_CREDENTIAL_INACTIVE": "The credential is expired or revoked, so its permission cannot be changed.",
+      "UNAUTHENTICATED": "Your session is invalid or has expired. Sign in again to continue."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -1485,7 +1486,8 @@
       "sqlHint": "It is solved in the browser: the server runs and grades the student script against the data you load. You load it on the next screen.",
       "contextUnavailable": "We could not verify this course's cohort. Retry the lookup or return to the course; no other cohort will be assigned automatically.",
       "prepareFailed": "The challenge was created, but we could not prepare its content. Use Continue to content to retry without creating another challenge.",
-      "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry."
+      "openFailed": "The challenge was created, but we could not open its content. Use Continue to content to retry.",
+      "chooseCohort": "Choose the cohort to attach the practical challenge to."
     },
     "createTitle": "Create challenge",
     "createSubtitle": "Set the academic and configuration parameters for the statement.",
@@ -3356,7 +3358,8 @@
       "network": "We could not load the challenge catalog. Check your internet connection and try again.",
       "generic": "We could not load the challenge catalog. Try again in a few moments."
     },
-    "xpFlatValue": "{{ value }} XP"
+    "xpFlatValue": "{{ value }} XP",
+    "actionsOf": "Actions for {{ title }}"
   },
   "submissionTracking": {
     "title": "Submission tracking",
@@ -5921,7 +5924,8 @@
       },
       "previousStep": "Back to the previous step",
       "classicOnly": "Classic only",
-      "classicOnlyHint": "It has long text or code: it does not fit the arcade, so the student answers it in the Classic view."
+      "classicOnlyHint": "It has long text or code: it does not fit the arcade, so the student answers it in the Classic view.",
+      "exit": "Exit"
     },
     "back": "Challenge catalog",
     "title": "My quiz",
@@ -5938,7 +5942,10 @@
       "openCount": "{{ count }} open attempts keep the questions and points they started with.",
       "openCountOne": "1 open attempt keeps the questions and points it started with.",
       "addingQuestions": "Adding questions does not change the grades already given: attempts started afterwards get them.",
-      "correctingKey": "Correcting a question's answer key recalculates the grades of its submissions: they can go up or down. Before saving you will see how many."
+      "correctingKey": "Correcting a question's answer key recalculates the grades of its submissions: they can go up or down. Before saving you will see how many.",
+      "forbidden": "Only its author or an administrator can modify it. You can view it or go back to the catalog.",
+      "forbiddenTitle": "You cannot edit this challenge",
+      "forbiddenView": "View challenge"
     },
     "information": {
       "title": "Quiz information",
@@ -6680,7 +6687,13 @@
       "saveFallback": "We could not save the changes.",
       "saved": "You saved the changes to \"{{ name }}\".",
       "searchLabel": "Search offers",
-      "clearSearch": "Clear search"
+      "clearSearch": "Clear search",
+      "cancel": "Cancel",
+      "pauseConfirm": {
+        "confirm": "Pause offer",
+        "message": "The offer leaves the shop for the students; whoever already bought it keeps it. You can activate it again any time.",
+        "title": "Pause \"{{ name }}\"?"
+      }
     },
     "misc": {
       "list": {
@@ -11076,9 +11089,7 @@
         "showingRange": "Showing {{ from }}–{{ to }} of {{ total }} entries",
         "filterAction": "Entry",
         "allActions": "All",
-
         "filterRole": "Role",
-
         "allRoles": "All",
         "filterVersion": "Version",
         "filterVersionPlaceholder": "E.g. 1.0.4",
@@ -21630,7 +21641,8 @@
     },
     "rejected": "The selected frontend can only be used with Java challenges. Choose Java or \"No frontend\".",
     "badge": "Frontend: {{ kind }}",
-    "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder."
+    "emptyFolder": "The challenge uses {{ kind }} but does not have any files in frontend/ yet. Create the frontend files inside that folder.",
+    "requiresJava": "Frontend is only available with Java."
   },
   "writeError": {
     "connection": "{{ action }}. Check your connection and try again.",
@@ -23393,7 +23405,8 @@
     "openGraphEditor": "Edit in the learning map",
     "openGraphEditorAria": "Edit the rule of “{{ name }}” in the learning map",
     "cannotConnectReason": "The prerequisite cannot be created: the source node {{ reason }}.",
-    "moveRejected": "The node cannot be moved: {{ reason }}."
+    "moveRejected": "The node cannot be moved: {{ reason }}.",
+    "toGeneral": "Go to General"
   },
   "entityEditor": {
     "challengeCreatedTitle": "Challenge created successfully",
@@ -23816,7 +23829,10 @@
       "recovery": "Life recovery",
       "exam": "Exam",
       "examHint": "Leaves the node ready to be taken: 90 minutes, a 3-hour window from now, no attempts, highest difficulty, no AI and no items. You can change every value afterwards."
-    }
+    },
+    "challengeValueOverride": "Overrides the challenge value ({{ value }})",
+    "minutesValue": "{{ n }} min",
+    "timeLimitInherited": "Empty = uses the challenge's own ({{ n }} min)"
   },
   "courseEditor": {
     "backToCourse": "Back to the course",
@@ -32161,7 +32177,10 @@
       "timeHoursOption": "{{ count }} h",
       "timeMinutesOption": "{{ count }} min",
       "timeLimitMax": "Up to {{ hours }} h {{ minutes }} min",
-      "timeLimitZero": "The time cannot be 0: choose at least 1 minute."
+      "timeLimitZero": "The time cannot be 0: choose at least 1 minute.",
+      "thresholdAtLeast": "Approves with {{ value }} or more.",
+      "thresholdOver": "Approves with more than {{ value }}.",
+      "timeLimitActionHint": "Set the time limit to choose what happens when it runs out."
     },
     "ui": {
       "difficultyCarousel": {
@@ -32200,7 +32219,8 @@
         "type": "Challenge type",
         "practical": "Practical",
         "theoretical": "Theoretical",
-        "difficulty": "Difficulty"
+        "difficulty": "Difficulty",
+        "modalityLocked": "With {{ language }}, only {{ modality }} is available."
       },
       "dateTime": {
         "weekdays": {
