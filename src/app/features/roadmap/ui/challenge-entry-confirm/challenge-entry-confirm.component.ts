@@ -54,7 +54,6 @@ interface EntryItemGroup {
             </li>
           }
         </ul>
-        <p class="note">{{ 'attemptEntry.note' | t }}</p>
         <p class="note">{{ 'attemptEntry.unequipHint' | t }}</p>
       } @else if (!unknown()) {
         <p class="note">{{ 'attemptEntry.noItems.inventoryHint' | t }}</p>
