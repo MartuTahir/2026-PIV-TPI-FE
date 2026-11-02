@@ -8,7 +8,7 @@
         <app-help-hint [topic]="helpTopics.promo" />
       </div>
       <div class="head-actions">
-        @if (courseId(); as id) {
+        @if (!embedded && courseId(); as id) {
           @if (courseName(); as name) {
             <app-course-switcher
               [courses]="choices()"
@@ -210,7 +210,7 @@
         <generic-button action variant="secondary" size="sm" (click)="retry()">
           {{ 'ranking.page.retry' | t }}
         </generic-button>
-      } @else {
+      } @else if (!embedded) {
         <a action genericButton variant="secondary" size="sm" routerLink="/ranking">
           {{ 'ranking.page.pickCourse' | t }}
         </a>

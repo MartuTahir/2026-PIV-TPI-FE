@@ -38,6 +38,12 @@ export interface StaffMovementsQuery {
   size: number;
 }
 
+/** Page of Mercado's sales: its counters sit under `page`. */
+interface SalesPage {
+  content: BackendSale[];
+  page?: { totalPages: number };
+}
+
 const economy = (courseId: string): string =>
   `/accounting/courses/${encodeURIComponent(courseId)}/economy`;
 
@@ -141,15 +147,19 @@ export class StaffEconomyService {
     const url = `/market/courses/${encodeURIComponent(courseId)}/sales/history`;
     return forkJoin(
       lookups.map(({ studentId, from, to }) =>
-        this.http
-          .get<{ content: BackendSale[] }>(url, {
-            params: { student_id: studentId, from, to, page: 0, size: SALES_PAGE_SIZE },
-            context: skipErrorToast(),
-          })
-          .pipe(
-            map(page => page.content),
-            catchError(() => of<BackendSale[]>([])),
-          ),
+        readAllPages(
+          page =>
+            this.http.get<SalesPage>(url, {
+              params: { student_id: studentId, from, to, page, size: SALES_PAGE_SIZE },
+              context: skipErrorToast(),
+            }),
+          sale => sale.orderRef ?? '',
+          first => first.page?.totalPages,
+          (first, content) => ({ ...first, content }),
+        ).pipe(
+          map(page => page.content),
+          catchError(() => of<BackendSale[]>([])),
+        ),
       ),
     ).pipe(
       map(

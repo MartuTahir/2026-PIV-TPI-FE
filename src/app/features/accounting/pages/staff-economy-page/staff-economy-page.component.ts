@@ -43,9 +43,11 @@ import { generalErrorMessageKey, toAccountingLoadError } from '../../data-access
 import type { BackendHistoryPage } from '../../data-access/accounting-http/backend-accounting.dto';
 import {
   ECONOMY_PERIODS,
+  MAX_STUDENT_IDS,
   MOVEMENT_FILTER_NAMES,
   economyWindow,
   matchingStudentIds,
+  matchingStudents,
   periodDays,
   purchaseLookups,
   toStaffMovements,
@@ -77,6 +79,7 @@ const DEBOUNCE_MS = 300;
  * beside the figures of the period. The period of the header and the dates of the bar are one
  * window, which the table and the cards share. `courseId` is bound from the route.
  */
+// ui-review: a table to compare and audit, not a collection to browse, so it has no cards view (standards, decision 8); and a page sets no width of its own (standards, section 1).
 @Component({
   selector: 'app-staff-economy-page',
   imports: [
@@ -154,7 +157,11 @@ export class StaffEconomyPageComponent {
   );
 
   protected readonly isFiltered = computed(
-    () => this.filter() !== 'all' || this.search().trim() !== '',
+    () =>
+      this.filter() !== 'all' ||
+      this.search().trim() !== '' ||
+      this.fromDay() !== '' ||
+      this.toDay() !== '',
   );
 
   // --- Roster ---
@@ -171,7 +178,19 @@ export class StaffEconomyPageComponent {
   );
 
   /** A search has nobody to look for once the roster answered: no need to ask. */
-  protected readonly nobodyMatched = computed(() => this.studentIds()?.length === 0);
+  protected readonly nobodyMatched = computed(
+    () => this.roster.hasValue() && this.studentIds()?.length === 0,
+  );
+
+  /** A search without a roster cannot run: the notice of the roster says so. */
+  protected readonly searchUnavailable = computed(
+    () => !!this.roster.error() && !!this.applied().search.trim(),
+  );
+
+  /** More students match than the endpoint takes, so the list leaves some of them out. */
+  protected readonly searchCut = computed(
+    () => matchingStudents(this.students(), this.applied().search).length > MAX_STUDENT_IDS,
+  );
 
   // --- Movements ---
 
@@ -218,7 +237,12 @@ export class StaffEconomyPageComponent {
 
   protected readonly loading = computed(() => this.movements.isLoading());
   protected readonly firstLoad = computed(
-    () => !this.nobodyMatched() && !this.lastPage() && !this.movements.error() && !!this.window(),
+    () =>
+      !this.nobodyMatched() &&
+      !this.searchUnavailable() &&
+      !this.lastPage() &&
+      !this.movements.error() &&
+      !!this.window(),
   );
 
   private readonly loadError = computed(() => {
@@ -371,6 +395,7 @@ export class StaffEconomyPageComponent {
   protected clearFilters(): void {
     this.filter.set('all');
     this.search.set('');
+    this.pickPeriod('course');
   }
 
   protected onOpened(movement: StaffMovementRow | null): void {

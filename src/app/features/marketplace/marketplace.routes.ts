@@ -68,6 +68,7 @@ export const MANAGE_COURSE_ROUTES: Routes = [
       {
         // The ranking as it is, with its own routes: it reads its course from `ranking/:courseId`.
         path: 'ranking',
+        data: { embedded: true },
         loadChildren: () => import('../ranking/ranking.routes').then(m => m.RANKING_ROUTES),
       },
     ],

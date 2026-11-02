@@ -210,6 +210,45 @@ describe('StaffEconomyPageComponent', () => {
     }
   });
 
+  describe('searching', () => {
+    /** Types a search and lets the debounce apply it. */
+    async function search(term: string): Promise<void> {
+      const input = host().querySelector<HTMLInputElement>('generic-search-field input');
+      if (!input) throw new Error('no search field');
+      input.value = term;
+      input.dispatchEvent(new Event('input'));
+      await new Promise(resolve => setTimeout(resolve, 350));
+      await settle();
+    }
+    const withoutRoster = (url: string): object | undefined =>
+      url.endsWith('/participants') || url.endsWith('/economy/movements')
+        ? undefined
+        : backend(url);
+
+    it('does not say "no movements" while the roster is still loading', async () => {
+      await answer(withoutRoster);
+      await search('ana');
+      expect(host().querySelector('generic-empty-state')).toBeNull();
+    });
+
+    it('explains the failed roster instead of saying "no movements"', async () => {
+      await settle();
+      for (const request of http.match(r => r.url.endsWith('/participants'))) {
+        request.flush({}, { status: 503, statusText: 'Unavailable' });
+      }
+      await settle();
+      await search('ana');
+      expect(host().querySelector('generic-empty-state')).toBeNull();
+      expect(host().querySelector('generic-callout')).not.toBeNull();
+    });
+
+    it('says "no movements" once the roster answered and nobody matches', async () => {
+      await answer(backend);
+      await search('nadie');
+      expect(host().querySelector('generic-empty-state')).not.toBeNull();
+    });
+  });
+
   it('takes the coins of the catalog from the sales of Mercado, never from units by price', async () => {
     await answer(backend);
     expect(cards()).toContain('141');

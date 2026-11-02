@@ -84,11 +84,19 @@ export class StaffMovementsTableComponent {
   /** The movement whose detail just opened, or null when it closed. */
   readonly opened = output<StaffMovementRow | null>();
 
+  private readonly movementIds = computed(() =>
+    this.movements()
+      .map(movement => movement.id)
+      .join(),
+  );
   private readonly byId = computed(() => new Map(this.movements().map(m => [m.id, m])));
 
-  /** Key of the open row, as the kit keeps it; closed when another page arrives. */
-  protected readonly expanded = linkedSignal<readonly StaffMovementRow[], string[]>({
-    source: this.movements,
+  /**
+   * Key of the open row, as the kit keeps it. It closes when other movements arrive, not when the
+   * same ones do: the page rebuilds them each time Mercado, the roster or the language answers.
+   */
+  protected readonly expanded = linkedSignal<string, string[]>({
+    source: this.movementIds,
     computation: () => [],
   });
   protected readonly open = computed(() => this.byId().get(this.expanded()[0] ?? '') ?? null);
@@ -107,9 +115,11 @@ export class StaffMovementsTableComponent {
     ];
   });
 
-  protected readonly rows = computed<GenericTableRow[]>(() =>
-    this.movements().map(({ id }) => ({ id })),
-  );
+  /** Only the keys: the cells read each movement by its key, so the same ones keep the same rows. */
+  protected readonly rows = computed<GenericTableRow[]>(() => {
+    const ids = this.movementIds();
+    return ids ? ids.split(',').map(id => ({ id })) : [];
+  });
 
   protected readonly fields = computed<GenericDataItem[]>(() => {
     const m = this.open();

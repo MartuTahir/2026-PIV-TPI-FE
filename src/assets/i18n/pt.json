@@ -15402,6 +15402,7 @@
         "reversal": "Reversões"
       },
       "rosterFailed": "Não foi possível carregar a lista de alunos: os nomes e a busca não estão disponíveis.",
+      "searchCut": "Mais de 100 alunos coincidem: refine a busca para ver todos.",
       "loadErrorTitle": "Não foi possível carregar os movimentos",
       "unknownStudent": "Aluno",
       "purchaseTitle": "{{ item }} ×{{ units }}",

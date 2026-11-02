@@ -1,10 +1,16 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 
-import { GenericButtonStyle } from '@2026-p4-fe/ui';
+import { filter, map } from 'rxjs';
 
-import { TPipe } from '../../../../core/i18n';
+import { GenericSegmented, type GenericSegmentedOption } from '@2026-p4-fe/ui';
+
+import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ManageMarketNavComponent } from '../../../marketplace/pages/manage-market-nav/manage-market-nav.component';
+
+const RANKING = 'ranking';
+const ECONOMY = 'economy';
 
 /**
  * "Movimientos" section of the professor market: its tabs, the Economía / Ranking selector on the
@@ -12,73 +18,41 @@ import { ManageMarketNavComponent } from '../../../marketplace/pages/manage-mark
  */
 @Component({
   selector: 'app-staff-movements-shell',
-  imports: [
-    GenericButtonStyle,
-    ManageMarketNavComponent,
-    RouterLink,
-    RouterLinkActive,
-    RouterOutlet,
-    TPipe,
-  ],
-  template: `
-    <section class="page">
-      <app-manage-market-nav [courseId]="courseId()" section="movements" />
-      <nav class="screens" [attr.aria-label]="'accounting.staffEconomy.screensLabel' | t">
-        <a
-          class="screen"
-          genericButton
-          size="sm"
-          routerLink="."
-          routerLinkActive
-          ariaCurrentWhenActive="page"
-          #economy="routerLinkActive"
-          [routerLinkActiveOptions]="{ exact: true }"
-          [variant]="economy.isActive ? 'primary' : 'ghost'"
-        >
-          {{ 'accounting.staffEconomy.screens.economy' | t }}
-        </a>
-        <a
-          class="screen"
-          genericButton
-          size="sm"
-          routerLinkActive
-          ariaCurrentWhenActive="page"
-          #ranking="routerLinkActive"
-          [routerLink]="['ranking', courseId()]"
-          [variant]="ranking.isActive ? 'primary' : 'ghost'"
-        >
-          {{ 'accounting.staffEconomy.screens.ranking' | t }}
-        </a>
-      </nav>
-      <router-outlet />
-    </section>
-  `,
-  styles: `
-    :host {
-      display: block;
-      min-width: 0;
-    }
-
-    .page {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: var(--space-3);
-    }
-
-    .screen {
-      border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-pill);
-    }
-
-    .screens {
-      display: flex;
-      justify-content: flex-end;
-      gap: var(--space-2);
-    }
-  `,
+  imports: [GenericSegmented, ManageMarketNavComponent, RouterOutlet, TPipe],
+  templateUrl: './staff-movements-shell.component.html',
+  styleUrl: './staff-movements-shell.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StaffMovementsShellComponent {
+  private readonly i18n = inject(I18nPort);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
   /** Route param `:courseId` bound via `withComponentInputBinding`. */
   readonly courseId = input.required<string>();
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter(event => event instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  protected readonly screen = computed(() =>
+    this.url().includes(`/movements/${RANKING}`) ? RANKING : ECONOMY,
+  );
+
+  protected readonly options = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return [ECONOMY, RANKING].map(value => ({
+      value,
+      label: this.i18n.t(`accounting.staffEconomy.screens.${value}`),
+    }));
+  });
+
+  protected pick(screen: string): void {
+    const target = screen === RANKING ? [RANKING, this.courseId()] : ['./'];
+    void this.router.navigate(target, { relativeTo: this.route });
+  }
 }

@@ -295,24 +295,25 @@ function fromItem(row: BackendStaffMovement, entry: BackendItemMovement): StaffM
 }
 
 /** Most students the endpoint takes in one query. */
-const MAX_STUDENT_IDS = 100;
+export const MAX_STUDENT_IDS = 100;
 
-/**
- * Students whose name or file number contains `term`, ignoring case and accents, up to what the
- * endpoint takes. `undefined` for an empty term, which does not filter.
- */
+/** Students whose name or file number contains `term`, ignoring case and accents. */
+export function matchingStudents(roster: readonly StaffStudent[], term: string): StaffStudent[] {
+  const needle = normalize(term);
+  return roster.filter(
+    student =>
+      normalize(student.name ?? '').includes(needle) ||
+      normalize(student.studentNumber ?? '').includes(needle),
+  );
+}
+
+/** Ids to ask for, up to what the endpoint takes. `undefined` for an empty term: no filter. */
 export function matchingStudentIds(
   roster: readonly StaffStudent[],
   term: string,
 ): string[] | undefined {
-  const needle = normalize(term);
-  if (!needle) return undefined;
-  return roster
-    .filter(
-      student =>
-        normalize(student.name ?? '').includes(needle) ||
-        normalize(student.studentNumber ?? '').includes(needle),
-    )
+  if (!normalize(term)) return undefined;
+  return matchingStudents(roster, term)
     .slice(0, MAX_STUDENT_IDS)
     .map(student => student.userId);
 }

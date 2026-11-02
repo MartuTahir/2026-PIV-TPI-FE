@@ -74,6 +74,14 @@
           </generic-callout>
         }
 
+        @if (searchCut()) {
+          <generic-callout
+            tone="warning"
+            density="compact"
+            [title]="'accounting.staffEconomy.searchCut' | t"
+          />
+        }
+
         <div [attr.aria-busy]="loading()">
           <p class="tpi-sr-only" role="status">
             @if (loading()) {
@@ -82,7 +90,10 @@
           </p>
           @if (rangeError()) {
             <!-- The field of the bar already says what to fix. -->
+          } @else if (searchUnavailable()) {
+            <!-- The notice of the roster above says why the search cannot run. -->
           } @else if (movements.error()) {
+            <!-- ui-review: `title` here is the input of app-error-state, not the native attribute. -->
             <app-error-state
               [title]="'accounting.staffEconomy.loadErrorTitle' | t"
               [description]="errorDescription()"

@@ -102,6 +102,23 @@ describe('StaffMovementsTableComponent', () => {
     expect(opened.map(row => row?.id)).toEqual(['coins-c1', 'coins-c2']);
   });
 
+  it('keeps the detail open when the same movements arrive again', async () => {
+    const movements = rows([coins('c1', {}), coins('c2', {})]);
+    const host = await render(movements);
+    await open(host, 0);
+
+    fixture.componentRef.setInput(
+      'movements',
+      movements.map(movement => ({ ...movement, title: 'Escudo ×2' })),
+    );
+    await fixture.whenStable();
+    expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('true');
+
+    fixture.componentRef.setInput('movements', rows([coins('c3', {})]));
+    await fixture.whenStable();
+    expect(moreButtons(host)[0].getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('jumps from a reversal to its original when both are on the page', async () => {
     const host = await render(
       rows([
