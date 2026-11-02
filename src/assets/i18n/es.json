@@ -21305,6 +21305,8 @@
       "summary": "Resumen",
       "app": "App",
       "repo": "Repositorio",
+      "language": "Lenguaje",
+      "modality": "Modalidad",
       "closes": "cierra {{ date }}",
       "deadlineHint": "Tiempo que falta para el plazo de entrega",
       "details": "Detalles del desafío",
@@ -21346,6 +21348,7 @@
         "paste": "Pegá el comando y ejecutalo",
         "wait": "Esperá a que vuelva el cursor",
         "sample": "Qué vas a ver",
+        "afterCode": "El comando para descargar la app aparece cuando generes tu código en el nivel 3.",
         "unavailable": "El comando de instalación todavía no está publicado. Avisale a tu docente."
       },
       "os": {

@@ -1,13 +1,18 @@
 :host {
-  display: block;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-/* Same column as the attempt launch page: centered and capped, as in the mock. */
+/* The wizard fills the height of the screen under the shell header (the page it sits in is a
+   fixed-height viewport, see `data-editor-viewport`); the rest of the screen stacks above it. */
 .preparing-page {
-  display: grid;
-  gap: var(--space-6);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
   width: 100%;
-  max-width: 66.25rem;
+  min-height: 0;
   min-width: 0;
-  margin-inline: auto;
 }

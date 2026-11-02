@@ -18,6 +18,8 @@ import {
 export interface LaunchBriefChip {
   readonly label: string;
   readonly tone: 'neutral' | 'success' | 'gold' | 'danger';
+  /** Which fact this is, when a screen shows it apart from the others (the summary rows). */
+  readonly kind?: 'language' | 'difficulty' | 'modality';
 }
 
 /** A place of the trail the student can go back to. */
@@ -48,6 +50,7 @@ export function challengeBriefChips(
     {
       label: languageLabel,
       tone: 'neutral',
+      kind: 'language',
     },
   ];
   if (challenge.difficulty) {
@@ -59,11 +62,13 @@ export function challengeBriefChips(
         ),
       }),
       tone: DIFFICULTY_TONES[challenge.difficulty] ?? 'neutral',
+      kind: 'difficulty',
     });
   }
   chips.push({
     label: labelOrKey(`practicalLabels.modality.${challenge.type}`, challenge.type),
     tone: 'neutral',
+    kind: 'modality',
   });
   return chips;
 }

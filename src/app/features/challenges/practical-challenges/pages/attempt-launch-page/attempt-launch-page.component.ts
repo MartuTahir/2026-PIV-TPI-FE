@@ -41,6 +41,8 @@ import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { mandatoryConditionKind } from '../../data-access/mandatory-conditions';
+import { launchIntroSummary } from '../../data-access/launch-intro-summary';
+import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
 import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
@@ -53,12 +55,7 @@ import { ViewportService } from '../../data-access/viewport.service';
 import { knownWorkspaceStatus, sessionPollIntervalMs } from '../../data-access/workspace-status';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
 import { LaunchShellOption } from '../../ui/launch-flow/launch-flow.component';
-import {
-  LaunchBriefChip,
-  LaunchHeroComponent,
-  LaunchTrailStep,
-  challengeBriefChips,
-} from '../../ui/launch-hero/launch-hero.component';
+import { LaunchBriefChip, challengeBriefChips } from '../../ui/launch-hero/launch-hero.component';
 import { LaunchWizardComponent } from '../../ui/launch-wizard/launch-wizard.component';
 import { WorkspaceChipComponent } from '../../ui/workspace-chip/workspace-chip.component';
 import { GradeReviewNoticeComponent } from '../../retest/ui/grade-review-notice/grade-review-notice.component';
@@ -102,7 +99,6 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
     GenericCallout,
     GenericStatusLabel,
     GradeReviewNoticeComponent,
-    LaunchHeroComponent,
     LaunchWizardComponent,
     NgTemplateOutlet,
     TPipe,
@@ -111,15 +107,6 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
   template: `
     <section class="page launch">
       <tpi-grade-review-notice [attemptId]="attemptId()" />
-      <app-launch-hero
-        [heading]="title()"
-        [titleLoading]="titleLoading()"
-        [chips]="chips()"
-        [chipsLoading]="chipsLoading()"
-        [hasRoadmap]="roadmapLink !== null"
-        (trailClick)="goTo($event)"
-      />
-
       @if (!isDesktop()) {
         <app-desktop-only-notice />
       } @else if (!validAttempt()) {
@@ -174,11 +161,16 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           <ng-container [ngTemplateOutlet]="sessionStatus" />
         } @else {
           <app-launch-wizard
+            [heading]="title()"
+            [titleLoading]="titleLoading()"
+            [facts]="summary.facts()"
+            [helpers]="summary.helpers()"
             [statement]="statement()"
             [markdown]="statementIsMarkdown()"
             [statementLoading]="detailLoading()"
             [statementFailed]="detailFailed()"
             [mandatoryKind]="mandatoryKind()"
+            [resumeStage]="resumeStage()"
             [deadlineLeft]="deadlineLeft()"
             [deadlineClose]="deadlineClose()"
             [chips]="chips()"
@@ -197,6 +189,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
             (requestCode)="requestCode()"
             (shellChange)="shell.set($event)"
             (codeExpired)="timerExpired.set(true)"
+            (stageChange)="wizardProgress.save(challengeIdOfAttempt(), $event)"
           >
             <div launchStatus>
               <ng-container [ngTemplateOutlet]="sessionStatus" />
@@ -271,15 +264,6 @@ export class AttemptLaunchPageComponent {
     const courseId = this.route.snapshot.queryParamMap.get('courseId');
     const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
     return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
-  }
-
-  /**
-   * Follows a place of the trail: the courses, or the unit the challenge was opened from.
-   * @param step the place the student picked
-   */
-  goTo(step: LaunchTrailStep): void {
-    const link = step === 'roadmap' ? this.roadmapLink : ['/courses'];
-    if (link) void this.router.navigate(link);
   }
 
   /**
@@ -423,15 +407,6 @@ export class AttemptLaunchPageComponent {
   );
   /** The attempt detail could not be read. */
   readonly detailFailed = computed(() => this.attemptResource.error() !== undefined);
-  /** The challenge facts are on their way (the attempt names the challenge first). */
-  readonly chipsLoading = computed(
-    () =>
-      this.isDesktop() &&
-      this.validAttempt() &&
-      this.challengeDetail() === undefined &&
-      this.challengeResource.error() === undefined &&
-      (this.detailLoading() || this.challengeResource.isLoading()),
-  );
   /** The challenge title, or a generic one while it is unknown or could not be read. */
   readonly title = computed(() => {
     this.i18n.lang();
@@ -446,6 +421,18 @@ export class AttemptLaunchPageComponent {
   );
   /** The requirement every new attempt of this challenge is pinned to, from its exact type. */
   readonly mandatoryKind = computed(() => mandatoryConditionKind(this.challengeDetail()?.type));
+  protected readonly wizardProgress = inject(LaunchWizardProgressService);
+  /** The rules of the attempt, as the introduction said them; empty without the course. */
+  protected readonly summary = launchIntroSummary(
+    () => this.route.snapshot.queryParamMap.get('courseId') ?? undefined,
+    () => this.attemptDetail()?.practicalChallengeId,
+  );
+  /** Challenge of the attempt, once the attempt is read. */
+  readonly challengeIdOfAttempt = computed(
+    () => this.attemptDetail()?.practicalChallengeId ?? null,
+  );
+  /** The level the student was on while the attempt was being created, to go on from there. */
+  readonly resumeStage = computed(() => this.wizardProgress.stage(this.challengeIdOfAttempt()));
   /** Language, difficulty and modality as chips; empty until the challenge is read. */
   readonly languageCatalog = inject(LanguageCatalogService);
   readonly firstLanguageDownload = computed(() => {

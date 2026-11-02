@@ -21305,6 +21305,8 @@
       "summary": "Summary",
       "app": "App",
       "repo": "Repository",
+      "language": "Language",
+      "modality": "Modality",
       "closes": "closes {{ date }}",
       "deadlineHint": "Time left until the deadline",
       "details": "Challenge details",
@@ -21346,6 +21348,7 @@
         "paste": "Paste the command and run it",
         "wait": "Wait for the cursor to come back",
         "sample": "What you will see",
+        "afterCode": "The command to download the app shows up when you generate your code in level 3.",
         "unavailable": "The install command is not published yet. Tell your teacher."
       },
       "os": {

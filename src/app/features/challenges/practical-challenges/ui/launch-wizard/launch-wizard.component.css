@@ -1,8 +1,13 @@
 :host {
   --wz-side: 270px;
 
-  /* Pixel-font steps of the level badges and the small print of the summary, from the mock: the
-     kit has no size this small for the retro font. */
+  /* Black of the hard pixel shadows and the tracks: the kit's ink follows the text color, which is
+     white in the dark theme and turns the connectors white. */
+  --wz-ink: color-mix(in srgb, var(--bg-app) 15%, black);
+
+  /* Sizes of the mock that the kit has no step for: the title and the pixel-font steps of the
+     level badges. */
+  --wz-fs-title: 30px;
   --wz-fs-tiny: 11px;
   --wz-retro-10: 10px;
   --wz-retro-9: 9px;
@@ -10,46 +15,93 @@
   --wz-retro-7: 7px;
   --wz-retro-6: 6px;
 
-  display: block;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
 }
 
-/* ---------- Layout: stages on the left, summary on the right ---------- */
+/* ---------- Layout: header, then the stages and the summary filling the height ---------- */
 .wz {
   display: grid;
+  flex: 1;
   grid-template-columns: minmax(0, 1fr) var(--wz-side);
   grid-template-rows: auto minmax(0, 1fr);
   gap: 12px;
-  min-height: 520px;
+  width: 100%;
+  max-width: 73.75rem;
+  min-height: 31rem;
+  margin-inline: auto;
 }
 
 .wz-head {
-  grid-column: 1 / -1;
   display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: minmax(0, 1fr) var(--wz-side);
   gap: 12px;
+  align-items: end;
+}
+
+.wz-titles {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wz-titlerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.wz-h1 {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--wz-fs-title);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: var(--text-primary);
+  view-transition-name: challenge-title;
 }
 
 .wz-head-btns {
-  grid-column: 2;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
 .wz-main {
+  position: relative;
   grid-column: 1;
   grid-row: 2;
-  min-width: 0;
-  min-height: 0;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  view-transition-name: challenge-main;
+}
+
+/* The card draws the frame; its content is laid over it at exactly its size, so the stage body
+   scrolls inside instead of stretching the card. */
+.wz-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .wz-side {
   grid-column: 2;
   grid-row: 2;
   min-height: 0;
+  overflow: hidden;
+  position: relative;
+  view-transition-name: challenge-side;
 }
 
 .small {
@@ -74,6 +126,7 @@
   font-family: var(--font-retro);
   font-size: var(--wz-retro-10);
   line-height: 1.7;
+  text-transform: uppercase;
   color: var(--accent-primary);
 }
 
@@ -141,7 +194,7 @@
   position: relative;
   display: block;
   flex: none;
-  filter: drop-shadow(2px 2px 0 var(--color-ink));
+  filter: drop-shadow(2px 2px 0 var(--wz-ink));
   transition: transform 0.12s steps(2);
 }
 
@@ -205,7 +258,7 @@
   font-size: var(--wz-retro-9);
   line-height: 1;
   color: var(--text-muted);
-  text-shadow: 1px 1px 0 var(--color-ink);
+  text-shadow: 1px 1px 0 var(--wz-ink);
 }
 
 .star {
@@ -256,7 +309,7 @@
   box-sizing: border-box;
   overflow: hidden;
   border: 2px solid var(--border-subtle);
-  background: var(--color-ink);
+  background: var(--wz-ink);
 }
 
 .ws-seg-fill {
@@ -283,7 +336,7 @@
 
 .ws:active .hexw {
   transform: translate(1px, 1px);
-  filter: drop-shadow(1px 1px 0 var(--color-ink));
+  filter: drop-shadow(1px 1px 0 var(--wz-ink));
 }
 
 .ws.cur .hex {
@@ -379,7 +432,7 @@
 
 @keyframes lvpulse {
   50% {
-    filter: drop-shadow(3px 3px 0 var(--color-ink))
+    filter: drop-shadow(3px 3px 0 var(--wz-ink))
       drop-shadow(0 0 5px color-mix(in srgb, var(--accent-primary) 80%, transparent));
   }
 }
@@ -597,6 +650,15 @@
 }
 
 .s3-right {
+  min-width: 0;
+}
+
+/* While the attempt is being created the link stage is one column: the wait or the refusal. */
+.s3-pending {
+  display: flex;
+  flex-direction: column;
+  grid-column: 1 / -1;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -823,10 +885,11 @@
 
 /* ---------- Summary ---------- */
 .side {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: 100%;
   padding: 16px 18px;
 }
 
@@ -936,10 +999,22 @@
 .chips {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.helpers {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-body);
+  font-size: var(--fs-small);
+  color: var(--text-muted);
 }
 
 .side-foot {
@@ -966,6 +1041,11 @@
 .drawer-help {
   display: grid;
   gap: 16px;
+}
+
+/* While the attempt opens only the frames show; the summary has nothing to say yet. */
+.wz.opening .side {
+  visibility: hidden;
 }
 
 /* ---------- Narrow screens: the summary goes under the stages ---------- */

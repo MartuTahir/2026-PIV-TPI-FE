@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
@@ -11,6 +12,29 @@ import { LaunchWizardComponent } from './launch-wizard.component';
 
 const PULL = 'docker pull ghcr.io/example/app@sha256:abc';
 const INSTALL = "curl -fsSL 'https://x.test/install-vm.sh' | sh";
+/** A page that projects its own statement, failure and start button into the wizard. */
+@Component({
+  imports: [LaunchWizardComponent],
+  template: `
+    <app-launch-wizard
+      [phase]="phase()"
+      state="preparing"
+      [resumeStage]="resume()"
+      [pendingFailed]="failed()"
+      (stageChange)="stages.push($event)"
+    >
+      <p wizardStatement data-testid="own-statement">Consigna del profesor</p>
+      <p wizardPending data-testid="own-failure">No pudimos abrir el intento</p>
+    </app-launch-wizard>
+  `,
+})
+class HostComponent {
+  readonly phase = signal<'preparing' | 'attempt'>('preparing');
+  readonly resume = signal<number | null>(null);
+  readonly failed = signal(false);
+  readonly stages: number[] = [];
+}
+
 const CODE: PairingCode = {
   code: '7KQX-M2XP',
   expiresAt: '2999-01-01T00:00:00Z',
@@ -259,11 +283,121 @@ describe('LaunchWizardComponent', () => {
     expect(sounds.play).toHaveBeenCalledTimes(2);
   });
 
+  it('heads the screen with the title and the facts of the challenge, as the mock does', () => {
+    const fixture = TestBed.createComponent(LaunchWizardComponent);
+    fixture.componentRef.setInput('state', 'preparing');
+    fixture.componentRef.setInput('heading', 'Ruta Pampa');
+    fixture.componentRef.setInput('chips', [
+      { label: 'Java 21', tone: 'neutral', kind: 'language' },
+      { label: 'Dificultad: Media', tone: 'gold', kind: 'difficulty' },
+      { label: 'Tests automáticos', tone: 'neutral', kind: 'modality' },
+    ]);
+    fixture.detectChanges();
+
+    expect(el(fixture).querySelector('h1')?.textContent).toContain('Ruta Pampa');
+    expect(el(fixture).querySelectorAll('.wz-head .chips li')).toHaveLength(3);
+  });
+
+  it('lists language, modality and the rules of the attempt as rows of the summary', () => {
+    const fixture = TestBed.createComponent(LaunchWizardComponent);
+    fixture.componentRef.setInput('state', 'preparing');
+    fixture.componentRef.setInput('chips', [
+      { label: 'Java 21', tone: 'neutral', kind: 'language' },
+      { label: 'Tests automáticos', tone: 'neutral', kind: 'modality' },
+    ]);
+    fixture.componentRef.setInput('facts', [
+      { key: 'attempts', label: 'Intentos', value: '1 de 3' },
+      { key: 'xp', label: 'XP', value: '120 XP' },
+    ]);
+    fixture.componentRef.setInput('helpers', ['Podés usar ítems']);
+    fixture.detectChanges();
+
+    const row = (key: string): string =>
+      el(fixture)
+        .querySelector(`.side [data-fact="${key}"]`)
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim() ?? '';
+    expect(row('language')).toContain('Java 21');
+    expect(row('modality')).toContain('Tests automáticos');
+    expect(row('attempts')).toBe('Intentos1 de 3');
+    expect(row('xp')).toBe('XP120 XP');
+    expect(el(fixture).querySelector('.helpers')?.textContent).toContain('Podés usar ítems');
+  });
+
   it('opens the README and the help in the drawer', () => {
     const fixture = render('empty');
     expect(el(fixture).querySelector('app-launch-help')).toBeNull();
 
     press(fixture, 'wizard-help');
     expect(el(fixture).querySelector('app-launch-help')).not.toBeNull();
+  });
+
+  describe('phases of the flow', () => {
+    function host(
+      phase: 'preparing',
+      resume: number | null = null,
+    ): ComponentFixture<HostComponent> {
+      vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('Win32');
+      vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue('Win32');
+      const fixture = TestBed.createComponent(HostComponent);
+      fixture.componentInstance.phase.set(phase);
+      fixture.componentInstance.resume.set(resume);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    function root(fixture: ComponentFixture<HostComponent>): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('opens the preparing screen on the level it is told and reports every move', () => {
+      const fixture = host('preparing', 1);
+      expect(root(fixture).querySelector('[data-testid="stage-computer"]')).not.toBeNull();
+
+      root(fixture)
+        .querySelector<HTMLElement>('[data-testid="wizard-next"]')
+        ?.querySelector('button')
+        ?.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.stages).toEqual([2]);
+    });
+
+    it('waits for the attempt on the link level instead of offering a code', () => {
+      const fixture = host('preparing', 3);
+
+      expect(root(fixture).querySelector('[data-testid="link-pending"]')).not.toBeNull();
+      expect(root(fixture).querySelector('[data-testid="request-command"]')).toBeNull();
+      expect(root(fixture).querySelector('[data-testid="own-failure"]')).toBeNull();
+    });
+
+    it('takes the student to the link level to see why the attempt was refused', () => {
+      const fixture = host('preparing', 1);
+      fixture.componentInstance.failed.set(true);
+      fixture.detectChanges();
+
+      expect(root(fixture).querySelector('.wz')?.getAttribute('data-step')).toBe('3');
+      expect(root(fixture).querySelector('[data-testid="own-failure"]')).not.toBeNull();
+      expect(root(fixture).querySelector('[data-testid="link-pending"]')).toBeNull();
+    });
+  });
+
+  it('says the download command comes with the code until the code exists', () => {
+    const fixture = render('empty');
+    fixture.componentRef.setInput('pullCommand', null);
+    press(fixture, 'wizard-next');
+    press(fixture, 'wizard-next');
+
+    expect(el(fixture).querySelector('[data-testid="download-later"]')).not.toBeNull();
+    expect(el(fixture).querySelector('[data-testid="no-download"]')).toBeNull();
+  });
+
+  it('opens the attempt on the level the student reached while it was created', () => {
+    vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('Win32');
+    const fixture = TestBed.createComponent(LaunchWizardComponent);
+    fixture.componentRef.setInput('state', 'empty');
+    fixture.componentRef.setInput('resumeStage', 2);
+    fixture.detectChanges();
+
+    expect(el(fixture).querySelector('[data-testid="stage-download"]')).not.toBeNull();
   });
 });

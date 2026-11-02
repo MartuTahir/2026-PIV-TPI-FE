@@ -767,13 +767,12 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
   });
 
   describe('what to solve', () => {
-    it('uses the challenge title as the only h1, followed by launch guidance', () => {
+    it('uses the challenge title as the only h1', () => {
       render(ATTEMPT, true);
 
       const headings = elementOf(fixture).querySelectorAll(H1);
       expect(headings).toHaveLength(1);
       expect(headings[0]?.textContent?.trim()).toBe('Suma de números pares');
-      expect(query('.launch-intro')?.textContent).toContain('Prepará tu computadora');
     });
 
     it('shows a title skeleton while the attempt loads', () => {
@@ -874,30 +873,10 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render(ATTEMPT, true);
 
       const chips = Array.from(
-        elementOf(fixture).querySelectorAll('.brief-chips generic-badge'),
+        elementOf(fixture).querySelectorAll('.wz-head .chips generic-badge'),
         chip => chip.textContent?.trim(),
       );
       expect(chips).toEqual(['Java', 'Dificultad: Básica', 'Código base + tests']);
-    });
-
-    it('shows badge skeletons while the challenge facts load', () => {
-      challengeResource.answer.set(undefined);
-      challengeResource.loading.set(true);
-      render(ATTEMPT, true);
-
-      expect(query('[data-testid="chips-loading"]')).not.toBeNull();
-      expect(elementOf(fixture).querySelectorAll('[data-testid="chips-loading"] li')).toHaveLength(
-        3,
-      );
-      expect(query('.brief-chips generic-badge')).toBeNull();
-    });
-
-    it('shows badge skeletons while the attempt that names the challenge loads', () => {
-      attemptResource.answer.set(undefined);
-      attemptResource.loading.set(true);
-      render(ATTEMPT, true);
-
-      expect(query('[data-testid="chips-loading"]')).not.toBeNull();
     });
 
     it('omits the chips when the challenge cannot be read, keeping title and statement', () => {
@@ -905,8 +884,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       challengeResource.failure.set(new Error('boom'));
       render(ATTEMPT, true);
 
-      expect(query('[data-testid="chips-loading"]')).toBeNull();
-      expect(query('.brief-chips')).toBeNull();
+      expect(query('.wz-head .chips')).toBeNull();
       expect(query(H1)?.textContent?.trim()).toBe('Suma de números pares');
       expect(query('[data-testid="statement"]')?.textContent).toBe(STATEMENT);
       expect(textOf(fixture)).not.toContain('No pudimos cargar la consigna');
@@ -919,7 +897,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       challengeResource.answer.set(undefined);
       render(ATTEMPT, true);
 
-      expect(query('.brief-chips')).toBeNull();
+      expect(query('.wz-head .chips')).toBeNull();
       expect(query('[data-testid="statement"]')).not.toBeNull();
     });
 
@@ -1154,14 +1132,29 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       statusResource.answer.set({ session: 'NONE' });
       render();
       // The kit numbers each disclosure it draws, so two renders differ in those ids only.
-      const markup = (): string =>
-        elementOf(fixture).innerHTML.replace(/generic-disclosure-[0-9]+/g, 'generic-disclosure-N');
+      const markup = (): string => {
+        const copy = elementOf(fixture).cloneNode(true) as HTMLElement;
+        // Attributes are set at a different moment of each render: compare them in a fixed order.
+        for (const node of [copy, ...Array.from(copy.querySelectorAll('*'))]) {
+          const attributes = Array.from(node.attributes).sort((a, b) =>
+            a.name.localeCompare(b.name),
+          );
+          attributes.forEach(attribute => node.removeAttribute(attribute.name));
+          attributes.forEach(attribute => node.setAttribute(attribute.name, attribute.value));
+        }
+        return copy.innerHTML.replace(/generic-([a-z-]+)-[0-9]+/g, 'generic-$1-N');
+      };
+      // The level that was just reached plays a short animation that must be over to compare.
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
       const without = markup();
 
       expect(chip()).toBeNull();
       fixture.destroy();
       statusResource.answer.set({ session: 'NONE', workspaceStatus: null });
       render();
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
 
       expect(chip()).toBeNull();
       expect(markup()).toBe(without);

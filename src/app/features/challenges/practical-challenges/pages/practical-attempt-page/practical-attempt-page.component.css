@@ -411,3 +411,11 @@
     max-height: 18rem;
   }
 }
+
+/* The desktop launch (the wizard) fills the height of the screen, so the entry that hosts it does too. */
+:host:has(> app-attempt-entry) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}

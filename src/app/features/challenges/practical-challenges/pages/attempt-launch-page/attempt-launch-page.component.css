@@ -1,16 +1,20 @@
 :host {
-  display: block;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-/* The launch screen reads as one column, as in the mock: centered and capped so the command and
-   the steps keep a comfortable measure on wide screens. */
+/* The wizard fills the height of the screen under the shell header (the page it sits in is a
+   fixed-height viewport, see `data-editor-viewport`); the rest of the screen stacks above it. */
 .launch {
-  display: grid;
-  gap: var(--space-6);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-4);
   width: 100%;
-  max-width: 66.25rem;
+  min-height: 0;
   min-width: 0;
-  margin-inline: auto;
 }
 
 .launch-note {
@@ -60,4 +64,25 @@
   font-size: var(--fs-micro);
   font-variant-numeric: tabular-nums;
   color: var(--tpi-text-secondary);
+}
+
+/* Inside the summary of the wizard the status is a row of the summary: a compact pill on the right.
+   The repository has its own row there, so its chip stays only for screen readers. */
+app-launch-wizard .launch-status {
+  justify-items: end;
+  gap: var(--space-1);
+}
+
+app-launch-wizard .status-pill {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--fs-micro);
+}
+
+app-launch-wizard .launch-status app-workspace-chip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

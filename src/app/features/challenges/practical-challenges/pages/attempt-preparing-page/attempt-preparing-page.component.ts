@@ -19,20 +19,16 @@ import { GenericButton, GenericCallout, GenericPageLoading } from '@2026-p4-fe/u
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { isInlineType } from '../../data-access/inline-attempt.models';
+import { launchIntroSummary } from '../../data-access/launch-intro-summary';
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
+import { LaunchWizardProgressService } from '../../data-access/launch-wizard-progress.service';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
 import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { ViewportService } from '../../data-access/viewport.service';
-import { AttemptLaunchBriefComponent } from '../../ui/attempt-launch-brief/attempt-launch-brief.component';
 import { DesktopOnlyNoticeComponent } from '../../ui/desktop-only-notice/desktop-only-notice.component';
-import { LaunchFlowComponent } from '../../ui/launch-flow/launch-flow.component';
-import { LaunchHelpComponent } from '../../ui/launch-help/launch-help.component';
-import {
-  LaunchHeroComponent,
-  LaunchTrailStep,
-  challengeBriefChips,
-} from '../../ui/launch-hero/launch-hero.component';
+import { LaunchWizardComponent } from '../../ui/launch-wizard/launch-wizard.component';
+import { challengeBriefChips } from '../../ui/launch-hero/launch-hero.component';
 
 /**
  * Launch screen shown while the attempt is still being created (`challenges/practical/launch/:desafioId`).
@@ -50,74 +46,77 @@ import {
 @Component({
   selector: 'app-attempt-preparing-page',
   imports: [
-    AttemptLaunchBriefComponent,
     DesktopOnlyNoticeComponent,
     GenericButton,
     GenericCallout,
     GenericPageLoading,
-    LaunchFlowComponent,
-    LaunchHelpComponent,
-    LaunchHeroComponent,
+    LaunchWizardComponent,
     TPipe,
   ],
   template: `
     <section class="page preparing-page">
-      <app-launch-hero
-        [heading]="title()"
-        [titleLoading]="titleLoading()"
-        [showIntro]="!opening() && !inlineChallenge()"
-        [chips]="chips()"
-        [chipsLoading]="detailLoading()"
-        [hasRoadmap]="roadmapLink !== null"
-        (trailClick)="goTo($event)"
-      />
-
-      @if (opening()) {
-        <generic-page-loading
-          [title]="'attemptPreparing.opening' | t"
-          [loading]="true"
-          data-testid="preparing-inline"
-        />
-      } @else if (!isDesktop() && !inlineChallenge()) {
+      @if (!opening() && !isDesktop() && !inlineChallenge()) {
         <app-desktop-only-notice />
       } @else if (progress(); as current) {
-        <app-attempt-launch-brief
+        <app-launch-wizard
+          phase="preparing"
+          state="preparing"
+          [opening]="opening()"
+          [heading]="title()"
+          [titleLoading]="titleLoading()"
+          [facts]="summary.facts()"
+          [helpers]="summary.helpers()"
           [statement]="statement()"
           [markdown]="statementIsMarkdown()"
-          [loading]="detailLoading()"
-          [failed]="detailFailed()"
-        />
-
-        @if (current.phase === 'failed') {
-          <generic-callout tone="danger" [title]="'attemptPreparing.failedTitle' | t">
-            <p data-testid="preparing-failure">{{ current.failure }}</p>
-            @if (current.gitLinkRequired) {
-              <generic-button
-                action
-                variant="primary"
-                size="sm"
-                (click)="linkGitAccount()"
-                data-testid="preparing-link-git"
-              >
-                {{ 'attemptPreparing.linkGitAccount' | t }}
-              </generic-button>
-            }
-            <generic-button
-              #retryButton
-              action
-              [variant]="current.gitLinkRequired ? 'secondary' : 'primary'"
-              size="sm"
-              (click)="retry()"
-              data-testid="preparing-retry"
+          [statementLoading]="detailLoading()"
+          [statementFailed]="detailFailed()"
+          [chips]="chips()"
+          [resumeStage]="resumeStage()"
+          [pendingFailed]="current.phase === 'failed'"
+          [troubles]="troubles()"
+          [diagnostics]="diagnostics"
+          [showPairing]="true"
+          (stageChange)="wizardProgress.save(desafioId(), $event)"
+        >
+          @if (opening()) {
+            <generic-page-loading
+              wizardOpening
+              [title]="'attemptPreparing.opening' | t"
+              [loading]="true"
+              data-testid="preparing-inline"
+            />
+          }
+          @if (current.phase === 'failed') {
+            <generic-callout
+              wizardPending
+              tone="danger"
+              [title]="'attemptPreparing.failedTitle' | t"
             >
-              {{ 'attemptPreparing.retry' | t }}
-            </generic-button>
-          </generic-callout>
-        } @else {
-          <app-launch-flow state="preparing" />
-        }
-
-        <app-launch-help [troubles]="troubles()" [diagnostics]="diagnostics" [showPairing]="true" />
+              <p data-testid="preparing-failure">{{ current.failure }}</p>
+              @if (current.gitLinkRequired) {
+                <generic-button
+                  action
+                  variant="primary"
+                  size="sm"
+                  (click)="linkGitAccount()"
+                  data-testid="preparing-link-git"
+                >
+                  {{ 'attemptPreparing.linkGitAccount' | t }}
+                </generic-button>
+              }
+              <generic-button
+                #retryButton
+                action
+                [variant]="current.gitLinkRequired ? 'secondary' : 'primary'"
+                size="sm"
+                (click)="retry()"
+                data-testid="preparing-retry"
+              >
+                {{ 'attemptPreparing.retry' | t }}
+              </generic-button>
+            </generic-callout>
+          }
+        </app-launch-wizard>
       } @else {
         <generic-callout tone="danger" [title]="'attemptLaunch.notOpenTitle' | t">
           <p>{{ 'attemptLaunch.notOpenBody' | t }}</p>
@@ -160,6 +159,17 @@ export class AttemptPreparingPageComponent {
     return dockerRunTroubles(this.i18n);
   });
   readonly diagnostics = DOCKER_DIAGNOSTICS.join('\n');
+  protected readonly wizardProgress = inject(LaunchWizardProgressService);
+  /**
+   * Level the wizard opens on: where the student left it, or the computer, because the student
+   * already read the statement on the introduction before starting.
+   */
+  readonly resumeStage = computed(() => this.wizardProgress.stage(this.desafioId()) ?? 1);
+  /** The rules of the attempt, as the introduction said them; empty without the course. */
+  protected readonly summary = launchIntroSummary(
+    () => this.route.snapshot.queryParamMap.get('courseId') ?? undefined,
+    () => this.desafioId(),
+  );
   /** The request behind this page, or null when the page was opened without one. */
   readonly progress = computed(() => {
     const current = this.handoff.progress();
@@ -214,13 +224,6 @@ export class AttemptPreparingPageComponent {
       : [];
   });
 
-  /** Unit the attempt was opened from, when the entry point provided it. */
-  get roadmapLink(): readonly string[] | null {
-    const courseId = this.route.snapshot.queryParamMap.get('courseId');
-    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
-    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
-  }
-
   constructor() {
     // The failure replaces the preparing state under the student's hands: the callout announces
     // it (it is a live region) and focus moves to the retry, but only on that transition, so a
@@ -251,15 +254,6 @@ export class AttemptPreparingPageComponent {
   /** Sends the request again after a refusal. */
   retry(): void {
     this.handoff.retry();
-  }
-
-  /**
-   * Follows a place of the trail: the courses, or the unit the challenge was opened from.
-   * @param step the place the student picked
-   */
-  goTo(step: LaunchTrailStep): void {
-    const link = step === 'roadmap' ? this.roadmapLink : ['/courses'];
-    if (link) void this.router.navigate(link);
   }
 
   /** A reload or a copied link has no request behind it: the way out is the courses list. */

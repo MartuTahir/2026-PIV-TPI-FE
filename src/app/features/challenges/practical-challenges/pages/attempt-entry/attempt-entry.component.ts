@@ -40,6 +40,14 @@ const ATTEMPT_ID = /^[A-Za-z0-9-]{1,64}$/;
   selector: 'app-attempt-entry',
   imports: [AttemptLaunchPageComponent, GenericPageLoading, TPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: `
+    :host {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+  `,
   template: `
     @if (target() === 'launch') {
       <app-attempt-launch-page [attemptId]="attemptId()" />
