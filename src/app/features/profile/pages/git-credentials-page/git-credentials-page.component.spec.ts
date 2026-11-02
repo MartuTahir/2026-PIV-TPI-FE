@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../core/i18n/i18n-testing';
@@ -413,6 +413,39 @@ describe('GitCredentialsPageComponent', () => {
     component.runConfirmed();
 
     expect(service['revokeCredentials']).toHaveBeenCalledWith({ scope: 'ALL' });
+  });
+
+  it('moves to the last remaining group page after deleting its only row', () => {
+    render();
+    const component = fixture.componentInstance;
+    component.tab.set('groups');
+    component.groupsTabPage.set(1);
+    groupsTab.value.set({
+      ...page([group({ groupId: 'group-9', name: 'Último grupo' })]),
+      pagination: { page: 1, pageSize: 8, totalItems: 9, totalPages: 2 },
+    });
+
+    component.askDeleteGroup(group({ groupId: 'group-9', name: 'Último grupo' }));
+    component.runConfirmed();
+
+    expect(component.groupsTabPage()).toBe(0);
+  });
+
+  it('shows a revoke failure in the active confirmation and clears it for a new confirmation', () => {
+    render();
+    const component = fixture.componentInstance;
+    service['revokeCredential'].mockReturnValue(throwError(() => new Error('revoke failed')));
+
+    component.askRevoke(credential());
+    component.runConfirmed();
+    fixture.detectChanges();
+
+    const confirmation = host.querySelector('generic-confirm-modal');
+    expect(confirmation?.textContent).toContain(component.mutationError());
+    expect(confirmation?.querySelector('[role="alert"]')).not.toBeNull();
+
+    component.askRevoke(credential({ authorizationId: 'auth-2' }));
+    expect(component.mutationError()).toBeNull();
   });
 
   it('saves metadata through PATCH and refreshes the lists', () => {

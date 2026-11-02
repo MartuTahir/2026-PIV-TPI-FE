@@ -928,10 +928,12 @@ export class GitCredentialsPageComponent {
   }
 
   askReduce(credential: GitCredential): void {
+    this.mutationError.set(null);
     this.confirm.set({ kind: 'reduce', credential });
   }
 
   askRevoke(credential: GitCredential): void {
+    this.mutationError.set(null);
     this.confirm.set({ kind: 'revoke', credential });
   }
 
@@ -939,18 +941,22 @@ export class GitCredentialsPageComponent {
     if (this.selectedCount() === 0) {
       return;
     }
+    this.mutationError.set(null);
     this.confirm.set({ kind: 'revokeSelected' });
   }
 
   askRevokeAll(): void {
+    this.mutationError.set(null);
     this.confirm.set({ kind: 'revokeAll' });
   }
 
   askRevokeGroup(group: GitCredentialGroup): void {
+    this.mutationError.set(null);
     this.confirm.set({ kind: 'revokeGroup', group });
   }
 
   askDeleteGroup(group: GitCredentialGroup): void {
+    this.mutationError.set(null);
     this.confirm.set({ kind: 'deleteGroup', group });
   }
 
@@ -1097,6 +1103,11 @@ export class GitCredentialsPageComponent {
       }
       case 'deleteGroup': {
         this.runMutation(this.service.deleteGroup(state.group.groupId), result => {
+          const lastValidPage = Math.max(
+            0,
+            Math.ceil((this.groupsTotal() - 1) / GROUPS_PAGE_SIZE) - 1,
+          );
+          this.groupsTabPage.set(Math.min(this.groupsTabPage(), lastValidPage));
           this.mutationNotice.set(
             this.i18n.t('profile.gitCredentials.groups.deleted', {
               revoked: result.data.revokedCount,

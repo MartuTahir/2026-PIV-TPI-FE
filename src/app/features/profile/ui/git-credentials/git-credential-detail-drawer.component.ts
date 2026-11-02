@@ -102,6 +102,9 @@ export class GitCredentialDetailDrawerComponent {
   readonly editOpen = signal(false);
   readonly editName = linkedSignal(() => this.credential()?.deviceLabel ?? '');
   readonly editGroup = linkedSignal(() => this.credential()?.group?.groupId ?? GROUP_PICKER_NONE);
+  private readonly selectedGroup = signal<{ readonly groupId: string; readonly name: string } | null>(
+    null,
+  );
 
   readonly statusKey = computed(() => {
     const status = this.credential()?.status;
@@ -145,14 +148,20 @@ export class GitCredentialDetailDrawerComponent {
     return name.length === 0 || name.length > 255;
   });
   readonly selectedGroupName = computed(() => {
-    const group = this.credential()?.group;
-    if (!group) {
+    const selectedGroupId = this.editGroup();
+    if (selectedGroupId === GROUP_PICKER_NONE) {
       return null;
     }
-    if (this.groups().some(candidate => candidate.groupId === group.groupId)) {
-      return null;
+    const selectedGroup = this.groups().find(candidate => candidate.groupId === selectedGroupId);
+    if (selectedGroup) {
+      return selectedGroup.name;
     }
-    return group.name;
+    const rememberedGroup = this.selectedGroup();
+    if (rememberedGroup?.groupId === selectedGroupId) {
+      return rememberedGroup.name;
+    }
+    const originalGroup = this.credential()?.group;
+    return originalGroup?.groupId === selectedGroupId ? originalGroup.name : null;
   });
 
   readonly items = computed<GenericDataItem[]>(() => {
@@ -229,6 +238,11 @@ export class GitCredentialDetailDrawerComponent {
 
   setEditGroup(value: string): void {
     this.editGroup.set(value);
+    const group = this.groups().find(candidate => candidate.groupId === value);
+    const originalGroup = this.credential()?.group;
+    this.selectedGroup.set(
+      group ?? (originalGroup?.groupId === value ? originalGroup : null),
+    );
   }
 
   save(): void {
