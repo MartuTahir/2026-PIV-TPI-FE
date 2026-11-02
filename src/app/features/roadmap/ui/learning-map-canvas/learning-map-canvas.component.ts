@@ -658,30 +658,32 @@ export class LearningMapCanvasComponent {
    * One pipeline: inner layout of every region (from its full graph, showing the current view),
    * measured regions packed into the map, then relations routed on the reserved channels.
    */
-  private readonly automaticLayout = computed<LayoutResult>(() => {
-    const visible = this.visibleNodes();
-    return this.engine.calculate({
-      nodeShape: this.nodeShape(),
-      regions: this.visibleUnits().map(unit => ({
-        id: unit.id,
-        parentId: unit.parentId,
-        depth: unit.depth,
-        nodeIds: unit.nodes.map(node => node.id),
-        shownIds: (visible.get(unit.id) ?? []).map(node => node.id),
-        // An empty region is never collapsed: it keeps room for «+ Agregar primer nodo».
-        collapsed: this.viewOf(unit) === 'collapsed',
-      })),
-      edges: this.relations().map(relation => ({
-        id: relation.key,
-        source: relation.sourceId,
-        target: relation.targetId,
-        kind: relation.kind,
-      })),
-      regionLinks: this.regionLinks(),
-      aspect: this.aspect(),
-      labelWidth: this.labelWidth(),
-    });
-  });
+  private readonly automaticLayout = computed<LayoutResult>(() =>
+    this.measurePerformance('lm:layout', () => {
+      const visible = this.visibleNodes();
+      return this.engine.calculate({
+        nodeShape: this.nodeShape(),
+        regions: this.visibleUnits().map(unit => ({
+          id: unit.id,
+          parentId: unit.parentId,
+          depth: unit.depth,
+          nodeIds: unit.nodes.map(node => node.id),
+          shownIds: (visible.get(unit.id) ?? []).map(node => node.id),
+          // An empty region is never collapsed: it keeps room for «+ Agregar primer nodo».
+          collapsed: this.viewOf(unit) === 'collapsed',
+        })),
+        edges: this.relations().map(relation => ({
+          id: relation.key,
+          source: relation.sourceId,
+          target: relation.targetId,
+          kind: relation.kind,
+        })),
+        regionLinks: this.regionLinks(),
+        aspect: this.aspect(),
+        labelWidth: this.labelWidth(),
+      });
+    }),
+  );
   protected readonly layout = computed(() =>
     offsetMapRegions(this.automaticLayout(), this.regionOffsets()),
   );
@@ -806,19 +808,36 @@ export class LearningMapCanvasComponent {
     this.commitRegionMove();
   }
 
+  private measurePerformance<T>(name: string, action: () => T): T {
+    if (typeof performance === 'undefined') return action();
+    const start = `${name}:start`;
+    const end = `${name}:end`;
+    performance.mark(start);
+    try {
+      return action();
+    } finally {
+      performance.mark(end);
+      performance.measure(name, start, end);
+      performance.clearMarks(start);
+      performance.clearMarks(end);
+    }
+  }
+
   private commitRegionMove(activate = true): void {
-    this.flushRegionMove();
-    const drag = this.regionMove;
-    if (!drag) return;
-    const live = this.liveRegionOffset();
-    const overlaps = drag.moved && this.overlapsUnrelatedRegion(drag.id);
-    this.regionMove = null;
-    this.liveRegionOffset.set(null);
-    if (!drag.moved && activate) this.activateSection(drag.id);
-    else if (overlaps) {
-      // The stored position never changed, so reverting needs no additional write.
-      this.announcement.set(this.i18n.t('graphEditor.canvas.sectionOverlapReverted'));
-    } else if (live) this.writeRegionOffset(drag.id, live.offset);
+    this.measurePerformance('lm:region-commit', () => {
+      this.flushRegionMove();
+      const drag = this.regionMove;
+      if (!drag) return;
+      const live = this.liveRegionOffset();
+      const overlaps = drag.moved && this.overlapsUnrelatedRegion(drag.id);
+      this.regionMove = null;
+      this.liveRegionOffset.set(null);
+      if (!drag.moved && activate) this.activateSection(drag.id);
+      else if (overlaps) {
+        // The stored position never changed, so reverting needs no additional write.
+        this.announcement.set(this.i18n.t('graphEditor.canvas.sectionOverlapReverted'));
+      } else if (live) this.writeRegionOffset(drag.id, live.offset);
+    });
   }
 
   private flushRegionMove(): void {
@@ -1074,241 +1093,252 @@ export class LearningMapCanvasComponent {
 
   // Routing is independent of selection, hover and zoom. Keep its expensive obstacle search
   // cached while the presentation layer updates emphasis and labels.
-  private readonly routed = computed(() => {
-    const layout = this.layout();
-    const units = this.unitOfNode();
-    const groups = new Map<
-      string,
-      {
-        relations: LearningMapRelation[];
-        source: string;
-        target: string;
-        sourceRegion: string;
-        targetRegion: string;
-      }
-    >();
-    const byId = new Map(this.units().map(unit => [unit.id, unit]));
-    const visibleRegion = (id: string): string => {
-      let current = byId.get(id);
-      let visible = id;
-      const seen = new Set<string>();
-      while (current?.parentId && !seen.has(current.parentId)) {
-        seen.add(current.parentId);
-        const parent = byId.get(current.parentId);
-        if (!parent) break;
-        if (this.viewOf(parent) === 'collapsed') visible = parent.id;
-        current = parent;
-      }
-      return visible;
-    };
-    for (const relation of this.relations().filter(item => item.kind === 'requires')) {
-      const sourceOriginal =
-        relation.sourceKind === 'section'
-          ? byId.has(relation.sourceId)
-            ? relation.sourceId
-            : undefined
-          : relation.sourceKind === 'node'
-            ? units.get(relation.sourceId)
-            : (units.get(relation.sourceId) ??
-              (byId.has(relation.sourceId) ? relation.sourceId : undefined));
-      const targetOriginal =
-        relation.targetKind === 'section'
-          ? byId.has(relation.targetId)
-            ? relation.targetId
-            : undefined
-          : relation.targetKind === 'node'
-            ? units.get(relation.targetId)
-            : (units.get(relation.targetId) ??
-              (byId.has(relation.targetId) ? relation.targetId : undefined));
-      if (!sourceOriginal || !targetOriginal) continue;
-      const sourceRegion = visibleRegion(sourceOriginal);
-      const targetRegion = visibleRegion(targetOriginal);
-      const sourceShown =
-        relation.sourceKind !== 'section' &&
-        sourceRegion === sourceOriginal &&
-        layout.nodes.has(relation.sourceId);
-      const targetShown =
-        relation.targetKind !== 'section' &&
-        targetRegion === targetOriginal &&
-        layout.nodes.has(relation.targetId);
-      const source = sourceShown ? relation.sourceId : `region:${sourceRegion}`;
-      const target = targetShown ? relation.targetId : `region:${targetRegion}`;
-      if (source === target) continue;
-      const key =
-        sourceShown && targetShown ? relation.key : `${source}->${target}:${relation.kind}`;
-      const group = groups.get(key) ?? {
-        relations: [],
-        source,
-        target,
-        sourceRegion,
-        targetRegion,
-      };
-      group.relations.push(relation);
-      groups.set(key, group);
-    }
-    const ordered = [...groups.entries()];
-    const rectOf = (id: string): MapRect | undefined =>
-      id.startsWith('region:') ? layout.regions.get(id.slice(7)) : this.portNodes().get(id);
-    const ancestorChain = (id: string): string[] => {
-      const result: string[] = [];
-      let current = byId.get(id);
-      while (current && !result.includes(current.id)) {
-        result.push(current.id);
-        current = current.parentId ? byId.get(current.parentId) : undefined;
-      }
-      return result;
-    };
-    const routeInputs = ordered.flatMap(([key, group]) => {
-      const source = rectOf(group.source);
-      const target = rectOf(group.target);
-      if (!source || !target) return [];
-      const common = ancestorChain(group.sourceRegion).find(id =>
-        ancestorChain(group.targetRegion).includes(id),
-      );
-      const frame = (common ? layout.regions.get(common) : undefined) ?? {
-        x: 0,
-        y: 0,
-        width: layout.width,
-        height: layout.height,
-      };
-      const obstacles: MapRect[] = [...layout.nodes].flatMap(([id, rect]) =>
-        id === group.source || id === group.target ? [] : [rect],
-      );
-      const sourceAncestors = new Set(ancestorChain(group.sourceRegion));
-      const targetAncestors = new Set(ancestorChain(group.targetRegion));
-      for (const [id, region] of layout.regions) {
-        if (!sourceAncestors.has(id) && !targetAncestors.has(id)) {
-          obstacles.push(region);
-        } else if (region !== source && region !== target) {
-          obstacles.push({ ...region, height: Math.min(region.height, MAP_METRICS.regionHeader) });
-        }
-      }
-      return [
+  private readonly routed = computed(() =>
+    this.measurePerformance('lm:routed', () => {
+      const layout = this.layout();
+      const units = this.unitOfNode();
+      const groups = new Map<
+        string,
         {
-          id: key,
+          relations: LearningMapRelation[];
+          source: string;
+          target: string;
+          sourceRegion: string;
+          targetRegion: string;
+        }
+      >();
+      const byId = new Map(this.units().map(unit => [unit.id, unit]));
+      const visibleRegion = (id: string): string => {
+        let current = byId.get(id);
+        let visible = id;
+        const seen = new Set<string>();
+        while (current?.parentId && !seen.has(current.parentId)) {
+          seen.add(current.parentId);
+          const parent = byId.get(current.parentId);
+          if (!parent) break;
+          if (this.viewOf(parent) === 'collapsed') visible = parent.id;
+          current = parent;
+        }
+        return visible;
+      };
+      for (const relation of this.relations().filter(item => item.kind === 'requires')) {
+        const sourceOriginal =
+          relation.sourceKind === 'section'
+            ? byId.has(relation.sourceId)
+              ? relation.sourceId
+              : undefined
+            : relation.sourceKind === 'node'
+              ? units.get(relation.sourceId)
+              : (units.get(relation.sourceId) ??
+                (byId.has(relation.sourceId) ? relation.sourceId : undefined));
+        const targetOriginal =
+          relation.targetKind === 'section'
+            ? byId.has(relation.targetId)
+              ? relation.targetId
+              : undefined
+            : relation.targetKind === 'node'
+              ? units.get(relation.targetId)
+              : (units.get(relation.targetId) ??
+                (byId.has(relation.targetId) ? relation.targetId : undefined));
+        if (!sourceOriginal || !targetOriginal) continue;
+        const sourceRegion = visibleRegion(sourceOriginal);
+        const targetRegion = visibleRegion(targetOriginal);
+        const sourceShown =
+          relation.sourceKind !== 'section' &&
+          sourceRegion === sourceOriginal &&
+          layout.nodes.has(relation.sourceId);
+        const targetShown =
+          relation.targetKind !== 'section' &&
+          targetRegion === targetOriginal &&
+          layout.nodes.has(relation.targetId);
+        const source = sourceShown ? relation.sourceId : `region:${sourceRegion}`;
+        const target = targetShown ? relation.targetId : `region:${targetRegion}`;
+        if (source === target) continue;
+        const key =
+          sourceShown && targetShown ? relation.key : `${source}->${target}:${relation.kind}`;
+        const group = groups.get(key) ?? {
+          relations: [],
           source,
           target,
-          frame,
-          obstacles,
-          crossesRegions: group.sourceRegion !== group.targetRegion,
-        },
-      ];
-    });
-    // Reserve the provisional label boxes when routing other edges; an edge never blocks itself.
-    const initial = routeBoundedEdges(routeInputs);
-    const labels = initial.flatMap(route => {
-      const group = groups.get(route.id);
-      if (!group) return [];
-      const width = labelWidthOf(group.relations[0].label);
-      return route.labelRoom >= width + 8
-        ? [
-            {
-              id: route.id,
-              box: { x: route.label.x - width / 2, y: route.label.y - 9, width, height: 18 },
-            },
-          ]
-        : [];
-    });
-    const routes = new Map(
-      routeBoundedEdges(
-        routeInputs.map(edge => ({
-          ...edge,
-          obstacles: [
-            ...edge.obstacles,
-            ...labels.filter(label => label.id !== edge.id).map(label => label.box),
-          ],
-        })),
-      ).map(route => [route.id, route]),
-    );
-    for (const route of initial) {
-      if (!routes.has(route.id)) routes.set(route.id, route);
-    }
-    const inputsById = new Map(routeInputs.map(input => [input.id, input]));
-    return { ordered, routes, inputsById };
-  });
-
-  protected readonly drawn = computed<DrawnRelation[]>(() => {
-    const { ordered, routes, inputsById } = this.routed();
-    const focus = this.focus();
-    const zoom = this.labelZoom();
-    const placed = SpatialGrid.build<MapRect>([], 176);
-    const labelledBuses = new Set<string>();
-    const selectedRelation = this.selectedRelationKey();
-    // Bus members are drawn first so the shared run is labelled once, by its first member.
-    return ordered.flatMap(([key, group]) => {
-      const automaticRoute = routes.get(key);
-      if (!automaticRoute) return [];
-      const input = inputsById.get(key);
-      if (!input) return [];
-      const custom =
-        group.relations.length === 1 && !(automaticRoute.bundle && automaticRoute.bundleSize > 1)
-          ? this.edgeRoutes().get(key)
-          : undefined;
-      const route = custom
-        ? (buildCustomEdgeRoute(input, automaticRoute, custom) ?? automaticRoute)
-        : automaticRoute;
-      const first = group.relations[0];
-      const members = group.relations.map(relation => relation.key);
-      const count = members.length;
-      const busKind = first.kind === 'requires' ? 'requires' : 'info';
-      const text =
-        route.bundle && route.bundleSize > 1
-          ? this.i18n.t(`graphEditor.canvas.bus.${busKind}`, { n: route.bundleSize })
-          : count > 1
-            ? this.i18n.t('graphEditor.canvas.grouped', { n: count })
-            : first.label;
-      const relation: LearningMapRelation = {
-        ...first,
-        key,
-        label: text,
-        sentence: count > 1 ? text : first.sentence,
-      };
-      const emphasis: Emphasis =
-        focus === null
-          ? 'normal'
-          : members.some(member => focus.relations.has(member))
-            ? 'focus'
-            : 'dim';
-      const hiddenRegions = [
-        ...new Set([
-          ...(group.source.startsWith('region:') ? [group.sourceRegion] : []),
-          ...(group.target.startsWith('region:') ? [group.targetRegion] : []),
-        ]),
-      ];
-      // The selected relation always says what it is, whatever the zoom or the room.
-      const forced = selectedRelation !== null && members.includes(selectedRelation);
-      const secondOnBus = route.bundle !== null && labelledBuses.has(route.bundle);
-      const wanted =
-        forced ||
-        (!secondOnBus &&
-          (zoom >= LABELS_ALL_FROM
-            ? emphasis !== 'dim'
-            : zoom >= LABELS_NONE_BELOW &&
-              (emphasis === 'focus' || relation.kind === 'info' || count > 1)));
-      let showLabel = false;
-      // A label needs room on its run and must not cover one placed before; the selected one wins.
-      if (wanted && (!secondOnBus || forced)) {
-        const width = labelWidthOf(relation.label);
-        const fits = route.labelRoom >= width + 8;
-        const box = { x: route.label.x - width / 2, y: route.label.y - 9, width, height: 18 };
-        const overlaps = placed
-          .queryRect(box)
-          .some(
-            other =>
-              box.x < other.x + other.width &&
-              other.x < box.x + box.width &&
-              box.y < other.y + other.height &&
-              other.y < box.y + box.height,
-          );
-        if (forced || (fits && !overlaps)) {
-          placed.insert(box);
-          showLabel = true;
-          if (route.bundle) labelledBuses.add(route.bundle);
-        }
+          sourceRegion,
+          targetRegion,
+        };
+        group.relations.push(relation);
+        groups.set(key, group);
       }
-      return [{ relation, members, hiddenRegions, route, routeInput: input, emphasis, showLabel }];
-    });
-  });
+      const ordered = [...groups.entries()];
+      const rectOf = (id: string): MapRect | undefined =>
+        id.startsWith('region:') ? layout.regions.get(id.slice(7)) : this.portNodes().get(id);
+      const ancestorChain = (id: string): string[] => {
+        const result: string[] = [];
+        let current = byId.get(id);
+        while (current && !result.includes(current.id)) {
+          result.push(current.id);
+          current = current.parentId ? byId.get(current.parentId) : undefined;
+        }
+        return result;
+      };
+      const routeInputs = ordered.flatMap(([key, group]) => {
+        const source = rectOf(group.source);
+        const target = rectOf(group.target);
+        if (!source || !target) return [];
+        const common = ancestorChain(group.sourceRegion).find(id =>
+          ancestorChain(group.targetRegion).includes(id),
+        );
+        const frame = (common ? layout.regions.get(common) : undefined) ?? {
+          x: 0,
+          y: 0,
+          width: layout.width,
+          height: layout.height,
+        };
+        const obstacles: MapRect[] = [...layout.nodes].flatMap(([id, rect]) =>
+          id === group.source || id === group.target ? [] : [rect],
+        );
+        const sourceAncestors = new Set(ancestorChain(group.sourceRegion));
+        const targetAncestors = new Set(ancestorChain(group.targetRegion));
+        for (const [id, region] of layout.regions) {
+          if (!sourceAncestors.has(id) && !targetAncestors.has(id)) {
+            obstacles.push(region);
+          } else if (region !== source && region !== target) {
+            obstacles.push({
+              ...region,
+              height: Math.min(region.height, MAP_METRICS.regionHeader),
+            });
+          }
+        }
+        return [
+          {
+            id: key,
+            source,
+            target,
+            frame,
+            obstacles,
+            crossesRegions: group.sourceRegion !== group.targetRegion,
+          },
+        ];
+      });
+      // Reserve the provisional label boxes when routing other edges; an edge never blocks itself.
+      const initial = this.measurePerformance('lm:route-1', () => routeBoundedEdges(routeInputs));
+      const labels = initial.flatMap(route => {
+        const group = groups.get(route.id);
+        if (!group) return [];
+        const width = labelWidthOf(group.relations[0].label);
+        return route.labelRoom >= width + 8
+          ? [
+              {
+                id: route.id,
+                box: { x: route.label.x - width / 2, y: route.label.y - 9, width, height: 18 },
+              },
+            ]
+          : [];
+      });
+      const routes = new Map(
+        this.measurePerformance('lm:route-2', () =>
+          routeBoundedEdges(
+            routeInputs.map(edge => ({
+              ...edge,
+              obstacles: [
+                ...edge.obstacles,
+                ...labels.filter(label => label.id !== edge.id).map(label => label.box),
+              ],
+            })),
+          ),
+        ).map(route => [route.id, route]),
+      );
+      for (const route of initial) {
+        if (!routes.has(route.id)) routes.set(route.id, route);
+      }
+      const inputsById = new Map(routeInputs.map(input => [input.id, input]));
+      return { ordered, routes, inputsById };
+    }),
+  );
+
+  protected readonly drawn = computed<DrawnRelation[]>(() =>
+    this.measurePerformance('lm:drawn', () => {
+      const { ordered, routes, inputsById } = this.routed();
+      const focus = this.focus();
+      const zoom = this.labelZoom();
+      const placed = SpatialGrid.build<MapRect>([], 176);
+      const labelledBuses = new Set<string>();
+      const selectedRelation = this.selectedRelationKey();
+      // Bus members are drawn first so the shared run is labelled once, by its first member.
+      return ordered.flatMap(([key, group]) => {
+        const automaticRoute = routes.get(key);
+        if (!automaticRoute) return [];
+        const input = inputsById.get(key);
+        if (!input) return [];
+        const custom =
+          group.relations.length === 1 && !(automaticRoute.bundle && automaticRoute.bundleSize > 1)
+            ? this.edgeRoutes().get(key)
+            : undefined;
+        const route = custom
+          ? (buildCustomEdgeRoute(input, automaticRoute, custom) ?? automaticRoute)
+          : automaticRoute;
+        const first = group.relations[0];
+        const members = group.relations.map(relation => relation.key);
+        const count = members.length;
+        const busKind = first.kind === 'requires' ? 'requires' : 'info';
+        const text =
+          route.bundle && route.bundleSize > 1
+            ? this.i18n.t(`graphEditor.canvas.bus.${busKind}`, { n: route.bundleSize })
+            : count > 1
+              ? this.i18n.t('graphEditor.canvas.grouped', { n: count })
+              : first.label;
+        const relation: LearningMapRelation = {
+          ...first,
+          key,
+          label: text,
+          sentence: count > 1 ? text : first.sentence,
+        };
+        const emphasis: Emphasis =
+          focus === null
+            ? 'normal'
+            : members.some(member => focus.relations.has(member))
+              ? 'focus'
+              : 'dim';
+        const hiddenRegions = [
+          ...new Set([
+            ...(group.source.startsWith('region:') ? [group.sourceRegion] : []),
+            ...(group.target.startsWith('region:') ? [group.targetRegion] : []),
+          ]),
+        ];
+        // The selected relation always says what it is, whatever the zoom or the room.
+        const forced = selectedRelation !== null && members.includes(selectedRelation);
+        const secondOnBus = route.bundle !== null && labelledBuses.has(route.bundle);
+        const wanted =
+          forced ||
+          (!secondOnBus &&
+            (zoom >= LABELS_ALL_FROM
+              ? emphasis !== 'dim'
+              : zoom >= LABELS_NONE_BELOW &&
+                (emphasis === 'focus' || relation.kind === 'info' || count > 1)));
+        let showLabel = false;
+        // A label needs room on its run and must not cover one placed before; the selected one wins.
+        if (wanted && (!secondOnBus || forced)) {
+          const width = labelWidthOf(relation.label);
+          const fits = route.labelRoom >= width + 8;
+          const box = { x: route.label.x - width / 2, y: route.label.y - 9, width, height: 18 };
+          const overlaps = placed
+            .queryRect(box)
+            .some(
+              other =>
+                box.x < other.x + other.width &&
+                other.x < box.x + box.width &&
+                box.y < other.y + other.height &&
+                other.y < box.y + box.height,
+            );
+          if (forced || (fits && !overlaps)) {
+            placed.insert(box);
+            showLabel = true;
+            if (route.bundle) labelledBuses.add(route.bundle);
+          }
+        }
+        return [
+          { relation, members, hiddenRegions, route, routeInput: input, emphasis, showLabel },
+        ];
+      });
+    }),
+  );
 
   /** Widest label the map may show, so the layout leaves room for it between columns. */
   private readonly labelWidth = computed(() => {
@@ -1369,18 +1399,20 @@ export class LearningMapCanvasComponent {
       }
       untracked(() => this.layoutStore.configure(id, key, canWrite, identities));
     });
-    effect(() => {
-      const geometries = new Map<string, EdgeGeometry>();
-      for (const item of this.drawn()) {
-        if (item.members.length !== 1) continue;
-        geometries.set(item.relation.key, {
-          points: item.route.points,
-          source: item.routeInput.source,
-          target: item.routeInput.target,
-        });
-      }
-      untracked(() => this.layoutStore.setGeometries(geometries));
-    });
+    effect(() =>
+      this.measurePerformance('lm:edge-geometry', () => {
+        const geometries = new Map<string, EdgeGeometry>();
+        for (const item of this.drawn()) {
+          if (item.members.length !== 1) continue;
+          geometries.set(item.relation.key, {
+            points: item.route.points,
+            source: item.routeInput.source,
+            target: item.routeInput.target,
+          });
+        }
+        untracked(() => this.layoutStore.setGeometries(geometries));
+      }),
+    );
     // Without ResizeObserver (some test environments) the size comes only from the first render.
     const observer =
       typeof ResizeObserver === 'undefined'
