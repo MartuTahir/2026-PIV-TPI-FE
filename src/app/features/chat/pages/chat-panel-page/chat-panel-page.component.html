@@ -101,6 +101,7 @@
         [busy]="creatingGroup() || opening()"
         [error]="newGroupError()"
         (write)="writeTo($event)"
+        (back)="closeNewGroup()"
         (create)="createGroup($event)"
       />
     } @else if (isSearching()) {
@@ -318,6 +319,7 @@
             [busy]="creatingGroup() || opening()"
             [error]="newGroupError()"
             (write)="writeTo($event)"
+            (back)="closeNewGroup()"
             (create)="createGroup($event)"
           />
         } @else if (expandedTab() === 'difusion') {

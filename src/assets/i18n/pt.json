@@ -8339,6 +8339,7 @@
       }
     },
     "compose": {
+      "back": "Voltar",
       "write": "Escrever",
       "createGroup": "Criar grupo",
       "sent": "Você enviou uma solicitação para {{ name }}",

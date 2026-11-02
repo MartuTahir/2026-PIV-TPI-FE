@@ -989,6 +989,18 @@ describe('ChatPanelPageComponent', () => {
       expect(toast.success).toHaveBeenCalledWith('Creaste Estudio e invitamos a 1 personas');
     });
 
+    it('closes the new group directory when the panel is closed, so it does not come back open', async () => {
+      await openGroupTab();
+      fixture.componentInstance.openNewGroup();
+      expect(fixture.componentInstance.newGroupOpen()).toBe(true);
+
+      state.close();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.newGroupOpen()).toBe(false);
+    });
+
     it('names a group left without a name "Grupo"', async () => {
       await openGroupTab();
 

@@ -415,6 +415,13 @@ export class ChatPanelPageComponent {
   private reloadedForPending = false;
 
   constructor() {
+    // The directory of the "+" is a pass through: it must not be open again the next time the
+    // panel opens.
+    effect(() => {
+      if (this.state.isOpen()) return;
+      untracked(() => this.closeNewGroup());
+    });
+
     effect(() => {
       const query = this.trimmedQuery();
       untracked(() => this.directorySearch.setQuery(query));

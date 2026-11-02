@@ -8339,6 +8339,7 @@
       }
     },
     "compose": {
+      "back": "Back",
       "write": "Write",
       "createGroup": "Create group",
       "sent": "You sent a request to {{ name }}",
