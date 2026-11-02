@@ -402,7 +402,7 @@ describe('toStudentRows', () => {
     // GIVEN
     const [row] = toStudentRows([student({ passed: 4, livesExhausted: 2 })], identities());
 
-    // THEN: never fabricate XP, level, lives or coins when omitted by backend (Luciano review)
+    // THEN: never fabricate XP, level, lives or coins the backend omitted
     expect(row.level).toBeNull();
     expect(row.currentXp).toBeNull();
     expect(row.levelXp).toBeNull();
