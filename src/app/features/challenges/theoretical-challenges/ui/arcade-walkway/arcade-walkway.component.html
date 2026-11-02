@@ -58,7 +58,15 @@
     [style.--pit-bottom]="pitArt()?.bottom ?? null"
     [style.--pit-above]="pitArt()?.above ?? null"
   >
-    @if (finaleView(); as view) {
+    @if (art().key === 'PIRATE_ISLAND') {
+      <div
+        arcadeTerrain
+        class="sea"
+        [style.left.px]="pirateShoreX()"
+        [style.width.px]="worldWidth() - pirateShoreX()"
+        aria-hidden="true"
+      ></div>
+    } @else if (finaleView(); as view) {
       @if (view.finale.water && pitArt()) {
         <!-- The water under a floating finale, and the pier from the last ground to its deck. -->
         <div
@@ -182,7 +190,7 @@
               [class.skinned]="skinned()"
               [skinned]="skinned()"
               [kind]="'plank'"
-              [label]="spot.label"
+              [label]="propCode(i, k)"
               [gap]="spot.gap + 1"
               [image]="prop('plank')"
               [style.background-image]="prop('plank')"
@@ -199,7 +207,7 @@
               [class.skinned]="skinned()"
               [skinned]="skinned()"
               [kind]="'scroll'"
-              [label]="spot.item"
+              [label]="propCode(i, k)"
               [image]="prop('bottle')"
               [style.background-image]="prop('bottle')"
               [class.near]="isNear(i, k)"
@@ -229,7 +237,7 @@
               [class.skinned]="skinned()"
               [skinned]="skinned()"
               [kind]="'crate'"
-              [label]="spot.left"
+              [label]="propCode(i, k)"
               [image]="prop('box')"
               [style.background-image]="prop('box')"
               [class.near]="isNear(i, k)"
@@ -245,7 +253,7 @@
             [skinned]="skinned()"
             [kind]="'pedestal'"
             [letter]="spot.letter"
-            [occupant]="occupant(i, spot.right)"
+            [occupant]="itemCode(i, occupant(i, spot.right))"
             [image]="prop('box')"
             [style.background-image]="prop('barrel')"
             [class.near]="isNear(i, k)"
@@ -305,7 +313,7 @@
             [last]="isBridgeEnd(i, k, 1)"
             [plank]="prop('plank')"
             [gapNumber]="spot.gap + 1"
-            [plankLabel]="plankIn(i, spot.gap)"
+            [plankLabel]="plankCode(i, spot.gap)"
           ></div>
         }
       }
@@ -378,6 +386,7 @@
         />
       } @else if (art().key === 'PIRATE_ISLAND') {
         <app-arcade-pirate-finale
+          [pixelPreview]="piratePixelPreview()"
           [style.left.px]="doorX()"
           [style.bottom]="'var(--floor)'"
           [active]="rescueActive()"
@@ -484,15 +493,6 @@
     }
 
     <div
-      arcadeSeals
-      class="seals"
-      [style.left.px]="sealsLeft()"
-      [style.bottom]="sealsBottom()"
-      [seals]="sealViews()"
-      aria-hidden="true"
-    ></div>
-
-    <div
       arcadeActor
       class="actor player"
       [style.visibility]="
@@ -523,7 +523,7 @@
             class="plank carried"
             [class.skinned]="skinned()"
             [kind]="'plank'"
-            [label]="load.label"
+            [label]="carriedCode(load)"
             [gap]="load.gap + 1"
             [image]="prop('plank')"
             [style.background-image]="prop('plank')"
@@ -534,7 +534,7 @@
             class="crate carried"
             [class.skinned]="skinned()"
             [kind]="'crate'"
-            [label]="load.label"
+            [label]="carriedCode(load)"
             [image]="prop('box')"
             [style.background-image]="prop('box')"
           ></div>
@@ -842,6 +842,8 @@
   @if (tourDone() && reviewIndex() === null) {
     <section
       arcadeFinishSign
+      #finishSign
+      tabindex="-1"
       [themedActions]="
         art().key === 'DESERT' ||
         art().key === 'CYBERPUNK' ||
@@ -854,6 +856,7 @@
       class="finish-sign"
       aria-labelledby="finish-sign-title"
       [class.art]="art().sign.art !== undefined"
+      [emptySubmission]="emptySubmission()"
       [score]="correctCount()"
       [pirate]="art().key === 'PIRATE_ISLAND'"
       [total]="signTotal()"

@@ -17,7 +17,24 @@
     </span>
     @if ((autopilot() || submitted()) && chips().length > 1) {
       <ol class="chips" [attr.aria-label]="'arcadeWalkway.chipsLabel' | t">
-        @for (chip of chips(); track chip.number; let i = $index) {
+        @if (lastChipPage() > 0 && chipPage() > 0) {
+          <li>
+            <button
+              type="button"
+              genericButton
+              size="sm"
+              variant="secondary"
+              class="chip-page chips-previous"
+              [attr.aria-label]="'common.pagination.previous' | t"
+              (click)="pageChips(-1)"
+              (keydown.enter)="$event.stopPropagation()"
+              (keydown.space)="$event.stopPropagation()"
+            >
+              ‹
+            </button>
+          </li>
+        }
+        @for (chip of visibleChips(); track chip.number) {
           <li>
             <button
               type="button"
@@ -43,11 +60,28 @@
                     : 'arcadeWalkway.chipPending'
                 ) | t: { number: chip.number }
               "
-              (click)="jump.emit(i)"
+              (click)="jump.emit(chip.number - 1)"
               (keydown.enter)="$event.stopPropagation()"
               (keydown.space)="$event.stopPropagation()"
             >
               {{ chip.number }}
+            </button>
+          </li>
+        }
+        @if (chipPage() < lastChipPage()) {
+          <li>
+            <button
+              type="button"
+              genericButton
+              size="sm"
+              variant="secondary"
+              class="chip-page chips-next"
+              [attr.aria-label]="'common.pagination.next' | t"
+              (click)="pageChips(1)"
+              (keydown.enter)="$event.stopPropagation()"
+              (keydown.space)="$event.stopPropagation()"
+            >
+              ›
             </button>
           </li>
         }

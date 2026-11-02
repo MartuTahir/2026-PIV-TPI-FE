@@ -1489,6 +1489,48 @@ describe('AttemptPageComponent', () => {
     ]);
   }, 15_000);
 
+  it('keeps the stress attempt editable and submits selections made through the rendered controls', async () => {
+    const id = 'dev-arcade-pirate-stress';
+    sessionStorage.setItem(`tc.attempt-mode.${id}`, 'ARCADE');
+    const fixture = TestBed.createComponent(AttemptPageComponent);
+    fixture.componentRef.setInput('attemptId', id);
+    fixture.detectChanges();
+    TestBed.tick();
+    await settleDevAttempts();
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(page.view()?.closesAt).toBeNull();
+    vi.advanceTimersByTime(16 * 60_000);
+    fixture.detectChanges();
+    expect(page.canAnswer()).toBe(true);
+    const walkway = fixture.debugElement.query(By.directive(ArcadeWalkwayComponent))
+      .componentInstance as ArcadeWalkwayComponent;
+    walkway.openIndex.set(2);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const options = host.querySelectorAll<HTMLInputElement>(
+      '.question-dialog input[type="checkbox"]',
+    );
+    expect(options.length).toBe(6);
+    options[0].click();
+    fixture.detectChanges();
+    options[5].click();
+    fixture.detectChanges();
+    expect(page.answers()[9600]).toEqual({ selectedIndexes: [0, 5] });
+    walkway.openIndex.set(null);
+    walkway.confirmingExit.set(true);
+    fixture.detectChanges();
+    const submit = host.querySelector<HTMLButtonElement>(
+      'section[arcadeDeliverySign] .sign-button:not(.secondary)',
+    );
+    expect(submit).not.toBeNull();
+    submit!.click();
+    fixture.detectChanges();
+    expect(page.submitted()).toBe(true);
+    expect(page.result()?.items.find(item => item.itemVersionId === 9600)?.pointsObtained).toBe(6);
+    expect(service.submit).not.toHaveBeenCalled();
+  }, 15_000);
+
   it('treats a test attempt id as a real attempt outside of development mode (PR #408)', async () => {
     vi.spyOn(DEV_GATE, 'isOpen').mockReturnValue(false);
     const fixture2 = TestBed.createComponent(AttemptPageComponent);

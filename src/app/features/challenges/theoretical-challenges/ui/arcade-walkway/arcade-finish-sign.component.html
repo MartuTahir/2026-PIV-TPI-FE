@@ -2,14 +2,24 @@
   <app-arcade-pirate-frame />
 }
 <h3 id="finish-sign-title" class="finish-title">
-  {{ (awaitingReview() ? 'arcadeWalkway.finishReviewTitle' : 'arcadeWalkway.finishTitle') | t }}
+  {{
+    (emptySubmission()
+      ? 'arcadeWalkway.finishEmptyTitle'
+      : awaitingReview()
+        ? 'arcadeWalkway.finishReviewTitle'
+        : 'arcadeWalkway.finishTitle'
+    ) | t
+  }}
 </h3>
+@if (emptySubmission()) {
+  <p class="finish-grade">{{ 'arcadeWalkway.finishEmptyMessage' | t }}</p>
+}
 @if (total() > 0) {
   <p class="finish-score">
     {{ 'arcadeWalkway.finishScore' | t: { correct: score(), total: total() } }}
   </p>
 }
-@if (awaitingReview()) {
+@if (awaitingReview() && !emptySubmission()) {
   <p class="finish-grade finish-review">
     {{
       (pendingCount() === 1 ? 'arcadeWalkway.finishReviewOne' : 'arcadeWalkway.finishReviewMany')
@@ -54,7 +64,7 @@
       (keydown)="$event.stopPropagation()"
       (click)="detail.emit()"
     >
-      {{ 'arcadeWalkway.seeDetail' | t }}
+      {{ (emptySubmission() ? 'arcadeWalkway.finishEmptyResult' : 'arcadeWalkway.seeDetail') | t }}
     </button>
     <button
       type="button"
@@ -77,7 +87,7 @@
       (keydown)="$event.stopPropagation()"
       (click)="detail.emit()"
     >
-      {{ 'arcadeWalkway.seeDetail' | t }}
+      {{ (emptySubmission() ? 'arcadeWalkway.finishEmptyResult' : 'arcadeWalkway.seeDetail') | t }}
     </button>
     <!-- The way out is always there: the roadmap it started from, or the home when there is none. -->
     <button

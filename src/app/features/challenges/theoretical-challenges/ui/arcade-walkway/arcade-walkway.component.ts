@@ -116,6 +116,7 @@ import { readingSurface } from './scene-reading';
 import { ArcadeFinishSignComponent } from './arcade-finish-sign.component';
 import { ArcadeTerrainComponent } from './arcade-terrain.component';
 import { ArcadeBridgeComponent } from './arcade-bridge.component';
+import { optionLetter } from '../theory-question-view/option-letter';
 import { ArcadeCarryableComponent } from './arcade-carryable.component';
 import { ArcadeChoiceDoorComponent } from './arcade-choice-door.component';
 import { ArcadeDeskComponent } from './arcade-desk.component';
@@ -139,7 +140,6 @@ import { ArcadeHudComponent } from './arcade-hud.component';
 import { gapColor } from './gap-colors';
 import { ArcadePromptComponent } from './arcade-prompt.component';
 import { ArcadeSentMarkComponent } from './arcade-sent-mark.component';
-import { ArcadeSealView, ArcadeSealsComponent } from './arcade-seals.component';
 import {
   gapOfSpot,
   HOLE_SPAN,
@@ -149,7 +149,6 @@ import {
   nextWalkTarget,
   npcXAt,
   pendingQuestions,
-  plankSpanOf,
   spanOfSpot,
   spotOffsetsOf,
   spotXAt,
@@ -411,7 +410,6 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeHudComponent,
     ArcadePromptComponent,
     ArcadeSentMarkComponent,
-    ArcadeSealsComponent,
     TPipe,
   ],
   templateUrl: './arcade-walkway.component.html',
@@ -432,6 +430,9 @@ export class ArcadeWalkwayComponent {
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
   private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
   private readonly exitBox = viewChild<ElementRef<HTMLElement>>('exitBox');
+  private readonly finishSign = viewChild<unknown, ElementRef<HTMLElement>>('finishSign', {
+    read: ElementRef,
+  });
   private readonly calculatorPad = viewChild(CalculatorPadComponent);
   private readonly typewriterPad = viewChild(TypewriterPadComponent);
   private readonly parchmentPad = viewChild(ParchmentPadComponent);
@@ -491,6 +492,7 @@ export class ArcadeWalkwayComponent {
    * tests, which must not change when a world gets new art. Null draws the world's scene.
    */
   readonly sceneOverride = input<SceneArt | null>(null);
+  readonly piratePixelPreview = input(true);
 
   readonly art = computed(() => this.sceneOverride() ?? sceneArt(this.world()));
 
@@ -626,7 +628,9 @@ export class ArcadeWalkwayComponent {
     const outcome = this.outcomes()?.[question.itemVersionId] ?? 'pending';
     return {
       index,
-      status: this.i18n.t(OUTCOME_NAMES[outcome]),
+      status: this.i18n.t(
+        this.emptySubmission() ? 'theoretical.attempt.review.noAnswer' : OUTCOME_NAMES[outcome],
+      ),
     };
   });
 
@@ -784,6 +788,7 @@ export class ArcadeWalkwayComponent {
 
   /** Whether the tour back is over: from then on every outcome is revealed. */
   readonly tourDone = signal(false);
+  readonly emptySubmission = signal(false);
 
   /** How many questions were answered right: the partial ones do not count. */
   readonly correctCount = computed(() => {
@@ -921,14 +926,7 @@ export class ArcadeWalkwayComponent {
     const spotCounts = this.stations().map(station => station?.spots.length ?? 0);
     // A hole takes the room of a whole bridge, so the planks of the next gap lie past its end.
     const spotOffsets = this.stations().map(station =>
-      spotOffsetsOf(
-        (station?.spots ?? []).map(spot =>
-          spot.kind === 'plank'
-            ? plankSpanOf(spot.label, this.spotGap(), this.viewportHeight() / 100)
-            : spanOfSpot(spot),
-        ),
-        this.spotGap(),
-      ),
+      spotOffsetsOf((station?.spots ?? []).map(spanOfSpot), this.spotGap()),
     );
     return {
       slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts, spotOffsets),
@@ -954,7 +952,18 @@ export class ArcadeWalkwayComponent {
   });
 
   /** Where the ship's deck starts, in px: the helm stands at the door. Null without a ship. */
+  readonly pirateShoreX = computed(
+    () => this.doorX() + Math.max(48, Math.min(this.viewportWidth(), this.viewportHeight()) * 0.16),
+  );
+
+  readonly exitStandX = computed(() =>
+    this.art().key === 'PIRATE_ISLAND'
+      ? this.doorX() - Math.min(this.talkDistance(), this.viewportWidth() * 0.18)
+      : this.doorX(),
+  );
+
   readonly deckFrom = computed<number | null>(() => {
+    if (this.art().key === 'PIRATE_ISLAND') return this.pirateShoreX();
     const finale = this.art().finale;
     if (!finale) {
       return null;
@@ -1036,31 +1045,6 @@ export class ArcadeWalkwayComponent {
 
   /** What fills the drops of the scene, or null for the dark gradient. */
   readonly pitArt = computed(() => this.art().terrain?.pit ?? null);
-
-  /** Where the seals row starts, in px: over the ship's middle, else over the door. */
-  readonly sealsLeft = computed(() => {
-    const view = this.finaleView();
-    return view ? view.left + this.finalePx() / 2 : this.doorX();
-  });
-
-  /** Where the seals row stands, as a CSS bottom: on the ship's top, else above the door. */
-  readonly sealsBottom = computed(() => {
-    const view = this.finaleView();
-    return view
-      ? `calc(var(--floor) - ${view.finale.sink}cqh + ${view.finale.size}cqh)`
-      : 'calc(var(--floor) + 34cqh)';
-  });
-
-  /** The answer marks shown over the exit or finale. */
-  readonly sealViews = computed<readonly ArcadeSealView[]>(() => {
-    const seal = this.finaleView()?.finale.seal ?? null;
-    return this.questions().map(question => ({
-      itemVersionId: question.itemVersionId,
-      lit: this.isAnswered(question.itemVersionId),
-      image: seal,
-      imageWidth: `${this.pixels(15)}cqh`,
-    }));
-  });
 
   /**
    * Every place the player can stand at on purpose: the start, each character,
@@ -1171,6 +1155,9 @@ export class ArcadeWalkwayComponent {
         statement: question.statement,
         content: {
           kind: 'delivery',
+          items: spots.flatMap((spot, k) =>
+            spot.kind === 'item' ? [{ letter: this.propCode(index, k), label: spot.left }] : [],
+          ),
           entries: spots.flatMap((spot, spotIndex) =>
             spot.kind === 'pedestal'
               ? [
@@ -1191,7 +1178,13 @@ export class ArcadeWalkwayComponent {
       return {
         index,
         statement: question.statement,
-        content: { kind: 'order', entries: this.scrollOrder(index) },
+        content: {
+          kind: 'order',
+          entries: this.scrollOrder(index).map(entry => ({
+            ...entry,
+            letter: optionLetter(this.orderItems(index).indexOf(entry.item)),
+          })),
+        },
       };
     }
     if (mechanic === 'BRIDGE') {
@@ -1200,6 +1193,11 @@ export class ArcadeWalkwayComponent {
         statement: question.statement,
         content: {
           kind: 'bridge',
+          choices: spots.flatMap((spot, k) =>
+            spot.kind === 'plank'
+              ? [{ gap: spot.gap + 1, letter: this.propCode(index, k), label: spot.label }]
+              : [],
+          ),
           segments: this.bridgeText(question).map((segment, gapIndex) => ({
             before: segment.textBefore,
             gap: segment.gap ? `${gapIndex + 1}: ${this.plankIn(index, gapIndex) ?? '___'}` : null,
@@ -1260,7 +1258,7 @@ export class ArcadeWalkwayComponent {
   }
 
   readonly worldWidth = computed(() =>
-    ['DESERT', 'CEMETERY', 'SNOW', 'JAPAN', 'LAVA'].includes(this.art().key)
+    ['DESERT', 'CEMETERY', 'SNOW', 'JAPAN', 'LAVA', 'PIRATE_ISLAND'].includes(this.art().key)
       ? Math.max(worldWidthFor(this.doorX()), this.doorX() + this.viewportWidth() * 0.72)
       : worldWidthFor(this.doorX()),
   );
@@ -1328,14 +1326,17 @@ export class ArcadeWalkwayComponent {
    * In `FORWARD_ONLY` the player cannot walk past the first character not
    * talked to yet; in `FREE` only the end of the world stops them.
    */
-  readonly maxX = computed(() =>
-    maxWalkX(
+  readonly maxX = computed(() => {
+    const end = maxWalkX(
       this.layout(),
       this.navigation(),
       pendingQuestions(this.questions().length, this.fixedQuestions()),
       this.worldWidth(),
-    ),
-  );
+    );
+    return this.art().key === 'PIRATE_ISLAND'
+      ? Math.min(end, this.pirateShoreX() - (this.playerSize() * this.viewportHeight()) / 200)
+      : end;
+  });
 
   /** What the player is next to: a character's index, the door, or nothing. */
   readonly nearby = computed<number | 'door' | null>(() =>
@@ -1468,7 +1469,15 @@ export class ArcadeWalkwayComponent {
       if (this.autopilot() && this.interactive() && !this.submitted() && !this.autoStarted) {
         untracked(() => {
           this.autoStarted = true;
-          afterNextRender(() => this.resumeAutopilot(), { injector: this.injector });
+          afterNextRender(
+            () => {
+              const start = this.startIndex();
+              if (start >= 0 && start < this.questions().length && !this.isLocked(start)) {
+                this.goToQuestion(start);
+              } else this.resumeAutopilot();
+            },
+            { injector: this.injector },
+          );
         });
       }
     });
@@ -1484,7 +1493,8 @@ export class ArcadeWalkwayComponent {
       if (!this.rescuePending()) return;
       if (this.delivery() === 'sending') this.rescueSawSending = true;
       if (this.submitted()) {
-        if (this.art().key === 'LAVA' && this.outcomes() === null) return;
+        if (this.art().key === 'LAVA' && this.outcomes() === null && !this.emptySubmission())
+          return;
         untracked(() => {
           this.rescuePending.set(false);
           if (this.prefersReducedMotion() || this.lavaCurtainSkipped()) this.finishSpecialFinale();
@@ -1505,7 +1515,14 @@ export class ArcadeWalkwayComponent {
       }
     });
     effect(() => {
-      if (this.submitted() && this.outcomes() !== null && !this.tourStarted && !this.closing()) {
+      if (!this.submitted() || this.tourStarted || this.closing() || this.delivery() !== 'idle')
+        return;
+      if (this.emptySubmission()) {
+        untracked(() => {
+          this.tourStarted = true;
+          this.finishTour();
+        });
+      } else if (this.outcomes() !== null) {
         untracked(() => this.startTour());
       }
     });
@@ -1738,12 +1755,39 @@ export class ArcadeWalkwayComponent {
     return plank?.kind === 'plank' ? plank.label : null;
   }
 
-  /**
-   * Whether a plank still lies on the floor: not in its hole, nor in the player's hands.
-   * @param index the question, from 0
-   * @param plank the plank
-   * @returns true when it is drawn on the floor
-   */
+  /** The reference painted on an inserted plank, or null while the hole is empty. */
+  plankCode(index: number, gap: number): string | null {
+    return this.plankIn(index, gap) === null
+      ? null
+      : optionLetter(placedPlank(this.visibleSceneAnswer(index), gap));
+  }
+
+  /** Only short references belong on scenery; full labels remain in the reading panels. */
+  propCode(index: number, spotIndex: number): string {
+    const spots = this.stations()[index]?.spots ?? [];
+    const spot = spots[spotIndex];
+    if (spot?.kind === 'door') return spot.letter;
+    if (spot?.kind === 'plank') return optionLetter(spot.option);
+    if (spot?.kind === 'item') return this.itemCode(index, spot.left) ?? '';
+    if (spot?.kind === 'scroll') return optionLetter(this.orderItems(index).indexOf(spot.item));
+    return '';
+  }
+
+  itemCode(index: number, item: string | null): string | null {
+    if (item === null) return null;
+    const items = (this.stations()[index]?.spots ?? []).flatMap(spot =>
+      spot.kind === 'item' ? [spot.left] : [],
+    );
+    return optionLetter(items.indexOf(item));
+  }
+
+  carriedCode(load: Carried): string {
+    return load.kind === 'plank'
+      ? optionLetter(load.option)
+      : (this.itemCode(load.question, load.left) ?? '');
+  }
+
+  /** Whether a plank still lies on the floor, outside its hole and the player's hands. */
   plankOnFloor(index: number, plank: PlankSpot): boolean {
     const inHands = this.carriesPlank(index, plank.gap, plank.option);
     const placed = placedPlank(this.visibleSceneAnswer(index), plank.gap);
@@ -2436,20 +2480,22 @@ export class ArcadeWalkwayComponent {
         return say(isChosen(spot, response) ? 'checkpointChange' : 'checkpointOpen');
       }
       return isChosen(spot, response)
-        ? say('doorChosen', { letter: spot.letter, label: spot.label })
-        : say('doorEnter', { letter: spot.letter, label: spot.label });
+        ? say('doorChosen', { letter: spot.letter, label: this.propCode(index, spotIndex) })
+        : say('doorEnter', { letter: spot.letter, label: this.propCode(index, spotIndex) });
     }
     if (spot.kind === 'plank') {
       return this.carriesPlank(index, spot.gap, spot.option)
-        ? say('plankDrop', { label: spot.label })
-        : say('plankGrab', { label: spot.label });
+        ? say('plankDrop', { label: this.propCode(index, spotIndex) })
+        : say('plankGrab', { label: this.propCode(index, spotIndex) });
     }
     if (spot.kind === 'item') {
       if (this.carriesItem(index, spot.left)) {
-        return say('itemDrop', { item: spot.left });
+        return say('itemDrop', { item: this.propCode(index, spotIndex) });
       }
       const on = this.pedestalOf(index, spot.left);
-      return on ? say('itemOn', { place: on }) : say('itemGrab', { item: spot.left });
+      return on
+        ? say('itemOn', { place: on })
+        : say('itemGrab', { item: this.propCode(index, spotIndex) });
     }
     if (spot.kind === 'pedestal') {
       const holder = this.occupant(index, spot.right);
@@ -2458,16 +2504,22 @@ export class ArcadeWalkwayComponent {
           return say('wrongPlace');
         }
         return holder
-          ? say('pedestalSwap', { holder, carried: carried.label, letter: spot.letter })
-          : say('pedestalPut', { carried: carried.label, letter: spot.letter });
+          ? say('pedestalSwap', {
+              holder: this.itemCode(index, holder) ?? '',
+              carried: this.carriedCode(carried),
+              letter: spot.letter,
+            })
+          : say('pedestalPut', { carried: this.carriedCode(carried), letter: spot.letter });
       }
-      return holder ? say('pedestalTake', { holder, letter: spot.letter }) : say('pedestalBring');
+      return holder
+        ? say('pedestalTake', { holder: this.itemCode(index, holder) ?? '', letter: spot.letter })
+        : say('pedestalBring');
     }
     if (spot.kind === 'scroll') {
       const collected = this.collectedOf(index);
       const place = collected.indexOf(spot.item);
       return place === -1
-        ? say('scrollCollect', { item: spot.item, n: collected.length + 1 })
+        ? say('scrollCollect', { item: this.propCode(index, spotIndex), n: collected.length + 1 })
         : say('scrollDone', { n: place + 1 });
     }
     if (spot.kind === 'altar') {
@@ -2478,11 +2530,13 @@ export class ArcadeWalkwayComponent {
         return say('wrongPlace');
       }
       return carried.question === index && carried.gap === spot.gap
-        ? say('plankPut', { carried: carried.label })
+        ? say('plankPut', { carried: this.carriedCode(carried) })
         : say('plankOther');
     }
     const word = this.plankIn(index, spot.gap);
-    return word ? say('plankTake', { word }) : say('plankBring');
+    return word
+      ? say('plankTake', { word: this.plankCode(index, spot.gap) ?? '' })
+      : say('plankBring');
   }
 
   private emitAnswer(index: number, response: unknown): void {
@@ -2553,7 +2607,10 @@ export class ArcadeWalkwayComponent {
     }
     this.confirmingExit.set(false);
     this.stopAutoWalk();
-    this.goToQuestion(index);
+    // HUD numbers are direct shortcuts, independent of ladders and intermediate platforms.
+    this.placeOnGround(this.questionStandX(index, -1));
+    this.facingLeft.set(false);
+    this.openDialog(index);
   }
 
   /** Whether the closing scene of the delivery is playing: the result waits for it. */
@@ -2578,7 +2635,7 @@ export class ArcadeWalkwayComponent {
     if (
       this.art().key === 'LAVA' &&
       this.rescuePending() &&
-      (!this.submitted() || this.outcomes() === null)
+      (!this.submitted() || (this.outcomes() === null && !this.emptySubmission()))
     ) {
       this.lavaCurtainSkipped.set(true);
       this.rescueActive.set(false);
@@ -2633,6 +2690,7 @@ export class ArcadeWalkwayComponent {
     )
       return;
     this.confirmingExit.set(false);
+    this.emptySubmission.set(this.questions().length > 0 && this.answeredCount() === 0);
     if (this.hasSpecialFinale()) {
       this.stopWalking();
       this.stopAutoWalk();
@@ -2926,7 +2984,7 @@ export class ArcadeWalkwayComponent {
     this.markVisited(index);
     this.openIndex.set(null);
     this.scene()?.nativeElement.focus();
-    this.enactAnswer(index, () => this.resumeAutopilot());
+    this.enactAnswer(index, () => this.resumeAutopilot(index));
   }
 
   /**
@@ -2951,7 +3009,7 @@ export class ArcadeWalkwayComponent {
     if (hole) {
       this.talkTo(hole.question);
     } else if (target === 'door') {
-      this.placeOnGround(this.doorX());
+      this.placeOnGround(this.exitStandX());
       this.scene()?.nativeElement.focus();
     } else {
       this.talkTo(target);
@@ -3259,6 +3317,11 @@ export class ArcadeWalkwayComponent {
     this.tourDone.set(true);
     // Jumping back to the ship would hide the outcomes the tour just showed.
     this.tourHold.set(true);
+    if (this.emptySubmission()) {
+      afterNextRender(() => this.finishSign()?.nativeElement.focus({ preventScroll: true }), {
+        injector: this.injector,
+      });
+    }
   }
 
   private stopTour(): void {
@@ -3390,13 +3453,14 @@ export class ArcadeWalkwayComponent {
    * Walks to the next character still to talk to, or to the door. The start, the dialogs and the
    * exit confirmation call it to keep the player going by itself.
    */
-  private resumeAutopilot(): void {
+  private resumeAutopilot(afterIndex?: number): void {
     if (!this.autopilot() || this.submitted() || this.busy() || this.autoFrame !== null) {
       return;
     }
-    const target = this.nextTarget();
+    // Finishing the last question leads to submission; earlier omissions remain in its warning.
+    const target = afterIndex === this.questions().length - 1 ? 'door' : this.nextTarget();
     if (target === 'door') {
-      this.autoWalkTo(this.doorX(), () => this.askToExit());
+      this.autoWalkTo(this.exitStandX(), () => this.askToExit());
     } else {
       this.goToQuestion(target);
     }

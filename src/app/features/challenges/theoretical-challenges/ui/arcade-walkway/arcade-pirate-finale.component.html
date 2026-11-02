@@ -1,6 +1,7 @@
 <img
   class="chest"
-  [src]="art + (submitted() ? '/chest_open.png' : '/chest_closed.png')"
+  [style.bottom.px]="chestBottom()"
+  [src]="art + '/' + chestFile()"
   alt=""
   [style.width.px]="chestSize()"
   [style.left.px]="-chestSize() * 0.5"
@@ -9,7 +10,7 @@
   @if (elapsed() >= 250 && elapsed() < 1600) {
     <img
       class="map"
-      [src]="art + '/treasure_map.png'"
+      [src]="art + '/' + mapFile"
       alt=""
       [style.width.px]="chestSize() * 0.5"
       [style.left.px]="-chestSize() * 0.25"
@@ -28,19 +29,20 @@
   }
   <img
     class="boat"
-    [src]="art + '/boat_0' + boatFrame() + '.png'"
+    [src]="art + '/' + frame().file"
     alt=""
     [style.width.px]="boatWidth()"
     [style.height.px]="boatHeight()"
-    [style.left.px]="boatX()"
-    [style.bottom.px]="boatY()"
+    [style.left.px]="0"
+    [style.bottom.px]="0"
+    [style.transform]="boatTransform()"
   />
   <div
     arcadeActor
     class="passenger player"
     [mode]="'player'"
     [spriteStyle]="sprite()"
-    [facingLeft]="true"
+    [facingLeft]="!departing()"
     [style.left.px]="petX()"
     [style.bottom.px]="petY()"
     [style.--sprite]="petSize() + 'px'"
@@ -48,19 +50,30 @@
   ></div>
   <img
     class="gunwale"
-    [src]="art + '/boat_front_overlay.png'"
+    [style.clip-path]="pixelPreview() ? 'inset(74% 0 0 0)' : null"
+    [src]="art + '/' + frame().front_overlay"
     alt=""
     [style.width.px]="boatWidth()"
     [style.height.px]="boatHeight()"
-    [style.left.px]="boatX()"
-    [style.bottom.px]="boatY()"
+    [style.left.px]="0"
+    [style.bottom.px]="0"
+    [style.transform]="boatTransform()"
   />
-  <img
-    class="splash"
-    [src]="art + '/splash_0' + ((boatFrame() % 3) + 1) + '.png'"
-    alt=""
-    [style.width.px]="boatWidth() * 0.45"
-    [style.left.px]="boatX() + boatWidth() * 0.6"
-    [style.bottom.px]="boatY() - boatHeight() * 0.1"
-  />
+  @if (pixelPreview()) {
+    <span
+      class="water-contact"
+      [style.left.px]="boatX() + boatWidth() * 0.12"
+      [style.width.px]="boatWidth() * 0.76"
+    ></span>
+  } @else if ((elapsed() >= 700 && elapsed() < 1550) || (elapsed() >= 2450 && elapsed() < 3750)) {
+    <img
+      class="splash"
+      [src]="art + '/' + frame().wake"
+      alt=""
+      [style.width.px]="wake().width"
+      [style.height.px]="wake().height"
+      [style.left.px]="wake().x"
+      [style.bottom.px]="wake().y"
+    />
+  }
 }

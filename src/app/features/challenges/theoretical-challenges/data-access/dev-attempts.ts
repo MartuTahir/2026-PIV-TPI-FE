@@ -41,6 +41,9 @@ export const DEV_SPACE_ATTEMPT_ID = 'dev-arcade-space';
 /** The pirate island quiz, with one question of each walking mechanic, in order (HU74, spike). */
 export const DEV_PIRATE_ISLAND_ATTEMPT_ID = 'dev-arcade-pirate-island';
 
+/** Long content across every supported answer type, isolated from the approved demo. */
+export const DEV_PIRATE_STRESS_ATTEMPT_ID = 'dev-arcade-pirate-stress';
+
 /** The cliffs quiz again, in the Japan world (HU74, spike). */
 export const DEV_JAPAN_ATTEMPT_ID = 'dev-arcade-japan';
 
@@ -96,6 +99,7 @@ export const DEV_ATTEMPT_LINKS: readonly { id: string; label: string }[] = [
   { id: DEV_LAVA_ATTEMPT_ID, label: 'Probar arcade: infierno (dev)' },
   { id: DEV_SPACE_ATTEMPT_ID, label: 'Probar arcade: espacio (dev)' },
   { id: DEV_PIRATE_ISLAND_ATTEMPT_ID, label: 'Probar arcade: isla pirata (dev)' },
+  { id: DEV_PIRATE_STRESS_ATTEMPT_ID, label: 'Pirate content stress test (dev)' },
   { id: DEV_JAPAN_LONG_ATTEMPT_ID, label: 'Probar arcade: Japan long content (dev)' },
   { id: DEV_JAPAN_ATTEMPT_ID, label: 'Probar arcade: japón (dev)' },
   { id: DEV_ZOMBIE_ATTEMPT_ID, label: 'Probar arcade: apocalipsis zombie (dev)' },

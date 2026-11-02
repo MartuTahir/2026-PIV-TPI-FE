@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  linkedSignal,
+  output,
+} from '@angular/core';
 
 import { GenericButtonStyle } from '@2026-p4-fe/ui';
 
@@ -35,6 +42,28 @@ export class ArcadeHudComponent {
       outcome: QuestionOutcome | null;
     }[]
   >([]);
+  private readonly currentChipPage = computed(() =>
+    Math.floor(
+      Math.max(
+        0,
+        this.chips().findIndex(chip => chip.current),
+      ) / 10,
+    ),
+  );
+  readonly chipPage = linkedSignal({
+    source: this.currentChipPage,
+    computation: (page: number): number => page,
+  });
+  readonly lastChipPage = computed(() => Math.max(0, Math.ceil(this.chips().length / 10) - 1));
+  readonly visibleChips = computed(() => {
+    const start = Math.min(this.chipPage(), this.lastChipPage()) * 10;
+    return this.chips().slice(start, start + 10);
+  });
+
+  pageChips(direction: number): void {
+    this.chipPage.set(Math.max(0, Math.min(this.chipPage() + direction, this.lastChipPage())));
+  }
+
   readonly canJump = input(false);
   readonly nextLabel = input.required<string>();
 

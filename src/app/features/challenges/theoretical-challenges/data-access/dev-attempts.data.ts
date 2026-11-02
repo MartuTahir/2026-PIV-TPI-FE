@@ -17,6 +17,7 @@ import {
   DEV_LAVA_ATTEMPT_ID,
   DEV_SPACE_ATTEMPT_ID,
   DEV_PIRATE_ISLAND_ATTEMPT_ID,
+  DEV_PIRATE_STRESS_ATTEMPT_ID,
   DEV_JAPAN_ATTEMPT_ID,
   DEV_JAPAN_LONG_ATTEMPT_ID,
   DEV_ZOMBIE_ATTEMPT_ID,
@@ -678,7 +679,116 @@ const JAPAN_LONG_QUESTIONS: DevQuestion[] = [
   },
 ];
 
+/** Synthetic layout copy: intentionally verbose, not an academic assessment. */
+const STRESS_PARAGRAPH =
+  'Caso sintetico de interfaz: revisa cada parrafo completo antes de responder. La pregunta debe poder leerse sin reducir el texto, sin perder palabras contra los adornos y sin desplazar las acciones fuera del panel. Esta explicacion representa un contexto extenso con requisitos, restricciones y excepciones que necesitan conservar su separacion visual. Comprueba que puedes volver al inicio, recorrer todas las opciones y mantener tus selecciones despues de desplazarte. ';
+
+const stressLabel = (label: string): string => `${label} — ${STRESS_PARAGRAPH.repeat(2)}`;
+
+/** Enlarge display text while preserving discriminators, numbers and blank markers. */
+const stressPayload = (payload: unknown): unknown => {
+  if (Array.isArray(payload)) return payload.map(stressPayload);
+  if (!payload || typeof payload !== 'object') return payload;
+  return Object.fromEntries(
+    Object.entries(payload).map(([name, value]) => {
+      if (['options', 'items', 'left', 'right'].includes(name) && Array.isArray(value)) {
+        return [
+          name,
+          value.map((option: unknown): unknown =>
+            typeof option === 'string' ? stressLabel(option) : option,
+          ),
+        ];
+      }
+      if (['text', 'instructions'].includes(name) && typeof value === 'string') {
+        return [name, `${STRESS_PARAGRAPH}\n\n${value}\n\n${STRESS_PARAGRAPH}`];
+      }
+      return [name, stressPayload(value)];
+    }),
+  );
+};
+
+/** Labels are also identities for ordering and matching; keep their keys aligned. */
+const stressKey = (key: DevKey): DevKey => {
+  if (key.kind === 'order') return { ...key, order: key.order.map(stressLabel) };
+  if (key.kind === 'pairs') {
+    return {
+      ...key,
+      pairs: Object.fromEntries(
+        Object.entries(key.pairs).map(([left, right]) => [stressLabel(left), stressLabel(right)]),
+      ),
+    };
+  }
+  if (key.kind === 'cloze') {
+    return { ...key, blanks: key.blanks.map(blank => ({ ...blank, key: stressKey(blank.key) })) };
+  }
+  return key;
+};
+
+/** Two compact controls, both choice modes, then every other supported type. */
+const PIRATE_STRESS_CASES: DevQuestion[] = [
+  ...PIRATE_QUESTIONS.slice(0, 2),
+  ...[
+    {
+      ...JAPAN_LONG_QUESTIONS[0],
+      question: {
+        ...JAPAN_LONG_QUESTIONS[0].question,
+        payload: {
+          multipleAnswers: true,
+          options: Array.from({ length: 6 }, (_, index) =>
+            [
+              `Alternative ${index + 1}: preserve this code and its indentation.`,
+              '```typescript',
+              `const selectedAlternative = ${index + 1};`,
+              'const matchingSubscriptions = subscriptions.filter(subscription => subscription.confirmed && subscription.email.endsWith("@example.edu"));',
+              'for (const subscription of matchingSubscriptions) {',
+              '  notifySubscriber(subscription.email, selectedAlternative);',
+              '}',
+              '```',
+            ].join('\n'),
+          ),
+        },
+      },
+    },
+    FOREST_QUESTIONS[0],
+    ...MACHINE_QUESTIONS,
+    ...FOREST_QUESTIONS.filter(({ question }) =>
+      ['ORDERING', 'MISSING_WORD'].includes(question.type),
+    ),
+    CASTLE_QUESTIONS[1],
+    {
+      ...CASTLE_QUESTIONS[1],
+      question: { ...CASTLE_QUESTIONS[1].question, type: 'RANDOM_MATCHING' },
+    },
+    ...TYPES_QUESTIONS.slice(0, 3),
+    MANY_GAPS_QUESTIONS[1],
+  ].map(({ question, key }, index) => ({
+    question: {
+      ...question,
+      itemVersionId: 9600 + index,
+      statement: `[Layout stress ${question.type}]\n\n${STRESS_PARAGRAPH.repeat(4)}\n\n${question.statement}\n\n${STRESS_PARAGRAPH}`,
+      payload: stressPayload(question.payload),
+    },
+    key: stressKey(key),
+  })),
+];
+
+const PIRATE_STRESS_QUESTIONS: DevQuestion[] = PIRATE_STRESS_CASES.map((entry, index, entries) => {
+  const points = Math.floor(100 / entries.length);
+  return {
+    ...entry,
+    question: {
+      ...entry.question,
+      points: index === entries.length - 1 ? 100 - points * (entries.length - 1) : points,
+    },
+  };
+});
+
 const DEV_QUIZZES: Readonly<Record<string, DevQuiz>> = {
+  [DEV_PIRATE_STRESS_ATTEMPT_ID]: {
+    questions: PIRATE_STRESS_QUESTIONS,
+    presentationMode: 'ARCADE',
+    world: 'PIRATE_ISLAND',
+  },
   [DEV_ATTEMPT_ID]: { questions: CLASSIC_QUESTIONS, presentationMode: 'CLASSIC' },
   [DEV_TYPES_ATTEMPT_ID]: { questions: TYPES_QUESTIONS, presentationMode: 'CLASSIC' },
   [DEV_ARCADE_ATTEMPT_ID]: {
@@ -805,7 +915,8 @@ export const devContent = (attemptId: string, now: Date = new Date()): StudentCo
     questions: quiz.questions.map(({ question }) => question),
     draft: null,
     presentationMode: quiz.presentationMode,
-    closesAt: devDeadline(attemptId, now),
+    // Visual QA must remain editable while inspecting all sixteen long-content cases.
+    closesAt: attemptId === DEV_PIRATE_STRESS_ATTEMPT_ID ? null : devDeadline(attemptId, now),
     serverTime: now.toISOString(),
   };
 };

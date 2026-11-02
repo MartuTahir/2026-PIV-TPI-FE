@@ -1,5 +1,6 @@
 import { expect, vi } from 'vitest';
 
+import { ANSWERABLE_TYPES } from '../ui/theory-question-answer/theory-question-answer.models';
 import { stationOf } from '../ui/arcade-walkway/walkway-stations';
 import {
   DEV_ARCADE_ATTEMPT_ID,
@@ -16,6 +17,7 @@ import {
   DEV_MATCH_ATTEMPT_ID,
   DEV_ORDER_ATTEMPT_ID,
   DEV_PIRATE_ISLAND_ATTEMPT_ID,
+  DEV_PIRATE_STRESS_ATTEMPT_ID,
   DEV_PYRAMIDS_ATTEMPT_ID,
   DEV_SNOW_ATTEMPT_ID,
   DEV_SPACE_ATTEMPT_ID,
@@ -30,6 +32,26 @@ import {
 import { devContent, devScore, devWorld, gradeDevAttempt, DEV_QUIZ_IDS } from './dev-attempts.data';
 
 describe('dev attempts', () => {
+  it('keeps the visual stress attempt untimed without removing ordinary demo deadlines', () => {
+    expect(devContent(DEV_PIRATE_STRESS_ATTEMPT_ID).closesAt).toBeNull();
+    expect(devContent(DEV_PIRATE_ISLAND_ATTEMPT_ID).closesAt).toEqual(expect.any(String));
+  });
+
+  it('covers every supported answer type with isolated long-content pirate fixtures', () => {
+    const content = devContent(DEV_PIRATE_STRESS_ATTEMPT_ID);
+    const long = content.questions.slice(2);
+    expect([...new Set(long.map(question => question.type))].sort()).toEqual(
+      [...ANSWERABLE_TYPES].sort(),
+    );
+    expect(long.every(question => question.statement.length > 2000)).toBe(true);
+    expect(new Set(content.questions.map(question => question.itemVersionId)).size).toBe(
+      content.questions.length,
+    );
+    expect(devWorld(DEV_PIRATE_STRESS_ATTEMPT_ID)).toBe('PIRATE_ISLAND');
+    expect(JSON.stringify(content)).not.toContain('"key"');
+    expect(devContent(DEV_PIRATE_ISLAND_ATTEMPT_ID).questions).toHaveLength(5);
+  });
+
   afterEach(() => vi.restoreAllMocks());
 
   it('keeps the list of ids of the gate and the quizzes of the data in step', () => {
@@ -94,6 +116,7 @@ describe('dev attempts', () => {
       DEV_LAVA_ATTEMPT_ID,
       DEV_SPACE_ATTEMPT_ID,
       DEV_PIRATE_ISLAND_ATTEMPT_ID,
+      DEV_PIRATE_STRESS_ATTEMPT_ID,
       DEV_JAPAN_ATTEMPT_ID,
       DEV_ZOMBIE_ATTEMPT_ID,
       DEV_PYRAMIDS_ATTEMPT_ID,
