@@ -1,3 +1,4 @@
+import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,12 @@ import { NewCasesModalComponent } from './new-cases-modal.component';
 
 describe('NewCasesModalComponent', () => {
   let fixture: ComponentFixture<NewCasesModalComponent>;
+  /** The dialog's own choices are protected: the test drives them as the template does. */
+  const choice = (): { who: WritableSignal<string>; count: WritableSignal<string> } =>
+    fixture.componentInstance as unknown as {
+      who: WritableSignal<string>;
+      count: WritableSignal<string>;
+    };
   const text = (): string => document.body.textContent ?? '';
   const button = (label: string): GenericButton =>
     fixture.debugElement
@@ -54,11 +61,11 @@ describe('NewCasesModalComponent', () => {
     fixture.componentInstance.begin.subscribe(begin);
     fixture.componentRef.setInput('available', true);
     fixture.detectChanges();
-    fixture.componentInstance['who'].set('ai');
+    choice().who.set('ai');
     fixture.detectChanges();
     expect(button('Empezar').disabled()).toBe(true);
-    fixture.componentInstance['who'].set('manual');
-    fixture.componentInstance['count'].set('4');
+    choice().who.set('manual');
+    choice().count.set('4');
     fixture.detectChanges();
     (
       fixture.debugElement

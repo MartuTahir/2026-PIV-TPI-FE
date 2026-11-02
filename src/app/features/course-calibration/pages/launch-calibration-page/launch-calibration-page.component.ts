@@ -97,7 +97,7 @@ function leadRun(group: StabilityGroup): HistoryRun | null {
 function averageDifference(group: StabilityGroup): number | null {
   const values = group.runs.map(run => run.mae_final);
   if (!values.length || !values.every(value => typeof value === 'number')) return null;
-  const sum = (values as number[]).reduce((total, value) => total + value, 0);
+  const sum = values.reduce((total, value) => total + value, 0);
   return Math.round((sum / values.length) * 10) / 10;
 }
 
