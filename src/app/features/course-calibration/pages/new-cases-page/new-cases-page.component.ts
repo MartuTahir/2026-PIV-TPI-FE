@@ -15,9 +15,8 @@ import { GenericButton, GenericCallout, GenericInput, GenericSkeleton } from '@2
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
-import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { blankDraft, CaseDraft, caseProblemCount } from '../../data-access/bundle-draft';
-import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import { authoringErrorCode, RubricAuthoringService } from '../../data-access/rubric-authoring-api';
 import {
   AUTHORING_LIMITS,
@@ -48,7 +47,8 @@ import { CasesEditorComponent } from '../../ui/cases-editor/cases-editor.compone
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NewCasesPageComponent {
-  private readonly facade = inject(CohortContextFacade);
+  /** The course, or the platform for the admin. */
+  private readonly scope = inject(AUTHORING_SCOPE);
   private readonly api = inject(RubricAuthoringService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -56,8 +56,8 @@ export class NewCasesPageComponent {
   private readonly toast = inject(ToastService);
   private readonly query = toSignal(this.route.queryParamMap, { requireSync: true });
 
-  readonly courseId = computed(() => this.facade.cohort()?.id);
-  private readonly packs = inject(CourseRubricPacksService).packsResource(this.courseId);
+  readonly courseId = this.scope.id;
+  private readonly packs = this.scope.rubrics;
 
   /** The published rubric the cases are for; null while it loads or when it does not exist. */
   readonly rubric = computed(
@@ -107,13 +107,7 @@ export class NewCasesPageComponent {
    */
   private lastSent: { content: string; key: string } | null = null;
 
-  readonly launchLink = computed(() => [
-    '/courses',
-    this.courseId() ?? '',
-    'ai-consumption',
-    'calibration',
-    'launch',
-  ]);
+  readonly launchLink = computed(() => [...this.scope.hubLink(), 'launch']);
 
   updateCase(change: { index: number; value: CaseDraft }): void {
     this.cases.update(list =>

@@ -5,6 +5,8 @@ import { I18nPort } from '../../core/i18n';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 
+import { platformAuthoringScope } from './slices/22-institutional-calibration/data-access/platform-authoring-scope';
+
 // Final stub list agreed by the team: each owner only swaps the `loadComponent` of their own line.
 export const ADMIN_ROUTES: Routes = [
   // Screens rendered outside the Backoffice shell. They are listed before it on purpose:
@@ -147,6 +149,27 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./slices/22-institutional-calibration/pages/institutional-launch-page/institutional-launch-page.component').then(
             m => m.InstitutionalLaunchPageComponent,
+          ),
+      },
+      // The teacher's creation flow and new test cases, over the platform authoring (llm-service
+      // P8): the rubric is the institutional template that every course is offered.
+      {
+        path: 'llm/golden-set/create',
+        canMatch: [permissionGuard('viewAiRubricTemplates')],
+        canDeactivate: [unsavedChangesGuard],
+        providers: [platformAuthoringScope()],
+        loadComponent: () =>
+          import('../course-calibration/pages/authoring-flow-page/authoring-flow-page.component').then(
+            m => m.AuthoringFlowPageComponent,
+          ),
+      },
+      {
+        path: 'llm/golden-set/new-cases',
+        canMatch: [permissionGuard('viewAiRubricTemplates')],
+        providers: [platformAuthoringScope()],
+        loadComponent: () =>
+          import('../course-calibration/pages/new-cases-page/new-cases-page.component').then(
+            m => m.NewCasesPageComponent,
           ),
       },
       { path: 'llm/golden-set/profile', redirectTo: 'llm/golden-set', pathMatch: 'full' },

@@ -115,7 +115,12 @@
     }
   </section>
 
-  <app-new-cases-modal [(open)]="newCasesOpen" [rubricName]="rubricName()" [available]="false" />
+  <app-new-cases-modal
+    [(open)]="newCasesOpen"
+    [rubricName]="rubricName()"
+    [available]="true"
+    (begin)="writeCases($event.count)"
+  />
 
   <app-run-detail-drawer
     [(open)]="detailOpen"

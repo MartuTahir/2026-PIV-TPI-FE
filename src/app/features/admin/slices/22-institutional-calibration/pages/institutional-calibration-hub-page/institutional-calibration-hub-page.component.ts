@@ -15,7 +15,13 @@ import {
 import { TPipe } from '../../../../../../core/i18n';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
+import { AuthoringMode } from '../../../../../course-calibration/data-access/authoring-flow.store';
 import { CALIBRATION_HELP } from '../../../../../course-calibration/help-topics';
+import {
+  AuthoringStartModalComponent,
+  ExistingRubricOption,
+  StartSource,
+} from '../../../../../course-calibration/ui/authoring-start-modal/authoring-start-modal.component';
 import { isMissingProfile } from '../../../../data-access/calibration-facade';
 import { InstitutionalGoldenSetsService } from '../../../12-golden-set-cases/data-access/institutional-golden-sets.service';
 import { CalibrationProfileService } from '../../../12-golden-set-profile/data-access/calibration-profile.service';
@@ -50,8 +56,8 @@ interface HubOption {
 /**
  * Backoffice → IA → Calibración: the teacher's hub for the platform. The rubric is the
  * institutional template, the test cases the institutional golden set and "Lanzar calibración"
- * calibrates the evaluator model. The three ways to build it reuse the teacher's flow once
- * llm-service has platform authoring (P8, `/admin/rubric-authoring/*`); until then they say "not yet".
+ * calibrates the evaluator model. The three ways to build it open the teacher's creation flow over
+ * the platform authoring of llm-service (P8, `/admin/rubric-authoring/*`).
  */
 @Component({
   selector: 'app-institutional-calibration-hub-page',
@@ -62,6 +68,7 @@ interface HubOption {
     GenericIcon,
     GenericSkeleton,
     GenericViewToggle,
+    AuthoringStartModalComponent,
     HelpHintComponent,
     RouterLink,
     TPipe,
@@ -126,12 +133,29 @@ export class InstitutionalCalibrationHubPageComponent {
   });
 
   readonly view = signal<ViewMode>(savedView());
-  readonly options: readonly HubOption[] = [
-    { id: 'manual', icon: 'edit', unavailable: 'calibrationFlow.common.notYet' },
-    { id: 'ai', icon: 'bot', unavailable: 'calibrationFlow.common.notYet' },
-    { id: 'external', icon: 'link', unavailable: 'calibrationFlow.common.notYet' },
-    { id: 'launch', icon: 'play', unavailable: '' },
-  ];
+  readonly options = computed<HubOption[]>(() => {
+    const author = this.canManageTemplates() ? '' : 'calibrationFlow.hub.needsWrite';
+    return [
+      { id: 'manual', icon: 'edit', unavailable: author },
+      { id: 'ai', icon: 'bot', unavailable: author },
+      { id: 'external', icon: 'link', unavailable: author },
+      { id: 'launch', icon: 'play', unavailable: '' },
+    ];
+  });
+
+  /** The published institutional templates, to start from one of them. */
+  readonly publishedRubrics = computed<ExistingRubricOption[]>(() =>
+    (this.templates.value()?.items ?? [])
+      .filter(item => item.state === 'PUBLISHED')
+      .map(item => ({
+        id: item.id,
+        name: item.name,
+        version: item.version,
+        active: item.id === this.pair()?.rubricId,
+      })),
+  );
+  readonly startMode = signal<AuthoringMode>('ai');
+  readonly startOpen = signal(false);
 
   setView(mode: ViewMode): void {
     this.view.set(mode);
@@ -145,6 +169,18 @@ export class InstitutionalCalibrationHubPageComponent {
   /** @param option the card the admin picked */
   choose(option: HubOption): void {
     if (option.unavailable) return;
-    void this.router.navigate([INSTITUTIONAL_CALIBRATION_PATH, 'launch']);
+    if (option.id === 'launch') {
+      void this.router.navigate([INSTITUTIONAL_CALIBRATION_PATH, 'launch']);
+      return;
+    }
+    this.startMode.set(option.id);
+    this.startOpen.set(true);
+  }
+
+  /** The starting point was chosen: the creation flow opens on the criteria. */
+  start(choice: { source: StartSource; baseId: string | null }): void {
+    void this.router.navigate([INSTITUTIONAL_CALIBRATION_PATH, 'create'], {
+      queryParams: { mode: this.startMode(), from: choice.baseId ?? undefined },
+    });
   }
 }

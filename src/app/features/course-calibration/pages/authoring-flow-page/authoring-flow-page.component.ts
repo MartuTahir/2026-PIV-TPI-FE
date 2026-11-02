@@ -32,7 +32,6 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
-import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
 import {
   criteriaSignature,
   criterionKeys,
@@ -45,12 +44,11 @@ import {
   AuthoringStep,
   RubricStart,
 } from '../../data-access/authoring-flow.store';
+import { AUTHORING_SCOPE } from '../../data-access/authoring-scope';
 import { AUTHORING_SERVER_SUPPORT } from '../../data-access/authoring-server-support';
 import { bundleFromDraft, DraftProblem, I18nText } from '../../data-access/bundle-draft';
 import { describeBundleError } from '../../data-access/bundle-errors';
 import { failureAnswer } from '../../data-access/calibration.models';
-import { CourseRubricPacksService } from '../../data-access/catalogs-api';
-import { CourseRubricsService } from '../../data-access/course-calibration-api';
 import { clearPendingJob, pendingJobStorage } from '../../data-access/pending-job';
 import { PlatformAiRequest } from '../../data-access/platform-ai-request';
 import {
@@ -141,7 +139,8 @@ export class AuthoringFlowPageComponent {
   readonly store = inject(AuthoringFlowStore);
   readonly request = inject(PlatformAiRequest);
   private readonly api = inject(RubricAuthoringService);
-  private readonly facade = inject(CohortContextFacade);
+  /** The course, or the platform for the admin: same screens, other endpoints. */
+  readonly scope = inject(AUTHORING_SCOPE);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
@@ -152,25 +151,24 @@ export class AuthoringFlowPageComponent {
   protected readonly help = CALIBRATION_HELP;
   protected readonly limits = AUTHORING_LIMITS;
   protected readonly shownProblems = SHOWN_PROBLEMS;
-  readonly courseId = computed(() => this.facade.cohort()?.id);
+  readonly courseId = this.scope.id;
   readonly mode = computed<AuthoringMode>(() => {
     const mode = this.query().get('mode');
     return mode === 'external' || mode === 'manual' ? mode : 'ai';
   });
 
-  private readonly packs = inject(CourseRubricPacksService).packsResource(this.courseId);
-  private readonly templates = inject(CourseRubricsService).templatesResource(
-    () => !!this.courseId(),
-  );
+  private readonly packs = this.scope.rubrics;
+  /** Platform templates a new course rubric may start from; the admin has none. */
+  private readonly templates = this.scope.templates;
   private readonly publishedPacks = computed(() =>
     (this.packs.value()?.items ?? []).filter(item => item.state === 'PUBLISHED'),
   );
 
-  readonly catalogError = computed(() => !!this.packs.error() || !!this.templates.error());
+  readonly catalogError = computed(() => !!this.packs.error() || !!this.templates?.error());
 
   retryCatalogs(): void {
     if (this.packs.error()) this.packs.reload();
-    if (this.templates.error()) this.templates.reload();
+    if (this.templates?.error()) this.templates.reload();
   }
 
   /** Ready once the course and its rubrics are known and the flow has started. */
@@ -205,7 +203,7 @@ export class AuthoringFlowPageComponent {
       if (
         !courseId ||
         !this.packs.value() ||
-        !this.templates.value() ||
+        (this.templates && !this.templates.value()) ||
         this.catalogError() ||
         untracked(this.ready)
       ) {
@@ -246,7 +244,7 @@ export class AuthoringFlowPageComponent {
   /** The latest published platform template: the admin proposes it to every new rubric. */
   readonly proposal = computed(
     () =>
-      [...(this.templates.value()?.items ?? [])].sort((a, b) => b.version - a.version)[0] ?? null,
+      [...(this.templates?.value()?.items ?? [])].sort((a, b) => b.version - a.version)[0] ?? null,
   );
   readonly proposalOpen = signal(false);
 
@@ -312,18 +310,13 @@ export class AuthoringFlowPageComponent {
   readonly stepTitle = computed(() => STEP_TEXT[this.store.step()].title);
   readonly stepHelp = computed(() => this.help[STEP_TEXT[this.store.step()].help]);
 
-  readonly hubLink = computed(() => [
-    '/courses',
-    this.courseId() ?? '',
-    'ai-consumption',
-    'calibration',
-  ]);
+  readonly hubLink = this.scope.hubLink;
 
   // ---- Criteria --------------------------------------------------------------------------
 
   readonly templateOptions = computed<GenericSelectOption[]>(() => {
     this.i18n.lang();
-    const platform = (this.templates.value()?.items ?? []).map(item => ({
+    const platform = (this.templates?.value()?.items ?? []).map(item => ({
       value: PLATFORM_TEMPLATE + item.id,
       label: this.i18n.t('calibrationFlow.criteria.platformTemplate', {
         name: item.name,
@@ -349,7 +342,7 @@ export class AuthoringFlowPageComponent {
     const platform = value.startsWith(PLATFORM_TEMPLATE);
     if (platform) {
       const found = this.templates
-        .value()
+        ?.value()
         ?.items.find(item => item.id === value.slice(PLATFORM_TEMPLATE.length));
       start = found ? rubricStartOf(found) : null;
     } else if (value.startsWith(COURSE_TEMPLATE)) {

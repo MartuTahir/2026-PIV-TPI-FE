@@ -23,6 +23,7 @@ import { provideRoadmapEditor } from '../roadmap/embeds';
 import { ROADMAP_DATA_PROVIDERS } from '../roadmap/roadmap.providers';
 import { IMPORT_QUESTIONS_PATH } from '../challenges/theoretical-challenges/data-access/course-bank';
 import { RANKING_PROVIDERS } from '../ranking/ranking.providers';
+import { courseAuthoringScope } from '../course-calibration/data-access/authoring-scope';
 
 /**
  * Breadcrumb title of a route, from an i18n key. Resolved on each navigation, so it follows the
@@ -737,6 +738,7 @@ export const COURSES_ROUTES: Routes = [
               {
                 // Creating a rubric with the platform AI or another AI (`?mode=ai|external`).
                 path: 'create',
+                providers: [courseAuthoringScope()],
                 title: titleOf('calibrationFlow.routes.create'),
                 canActivate: [
                   cohortCapabilityGuard('createCourseRubric', 'ai-consumption/calibration'),
@@ -770,6 +772,7 @@ export const COURSES_ROUTES: Routes = [
               {
                 // P3: new test cases written by hand for a published rubric.
                 path: 'cases',
+                providers: [courseAuthoringScope()],
                 title: titleOf('calibrationFlow.newCases.title'),
                 canActivate: [
                   cohortCapabilityGuard('startCourseCalibration', 'ai-consumption/calibration'),

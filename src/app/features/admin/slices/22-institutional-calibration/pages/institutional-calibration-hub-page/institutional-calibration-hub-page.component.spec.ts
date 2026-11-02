@@ -91,13 +91,27 @@ describe('InstitutionalCalibrationHubPageComponent', () => {
     expect(host.textContent).toContain('No existe calibración');
   });
 
-  it('opens the launch screen; the three ways to build wait for platform authoring', () => {
+  it('builds with the teacher flow and opens the launch screen', () => {
     const host = render();
     const [manual, ai, external, launch] = buttons(host);
+    const page = fixture.componentInstance;
 
-    expect([manual, ai, external].every(button => button.disabled)).toBe(true);
+    expect([manual, ai, external].some(button => button.disabled)).toBe(false);
+    external.click();
+    expect(page.startOpen()).toBe(true);
+    expect(page.startMode()).toBe('external');
+    page.start({ source: 'blank', baseId: null });
+    expect(navigate).toHaveBeenCalledWith(['/admin/llm/golden-set', 'create'], {
+      queryParams: { mode: 'external', from: undefined },
+    });
     launch.click();
     expect(navigate).toHaveBeenCalledWith(['/admin/llm/golden-set', 'launch']);
+  });
+
+  it('asks for write access before building', () => {
+    const [manual] = buttons(render(PROFILE, EVALUATOR, []));
+
+    expect(manual.disabled).toBe(true);
   });
 
   it('links the templates and the test cases, each one only with its permission', () => {

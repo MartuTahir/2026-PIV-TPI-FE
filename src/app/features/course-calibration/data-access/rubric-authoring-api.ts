@@ -2,6 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { HttpGenericService } from '../../../core/http';
+import { PLATFORM_SCOPE } from './authoring-scope';
 import { failureAnswer } from './calibration.models';
 import { coursePath, idempotent, QUIET_WIRE } from './course-calibration-api';
 import {
@@ -28,13 +29,18 @@ import {
  * the copy-and-paste template for another AI, the platform AI jobs and the confirmation that saves
  * everything and starts the calibration. Every screen explains its own failures, so all requests
  * go without the global error toast. A 404 means the server has the feature switched off.
+ *
+ * Every method takes a scope: a course id, or `PLATFORM_SCOPE` for the admin, whose same routes hang
+ * from `/admin/rubric-authoring/*` and save the institutional template (llm-service P8).
  */
 @Injectable({ providedIn: 'root' })
 export class RubricAuthoringService {
   private readonly http = inject(HttpGenericService);
 
   private path(courseId: string, rest: string): string {
-    return `${coursePath(courseId)}/rubric-authoring/${rest}`;
+    return courseId === PLATFORM_SCOPE
+      ? `/llm/admin/rubric-authoring/${rest}`
+      : `${coursePath(courseId)}/rubric-authoring/${rest}`;
   }
 
   previewPrompt(
@@ -142,7 +148,9 @@ export class RubricAuthoringService {
     idempotencyKey: string,
   ): Observable<GoldenSetConfirmation> {
     return this.http.post<GoldenSetConfirmation>(
-      `${coursePath(courseId)}/rubric-packs/${encodeURIComponent(rubricVersionId)}/golden-set-confirmations`,
+      courseId === PLATFORM_SCOPE
+        ? `/llm/admin/rubric-templates/${encodeURIComponent(rubricVersionId)}/golden-set-confirmations`
+        : `${coursePath(courseId)}/rubric-packs/${encodeURIComponent(rubricVersionId)}/golden-set-confirmations`,
       input,
       idempotent(idempotencyKey, QUIET_WIRE),
     );

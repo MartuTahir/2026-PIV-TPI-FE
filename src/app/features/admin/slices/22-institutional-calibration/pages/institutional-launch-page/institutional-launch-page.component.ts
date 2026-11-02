@@ -7,6 +7,8 @@ import {
   linkedSignal,
   signal,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
 import { concatMap, defer, finalize, interval, Observable, of } from 'rxjs';
 
 import {
@@ -107,6 +109,8 @@ export class InstitutionalLaunchPageComponent {
   private readonly profileApi = inject(CalibrationProfileService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly router = inject(Router);
+  private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
   protected readonly help = CALIBRATION_HELP;
   protected readonly pageSize = PAGE_SIZE;
@@ -199,8 +203,14 @@ export class InstitutionalLaunchPageComponent {
       });
   }
 
-  /** The teacher's "Casos de prueba nuevos" dialog; saving them waits for platform authoring (P8). */
+  /** The teacher's "Casos de prueba nuevos": written by hand for the chosen template (P8). */
   readonly newCasesOpen = signal(false);
+
+  writeCases(count: number): void {
+    void this.router.navigate([INSTITUTIONAL_CALIBRATION_PATH, 'new-cases'], {
+      queryParams: { rubric: this.rubricId(), count },
+    });
+  }
   readonly rubricName = computed(() =>
     versionLabel(this.published().find(item => item.id === this.rubricId())),
   );
@@ -334,6 +344,9 @@ export class InstitutionalLaunchPageComponent {
   });
 
   constructor() {
+    // `?run=` (a just created rubric or set of cases) opens that run once.
+    const wanted = this.query().get('run');
+    if (wanted) this.openRun(wanted);
     // A run takes minutes: the history and the open detail follow it while one is going.
     const refresh = interval(REFRESH_MS).subscribe(() => {
       const running = this.allRuns().some(

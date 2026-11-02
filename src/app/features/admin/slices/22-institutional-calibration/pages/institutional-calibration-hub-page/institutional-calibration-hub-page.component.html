@@ -65,7 +65,7 @@
   </div>
 
   <ul class="options" [class.options-list]="view() === 'list'">
-    @for (option of options; track option.id) {
+    @for (option of options(); track option.id) {
       <li>
         <generic-card padding="md" class="option" [class.option-off]="!!option.unavailable">
           <div class="option-body">
@@ -100,6 +100,14 @@
       </li>
     }
   </ul>
+
+  <app-authoring-start-modal
+    [(open)]="startOpen"
+    [mode]="startMode()"
+    [rubrics]="publishedRubrics()"
+    [nextVersionAvailable]="true"
+    (started)="start($event)"
+  />
 
   <nav class="page-links" [attr.aria-label]="'admin.institutionalCalibration.relatedLinks' | t">
     @if (canManageTemplates()) {

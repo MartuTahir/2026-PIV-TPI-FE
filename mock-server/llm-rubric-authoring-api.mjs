@@ -253,7 +253,7 @@ function parsePasted(text) {
 }
 
 export function registerRubricAuthoringMock(
-  app,
+  server,
   { route, send, problem, replay, remember, scenario, startCalibration },
 ) {
   const authoringOf = (state, actor) => {
@@ -263,6 +263,22 @@ export function registerRubricAuthoringMock(
     return actors.get(id);
   };
   const base = '/api/llm/courses/:courseId/rubric-authoring';
+  // The admin's platform authoring (llm-service P8) answers the same routes under
+  // /admin/rubric-authoring, as the course "platform". Its confirmation is registered apart
+  // (llm-calibration-api): it saves the institutional template and golden set.
+  const adminBase = '/api/llm/admin/rubric-authoring';
+  const asPlatform = (req, res, next) => {
+    req.params.courseId = 'platform';
+    next();
+  };
+  const twice =
+    method =>
+    (path, ...handlers) => {
+      server[method](path, ...handlers);
+      if (path.startsWith(base) && !path.endsWith('/confirmations'))
+        server[method](path.replace(base, adminBase), asPlatform, ...handlers);
+    };
+  const app = { get: twice('get'), post: twice('post') };
 
   /** Every endpoint 404s when the feature is off, like the real flag. */
   const on = handler =>
