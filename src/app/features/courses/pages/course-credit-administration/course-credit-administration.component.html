@@ -110,6 +110,7 @@
       </fieldset>
       <div class="fields">
         <generic-input
+          data-credit-amount
           [label]="t(mode() === 'topUp' ? 'amount' : 'amountAllocation')"
           [(value)]="credits"
           [hint]="amountError() ? '' : t('amountHint')"

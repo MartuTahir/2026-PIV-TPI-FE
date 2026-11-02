@@ -2,6 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -86,6 +89,8 @@ export class CourseCreditAdministrationComponent {
   readonly i18n = inject(I18nPort);
   private readonly commands = inject(CourseCreditCommandsService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly reviewed = signal<CourseCreditCommand | null>(null);
   readonly mode = signal<CourseCreditCommand['mode']>('topUp');
   readonly credits = signal('');
@@ -282,6 +287,29 @@ export class CourseCreditAdministrationComponent {
   clearSelection(): void {
     if (!this.editable()) return;
     this.selected.set([]);
+  }
+  /**
+   * Chooses one student alone, from their row or their detail, and brings the form into view with
+   * the amount ready, so the professor does not search again for the student they were looking at.
+   *
+   * @param id student to choose; only an active student of the roster can receive credits.
+   * @returns whether the student was chosen.
+   */
+  choose(id: string): boolean {
+    if (!this.editable() || !this.students().some(student => student.id === id)) return false;
+    this.selected.set([id]);
+    this.query.set('');
+    afterNextRender(
+      () => {
+        const host = this.host.nativeElement;
+        host.scrollIntoView?.({ block: 'start' });
+        host.querySelector<HTMLInputElement>('[data-credit-amount] input')?.focus({
+          preventScroll: true,
+        });
+      },
+      { injector: this.injector },
+    );
+    return true;
   }
   review(): void {
     this.submitted.set(true);

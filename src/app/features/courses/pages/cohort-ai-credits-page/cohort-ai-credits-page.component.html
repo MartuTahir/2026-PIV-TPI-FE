@@ -230,6 +230,17 @@
           <ng-template genericTableCell="allocatedRank" let-row>{{ row.allocated }}</ng-template>
           <ng-template genericTableCell="consumedRank" let-row>{{ row.consumed }}</ng-template>
           <ng-template genericTableCell="availableRank" let-row>{{ row.available }}</ng-template>
+          <ng-template genericTableCell="actions" let-row>
+            <generic-button
+              variant="ghost"
+              size="sm"
+              [disabled]="!canCharge(row.id)"
+              [ariaLabel]="'courseAiCredits.students.chargeFor' | t: { name: row.name }"
+              (click)="charge(row.id)"
+            >
+              {{ 'courseAiCredits.students.charge' | t }}
+            </generic-button>
+          </ng-template>
         </generic-table>
         @if (filtered().length > pageSize) {
           <div class="pagination">

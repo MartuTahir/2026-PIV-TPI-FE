@@ -74,6 +74,34 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(page.recipientError()).toContain('al menos un alumno');
     expect(page.confirming()).toBe(false);
   });
+  it('chooses one student alone from outside and leaves the amount ready to type', async () => {
+    await create();
+    const page = fixture.componentInstance;
+    page.selected.set(['b']);
+    page.query.set('br');
+    expect(page.choose('a')).toBe(true);
+    expect(page.recipients()).toEqual(['a']);
+    expect(page.query()).toBe('');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const amount = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-credit-amount] input',
+    );
+    expect(amount).not.toBeNull();
+    expect(document.activeElement).toBe(amount);
+  });
+
+  it('never chooses from outside a student who cannot receive credits, nor while locked', async () => {
+    await create();
+    const page = fixture.componentInstance;
+    expect(page.choose('gone')).toBe(false);
+    expect(page.recipients()).toEqual([]);
+    fixture.componentRef.setInput('canWrite', false);
+    fixture.detectChanges();
+    expect(page.choose('a')).toBe(false);
+    expect(page.recipients()).toEqual([]);
+  });
+
   it('chooses everyone once even when the roster repeats a student', async () => {
     await create();
     fixture.componentRef.setInput('students', [
