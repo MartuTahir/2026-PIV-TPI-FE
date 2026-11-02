@@ -13789,8 +13789,8 @@
       "failure": {
         "forbiddenTitle": "Sem acesso a este curso",
         "forbiddenMessage": "Você não tem permissão para ver o painel deste curso.",
-        "notFoundTitle": "Curso não encontrado",
-        "notFoundMessage": "Não existe nenhum curso com esse identificador. Verifique e tente novamente.",
+        "notFoundTitle": "Não encontramos este curso no painel",
+        "notFoundMessage": "O curso não está disponível no painel: pode não existir, ainda não ter dados ou você pode não ter acesso. Confira o curso selecionado.",
         "badRequestTitle": "Identificador de curso inválido",
         "badRequestMessage": "O identificador do curso não é válido. Verifique e tente novamente.",
         "genericTitle": "Não foi possível carregar o painel",
