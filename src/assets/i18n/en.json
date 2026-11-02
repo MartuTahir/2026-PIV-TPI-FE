@@ -26082,6 +26082,10 @@
         "label": "Root folder",
         "hint": "A relative folder without “..”. It cannot match the folder of another component or sit inside it."
       },
+      "exampleEndpoints": {
+        "label": "I want example endpoints",
+        "hint": "Also copies the example endpoints the template ships. It only affects this component and never enters the composition."
+      },
       "noTechnology": "Components cannot be added right now: no technologies are available.",
       "add": "Add",
       "adding": "Adding…",

@@ -26082,6 +26082,10 @@
         "label": "Carpeta raíz",
         "hint": "Carpeta relativa, sin “..”. No puede coincidir con la de otro componente ni quedar dentro de ella."
       },
+      "exampleEndpoints": {
+        "label": "Quiero endpoints de ejemplo",
+        "hint": "Copia también los endpoints de ejemplo que trae la plantilla. Solo afecta a este componente y nunca entra en la composición."
+      },
       "noTechnology": "Por ahora no se pueden agregar componentes: no hay tecnologías disponibles.",
       "add": "Agregar",
       "adding": "Agregando…",

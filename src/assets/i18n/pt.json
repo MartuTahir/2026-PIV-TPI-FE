@@ -26186,6 +26186,10 @@
         "label": "Pasta raiz",
         "hint": "Pasta relativa, sem “..”. Não pode coincidir com a de outro componente nem ficar dentro dela."
       },
+      "exampleEndpoints": {
+        "label": "Quero endpoints de exemplo",
+        "hint": "Copia também os endpoints de exemplo que a plantilha traz. Afeta apenas este componente e nunca entra na composição."
+      },
       "noTechnology": "No momento não é possível adicionar componentes: não há tecnologias disponíveis.",
       "add": "Adicionar",
       "adding": "Adicionando…",
