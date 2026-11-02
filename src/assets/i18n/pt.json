@@ -15559,7 +15559,8 @@
       "otherSession": {
         "prefix": "Você está logado como",
         "middle": "; esse convite é para",
-        "suffix": "."
+        "suffix": ".",
+        "unknown": "Há outra sessão aberta neste navegador."
       },
       "loggingOut": "Saindo…",
       "logoutAndContinue": "Sair e continuar",

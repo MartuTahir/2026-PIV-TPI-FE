@@ -15562,7 +15562,8 @@
       "otherSession": {
         "prefix": "You are signed in as",
         "middle": "; this invitation is for",
-        "suffix": "."
+        "suffix": ".",
+        "unknown": "Another session is open in this browser."
       },
       "loggingOut": "Signing out…",
       "logoutAndContinue": "Sign out and continue",
