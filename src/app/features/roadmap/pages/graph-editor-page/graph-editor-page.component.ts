@@ -3373,14 +3373,18 @@ export class GraphEditorPageComponent implements LeaveConfirmable {
     this.selectedId.set(node.id);
     this.closeEdgeEditor(false);
     this.openContextualPanel();
-    const owner = this.nodesById().get(node.id);
-    if (owner) {
-      this.announce('graphEditor.announce.selected', {
-        name: owner.name,
-        unit: owner.unitName,
-        rule: this.summary() || this.i18n.t('requirementsPicker.summaryEmpty'),
-      });
-    }
+    queueMicrotask(() => {
+      if (this.selectedId() !== node.id || this.selectedRelationKey() || this.selectedUnitId())
+        return;
+      const owner = this.nodesById().get(node.id);
+      if (owner) {
+        this.announce('graphEditor.announce.selected', {
+          name: owner.name,
+          unit: owner.unitName,
+          rule: this.summary() || this.i18n.t('requirementsPicker.summaryEmpty'),
+        });
+      }
+    });
   }
 
   /** The draft as the wire rule, with the leaves in course order (not the order they were added). */

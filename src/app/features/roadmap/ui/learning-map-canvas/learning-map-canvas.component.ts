@@ -398,6 +398,8 @@ export class LearningMapCanvasComponent {
    */
   readonly batchSelectedKeys = input<readonly string[]>([]);
   readonly selectedId = input<string | null>(null);
+  /** Retains the visible summary card while an edge or section inspector is open. */
+  readonly layoutSelectedId = input<string | null | undefined>(undefined);
   /** Selected relation: only it and its two ends stay at full strength; its label always shows. */
   readonly selectedRelationKey = input<string | null>(null);
   /** Selected unit: its region is outlined and its name button pressed; nothing else dims. */
@@ -438,6 +440,11 @@ export class LearningMapCanvasComponent {
     reason: string;
     valid: boolean;
   } | null>(null);
+  // A press alone is not a visual drag; avoid invalidating every card until the threshold.
+  protected readonly activeNodeMove = computed(() => {
+    const move = this.nodeMove();
+    return move?.moved ? move : null;
+  });
   private suppressNodeClick = false;
   private longPress: {
     pointerId: number;
@@ -584,40 +591,58 @@ export class LearningMapCanvasComponent {
   });
 
   /** Nodes of each region that its current view shows. */
-  protected readonly visibleNodes = computed(() => {
-    const map = new Map<string, readonly LearningMapNode[]>();
-    const withPrerequisite = new Set(
-      this.relations()
-        .filter(relation => relation.kind === 'requires')
-        .map(relation => relation.targetId),
-    );
-    const selected = this.selectedId();
-    for (const unit of this.units()) {
-      const view = this.viewOf(unit);
-      if (view === 'collapsed') {
-        map.set(unit.id, []);
-        continue;
-      }
-      if (view === 'expanded') {
-        map.set(unit.id, unit.nodes);
-        continue;
-      }
-      // Possible entry points (no prerequisite) and landmarks first, in display order; the
-      // selected node always stays so the focus never points at a hidden card.
-      const picked = new Set<string>();
-      if (selected && unit.nodes.some(node => node.id === selected)) picked.add(selected);
-      const preferred = unit.nodes.filter(node => node.landmark || !withPrerequisite.has(node.id));
-      for (const node of [...preferred, ...unit.nodes]) {
-        if (picked.size >= SUMMARY_SIZE) break;
-        picked.add(node.id);
-      }
-      map.set(
-        unit.id,
-        unit.nodes.filter(node => picked.has(node.id)),
+  protected readonly visibleNodes = computed(
+    () => {
+      const map = new Map<string, readonly LearningMapNode[]>();
+      const withPrerequisite = new Set(
+        this.relations()
+          .filter(relation => relation.kind === 'requires')
+          .map(relation => relation.targetId),
       );
-    }
-    return map;
-  });
+      const layoutSelection = this.layoutSelectedId();
+      const selected = layoutSelection === undefined ? this.selectedId() : layoutSelection;
+      for (const unit of this.units()) {
+        const view = this.viewOf(unit);
+        if (view === 'collapsed') {
+          map.set(unit.id, []);
+          continue;
+        }
+        if (view === 'expanded') {
+          map.set(unit.id, unit.nodes);
+          continue;
+        }
+        // Possible entry points (no prerequisite) and landmarks first, in display order; the
+        // selected node always stays so the focus never points at a hidden card.
+        const picked = new Set<string>();
+        if (selected && unit.nodes.some(node => node.id === selected)) picked.add(selected);
+        const preferred = unit.nodes.filter(
+          node => node.landmark || !withPrerequisite.has(node.id),
+        );
+        for (const node of [...preferred, ...unit.nodes]) {
+          if (picked.size >= SUMMARY_SIZE) break;
+          picked.add(node.id);
+        }
+        map.set(
+          unit.id,
+          unit.nodes.filter(node => picked.has(node.id)),
+        );
+      }
+      return map;
+    },
+    {
+      // Selection only changes layout when it actually changes a summary's visible cards.
+      equal: (previous, current) =>
+        previous.size === current.size &&
+        [...previous].every(([id, nodes]) => {
+          const next = current.get(id);
+          return (
+            !!next &&
+            nodes.length === next.length &&
+            nodes.every((node, index) => node === next[index])
+          );
+        }),
+    },
+  );
 
   /**
    * Viewport proportion the packing aims at, rounded so small resizes do not reflow the map; 1.6
@@ -1032,11 +1057,11 @@ export class LearningMapCanvasComponent {
         : 0;
   });
 
-  protected readonly drawn = computed<DrawnRelation[]>(() => {
+  // Routing is independent of selection, hover and zoom. Keep its expensive obstacle search
+  // cached while the presentation layer updates emphasis and labels.
+  private readonly routed = computed(() => {
     const layout = this.layout();
     const units = this.unitOfNode();
-    const focus = this.focus();
-    const zoom = this.labelZoom();
     const groups = new Map<
       string,
       {
@@ -1184,6 +1209,13 @@ export class LearningMapCanvasComponent {
       if (!routes.has(route.id)) routes.set(route.id, route);
     }
     const inputsById = new Map(routeInputs.map(input => [input.id, input]));
+    return { ordered, routes, inputsById };
+  });
+
+  protected readonly drawn = computed<DrawnRelation[]>(() => {
+    const { ordered, routes, inputsById } = this.routed();
+    const focus = this.focus();
+    const zoom = this.labelZoom();
     const placed: MapRect[] = [];
     const labelledBuses = new Set<string>();
     const selectedRelation = this.selectedRelationKey();
@@ -2249,8 +2281,9 @@ export class LearningMapCanvasComponent {
     if (drag?.pointerId !== event.pointerId) return;
     const moved = drag.moved || Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 4;
     if (moved) this.closePopover();
+    if (!moved) return;
     const point = this.toWorld(event.clientX, event.clientY);
-    const targetSectionId = moved ? (this.sectionAt(point)?.id ?? null) : null;
+    const targetSectionId = this.sectionAt(point)?.id ?? null;
     const targetNodeId = this.nodeAt(point);
     const targetUnit = this.units().find(unit => unit.id === targetSectionId);
     const nodes = targetUnit?.nodes.filter(node => node.id !== drag.nodeId) ?? [];

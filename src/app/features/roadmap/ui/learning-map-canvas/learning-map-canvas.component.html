@@ -39,8 +39,8 @@
     (pointerup)="onPointerUp($event)"
     (pointercancel)="onPointerCancel($event)"
   >
-    @if (nodeMove()?.moved && nodeMove()?.reason) {
-      <p class="move-feedback" role="status">{{ nodeMove()?.reason }}</p>
+    @if (activeNodeMove()?.moved && activeNodeMove()?.reason) {
+      <p class="move-feedback" role="status">{{ activeNodeMove()?.reason }}</p>
     }
     <div
       class="world"
@@ -60,8 +60,10 @@
           [class.is-selected]="
             selectedUnitId() === unit.id || batchSelectedKeys().includes('section:' + unit.id)
           "
-          [class.is-move-target]="nodeMove()?.targetSectionId === unit.id"
-          [class.is-move-invalid]="nodeMove()?.targetSectionId === unit.id && !nodeMove()?.valid"
+          [class.is-move-target]="activeNodeMove()?.targetSectionId === unit.id"
+          [class.is-move-invalid]="
+            activeNodeMove()?.targetSectionId === unit.id && !activeNodeMove()?.valid
+          "
           [class.is-edge-end]="isEdgeEndpoint(unit.id)"
           [style.left.px]="regionRect(unit.id).x"
           [style.top.px]="regionRect(unit.id).y"
@@ -139,7 +141,9 @@
               @for (node of visibleNodes().get(unit.id) ?? []; track node.id) {
                 <li
                   class="card-slot"
-                  [class.is-dragging]="nodeMove()?.nodeId === node.id && nodeMove()?.moved"
+                  [class.is-dragging]="
+                    activeNodeMove()?.nodeId === node.id && activeNodeMove()?.moved
+                  "
                   [style.transform]="moveShift(node.id)"
                   [class.is-selected]="selectedId() === node.id"
                   [class.is-connecting]="
@@ -158,7 +162,9 @@
                     variant="secondary"
                     class="card"
                     [class.is-manual-editing]="manualEditing()"
-                    [class.is-moving]="nodeMove()?.nodeId === node.id && nodeMove()?.moved"
+                    [class.is-moving]="
+                      activeNodeMove()?.nodeId === node.id && activeNodeMove()?.moved
+                    "
                     [class.is-circle]="nodeShape() === 'circle'"
                     [attr.data-node]="node.id"
                     [attr.data-emphasis]="nodeEmphasis(node.id)"
