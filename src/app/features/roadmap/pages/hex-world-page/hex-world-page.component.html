@@ -792,7 +792,7 @@
     } @else if (nearNpc(); as npc) {
       <app-hex-npc-prompt
         [emoji]="npc.character.emoji"
-        [characterName]="npc.character.name | t"
+        [characterName]="npc.character.displayName ?? (npc.character.name | t)"
         (talk)="openTalk()"
       />
     } @else if (nearMarket()) {
