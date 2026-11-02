@@ -24899,6 +24899,33 @@
     "saved": "Respuesta guardada: {{ text }}"
   },
   "rubricAuthoring": {
+    "mandatory": {
+      "BUG_FIXING": {
+        "title": "Condición obligatoria: corregir el error sin romper lo que ya funcionaba",
+        "condition1": "Todos los tests que fallaban con el código original deben pasar.",
+        "condition2": "Todos los tests que ya pasaban con el código original deben seguir ejecutándose y pasando. Aplica a los intentos que empiecen desde ahora; los anteriores se corrigen con la regla que tenían al empezar."
+      },
+      "REFACTORING": {
+        "title": "Condición obligatoria: conservar el comportamiento y alcanzar la mejora configurada",
+        "condition1": "Todos los tests de regresión deben ejecutarse y pasar.",
+        "condition2": "La complejidad debe mejorar y el estilo no puede empeorar más de lo que permite la política.",
+        "thresholds": "Mejora mínima de complejidad: {{ improvement }} %. Empeoramiento máximo de estilo: {{ regression }} %.",
+        "noThresholds": "Los umbrales se leen de tests/refactoring.yml. Probá el borrador para ver los que se aplican.",
+        "editPolicy": "Editar la política"
+      },
+      "reference": {
+        "label": "Referencia del código inicial:",
+        "ready": "lista.",
+        "pending": "se está calculando.",
+        "notRun": "todavía no se calculó. Guardá la plantilla para validarla.",
+        "stale": "está desactualizada: la plantilla cambió desde que se calculó.",
+        "invalid": "no es válida: el código inicial o sus tests tienen un problema. Corregilo y guardá de nuevo.",
+        "failed": "no se pudo leer o calcular por un problema del servicio, no del código. Reintentá más tarde."
+      },
+      "lead": "Para aprobar, el intento debe cumplir las dos cosas, sin importar el puntaje.",
+      "cannotBeDisabled": "Ningún peso, preset, perfil de la biblioteca ni criterio de IA puede desactivar estas condiciones.",
+      "additionalScoring": "Los pesos y criterios de abajo suman puntaje además de estas condiciones: hay que cumplir ambas cosas."
+    },
     "plan": {
       "title": "Tu plan",
       "groupSystem": "Las corrige el sistema",

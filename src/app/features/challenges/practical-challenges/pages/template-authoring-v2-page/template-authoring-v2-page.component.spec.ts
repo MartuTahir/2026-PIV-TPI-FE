@@ -2794,6 +2794,66 @@ describe('TemplateAuthoringV2PageComponent', () => {
       expect(page().querySelector('[data-testid="action-group-tests"]')).toBeNull();
     });
 
+    it('tells the mandatory panel what the starter run is and the thresholds of the draft', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      givenPreview({ status: 'READY', minComplexityImprovementPct: 12, maxStyleRegressionPct: 3 });
+      renderRefactoring();
+
+      expect(fixture.componentInstance.mandatoryReferenceRun()).toBe('ready');
+      expect(fixture.componentInstance.mandatoryMinComplexityPct()).toBe(12);
+      expect(fixture.componentInstance.mandatoryMaxStylePct()).toBe(3);
+    });
+
+    it('does not report thresholds before any preview exists', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+
+      expect(fixture.componentInstance.mandatoryMinComplexityPct()).toBeNull();
+      expect(fixture.componentInstance.mandatoryMaxStylePct()).toBeNull();
+    });
+
+    it('keeps an invalid starter run apart from a run that failed', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      const change = givenChangingBaseline({ status: 'INVALID' });
+      renderRefactoring();
+      expect(fixture.componentInstance.mandatoryReferenceRun()).toBe('invalid');
+
+      change({ status: 'FAILED' });
+      expect(fixture.componentInstance.mandatoryReferenceRun()).toBe('failed');
+    });
+
+    it('opens the existing policy file in the content tab instead of editing thresholds in place', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'tests/refactoring.yml', content: 'schema_version: 1' },
+      ]);
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+
+      fixture.componentInstance.openRefactoringPolicy();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.activeTab()).toBe('content');
+      expect(fixture.componentInstance.selectedPath()).toBe('tests/refactoring.yml');
+    });
+
+    it('goes to the content tab without inventing a policy file that does not exist', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring();
+      fixture.componentInstance.selectTab('rubric');
+      fixture.detectChanges();
+
+      fixture.componentInstance.openRefactoringPolicy();
+
+      expect(fixture.componentInstance.activeTab()).toBe('content');
+      expect(fixture.componentInstance.selectedPath()).not.toBe('tests/refactoring.yml');
+    });
+
     it('keeps the saved validation and its actions in the header outside the content tab', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
@@ -3198,14 +3258,18 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
-    it('previews the draft with the non-test editor files only', () => {
+    it('previews the complete editor draft, tests included', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       renderRefactoring();
 
       fixture.componentInstance.rerunRefactoringBaseline();
 
       const [previewFiles, previewSignature] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
-      expect(previewFiles).toEqual([{ path: 'Main.java', content: 'class Main {}' }]);
+      expect(previewFiles).toEqual([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'tests/PrivateTest.java', content: 'class PrivateTest {}' },
+        { path: 'src/test/java/MainTest.java', content: 'class MainTest {}' },
+      ]);
       expect(typeof previewSignature).toBe('string');
     });
 
@@ -3395,7 +3459,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       );
     });
 
-    it('names a production file under a tests folder before sending it', () => {
+    it('sends a file under a tests folder too, since the complete draft includes the tests', () => {
       fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
       givenBaseline({ status: 'READY' });
       renderRefactoring([
@@ -3405,10 +3469,26 @@ describe('TemplateAuthoringV2PageComponent', () => {
 
       fixture.componentInstance.rerunRefactoringBaseline();
 
+      expect(toast.error).not.toHaveBeenCalled();
+      const [previewFiles] = api.rerunRefactoringBaseline.mock.calls[0] ?? [];
+      expect(previewFiles).toEqual([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: 'src/main/java/app/tests/Helper.java', content: 'class Helper {}' },
+      ]);
+    });
+
+    it('still refuses an unsafe path before sending the draft', () => {
+      fixture = TestBed.createComponent(TemplateAuthoringV2PageComponent);
+      givenBaseline({ status: 'READY' });
+      renderRefactoring([
+        { path: 'Main.java', content: 'class Main {}' },
+        { path: '../outside.java', content: 'class Outside {}' },
+      ]);
+
+      fixture.componentInstance.rerunRefactoringBaseline();
+
       expect(api.rerunRefactoringBaseline).not.toHaveBeenCalled();
-      expect(toast.error).toHaveBeenCalledWith(
-        'El archivo src/main/java/app/tests/Helper.java está dentro de una carpeta tests, que el backend reserva para los tests. Movelo fuera de tests/ antes de probar el borrador.',
-      );
+      expect(toast.error).toHaveBeenCalled();
     });
 
     it('explains when the preview needs the template saved first', () => {
@@ -3460,7 +3540,7 @@ describe('TemplateAuthoringV2PageComponent', () => {
       fixture.componentInstance.rerunRefactoringBaseline();
 
       expect(toast.error).toHaveBeenCalledWith(
-        'El borrador fue rechazado. Revisá las rutas y los límites de los archivos; esta prueba usa los tests privados guardados.',
+        'El borrador fue rechazado. Revisá que tenga código, el test privado, tests/grading.yml y tests/refactoring.yml, y las rutas y los límites de los archivos. No se guardó nada.',
       );
       expect(fixture.componentInstance.rerunningRefactoringBaseline()).toBe(false);
     });
