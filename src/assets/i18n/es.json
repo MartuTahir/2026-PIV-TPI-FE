@@ -5530,7 +5530,6 @@
         }
       },
       "splitEvenlyTitle": "Divide el 100 en partes iguales entre todas las preguntas y libera los puntajes que habías fijado.",
-      "splitEvenlyHelp": "¿Qué hace «Repartir equitativamente»?",
       "automaticHint": "Puntaje automático: se reparte solo. Tocá para fijarlo",
       "fixedHint": "Puntaje fijo. Tocá para devolverlo al reparto automático",
       "steps": {
@@ -7692,7 +7691,6 @@
         "createTitle": "Crear cofre",
         "createSubtitle": "Configurá un cofre con premios del catálogo y sus probabilidades.",
         "editTitle": "Editar cofre",
-        "editSubtitle": "Modificá la configuración del cofre.",
         "backToSection": "Volver a cofres",
         "createFailedTitle": "No se pudo crear el cofre",
         "editFailedTitle": "No se pudo actualizar el cofre",
@@ -7770,7 +7768,6 @@
           "showProbabilitiesLabel": "Mostrar probabilidades a los estudiantes",
           "showProbabilitiesHint": "Los estudiantes podrán ver las probabilidades de cada premio antes de abrir el cofre.",
           "weightsSectionTitle": "Pesos de rareza",
-          "weightsSectionDescription": "Distribuí los pesos para cada categoría de rareza (predeterminado 60/25/12/3).",
           "weightCommon": "Común",
           "weightRare": "Rara",
           "weightEpic": "Épica",
@@ -7781,7 +7778,6 @@
           "limitMaxError": "Ingresá un número entero de 1 a 999.",
           "limitPeriodLabel": "Período",
           "prizesSectionTitle": "Premios disponibles",
-          "prizesSectionDescription": "Seleccioná ofertas del curso de tipo equipamiento o vida para incluir como premios.",
           "addPrize": "Agregar premio",
           "selectOfferPlaceholder": "Seleccionar oferta...",
           "noOffersAvailable": "No hay ofertas de equipamiento o vida disponibles en este curso.",
@@ -11940,7 +11936,6 @@
           }
         },
         "monitor": {
-          "pageDescription": "Muestra si los eventos que envían los demás sistemas de la plataforma llegan y se guardan bien, qué falló y qué hacer.",
           "close": "Cerrar",
           "updatedAt": "Actualizado a las {{ time }}",
           "overviewStale": "No se pudo actualizar. Los datos son de las {{ time }}.",
@@ -13866,8 +13861,7 @@
         "platformDetail": "Los alumnos de todos los cursos. Un alumno inscripto en dos cursos aparece una vez por curso."
       },
       "courseForm": {
-        "course": "Curso",
-        "pickedHint": "El panel se abre al elegir el curso."
+        "course": "Curso"
       },
       "summary": {
         "label": "Resumen del curso",
@@ -33368,7 +33362,6 @@
       "addSelected": "Agregar ({{ n }})",
       "countOne": "{{ n }} requisito",
       "countMany": "{{ n }} requisitos",
-      "info": "Más información",
       "pickerTitle": "Agregar requisito",
       "searchLabel": "Buscar nodo",
       "searchPlaceholder": "Buscar nodo…",

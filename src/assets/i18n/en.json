@@ -5530,7 +5530,6 @@
         }
       },
       "splitEvenlyTitle": "Splits the total evenly again and drops the fixed scores",
-      "splitEvenlyHelp": "What does “Split evenly” do?",
       "automaticHint": "Automatic score: it splits itself. Click to fix it",
       "fixedHint": "Fixed score. Click to return it to the automatic split",
       "steps": {
@@ -7692,7 +7691,6 @@
         "createTitle": "Create chest",
         "createSubtitle": "Configure a chest with prizes from the catalog and their probabilities.",
         "editTitle": "Edit chest",
-        "editSubtitle": "Modify the chest configuration.",
         "backToSection": "Back to chests",
         "createFailedTitle": "Could not create chest",
         "editFailedTitle": "Could not update chest",
@@ -7770,7 +7768,6 @@
           "showProbabilitiesLabel": "Show probabilities to students",
           "showProbabilitiesHint": "Students will be able to see the probability of each prize before opening the chest.",
           "weightsSectionTitle": "Rarity weights",
-          "weightsSectionDescription": "Distribute weights for each rarity category (default 60/25/12/3).",
           "weightCommon": "Common",
           "weightRare": "Rare",
           "weightEpic": "Epic",
@@ -7781,7 +7778,6 @@
           "limitMaxError": "Enter a whole number from 1 to 999.",
           "limitPeriodLabel": "Period",
           "prizesSectionTitle": "Available prizes",
-          "prizesSectionDescription": "Select course offers of equipment or life type to include as prizes.",
           "addPrize": "Add prize",
           "selectOfferPlaceholder": "Select offer...",
           "noOffersAvailable": "No equipment or life offers available in this course.",
@@ -11940,7 +11936,6 @@
           }
         },
         "monitor": {
-          "pageDescription": "Shows whether the events the other systems of the platform send arrive and are stored correctly, what failed and what to do.",
           "close": "Close",
           "updatedAt": "Updated at {{ time }}",
           "overviewStale": "Could not refresh. The data is from {{ time }}.",
@@ -13866,8 +13861,7 @@
         "platformDetail": "The students of every course. A student enrolled in two courses shows up once per course."
       },
       "courseForm": {
-        "course": "Course",
-        "pickedHint": "The panel opens when you pick the course."
+        "course": "Course"
       },
       "summary": {
         "label": "Course summary",
@@ -33368,7 +33362,6 @@
       "addSelected": "Add ({{ n }})",
       "countOne": "{{ n }} requirement",
       "countMany": "{{ n }} requirements",
-      "info": "More information",
       "pickerTitle": "Add requirement",
       "searchLabel": "Search node",
       "searchPlaceholder": "Search node…",
