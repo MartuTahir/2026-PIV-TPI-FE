@@ -114,6 +114,7 @@ export class AlertThresholdModalComponent {
 
   /** Set on the first edit of a limit, course, or on a save attempt: errors show only after that. */
   readonly showErrors = signal<boolean>(false);
+  readonly hasSubmitted = signal<boolean>(false);
 
   constructor() {
     effect(() => {
@@ -134,6 +135,7 @@ export class AlertThresholdModalComponent {
           );
           this.enabled.set(threshold.enabled);
           this.showErrors.set(false);
+          this.hasSubmitted.set(false);
         } else {
           this.resetForm();
         }
@@ -152,6 +154,7 @@ export class AlertThresholdModalComponent {
     this.durationText.set('');
     this.enabled.set(true);
     this.showErrors.set(false);
+    this.hasSubmitted.set(false);
   }
 
   /**
@@ -344,7 +347,7 @@ export class AlertThresholdModalComponent {
     if (this.duplicateError()) {
       return this.duplicateError();
     }
-    if (this.minValue() === null && this.maxValue() === null) {
+    if (this.hasSubmitted() && this.minValue() === null && this.maxValue() === null) {
       return this.t('noLimit');
     }
     return null;
@@ -378,6 +381,7 @@ export class AlertThresholdModalComponent {
       return;
     }
     this.showErrors.set(true);
+    this.hasSubmitted.set(true);
     if (this.validationError()) {
       return;
     }

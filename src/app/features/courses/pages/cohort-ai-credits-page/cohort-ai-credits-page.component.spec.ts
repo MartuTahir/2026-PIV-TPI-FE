@@ -3,7 +3,14 @@ import { HttpErrorResponse, provideHttpClient, withInterceptors } from '@angular
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter, type ParamMap } from '@angular/router';
+import { By } from '@angular/platform-browser';
+import {
+  ActivatedRoute,
+  Router,
+  convertToParamMap,
+  provideRouter,
+  type ParamMap,
+} from '@angular/router';
 import { Subject } from 'rxjs';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -16,6 +23,7 @@ import type { CourseAiRoster } from '../../data-access/course-ai-consumption.mod
 import summary from '../../testing/credits/professor-summary.json';
 import students from '../../testing/credits/professor-students.json';
 import student from '../../testing/credits/professor-student.json';
+import { CourseCreditAdministrationComponent } from '../course-credit-administration/course-credit-administration.component';
 import { CohortAiCreditsPageComponent } from './cohort-ai-credits-page.component';
 const BASE = '/api/llm/courses/' + summary.course_cohort_id + '/ai-consumption/credits';
 @Component({ selector: 'app-course-ai-settings', template: '' })
@@ -30,16 +38,19 @@ describe('CohortAiCreditsPageComponent', () => {
   let poolConfigured = true;
   let params: Subject<ParamMap>;
   let roster: ReturnType<typeof fakeResource<CourseAiRoster | undefined>>;
+  /** Route snapshot, so a test can open the page as it is reached from a student detail. */
+  let snapshot: { paramMap: ParamMap; queryParamMap: ParamMap };
   beforeEach(async () => {
     cohort.set({ id: summary.course_cohort_id, aiEnabled: true });
     subject.set('teacher');
     canWrite.set(false);
     poolConfigured = true;
     params = new Subject<ParamMap>();
-    const part = {
-      paramMap: params.asObservable(),
-      snapshot: { paramMap: convertToParamMap({ cohortId: summary.course_cohort_id }) },
+    snapshot = {
+      paramMap: convertToParamMap({ cohortId: summary.course_cohort_id }),
+      queryParamMap: convertToParamMap({}),
     };
+    const part = { paramMap: params.asObservable(), snapshot };
     roster = fakeResource<CourseAiRoster | undefined>({
       students: [
         {
@@ -355,6 +366,67 @@ describe('CohortAiCreditsPageComponent', () => {
     ]);
     page.onSort({ key: 'availableRank', direction: 'desc' });
     expect(page.filtered().at(-1)?.id).toBe('student-without-records');
+  });
+  it('offers to add credits from each row, only to active students, choosing them alone', async () => {
+    canWrite.set(true);
+    await load();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(text()).toContain('Acciones');
+    const labels = [...host.querySelectorAll('generic-table generic-button button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+    // In the credit records but not an active student of the roster: no command can reach them,
+    // so their row offers nothing instead of a disabled button.
+    expect(labels).toEqual(
+      expect.arrayContaining(['Cargar créditos a Ana Pérez', 'Cargar créditos a Bruno Díaz']),
+    );
+    expect(labels).toHaveLength(2);
+    const ana = host.querySelector<HTMLButtonElement>(
+      'generic-table button[aria-label="Cargar créditos a Ana Pérez"]',
+    );
+    expect(ana?.disabled).toBe(false);
+    ana?.click();
+    tick();
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    expect(administration.recipients()).toEqual([student.student_id]);
+  });
+  it('leaves the row actions out for a professor who cannot write', async () => {
+    await load();
+    expect(text()).not.toContain('Acciones');
+    expect(text()).not.toContain('Cargar créditos');
+  });
+  it('leaves the row actions out in a course without budget, which the administration explains', async () => {
+    canWrite.set(true);
+    poolConfigured = false;
+    await load();
+    expect(text()).toContain('Todavía no podés distribuir créditos');
+    expect(text()).not.toContain('Acciones');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-table generic-button'),
+    ).toBeNull();
+  });
+  it('chooses the student a professor came from on their detail, once', async () => {
+    fixture.destroy();
+    snapshot.queryParamMap = convertToParamMap({ student: student.student_id });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    fixture = TestBed.createComponent(CohortAiCreditsPageComponent);
+    canWrite.set(true);
+    await load();
+    const administration = fixture.debugElement.query(
+      By.directive(CourseCreditAdministrationComponent),
+    ).componentInstance as CourseCreditAdministrationComponent;
+    expect(administration.recipients()).toEqual([student.student_id]);
+    // Used once: the parameter leaves the URL, so a reload does not choose the student again.
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { student: null }, replaceUrl: true }),
+    );
+    administration.clearSelection();
+    tick();
+    expect(administration.recipients()).toEqual([]);
   });
   it('flags nobody without a credit account in a course without credit limits', async () => {
     tick();

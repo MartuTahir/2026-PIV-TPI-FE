@@ -1,6 +1,6 @@
 import { HttpErrorResponse, HttpResourceRef } from '@angular/common/http';
 import { Location } from '@angular/common';
-import { ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectorRef, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
@@ -75,6 +75,9 @@ describe('StaffInvitationComponent', () => {
   let fixture: ComponentFixture<StaffInvitationComponent>;
   let location: { path: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> };
   let adoptSession: ReturnType<typeof vi.fn>;
+  let logout: ReturnType<typeof vi.fn>;
+  let isAuthenticated: WritableSignal<boolean>;
+  let currentUser: WritableSignal<{ email: string } | null>;
   let api: {
     peek: ReturnType<typeof vi.fn>;
     register: ReturnType<typeof vi.fn>;
@@ -100,6 +103,9 @@ describe('StaffInvitationComponent', () => {
   ): void {
     location = { path: vi.fn(() => '/staff-invitation'), replaceState: vi.fn() };
     adoptSession = vi.fn(() => of({ expiresIn: 600 }));
+    logout = vi.fn(() => of(undefined));
+    isAuthenticated = signal(false);
+    currentUser = signal(null);
     api = {
       peek: vi.fn(() =>
         of({
@@ -126,7 +132,7 @@ describe('StaffInvitationComponent', () => {
         },
         {
           provide: AuthService,
-          useValue: { adoptSession },
+          useValue: { adoptSession, logout, isAuthenticated, currentUser },
         },
         { provide: TermsService, useValue: stubTermsService(terms, termsError) },
         { provide: StaffInvitationService, useValue: api },
@@ -761,6 +767,111 @@ describe('StaffInvitationComponent', () => {
     expect(host.querySelector('a[href="/o/tup/login"]')).not.toBeNull();
     expect(host.textContent).toContain('Iniciá sesión con tu correo para continuar');
     expect(host.textContent).not.toContain('no es válido o venció');
+  });
+
+  describe('session of another account in this browser', () => {
+    function signedInAs(email: string | null): void {
+      isAuthenticated.set(true);
+      currentUser.set(email ? { email } : null);
+    }
+
+    function host(): HTMLElement {
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    function logoutAndContinue(): void {
+      (fixture.componentInstance as unknown as { logoutAndContinue(): void }).logoutAndContinue();
+      fixture.detectChanges();
+    }
+
+    function buttonWith(text: string): HTMLButtonElement | undefined {
+      return Array.from(host().querySelectorAll('button')).find(button =>
+        button.textContent?.includes(text),
+      );
+    }
+
+    it('names both accounts and holds the invitation instead of opening the form', () => {
+      create(undefined, undefined, undefined, '/platform/staff-invitation');
+      signedInAs('admin@frc.utn.edu.ar');
+
+      continueFromLink();
+
+      expect(host().textContent).toContain('Estás logueado como');
+      expect(host().textContent).toContain('admin@frc.utn.edu.ar');
+      expect(host().textContent).toContain('staff@example.edu');
+      expect(host().querySelector('form')).toBeNull();
+      expect(buttonWith('Continuar')?.disabled).toBe(true);
+      expect(logout).not.toHaveBeenCalled();
+    });
+
+    it('asks to confirm before closing the session', () => {
+      create();
+      signedInAs('admin@frc.utn.edu.ar');
+      continueFromLink();
+
+      buttonWith('Cerrar sesión y continuar')?.click();
+      fixture.detectChanges();
+
+      const component = fixture.componentInstance as unknown as {
+        logoutConfirmOpen(): boolean;
+      };
+      expect(component.logoutConfirmOpen()).toBe(true);
+      expect(logout).not.toHaveBeenCalled();
+    });
+
+    it('closes the session and goes on with the same token', () => {
+      create();
+      signedInAs('admin@frc.utn.edu.ar');
+      continueFromLink();
+
+      logoutAndContinue();
+
+      expect(logout).toHaveBeenCalledOnce();
+      expect(host().querySelector('form')).not.toBeNull();
+      expect((fixture.componentInstance as unknown as { token: string }).token).toBe(
+        'private-token',
+      );
+      expect(api.peek).toHaveBeenCalledOnce();
+    });
+
+    it('warns as well on an invitation for an account that already exists', () => {
+      create(undefined, undefined, undefined, '/platform/staff-invitation');
+      api.peek.mockReturnValue(
+        of({
+          role: 'ADMIN',
+          nextStep: 'sign_in',
+          expiresAt: '2026-10-16T00:00:00Z',
+          email: 'staff@example.edu',
+        }),
+      );
+      signedInAs('admin@frc.utn.edu.ar');
+
+      continueFromLink();
+      expect(host().querySelector('a[href="/platform/login"]')).toBeNull();
+
+      logoutAndContinue();
+      expect(host().querySelector('a[href="/platform/login"]')).not.toBeNull();
+    });
+
+    it('warns about a session whose email a gate keeps unknown', () => {
+      create();
+      signedInAs(null);
+
+      continueFromLink();
+
+      expect(host().textContent).toContain('Hay otra sesión abierta en este navegador.');
+      expect(host().querySelector('form')).toBeNull();
+    });
+
+    it('does not warn the invited person, whatever the case of the address', () => {
+      create();
+      signedInAs(' STAFF@Example.edu ');
+
+      continueFromLink();
+
+      expect(host().textContent).not.toContain('Estás logueado como');
+      expect(host().querySelector('form')).not.toBeNull();
+    });
   });
 
   describe('sign-in link after the code', () => {
