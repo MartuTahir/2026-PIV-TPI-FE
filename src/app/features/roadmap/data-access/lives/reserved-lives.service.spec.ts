@@ -112,4 +112,43 @@ describe('ReservedLivesService', () => {
     expect(service.free()).toBe(0);
     expect(service.holders()).toEqual([]);
   });
+
+  it('names the attempt of the new course even when it holds the same lives', async () => {
+    const { service, attempts } = setup({
+      attempts: [
+        attempt('cha-1', 'Desafio del curso A', 'STARTED', 'course-1'),
+        attempt('cha-2', 'Desafio del curso B', 'STARTED', 'course-2'),
+      ],
+    });
+    await service.load('course-1', 1, 0);
+    expect(service.holders()).toEqual([{ challengeId: 'cha-1', title: 'Desafio del curso A' }]);
+
+    await service.load('course-2', 1, 0);
+
+    expect(attempts.listAll).toHaveBeenCalledTimes(2);
+    expect(service.holders()).toEqual([{ challengeId: 'cha-2', title: 'Desafio del curso B' }]);
+  });
+
+  it('keeps the names of the last course asked for when a read of another one lands late', async () => {
+    let answerFirst!: (value: MyAttempt[]) => void;
+    const attempts = {
+      listAll: vi
+        .fn()
+        .mockImplementationOnce(() => new Promise<MyAttempt[]>(resolve => (answerFirst = resolve)))
+        .mockImplementationOnce(() =>
+          of([attempt('cha-2', 'Desafio del curso B', 'STARTED', 'course-2')]),
+        ),
+    };
+    TestBed.configureTestingModule({
+      providers: [ReservedLivesService, { provide: MyAttemptsService, useValue: attempts }],
+    });
+    const service = TestBed.inject(ReservedLivesService);
+
+    const first = service.load('course-1', 1, 0);
+    await service.load('course-2', 1, 0);
+    answerFirst([attempt('cha-1', 'Desafio del curso A', 'STARTED', 'course-1')]);
+    await first;
+
+    expect(service.holders()).toEqual([{ challengeId: 'cha-2', title: 'Desafio del curso B' }]);
+  });
 });

@@ -29,6 +29,8 @@ export class ReservedLivesService {
   private readonly _reserved = signal(0);
   private readonly _free = signal(0);
   private readonly _holders = signal<readonly ReservedLifeHolder[]>([]);
+  /** Course the names in `_holders` belong to: two courses can hold the same number of lives. */
+  private readonly _courseId = signal('');
 
   /** Lives held by open attempts, as the progress read reports them. */
   readonly reserved = this._reserved.asReadonly();
@@ -44,6 +46,7 @@ export class ReservedLivesService {
     this._reserved.set(0);
     this._free.set(0);
     this._holders.set([]);
+    this._courseId.set('');
   }
 
   /**
@@ -58,12 +61,22 @@ export class ReservedLivesService {
     if (reservedLives <= 0) {
       this._reserved.set(0);
       this._holders.set([]);
+      this._courseId.set('');
       return;
     }
-    // The same reservation already named: nothing to read again.
+    // Another course holds its own attempts: never show the names of the one before.
+    if (this._courseId() !== courseId) {
+      this._reserved.set(0);
+      this._holders.set([]);
+      this._courseId.set(courseId);
+    }
+    // The same reservation of this course already named: nothing to read again.
     if (this._reserved() === reservedLives && this._holders().length > 0) return;
     this._reserved.set(reservedLives);
-    this._holders.set(await this.readHolders(courseId, reservedLives));
+    const holders = await this.readHolders(courseId, reservedLives);
+    // Another course was asked for while this read was in flight: its names win.
+    if (this._courseId() !== courseId || this._reserved() !== reservedLives) return;
+    this._holders.set(holders);
   }
 
   /** Open attempts of the course, up to the number of lives they hold. */
