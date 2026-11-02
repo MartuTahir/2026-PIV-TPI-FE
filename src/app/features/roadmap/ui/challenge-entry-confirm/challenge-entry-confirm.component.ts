@@ -56,6 +56,8 @@ interface EntryItemGroup {
         </ul>
         <p class="note">{{ 'attemptEntry.note' | t }}</p>
         <p class="note">{{ 'attemptEntry.unequipHint' | t }}</p>
+      } @else if (!unknown()) {
+        <p class="note">{{ 'attemptEntry.noItems.inventoryHint' | t }}</p>
       }
       @if (blockedGroups().length > 0) {
         <ul class="items" [attr.aria-label]="'attemptEntry.blocked.listLabel' | t">

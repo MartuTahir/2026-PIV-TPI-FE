@@ -86,6 +86,7 @@ import {
   CourseSwitcherComponent,
   SwitchableCourse,
 } from '../../../../shared/ui/course-switcher/course-switcher.component';
+import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import { BackLinkComponent } from '../../../../shared/ui/back-link/back-link.component';
 
 /**
@@ -354,6 +355,19 @@ export class AccountingPageComponent {
     this.route.queryParamMap.pipe(map(params => params.get('course'))),
     { initialValue: null },
   );
+  /** Screen the backpack was opened from (`?returnTo=`): the challenge's entry question sends it. */
+  private readonly returnParam = toSignal(
+    this.route.queryParamMap.pipe(map(params => params.get('returnTo'))),
+    { initialValue: null },
+  );
+  /**
+   * The way back to the challenge the student left to equip items, in the inventory only. The
+   * address travels in the URL, so only an internal path is followed (`safeReturnUrl`).
+   */
+  protected readonly returnTo = computed(() => {
+    const url = this.isInventory() ? safeReturnUrl(this.returnParam()) : null;
+    return url ? this.router.parseUrl(url) : null;
+  });
 
   /**
    * Course last seen on this page in the tab, kept per organization and account. A signal, not a
@@ -679,7 +693,8 @@ export class AccountingPageComponent {
     }
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: { course: courseId },
+      // Another course is no longer the one of the challenge the student came from.
+      queryParams: { course: courseId, returnTo: null },
       queryParamsHandling: 'merge',
     });
   }
