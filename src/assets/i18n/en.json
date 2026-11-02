@@ -101,7 +101,7 @@
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "The question bank exceeds the export limit of {{ max }} questions, so it could not be downloaded. Contact the course administrator to continue.",
       "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
       "FRONTEND_KIND_REQUIRES_JAVA": "The selected frontend can only be used with Java challenges. Choose Java or “No frontend”.",
-      "PRACTICAL_TEST_SOURCE_MISPLACED": "Some tests are outside the supported folders for the challenge language. Review the language test folders and save again.",
+      "PRACTICAL_TEST_SOURCE_MISPLACED": "Some tests are outside the supported folders for the challenge language. Review the test folders for the challenge language and save again.",
       "NOTIFICATIONS_MAIL_NOT_FOUND": "We couldn't find a mail delivery recorded for that event. Check that the event is correct.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "That notification is no longer available. You may have removed it from another device; refresh the list.",
       "NOTIFICATIONS_TRIGGER_NOT_FOUND": "We couldn't find that notification trigger. It may have been removed; refresh the list.",

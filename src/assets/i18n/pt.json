@@ -101,7 +101,7 @@
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "Não foi possível baixar o banco: ele ultrapassa o limite de {{ max }} perguntas por exportação. Fale com quem administra o curso para continuar.",
       "FRONTEND_KIND_UNKNOWN": "O frontend escolhido não está disponível. Atualize a página e escolha uma opção da lista.",
       "FRONTEND_KIND_REQUIRES_JAVA": "O frontend escolhido só pode ser usado com desafios Java. Escolha Java ou “Sem frontend”.",
-      "PRACTICAL_TEST_SOURCE_MISPLACED": "Os testes privados só podem ficar dentro da pasta tests do repositório, não em src/test nem em test. Mova o arquivo para tests/src/test/java/ar/edu/utn/hidden/ e salve novamente.",
+      "PRACTICAL_TEST_SOURCE_MISPLACED": "Há testes fora das pastas permitidas para a linguagem do desafio. Revise as pastas de testes da linguagem e salve novamente.",
       "NOTIFICATIONS_MAIL_NOT_FOUND": "Não encontramos envio de e-mail cadastrado para esse evento. Verifique se o evento está correto.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "Essa notificação não está mais disponível. Pode ter sido excluída em outro dispositivo; atualize a lista.",
       "NOTIFICATIONS_TRIGGER_NOT_FOUND": "Não encontramos esse gatilho de notificação. Pode ter sido removido; atualize a lista.",
@@ -26874,7 +26874,7 @@
         "invalid": "O desafio não foi salvo: nenhum teste privado detecta o bug no código original. Corrija os testes privados e salve de novo. Os testes públicos podem passar ou falhar.",
         "failed": "O desafio não foi salvo porque a validação dele não pôde ser concluída. Revise os erros de compilação ou execução e salve de novo; se foi um problema do serviço, tente salvar de novo.",
         "stale": "O desafio não foi salvo porque o conteúdo mudou durante a validação. Revise os arquivos e salve de novo para validá-los outra vez.",
-        "misplaced": "O desafio não foi salvo porque há testes fora das pastas admitidas. Coloque os públicos em src/test/java e os privados em tests/src/test/java, e salve de novo.",
+        "misplaced": "O desafio não foi salvo porque há testes fora das pastas permitidas. Revise as pastas de testes da linguagem do desafio e salve novamente.",
         "compilationFailed": "O desafio não foi salvo porque o código ou os testes não compilam. Corrija-os e salve novamente.",
         "incomplete": "O desafio não foi salvo porque falta conteúdo obrigatório. Revise o projeto, os testes privados e tests/grading.yml antes de salvar de novo."
       },
@@ -26957,7 +26957,7 @@
         "serviceUnavailable": "O serviço não conseguiu concluir a solicitação. Preservamos seu rascunho. Consulte o estado antes de tentar salvar novamente."
       },
       "previewFailedTitle": "Não foi possível concluir a validação",
-      "previewMisplaced": "Não foi possível testar o rascunho porque há testes fora das pastas admitidas. Coloque os públicos em src/test/java e os privados em tests/src/test/java, e teste o rascunho novamente.",
+      "previewMisplaced": "Não foi possível testar o rascunho porque há testes fora das pastas permitidas. Revise as pastas de testes da linguagem do desafio e teste o rascunho novamente.",
       "previewInvalidVisibleOnly": "Só falham testes públicos: nenhum teste privado detecta o bug no rascunho. Adicione ou corrija um teste privado e valide novamente."
     },
     "refactoringBaseline": {

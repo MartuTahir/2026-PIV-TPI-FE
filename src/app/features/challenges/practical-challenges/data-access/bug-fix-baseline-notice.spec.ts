@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import es from '../../../../../assets/i18n/es.json';
 import en from '../../../../../assets/i18n/en.json';
+import pt from '../../../../../assets/i18n/pt.json';
 
 import { BugFixBaseline, BugFixBaselineStatus, BugFixPreview } from './challenge-authoring.models';
 import { WriteHttpError } from './write-http-error';
@@ -443,7 +444,7 @@ describe('bugFixPreviewNotice with visible and private tests', () => {
 });
 
 describe('misplaced tests copy', () => {
-  const JAVA_ONLY_FOLDERS = [
+  const LANGUAGE_SPECIFIC_FOLDERS = [
     'src/test/java',
     'tests/src/test/java',
     'tests/hidden',
@@ -455,9 +456,9 @@ describe('misplaced tests copy', () => {
     'practicalAuthoringV2.bugFixBaseline.previewMisplaced',
     'errors.byCode.PRACTICAL_TEST_SOURCE_MISPLACED',
   ])('stays neutral for C#, Java and JavaScript challenges: %s', key => {
-    for (const dictionary of [es, en]) {
+    for (const dictionary of [es, en, pt]) {
       const text = translationOf(dictionary, key);
-      for (const folder of JAVA_ONLY_FOLDERS) expect(text).not.toContain(folder);
+      for (const folder of LANGUAGE_SPECIFIC_FOLDERS) expect(text).not.toContain(folder);
       expect(text.toLowerCase()).toContain('test');
     }
   });
@@ -478,7 +479,7 @@ describe('misplaced tests copy', () => {
       expect(bugFixPreviewRequestProblem(failure)).toBe(
         'practicalAuthoringV2.bugFixBaseline.previewMisplaced',
       );
-      for (const dictionary of [es, en]) {
+      for (const dictionary of [es, en, pt]) {
         expect(translationOf(dictionary, bugFixSaveRequestProblem(failure)!)).not.toContain(
           'Raw backend detail',
         );
