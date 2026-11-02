@@ -109,12 +109,12 @@ export class NodeFeedbackService {
   }
 
   summary(attemptId: string, options?: { quiet?: boolean }): Observable<AttemptFeedbackSummary> {
-    const context = options?.quiet ? new HttpContext().set(SKIP_ERROR_TOAST, true) : undefined;
+    const headers = new HttpHeaders({ 'Accept-Language': this.i18n.lang() });
     return this.http.get<AttemptFeedbackSummary>(
       `/engine-challenge/attempts/${encodeURIComponent(attemptId)}/summary`,
       {
-        headers: new HttpHeaders({ 'Accept-Language': this.i18n.lang() }),
-        ...(context ? { context } : {}),
+        headers,
+        ...(options?.quiet ? { context: new HttpContext().set(SKIP_ERROR_TOAST, true) } : {}),
       },
     );
   }

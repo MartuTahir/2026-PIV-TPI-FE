@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import {
@@ -145,5 +146,19 @@ describe('NodeFeedbackService', () => {
       http.expectOne(SUMMARY_URL).flush(shieldSummary(true));
       expect(result?.result?.consumedItemIds).toEqual(['shield-1']);
     });
+  });
+
+  it('reads the summary quietly, keeping the language, for a screen that shows the failure', () => {
+    service.summary('attempt-1', { quiet: true }).subscribe();
+    service.summary('attempt-2').subscribe();
+
+    const quiet = http.expectOne('/api/engine-challenge/attempts/attempt-1/summary');
+    const loud = http.expectOne('/api/engine-challenge/attempts/attempt-2/summary');
+    expect(quiet.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(quiet.request.headers.get('Accept-Language')).toBe('es');
+    expect(loud.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    expect(loud.request.headers.get('Accept-Language')).toBe('es');
+    quiet.flush({ feedback_state: 'AVAILABLE', summary_items: [] });
+    loud.flush({ feedback_state: 'AVAILABLE', summary_items: [] });
   });
 });

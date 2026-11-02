@@ -62,6 +62,7 @@ import { SKIP_ERROR_TOAST } from '../../../../core/interceptors/auth.interceptor
 import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
+import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
 import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
 import type { MultiSelectOption } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
@@ -78,7 +79,6 @@ import {
 import { ChallengesService } from '../../../challenges/data-access/challenges.service';
 import { TeachingOptionsService } from '../../../challenges/data-access/teaching-options.service';
 import type { TeachingDestination } from '../../../challenges/data-access/teaching-options.models';
-import type { LeaveConfirmable } from '../../../challenges/data-access/unsaved-changes.guard';
 import { ChallengeAuthoringService } from '../../../challenges/practical-challenges/data-access/challenge-authoring.service';
 import type { ChallengeType as PracticalChallengeType } from '../../../challenges/practical-challenges/data-access/practical-challenges.models';
 import { TechnologySelectionStore } from '../../../challenges/practical-challenges/data-access/technology-selection.store';
@@ -105,6 +105,8 @@ import {
   type TechnologyKind,
 } from '../../../challenges/practical-challenges/data-access/technology-selection.models';
 import { LanguageCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
+import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
+import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
 import { FieldHelpComponent } from '../../../challenges/ui/field-help/field-help.component';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { elementFitHeight } from '../../../challenges/theoretical-challenges/ui/window-fit';
@@ -203,6 +205,8 @@ interface PageDraft {
   readonly aiEvaluator: boolean;
   readonly technologies: readonly string[];
   readonly executionFunction: ExecutionFunction | null;
+  /** Web stack chosen for the backend, so «Contenido» comes back as the teacher left it. */
+  readonly stackId?: string | null;
   readonly iconKey: IconKey;
   readonly hasWindow: boolean;
   readonly availableFrom: string;
@@ -361,6 +365,8 @@ const NOTHING_SAVED: Progress = {
     NgTemplateOutlet,
     SearchableSelectComponent,
     TPipe,
+    WebStackCatalogNoticeComponent,
+    WebStackSelectorComponent,
   ],
   // The shared form and «Contenido» read the technologies picked for a practical challenge.
   providers: [TechnologySelectionStore],
@@ -391,6 +397,13 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly toast = inject(ToastService);
   private readonly regional = inject(RegionalFormatService);
   private readonly authoring = inject(AuthoringParametersService);
+
+  /** The base XP could not be loaded, which leaves its field blocked. */
+  protected readonly xpUnavailable = computed(() => this.authoring.failed());
+
+  protected retryXpParameters(): void {
+    this.authoring.reload();
+  }
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   private readonly destroyRef = inject(DestroyRef);
@@ -1031,6 +1044,18 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly availableTechnologyCount = computed(
     () => this.form.selection.options().filter(option => option.available).length,
   );
+  /**
+   * Whether «Contenido» offers the web stacks the platform publishes: only the step that prepares
+   * a practical challenge written now shows the selector. A challenge solved in a single file runs
+   * without a backend, so it has no stack to host, and one left for later is built in its editor.
+   */
+  readonly offersStacks = computed(
+    () =>
+      this.step() === 'content' &&
+      this.contentTiming() === 'now' &&
+      !this.composesQuiz() &&
+      !this.form.selection.singleTechnology(),
+  );
   /** The modality and technologies resolved and a course to prepare the repository in. */
   readonly canGenerate = computed(
     () => this.form.practicalChoiceValid() && !!this.practicalDestination(),
@@ -1298,6 +1323,11 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     effect(() => {
       if (this.source() === 'new' && this.form.type() === 'PRACTICAL') this.teaching.load();
     });
+    // The stacks the platform offers are read only by the step that shows them: every other step,
+    // a theoretical challenge and a single-file one never pay for that catalog.
+    effect(() => {
+      if (this.offersStacks()) this.form.selection.openStacks();
+    });
     // Without the course's AI, nothing about it is offered or saved.
     effect(() => {
       if (this.aiPermission() !== 'allowed') {
@@ -1436,6 +1466,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       aiEvaluator: this.form.aiEvaluator(),
       technologies: this.form.selection.selection(),
       executionFunction: this.form.selection.chosenFunction(),
+      stackId: this.form.selection.chosenStackId(),
       iconKey: this.iconKey(),
       hasWindow: this.hasWindow(),
       availableFrom: this.availableFrom(),
@@ -1489,6 +1520,7 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.form.aiEvaluator.set(draft.aiEvaluator);
     this.form.selection.replace(draft.technologies);
     if (draft.executionFunction) this.form.selection.chooseFunction(draft.executionFunction);
+    this.form.selection.chooseStack(draft.stackId ?? null);
     this.iconKey.set(draft.iconKey);
     if (draft.openedAt) this.openedAt.set(draft.openedAt);
     this.hasWindow.set(draft.hasWindow);

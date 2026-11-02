@@ -131,6 +131,21 @@ describe('MyAttemptsPageComponent', () => {
     expect(action.queryParams['returnViaAttempts']).toBe('true');
   });
 
+  it('resumes a theoretical attempt with its course, so it can go back to the roadmap', () => {
+    const [attempt] = data.data;
+    value.set({
+      ...data,
+      data: [{ ...attempt, detail: { ...attempt.detail, status: 'STARTED' } }],
+    });
+    fixture.detectChanges();
+
+    const resume = root().querySelector<HTMLAnchorElement>('a[href*="/attempts/a1"]');
+
+    expect(resume).not.toBeNull();
+    const action = TestBed.inject(Router).parseUrl(resume!.getAttribute('href')!);
+    expect(action.queryParams['courseId']).toBe('course1');
+  });
+
   it('offers no way back to the roadmap when the list was not opened from it', () => {
     expect(root().querySelector('app-back-link')?.textContent ?? '').not.toContain('Roadmap');
   });

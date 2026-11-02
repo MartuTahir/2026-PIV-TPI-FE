@@ -61,6 +61,8 @@ export interface MyAttemptAction {
 /** Only offer actions backed by an existing student route. */
 export function myAttemptAction(
   attempt: Pick<MyAttempt, 'type' | 'challengeId'> & {
+    /** Lets a resumed theoretical attempt offer the way back to the roadmap of its course. */
+    courseId?: string;
     detail: Pick<MyAttempt['detail'], 'attemptId' | 'status'>;
   },
 ): MyAttemptAction | null {
@@ -68,7 +70,10 @@ export function myAttemptAction(
   const slice = attempt.type === 'THEORETICAL' ? 'theoretical' : 'practical';
   if (!attempt.type) return null;
   if (attempt.detail.status === 'STARTED' || attempt.detail.status === 'PROVISIONING') {
-    return { url: `/challenges/${slice}/attempts/${id}`, key: 'myAttempts.continue' };
+    const url = `/challenges/${slice}/attempts/${id}`;
+    return attempt.type === 'THEORETICAL' && attempt.courseId
+      ? { url, key: 'myAttempts.continue', queryParams: { courseId: attempt.courseId } }
+      : { url, key: 'myAttempts.continue' };
   }
   if (attempt.type === 'THEORETICAL' && attempt.detail.status === 'COMPLETED') {
     // The summary of the attempt; "Ver mis respuestas" goes on from it to the answers.

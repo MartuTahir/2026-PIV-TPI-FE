@@ -3,9 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { RouterLink } from '@angular/router';
 
 import {
-  GenericButton,
   GenericButtonStyle,
-  GenericCallout,
   GenericEmptyState,
   GenericIcon,
   GenericSkeleton,
@@ -15,6 +13,7 @@ import {
 import { AuthService } from '../../../../../core/auth/auth.service';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ApiError } from '../../../../../core/models/problem-details.model';
+import { ErrorStateComponent } from '../../../../../core/ui/error-state/error-state.component';
 import { CohortContextFacade } from '../../../../courses/data-access/cohort-context.facade';
 
 import type { WellbeingComponent } from '../../data-access/wellbeing.models';
@@ -43,9 +42,8 @@ function httpStatus(error: unknown): number | null {
   standalone: true,
   imports: [
     RouterLink,
-    GenericButton,
+    ErrorStateComponent,
     GenericButtonStyle,
-    GenericCallout,
     GenericEmptyState,
     GenericIcon,
     GenericSkeleton,
@@ -93,17 +91,17 @@ function httpStatus(error: unknown): number | null {
           [description]="'wellbeing.screen.forbidden.description' | t"
         >
           <generic-icon icon name="lock" [size]="30" />
-          <a action genericButton variant="primary" size="lg" routerLink="/courses">
+          <a action genericButton variant="primary" size="sm" routerLink="/courses">
             {{ 'wellbeing.screen.forbidden.back' | t }}
           </a>
         </generic-empty-state>
       } @else if (failure() === 'error') {
-        <generic-callout tone="danger" [title]="'wellbeing.screen.error.title' | t">
-          <p>{{ 'wellbeing.screen.error.description' | t }}</p>
-          <generic-button variant="primary" size="lg" type="button" (click)="refresh()">
-            {{ 'wellbeing.screen.error.retry' | t }}
-          </generic-button>
-        </generic-callout>
+        <app-error-state
+          [title]="'wellbeing.screen.error.title' | t"
+          [description]="'wellbeing.screen.error.description' | t"
+          [retryLabel]="'wellbeing.screen.error.retry' | t"
+          (retry)="refresh()"
+        />
       } @else if (noData()) {
         <generic-empty-state
           [title]="'wellbeing.screen.noData.title' | t"

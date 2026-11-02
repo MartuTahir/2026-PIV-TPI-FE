@@ -35,6 +35,7 @@
       <generic-input
         [label]="'invitation.register.studentNumber' | t"
         [required]="true"
+        [maxlength]="legajoMaxLength"
         [value]="form.controls.legajo.value"
         (valueChange)="form.controls.legajo.setValue($event)"
         (focusout)="form.controls.legajo.markAsTouched()"
@@ -50,6 +51,7 @@
       <generic-input
         [label]="'invitation.register.firstNames' | t"
         [required]="true"
+        [maxlength]="namesMaxLength"
         [value]="form.controls.firstNames.value"
         (valueChange)="form.controls.firstNames.setValue($event)"
         (focusout)="form.controls.firstNames.markAsTouched()"
@@ -62,6 +64,7 @@
       <generic-input
         [label]="'invitation.register.lastNames' | t"
         [required]="true"
+        [maxlength]="namesMaxLength"
         [value]="form.controls.lastNames.value"
         (valueChange)="form.controls.lastNames.setValue($event)"
         (focusout)="form.controls.lastNames.markAsTouched()"
@@ -87,7 +90,10 @@
           (focusout)="form.controls.password.markAsTouched()"
           [error]="
             form.controls.password.invalid && form.controls.password.touched
-              ? ('invitation.register.passwordRequirements' | t)
+              ? ((form.controls.password.hasError('passwordTooLong')
+                  ? 'auth.invitationFlow.passwordTooLong'
+                  : 'invitation.register.passwordRequirements'
+                ) | t)
               : ''
           "
         />

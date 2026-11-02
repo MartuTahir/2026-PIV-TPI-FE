@@ -54,6 +54,7 @@ import {
   PageCrumb,
   ParentCrumb,
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
+import { LeaveConfirmable } from '../../../../../core/guards/unsaved-changes.guard';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
 
@@ -143,7 +144,6 @@ import {
 import { MarkdownViewerComponent } from '../../ui/markdown-viewer/markdown-viewer.component';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
 import { injectHeldNavigation } from '../../../data-access/held-navigation';
-import { LeaveConfirmable } from '../../../data-access/unsaved-changes.guard';
 
 const isChallengeType = (value: string | undefined): value is ChallengeType =>
   Object.values(ChallengeType).includes(value as ChallengeType);
@@ -412,6 +412,11 @@ const writeEditorHeight = (key: string, height: number): void => {
             @if (selection.droppedNames()) {
               <generic-callout tone="info" density="compact" [live]="true">
                 <p>{{ 'technologySelector.dropped' | t: { names: selection.droppedNames() } }}</p>
+              </generic-callout>
+            }
+            @if (selection.h2RemovedWithJava()) {
+              <generic-callout tone="info" density="compact" [live]="true">
+                <p>{{ 'technologySelector.h2RemovedWithJava' | t }}</p>
               </generic-callout>
             }
             @if (!selection.singleTechnology() && selection.stackOptions().length) {

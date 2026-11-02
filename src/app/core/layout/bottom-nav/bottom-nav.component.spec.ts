@@ -42,7 +42,7 @@ describe('BottomNavComponent', () => {
 
   it('renders one translated link per item inside a labelled nav', () => {
     expect(host.querySelector('nav')?.getAttribute('aria-label')).toBeTruthy();
-    expect(links().map(link => link.textContent?.trim())).toEqual(['Inicio', 'Cursos']);
+    expect(links().map(link => link.textContent?.trim())).toEqual(['Inicio', 'Mis cursos']);
     expect(links().map(link => link.getAttribute('href'))).toEqual(['/dashboard', '/courses']);
   });
 

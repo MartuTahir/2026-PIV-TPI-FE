@@ -2,6 +2,7 @@
 import '@angular/compiler';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -107,12 +108,9 @@ describe('SurveysService', () => {
     expect(receivedError).toBeDefined();
   });
 
-  it('fetches complete evaluation form for a cohort', () => {
-    let form: EvaluationFormResponse | undefined;
-
-    service.getSurveyForm('c-101').subscribe(res => {
-      form = res;
-    });
+  it('reads the complete evaluation form of a cohort', async () => {
+    const resource = TestBed.runInInjectionContext(() => service.surveyForm(() => 'c-101'));
+    TestBed.tick();
 
     const req = httpMock.expectOne('/api/course/course-cohorts/c-101/survey');
     expect(req.request.method).toBe('GET');
@@ -157,7 +155,9 @@ describe('SurveysService', () => {
         },
       ],
     });
+    await TestBed.inject(ApplicationRef).whenStable();
 
+    const form: EvaluationFormResponse | undefined = resource.value();
     expect(form).toBeDefined();
     expect(form?.surveyId).toBe('s-1');
     expect(form?.professors.length).toBe(1);
@@ -214,7 +214,8 @@ describe('SurveysService', () => {
   });
 
   it('keeps the global error toast off when loading the survey form, because the screen shows its own error', () => {
-    service.getSurveyForm('c-101').subscribe();
+    TestBed.runInInjectionContext(() => service.surveyForm(() => 'c-101'));
+    TestBed.tick();
 
     const req = httpMock.expectOne('/api/course/course-cohorts/c-101/survey');
     expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);

@@ -2,7 +2,9 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import type { HttpInterceptorFn } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, inject, signal } from '@angular/core';
+import type { EnvironmentProviders, Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { EMPTY, firstValueFrom, Observable } from 'rxjs';
 
 import { AppearanceService } from '@2026-p4-fe/ui';
@@ -11,8 +13,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PracticalLaunchHandoff } from '../../features/challenges/practical-challenges/data-access/practical-launch-handoff';
 import { API } from '../config/api.config';
 import { provideFakeI18n } from '../i18n/i18n-testing';
-import { BOOT_SESSION_CHECK, SKIP_ERROR_TOAST } from '../interceptors/auth.interceptor';
+import { authInterceptor } from '../interceptors/auth.interceptor';
+import {
+  BOOT_SESSION_CHECK,
+  SILENT_AUTH_CHECK,
+  SKIP_ERROR_TOAST,
+} from '../interceptors/auth.interceptor';
 import { MeResponse, Role } from '../models/auth.model';
+import { ApiError } from '../models/problem-details.model';
 import { OrganizationScopedStorageService } from '../organization/organization-scoped-storage.service';
 import { UserCapabilitiesService } from '../services/user-capabilities.service';
 import { ToastService } from '../services/toast.service';
@@ -423,6 +431,23 @@ describe('AuthService.restoreSessionOnBoot', () => {
     scheduled.flush({}, unauthorized);
   });
 
+  it('skips only the error toast of a quiet refresh, never the session check', () => {
+    auth.refresh({ quiet: true }).subscribe({ error: () => undefined });
+
+    const req = httpMock.expectOne(API.refresh);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(req.request.context.get(SILENT_AUTH_CHECK)).toBe(false);
+    req.flush({}, { status: 503, statusText: 'Unavailable' });
+  });
+
+  it('confirms the onboarding without the error toast: the page explains a failure', () => {
+    auth.patchOnboarding({ tourOk: true }).subscribe({ error: () => undefined });
+
+    const req = httpMock.expectOne(API.onboarding);
+    expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    req.flush(null);
+  });
+
   it('does not flag the scheduled background refresh as a boot check', () => {
     auth.refresh({ silent: true }).subscribe({ error: () => undefined });
 
@@ -491,9 +516,12 @@ describe('AuthService session warnings', () => {
   let auth: AuthService;
   let warning: ReturnType<typeof vi.spyOn>;
 
-  function setup(i18nProvider = provideFakeI18n(dictionary)): void {
+  function setup(
+    i18nProvider = provideFakeI18n(dictionary),
+    httpProviders: (Provider | EnvironmentProviders)[] = [provideHttpClient()],
+  ): void {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), i18nProvider],
+      providers: [...httpProviders, provideHttpClientTesting(), i18nProvider],
     });
     httpMock = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);
@@ -557,6 +585,18 @@ describe('AuthService session warnings', () => {
       expect(TestBed.inject(SessionNoticeService).lossReason()).toBeNull();
     });
 
+    it('ends the session of an account /me reports as suspended instead of keeping it', () => {
+      localStorage.setItem(HINT_KEY, '1');
+
+      auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+      httpMock.expectOne(API.me).flush({ ...meFor('STUDENT'), accountStatus: 'SUSPENDED' });
+      httpMock.expectNone(API.refresh);
+
+      expect(auth.currentUser()).toBeNull();
+      expect(localStorage.getItem(HINT_KEY)).toBe('0');
+      expect(TestBed.inject(SessionNoticeService).lossReason()).toBe('account-suspended');
+    });
+
     it('forgets the loss once a session is established again', () => {
       localStorage.setItem(HINT_KEY, '1');
       failBootRestore(unauthorized);
@@ -564,6 +604,48 @@ describe('AuthService session warnings', () => {
       armSilentRefresh();
 
       expect(TestBed.inject(SessionNoticeService).lossReason()).toBeNull();
+    });
+  });
+
+  describe('suspended account answered by the refresh at boot', () => {
+    beforeEach(() =>
+      setup(provideFakeI18n(dictionary), [
+        provideRouter([]),
+        provideHttpClient(withInterceptors([authInterceptor])),
+      ]),
+    );
+
+    it('ends the session and explains the suspension, never "could not restore"', () => {
+      localStorage.setItem(HINT_KEY, '1');
+
+      auth.restoreSessionOnBoot().subscribe({ error: () => undefined });
+      httpMock.expectOne(API.me).flush({}, unauthorized);
+      httpMock.expectOne(API.refresh).flush(
+        {
+          type: 'https://tpi.utn.frc/errors/account-suspended',
+          status: 403,
+          title: 'Account suspended',
+        },
+        { status: 403, statusText: 'Forbidden' },
+      );
+
+      expect(localStorage.getItem(HINT_KEY)).toBe('0');
+      expect(TestBed.inject(SessionNoticeService).lossReason()).toBe('account-suspended');
+    });
+
+    it('never stores a session whose /me reports a suspension right after the token', () => {
+      let failure: unknown;
+      auth.refresh({ silent: true }).subscribe({
+        error: (error: unknown) => {
+          failure = error;
+        },
+      });
+      httpMock.expectOne(API.refresh).flush({ expiresIn: 600 });
+      httpMock.expectOne(API.me).flush({ ...meFor('STUDENT'), accountStatus: 'SUSPENDED' });
+
+      expect((failure as ApiError).slug).toBe('account-suspended');
+      expect(auth.isAuthenticated()).toBe(false);
+      expect(auth.currentUser()).toBeNull();
     });
   });
 

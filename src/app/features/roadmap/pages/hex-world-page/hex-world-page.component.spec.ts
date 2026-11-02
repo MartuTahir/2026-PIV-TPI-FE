@@ -15,8 +15,6 @@ import type {
   WorldLayout,
 } from '../../domain/world-gen/world-gen';
 import { World3dService } from '../../engine/world-3d.service';
-import { CourseMentorService } from '../../data-access/mentor/course-mentor.service';
-import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import { DungeonShop3dService } from '../../engine/dungeon-shop-3d.service';
 import { ShopInteriorComponent } from '../../ui/shop-interior/shop-interior.component';
 import { ToastService } from '../../../../core/services/toast.service';
@@ -512,7 +510,7 @@ describe('PlayComponent', () => {
                 },
                 paramMap: {
                   get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
                 },
               },
             },
@@ -865,7 +863,7 @@ describe('PlayComponent', () => {
     expect(fixture.componentInstance.error()).toBe('');
   });
 
-  it('uses the name and look the course gave its guide, in every biome (T-69.2)', async () => {
+  it('the guide is Archibaldo, the same in every course and biome, also on the pirate island', async () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
@@ -888,15 +886,11 @@ describe('PlayComponent', () => {
       cancelUnlockCelebration: vi.fn(),
       unlockBannerAnchor: vi.fn().mockReturnValue(null),
     };
-    const look = { ...DEFAULT_MENTOR_LOOK, hair: 'bald' as const };
-    const mentors = { mentorOf: vi.fn().mockResolvedValue({ name: 'Marta', look }) };
-
     await TestBed.configureTestingModule({
       imports: [HexWorldPageComponent],
       providers: [
         provideRouter([]),
         { provide: RoadmapDataPort, useClass: InMemoryRoadmapAdapter },
-        { provide: CourseMentorService, useValue: mentors },
         {
           provide: ActivatedRoute,
           useValue: {
@@ -930,22 +924,20 @@ describe('PlayComponent', () => {
     };
     const librarian = layout.npcs.find(n => n.role === 'librarian')!;
 
-    expect(mentors.mentorOf).toHaveBeenCalledWith(COURSE_SEED_ID);
-    // The 3D engine gets the chosen look, also on the pirate island (no captain any more)
-    expect(layout.mentorLook).toEqual(look);
-    expect(librarian.character.displayName).toBe('Marta');
+    // The guide of the pirate island is Archibaldo too (no captain any more)
+    expect(librarian.character.name).toBe('npc.name.archibaldo');
 
     mockWorld3d.startDialogue.mockReturnValue(librarian);
     callbacks.onNearNpc(librarian);
     fixture.detectChanges();
-    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Marta');
+    expect(el.querySelector('.npc-prompt')?.textContent).toContain('Archibaldo');
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'e' }));
     fixture.detectChanges();
-    expect(el.querySelector('.npc-dialogue-name')?.textContent).toContain('Marta');
+    expect(el.querySelector('.npc-dialogue-name')?.textContent).toContain('Archibaldo');
     el.querySelector<HTMLButtonElement>('.npc-dialogue-body')!.click();
     fixture.detectChanges();
-    expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain('Soy Marta');
+    expect(el.querySelector('.npc-dialogue-text')?.textContent).toContain('Soy Archibaldo');
   });
 
   it('space: the librarian talk works with the keyboard only (T-69.1)', async () => {
@@ -1057,7 +1049,7 @@ describe('PlayComponent', () => {
     expect(el.querySelector('app-npc-dialogue')).toBeNull();
   });
 
-  it('resolves section by numeric index if the id is not an exact id', async () => {
+  it('says «not found» for an id that is no unit, instead of picking one by its number', async () => {
     const mockWorld3d = {
       refreshAvatar: vi.fn().mockResolvedValue(undefined),
       setControlsBlocked: vi.fn(),
@@ -1113,9 +1105,9 @@ describe('PlayComponent', () => {
     await settle();
 
     const comp = fixture.componentInstance;
-    expect(comp.missing()).toBe(false);
-    expect(comp.title()).toMatch(/control/i);
-    expect(mockWorld3d.init).toHaveBeenCalled();
+    expect(comp.missing()).toBe(true);
+    expect(comp.activeUnitId()).toBe('');
+    expect(mockWorld3d.init).not.toHaveBeenCalled();
   });
 
   it('plays a section of a course created in the node model (not in the legacy model)', async () => {
@@ -1224,7 +1216,7 @@ describe('PlayComponent', () => {
               queryParamMap: { get: (): string | null => null },
               paramMap: {
                 get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
               },
             },
           },
@@ -1285,7 +1277,7 @@ describe('PlayComponent', () => {
               queryParamMap: { get: (): string | null => null },
               paramMap: {
                 get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
               },
             },
           },
@@ -1351,7 +1343,7 @@ describe('PlayComponent', () => {
               queryParamMap: { get: (): string | null => null },
               paramMap: {
                 get: (key: string): string | null =>
-                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                  key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
               },
             },
           },
@@ -1520,6 +1512,52 @@ describe('PlayComponent', () => {
       expect(html.textContent).not.toContain('Leer');
     });
 
+    it('marks a chest read only once the backend confirms it, and retries a failed one', async () => {
+      const fixture = await openSection('u1');
+      const component = fixture.componentInstance;
+      const confirms: (() => void)[] = [];
+      const markContentRead = vi
+        .spyOn(TestBed.inject(RoadmapStore), 'markContentRead')
+        .mockImplementation((_nodeId: string, onOk?: () => void) => {
+          confirms.push(onOk ?? ((): void => undefined));
+        });
+      const chest = chestOf('u1-a1', 'u1');
+      expect(component.visitedIds()).not.toContain('u1-a1');
+
+      component.startReading(chest);
+      component.finishReading();
+
+      // The POST has not answered: nothing says it was read yet.
+      expect(markContentRead).toHaveBeenCalledTimes(1);
+      expect(component.visitedIds()).not.toContain('u1-a1');
+
+      // It failed (the store says why): finishing the reading again registers it again.
+      component.startReading(chest);
+      component.finishReading();
+      expect(markContentRead).toHaveBeenCalledTimes(2);
+
+      confirms[1]();
+      expect(component.visitedIds()).toContain('u1-a1');
+    });
+
+    it('says a tower without a challenge is not available instead of playing a local quiz', async () => {
+      const fixture = await openSection('u1');
+      const component = fixture.componentInstance;
+      const tower = component.currentLayout()!.modules.find(m => !m.moduleId.startsWith('__'));
+      if (!tower) throw new Error('the unit has no tower');
+      vi.spyOn(component, 'activityOf').mockReturnValue({
+        id: tower.moduleId,
+        type: 'boss',
+      } as never);
+
+      component.openChallenge(tower);
+      fixture.detectChanges();
+
+      const html = fixture.nativeElement as HTMLElement;
+      expect(html.textContent).toContain('Este desafío todavía no está disponible');
+      expect(component.passedIds()).not.toContain(tower.moduleId);
+    });
+
     it('lets a teacher open the content and close it without registering a reading', async () => {
       const fixture = await openSection('u1', InMemoryRoadmapAdapter, 'teacher');
       const markContentRead = vi.spyOn(TestBed.inject(RoadmapStore), 'markContentRead');
@@ -1682,6 +1720,57 @@ describe('PlayComponent', () => {
       fixture.detectChanges();
       return html;
     }
+
+    it.each(['zone-a', 'zone-a1'])(
+      'shows the material of a content inside %s and waits for it before finishing',
+      async zoneId => {
+        const content = (id: string): Section['activities'][number] => ({
+          id,
+          name: `Lectura de ${id}`,
+          type: 'theory',
+          isMandatory: true,
+          allowedRetries: 1,
+          positionX: 0,
+          positionY: 0,
+        });
+        const seed = roadmapSeed();
+        seed.sections[0].subsections = [
+          {
+            id: 'zone-a',
+            name: 'Bosque',
+            xpThreshold: 0,
+            order: 1,
+            parentSectionId: 'u1',
+            activities: [content('zone-a-content')],
+            subsections: [
+              {
+                id: 'zone-a1',
+                name: 'Claro',
+                xpThreshold: 0,
+                order: 1,
+                parentSectionId: 'zone-a',
+                activities: [content('zone-a1-content')],
+              },
+            ],
+          },
+        ];
+        localStorage.setItem('roadmap-mock-v3', JSON.stringify(seed));
+        const fixture = await openSection(
+          zoneId,
+          adapterServing([fresh('https://files.example/zone-guide')]),
+        );
+        const component = fixture.componentInstance as unknown as {
+          activityOf: (id: string) => Section['activities'][number] | undefined;
+          canFinishReading: () => boolean;
+        };
+
+        const page = await walkUpAndRead(fixture, chestOf(`${zoneId}-content`, zoneId));
+
+        expect(component.activityOf(`${zoneId}-content`)?.type).toBe('theory');
+        expect(materialLinks(page)).toEqual(['https://files.example/zone-guide']);
+        expect(component.canFinishReading()).toBe(false);
+      },
+    );
 
     it('opens the material with the Courses URL and never the local resourceUrl (T-42.3)', async () => {
       const fixture = await openSection(
@@ -2920,7 +3009,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
                 queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
                 },
               },
             },
@@ -2973,7 +3062,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
                 queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
                 },
               },
             },
@@ -3020,7 +3109,7 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
                 queryParamMap: { get: (): string | null => null },
                 paramMap: {
                   get: (key: string): string | null =>
-                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1-fundamentals' : null,
+                    key === 'id' ? COURSE_SEED_ID : key === 'sectionId' ? 'u1' : null,
                 },
               },
             },
@@ -3282,6 +3371,10 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       await settle();
 
       expect(read).toHaveBeenCalledTimes(2);
+      // A background read the student did not ask for: no toast when it fails.
+      expect(read).toHaveBeenCalledWith(expect.any(String), tower.moduleId, 'challenge-1', {
+        quiet: true,
+      });
       expect(comp.towerDisplayState(tower.moduleId)).toBe('passed');
       fixture.destroy();
     });
@@ -3562,9 +3655,9 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
         type: 'practical-challenge',
         challengeId: 'challenge-1',
       } as never);
-      vi.spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt').mockReturnValue(
-        throwError(() => new Error('offline')),
-      );
+      const read = vi
+        .spyOn(TestBed.inject(NodeFeedbackService), 'countedAttempt')
+        .mockReturnValue(throwError(() => new Error('offline')));
       const openSpy = vi
         .spyOn(TestBed.inject(ChallengeAttemptService), 'open')
         .mockImplementation(() => undefined);
@@ -3572,6 +3665,10 @@ describe('HexWorldPageComponent — group of the student (HU-44, T-33.1)', () =>
       await comp.viewFeedback({ moduleId: 'tower-1', title: 'Práctica' } as ModulePlaced);
       fixture.detectChanges();
 
+      // Quiet: the panel's error is the only message, no global toast on top.
+      expect(read).toHaveBeenCalledWith(expect.any(String), 'tower-1', 'challenge-1', {
+        quiet: true,
+      });
       expect(comp.feedback()?.status).toBe('error');
       expect((fixture.nativeElement as HTMLElement).textContent).toContain(
         'No se pudo cargar el feedback.',
@@ -3834,6 +3931,17 @@ describe('HexWorldPageComponent — unit lookup failures (audit ERR-303, ERR-304
     expect(retryWorld).toHaveBeenCalledTimes(1);
     expect(root.querySelector('app-error-state a')?.textContent).toContain('Volver a Mis cursos');
     expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it('says «not found» instead of opening another unit, with the way back to the archipelago', async () => {
+    const { comp, root } = await open(COURSE_SEED_ID, 'u9-not-in-the-roadmap', () => undefined);
+
+    expect(comp.missing()).toBe(true);
+    expect(comp.activeUnitId()).toBe('');
+    expect(root.textContent).toContain('Mundo no encontrado');
+    const way = root.querySelector('generic-empty-state a');
+    expect(way?.textContent).toContain('Volver al archipiélago');
+    expect(way?.getAttribute('href')).toContain(`/roadmap/play/${COURSE_SEED_ID}`);
   });
 
   it('keeps «not found» for a 404, which really means the course has no such roadmap', async () => {

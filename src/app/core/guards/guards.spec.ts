@@ -23,7 +23,7 @@ import { gatesGuard } from './gates.guard';
 import { permissionGuard } from './permission.guard';
 import { safeReturnUrl } from '../utils/safe-return-url';
 
-type AccountStatus = 'PENDING' | 'ACTIVE';
+type AccountStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED';
 
 interface GatesState {
   accountStatus?: AccountStatus | null;
@@ -49,6 +49,7 @@ function stubStore(
   | 'mustChangePassword'
   | 'onboardingPending'
   | 'termsReacceptanceRequired'
+  | 'clear'
 > {
   const authenticatedSignal = signal(authenticated);
   const rolesSignal = signal(roles);
@@ -63,6 +64,7 @@ function stubStore(
     mustChangePassword: signal(gates.mustChangePassword ?? false).asReadonly(),
     onboardingPending: signal(gates.onboardingPending ?? false).asReadonly(),
     termsReacceptanceRequired: signal(gates.termsReacceptanceRequired ?? false).asReadonly(),
+    clear: vi.fn(),
   };
 }
 
@@ -157,7 +159,18 @@ describe('authGuard', () => {
     );
     expect(tree.toString()).toContain('/login');
     expect(tree.queryParams['returnUrl']).toBe('/perfil');
-    expect(tree.queryParams['reason']).toBe('not-authenticated');
+    expect(tree.queryParams['reason']).toBeUndefined();
+  });
+
+  it('sends an anonymous visitor of an organization page to a login with no banner', () => {
+    setup(false);
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() =>
+        authGuard(routeStub(), { url: '/o/tup/dashboard' } as never),
+      ),
+    );
+    expect(tree.toString().startsWith('/o/tup/login')).toBe(true);
+    expect(tree.queryParams['reason']).toBeUndefined();
   });
 
   it('gives the login the reason a session was lost at boot', () => {
@@ -232,6 +245,15 @@ describe('gatesGuard', () => {
       TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
     );
     expect(tree.toString()).toBe('/account-pending');
+  });
+
+  it('ends a suspended session and sends it to the login, never to /account-pending', () => {
+    setup(true, ['STUDENT'], { accountStatus: 'SUSPENDED' });
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/login?reason=account-suspended');
+    expect(TestBed.inject(TokenStoreService).clear).toHaveBeenCalledTimes(1);
   });
 
   it('sends a forced password change to /change-password', () => {
@@ -442,12 +464,12 @@ describe('returnUrl through a real navigation', () => {
   it('keeps the destination of a plain guarded route', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/perfil');
-    expect(router.url).toBe('/platform/login?reason=not-authenticated&returnUrl=%2Fperfil');
+    expect(router.url).toBe('/platform/login?returnUrl=%2Fperfil');
   });
 
   it('keeps the destination of a ROLE-guarded route for an anonymous visitor', async () => {
     const router = routerWithShell();
     await router.navigateByUrl('/admin/users');
-    expect(router.url).toBe('/platform/login?reason=not-authenticated&returnUrl=%2Fadmin%2Fusers');
+    expect(router.url).toBe('/platform/login?returnUrl=%2Fadmin%2Fusers');
   });
 });

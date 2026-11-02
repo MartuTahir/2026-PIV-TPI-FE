@@ -19,9 +19,9 @@ import {
   CapabilityLoadState,
   UserCapabilitiesService,
 } from '../../../core/services/user-capabilities.service';
+import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { fakeTokenStore, runCanMatchGuard } from '../../../testing/route-guard.testing';
 import { cohortProfessorGuard } from '../../courses/data-access/cohort-professor.guard';
-import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
 import { localRoleGuard, THEORETICAL_CHALLENGES_ROUTES } from './theoretical-challenges.routes';
 
 /** HU86/HU87: the review of a generated draft. */
@@ -253,6 +253,14 @@ describe('theoretical challenge authorization', () => {
         .split('?')[0];
       expect(screens.has(target)).toBe(true);
     }
+  });
+
+  it('starts the trail of the generator at its own group, not at the challenges of its URL', () => {
+    const group = ROUTES.find(route =>
+      route.children?.some(child => child.path === 'generator/:cohortId/requests/:requestId'),
+    );
+
+    expect(group?.data?.['breadcrumbRoot']).toBe(true);
   });
 
   it('sends the crumb of the generator group to the generator of the same course (HU120)', () => {

@@ -1,0 +1,128 @@
+:host {
+  display: block;
+}
+
+.challenge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.challenge-name {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.meta,
+.state-text,
+.attempts,
+.attempts-text {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.score {
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  color: var(--tpi-text-secondary);
+  white-space: nowrap;
+}
+
+.score.passed {
+  color: var(--tpi-success);
+}
+
+.score.failed {
+  color: var(--tpi-danger);
+}
+
+/* Discrete detail action next to the count: rows stay compact, nothing expands in place. */
+.trailing-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  width: 100%;
+  white-space: nowrap;
+}
+
+.row-detail {
+  flex: none;
+  color: var(--tpi-text-secondary);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+}
+
+.card.selected {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: var(--space-2);
+  border-radius: var(--tpi-radius-md);
+}
+
+.card-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--tpi-text);
+}
+
+.card-header .meta,
+.attempts {
+  margin: 0;
+}
+
+.facts {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.fact dt {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.fact dd {
+  margin: 0;
+}
+
+.card-detail {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.reward {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--tpi-text);
+}

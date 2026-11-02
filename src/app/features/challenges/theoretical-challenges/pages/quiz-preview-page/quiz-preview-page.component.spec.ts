@@ -97,6 +97,41 @@ describe('QuizPreviewPageComponent', () => {
     expect(questionInstance.payload()).toEqual({ options: ['3', '4', '5'] });
   });
 
+  it('says the content has no questions instead of an empty page', () => {
+    contentValue.set({ contentId: 'c123', questions: [] });
+
+    const { fixture } = render();
+    const empty = (fixture.nativeElement as HTMLElement).querySelector('generic-empty-state');
+
+    expect(empty?.textContent).toContain('Sin preguntas');
+    expect(empty?.textContent).toContain('Este contenido todavía no tiene preguntas para mostrar.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.questions')).toBeNull();
+  });
+
+  it('does not say the content is empty while it has questions or has not answered yet', () => {
+    const { fixture } = render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+
+    contentValue.set({
+      contentId: 'c123',
+      questions: [
+        {
+          itemVersionId: 42,
+          type: 'MULTIPLE_CHOICE',
+          statement: 'Cuanto es 2+2?',
+          points: 100,
+          payload: { options: ['3', '4', '5'] },
+          criterion: null,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+  });
+
   it('shows a contextual error without inferring the cause of an unknown load failure', () => {
     contentError.set(new Error('Not found'));
     const { fixture } = render();

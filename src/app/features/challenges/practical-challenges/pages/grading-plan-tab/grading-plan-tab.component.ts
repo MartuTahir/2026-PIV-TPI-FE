@@ -550,41 +550,45 @@ export class GradingPlanTabComponent {
       return;
     }
     this.saving.set(true);
-    this.service.save(this.challengeId(), this.expectedCandidateId(), draft).subscribe({
-      next: saved => {
-        this.state.set(saved);
-        this.clearConflict();
-        this.saving.set(false);
-        this.serverIssues.set([]);
-        this.rejectedAsWhole.set(false);
-        // A backend that does not know the teacher's rules ignores them and answers the plan it already
-        // had: say so and keep the text, instead of showing a prompt that is not the one that was written.
-        const sent = draft.promptInstructions ?? null;
-        if (sent !== null && (saved.candidate?.document.promptInstructions ?? null) !== sent) {
-          this.draft.set(draft);
-          this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.notStored'));
+    this.service
+      .save(this.challengeId(), this.expectedCandidateId(), draft, options?.approvePrompts ?? false)
+      .subscribe({
+        next: saved => {
+          this.state.set(saved);
+          this.clearConflict();
+          this.saving.set(false);
+          this.serverIssues.set([]);
+          this.rejectedAsWhole.set(false);
+          // A backend that does not know the teacher's rules ignores them and answers the plan it already
+          // had: say so and keep the text, instead of showing a prompt that is not the one that was written.
+          const sent = draft.promptInstructions ?? null;
+          if (sent !== null && (saved.candidate?.document.promptInstructions ?? null) !== sent) {
+            this.draft.set(draft);
+            this.toast.error(this.i18n.t('rubricAuthoring.gradingPlan.prompt.notStored'));
+            options?.onSettled?.(false);
+            return;
+          }
+          if (options?.approvePrompts) {
+            this.toast.success(this.i18n.t('rubricAuthoring.gradingPlan.prompt.approvedToast'));
+          } else if (!options?.quietSuccess) {
+            const active =
+              !!saved.active && saved.active.planVersionId === saved.candidate?.planVersionId;
+            this.toast.success(
+              this.i18n.t(
+                active
+                  ? 'rubricAuthoring.gradingPlan.saved.active'
+                  : 'rubricAuthoring.gradingPlan.saved.waiting',
+              ),
+            );
+          }
+          options?.onSettled?.(true);
+        },
+        error: (error: unknown) => {
+          this.saving.set(false);
+          this.handleSaveError(error);
           options?.onSettled?.(false);
-          return;
-        }
-        if (!options?.quietSuccess) {
-          const active =
-            !!saved.active && saved.active.planVersionId === saved.candidate?.planVersionId;
-          this.toast.success(
-            this.i18n.t(
-              active
-                ? 'rubricAuthoring.gradingPlan.saved.active'
-                : 'rubricAuthoring.gradingPlan.saved.waiting',
-            ),
-          );
-        }
-        options?.onSettled?.(true);
-      },
-      error: (error: unknown) => {
-        this.saving.set(false);
-        this.handleSaveError(error);
-        options?.onSettled?.(false);
-      },
-    });
+        },
+      });
   }
 
   /** Goes back to the last saved plan. */
@@ -965,6 +969,11 @@ export class GradingPlanTabComponent {
   /** Approves the prompts the teacher read, one after the other, and reads the plan once. */
   approvePrompts(entries: readonly PlanPromptEntry[]): void {
     if (this.approving() !== null || entries.length === 0) return;
+    if (!this.showReview()) {
+      // A draft has nothing saved to approve: one request saves the plan and approves what it renders.
+      this.saveChanges({ approvePrompts: true });
+      return;
+    }
     const challengeId = this.challengeId();
     this.approving.set(entries[0].itemId);
     // Lazy, so a failure stops the chain before the next prompt is sent.
