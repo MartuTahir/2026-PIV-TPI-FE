@@ -29,6 +29,7 @@ describe('InstitutionalCalibrationHubPageComponent', () => {
       'viewAiRubricTemplates',
       'viewInstitutionalGoldenSet',
       'authorInstitutionalRubric',
+      'startInstitutionalCalibration',
     ],
   ): HTMLElement {
     const profileResource = fakeHttpResource<unknown>(profile);
@@ -116,6 +117,16 @@ describe('InstitutionalCalibrationHubPageComponent', () => {
     const [manual] = buttons(render(PROFILE, EVALUATOR, []));
 
     expect(manual.disabled).toBe(true);
+  });
+
+  it('does not offer to launch to an admin who can only read', () => {
+    const [, , , launch] = buttons(
+      render(PROFILE, EVALUATOR, ['viewAiRubricTemplates', 'authorInstitutionalRubric']),
+    );
+
+    expect(launch.disabled).toBe(true);
+    launch.click();
+    expect(navigate).not.toHaveBeenCalled();
   });
 
   it('links the templates and the test cases, each one only with its permission', () => {

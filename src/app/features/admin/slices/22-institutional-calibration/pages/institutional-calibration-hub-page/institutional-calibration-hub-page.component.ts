@@ -138,11 +138,15 @@ export class InstitutionalCalibrationHubPageComponent {
     const author = this.permissions.can('authorInstitutionalRubric')
       ? ''
       : 'admin.institutionalCalibration.needsWrite';
+    // Launching saves the profile and the model of the whole platform: it needs its own capability.
+    const launch = this.permissions.can('startInstitutionalCalibration')
+      ? ''
+      : 'admin.institutionalCalibration.needsLaunch';
     return [
       { id: 'manual', icon: 'edit', unavailable: author },
       { id: 'ai', icon: 'bot', unavailable: author },
       { id: 'external', icon: 'link', unavailable: author },
-      { id: 'launch', icon: 'play', unavailable: '' },
+      { id: 'launch', icon: 'play', unavailable: launch },
     ];
   });
 

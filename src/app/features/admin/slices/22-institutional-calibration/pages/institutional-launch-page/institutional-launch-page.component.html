@@ -6,6 +6,12 @@
   <app-help-hint titleAside [topic]="help.launch" />
   <p class="intro">{{ 'admin.institutionalCalibration.launchIntro' | t }}</p>
 
+  @if (!canLaunch()) {
+    <generic-callout tone="info" [title]="'calibrationFlow.hub.readOnlyTitle' | t">
+      <p>{{ 'admin.institutionalCalibration.launchReadOnly' | t }}</p>
+    </generic-callout>
+  }
+
   <generic-card padding="sm">
     <div class="pick">
       <generic-select
@@ -32,13 +38,17 @@
         [value]="modelId()"
         (valueChange)="modelId.set($event)"
       />
-      <generic-button variant="secondary" [disabled]="!rubricId()" (click)="newCasesOpen.set(true)">
+      <generic-button
+        variant="secondary"
+        [disabled]="!rubricId() || !canWriteCases()"
+        (click)="newCasesOpen.set(true)"
+      >
         <generic-icon name="plus" [size]="16" />
         {{ 'calibrationFlow.launch.newCases' | t }}
       </generic-button>
       <generic-button
         variant="primary"
-        [disabled]="!rubricId() || !casesId() || !modelId() || launching()"
+        [disabled]="!canLaunch() || !rubricId() || !casesId() || !modelId() || launching()"
         (click)="launch()"
       >
         <generic-icon name="play" [size]="16" />
@@ -134,7 +144,7 @@
   <app-run-detail-drawer
     [(open)]="detailOpen"
     [detail]="detail()"
-    [canRelaunch]="true"
+    [canRelaunch]="canLaunch()"
     [relaunching]="launching()"
     [activateNote]="promotionNote()"
     (relaunch)="relaunchSelected()"

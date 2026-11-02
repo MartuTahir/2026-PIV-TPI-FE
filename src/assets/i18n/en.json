@@ -15020,6 +15020,9 @@
       "promoted": "Once it passed, this model became the evaluator of every course without its own calibration.",
       "promoteFailed": "It passed, but the model could not be activated as the evaluator. Check it in LLM models.",
       "needsWrite": "You need permission to edit the institutional templates.",
+      "needsLaunch": "You need permission to launch institutional calibrations.",
+      "launchReadOnly": "Your role can see the platform calibrations but not launch them.",
+      "partialSave": "If a step failed, the template and the model were already saved for the whole platform.",
       "relaunchTitle": "Launch this calibration again?",
       "relaunchBody": "The platform goes back to this run’s template, test cases and model for every course."
     },

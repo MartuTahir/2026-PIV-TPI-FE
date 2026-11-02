@@ -5,6 +5,7 @@ import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, Mock, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import {
   fakeHttpResource,
   fakeResource,
@@ -50,7 +51,9 @@ describe('InstitutionalLaunchPageComponent', () => {
   let profileApi: { configure: Mock; profileResource: () => unknown };
   let calls: string[];
 
-  function render(history: unknown[] = []): HTMLElement {
+  const WRITER = ['startInstitutionalCalibration', 'authorInstitutionalRubric'];
+
+  function render(history: unknown[] = [], allowed: readonly string[] = WRITER): HTMLElement {
     calls = [];
     runs = {
       runsResource: () => fakeHttpResource<unknown>({ items: history }),
@@ -89,6 +92,10 @@ describe('InstitutionalLaunchPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
+        {
+          provide: PermissionsService,
+          useValue: { can: (name: string) => allowed.includes(name) },
+        },
         { provide: CalibrationRunsService, useValue: runs },
         { provide: CalibrationProfileService, useValue: profileApi },
         {
@@ -142,6 +149,35 @@ describe('InstitutionalLaunchPageComponent', () => {
     });
     expect(runs.selectForCalibration).toHaveBeenCalledWith('d2');
     expect(calls).toEqual(['profile', 'select', 'start']);
+  });
+
+  it('tells a read-only admin, disables the actions and never calls the back', () => {
+    const host = render([run('r1', 'PASSED')], ['authorInstitutionalRubric']);
+
+    expect(host.textContent).toContain('puede ver las calibraciones de la plataforma');
+    const actions = [...host.querySelectorAll('button')].filter(button =>
+      /Lanzar calibración|Casos de prueba nuevos/.test(button.textContent ?? ''),
+    );
+    expect(actions.length).toBeGreaterThan(0);
+    expect(actions.every(button => button.disabled)).toBe(true);
+    page.launch();
+    page.writeCases(3);
+    page.relaunchSelected();
+
+    expect(calls).toEqual([]);
+    expect(page.relaunchOpen()).toBe(false);
+  });
+
+  it('warns that the profile and the model were already saved when a later step fails', () => {
+    render();
+    page.rubricId.set('t3');
+    runs.startRun.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403, error: { code: 'FORBIDDEN' } })),
+    );
+
+    page.launch();
+
+    expect(page.launchError()).toContain('ya quedaron guardados');
   });
 
   it('explains a refused launch in plain words', () => {

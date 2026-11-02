@@ -15020,6 +15020,9 @@
       "promoted": "Ao ser aprovado, este modelo passou a ser o avaliador de todos os cursos sem calibração própria.",
       "promoteFailed": "Foi aprovado, mas o modelo não pôde ser ativado como avaliador. Verifique em Modelos LLM.",
       "needsWrite": "Você precisa de permissão para editar os modelos institucionais.",
+      "needsLaunch": "Você precisa de permissão para lançar calibrações institucionais.",
+      "launchReadOnly": "Seu papel pode ver as calibrações da plataforma, mas não lançá-las.",
+      "partialSave": "Se uma etapa falhou, o modelo de rubrica e o modelo já foram salvos para toda a plataforma.",
       "relaunchTitle": "Lançar esta calibração de novo?",
       "relaunchBody": "A plataforma volta a usar o modelo de rubrica, os casos e o modelo desta execução para todos os cursos."
     },

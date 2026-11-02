@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { concatMap, defer, finalize, interval, Observable, of } from 'rxjs';
+import { concatMap, defer, finalize, interval, Observable, of, tap } from 'rxjs';
 
 import {
   GenericBadge,
@@ -31,6 +31,7 @@ import {
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
+import { PermissionsService } from '../../../../../../core/services/permissions.service';
 import { ToastService } from '../../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -111,6 +112,7 @@ export class InstitutionalLaunchPageComponent {
   private readonly profileApi = inject(CalibrationProfileService);
   private readonly i18n = inject(I18nPort);
   private readonly toast = inject(ToastService);
+  private readonly permissions = inject(PermissionsService);
   private readonly router = inject(Router);
   private readonly query = toSignal(inject(ActivatedRoute).queryParamMap, { requireSync: true });
 
@@ -170,15 +172,23 @@ export class InstitutionalLaunchPageComponent {
     this.models().map(item => ({ value: item.id, label: candidateLabel(item) })),
   );
 
+  /** Launching saves the platform's profile and model, so a read-only admin only looks. */
+  readonly canLaunch = computed(() => this.permissions.can('startInstitutionalCalibration'));
+  /** The cases for a template are written with the institutional authoring capability too. */
+  readonly canWriteCases = computed(
+    () => this.canLaunch() && this.permissions.can('authorInstitutionalRubric'),
+  );
   readonly launching = signal(false);
   readonly launchError = signal('');
 
   launch(rubricId = this.rubricId(), casesId = this.casesId(), modelId = this.modelId()): void {
-    if (!rubricId || !casesId || !modelId || this.launching()) return;
+    if (!this.canLaunch() || !rubricId || !casesId || !modelId || this.launching()) return;
     this.launching.set(true);
     this.launchError.set('');
+    let saved = false;
     this.saveProfile(rubricId, casesId)
       .pipe(
+        tap(() => (saved = true)),
         concatMap(() => this.selectModel(modelId)),
         concatMap(() => this.runs.startRun()),
         finalize(() => this.launching.set(false)),
@@ -194,12 +204,16 @@ export class InstitutionalLaunchPageComponent {
         },
         error: (failure: unknown) => {
           const code = calibrationErrorCode(failure);
+          const reason = this.i18n.t(
+            code
+              ? `calibrationFlow.launch.errors.${code}`
+              : 'calibrationFlow.launch.errors.generic',
+          );
+          // The profile and the model are global: say so when they were already saved.
           this.launchError.set(
-            this.i18n.t(
-              code
-                ? `calibrationFlow.launch.errors.${code}`
-                : 'calibrationFlow.launch.errors.generic',
-            ),
+            saved
+              ? `${reason} ${this.i18n.t('admin.institutionalCalibration.partialSave')}`
+              : reason,
           );
         },
       });
@@ -209,6 +223,7 @@ export class InstitutionalLaunchPageComponent {
   readonly newCasesOpen = signal(false);
 
   writeCases(count: number): void {
+    if (!this.canWriteCases()) return;
     void this.router.navigate([INSTITUTIONAL_CALIBRATION_PATH, 'new-cases'], {
       queryParams: { rubric: this.rubricId(), count },
     });
@@ -364,7 +379,7 @@ export class InstitutionalLaunchPageComponent {
   readonly relaunchOpen = signal(false);
 
   relaunchSelected(): void {
-    if (this.selected()?.rubric_version_id) this.relaunchOpen.set(true);
+    if (this.canLaunch() && this.selected()?.rubric_version_id) this.relaunchOpen.set(true);
   }
 
   confirmRelaunch(): void {

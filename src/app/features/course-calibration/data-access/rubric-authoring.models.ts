@@ -154,7 +154,7 @@ export interface RubricAuthoringLock {
 /** `RubricBundleConfirmationInput`. */
 export interface RubricBundleConfirmationInput {
   origin: AuthoringOrigin;
-  /** Required for a new rubric; with `base_rubric_version_id` it must be the family's name. */
+  /** Required for a new rubric; with `base_rubric_version_id` it is left out (if sent, it must be the family's name). */
   rubric_name?: string;
   /** Required except with `MANUAL`. */
   user_prompt?: string;
