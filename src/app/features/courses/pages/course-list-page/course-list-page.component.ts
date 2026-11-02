@@ -155,7 +155,6 @@ const STUDENT_COHORTS_PAGE_SIZE = 100;
             [enterLabel]="enterLabel()"
             (opened)="openStudentCourse($event)"
             (openRoadmap)="onOpenRoadmapId($event)"
-            (homeClicked)="onHomeClicked()"
           />
         }
       </section>
@@ -825,49 +824,10 @@ export class CourseListPageComponent {
     void this.router.navigate(['/roadmap/play', cohortId]);
   }
 
-  /** Navigates home/dashboard from student breadcrumb. */
-  onHomeClicked(): void {
-    void this.router.navigate(['/dashboard']);
-  }
-
   /** Navigates to the cohort detail overview page. */
   onViewCohort(cohort: CourseCohortItem): void {
     recordCourseAccess(cohort.id);
     void this.router.navigate(['/courses', cohort.id]);
-  }
-
-  /** Navigates to manage cohort context (currently routes to cohort view pending subroutes). */
-  onManageCohort(cohort: CourseCohortItem): void {
-    recordCourseAccess(cohort.id);
-    void this.router.navigate(['/courses', cohort.id]);
-  }
-
-  /** Opens create/clone cohort stepper pre-configured with origin cohort. */
-  onCloneCohort(cohort: CourseCohortItem): void {
-    this.openCreateCohortModal(cohort);
-  }
-
-  /** Logically deactivates a draft cohort. */
-  onDeleteCohort(cohort: CourseCohortItem): void {
-    if (!this.facade.canMutate(cohort)) {
-      return;
-    }
-    this.service.deactivateCourseCohort(cohort.id).subscribe({
-      next: () => {
-        this.toast.success(
-          this.i18n.t('courses.list.courseDeletedTitle'),
-          this.i18n.t('courses.list.draftDeactivated', { name: cohort.courseBaseName }),
-        );
-        this.reloadCohorts();
-      },
-      error: (error: unknown) => {
-        this.notifyError(
-          error,
-          'courses.list.errors.deactivateDraft',
-          'courses.list.errors.deactivateDraftForbidden',
-        );
-      },
-    });
   }
 
   openCreateModal(): void {
@@ -946,11 +906,11 @@ export class CourseListPageComponent {
       });
   }
 
-  openCreateCohortModal(originCohort?: CourseCohortItem): void {
+  openCreateCohortModal(): void {
     if (!this.canCreateCohort()) {
       return;
     }
-    this.selectedCohortToClone.set(originCohort ?? null);
+    this.selectedCohortToClone.set(null);
     this.newCourseBaseId.set('');
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);

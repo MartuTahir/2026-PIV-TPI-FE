@@ -5653,6 +5653,8 @@
       "loading": "Loading quiz...",
       "errorTitle": "Could not load quiz",
       "errorDescription": "We could not load the preview. Try again.",
+      "emptyTitle": "No questions",
+      "empty": "This content has no questions to show yet.",
       "forbidden": "You do not have permission to preview this quiz.",
       "notAvailable": "This quiz is not available to preview from this account."
     },
@@ -11039,6 +11041,7 @@
           "undeclaredOne": "1 provider with usage has no declared funds: its spend has no balance to come off.",
           "undeclaredMany": "{{ count }} providers with usage have no declared funds: their spend has no balance to come off."
         },
+        "rankingFailed": "We could not load the ranking by feature.",
         "empty": {
           "title": "No usage in this month",
           "description": "There were no AI calls in the chosen month. Try another month."
@@ -20195,6 +20198,8 @@
       "readOnly": "You have read access; allocations cannot be changed.",
       "denied": "You do not have permission to view this cohort.",
       "unavailable": "The service is temporarily unavailable.",
+      "rosterFailed": "We could not load the course student list, so names may be missing.",
+      "rosterIncomplete": "The student list is incomplete, so some names may be missing.",
       "loading": "Loading data",
       "domain": "Feature",
       "calls": "Calls",
@@ -24659,6 +24664,7 @@
       "add": "Add",
       "listLabel": "Your categories",
       "noun": "categories",
+      "emptyTitle": "No categories",
       "empty": "You have no categories yet. Create the first one to organize the bank.",
       "loadFailed": "The categories could not be loaded",
       "countOne": "1 question",
@@ -31107,6 +31113,7 @@
       "changesHeading": "Changes to apply",
       "copyPrompt": "Copy instructions",
       "promptCopied": "The instructions were copied to the clipboard.",
+      "assetError": "We could not get the file. Try again.",
       "promptCopyError": "We couldn't copy the instructions. Download the file to open them.",
       "fields": {
         "title": "Title",
@@ -31239,6 +31246,8 @@
       "aiDenied": "This course does not have AI use enabled.",
       "aiUnknown": "Could not verify whether the course allows AI.",
       "aiRetry": "Retry",
+      "xpRetry": "Retry",
+      "xpUnavailable": "We could not load the experience values, so this field is blocked.",
       "aiNoCourse": "AI use is enabled when creating the challenge from a course.",
       "aiEditLocked": "AI use cannot be changed when editing.",
       "aiTutor": "Tutor",

@@ -5653,6 +5653,8 @@
       "loading": "Buscando el cuestionario...",
       "errorTitle": "No pudimos traer el cuestionario",
       "errorDescription": "No pudimos cargar la vista previa. Volvé a intentar.",
+      "emptyTitle": "Sin preguntas",
+      "empty": "Este contenido todavía no tiene preguntas para mostrar.",
       "forbidden": "No tenés permiso para abrir la vista previa de este cuestionario.",
       "notAvailable": "Este cuestionario no está disponible para abrir su vista previa desde esta cuenta."
     },
@@ -11039,6 +11041,7 @@
           "undeclaredOne": "1 proveedor con uso no tiene fondos declarados: su consumo no tiene saldo contra el que restarse.",
           "undeclaredMany": "{{ count }} proveedores con uso no tienen fondos declarados: su consumo no tiene saldo contra el que restarse."
         },
+        "rankingFailed": "No pudimos cargar el ranking de funcionalidades.",
         "empty": {
           "title": "Sin consumo en este mes",
           "description": "No hubo llamadas de IA en el mes elegido. Probá con otro mes."
@@ -20195,6 +20198,8 @@
       "readOnly": "Tenés permiso de consulta; las asignaciones no se pueden modificar.",
       "denied": "No tenés permiso para consultar esta cohorte.",
       "unavailable": "El servicio no está disponible temporalmente.",
+      "rosterFailed": "No pudimos cargar la lista de alumnos del curso, por eso los nombres pueden faltar.",
+      "rosterIncomplete": "La lista de alumnos está incompleta, así que algunos nombres pueden faltar.",
       "loading": "Cargando datos",
       "domain": "Funcionalidad",
       "calls": "Llamadas",
@@ -24659,6 +24664,7 @@
       "add": "Agregar",
       "listLabel": "Tus categorías",
       "noun": "categorías",
+      "emptyTitle": "Sin categorías",
       "empty": "Todavía no tenés categorías. Creá la primera para ordenar el banco.",
       "loadFailed": "No se pudieron cargar las categorías",
       "countOne": "1 pregunta",
@@ -31107,6 +31113,7 @@
       "changesHeading": "Cambios que se aplicarán",
       "copyPrompt": "Copiar instrucciones",
       "promptCopied": "Copiamos las instrucciones al portapapeles.",
+      "assetError": "No pudimos obtener el archivo. Probá de nuevo.",
       "promptCopyError": "No pudimos copiar las instrucciones. Descargá el archivo para abrirlas.",
       "fields": {
         "title": "Título",
@@ -31239,6 +31246,8 @@
       "aiDenied": "Este curso no tiene habilitado el uso de IA.",
       "aiUnknown": "No se pudo verificar si el curso permite IA.",
       "aiRetry": "Reintentar",
+      "xpRetry": "Reintentar",
+      "xpUnavailable": "No pudimos cargar los valores de experiencia, por eso este campo está bloqueado.",
       "aiNoCourse": "El uso de IA se habilita al crear el desafío desde un curso.",
       "aiEditLocked": "El uso de IA no se puede cambiar al editar.",
       "aiTutor": "Tutor",

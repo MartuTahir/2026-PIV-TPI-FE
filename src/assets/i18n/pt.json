@@ -5653,6 +5653,8 @@
       "loading": "Procurando o questionário...",
       "errorTitle": "Não conseguimos trazer o questionário",
       "errorDescription": "Não foi possível carregar a prévia. Tente novamente.",
+      "emptyTitle": "Sem perguntas",
+      "empty": "Este conteúdo ainda não tem perguntas para mostrar.",
       "forbidden": "Você não tem permissão para abrir a prévia deste questionário.",
       "notAvailable": "Este questionário não está disponível para prévia nesta conta."
     },
@@ -11136,6 +11138,7 @@
           "undeclaredOne": "1 fornecedor com uso não tem fundos declarados: seu consumo não tem saldo do qual ser descontado.",
           "undeclaredMany": "{{ count }} fornecedores com uso não têm fundos declarados: seu consumo não tem saldo do qual ser descontado."
         },
+        "rankingFailed": "Não foi possível carregar o ranking por funcionalidade.",
         "empty": {
           "title": "Sem consumo neste mês",
           "description": "Não houve chamadas de IA no mês escolhido. Tente outro mês."
@@ -20166,6 +20169,8 @@
       "readOnly": "Você tem permissão para consultar; as atribuições não podem ser modificadas.",
       "denied": "Você não tem permissão para consultar esta coorte.",
       "unavailable": "O serviço está temporariamente indisponível.",
+      "rosterFailed": "Não foi possível carregar a lista de alunos do curso, por isso os nomes podem estar faltando.",
+      "rosterIncomplete": "A lista de alunos está incompleta, então alguns nomes podem estar faltando.",
       "loading": "Carregando dados",
       "domain": "Funcionalidade",
       "calls": "Chamadas",
@@ -24630,6 +24635,7 @@
       "add": "Adicionar",
       "listLabel": "Suas categorias",
       "noun": "categorias",
+      "emptyTitle": "Sem categorias",
       "empty": "Você ainda não tem categorias. Crie a primeira para organizar o banco.",
       "loadFailed": "Não foi possível carregar as categorias",
       "countOne": "1 pergunta",
@@ -31211,6 +31217,7 @@
       "changesHeading": "Mudanças a serem aplicadas",
       "copyPrompt": "Copiar instruções",
       "promptCopied": "Copiamos as instruções para a área de transferência.",
+      "assetError": "Não foi possível obter o arquivo. Tente novamente.",
       "promptCopyError": "Não foi possível copiar as instruções. Baixe o arquivo para abri-las.",
       "fields": {
         "title": "Título",
@@ -31343,6 +31350,8 @@
       "aiDenied": "Este curso não possui o uso de IA habilitado.",
       "aiUnknown": "Não foi possível verificar se o curso permite IA.",
       "aiRetry": "Tentar novamente",
+      "xpRetry": "Tentar novamente",
+      "xpUnavailable": "Não foi possível carregar os valores de experiência, por isso este campo está bloqueado.",
       "aiNoCourse": "O uso de IA é habilitado ao criar o desafio a partir de um curso.",
       "aiEditLocked": "O uso de IA não pode ser alterado durante a edição.",
       "aiTutor": "Tutor",
