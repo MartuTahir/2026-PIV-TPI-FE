@@ -906,11 +906,11 @@ export class CourseListPageComponent {
       });
   }
 
-  openCreateCohortModal(originCohort?: CourseCohortItem): void {
+  openCreateCohortModal(): void {
     if (!this.canCreateCohort()) {
       return;
     }
-    this.selectedCohortToClone.set(originCohort ?? null);
+    this.selectedCohortToClone.set(null);
     this.newCourseBaseId.set('');
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);

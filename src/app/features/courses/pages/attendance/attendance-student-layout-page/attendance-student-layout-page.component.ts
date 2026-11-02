@@ -18,7 +18,6 @@ interface StudentAttendanceTab {
   label: string;
   /** Path relative to the student attendance route. */
   path: string;
-  exact: boolean;
 }
 
 /**
@@ -106,8 +105,8 @@ export class AttendanceStudentLayoutPageComponent {
   protected readonly activeCohortId = computed(() => this.cohortId() ?? this.facade.cohort()?.id);
 
   protected readonly tabs: readonly StudentAttendanceTab[] = [
-    { label: 'courses.attendance.studentNav.mine', path: '', exact: true },
-    { label: 'courses.attendance.nav.ranking', path: 'ranking', exact: false },
+    { label: 'courses.attendance.studentNav.mine', path: '' },
+    { label: 'courses.attendance.nav.ranking', path: 'ranking' },
   ];
 
   protected tabLink(tab: StudentAttendanceTab): string[] {
