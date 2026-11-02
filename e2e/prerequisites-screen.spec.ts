@@ -176,7 +176,7 @@ test.describe('prerequisites screen (unit owner)', () => {
    * (Chevron: «name · type», lock with the count of prerequisites).
    * Given no unit is checked
    * When the teacher presses the chevron of «Fundamentos», then the one of «Algoritmos»
-   * Then «Fundamentos» unfolds its three nodes, «Condicionales» with «🔒 1», without being checked;
+   * Then «Fundamentos» unfolds its three nodes, «Condicionales» with its requirement count, without being checked;
    *   opening «Algoritmos» folds «Fundamentos» back.
    */
   test('unfolds a unit with its chevron without checking it', async ({ page, backend }) => {
@@ -190,9 +190,9 @@ test.describe('prerequisites screen (unit owner)', () => {
     await expect(contents.locator('.content-row')).toHaveCount(3);
     await expect(contents).toContainText('Variables y tipos');
     await expect(contents).toContainText('Bucles');
-    await expect(contents.locator('.content-row', { hasText: 'Condicionales' })).toContainText(
-      '🔒 1',
-    );
+    await expect(
+      contents.locator('.content-row', { hasText: 'Condicionales' }).locator('.content-lock'),
+    ).toHaveText('1');
     await expect(unitRow(page, 'Fundamentos')).toHaveAttribute('aria-pressed', 'false');
     await expect(accessPanel(page)).toContainText('Ninguna unidad seleccionada');
 

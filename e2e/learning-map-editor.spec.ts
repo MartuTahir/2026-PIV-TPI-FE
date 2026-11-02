@@ -10,7 +10,7 @@ import {
 } from './roadmap-teacher.fixtures';
 
 /**
- * The teacher's learning map (`/roadmap/teacher/course/:id/graph`, «Mapa de aprendizaje» tab):
+ * The teacher's learning map (`/roadmap/teacher/course/:id/map`, «Mapa de aprendizaje» tab):
  * regions and cards on the map, and the node view of the inspector with its «Desbloqueo» tab,
  * per-node drafts and the footer that saves or discards them.
  *
@@ -30,34 +30,33 @@ test.describe('learning map editor', () => {
 
   /*
    * Flow: opening the tab draws the course as regions, cards and the saved REQUIRES arrow, and the
-   * inspector opens on the first node with a saved rule.
-   * Source: learning-map-editor.md «What the map shows»; graph-editor-page `selectedId` (first node
-   * with a rule); learning-map-inspector.md «Node view» (head and Conexiones).
+   * inspector opens on the node named by `?node=`.
+   * Source: learning-map-editor.md «What the map shows»; graph-editor-page `selectedId` (`?node=`); learning-map-inspector.md «Node view» (head and Conexiones).
    * Given a course of four units and seven nodes where «Condicionales» requires «Variables y tipos»
    * When the teacher opens «Mapa de aprendizaje»
-   * Then every unit is a region with its node count, every node a card, one solid arrow is drawn,
+   * Then every unit is a region holding its node cards, one solid arrow is drawn,
    *   and the inspector shows «Condicionales» with its status line and one incoming connection.
    */
-  test('draws regions, cards and the saved arrow, and opens the first node with a rule', async ({
+  test('draws regions, cards and the saved arrow, and opens the node named by ?node=', async ({
     page,
   }) => {
     const map = page.getByRole('group', { name: 'Mapa de aprendizaje del curso' });
-    // «1 nodo» or «1 nodos»: today the count has no singular form, which these checks do not pin.
-    for (const [name, count] of [
-      ['Fundamentos', /\b3 nodos\b/],
-      ['Estructuras de datos', /\b2 nodos\b/],
-      ['Algoritmos', /\b1 nodos?\b/],
-      ['Proyecto integrador', /\b1 nodos?\b/],
+    // The count text now lives in the unit popover; what the region itself shows is its cards.
+    for (const [name, cards] of [
+      ['Fundamentos', 3],
+      ['Estructuras de datos', 2],
+      ['Algoritmos', 1],
+      ['Proyecto integrador', 1],
     ] as const) {
       const region = map.getByRole('region', { name });
       await expect(region).toBeVisible();
-      await expect(region).toContainText(count);
+      await expect(region.locator('[data-node]')).toHaveCount(cards);
     }
     await expect(card(page, 'n-2')).toContainText('Condicionales');
     await expect(card(page, 'n-2')).toContainText('Desafío práctico');
-    // The lock glyph marks the only node with an unlock rule.
-    await expect(page.locator('[data-node] .card-lock')).toHaveCount(1);
-    await expect(card(page, 'n-2').locator('.card-lock')).toHaveCount(1);
+    // The locked style marks the only node with an unlock rule.
+    await expect(page.locator('[data-node].is-locked')).toHaveCount(1);
+    await expect(page.locator('[data-node="n-2"].is-locked')).toHaveCount(1);
     await expect(page.locator('svg.edges path.edge')).toHaveCount(1);
 
     const panel = inspector(page);
@@ -128,7 +127,7 @@ test.describe('learning map editor', () => {
     await expect(panel).toContainText('Todavía no hay requisitos.');
     await panel.getByRole('button', { name: 'Agregar requisito' }).click();
 
-    const search = page.getByRole('searchbox', { name: 'Buscar nodo' });
+    const search = page.getByRole('searchbox', { name: 'Buscar nodo', exact: true });
     await expect(search).toBeVisible();
     await search.fill('VARIAB');
     const row = page.locator('.picker-row', { hasText: 'Variables y tipos' });
@@ -141,7 +140,9 @@ test.describe('learning map editor', () => {
     await page.getByRole('button', { name: 'Listo' }).click();
     await expect(search).toBeHidden();
 
-    await expect(panel.locator('.requirement-list')).toContainText('Variables y tipos');
+    await expect(panel.locator('.requirements .requirement-list')).toContainText(
+      'Variables y tipos',
+    );
     await expect(footerStatus(page)).toContainText('Sin guardar');
     await expect(card(page, 'n-3')).toContainText('sin guardar');
     await expect(page.locator('svg.edges path.pending-link')).toHaveCount(1);
@@ -154,7 +155,7 @@ test.describe('learning map editor', () => {
       .toEqual({ mode: 'AND', prerequisite_node_ids: ['n-1'] });
     expect(backend.ruleWrites).toHaveLength(1);
     await expect(footerStatus(page)).toHaveText('Guardado');
-    await expect(card(page, 'n-3').locator('.card-lock')).toHaveCount(1);
+    await expect(page.locator('[data-node="n-3"].is-locked')).toHaveCount(1);
     await expect(card(page, 'n-3')).not.toContainText('sin guardar');
     await expect(page.locator('svg.edges path.edge')).toHaveCount(2);
   });
@@ -173,7 +174,7 @@ test.describe('learning map editor', () => {
     const panel = inspector(page);
     await expect(panel.getByRole('heading', { level: 3, name: 'Condicionales' })).toBeVisible();
     await panel.getByRole('button', { name: 'Agregar requisito' }).click();
-    await page.getByRole('searchbox', { name: 'Buscar nodo' }).fill('bucles');
+    await page.getByRole('searchbox', { name: 'Buscar nodo', exact: true }).fill('bucles');
     await page.locator('.picker-row', { hasText: 'Bucles' }).click();
     await page.getByRole('button', { name: 'Listo' }).click();
 
@@ -184,7 +185,7 @@ test.describe('learning map editor', () => {
       'true',
     );
     await panel.getByRole('spinbutton', { name: 'XP mínimo (opcional)' }).fill('120');
-    await expect(panel.locator('.requirement-list .requirement')).toHaveCount(2);
+    await expect(panel.locator('.requirements .requirement-list .requirement')).toHaveCount(2);
     await expect(footerStatus(page)).toContainText('Sin guardar');
 
     await panel.getByRole('button', { name: 'Guardar', exact: true }).click();
@@ -222,7 +223,7 @@ test.describe('learning map editor', () => {
     await unlockOption(page, 'Automático').click();
 
     await expect(panel.getByRole('radio', { name: 'Automático' })).toBeChecked();
-    await expect(panel.locator('.requirement-list')).toHaveCount(0);
+    await expect(panel.locator('.requirements .requirement-list')).toHaveCount(0);
     await expect(panel.getByRole('group', { name: 'Cumplimiento' })).toHaveCount(0);
     await expect(footerStatus(page)).toContainText('Sin guardar');
     await expect(card(page, 'n-2')).toContainText('sin guardar');
@@ -230,7 +231,9 @@ test.describe('learning map editor', () => {
     await panel.getByRole('button', { name: 'Descartar' }).click();
 
     await expect(panel.getByRole('radio', { name: 'Con requisitos' })).toBeChecked();
-    await expect(panel.locator('.requirement-list')).toContainText('Variables y tipos');
+    await expect(panel.locator('.requirements .requirement-list')).toContainText(
+      'Variables y tipos',
+    );
     await expect(footerStatus(page)).toHaveText('Guardado');
     await expect(panel.getByRole('button', { name: 'Descartar' })).toHaveCount(0);
     await expect(card(page, 'n-2')).not.toContainText('sin guardar');

@@ -24,6 +24,8 @@ async function dragRelation(
   sourceId: string,
   drop: { nodeId: string } | { x: number; y: number },
 ): Promise<void> {
+  // The handle only shows while its card has the focus (or is selected), as for a real user.
+  await card(page, sourceId).focus();
   const handle = handleOf(page, sourceId);
   const start = centreOf(await settledBox(handle));
   await page.mouse.move(start.x, start.y);
@@ -35,136 +37,100 @@ async function dragRelation(
 }
 
 /**
- * «Relacionar» mode of the learning map: relations drawn by dragging from one card to another.
+ * Relating on the learning map: relations drawn by dragging from the handle of one card to another.
  *
  * Source: docs/roadmap/learning-map-editor.md, «Relate mode» and «Casos borde». The docs list the
  * drag in a real browser as the check still missing: jsdom specs fake `PointerEvent` and the
  * viewport size, so only Chromium proves pointer capture, world hit-testing and the drop anchor.
  */
-test.describe('learning map: relate mode', () => {
+test.describe('learning map: relating', () => {
   test.describe.configure({ timeout: TEST_TIMEOUT });
   test.use({ viewport: { width: 1600, height: 1000 } });
 
   test.beforeEach(async ({ page, backend }) => {
     void backend;
     await openLearningMap(page);
-    await page.getByRole('button', { name: 'Relacionar', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Relacionar', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(page.locator('[data-handle]')).toHaveCount(7);
+    // There is no mode switch any more: every card shows the handle a relation is dragged from.
+    await expect(page.locator('[data-handle].node-handle')).toHaveCount(7);
   });
 
   /*
-   * Flow: a pointer drag from «Listas» to «Diccionarios», then «Requiere» in the quick picker,
-   * drafts «Listas» as a prerequisite of «Diccionarios» and only «Guardar» writes it.
-   * Source: learning-map-editor.md «Relate mode» (sequence diagram, quick picker) and
-   * learning-map-inspector.md «Drafts and saving».
-   * Given the map in «Relacionar» with no rule on «Diccionarios»
-   * When the teacher drags from the handle of «Listas» onto «Diccionarios» and picks «Requiere»
-   * Then a dashed pending line appears, «Diccionarios» opens with «Sin guardar», and «Guardar»
-   *   sends PATCH /api/roadmap/nodes/n-5/rules with { mode: AND, prerequisite_node_ids: [n-4] }.
+   * Flow: a pointer drag from «Listas» onto «Diccionarios» saves «Listas» as its prerequisite.
+   * Given the map with no rule on «Diccionarios»
+   * When the teacher drags from the handle of «Listas» and releases on «Diccionarios»
+   * Then the target says it accepts the drop while hovering, a dashed preview follows the pointer,
+   *   and on release the rule is written at once, as one tree, and the new arrow is drawn.
    */
-  test('drags a requirement between two cards and saves it from the inspector', async ({
-    page,
-    backend,
-  }) => {
+  test('saves a requirement dragged from one card onto another', async ({ page, backend }) => {
     await dragRelation(page, 'n-4', { nodeId: 'n-5' });
-    // While hovering, the target says it accepts the drop and the source is marked as such.
     await expect(card(page, 'n-5')).toHaveAttribute('data-drop', 'valid');
     await expect(card(page, 'n-4')).toHaveAttribute('data-drop', 'source');
     await expect(page.locator('svg.edges path.preview-link')).toHaveCount(1);
     await page.mouse.up();
 
-    const picker = page.getByRole('dialog', { name: 'Crear relación' });
-    await expect(picker).toBeVisible();
-    await expect(picker).toContainText('«Diccionarios» requiere «Listas»');
-    await expect(page.locator('svg.edges path.preview-link')).toHaveCount(0);
-    // The picker opens next to the drop, inside the map.
-    const viewport = await settledBox(page.locator('.viewport'));
-    const pickerBox = await settledBox(picker);
-    expect(pickerBox.x).toBeGreaterThanOrEqual(viewport.x);
-    expect(pickerBox.x + pickerBox.width).toBeLessThanOrEqual(viewport.x + viewport.width + 1);
-
-    await picker.getByRole('button', { name: 'Requiere', exact: true }).click();
-
-    await expect(picker).toBeHidden();
-    await expect(page.locator('svg.edges path.pending-link')).toHaveCount(1);
-    const panel = inspector(page);
-    await expect(panel.getByRole('heading', { level: 3, name: 'Diccionarios' })).toBeVisible();
-    await expect(panel.getByRole('radio', { name: 'Con requisitos' })).toBeChecked();
-    await expect(panel.locator('.requirement-list')).toContainText('Listas');
-    await expect(footerStatus(page)).toContainText('Sin guardar');
-    await expect(card(page, 'n-5')).toContainText('sin guardar');
-    expect(backend.ruleWrites).toEqual([]);
-
-    await panel.getByRole('button', { name: 'Guardar', exact: true }).click();
-
     await expect
       .poll(() => backend.lastWriteTo('/api/roadmap/nodes/n-5/rules'))
-      .toEqual({ mode: 'AND', prerequisite_node_ids: ['n-4'] });
-    await expect(footerStatus(page)).toHaveText('Guardado');
-    // Saved: the dashed preview becomes a solid arrow derived from the rule.
-    await expect(page.locator('svg.edges path.pending-link')).toHaveCount(0);
+      .toEqual({ rule: { op: 'AND', operands: [{ element_id: 'n-4', element_type: 'NODE' }] } });
+    await expect(page.locator('svg.edges path.preview-link')).toHaveCount(0);
     await expect(page.locator('svg.edges path.edge')).toHaveCount(2);
+    await expect(footerStatus(page)).toHaveText('Guardado');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   /*
-   * Flow: a drag that ends on empty space, or back on its own card, is cancelled.
-   * Source: learning-map-editor.md «Casos borde» («Drop on the source card or empty space»).
-   * Given the map in «Relacionar»
-   * When the teacher drags from the handle of «Listas» and releases on empty map, then again on
-   *   «Listas» itself
-   * Then no quick picker opens, no dashed line stays and nothing is written.
+   * Flow: a requirement that would close a cycle is refused by the shared prerequisite policy.
+   * Given «Condicionales» already requires «Variables y tipos»
+   * When the teacher drags from «Condicionales» onto «Variables y tipos» and releases
+   * Then the target is marked as invalid and nothing is written.
    */
-  test('cancels a drag released on empty space or on its own card', async ({ page, backend }) => {
+  test('refuses a requirement that would close a cycle', async ({ page, backend }) => {
+    await dragRelation(page, 'n-2', { nodeId: 'n-1' });
+    await expect(card(page, 'n-1')).toHaveAttribute('data-drop', 'invalid');
+    await page.mouse.up();
+
+    await expect(page.locator('svg.edges path.preview-link')).toHaveCount(0);
+    await expect(page.locator('svg.edges path.edge')).toHaveCount(1);
+    await expect(footerStatus(page)).toHaveText('Guardado');
+    expect(backend.ruleWrites).toEqual([]);
+  });
+
+  /*
+   * Flow: a drag that ends back on its own card is cancelled.
+   * Given the map
+   * When the teacher drags from the handle of «Listas» and releases on «Listas» itself
+   * Then the card is only marked as the source, no dashed line stays and nothing is written.
+   */
+  test('cancels a drag released on its own card', async ({ page, backend }) => {
+    await dragRelation(page, 'n-4', { nodeId: 'n-4' });
+    await expect(card(page, 'n-4')).toHaveAttribute('data-drop', 'source');
+    await page.mouse.up();
+
+    await expect(page.locator('svg.edges path.preview-link')).toHaveCount(0);
+    await expect(page.locator('[data-drop]')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(backend.ruleWrites).toEqual([]);
+  });
+
+  /*
+   * Flow: a drag released on empty space offers to create a node that already requires the source.
+   * Given the map
+   * When the teacher drags from the handle of «Listas» and releases on empty map
+   * Then «¿Qué querés crear?» opens, writes nothing, and «Cancelar» closes it.
+   */
+  test('asks what to create when a drag is released on empty space', async ({ page, backend }) => {
     const viewport = await settledBox(page.locator('.viewport'));
     // Bottom-left corner of the map, away from the 48 px auto-pan band and from every region.
     await dragRelation(page, 'n-4', { x: viewport.x + 80, y: viewport.y + viewport.height - 80 });
     await expect(page.locator('svg.edges path.preview-link')).toHaveCount(1);
     await page.mouse.up();
+
+    const dialog = page.getByRole('dialog', { name: '¿Qué querés crear?' });
+    await expect(dialog).toBeVisible();
     await expect(page.locator('svg.edges path.preview-link')).toHaveCount(0);
-    await expect(page.getByRole('dialog', { name: 'Crear relación' })).toBeHidden();
-
-    await dragRelation(page, 'n-4', { nodeId: 'n-4' });
-    await expect(card(page, 'n-4')).toHaveAttribute('data-drop', 'source');
-    await page.mouse.up();
-
-    await expect(page.getByRole('dialog', { name: 'Crear relación' })).toBeHidden();
-    await expect(page.locator('svg.edges path.pending-link')).toHaveCount(0);
-    await expect(page.locator('[data-drop]')).toHaveCount(0);
     expect(backend.ruleWrites).toEqual([]);
-  });
 
-  /*
-   * Flow: a requirement that would close a cycle is refused by the shared prerequisite policy,
-   * while the informational types keep the drop valid.
-   * Source: learning-map-editor.md «Relate mode» (`canConnect` = some type allowed, prerequisite
-   * policy for REQUIRES) and the quick picker («a sentence for each»).
-   * Given «Condicionales» already requires «Variables y tipos»
-   * When the teacher drags from «Condicionales» onto «Variables y tipos» and releases
-   * Then the picker opens with «Requiere» disabled and the cycle reason, «Recomienda» still
-   *   enabled, and «Cancelar» closes it without any draft or write.
-   */
-  test('offers «Requiere» disabled when it would close a cycle', async ({ page, backend }) => {
-    await dragRelation(page, 'n-2', { nodeId: 'n-1' });
-    // Valid as a drop: «Recomienda» or «Relacionado» can still relate the pair.
-    await expect(card(page, 'n-1')).toHaveAttribute('data-drop', 'valid');
-    await page.mouse.up();
-
-    const picker = page.getByRole('dialog', { name: 'Crear relación' });
-    await expect(picker).toBeVisible();
-    const requires = picker.getByRole('button', { name: 'Requiere', exact: true });
-    await expect(requires).toBeDisabled();
-    await expect(requires).toHaveAccessibleDescription(/formaría un ciclo de prerrequisitos/);
-    await expect(picker.getByRole('button', { name: 'Recomienda', exact: true })).toBeEnabled();
-
-    await picker.getByRole('button', { name: 'Cancelar' }).click();
-
-    await expect(picker).toBeHidden();
-    await expect(page.locator('svg.edges path.pending-link')).toHaveCount(0);
-    await expect(footerStatus(page)).toHaveText('Guardado');
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(dialog).toBeHidden();
     expect(backend.ruleWrites).toEqual([]);
   });
 });

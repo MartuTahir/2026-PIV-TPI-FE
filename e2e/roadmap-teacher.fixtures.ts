@@ -29,7 +29,7 @@ export const TEST_TIMEOUT = 150_000;
 export const COURSE_ID = 'c-e2e';
 
 /** Learning map tab of the course editor. */
-export const GRAPH_URL = `/roadmap/teacher/course/${COURSE_ID}/graph`;
+export const GRAPH_URL = `/roadmap/teacher/course/${COURSE_ID}/map`;
 
 /** Prerequisites screen of a unit, coming back to the learning map. */
 export function unitRequirementsUrl(sectionId: string): string {
@@ -243,6 +243,13 @@ export class FakeBackend {
         await this.coursesRoute(route, method, path, url.search);
         return;
       }
+      // The item catalog the node editor offers: the course sells nothing in these specs.
+      if (method === 'GET' && path === `/api/market/courses/${COURSE_ID}/catalog/manage`) {
+        await route.fulfill({
+          json: { content: [], page: { size: 100, number: 0, total_elements: 0, total_pages: 1 } },
+        });
+        return;
+      }
       const shell = SHELL_ANSWERS.get(`${method} ${path}`);
       if (shell) {
         await route.fulfill(shell);
@@ -263,6 +270,51 @@ export class FakeBackend {
     const body = (): unknown => route.request().postDataJSON();
     if (method === 'GET' && path === `${base}/courses/${COURSE_ID}`) {
       await route.fulfill({ json: envelope(this.roadmap) });
+      return;
+    }
+    // The learning map draws from the graph view of the course, derived from the same roadmap so a
+    // saved rule shows on the next read.
+    if (
+      method === 'GET' &&
+      (path === `${base}/courses/${COURSE_ID}/graph` ||
+        path === `${base}/roadmaps/${this.roadmap.id}/graph`)
+    ) {
+      await route.fulfill({ json: envelope(this.graphView()) });
+      return;
+    }
+    // The teacher never moved a card: no saved layout, which the editor reads as «draw it fresh».
+    if (method === 'GET' && path === `${base}/roadmaps/${this.roadmap.id}/layout`) {
+      await route.fulfill({ status: 404, json: problem(404, 'LAYOUT_NOT_FOUND') });
+      return;
+    }
+    if (method === 'GET' && path === `${base}/courses/${COURSE_ID}/roadmaps`) {
+      await route.fulfill({
+        json: envelope([
+          {
+            roadmap_id: this.roadmap.id,
+            course_id: COURSE_ID,
+            name: 'Programación I',
+            is_primary: true,
+            progress_scope: 'COURSE',
+            section_source: 'COURSE',
+            archived: false,
+            created_at: '2026-03-01T10:00:00Z',
+            visible_to_all: true,
+            group_ids: [],
+            is_hidden: false,
+          },
+        ]),
+      });
+      return;
+    }
+    // The challenge catalog the node creation dialog offers: empty, no challenge is published.
+    if (method === 'GET' && path === `${base}/courses/${COURSE_ID}/challenge-pool`) {
+      await route.fulfill({ json: envelope([]) });
+      return;
+    }
+    // No overrides: the editor keeps the platform base difficulties.
+    if (method === 'GET' && path === `${base}/courses/${COURSE_ID}/effective-parameters`) {
+      await route.fulfill({ json: envelope({}) });
       return;
     }
     // The editor mirrors Courses on entering; nothing changed there, so the same roadmap returns.
@@ -329,12 +381,63 @@ export class FakeBackend {
       await route.fulfill({ json: [] });
       return;
     }
+    if (method === 'GET' && path === `${cohort}/groups`) {
+      await route.fulfill({ json: [] });
+      return;
+    }
     if (method === 'GET' && path === '/api/course/course-cohorts/me') {
       await route.fulfill({ json: emptyPage });
       return;
     }
     this.unexpected.push(`${method} ${path}${search}`);
     await route.fulfill({ status: 404, json: problem(404, 'E2E_NOT_MOCKED') });
+  }
+
+  /** `GET /courses/{id}/graph` (`BackendGraphView`, snake_case on the wire) of the current roadmap. */
+  private graphView(): unknown {
+    const nodes = this.roadmap.sections.flatMap(section =>
+      section.nodes.map(node => ({
+        id: node.id,
+        section_id: section.id,
+        type: node.type,
+        name: node.name,
+        sort_order: node.sort_order,
+        mandatory: node.mandatory,
+        available: true,
+        x: null,
+        y: null,
+      })),
+    );
+    const edges = this.roadmap.sections.flatMap(section =>
+      section.nodes.flatMap(node =>
+        (node.rule ? leavesOf(node.rule) : (node.prerequisite_node_ids ?? [])).map(sourceId => ({
+          id: `e-${sourceId}-${node.id}`,
+          element: 'node',
+          source_id: sourceId,
+          target_id: node.id,
+          relation_type: 'requires',
+          label: null,
+          visible: true,
+          affects_unlock: true,
+        })),
+      ),
+    );
+    return {
+      roadmap_id: this.roadmap.id,
+      course_id: COURSE_ID,
+      nodes,
+      edges,
+      layout: {
+        sections: this.roadmap.sections.map(section => ({
+          id: section.id,
+          name: section.name,
+          sort_order: section.sort_order,
+          visible: true,
+          biome: section.biome ?? null,
+        })),
+        hidden_types: [],
+      },
+    };
   }
 
   /** Stores a node rule body (flat or tree) and answers it like `BackendRulesResponse`. */
@@ -408,7 +511,7 @@ export function card(page: Page, nodeId: string): Locator {
   return page.locator(`[data-node="${nodeId}"]`);
 }
 
-/** The relate handle of a node's card, only rendered in «Relacionar». */
+/** The relate handle of a node's card, rendered next to every card of an editable map. */
 export function handleOf(page: Page, nodeId: string): Locator {
   return page.locator(`li:has(> [data-node="${nodeId}"]) [data-handle]`);
 }
@@ -475,8 +578,9 @@ export function centreOf(box: { x: number; y: number; width: number; height: num
  * Opens the learning map and waits until the map is drawn and laid out: every card of the seed
  * is on screen and the first one stopped moving.
  */
-export async function openLearningMap(page: Page): Promise<void> {
-  await page.goto(GRAPH_URL);
+export async function openLearningMap(page: Page, selectedNodeId = 'n-2'): Promise<void> {
+  // The editor no longer picks a node by itself: `?node=` opens the inspector on the saved-rule one.
+  await page.goto(`${GRAPH_URL}?node=${selectedNodeId}`);
   await expect(page.getByRole('tab', { name: 'Mapa de aprendizaje' })).toHaveAttribute(
     'aria-selected',
     'true',
