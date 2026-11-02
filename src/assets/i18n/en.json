@@ -9630,9 +9630,17 @@
   "webStackSelector": {
     "legend": "Backend stack",
     "hint": "Choose the stack the challenge backend runs on. Greyed-out options are not available now.",
-    "framework": "Framework: {{ framework }}",
-    "persistence": "Persistence: {{ persistence }}",
-    "noPersistence": "No persistence",
+    "summary": "{{ language }} · {{ persistence }}",
+    "framework": {
+      "springBoot": "Spring Boot",
+      "aspNetCore": "ASP.NET Core"
+    },
+    "persistence": {
+      "none": "no database",
+      "jpaH2": "JPA + H2 in memory",
+      "efcoreSqlite": "EF Core + SQLite in memory",
+      "unspecified": "database not specified"
+    },
     "noStack": "No specific stack",
     "noStackDescription": "The platform uses its default stack for the backend.",
     "notOffered": "Not offered for this challenge type",
