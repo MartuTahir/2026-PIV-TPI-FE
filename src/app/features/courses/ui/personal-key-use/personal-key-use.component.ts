@@ -4,6 +4,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericDisclosure,
   GenericSelect,
   GenericSkeleton,
   type GenericSelectOption,
@@ -24,6 +25,7 @@ import { PersonalKeyRow } from '../../data-access/personal-key-row.models';
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericDisclosure,
     GenericSelect,
     GenericSkeleton,
     HelpHintComponent,
@@ -67,6 +69,9 @@ export class PersonalKeyUseComponent {
     () => this.row().state === 'mine' && this.row().activation?.status === 'SUSPENDED',
   );
   readonly hasModels = computed(() => this.options().length > 0);
+
+  /** The button that turns my key on, or changes its model, is on screen. */
+  readonly showApply = computed(() => this.hasKeys() && this.hasModels() && !this.unchanged());
 
   /** My key already runs with the picked model: turning it on again would only reload it. */
   readonly unchanged = computed(

@@ -59,7 +59,9 @@ describe('LlmProviderDetailDrawerComponent', () => {
       expect(text(host)).toContain('Gastado este mes');
       expect(text(host)).toContain('US$ 7,50');
       expect(text(host)).toContain('Saldo aproximado');
-      expect(host.querySelector('.meter i')?.getAttribute('style')).toContain('38%');
+      expect(
+        host.querySelector('generic-progress [role="progressbar"]')?.getAttribute('aria-valuenow'),
+      ).toBe('38');
     });
 
     it('theExplanationOfTheSectionLivesInItsInfoButton', () => {

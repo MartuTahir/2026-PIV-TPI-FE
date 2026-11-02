@@ -18,6 +18,10 @@
     <p class="text">{{ 'admin.llm.providers.remove.body' | t }}</p>
   }
   <div footer class="foot">
+    <!-- A destructive confirmation keeps an explicit way out, and the focus starts on it. -->
+    <generic-button variant="ghost" cdkFocusInitial (click)="closed.emit()">
+      {{ 'admin.llm.common.cancel' | t }}
+    </generic-button>
     @if (usages().length) {
       <generic-button variant="primary" (click)="goToModels.emit()">
         {{ 'admin.llm.providers.remove.goToModels' | t }}

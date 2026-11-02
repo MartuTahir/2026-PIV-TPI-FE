@@ -1,6 +1,9 @@
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { it } from 'vitest';
+
+import { GenericProgress } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
 import { ANTHROPIC_CARD, GROQ_CARD, ONNX_CARD } from '../../data-access/llm-provider.fixture';
@@ -57,8 +60,10 @@ describe('LlmProviderCardComponent', () => {
       expect(text(host)).toContain('Gastado este mes');
       expect(text(host)).toContain('US$ 7,50');
       expect(text(host)).not.toContain('Usado por');
-      expect(host.querySelector('.meter i')?.getAttribute('style')).toContain('38%');
-      expect(host.querySelector('.meter')?.classList.contains('out')).toBe(false);
+      const bar = fixture.debugElement.query(By.directive(GenericProgress))
+        .componentInstance as GenericProgress;
+      expect(bar.value()).toBe(38);
+      expect(bar.tone()).toBe('primary');
     });
 
     it('anOwnKeyWithNoBalanceLeftTurnsItsBarAndBalanceRed', () => {
@@ -67,7 +72,9 @@ describe('LlmProviderCardComponent', () => {
         { spent: 'US$ 20,00' },
       );
 
-      expect(host.querySelector('.meter')?.classList.contains('out')).toBe(true);
+      const bar = fixture.debugElement.query(By.directive(GenericProgress))
+        .componentInstance as GenericProgress;
+      expect(bar.tone()).toBe('danger');
       expect(host.querySelector('.balance')?.classList.contains('spent')).toBe(true);
     });
 
@@ -75,7 +82,7 @@ describe('LlmProviderCardComponent', () => {
       const host = render(GROQ_CARD);
 
       expect(text(host)).toContain('Usado por 2 funciones');
-      expect(host.querySelector('.meter')).toBeNull();
+      expect(host.querySelector('generic-progress')).toBeNull();
     });
 
     it('showsOnlyTheEssentials_nameProtocolDestinationAndHowManyFunctionsUseIt', () => {

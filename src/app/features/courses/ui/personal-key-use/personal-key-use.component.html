@@ -23,7 +23,12 @@
     </p>
     @if (row().state !== 'platform') {
       <div class="actions">
-        <generic-button variant="primary" size="sm" [disabled]="busy()" (click)="deactivate.emit()">
+        <generic-button
+          [variant]="showApply() ? 'secondary' : 'primary'"
+          size="sm"
+          [disabled]="busy()"
+          (click)="deactivate.emit()"
+        >
           {{
             (busy()
               ? 'courses.aiSettings.personal.stopping'
@@ -93,14 +98,18 @@
     }
 
     @if (fallback().length > 0) {
-      <details class="fallback">
-        <summary>{{ 'courses.aiSettings.personal.fallbackTitle' | t }}</summary>
+      <generic-disclosure
+        class="fallback"
+        flush
+        density="compact"
+        [title]="'courses.aiSettings.personal.fallbackTitle' | t"
+      >
         <ol class="chain">
           @for (model of fallback(); track $index) {
             <li>{{ model }}</li>
           }
         </ol>
-      </details>
+      </generic-disclosure>
     }
 
     <div class="actions">
@@ -112,7 +121,7 @@
           }}
         </generic-button>
       }
-      @if (hasKeys() && hasModels() && !unchanged()) {
+      @if (showApply()) {
         <generic-button
           variant="primary"
           size="sm"

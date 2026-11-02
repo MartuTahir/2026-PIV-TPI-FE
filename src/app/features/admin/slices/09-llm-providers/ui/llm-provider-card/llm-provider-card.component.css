@@ -225,28 +225,6 @@
   color: var(--tpi-text);
 }
 
-.meter {
-  height: var(--space-1);
-  overflow: hidden;
-  background: var(--tpi-border);
-  border-radius: var(--radius-pill);
-}
-
-.meter i {
-  display: block;
-  height: 100%;
-  background: var(--tpi-primary);
-  border-radius: var(--radius-pill);
-}
-
-.meter.warn i {
-  background: var(--tpi-warning);
-}
-
-.meter.out i {
-  background: var(--tpi-danger);
-}
-
 /* In the list view the bar is a short stub next to the figures, not a full-width line. */
 .row .meter {
   width: 6rem;

@@ -75,57 +75,6 @@
   margin: 0;
 }
 
-.meter {
-  height: var(--space-1);
-  overflow: hidden;
-  background: var(--tpi-border);
-  border-radius: var(--radius-pill);
-}
-
-.meter i {
-  display: block;
-  height: 100%;
-  background: var(--tpi-primary);
-  border-radius: var(--radius-pill);
-}
-
-.meter.warn i {
-  background: var(--tpi-warning);
-}
-
-.meter.out i {
-  background: var(--tpi-danger);
-}
-
-/* Connection: the name of each datum on the left, its value on the right. */
-.facts {
-  display: grid;
-  grid-template-columns: minmax(7rem, 9rem) minmax(0, 1fr);
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
-}
-
-.facts dt {
-  font-size: var(--fs-small);
-  color: var(--tpi-text-secondary);
-}
-
-.facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-@media (width <= 30rem) {
-  .facts {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .facts dd {
-    margin-bottom: var(--space-2);
-  }
-}
-
 .items,
 .chips {
   display: grid;

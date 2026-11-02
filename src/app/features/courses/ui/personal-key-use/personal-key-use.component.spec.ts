@@ -226,4 +226,27 @@ describe('PersonalKeyUseComponent', () => {
 
     expect(buttons(host)).not.toContain('Probar');
   });
+  it('goingBackToThePlatformStaysQuietWhileAnotherButtonAsksForAChange', () => {
+    const host = render({
+      options: OPTIONS,
+      hasKeys: true,
+      picked: 'k2|other',
+      current: 'k1|llama',
+      row: row({ state: 'mine', summary: 'Usa tu key: Mi Groq' }),
+    });
+    const variants = (): (string | undefined)[] =>
+      Array.from(host.querySelectorAll('generic-button')).map(
+        button => button.getAttribute('ng-reflect-variant') ?? undefined,
+      );
+
+    // Cambiar modelo is the call to action: the way back is not a second one.
+    expect(buttons(host)).toEqual(['Volver a la IA de la plataforma', 'Cambiar modelo']);
+    expect(fixture.componentInstance.showApply()).toBe(true);
+    expect(variants().length).toBe(2);
+
+    fixture.componentRef.setInput('picked', 'k1|llama');
+    fixture.componentRef.setInput('current', 'k1|llama');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.showApply()).toBe(false);
+  });
 });

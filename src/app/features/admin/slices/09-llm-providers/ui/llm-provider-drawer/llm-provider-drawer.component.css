@@ -86,7 +86,11 @@
   justify-content: flex-end;
 }
 
-/* Every provider card is the same size, and the list never needs a scroll of its own. */
+/*
+ * Every provider card is the same size, and the list never needs a scroll of its own.
+ * ui-review: UI-004; the kit gives GenericOptionCards no way to equalise its rows. The ui-kit issue
+ * for it is not opened yet: register it with `npm run ui-kit:issue` and cite it here (ui-kit#N).
+ */
 .body ::ng-deep .tpi-tpl-grid {
   grid-auto-rows: 1fr;
 }

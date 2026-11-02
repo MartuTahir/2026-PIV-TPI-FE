@@ -20,6 +20,7 @@ import {
   GenericButtonStyle,
   GenericDropdown,
   GenericMenuItem,
+  GenericProgress,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
@@ -58,6 +59,7 @@ export type ProviderCardAction =
     GenericAvatar,
     GenericButtonStyle,
     GenericDropdown,
+    GenericProgress,
     LlmProviderStatusComponent,
     TPipe,
   ],

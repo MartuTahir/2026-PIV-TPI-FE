@@ -62,6 +62,40 @@ describe('LlmProviderDrawerComponent', () => {
     expect(document.querySelector('.foot')?.textContent).not.toContain('Continuar');
   });
 
+  it('theArrowsOnlyMoveTheSelection_andEnterGoesOn', () => {
+    render('add');
+
+    drawer.onCardsKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    drawer.pickProtocol('anthropic');
+    drawer.onCardsKeyup();
+    fixture.detectChanges();
+
+    // Still on step 1: the keyboard user can read the options before choosing.
+    expect(drawer.pickedProtocol()).toBe('anthropic');
+    expect(drawer.protocolKey()).toBeUndefined();
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true });
+    drawer.onCardsKeydown(enter);
+    drawer.onCardsEnter(enter);
+    fixture.detectChanges();
+
+    expect(drawer.protocolKey()).toBe('anthropic');
+    expect(enter.defaultPrevented).toBe(true);
+  });
+
+  it('theSpaceBarOnlySelects_andANormalClickGoesOn', () => {
+    render('add');
+
+    drawer.onCardsKeydown(new KeyboardEvent('keydown', { key: ' ' }));
+    drawer.pickProtocol('anthropic');
+    drawer.onCardsKeyup();
+    expect(drawer.protocolKey()).toBeUndefined();
+
+    drawer.back();
+    drawer.pickProtocol('anthropic');
+    expect(drawer.protocolKey()).toBe('anthropic');
+  });
+
   it('openAiCompatibleOffersThePresets_whichFillNameAndUrl', () => {
     render('add');
     drawer.pickedProtocol.set('openai-compatible:groq');

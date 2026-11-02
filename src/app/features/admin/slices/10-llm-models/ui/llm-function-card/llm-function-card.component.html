@@ -443,6 +443,7 @@
                   <div class="tier-card-body">
                     <generic-select
                       variant="listbox"
+                      [ariaLabel]="slot.label"
                       [placeholder]="'admin.llm.functions.pickModel' | t"
                       [options]="slot.options"
                       [value]="slot.ref ?? ''"
@@ -549,6 +550,7 @@
             <div class="single-model-body">
               <generic-select
                 variant="listbox"
+                [ariaLabel]="slots()[0].label"
                 [placeholder]="'admin.llm.functions.pickModel' | t"
                 [options]="slots()[0].options"
                 [value]="pickedRef() ?? ''"
@@ -612,6 +614,7 @@
               <div class="tier-card-body">
                 <generic-select
                   variant="listbox"
+                  [ariaLabel]="slots()[0].label"
                   [placeholder]="'admin.llm.functions.pickModel' | t"
                   [options]="slots()[0].options"
                   [value]="pickedRef() ?? ''"

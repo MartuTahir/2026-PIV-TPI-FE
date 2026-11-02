@@ -253,9 +253,34 @@ export class LlmProviderDrawerComponent {
     return this.i18n.has(textKey) ? this.i18n.t(textKey) : '';
   }
 
-  /** @param value the card clicked in step 1: picking it is what moves to step 2 */
+  /** True while an arrow or the space bar is moving the selection of the cards with the keyboard. */
+  private keyboardSelecting = false;
+
+  /**
+   * Clicking a card is what moves to step 2, but the arrows and the space bar only move the
+   * selection: a keyboard user reads the options first and goes on with Enter.
+   *
+   * @param value the card picked in step 1
+   */
   pickProtocol(value: string | undefined): void {
     this.pickedProtocol.set(value);
+    if (!this.keyboardSelecting) {
+      this.continueWithProtocol();
+    }
+  }
+
+  /** @param event key pressed on the cards of step 1 */
+  onCardsKeydown(event: KeyboardEvent): void {
+    this.keyboardSelecting = event.key.startsWith('Arrow') || event.key === ' ';
+  }
+
+  onCardsKeyup(): void {
+    this.keyboardSelecting = false;
+  }
+
+  /** @param event Enter on the cards of step 1: goes on with the card that is selected */
+  onCardsEnter(event: Event): void {
+    event.preventDefault();
     this.continueWithProtocol();
   }
 

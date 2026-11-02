@@ -84,14 +84,14 @@
     }
     @if (spent() !== null && meter(); as bar) {
       <!-- The balance line above says the same in words, so the bar is only a picture. -->
-      <div
+      <generic-progress
         class="meter"
         aria-hidden="true"
-        [class.warn]="!bar.depleted && bar.percent >= 80"
-        [class.out]="bar.depleted"
-      >
-        <i [style.width.%]="bar.percent"></i>
-      </div>
+        size="sm"
+        [tone]="bar.tone"
+        [value]="bar.percent"
+        [max]="100"
+      />
     }
   </div>
 </article>

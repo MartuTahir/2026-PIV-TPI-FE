@@ -15,6 +15,9 @@
         [infoLabel]="'admin.llm.providers.drawer.optionInfo' | t"
         [value]="pickedProtocol()"
         (valueChange)="pickProtocol($event)"
+        (keydown)="onCardsKeydown($event)"
+        (keyup)="onCardsKeyup()"
+        (keydown.enter)="onCardsEnter($event)"
       />
       <generic-callout tone="info" [title]="'admin.llm.providers.drawer.notListedTitle' | t">
         {{ 'admin.llm.providers.drawer.notListedBody' | t }}
