@@ -3403,7 +3403,9 @@
       "state": "Status",
       "started": "Started",
       "score": "Score",
-      "action": "Action"
+      "action": "Action",
+      "signals": "Signals to review",
+      "similarity": "Similarity"
     },
     "types": {
       "THEORETICAL": "Theoretical",
@@ -3425,7 +3427,12 @@
     },
     "viewDelivery": "View delivery",
     "viewDeliveryFor": "View delivery of {{ label }}",
-    "unknownTitle": "Challenge"
+    "unknownTitle": "Challenge",
+    "integrity": {
+      "loading": "Calculating the signals and the similarity of each attempt. It can take a few seconds.",
+      "ready": "Signals and similarity are reasons to look at an attempt, not a verdict: they do not change the grade. Open \"View submission\" to see the evidence.",
+      "failed": "The signals of this challenge could not be read. The submissions can still be opened."
+    }
   },
   "challengeLibrary": {
     "title": "Challenge library",

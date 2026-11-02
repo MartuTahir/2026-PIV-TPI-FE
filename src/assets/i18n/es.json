@@ -3403,7 +3403,9 @@
       "state": "Estado",
       "started": "Inicio",
       "score": "Puntaje",
-      "action": "Acción"
+      "action": "Acción",
+      "signals": "Señales a revisar",
+      "similarity": "Similitud"
     },
     "types": {
       "THEORETICAL": "Teórico",
@@ -3425,7 +3427,12 @@
     },
     "viewDelivery": "Ver entrega",
     "viewDeliveryFor": "Ver entrega de {{ label }}",
-    "unknownTitle": "Desafío"
+    "unknownTitle": "Desafío",
+    "integrity": {
+      "loading": "Calculando las señales y la similitud de cada intento. Pueden tardar unos segundos.",
+      "ready": "Las señales y la similitud son motivos para mirar un intento, no un veredicto: no cambian la nota. Abrí «Ver entrega» para ver la evidencia.",
+      "failed": "No se pudieron leer las señales de este desafío. Las entregas se pueden abrir igual."
+    }
   },
   "challengeLibrary": {
     "title": "Biblioteca de desafíos",
