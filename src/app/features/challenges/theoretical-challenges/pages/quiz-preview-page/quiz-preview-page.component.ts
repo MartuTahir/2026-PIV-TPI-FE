@@ -65,18 +65,19 @@ import { TheoryQuestionViewComponent } from '../../ui/theory-question-view/theor
             [title]="'myQuiz.preview.emptyTitle' | t"
             [description]="'myQuiz.preview.empty' | t"
           />
+        } @else {
+          <div class="questions">
+            @for (question of loaded.questions; track question.itemVersionId) {
+              <app-theory-question-view
+                [statement]="question.statement"
+                [type]="question.type"
+                [payload]="question.payload"
+                [points]="question.points"
+                [gradeScale]="gradeScale()"
+              />
+            }
+          </div>
         }
-        <div class="questions">
-          @for (question of loaded.questions; track question.itemVersionId) {
-            <app-theory-question-view
-              [statement]="question.statement"
-              [type]="question.type"
-              [payload]="question.payload"
-              [points]="question.points"
-              [gradeScale]="gradeScale()"
-            />
-          }
-        </div>
       }
     </section>
   `,

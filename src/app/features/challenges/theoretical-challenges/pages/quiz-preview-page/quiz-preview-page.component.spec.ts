@@ -105,6 +105,7 @@ describe('QuizPreviewPageComponent', () => {
 
     expect(empty?.textContent).toContain('Sin preguntas');
     expect(empty?.textContent).toContain('Este contenido todavía no tiene preguntas para mostrar.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.questions')).toBeNull();
   });
 
   it('does not say the content is empty while it has questions or has not answered yet', () => {
