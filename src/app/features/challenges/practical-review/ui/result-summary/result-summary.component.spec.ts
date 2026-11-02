@@ -235,6 +235,31 @@ describe('ResultSummaryComponent', () => {
     expect(host.querySelector('.metric-value.xp')?.textContent).not.toContain('/ 100');
   });
 
+  it('names XP segments and rubric rows through the criterion dictionary', () => {
+    fixture.componentRef.setInput('breakdown', {
+      ...passed,
+      rows: [row({ id: 'Short-Functions', label: 'Short-Functions', weight: 50, score: 80 })],
+    });
+    fixture.componentRef.setInput('experienceBreakdown', {
+      totalAwarded: 70,
+      rows: [
+        { rowId: 'criterion-Short-Functions', xpAwarded: 40 },
+        { rowId: 'criterion-no_debug_code', xpAwarded: 30 },
+        { rowId: 'criterion-deteccion_de_la_palabra_bombazo', xpAwarded: 10 },
+      ],
+      modifiers: [],
+    });
+    fixture.detectChanges();
+
+    const segments = component.experienceSegments();
+    // First segment matches a rubric row; the others hit the unmatched fallback path.
+    expect(segments.map(segment => segment.label)).toEqual([
+      'Funciones cortas y simples',
+      'Sin código de depuración',
+      'Deteccion de la palabra bombazo',
+    ]);
+  });
+
   it('leaves unmatched engine rows unlinked instead of assigning XP by position', () => {
     fixture.componentRef.setInput('experienceBreakdown', {
       totalAwarded: 70,

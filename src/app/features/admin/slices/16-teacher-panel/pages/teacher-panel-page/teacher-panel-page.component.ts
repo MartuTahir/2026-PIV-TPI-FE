@@ -471,7 +471,7 @@ export class TeacherPanelPageComponent {
 
   readonly columns = computed(() => {
     this.i18n.lang();
-    return buildStudentTableColumns(this.i18n, this.isPlatform());
+    return buildStudentTableColumns(this.i18n, this.isPlatform(), this.canSeePlatform());
   });
   readonly actions = computed(() => {
     this.i18n.lang();

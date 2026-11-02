@@ -35,6 +35,24 @@ describe('own attempt actions and status', () => {
     ).toBe('/challenges/practical/attempts/attempt-1');
   });
 
+  describe('resuming an open attempt', () => {
+    const open = { ...ownAttempt, detail: { ...ownAttempt.detail, status: 'STARTED' as const } };
+
+    it('takes the course along on a theoretical attempt, for the way back to the roadmap', () => {
+      expect(myAttemptAction(open)?.queryParams).toEqual({ courseId: open.courseId });
+    });
+
+    it('leaves the course out of a practical attempt', () => {
+      expect(myAttemptAction({ ...open, type: 'PRACTICAL' })?.queryParams).toBeUndefined();
+    });
+
+    it('adds no query when the caller does not know the course', () => {
+      const { type, challengeId, detail } = open;
+
+      expect(myAttemptAction({ type, challengeId, detail })?.queryParams).toBeUndefined();
+    });
+  });
+
   it('does not offer unsupported result routes or a premature review', () => {
     expect(
       myAttemptAction({

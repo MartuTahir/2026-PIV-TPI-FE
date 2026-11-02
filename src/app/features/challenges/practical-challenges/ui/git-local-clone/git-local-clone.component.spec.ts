@@ -6,7 +6,11 @@ import { GenericCodeBlock, GenericDrawer } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n, spanishI18n } from '../../../../../core/i18n/i18n-testing';
 import { isDisclosureOpen } from '../../../../../testing/disclosure.testing';
-import type { TeacherGitAuthorization } from '../../data-access/teacher-git-authorization.models';
+import type {
+  TeacherGitAuthorization,
+  TeacherGitAuthorizationRequest,
+} from '../../data-access/teacher-git-authorization.models';
+import type { GitCredentialGroup } from '../../../../profile/data-access/git-credentials.models';
 
 import { GitLocalCloneComponent } from './git-local-clone.component';
 
@@ -25,6 +29,20 @@ function authorization(overrides: Partial<TeacherGitAuthorization> = {}): Teache
     folderSlug: 'server-folder',
     folderName: 'Server Folder',
     ...overrides,
+  };
+}
+
+function group(id: string, name: string): GitCredentialGroup {
+  return {
+    groupId: id,
+    name,
+    createdAt: '2026-11-01T13:00:00Z',
+    updatedAt: '2026-11-01T13:00:00Z',
+    credentialCount: 0,
+    activeCount: 0,
+    expiredCount: 0,
+    revokedCount: 0,
+    pendingBootstrapCount: 0,
   };
 }
 
@@ -57,7 +75,9 @@ describe('GitLocalCloneComponent', () => {
 
   function submitButton(): HTMLButtonElement | undefined {
     return (
-      host.querySelector<HTMLButtonElement>('[data-testid="generate-form"] button') ?? undefined
+      host.querySelector<HTMLButtonElement>(
+        '[data-testid="generate-form"] button[type="submit"]',
+      ) ?? undefined
     );
   }
 
@@ -89,8 +109,8 @@ describe('GitLocalCloneComponent', () => {
   }
 
   it('asks for a device name and generates the trimmed label', () => {
-    const generated: string[] = [];
-    fixture.componentInstance.generate.subscribe(label => generated.push(label));
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
 
     expect(submitButton()?.disabled).toBe(true);
 
@@ -99,7 +119,13 @@ describe('GitLocalCloneComponent', () => {
     expect(submitButton()?.disabled).toBe(false);
 
     submitForm();
-    expect(generated).toEqual(['Notebook']);
+    expect(generated).toHaveLength(1);
+    expect(generated[0]).toEqual({
+      deviceLabel: 'Notebook',
+      groupId: null,
+      accessMode: 'READ_WRITE',
+      expiration: { mode: 'DAYS', days: 180 },
+    });
   });
 
   it('shows only the relevant command fragment for each explanation point', () => {
@@ -118,8 +144,8 @@ describe('GitLocalCloneComponent', () => {
   });
 
   it('does not generate while the environment is not ready and explains why', () => {
-    const generated: string[] = [];
-    fixture.componentInstance.generate.subscribe(label => generated.push(label));
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
     fixture.componentInstance.setDeviceLabel('Notebook');
     fixture.componentRef.setInput('ready', false);
     fixture.detectChanges();
@@ -133,8 +159,8 @@ describe('GitLocalCloneComponent', () => {
   });
 
   it('does not generate without write permission and explains why', () => {
-    const generated: string[] = [];
-    fixture.componentInstance.generate.subscribe(label => generated.push(label));
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
     fixture.componentInstance.setDeviceLabel('Notebook');
     fixture.componentRef.setInput('canWrite', false);
     fixture.detectChanges();
@@ -149,8 +175,8 @@ describe('GitLocalCloneComponent', () => {
   });
 
   it('blocks repeated submits while the request is in flight', () => {
-    const generated: string[] = [];
-    fixture.componentInstance.generate.subscribe(label => generated.push(label));
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
     fixture.componentInstance.setDeviceLabel('Notebook');
     fixture.componentRef.setInput('loading', true);
     fixture.detectChanges();
@@ -167,8 +193,6 @@ describe('GitLocalCloneComponent', () => {
     const selector = host.querySelector('generic-segmented');
     expect(selector?.textContent).toContain(i18n.t('gitLocalClone.windows'));
     expect(selector?.textContent).toContain(i18n.t('gitLocalClone.bash'));
-    expect(selector?.querySelectorAll('button')).toHaveLength(2);
-    expect(host.querySelector('generic-select')).toBeNull();
     expect(host.querySelector('generic-tabs')).toBeNull();
   });
 
@@ -213,8 +237,8 @@ describe('GitLocalCloneComponent', () => {
   });
 
   it('does not generate again when the platform changes', () => {
-    const generated: string[] = [];
-    fixture.componentInstance.generate.subscribe(label => generated.push(label));
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
     fixture.componentRef.setInput('authorization', authorization());
     fixture.detectChanges();
 
@@ -524,5 +548,251 @@ describe('GitLocalCloneComponent', () => {
     fixture.componentInstance.onOpenChange(false);
 
     expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the visible permission, ungrouped option and the explicit 180-day default', () => {
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
+    fixture.componentInstance.setDeviceLabel('Notebook');
+    fixture.detectChanges();
+
+    submitForm();
+
+    expect(generated).toEqual([
+      {
+        deviceLabel: 'Notebook',
+        groupId: null,
+        accessMode: 'READ_WRITE',
+        expiration: { mode: 'DAYS', days: 180 },
+      },
+    ]);
+  });
+
+  it('sends READ_ONLY and each expiration preset without dragging fields from another variant', () => {
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
+    fixture.componentInstance.setDeviceLabel('Notebook');
+    fixture.componentInstance.setAccessMode('READ_ONLY');
+
+    for (const days of [7, 15, 30, 90, 180] as const) {
+      fixture.componentInstance.setExpirationMode(String(days));
+      submitForm();
+      expect(generated.at(-1)).toEqual({
+        deviceLabel: 'Notebook',
+        groupId: null,
+        accessMode: 'READ_ONLY',
+        expiration: { mode: 'DAYS', days },
+      });
+    }
+
+    fixture.componentInstance.setExpirationMode('never');
+    submitForm();
+    expect(generated.at(-1)).toEqual({
+      deviceLabel: 'Notebook',
+      groupId: null,
+      accessMode: 'READ_ONLY',
+      expiration: { mode: 'NEVER' },
+    });
+  });
+
+  it('sends a custom date as a date-only value with the resolved IANA zone', () => {
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
+    fixture.componentInstance.setDeviceLabel('Notebook');
+    fixture.componentInstance.setExpirationMode('custom');
+    fixture.componentInstance.setCustomDate('2099-12-20');
+    fixture.detectChanges();
+
+    submitForm();
+
+    expect(generated).toEqual([
+      {
+        deviceLabel: 'Notebook',
+        groupId: null,
+        accessMode: 'READ_WRITE',
+        expiration: {
+          mode: 'DATE',
+          expiresOn: '2099-12-20',
+          timeZone: fixture.componentInstance.timeZone,
+        },
+      },
+    ]);
+    expect(generated[0]?.expiration).not.toHaveProperty('days');
+  });
+
+  it('blocks generation for an empty or past custom date and keeps the typed name', () => {
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
+    fixture.componentInstance.setDeviceLabel('Notebook');
+    fixture.componentInstance.setExpirationMode('custom');
+    fixture.detectChanges();
+
+    expect(submitButton()?.disabled).toBe(true);
+    submitForm();
+    expect(generated).toEqual([]);
+
+    fixture.componentInstance.setCustomDate('2000-01-01');
+    fixture.detectChanges();
+    expect(submitButton()?.disabled).toBe(true);
+    submitForm();
+    expect(generated).toEqual([]);
+    expect(fixture.componentInstance.deviceLabel()).toBe('Notebook');
+  });
+
+  it('creates a group explicitly, selects the returned id and never issues a bootstrap itself', () => {
+    const created: string[] = [];
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.createGroup.subscribe(name => created.push(name));
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
+    fixture.componentInstance.setDeviceLabel('Notebook');
+
+    fixture.componentInstance.setGroupQuery('  Notebook  ');
+    fixture.componentInstance.setGroupValue('__create_group');
+    expect(created).toEqual(['Notebook']);
+    expect(generated).toEqual([]);
+
+    fixture.componentRef.setInput('groupCreating', true);
+    fixture.detectChanges();
+    expect(submitButton()?.disabled).toBe(true);
+
+    fixture.componentRef.setInput('groupCreating', false);
+    fixture.componentRef.setInput('createdGroupId', 'group-1');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.groupValue()).toBe('group-1');
+
+    fixture.componentInstance.setDeviceLabel('Notebook');
+    submitForm();
+    expect(generated.at(-1)).toEqual({
+      deviceLabel: 'Notebook',
+      groupId: 'group-1',
+      accessMode: 'READ_WRITE',
+      expiration: { mode: 'DAYS', days: 180 },
+    });
+  });
+
+  it('does not issue a credential when group creation failed, and keeps the explicit ungrouped option', () => {
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
+    fixture.componentInstance.setDeviceLabel('Notebook');
+    fixture.componentRef.setInput('groupCreateError', 'No se pudo crear el grupo');
+    fixture.detectChanges();
+
+    expect(host.textContent).toContain('No se pudo crear el grupo');
+    expect(fixture.componentInstance.groupValue()).toBe('__none');
+    submitForm();
+    expect(generated).toEqual([]);
+
+    fixture.componentRef.setInput('groupCreateError', null);
+    fixture.detectChanges();
+    submitForm();
+    expect(generated.at(-1)?.groupId).toBeNull();
+  });
+
+  it('paginates and searches groups on the server through its host', () => {
+    const pages: number[] = [];
+    const queries: string[] = [];
+    fixture.componentInstance.groupPageChange.subscribe(page => pages.push(page));
+    fixture.componentInstance.groupQueryChange.subscribe(query => queries.push(query));
+
+    fixture.componentInstance.setGroupPage(2);
+    expect(pages).toEqual([2]);
+
+    vi.useFakeTimers();
+    fixture.componentInstance.setGroupQuery('note');
+    expect(pages).toEqual([2, 0]);
+    vi.advanceTimersByTime(299);
+    expect(queries).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(queries).toEqual(['note']);
+    vi.useRealTimers();
+  });
+
+  it('retains the selected group name when it is no longer on the current page', () => {
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
+    fixture.componentRef.setInput('groups', [
+      group('group-1', 'Notebook'),
+      group('group-2', 'Otro'),
+    ]);
+    fixture.detectChanges();
+    fixture.componentInstance.setGroupValue('group-1');
+
+    fixture.componentRef.setInput('groups', [group('group-2', 'Otro')]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.groupValue()).toBe('group-1');
+    expect(fixture.componentInstance.groupSelectedName()).toBe('Notebook');
+
+    fixture.componentInstance.setDeviceLabel('Notebook');
+    submitForm();
+    expect(generated.at(-1)?.groupId).toBe('group-1');
+  });
+
+  it('offers explicit group creation in the searchable selector and emits only on Enter', () => {
+    const created: string[] = [];
+    const generated: TeacherGitAuthorizationRequest[] = [];
+    fixture.componentInstance.createGroup.subscribe(name => created.push(name));
+    fixture.componentInstance.generate.subscribe(request => generated.push(request));
+    fixture.componentRef.setInput('groups', []);
+    fixture.componentRef.setInput('groupsTotal', 0);
+    fixture.componentRef.setInput('groupsLoadedQuery', 'Nuevo');
+    fixture.detectChanges();
+    const input = host.querySelector<HTMLInputElement>('generic-combobox input[role="combobox"]');
+    expect(input).not.toBeNull();
+    input!.value = 'Nuevo';
+    input!.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(host.textContent).toContain('Crear grupo «Nuevo»');
+    expect(created).toEqual([]);
+    input!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+    );
+    fixture.detectChanges();
+    expect(created).toEqual(['Nuevo']);
+    expect(generated).toEqual([]);
+  });
+
+  it('does not offer creation for an exact match or a pending server search', () => {
+    fixture.componentRef.setInput('groups', [group('group-1', 'Notebook')]);
+    fixture.componentRef.setInput('groupsTotal', 1);
+    fixture.componentRef.setInput('groupsLoadedQuery', 'notebook');
+    fixture.componentInstance.setGroupQuery('notebook');
+    fixture.detectChanges();
+    expect(
+      fixture.componentInstance.groupOptions().some(option => option.value === '__create_group'),
+    ).toBe(false);
+    fixture.componentInstance.setGroupQuery('nuevo');
+    fixture.detectChanges();
+    expect(
+      fixture.componentInstance.groupOptions().some(option => option.value === '__create_group'),
+    ).toBe(false);
+    fixture.componentRef.setInput('groupsLoadedQuery', 'nuevo');
+    fixture.componentRef.setInput('groupsLoading', true);
+    fixture.detectChanges();
+    expect(
+      fixture.componentInstance.groupOptions().some(option => option.value === '__create_group'),
+    ).toBe(false);
+  });
+
+  it('keeps the name of a group just created before its page arrives', () => {
+    fixture.componentInstance.setGroupQuery('Nuevo grupo');
+    fixture.componentInstance.setGroupValue('__create_group');
+    fixture.componentRef.setInput('createdGroupId', 'group-new');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.groupValue()).toBe('group-new');
+    expect(fixture.componentInstance.groupSelectedName()).toBe('Nuevo grupo');
+  });
+
+  it('shows the group retry without dropping the selected group', () => {
+    const retries: number[] = [];
+    fixture.componentInstance.retryGroups.subscribe(() => retries.push(1));
+    fixture.componentInstance.setGroupValue('group-1');
+    fixture.componentRef.setInput('groupsError', 'No se pudieron cargar los grupos');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.groupValue()).toBe('group-1');
+    host.querySelector<HTMLButtonElement>('generic-callout generic-button button')?.click();
+    expect(retries).toHaveLength(1);
   });
 });

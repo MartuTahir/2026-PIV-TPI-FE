@@ -26,17 +26,20 @@ export const CEMETERY_SCENE: SceneArt = {
   floor: 17.9,
   door: null,
   sign: {
-    board: '#2b2f3a',
-    edge: '#0e0f14',
-    ink: '#d6dee8',
-    accent: '#a8ec8f',
+    board: '#0c1020',
+    edge: '#77687b',
+    ink: '#eee5f3',
+    accent: '#bd92ec',
     accentInk: '#0e0f14',
-    // The stone slab with moss and the dark ribbon of the pack's rock tiles, drawn in the scene's colors.
+    // Text-free Victorian wood and silver, prepared from the approved references.
     art: {
-      board: `${ART}/cemetery/props/sign-board.png`,
-      boardSlice: 12,
-      ribbon: `${ART}/cemetery/props/sign-ribbon.png`,
-      ribbonSlice: 20,
+      board: `${ART}/cemetery/panels/victorian-frame.png`,
+      boardSlice: 48,
+      ribbon: `${ART}/cemetery/panels/victorian-header.png`,
+      ribbonSlice: 0,
+      // The ink of the title on the ribbon and its outline, for the contrast the art does not give.
+      ribbonInk: '#eee5f3',
+      ribbonOutline: '#0c1020',
     },
   },
   props: {
@@ -72,7 +75,7 @@ export const CEMETERY_SCENE: SceneArt = {
     },
   },
   finale: {
-    image: `${ART}/cemetery/props/finale.png`,
+    image: `${ART}/cemetery/ferryman/dock.png`,
     // The 112 px crypt at one background pixel per 100 / 224 cqh: 112 × 100 / 224.
     size: 50,
     // The crypt stands on the ground, so it does not sink.

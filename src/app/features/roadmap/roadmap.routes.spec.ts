@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { TokenStoreService } from '../../core/services/token-store.service';
+import { DesktopOnlyOutletComponent } from '../../core/ui/desktop-gate/desktop-only-outlet.component';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { provideSessionRole } from './data-access/session/roadmap-role.testing';
@@ -139,6 +140,32 @@ describe('ROADMAP_ROUTES teacher subtree guard', () => {
   it('lets an anonymous visitor through so the shell keeps the deep link', () => {
     tokenStore.authenticated.set(false);
     for (const route of teacherRoutes()) expect(runCanMatchGuard(route.canMatch?.[0])).toBe(true);
+  });
+});
+
+describe('ROADMAP_ROUTES 3D views', () => {
+  const shellChildren = (): Route[] =>
+    ROADMAP_ROUTES.find(route => route.path === '' && route.children)?.children ?? [];
+  const desktopOnlyGroup = (): Route | undefined =>
+    shellChildren().find(route => route.component === DesktopOnlyOutletComponent);
+
+  it('keeps the archipelago and the islands behind the desktop-only outlet', () => {
+    expect(desktopOnlyGroup()?.children?.map(route => route.path)).toEqual([
+      'play/:id',
+      'play/:id/:sectionId',
+      'student/play/:sectionId',
+    ]);
+  });
+
+  it('leaves the notice to the roadmap shell, so it does not show twice', () => {
+    expect(desktopOnlyGroup()?.data).toEqual({ gateInParent: true });
+  });
+
+  it('leaves the screens without a 3D view out of the group', () => {
+    const paths = shellChildren().map(route => route.path);
+
+    expect(paths).toContain('student/inventory');
+    expect(paths).toContain('badges/:id');
   });
 });
 

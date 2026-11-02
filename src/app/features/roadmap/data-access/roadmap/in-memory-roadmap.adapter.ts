@@ -403,13 +403,15 @@ export class InMemoryRoadmapAdapter extends RoadmapDataPort {
   override updateAiUsage(
     courseCohortId: string,
     nodeId: string,
-    usesAi: boolean,
+    usesAi: boolean | null,
   ): Observable<Activity> {
     const roadmap = this.roadmapOf(courseCohortId);
     const activity = roadmap && this.node(roadmap, nodeId);
     if (!roadmap || !activity)
       return throwError(() => new RoadmapApiError(`No existe la actividad ${nodeId}`, 404));
-    activity.usesAi = usesAi;
+    // `null` gives the decision back to the challenge: the node keeps no override at all.
+    if (usesAi === null) delete activity.usesAi;
+    else activity.usesAi = usesAi;
     this.save(roadmap);
     return of(structuredClone(activity));
   }

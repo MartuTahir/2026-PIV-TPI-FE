@@ -17,11 +17,12 @@ import {
   CapabilityLoadState,
   UserCapabilitiesService,
 } from '../../core/services/user-capabilities.service';
+import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { meWithRole } from '../../testing/me-with-role.testing';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
-import { pendingCorrectionsGuard } from '../course-calibration/data-access/pending-corrections.guard';
 import { COMMUNITY_ROUTES } from '../community/community.routes';
 import { COURSES_ROUTES } from './courses.routes';
+import { RoadmapDataPort } from '../roadmap/data-access/roadmap/roadmap-data.port';
 import { cohortMembershipGuard } from './data-access/cohort-membership.guard';
 import { courseAiUnsavedChangesGuard } from './data-access/course-ai-unsaved-changes.guard';
 import { cohortAiEnabledGuard } from './data-access/cohort-ai-enabled.guard';
@@ -30,8 +31,6 @@ import { cohortStudentGuard } from './data-access/cohort-student.guard';
 import { pendingSurveyGuard } from './data-access/pending-survey.guard';
 import { subjectsManagerGuard } from './data-access/subjects-manager.guard';
 import { SubjectsPageComponent } from './pages/subjects-page/subjects-page.component';
-import { unsavedChangesGuard } from '../challenges/data-access/unsaved-changes.guard';
-import { unsavedChangesGuard as leaveConfirmationGuard } from '../../core/guards/unsaved-changes.guard';
 import { AccessDeniedPageComponent } from './pages/access-denied-page/access-denied-page.component';
 import { AttendanceHistoryPageComponent } from './pages/attendance/attendance-history-page/attendance-history-page.component';
 import { AttendanceLayoutPageComponent } from './pages/attendance/attendance-layout-page/attendance-layout-page.component';
@@ -87,6 +86,13 @@ describe('COURSES_ROUTES', () => {
     }
   });
 
+  it('sends the old integrity address to the submissions to review', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const old = children.find(child => child.path === 'integrity');
+    expect(old?.redirectTo).toBe('review-queue');
+    expect(old?.pathMatch).toBe('full');
+  });
+
   it('guards the content tabs with the content permission instead of the membership alone', () => {
     const children = routeAt(':cohortId').children ?? [];
     for (const subroute of ['general', 'sections/:sectionId']) {
@@ -137,15 +143,26 @@ describe('COURSES_ROUTES', () => {
     expect(es.t(String(route.data?.['title']))).toBe('Consumo y presupuesto de IA');
   });
 
-  it('lazy loads the student wellbeing dashboard next to attendance', async () => {
+  it('lazy loads the student wellbeing dashboard inside "Mi progreso"', async () => {
     const children = routeAt(':cohortId').children ?? [];
-    const wellbeing = children.find(child => child.path === 'wellbeing');
+    const progress = children.find(child => child.path === 'progress');
+    const wellbeing = progress?.children?.find(child => child.path === 'wellbeing');
     if (!wellbeing?.loadComponent) {
       throw new Error('wellbeing is not lazy loaded');
     }
 
-    expect(wellbeing.canActivate).toEqual([cohortStudentGuard]);
+    expect(progress?.canActivate).toEqual([cohortStudentGuard]);
     expect((await wellbeing.loadComponent()) as Type<unknown>).toBe(WellbeingPageComponent);
+  });
+
+  it('redirects the old student tabs into "Mi progreso"', () => {
+    const children = routeAt(':cohortId').children ?? [];
+    const redirectOf = (path: string): unknown =>
+      children.find(child => child.path === path)?.redirectTo;
+
+    expect(redirectOf('my-attempts')).toBe('progress/attempts');
+    expect(redirectOf('my-attendance')).toBe('progress/attendance');
+    expect(redirectOf('wellbeing')).toBe('progress/wellbeing');
   });
 
   it('redirects the retired sections tab to the integrated general page', () => {
@@ -162,6 +179,20 @@ describe('COURSES_ROUTES', () => {
     if (!settings?.loadComponent) throw new Error('section settings is not lazy loaded');
 
     expect((await settings.loadComponent()) as Type<unknown>).toBe(SectionSettingsPageComponent);
+  });
+
+  it('provides the roadmap data port to the course settings route', () => {
+    const settings = (routeAt(':cohortId').children ?? []).find(child => child.path === 'settings');
+
+    const providers = (settings?.providers ?? []) as readonly unknown[];
+    expect(
+      providers.some(
+        provider =>
+          typeof provider === 'object' &&
+          provider !== null &&
+          (provider as { provide?: unknown }).provide === RoadmapDataPort,
+      ),
+    ).toBe(true);
   });
 
   it('guards cohort-level material creation as a professor route', () => {
@@ -527,22 +558,22 @@ describe('COURSES_ROUTES', () => {
 
     const packs = at('rubric-packs')?.children ?? [];
     expect(packs.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
-      leaveConfirmationGuard,
+      unsavedChangesGuard,
     ]);
     expect(packs.find(child => child.path === '')?.canDeactivate).toBeUndefined();
-    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([leaveConfirmationGuard]);
+    expect(at('rubrics/:versionId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     // Creating a rubric asks before leaving it unfinished; launching has nothing to lose.
-    expect(at('create')?.canDeactivate).toEqual([leaveConfirmationGuard]);
+    expect(at('create')?.canDeactivate).toEqual([unsavedChangesGuard]);
     expect(at('create')?.canActivate?.length).toBe(1);
     expect(at('launch')?.canDeactivate).toBeUndefined();
-    expect(at('runs/:runId')?.canDeactivate).toEqual([pendingCorrectionsGuard]);
+    expect(at('runs/:runId')?.canDeactivate).toEqual([unsavedChangesGuard]);
     const overlays = at('challenges/:challengeId/rubric-overlay')?.children ?? [];
     expect(overlays.find(child => child.path === ':versionId')?.canDeactivate).toEqual([
       unsavedChangesGuard,
     ]);
     const goldenSet = at('golden-sets/:versionId')?.children ?? [];
     expect(goldenSet.find(child => child.path === 'cases/:caseId')?.canDeactivate).toEqual([
-      leaveConfirmationGuard,
+      unsavedChangesGuard,
     ]);
   });
 

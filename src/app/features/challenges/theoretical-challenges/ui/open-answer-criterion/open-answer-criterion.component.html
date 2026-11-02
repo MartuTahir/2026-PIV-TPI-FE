@@ -90,6 +90,9 @@
       <p class="muted" role="status">{{ 'theoretical.rubric.proposalStale' | t }}</p>
     }
     <div class="proposal-actions">
+      <generic-button variant="ghost" size="sm" (click)="discardSuggestion()">
+        {{ 'theoretical.rubric.discardProposal' | t }}
+      </generic-button>
       <generic-button
         variant="primary"
         size="sm"
@@ -97,9 +100,6 @@
         (click)="useSuggestion()"
       >
         {{ 'theoretical.rubric.useProposal' | t }}
-      </generic-button>
-      <generic-button variant="ghost" size="sm" (click)="discardSuggestion()">
-        {{ 'theoretical.rubric.discardProposal' | t }}
       </generic-button>
     </div>
   </section>
@@ -113,6 +113,7 @@
   [title]="'theoretical.rubric.replaceTitle' | t"
   [message]="'theoretical.rubric.replaceMessage' | t: { title: pendingRubric()?.title ?? '' }"
   [confirmLabel]="'theoretical.rubric.replaceConfirm' | t"
+  [destructive]="true"
   [cancelLabel]="'theoretical.rubric.cancel' | t"
   (confirmed)="confirmReplace()"
   (cancelled)="cancelReplace()"
