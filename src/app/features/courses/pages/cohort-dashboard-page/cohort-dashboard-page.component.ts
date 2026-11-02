@@ -1,5 +1,11 @@
-import { HttpResourceRef } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, Signal, computed, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ResourceRef,
+  Signal,
+  computed,
+  inject,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { map } from 'rxjs';
@@ -11,6 +17,8 @@ import { BlockState, blockStateOf } from '../../../../core/utils/block-state';
 import { CourseTabHeaderComponent } from '../../../../shared/ui/course-tab-header/course-tab-header.component';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortDashboardService } from '../../data-access/cohort-dashboard.service';
+import { CohortGradesSummaryService } from '../../data-access/cohort-grades-summary.service';
+import { CohortPracticalSummaryService } from '../../data-access/cohort-practical-summary.service';
 import { COHORT_ID_PARAM } from '../../data-access/cohort-membership.guard';
 import type { CourseAiQuery } from '../../data-access/course-ai-consumption.models';
 import { CourseAiConsumptionService } from '../../data-access/course-ai-consumption.service';
@@ -19,6 +27,8 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { CohortCommunitySummaryComponent } from '../../ui/cohort-community-summary/cohort-community-summary.component';
 import { CohortAiSummaryComponent } from '../../ui/cohort-ai-summary/cohort-ai-summary.component';
 import { CohortCoursesSummaryComponent } from '../../ui/cohort-courses-summary/cohort-courses-summary.component';
+import { CohortGradesSummaryComponent } from '../../ui/cohort-grades-summary/cohort-grades-summary.component';
+import { CohortPracticalSummaryComponent } from '../../ui/cohort-practical-summary/cohort-practical-summary.component';
 import { CohortDashboardFiltersComponent } from '../../ui/cohort-dashboard-filters/cohort-dashboard-filters.component';
 import { CohortProgressSummaryComponent } from '../../ui/cohort-progress-summary/cohort-progress-summary.component';
 import { CohortStudentAttendanceComponent } from '../../ui/cohort-student-attendance/cohort-student-attendance.component';
@@ -59,6 +69,8 @@ export interface DashboardBlock<T> {
     CohortAiSummaryComponent,
     CohortCoursesSummaryComponent,
     CohortDashboardFiltersComponent,
+    CohortGradesSummaryComponent,
+    CohortPracticalSummaryComponent,
     CohortProgressSummaryComponent,
     CohortStudentAttendanceComponent,
     CohortRiskSummaryComponent,
@@ -78,6 +90,8 @@ export class CohortDashboardPageComponent {
   private readonly facade = inject(CohortContextFacade);
   private readonly dashboard = inject(CohortDashboardService);
   private readonly aiConsumption = inject(CourseAiConsumptionService);
+  private readonly gradesSummary = inject(CohortGradesSummaryService);
+  private readonly practicalSummary = inject(CohortPracticalSummaryService);
   private readonly permissions = inject(PermissionsService);
 
   /**
@@ -194,6 +208,48 @@ export class CohortDashboardPageComponent {
   );
 
   /**
+   * Approval, scores and difficulty of the challenges: the gradebook of Motor (`grade-roster.read`),
+   * added up in the browser until Motor answers `grades/summary` (E1), which serves up to 200
+   * students. Only this service changes then: the page keeps reading the same model.
+   */
+  protected readonly canReadGrades = computed(() =>
+    this.permissions.can('readCohortGradesSummary'),
+  );
+  private readonly gradesCohort = this.cohortFor('readCohortGradesSummary');
+  protected readonly grades = this.blockOf(
+    this.gradesSummary.summaryResource(this.gradesCohort),
+    data => data.summary.courseId,
+    this.gradesCohort,
+  );
+
+  /** Where the whole gradebook is, offered under the grades of each student. */
+  protected readonly gradesLink = computed(() => {
+    const id = this.cohortId();
+    return id ? ['/courses', id, 'grades'] : null;
+  });
+
+  /** Deliveries, late ones, time to submit and tutor usage: Prácticos, `course-attempt-summary.read`. */
+  protected readonly canReadPractical = computed(() =>
+    this.permissions.can('readCohortPracticalSummary'),
+  );
+  private readonly practicalCohort = this.cohortFor('readCohortPracticalSummary');
+  protected readonly practical = this.blockOf(
+    this.practicalSummary.summaryResource(this.practicalCohort),
+    summary => summary.courseId,
+    this.practicalCohort,
+  );
+
+  /** Prácticos does not store the title of a challenge: the gradebook, when read, knows them. */
+  protected readonly challengeTitles = computed<Record<string, string>>(() =>
+    Object.fromEntries(
+      (this.grades.data()?.gradebook.columns ?? []).map(column => [
+        column.challengeId,
+        column.title,
+      ]),
+    ),
+  );
+
+  /**
    * @param resource the request of the block
    * @param cohortOf id of the cohort an answer names, to refuse the answer of another one
    * @param scope cohort the request runs for; the one of the tab unless the block needs a
@@ -201,7 +257,7 @@ export class CohortDashboardPageComponent {
    * @returns what the block needs to be drawn
    */
   private blockOf<T>(
-    resource: HttpResourceRef<T | undefined>,
+    resource: ResourceRef<T | undefined>,
     cohortOf: (value: T) => string,
     scope: () => string | undefined = this.cohortId,
   ): DashboardBlock<T> {
