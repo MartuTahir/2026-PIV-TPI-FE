@@ -72,8 +72,14 @@ export interface ResourceEntry {
         <generic-spinner [label]="'courses.resourceList.loading' | t" />
       </div>
     } @else if (rows().length > 0 || showCompletion()) {
-      <section class="resources" [attr.aria-label]="'courses.resourceList.aria' | t">
-        <h4>{{ 'courses.resourceList.title' | t }}</h4>
+      <section
+        class="resources"
+        [class.flat]="!showHeading()"
+        [attr.aria-label]="showHeading() ? ('courses.resourceList.aria' | t) : null"
+      >
+        @if (showHeading()) {
+          <h4>{{ 'courses.resourceList.title' | t }}</h4>
+        }
         <ul (mouseleave)="rowFocused.emit(null)">
           @for (row of rows(); track row.key; let isFirst = $first) {
             @let content = row.content;
@@ -208,6 +214,9 @@ export interface ResourceEntry {
     .resources {
       margin-top: 1rem;
     }
+    .resources.flat {
+      margin-top: 0;
+    }
     h4 {
       margin: 0 0 0.6rem;
       color: var(--tpi-text);
@@ -335,6 +344,8 @@ export interface ResourceEntry {
 export class SectionResourceListComponent {
   readonly contents = input.required<readonly CourseContent[]>();
   readonly isLoading = input(false);
+  /** Whether the list names itself «Recursos»; off when it is part of a longer list of nodes. */
+  readonly showHeading = input(true);
   /** The rows to show, one per reading node; without it, one row per content. */
   readonly entries = input<readonly ResourceEntry[] | null>(null);
   protected readonly rows = computed<readonly ResourceEntry[]>(

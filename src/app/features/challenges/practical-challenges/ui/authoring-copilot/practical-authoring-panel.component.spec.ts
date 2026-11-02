@@ -291,12 +291,14 @@ describe('PracticalAuthoringPanelComponent', () => {
     expect(text).not.toContain('src/main/Main.java');
     expect(text).not.toContain('main/Main.java');
     const names = Array.from(
-      host().querySelectorAll<HTMLElement>('[data-testid="copilot-file-preview"]'),
-    ).map(button => button.textContent?.trim());
+      host().querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    ).map(input =>
+      input.closest('label')?.querySelector('.tpi-check-text > span')?.textContent?.trim(),
+    );
     expect(names).toEqual(['Main.java', 'Main.java']);
   });
 
-  it('opens each file diff from a keyboard-focusable kit button named with its full path', () => {
+  it('changes selection from the checkbox and opens the diff from the filename', () => {
     const duplicateChanges: readonly AuthoringFileChange[] = [
       {
         path: 'src/main/Main.java',
@@ -330,16 +332,16 @@ describe('PracticalAuthoringPanelComponent', () => {
 
     rows[1].querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
     expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
+    expect(previewed).toEqual([]);
 
     const preview = rows[1].querySelector<HTMLButtonElement>(
       '[data-testid="copilot-file-preview"] button',
     )!;
-    expect(preview.tagName).toBe('BUTTON');
-    expect(preview.disabled).toBe(false);
+    expect(preview.textContent?.trim()).toBe('Main.java');
     expect(preview.getAttribute('aria-label')).toBe('Ver el cambio de src/test/Main.java');
-    preview.focus();
-    expect(document.activeElement).toBe(preview);
+    expect(preview.getAttribute('aria-label')).toContain(preview.textContent?.trim());
     preview.click();
+    expect(included).toEqual([{ path: 'src/test/Main.java', included: false }]);
     expect(previewed).toEqual(['src/test/Main.java']);
   });
 

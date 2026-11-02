@@ -213,6 +213,15 @@ export const ADMIN_ROUTES: Routes = [
           ),
       },
       {
+        path: 'ai-consumption/users/course/:courseId',
+        canMatch: [permissionGuard('viewAiConsumption')],
+        loadComponent: () =>
+          import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
+            m => m.AiCreditsCoursePageComponent,
+          ),
+        data: { usageDetail: true },
+      },
+      {
         path: 'ai-consumption/users',
         canMatch: [permissionGuard('viewAiConsumption')],
         loadComponent: () =>
@@ -231,6 +240,8 @@ export const ADMIN_ROUTES: Routes = [
       {
         path: 'ai-consumption/credits',
         canMatch: [permissionGuard('viewAiConsumption')],
+        canDeactivate: [unsavedChangesGuard],
+        runGuardsAndResolvers: 'paramsOrQueryParamsChange',
         loadComponent: () =>
           import('./slices/17-ai-consumption/pages/ai-credits-course-page/ai-credits-course-page.component').then(
             m => m.AiCreditsCoursePageComponent,
@@ -275,6 +286,15 @@ export const ADMIN_ROUTES: Routes = [
         loadComponent: () =>
           import('./slices/16-teacher-panel/pages/teacher-panel-page/teacher-panel-page.component').then(
             m => m.TeacherPanelPageComponent,
+          ),
+      },
+      // 22-academic-summary: consolidated course indicators for administration (ADMIN-only)
+      {
+        path: 'reports/academic-summary',
+        canMatch: [permissionGuard('viewAcademicSummary')],
+        loadComponent: () =>
+          import('./slices/22-academic-summary/pages/academic-summary-page/academic-summary-page.component').then(
+            m => m.AcademicSummaryPageComponent,
           ),
       },
       // 15-kpi-dashboard (HU13, ADMIN-only platform view)

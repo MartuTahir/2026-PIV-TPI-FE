@@ -32,6 +32,9 @@ export const OPENAI_COMPATIBLE_PRESETS: readonly OpenAiCompatiblePreset[] = [
 /** Protocol key whose form offers the presets. */
 export const OPENAI_COMPATIBLE = 'openai-compatible';
 
+/** Protocol key of the own toxicity classifier, an external service whose base URL is a bare host. */
+export const TOXICITY_PROTOCOL = 'onnx-toxicity';
+
 /**
  * Where the fixed-URL protocols call. The backend does not expose it; it is shown so the admin
  * knows the destination, as in the mockup. `null` means the model runs inside llm-service.
@@ -50,6 +53,24 @@ export const FIXED_DESTINATIONS: Readonly<Record<string, string | null>> = {
 export function hostOf(url: string): string {
   const parsed = parsedUrl(url);
   return parsed ? parsed.host : rawParts(url).authority;
+}
+
+/**
+ * Hosting platforms that give every service its own long subdomain. Only these are shortened:
+ * any other host is shown whole, so "toxicity.utn.edu.ar" never turns into "edu.ar".
+ */
+const PLATFORM_DOMAINS: readonly string[] = ['azurecontainerapps.io'];
+
+/**
+ * @param url an absolute URL
+ * @returns the platform domain when the host is a service of a known hosting platform
+ *   ("svc.env.chilecentral.azurecontainerapps.io" gives "azurecontainerapps.io"), so a card names
+ *   the platform and not the service behind it; otherwise the full host, as {@link hostOf}
+ */
+export function platformHostOf(url: string): string {
+  const host = hostOf(url);
+  const name = host.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+  return PLATFORM_DOMAINS.find(domain => name.endsWith(`.${domain}`)) ?? host;
 }
 
 /**

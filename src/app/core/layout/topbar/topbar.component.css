@@ -13,6 +13,9 @@
   border-bottom: var(--border-width) solid var(--border-subtle);
   display: flex;
   align-items: center;
+
+  /* Container queries follow the rendered width under CSS zoom; media queries do not. */
+  container-type: inline-size;
 }
 
 .topbar ::ng-deep .start,
@@ -32,6 +35,9 @@
 .topbar ::ng-deep .bar {
   flex: 1;
   align-self: stretch;
+
+  /* Without this the trail's max-content width is the flex floor and a long breadcrumb widens the page. */
+  min-width: 0;
 }
 
 /* Centered on the whole bar, whatever the brand and the actions measure. */
@@ -339,4 +345,20 @@ button.menu-item.character-btn:active {
    unread bubble pins on the corner of that frame. */
 .chat-trigger {
   position: relative;
+}
+
+/* At 200% zoom the bar is ~190px wide and the actions alone need ~130px; tighten the gaps and
+   drop the decorative chevron so nothing overflows. The account button keeps its accessible name. */
+@container (width <= 240px) {
+  .topbar ::ng-deep .bar {
+    gap: var(--space-1);
+  }
+
+  .actions {
+    gap: var(--space-1);
+  }
+
+  .chev {
+    display: none;
+  }
 }

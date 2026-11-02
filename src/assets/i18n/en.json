@@ -22,6 +22,11 @@
       }
     }
   },
+  "legalText": {
+    "newTab": "(opens in another tab)",
+    "table": "Table",
+    "footnotes": "Notes"
+  },
   "termsAcceptance": {
     "loading": "Loading the current terms…",
     "loadError": "We couldn't load the current terms. Try again in a few seconds.",
@@ -89,13 +94,14 @@
       "action": "Back to start"
     },
     "byCode": {
+      "PAYLOAD_TOO_LARGE": "What you sent exceeds the maximum allowed size. Reduce it and try again.",
       "PRACTICAL_PROFESSOR_GIT_NOT_CONFIGURED": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
       "PRACTICAL_AUTHORING_ELIGIBILITY_UNAVAILABLE": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
       "THEORY_ITEM_EXPORT_NOT_REPRESENTABLE": "This format cannot preserve every question or grading rule. Choose JSON for a complete backup.",
       "THEORY_ITEM_EXPORT_TOO_MANY_ITEMS": "The question bank exceeds the export limit of {{ max }} questions, so it could not be downloaded. Contact the course administrator to continue.",
       "FRONTEND_KIND_UNKNOWN": "The selected frontend is unavailable. Reload the page and choose an option from the list.",
       "FRONTEND_KIND_REQUIRES_JAVA": "The selected frontend can only be used with Java challenges. Choose Java or “No frontend”.",
-      "PRACTICAL_TEST_SOURCE_MISPLACED": "Private tests can only live inside the repository tests folder, not in src/test or test. Move the file to tests/src/test/java/ar/edu/utn/hidden/ and save again.",
+      "PRACTICAL_TEST_SOURCE_MISPLACED": "Some tests are outside the supported folders for the challenge language. Review the test folders for the challenge language and save again.",
       "NOTIFICATIONS_MAIL_NOT_FOUND": "We couldn't find a mail delivery recorded for that event. Check that the event is correct.",
       "NOTIFICATIONS_USER_NOTIFICATION_NOT_FOUND": "That notification is no longer available. You may have removed it from another device; refresh the list.",
       "NOTIFICATIONS_TRIGGER_NOT_FOUND": "We couldn't find that notification trigger. It may have been removed; refresh the list.",
@@ -267,6 +273,7 @@
       "USERS_INVITATION_LOCKED": "This invitation ran out of attempts. Ask for a new invitation to try again.",
       "USERS_SECONDARY_EMAIL_TAKEN": "That backup email already belongs to another account. Use a different one.",
       "USERS_INSTITUTIONAL_EMAIL": "The backup email must be a personal one, not an institutional one. Enter a different one.",
+      "USERS_SAME_AS_MAIN_EMAIL": "The backup email must be different from your main email. Enter a different one.",
       "USERS_SECONDARY_ALREADY_VERIFIED": "That backup email is already verified; there is no need to do it again.",
       "USERS_SECONDARY_NOT_FOUND": "Your account has no backup email. Add one from your profile.",
       "USERS_PENDING_MISMATCH": "That isn't the email we sent the code to. Enter the same one you used when requesting it.",
@@ -495,7 +502,10 @@
       "COURSE_ENROLLMENT_NOT_FINALIZABLE": "A final status can only be set for a student with an approved enrollment in this course. Reload the list.",
       "COURSE_PARTICIPANT_NOT_FOUND": "That person is no longer part of the course. Reload the list.",
       "COURSE_TEACHING_ASSIGNMENT_NOT_FOUND": "That teacher is no longer assigned to the course. Reload the list.",
-      "COURSE_INVITATION_NOTHING_TO_RESEND": "None of those invitations can be sent again in their current status. Reload the list."
+      "COURSE_INVITATION_NOTHING_TO_RESEND": "None of those invitations can be sent again in their current status. Reload the list.",
+      "GIT_CREDENTIAL_GROUP_NAME_CONFLICT": "A group with this name already exists. Choose another name.",
+      "GIT_CREDENTIAL_ACCESS_UPGRADE_FORBIDDEN": "You cannot increase the permission of an issued credential. Create a new one from the challenge.",
+      "GIT_CREDENTIAL_INACTIVE": "The credential is expired or revoked, so its permission cannot be changed."
     },
     "byStatus": {
       "400": "We couldn't process what you sent. Check the data and try again.",
@@ -517,6 +527,7 @@
       "session-closed": "Your session was closed. Sign in again.",
       "session-superseded": "You signed in on another device, so we closed this session.",
       "pending-account": "Your account is still pending approval.",
+      "account-suspended": "Your account is suspended. Contact the platform administration to reactivate it.",
       "password-change-required": "You must change your password before continuing.",
       "onboarding-pending": "Complete your profile before continuing.",
       "email-not-whitelisted": "Your email is not enabled. Contact an administrator.",
@@ -577,6 +588,7 @@
       "whitelist-request-expired": "This request expired before it was resolved, so it can no longer be processed. If it is still needed, a new one has to be created.",
       "secondary-email-taken": "That backup email already belongs to another account. Use a different one.",
       "institutional-email": "The backup email must be a personal one, not an institutional one. Enter a different one.",
+      "same-as-main-email": "The backup email must be different from your main email. Enter a different one.",
       "secondary-already-verified": "That backup email is already verified; there is no need to do it again.",
       "secondary-not-found": "Your account has no backup email. Add one from your profile.",
       "pending-mismatch": "That isn't the email we sent the code to. Enter the same one you used when requesting it.",
@@ -1598,7 +1610,8 @@
       "forbidden": "You do not have permission to perform this action on the challenge.",
       "conflict": "The challenge changed while you were editing it. Refresh the page and review the changes before trying again.",
       "gitNotConfigured": "To create or save a practical challenge you need to link your GitHub account and complete your username and author email. Link them from your profile and try again.",
-      "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept."
+      "gitEligibilityUnavailable": "We could not verify whether your account is eligible to create practical challenges. Try again in a moment; your form was kept.",
+      "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again."
     },
     "saveSuccess": "Changes saved successfully.",
     "saveBlocked": "To save, fix the highlighted fields.",
@@ -4037,21 +4050,29 @@
       "showRecommended": "See only the recommended"
     },
     "suggested": {
-      "title": "Your course has no XP, level or streak badges",
-      "description": "Start by creating the suggested badges. You can change or remove them afterwards.",
-      "create": "Create suggested badges",
       "creating": "Creating…",
       "panelTitle": "Suggested badges",
-      "cardPick": "Pick",
-      "cardPicked": "Picked",
-      "panelHelp": "Pick which ones to create in this course. You can edit or remove them later.",
+      "panelHelp": "Choose which badges to create and change their values if you want. You can edit or remove them later.",
+      "allCreated": "All suggested badges are already in this course.",
       "selectAll": "Select all",
       "selectNone": "None",
+      "valueLabel": {
+        "MIN_XP": "XP required",
+        "LEVEL_REACHED": "Level required",
+        "MAX_STREAK": "Streak days"
+      },
+      "valueInvalid": "Enter a whole number between 1 and {{ max }}.",
+      "duplicateValue": "Another badge already has this name or the same criterion and value.",
+      "streakName": "Consistency · {{ value }} days",
       "selected": "{{ count }} of {{ total }} selected",
       "createSelected": "Create {{ count }} badges",
       "exists": "Already exists",
-      "doneTitle": "Suggested badges",
-      "done": "Badges created: {{ created }}. Already there: {{ existing }}.",
+      "doneNone": "The selected badges already existed",
+      "doneOne": "1 badge created",
+      "doneMany": "{{ created }} badges created",
+      "existingOne": "One already existed.",
+      "existingMany": "{{ existing }} already existed.",
+      "dismiss": "Dismiss",
       "failedTitle": "Not all the suggested badges could be created",
       "items": {
         "xpBronze": "XP milestone · Bronze",
@@ -4200,7 +4221,8 @@
       "theme": "Theme",
       "dark": "Dark",
       "light": "Light",
-      "equipment": "Equipment"
+      "equipment": "Equipment",
+      "gitCredentials": "My Git credentials"
     },
     "roles": {
       "STUDENT": "Student",
@@ -4295,6 +4317,7 @@
         "emailInvalid": "Enter a valid email.",
         "passwordRequired": "The password is missing.",
         "invalidCredentials": "The email or the password doesn't match.",
+        "accountSuspended": "Your account is suspended. Contact the platform administration to reactivate it.",
         "tooManyAttempts": "Too many attempts. Try again in a while.",
         "retryIn": "Try again in {{ seconds }} seconds.",
         "validation": "Check the email and password you entered.",
@@ -4304,6 +4327,7 @@
       "reasons": {
         "sessionSuperseded": "You signed in on another device, so we closed this session.",
         "sessionClosed": "Your session no longer exists. Sign in again.",
+        "accountSuspended": "Your account was suspended, so we closed your session. Contact the platform administration to reactivate it.",
         "notAuthenticated": "You need to sign in to continue.",
         "passwordChanged": "Your password was updated. Sign in with the new one.",
         "onboarded": "You finished onboarding. Sign in again to continue."
@@ -4647,7 +4671,7 @@
       "pending": "Pending",
       "verified": "Verified",
       "modalTitle": "Backup email",
-      "emailLabel": "Personal email",
+      "emailLabel": "Backup email",
       "codeLabel": "Code",
       "confirm": "Confirm",
       "cancel": "Cancel",
@@ -4666,6 +4690,7 @@
       "errors": {
         "taken": "That email is already used",
         "institutional": "It has to be a personal email",
+        "sameAsMain": "It must be different from your main email",
         "notVerified": "There is no verified backup email",
         "alreadyVerified": "That email is already verified",
         "notFound": "There is no backup email",
@@ -4676,7 +4701,7 @@
         "tooManyAttempts": "Wait a few seconds and try again",
         "unknown": "We couldn't process the request for your backup email. Check your connection or try again later."
       },
-      "emptyDescription": "Add a personal email as a backup.",
+      "emptyDescription": "Add a backup email.",
       "emptyTitle": "No backup email"
     },
     "identity": {
@@ -5247,7 +5272,7 @@
       },
       "secondaryEmail": {
         "title": "Secondary email",
-        "step1": "Add a personal email as a backup.",
+        "step1": "Add a backup email.",
         "step2": "It is an alternative email where you can also receive platform notices. If you link Google, its email becomes your secondary email.",
         "step3": "We send you a link or a code to verify it; it stays Pending until you use it. Once verified, at sign-in you can ask for the code and the password reset there if you cannot reach the institutional mailbox."
       },
@@ -5296,6 +5321,351 @@
       "noActivity": "No activity recorded",
       "hint": "This is the public profile: it only shows name, last name, GitHub username and photo.",
       "adminDataFailed": "We could not load all the data of this user. Some may be missing; reload the page to try again."
+    },
+    "gitCredentials": {
+      "title": "My Git credentials",
+      "intro": "These credentials let you clone your challenge repositories on your own computer. Create them from the Clone button of a practical challenge.",
+      "summary": {
+        "label": "Credential summary",
+        "total": "Total",
+        "active": "Active",
+        "expired": "Expired",
+        "revoked": "Revoked",
+        "groups": "Groups",
+        "pendingBootstrap": "Pending bootstraps"
+      },
+      "tabs": {
+        "label": "Credential sections",
+        "credentials": "Credentials",
+        "groups": "Groups",
+        "history": "History"
+      },
+      "view": {
+        "label": "Credential view",
+        "cards": "Cards",
+        "list": "List"
+      },
+      "search": {
+        "label": "Search credentials",
+        "placeholder": "Search by name, challenge, group or prefix",
+        "clear": "Clear search"
+      },
+      "filters": {
+        "label": "Filters",
+        "status": {
+          "label": "Status",
+          "all": "All statuses",
+          "active": "Active",
+          "expired": "Expired",
+          "revoked": "Revoked"
+        },
+        "mode": {
+          "label": "Permissions",
+          "all": "All permissions",
+          "readOnly": "Read only",
+          "readWrite": "Read and write"
+        },
+        "group": {
+          "label": "Group",
+          "all": "All groups",
+          "ungrouped": "No group"
+        },
+        "challenge": {
+          "label": "Challenge",
+          "all": "All challenges"
+        },
+        "sort": {
+          "label": "Sort by",
+          "createdDesc": "Newest first",
+          "createdAsc": "Oldest first",
+          "lastUsedDesc": "Most recently used",
+          "expiresAsc": "Expiring soonest",
+          "nameAsc": "Name A–Z"
+        },
+        "clear": "Clear filters"
+      },
+      "pagination": {
+        "credentials": "credentials",
+        "groups": "groups",
+        "history": "events"
+      },
+      "status": {
+        "active": "Active",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "mode": {
+        "readOnly": "Read only",
+        "readWrite": "Read and write"
+      },
+      "group": {
+        "none": "No group",
+        "deleted": "{{ name }} (deleted group)"
+      },
+      "credential": {
+        "prefix": "Prefix {{ prefix }}",
+        "legacyPrefix": "Identifier unavailable",
+        "challenge": "Challenge: {{ title }}",
+        "group": "Group: {{ name }}",
+        "createdAt": "Created: {{ date }}",
+        "lastUsedAt": "Last used: {{ date }}",
+        "neverUsed": "No recorded uses",
+        "expiresAt": "Expires: {{ date }}",
+        "neverExpires": "No expiration",
+        "revokedAt": "Revoked: {{ date }}",
+        "openChallenge": "Open challenge",
+        "details": "View details",
+        "select": "Select {{ name }}",
+        "selectPage": "Select the whole page",
+        "clearPage": "Clear page selection",
+        "selected": "{{ count }} selected",
+        "selectionLimit": "You can select up to {{ max }} credentials.",
+        "emptyFilteredTitle": "No credentials match",
+        "emptyFilteredBody": "Try another search or clear the filters.",
+        "emptyTitle": "You do not have Git credentials yet",
+        "emptyBody": "Create one from the Clone button of a practical challenge. Then you can manage it here.",
+        "loadErrorTitle": "Your credentials could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "retry": "Retry",
+        "challengeUnavailable": "Challenge unavailable"
+      },
+      "actions": {
+        "edit": "Edit",
+        "reduce": "Reduce to read only",
+        "revoke": "Revoke",
+        "revokeSelected": "Revoke selected",
+        "revokeAll": "Revoke all my credentials",
+        "clearSelection": "Clear selection"
+      },
+      "edit": {
+        "title": "Edit credential",
+        "name": "Name",
+        "nameHint": "Up to 255 characters. It is the name you use to recognize this access.",
+        "group": "Group",
+        "groupHint": "The group is optional and private to your account in this organization.",
+        "noGroup": "No group",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "saved": "Changes saved.",
+        "error": "The changes could not be saved",
+        "errorBody": "Check the fields and try again."
+      },
+      "reduce": {
+        "title": "Reduce access to read only?",
+        "message": "Credential {{ name }} will no longer allow pushes. Read and write cannot be restored on this same credential; if you need it, create a new one from the challenge.",
+        "privateTests": "Read access still includes cloning the repository and its private tests.",
+        "confirm": "Reduce to read only",
+        "cancel": "Cancel",
+        "done": "Access reduced to read only.",
+        "error": "Access could not be reduced",
+        "unavailable": "Unavailable for expired or revoked credentials."
+      },
+      "revoke": {
+        "title": "Revoke the credential?",
+        "message": "Credential {{ name }} will stop working on every computer. This action cannot be undone.",
+        "confirm": "Revoke",
+        "cancel": "Cancel",
+        "done": "Credential revoked.",
+        "error": "The credential could not be revoked",
+        "selectedAction": "Revoke selected",
+        "allAction": "Revoke all my credentials",
+        "none": "There were no credentials left to revoke.",
+        "bootstrapCancelled": "{{ count }} pending bootstraps were cancelled."
+      },
+      "revokeSelected": {
+        "title": "Revoke the selected credentials?",
+        "message": "The {{ count }} currently selected credentials will be revoked. This action cannot be undone.",
+        "confirm": "Revoke selected",
+        "done": "{{ count }} credentials were revoked.",
+        "error": "The selected credentials could not be revoked"
+      },
+      "revokeAll": {
+        "title": "Revoke all your Git credentials?",
+        "message": "All your credentials in this organization will be revoked, regardless of filters or pages: there are currently {{ count }} active or expired. Groups are kept. This action cannot be undone.",
+        "confirm": "Revoke all",
+        "done": "{{ count }} credentials were revoked.",
+        "error": "Your credentials could not be revoked"
+      },
+      "detail": {
+        "title": "Credential details",
+        "fields": {
+          "name": "Name",
+          "id": "Identifier",
+          "prefix": "Prefix",
+          "challenge": "Challenge",
+          "group": "Group",
+          "mode": "Permissions",
+          "status": "Status",
+          "createdAt": "Created",
+          "lastUsedAt": "Last used",
+          "expiresAt": "Expiration",
+          "revokedAt": "Revoked"
+        },
+        "neverUsed": "No recorded uses",
+        "readOnlyNotice": "Read-only credentials can clone and update the repository, including the teacher's private tests. They cannot push.",
+        "historyTitle": "History of this credential",
+        "historyEmpty": "There are no events for this credential yet.",
+        "historyIncomplete": "Records from before history was introduced are unavailable.",
+        "close": "Close",
+        "noSecret": "For security, the secret is not shown and cannot be copied from the profile."
+      },
+      "groups": {
+        "search": {
+          "label": "Search groups",
+          "placeholder": "Search by name",
+          "clear": "Clear search"
+        },
+        "create": "Create group",
+        "emptyTitle": "You do not have groups yet",
+        "emptyBody": "Create a group to organize your credentials. You can also create one while generating a credential from a challenge.",
+        "emptyFilteredTitle": "No groups match",
+        "emptyFilteredBody": "Try another search or clear the filters.",
+        "loadErrorTitle": "Your groups could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "counts": "{{ total }} credentials · {{ active }} active · {{ expired }} expired · {{ revoked }} revoked",
+        "pendingBootstrap": "Pending bootstraps: {{ count }}",
+        "rename": "Rename",
+        "revoke": "Revoke credentials",
+        "delete": "Delete group",
+        "form": {
+          "name": "Group name",
+          "nameHint": "Up to 80 characters. It is used to group your credentials.",
+          "create": "Create group",
+          "save": "Save",
+          "saving": "Saving…",
+          "cancel": "Cancel"
+        },
+        "createTitle": "Create group",
+        "renameTitle": "Rename group",
+        "created": "Group created.",
+        "renamed": "Group renamed.",
+        "nameConflict": "You already have a group with that name.",
+        "createError": "The group could not be created",
+        "renameError": "The group could not be renamed",
+        "revokeTitle": "Revoke the credentials of group {{ name }}?",
+        "revokeMessage": "The {{ count }} credentials of this group will be revoked and its pending bootstraps cancelled. The group is kept. This action cannot be undone.",
+        "revokeConfirm": "Revoke credentials",
+        "revoked": "{{ revoked }} credentials were revoked and {{ cancelled }} bootstraps cancelled.",
+        "revokeError": "The group credentials could not be revoked",
+        "deleteTitle": "Delete group {{ name }}?",
+        "deleteMessage": "Its {{ count }} credentials will be revoked and its {{ cancelled }} pending bootstraps cancelled. The group will be deleted and its history kept. This action cannot be undone.",
+        "deleteConfirm": "Delete group",
+        "deleted": "Group deleted: {{ revoked }} credentials revoked and {{ cancelled }} bootstraps cancelled.",
+        "deleteError": "The group could not be deleted",
+        "revokeAction": "Revoke credentials",
+        "deleteCancelled": "{{ count }} pending bootstraps were cancelled."
+      },
+      "history": {
+        "emptyTitle": "There are no events yet",
+        "emptyBody": "Activity from your credentials and groups will appear here.",
+        "loadErrorTitle": "History could not be loaded",
+        "loadErrorBody": "Check your connection and try again.",
+        "filters": {
+          "label": "History filters",
+          "action": "Action",
+          "allActions": "All actions",
+          "outcome": "Outcome",
+          "allOutcomes": "All outcomes",
+          "from": "From",
+          "to": "To",
+          "clear": "Clear filters"
+        },
+        "unknownAction": "Unknown action",
+        "unknownReason": "Reason unavailable",
+        "device": "Device: {{ device }}",
+        "group": "Group: {{ group }}",
+        "reason": "Reason"
+      },
+      "error": {
+        "mutationTitle": "The action could not be completed",
+        "mutationBody": "No change was saved. Check your connection and try again."
+      },
+      "activity": {
+        "actions": {
+          "created": "Credential created",
+          "renamed": "Credential renamed",
+          "groupChanged": "Credential group changed",
+          "accessReduced": "Access reduced",
+          "revoked": "Credential revoked",
+          "groupCreated": "Group created",
+          "groupRenamed": "Group renamed",
+          "groupDeleted": "Group deleted",
+          "gitDiscovery": "Git discovery",
+          "gitRead": "Repository read",
+          "gitWrite": "Repository push",
+          "gitAuthentication": "Git authentication",
+          "unknown": "Unknown action"
+        },
+        "outcomes": {
+          "succeeded": "Succeeded",
+          "rejected": "Rejected",
+          "failed": "Technical failure",
+          "unknown": "Unconfirmed result"
+        },
+        "reasons": {
+          "readOnly": "The credential is read only",
+          "expired": "The credential expired",
+          "revoked": "The credential was revoked",
+          "challengeAccessDenied": "No current challenge access",
+          "repositoryMismatch": "The repository does not match the challenge",
+          "wrongChallenge": "The challenge does not match",
+          "refPolicy": "A branch rule rejected the push",
+          "preReceive": "A repository hook rejected the push",
+          "casConflict": "Conflict while updating the branch",
+          "invalidProtocol": "Invalid Git request",
+          "upstream": "Git server failure",
+          "interrupted": "Operation interrupted",
+          "unverifiedResult": "The result could not be confirmed",
+          "unknown": "Reason unavailable"
+        },
+        "changes": {
+          "device_label": "Name",
+          "group": "Group",
+          "access_mode": "Permissions",
+          "name": "Group name",
+          "value": "{{ old }} → {{ new }}",
+          "none": "—"
+        }
+      },
+      "list": {
+        "viewDetails": "View details",
+        "edit": "Edit",
+        "revoke": "Revoke",
+        "selectRow": "Select {{ name }}"
+      },
+      "expiration": {
+        "previousMonth": "Previous month",
+        "nextMonth": "Next month",
+        "openCalendar": "Open calendar",
+        "permissionsHint": "Read only allows cloning, updating and accessing private tests. Read and write also allows pushes.",
+        "groupHint": "Optional. Group this credential with others to manage them together.",
+        "expirationHint": "It cannot be changed after the credential is issued.",
+        "label": "Expiration",
+        "presets": {
+          "d7": "7 days",
+          "d15": "15 days",
+          "d30": "30 days",
+          "d90": "90 days",
+          "d180": "180 days"
+        },
+        "custom": "Custom",
+        "never": "No expiration",
+        "dateLabel": "Date",
+        "timeZone": "Time zone: {{ zone }}",
+        "dateHint": "It is valid through the end of that day in your time zone.",
+        "daysHint": "The duration starts when the credential is issued.",
+        "neverHint": "It does not expire by time; you can revoke it whenever you want.",
+        "invalidDate": "Choose a valid date after today."
+      },
+      "feedback": {
+        "retry": "Retry",
+        "loading": "Loading…",
+        "unavailable": "Your Git credentials could not be loaded.",
+        "retryHint": "Try again in a moment.",
+        "error": "The action could not be completed. Check the message and try again.",
+        "saved": "Changes saved."
+      }
     }
   },
   "levelHud": {
@@ -9612,9 +9982,17 @@
   "webStackSelector": {
     "legend": "Backend stack",
     "hint": "Choose the stack the challenge backend runs on. Greyed-out options are not available now.",
-    "framework": "Framework: {{ framework }}",
-    "persistence": "Persistence: {{ persistence }}",
-    "noPersistence": "No persistence",
+    "summary": "{{ language }} · {{ persistence }}",
+    "framework": {
+      "springBoot": "Spring Boot",
+      "aspNetCore": "ASP.NET Core"
+    },
+    "persistence": {
+      "none": "no database",
+      "jpaH2": "JPA + H2 in memory",
+      "efcoreSqlite": "EF Core + SQLite in memory",
+      "unspecified": "database not specified"
+    },
     "noStack": "No specific stack",
     "noStackDescription": "The platform uses its default stack for the backend.",
     "notOffered": "Not offered for this challenge type",
@@ -10696,6 +11074,10 @@
         "showingRange": "Showing {{ from }}–{{ to }} of {{ total }} entries",
         "filterAction": "Entry",
         "allActions": "All",
+
+        "filterRole": "Role",
+
+        "allRoles": "All",
         "filterVersion": "Version",
         "filterVersionPlaceholder": "E.g. 1.0.4",
         "filterUser": "Person",
@@ -10769,6 +11151,7 @@
       "cancelScheduleConfirmText": "The version will return to draft status and will not take effect automatically. Users who already saw this version's notice will also be told the launch was cancelled.",
       "errors": {
         "validation": "Check the content: something is missing in the fallback language.",
+        "tooLarge": "The content is too long: across all roles and languages it exceeds the {{ maxKb }} KB limit. Shorten the text and save again.",
         "saveFailed": "We couldn't save the draft. Try again in a few seconds.",
         "scheduleFailed": "We couldn't schedule the version. Try again in a few seconds.",
         "cancelScheduleFailed": "We couldn't cancel the schedule. Try again in a few seconds.",
@@ -11036,6 +11419,11 @@
           "step2": "From and To are whole days in UTC; by default, from 7 days ago to today. Courses with AI turned off are not counted.",
           "step3": "Errors are the calls that did not end well; Error rate, Errors ÷ Calls. Costs are estimated and may differ from what the provider charges."
         },
+        "creditsCommitments": {
+          "title": "Adjustments and pending commitments",
+          "step1": "These amounts already affect the student assistance pool but do not appear as individual allocations.",
+          "step2": "For example, reservations or consumption differences recorded later."
+        },
         "estimated": {
           "title": "Estimated amounts",
           "step1": "Costs are calculated from consumed tokens and the configured pricing table.",
@@ -11048,9 +11436,9 @@
           "step3": "Debt: what was spent beyond the allocation."
         },
         "creditsCourse": {
-          "title": "Credits of the course students",
-          "step1": "Credits are the students' AI assistance budget: 1 USD equals 100,000 credits.",
-          "step2": "Here you see the student accounts added up, not the available budget of the course. The teaching team sees each student's detail."
+          "title": "Student budget",
+          "step1": "ADMIN authorizes the AI assistance budget for students in each course.",
+          "step2": "Teachers distribute that budget as Credits among the students in the course."
         },
         "creditsUsage": {
           "title": "AI usage",
@@ -11318,6 +11706,7 @@
         "disabledTitle": "Per-user view disabled",
         "disabledDescription": "The service keeps it off until the privacy decision on per-user usage is approved. Meanwhile, the aggregated usage is in Summary, Features and Timeseries.",
         "coursesCaption": "AI usage by course",
+        "coursesNote": "The cost is the real AI usage, estimated with the price table. \"Allocated minus cost\" is not a balance: each course's credits are in Credits.",
         "title": "Usage by course",
         "tabLabel": "Choose which role to see",
         "coursesTab": "Courses",
@@ -11332,9 +11721,9 @@
         "columns": {
           "user": "User",
           "course": "Course",
-          "allocated": "Allocated",
-          "consumed": "Consumed",
-          "remaining": "Remaining",
+          "allocated": "Allocated to students (USD)",
+          "consumed": "Estimated physical cost",
+          "remaining": "Allocated minus cost",
           "calls": "Calls",
           "tokens": "Tokens"
         },
@@ -11538,15 +11927,15 @@
       },
       "credits": {
         "title": "Credits of the course students",
-        "lead": "Credits of the student accounts of a course, added up, and their AI usage.",
+        "lead": "Set the budget that teachers can distribute among the students in this course.",
         "course": {
           "picker": "Course",
           "emptyTitle": "Pick a course",
           "emptyDescription": "The course's credits are shown added up; the teaching team sees each student's detail.",
-          "balanceTitle": "Student credits",
-          "accounts": "Initialized student accounts: {{ count }}",
-          "noAccountsTitle": "No initialized accounts",
-          "noAccounts": "No student of the course has a credit account yet. AI usage may still exist: it is shown below.",
+          "balanceTitle": "Student Credits summary",
+          "accounts": "Credit accounts included: {{ count }}",
+          "noAccountsTitle": "No Credit accounts yet",
+          "noAccounts": "Once there are Credit accounts, their totals will appear here.",
           "usageTitle": "AI usage in the period",
           "physicalCost": "Recorded physical cost",
           "costIncomplete": "(known subtotal · incomplete)",
@@ -11557,12 +11946,13 @@
             "attempts": "Attempts",
             "tokens": "Tokens",
             "cost": "Physical cost"
-          }
+          },
+          "balanceDescription": "Combined totals of all student Credit accounts in the course."
         },
         "period": {
           "title": "Period",
           "default": "No custom dates",
-          "description": "Filters the AI usage; the balance is always the current one.",
+          "description": "Choose dates to view AI usage.",
           "from": "From",
           "to": "To",
           "apply": "Apply",
@@ -11596,7 +11986,8 @@
         "amount": {
           "unknown": "No data",
           "unknownHint": "Not enough information; it does not mean zero.",
-          "exact": "Exact: {{ value }} credits · {{ usd }}"
+          "exact": "Exact: {{ value }} credits · {{ usd }}",
+          "usd": "Equivalent: {{ usd }}"
         },
         "tokens": {
           "title": "Tokens",
@@ -11619,18 +12010,75 @@
           "formula": "Formula",
           "scale": "Precision",
           "scaleValue": "{{ scale }} decimals in exact credits",
-          "roundingMode": {
-            "FLOOR": "Downwards",
-            "DOWN": "Towards zero",
-            "CEILING": "Upwards"
-          },
           "note": "Credits represent the economic budget. A call's tokens and physical cost may differ from the charge posted to the student.",
-          "version": "Version",
-          "roundingOf": {
-            "available": "Rounding of the available",
-            "amounts": "Rounding of the amounts",
-            "debt": "Rounding of the debt"
-          }
+          "version": "Version"
+        },
+        "budget": {
+          "title": "Course student budget",
+          "total": "Authorized budget",
+          "credits": "{{ amount }} Credits",
+          "distributable": "Credits available to allocate",
+          "configure": "Configure budget",
+          "modify": "Change budget",
+          "newTotal": "New total budget in USD",
+          "currentTotal": "Current budget",
+          "course": "Course",
+          "reason": "Reason for the change",
+          "review": "Review change",
+          "checking": "Checking…",
+          "confirm": "Confirm change",
+          "loading": "Loading budget…",
+          "notConfigured": "No budget configured",
+          "notConfiguredDescription": "Set it so the teaching team can share credits among their students.",
+          "notConfiguredNote": "This course has no budget yet.",
+          "totalHint": "It is the course total; it does not add to the current one. 1 USD = 100,000 credits.",
+          "amountPlaceholder": "e.g. 10.00",
+          "zero": "The budget is 0: there are no credits to distribute.",
+          "pool": {
+            "title": "View budget details",
+            "allocated": "Credits allocated to students",
+            "committed": "Adjustments and pending commitments",
+            "available": "Pool accounting balance",
+            "version": "Budget version",
+            "asOf": "Data retrieved on",
+            "exact": "{{ value }} (exact: {{ exact }})",
+            "availableHint": "What remains after allocations and commitments. It may include fractions or be negative; to distribute credits, use Credits available to allocate.",
+            "auditTitle": "Audit details",
+            "auditHint": "The version is a reference number for identifying budget changes. The date shows when these data were retrieved, not when the budget was created."
+          },
+          "negative": "The course budget balance is negative.",
+          "courseUnavailable": "Wait for the course name to load before changing its budget.",
+          "saved": "Budget updated.",
+          "readError": "Could not load the budget",
+          "readFailed": "Could not load the budget. Retry the query before continuing.",
+          "changed": "The budget changed. Review the current value before confirming again.",
+          "unchanged": "The budget already has that value.",
+          "minimum": "The total budget cannot be less than {{ amount }}. Review the amount.",
+          "denied": "You do not have permission to change this budget. Check your session.",
+          "rejected": "Could not save the change. Review the amount and reason before continuing.",
+          "contributionsManaged": "Teachers contribute to this course, so its total is managed from contributions, not from here. No change was saved.",
+          "checkingResult": "We are checking whether the change was applied. Do not send it again.",
+          "uncertain": "Could not confirm the result. Check the budget before attempting another change.",
+          "leaveBlocked": "The change is being saved. Wait for the result before leaving.",
+          "rateLimited": "Too many requests. Wait a moment and try again; nothing was saved.",
+          "notFound": "The course was not found. Pick it again from the list.",
+          "differentResult": "The current budget differs from the requested amount. Review it before confirming another change.",
+          "reconciled": "The current budget matches the requested amount.",
+          "checkResult": "Check result",
+          "discardTitle": "Discard pending changes?",
+          "discardMessage": "The draft will be lost. If a submission was not confirmed, check the budget before changing it again.",
+          "discard": "Discard changes",
+          "keepEditing": "Keep editing",
+          "validation": {
+            "required": "Complete this field.",
+            "blank": "Enter a reason.",
+            "amount": "Enter a valid amount.",
+            "amountLimit": "The amount exceeds the allowed maximum.",
+            "amountDecimals": "Up to four decimal places are allowed.",
+            "amountAmbiguous": "Use 2 or 4 decimal places: 3 read as thousands.",
+            "maxLength": "Use a reason of up to 500 characters."
+          },
+          "distributableHint": "What teachers can distribute among students now."
         }
       }
     },
@@ -12166,7 +12614,8 @@
         "dashboards": "Dashboards",
         "organization": "Organization",
         "permissions": "Roles and permissions",
-        "aiCredits": "Credits"
+        "aiCredits": "Credits",
+        "academicSummary": "Academic summary"
       },
       "screens": {
         "parameterHistory": "History of {{ name }}",
@@ -12182,6 +12631,7 @@
           "title": "Edit parameter",
           "close": "Close editing",
           "requestErrorTitle": "The parameter could not be changed",
+          "successToast": "Parameter {{ key }} was updated successfully.",
           "forbidden": "You are not allowed to change parameters. If you need to change one, ask an administrator.",
           "notRetroactiveTitle": "This change is not retroactive",
           "notRetroactiveBody": "The change takes effect from the moment it is saved and does not affect historical records.",
@@ -12246,6 +12696,12 @@
             "label": "Search parameter",
             "placeholder": "Search by key, name or description"
           },
+          "filter": {
+            "statusLabel": "Parameter status",
+            "active": "Active",
+            "inactive": "Inactive",
+            "all": "All"
+          },
           "noMatch": "No parameter matches the search.",
           "readOnlyHint": "Only ADMIN can edit parameters",
           "notInRegistry": "No value in the registry",
@@ -12259,10 +12715,17 @@
           "noMicroBadge": "Not connected yet",
           "plannedBadge": "Waiting for {{ micro }}",
           "driftBadge": "Differs from declared",
-          "deprecatedBadge": "Deprecated"
+          "deprecatedBadge": "Deprecated",
+          "columns": {
+            "key": "Key",
+            "name": "Parameter",
+            "value": "Current value",
+            "actions": "Actions"
+          }
         },
         "create": {
           "button": "Create parameter",
+          "courseDisabledHint": "Parameter creation is only allowed in System parameters.",
           "title": "New parameter",
           "subtitle": "Select and configure a platform setting.",
           "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",
@@ -12467,6 +12930,10 @@
           "successToast": "Parameter {{ key }} was successfully deleted.",
           "requestErrorTitle": "Could not delete parameter",
           "forbidden": "You do not have permission to delete parameters."
+        },
+        "tabs": {
+          "course": "Course global parameters",
+          "system": "System parameters"
         }
       },
       "home": {
@@ -12773,6 +13240,11 @@
           "unnamedPerson": "Unnamed user",
           "viewDetail": "View details",
           "viewDetailOf": "View details of {{ name }}",
+          "viewMode": "Display mode",
+          "viewCardsLabel": "Cards",
+          "viewCards": "View as cards",
+          "viewListLabel": "Table",
+          "viewList": "View as table",
           "createdFields": "Fields of the new record: {{ count }}",
           "changedFields": "Fields that changed: {{ count }}",
           "removedFields": "Removed fields: {{ count }}",
@@ -12797,7 +13269,9 @@
             "account": "Affected account",
             "anyone": "All",
             "peoplePlaceholder": "Name, email or file number",
-            "noPeople": "No active account matches"
+            "noPeople": "No active account matches",
+            "searchLabel": "Search this page",
+            "searchPlaceholder": "Responsible, action, record, date or time"
           },
           "errors": {
             "invalidFilter": "One of the filters of the users and access history is not valid. Check the dates and the other filters, and search again.",
@@ -12858,6 +13332,11 @@
             "emptyDescription": "There are no user or access changes with these filters.",
             "viewDetail": "View details",
             "viewDetailOf": "View details of {{ name }}",
+            "viewMode": "Display mode",
+            "viewCardsLabel": "Cards",
+            "viewCards": "View as cards",
+            "viewListLabel": "Table",
+            "viewList": "View as table",
             "loading": "Loading the users and access history…",
             "loadErrorTitle": "The users and access history could not be loaded",
             "noun": "entries",
@@ -13103,6 +13582,7 @@
         "globalNote": "Platform-wide settings. Each course can use its own keys from its settings.",
         "add": "Add provider",
         "insideService": "inside llm-service",
+        "notConfigured": "not configured",
         "noun": "providers",
         "loadError": "The providers could not be loaded",
         "protocolsLoadFailedTitle": "Could not load available providers",
@@ -13130,7 +13610,8 @@
           "openai-compatible": "Groq, OpenAI, OpenRouter, DeepSeek, Mistral, Ollama… Asks for the base URL and the key.",
           "anthropic": "Claude models. Fixed URL: api.anthropic.com",
           "gemini": "Google AI Studio. Fixed URL: generativelanguage.googleapis.com",
-          "onnx-local": "Runs inside llm-service, no key. Installed by default."
+          "onnx-local": "Runs inside llm-service, no key. Installed by default.",
+          "onnx-toxicity": "Own toxicity classifier, runs outside llm-service. For chat moderation."
         },
         "presets": {
           "groq": "Fast inference. OpenAI compatible.",
@@ -14282,7 +14763,8 @@
           "expired": "The connection expired or was already used. Start a new one.",
           "failed": "We couldn't complete the connection. Try again."
         }
-      }
+      },
+      "createConfigButton": "Create configuration"
     },
     "goldenSetCases": {
       "readOnlyPermission": "Your access allows you to view reference cases, but not create, edit, delete or publish versions.",
@@ -14391,7 +14873,13 @@
         "countCol": "Number of courses",
         "totalEnrollments": "Total enrollments",
         "activeEnrollments": "Active enrollments",
-        "totalProfessors": "Total professors"
+        "totalProfessors": "Total professors",
+        "activeEnrollmentRate": "Active enrollment rate",
+        "avgEnrollmentsPerCourse": "Average students per course",
+        "studentsPerProfessor": "Teaching Load (Students per Professor)",
+        "enrollmentStatusChart": "Active vs Inactive Enrollments",
+        "activeEnrollmentsLabel": "Active Enrollments",
+        "inactiveEnrollmentsLabel": "Inactive Enrollments"
       },
       "userStatuses": {
         "ACTIVE": "Active",
@@ -14426,7 +14914,19 @@
         "error": "Could not load user metrics.",
         "activeLast24h": "Active in last 24h",
         "activeLast7d": "Active in last 7 days",
-        "twoFactorEnabledPct": "Users with 2FA enabled"
+        "twoFactorEnabledPct": "Users with 2FA enabled",
+        "activeLast30d": "Active last 30 days",
+        "studentsCount": "Total students",
+        "professorsCount": "Total professors",
+        "gestorsCount": "Total managers",
+        "adminsCount": "Total administrators",
+        "stickinessRatio": "Daily Adoption Rate (DAU/MAU)",
+        "signupsChart": "New Registered Users by Month",
+        "activityWindowChart": "User Activity Window (24h / 7d / 30d)",
+        "active24hLabel": "Last 24 hours",
+        "active7dLabel": "Last 7 days",
+        "active30dLabel": "Last 30 days",
+        "registeredUsersUnit": "registered users"
       },
       "accounting": {
         "title": "Economy Metrics",
@@ -14442,7 +14942,12 @@
         "coinsSpent": "Coins spent",
         "cohortsWithAccounts": "Cohorts with active accounts",
         "studentsWithoutLives": "Students without lives",
-        "error": "Could not load economy metrics."
+        "error": "Could not load economy metrics.",
+        "coinsReserved": "Reserved coins",
+        "avgCoinsPerStudent": "Average coins per student",
+        "livesLost": "Total lost lives",
+        "studentsWithoutLivesPct": "% At-Risk Students (No Lives)",
+        "coinsVelocity": "Spent / Earned Ratio"
       },
       "filters": {
         "label": "Date filter",
@@ -14494,7 +14999,11 @@
         "grossRevenue": "Gross revenue",
         "activeOffers": "Active offers",
         "orderStatusChart": "Order distribution by status",
-        "error": "Failed to load market metrics."
+        "error": "Failed to load market metrics.",
+        "confirmedOrders": "Confirmed orders",
+        "failedOrders": "Failed orders",
+        "orderSuccessRate": "Order success rate",
+        "avgTicket": "Average Order Value"
       },
       "marketOrderStatuses": {
         "CONFIRMED": "Confirmed",
@@ -14512,6 +15021,99 @@
       "noCases": "There are no published test cases yet",
       "promoted": "Once it passed, this model became the evaluator of every course without its own calibration.",
       "promoteFailed": "It passed, but the model could not be activated as the evaluator. Check it in LLM models."
+    },
+    "academicSummary": {
+      "title": "Academic summary",
+      "subtitle": "Global and aggregate indicators across all courses",
+      "scopeHelp": "Scope and privacy",
+      "privacyNotice": "Indicators are aggregated at cohort and platform level. No personal student data is collected or shown.",
+      "loading": "Loading academic summary…",
+      "kpis": {
+        "title": "Global platform indicators",
+        "approval": "Global approval",
+        "enrollments": "Evaluated enrollments",
+        "risk": "Risk distribution",
+        "riskHigh": "High risk",
+        "riskMedium": "Medium risk",
+        "riskLow": "Low risk",
+        "noData": "No data",
+        "insufficientSample": "Insufficient sample",
+        "help": "Platform indicators computed by the reporting engine"
+      },
+      "filters": {
+        "from": "From",
+        "to": "To",
+        "searchPlaceholder": "Search by course or indicator…",
+        "searchLabel": "Search summary",
+        "clearSearch": "Clear search",
+        "viewMode": "Display mode",
+        "viewCards": "Cards",
+        "viewList": "Table",
+        "course": "Course",
+        "sectionAria": "Filters and courses"
+      },
+      "table": {
+        "caption": "Consolidated metrics by course",
+        "course": "Course",
+        "activeStudents": "Active students",
+        "approvalRate": "Approval",
+        "failureRate": "Failure",
+        "promotionRate": "Promotion",
+        "dropoutRate": "Dropout",
+        "lateSubmissions": "Late submissions",
+        "actions": "Actions",
+        "actionsAria": "Actions for {{ name }}",
+        "viewDetail": "View detail",
+        "empty": "No courses found for the selected period.",
+        "noMatch": "No courses match your search."
+      },
+      "card": {
+        "courseId": "Cohort: {{ id }}",
+        "activeStudents": "Active students",
+        "approval": "Approval",
+        "failure": "Failure",
+        "promotion": "Promotion",
+        "dropout": "Dropout",
+        "lateSubmissions": "Late submissions"
+      },
+      "drawer": {
+        "title": "Cohort detail",
+        "subtitle": "Aggregate metrics for the period",
+        "close": "Close detail",
+        "cohortId": "Cohort identifier",
+        "professors": "Teaching staff",
+        "loadingProfessors": "Loading professors…",
+        "noProfessors": "No professors assigned",
+        "activeStudents": "Students with activity",
+        "approvalRate": "Approval rate",
+        "failureRate": "Failure rate",
+        "promotionRate": "Promotion rate",
+        "dropoutRate": "Dropout rate",
+        "lateSubmissions": "Late submissions",
+        "emptyText": "No data",
+        "goToCohort": "Go to cohort summary",
+        "privacyNotice": "This panel shows only consolidated data. Individual student monitoring takes place in the teacher panel."
+      },
+      "pagination": {
+        "noun": "courses",
+        "showing": "Showing"
+      },
+      "freshness": {
+        "asOf": "Calculated at: {{ date }}",
+        "stale": "Data might be outdated"
+      },
+      "loadError": {
+        "title": "Error loading summary",
+        "body": "Could not retrieve aggregate course data."
+      },
+      "help": {
+        "summary": {
+          "title": "Academic summary",
+          "step1": "Provides a consolidated, real-time view of key academic performance metrics for each course during the selected period.",
+          "step2": "Allows comparing approval, failure, promotion, dropout, and late submission rates without exposing individual student data.",
+          "step3": "Data synchronizes periodically through automatic polling every 5 seconds."
+        }
+      }
     }
   },
   "onboarding": {
@@ -16501,6 +17103,7 @@
       "errorTitle": "Couldn't process the course",
       "loadErrorTitle": "Some options couldn't be loaded",
       "professorsLoadError": "The professor list couldn't be loaded, so you can't pick professors here for now.",
+      "cloneOriginsLoadError": "The list of courses to clone couldn't be loaded.",
       "optionsLoadError": "The subject or professor list couldn't be loaded. Cloning the course doesn't need it.",
       "modeNew": "New from scratch",
       "modeClone": "Clone existing course",
@@ -16514,7 +17117,7 @@
       "gitOrg": "GitHub organization (optional)",
       "gitOrgPlaceholder": "E.g. organization-{{ year }}",
       "cloneQuestion": "What do you want to copy from the source course?",
-      "settingsHeading": "Settings",
+      "settingsHeading": "Course settings",
       "settingsHelp": "Pick all of them or customize the selection.",
       "settingsAria": "Settings to inherit",
       "settingsAll": "All settings",
@@ -16529,11 +17132,24 @@
         "tags": "Tags",
         "visibility": "Course visibility",
         "professors": "Inherit assigned teaching staff",
-        "sections": "Inherit content (sections and activities)",
+        "sections": "Inherit sections",
+        "materials": "Inherit materials",
+        "materialsUnavailable": "Select sections before you can inherit materials.",
         "restrictions": "Inherit access restrictions"
       },
-      "otherHeading": "Other items",
-      "otherHelp": "Related content and people.",
+      "otherHeading": "Course content",
+      "otherHelp": "Teaching staff, sections, materials, and restrictions.",
+      "cloneContentTitle": "Sections and content",
+      "cloneContentHelp": "Select a whole section or expand it to choose its materials and challenges.",
+      "cloneContentAll": "Select all",
+      "cloneContentNone": "Clear selection",
+      "cloneSectionSelectLabel": "Select section {{ name }}",
+      "cloneMaterialKind": "Material",
+      "cloneChallengeKind": "Challenge",
+      "cloneContentLoading": "Loading the course sections and content…",
+      "cloneContentError": "We could not load the source course content.",
+      "cloneMaterialLabel": "Material: {{ name }}",
+      "cloneChallengeLabel": "Challenge: {{ name }}",
       "subjectLabel": "Subject *",
       "subjectPlaceholder": "Type to search or pick a subject...",
       "subjectEmpty": "No matching subjects found.",
@@ -16621,7 +17237,8 @@
         "tags": "Tags",
         "visibility": "Visibility",
         "professors": "Professors",
-        "sections": "Sections/Activities",
+        "sections": "Sections",
+        "materials": "Materials",
         "restrictions": "Restrictions",
         "none": "None"
       },
@@ -19144,7 +19761,7 @@
         "category": {
           "NORMAL": "Regular",
           "RECOVERY": "Recovery",
-          "LLM": "AI assisted"
+          "LLM": "No life consumed"
         },
         "attemptStatus": {
           "PROVISIONING": "Preparing",
@@ -21038,6 +21655,18 @@
     "invalidBody": "Could not {{ action }}: the server responded with invalid content."
   },
   "practicalUi": {
+    "requirement": {
+      "title": "What you must meet to pass",
+      "lead": "Besides the grade, your delivery must meet this. If it does not, it does not pass even with a high score.",
+      "BUG_FIXING": {
+        "fix": "The tests that failed with the original code must pass.",
+        "keep": "The tests that already passed must keep passing: the fix cannot break what worked."
+      },
+      "REFACTORING": {
+        "behavior": "Every regression test must run and pass: behavior cannot change.",
+        "quality": "The code must improve in complexity and not get worse in style beyond what the assignment allows."
+      }
+    },
     "attemptStatus": {
       "STARTED": "In progress",
       "SUBMITTED": "Submitted"
@@ -22104,7 +22733,7 @@
       "luna": "Doctor Luna",
       "z3ta": "Z3-TA",
       "atlas": "Atlas",
-      "archibaldo": "Hernán",
+      "archibaldo": "Archibaldo",
       "panda": "Master Panda"
     },
     "greeting": {
@@ -22340,7 +22969,7 @@
     "livesPolicy": {
       "STANDARD": "Standard (requires lives)",
       "RECOVERY": "Life recovery",
-      "LLM": "LLM (no lives)"
+      "LLM": "No life consumed (profile)"
     },
     "iconKey": {
       "generic_star": "Star",
@@ -22793,8 +23422,11 @@
     "minutesPerAttempt": "Minutes per attempt.",
     "header": {
       "breadcrumbRoot": "Course map editor",
-      "breadcrumbNode": "Challenge node",
-      "nodeBadge": "Challenge node",
+      "kind": {
+        "section": "Unit",
+        "module": "Subsection",
+        "attachment": "Attachment"
+      },
       "unsavedBadge": "Unsaved changes"
     },
     "overrides": {
@@ -22821,6 +23453,7 @@
       "aiInherited": "Inherited from the challenge",
       "aiOwn": "This node only · {{ roles }}",
       "aiOwnEmpty": "This node only · no assistant chosen",
+      "aiCorrectorNoRubric": "Corrector without a rubric in the challenge",
       "itemsInherited": "No restriction · every item",
       "itemsOwn": "{{ count }} of {{ total }} allowed",
       "groups": {
@@ -22852,7 +23485,16 @@
           "description": "Grades the submission and drafts feedback when the student finishes."
         }
       },
-      "rolesPending": "The assistants are saved with the node: the challenge uses them when the student opens it."
+      "rolesPending": "The assistants are saved with the node: the challenge uses them when the student opens it.",
+      "correctorRubric": {
+        "trigger": "Corrector without a rubric: see options",
+        "missingShort": "Corrector without a rubric",
+        "title": "This challenge has no rubric yet",
+        "body": "The AI corrector needs an approved rubric. You can set it up on the challenge and come back, or keep editing the node: the attempt still opens and is graded without AI.",
+        "openRubric": "Go to the challenge rubric",
+        "keepEditing": "Keep editing",
+        "recheck": "Check again"
+      }
     },
     "prerequisites": {
       "heading": "Prerequisites to unlock",
@@ -23201,12 +23843,6 @@
     "noRoadmapDescription": "There is no roadmap visible to you in this course yet.",
     "loadErrorTitle": "We could not read the subject's roadmap",
     "loadErrorBody": "The nodes of each section cannot be shown or edited until it is read. Check your connection and select Retry.",
-    "guideDiscard": {
-      "title": "Discard the guide changes?",
-      "message": "You changed the guide's name or look and did not save it. If you go on, the changes are lost.",
-      "discard": "Discard changes",
-      "stay": "Keep editing"
-    },
     "syncErrorTitle": "The units were not updated from Subjects",
     "retry": "Retry",
     "retiredTitle": "Units retired in Subjects",
@@ -23216,7 +23852,6 @@
     "understood": "Got it",
     "editInCourse": "↗ Edit the nodes in the subject",
     "tabNodes": "Graph",
-    "tabGuide": "Character",
     "tabRoadmaps": "Course maps",
     "otherRoadmap": {
       "title": "You are editing a roadmap that is not the primary one",
@@ -23527,25 +24162,22 @@
     "linkedChallengeDraft": "«{{ name }}» is a draft: its node stays hidden until you publish it."
   },
   "islandCard": {
-    "complete": "✅ Completed",
+    "review": "Review island",
     "completeShort": "✅ Complete",
-    "noDescription": "No description",
     "towerOne": "tower",
     "towerMany": "towers",
-    "stars": "⭐ {{ visited }}/{{ total }} stars",
+    "stars": "{{ visited }}/{{ total }} completed",
     "enterTitle": "Enter the challenges of this island [Enter]",
     "docking": "⛵ DOCKING AT THE PORT...",
-    "hoverCta": "Click to sail toward the island",
     "towers": "{{ n }} {{ word }}",
     "contents": "{{ n }} {{ word }}",
     "contentOne": "content",
     "contentMany": "contents",
     "locked": "🔒 Locked",
     "lockedTitle": "Complete the required units to enter",
-    "nextStepLabel": "Next step:",
-    "zoneOf": "🌀 Zone of {{ name }}",
-    "zoneOne": "🌀 {{ n }} zone",
-    "zoneMany": "🌀 {{ n }} zones"
+    "zoneOf": "Zone of {{ name }}",
+    "zoneOne": "{{ n }} zone",
+    "zoneMany": "{{ n }} zones"
   },
   "worldsPage": {
     "groupLabel": "Group",
@@ -24140,13 +24772,16 @@
     "noneToEquipTitle": "You have no items to equip right now",
     "noneToEquipBody": "Items that are in use or already spent do not show up here."
   },
+  "desktopGate": {
+    "title": "This section requires a computer",
+    "note": "It is not available on phones, tablets or small screens.",
+    "action": "Back to my courses"
+  },
   "roadmapShell": {
     "streak": "{{ n }} day streak",
     "streakBest": "Best streak: {{ n }} days",
     "streakLost": "No streak yet",
-    "lives": "{{ filled }} of {{ max }} lives",
-    "desktopTitle": "This section requires a computer",
-    "desktopNote": "The editor and the map do not work on small screens."
+    "lives": "{{ filled }} of {{ max }} lives"
   },
   "teacherHome": {
     "bar": "TEACHER VIEW",
@@ -24175,6 +24810,8 @@
     "commandBody": "When your attempt is ready, the command that opens the assessment app on your computer appears here.",
     "commandLoading": "Waiting for the command",
     "failedTitle": "We couldn't open the attempt",
+    "aiUnavailableTitle": "This attempt opens without the assistant",
+    "aiUnavailableBody": "The course or the node does not allow AI for this challenge, so the tutor will not be available during the attempt.",
     "retry": "Try again",
     "opening": "Opening the challenge…",
     "toCourses": "Go to my courses",
@@ -24195,6 +24832,7 @@
       "unavailable": "The challenge service is not responding right now. Try again in a few seconds.",
       "generic": "There was a problem preparing your attempt. Try again in a few moments.",
       "gitNotConfigured": "You must set up your {{ provider }} account first.",
+      "courseGitNotConfigured": "This course has no linked Git organization. Ask the course administrator to link one, then try again.",
       "preparing": "This challenge is still being prepared. Try again in a minute or two."
     }
   },
@@ -25230,6 +25868,32 @@
     "saved": "Answer saved: {{ text }}"
   },
   "rubricAuthoring": {
+    "mandatory": {
+      "BUG_FIXING": {
+        "title": "Mandatory condition: fix the bug without breaking what already worked",
+        "condition1": "Every test that failed with the original code must pass.",
+        "condition2": "Every test that already passed with the original code must still run and pass. This applies to attempts started from now on; earlier ones are graded with the rule they started under."
+      },
+      "REFACTORING": {
+        "title": "Mandatory condition: preserve behavior and reach the configured improvement",
+        "condition1": "Every regression test must run and pass.",
+        "condition2": "Complexity must improve and style must not get worse than the policy allows.",
+        "thresholds": "Minimum complexity improvement: {{ improvement }} %. Maximum style regression: {{ regression }} %.",
+        "noThresholds": "The thresholds are read from tests/refactoring.yml. Try the draft to see the ones that apply.",
+        "editPolicy": "Edit the policy"
+      },
+      "reference": {
+        "label": "Reference run of the starter code:",
+        "ready": "ready.",
+        "pending": "being computed.",
+        "notRun": "not computed yet. Save the template to validate it.",
+        "stale": "is out of date: the template changed since it was computed.",
+        "invalid": "is not valid: the starter code or its tests have a problem. Fix it and save again.",
+        "failed": "could not be read or computed because of a service problem, not your code. Try again later."
+      },
+      "lead": "To pass, the attempt must meet both, whatever the score.",
+      "cannotBeDisabled": "No weight, preset, library profile or AI criterion can disable these conditions; the weights and criteria below only add scoring."
+    },
     "plan": {
       "title": "Your plan",
       "groupSystem": "Corrected by the system",
@@ -26093,6 +26757,10 @@
         "label": "Root folder",
         "hint": "A relative folder without “..”. It cannot match the folder of another component or sit inside it."
       },
+      "exampleEndpoints": {
+        "label": "I want example endpoints",
+        "hint": "Also copies the example endpoints the template ships. It only affects this component and never enters the composition."
+      },
       "noTechnology": "Components cannot be added right now: no technologies are available.",
       "add": "Add",
       "adding": "Adding…",
@@ -26140,7 +26808,7 @@
         "invalid": "The challenge was not saved: no private test detects the bug in the original code. Correct the private tests and save again. Public tests may pass or fail.",
         "failed": "The challenge was not saved because its validation could not complete. Review compilation or execution errors and save again; retry saving if the service was unavailable.",
         "stale": "The challenge was not saved because the content changed during validation. Review the files and save again to validate them afresh.",
-        "misplaced": "The challenge was not saved because some tests are outside the supported folders. Put public tests in src/test/java and private tests in tests/src/test/java, then save again.",
+        "misplaced": "The challenge was not saved because some tests are outside the supported folders. Review the test folders for the challenge language and save again.",
         "compilationFailed": "The challenge was not saved because the code or tests do not compile. Fix them and save again.",
         "incomplete": "The challenge was not saved because required content is missing. Review the project, private tests and tests/grading.yml before saving again."
       },
@@ -26196,7 +26864,7 @@
       "previewGradingUnavailable": "The grading service is unavailable, so tests/grading.yml could not be validated. Try again when the service is available. Nothing was saved.",
       "previewLocalUnsupported": "Local execution does not support complete drafts with tests/grading.yml. Use an environment connected to Sandbox to preview them. Nothing was saved.",
       "previewCompilationFailed": "The challenge code or tests do not compile. Fix them and test the draft again.",
-      "previewMisplaced": "The draft could not be tested because some tests are outside the supported folders. Put public tests in src/test/java and private tests in tests/src/test/java, then test the draft again.",
+      "previewMisplaced": "The draft could not be tested because some tests are outside the supported folders. Review the test folders for the challenge language and test the draft again.",
       "previewNoPrivateTests": "No private test ran. Check their selection in tests/grading.yml and validate again.",
       "previewFailed": "The test preview could not be run.",
       "markFailing": "✗ Detects the bug",
@@ -26679,44 +27347,6 @@
     }
   },
   "mentorEditor": {
-    "errorSession": "We could not save the course guide because your session expired. Sign in again.",
-    "errorUnavailable": "We could not save the course guide because the service is currently unavailable. Wait a few minutes and try again.",
-    "errorValidation": "We could not save the course guide with these values. Check its name and the selected options.",
-    "errorLimited": "We could not save the course guide because too many requests were made. Wait a few minutes and try again.",
-    "errorNetwork": "We could not reach the service to save the course guide. Check your connection and try again.",
-    "title": "Guide character",
-    "intro": "Welcomes your students at the Library of every unit. Choose its name and its look.",
-    "name": "Name",
-    "nameHint": "Up to {{ max }} characters. Empty: Hernán.",
-    "hairLabel": "Hair",
-    "hair": {
-      "short": "Short",
-      "long": "Long",
-      "bald": "Bald"
-    },
-    "hairColor": "Hair color",
-    "beard": "Beard",
-    "beardColor": "Beard color",
-    "color": {
-      "white": "White",
-      "lightGrey": "Light grey",
-      "grey": "Grey",
-      "darkGrey": "Dark grey",
-      "black": "Black",
-      "brown": "Brown",
-      "blond": "Blond",
-      "red": "Red"
-    },
-    "fixed": "The robe and the book never change; each biome also adds its own accessory (a mate, a cutlass and a parrot...).",
-    "save": "Save",
-    "saving": "Saving…",
-    "restore": "Back to the original {{ name }}",
-    "saved": "Guide character saved",
-    "errorSave": "We could not save the guide character. Check the fields and try again in a few minutes.",
-    "loadErrorTitle": "We could not load the course guide character",
-    "loadErrorBody": "You cannot see or change its name and look for now. Retry before saving changes, so you do not overwrite what is already set.",
-    "retry": "Retry",
-    "errorForbidden": "Only the professor in charge of the course can change the guide character.",
     "previewAria": "Preview of {{ name }}",
     "rotateHint": "Drag to rotate the character. You can also use the left and right arrow keys.",
     "noPreview": "Your browser cannot show the 3D preview."
@@ -32559,9 +33189,8 @@
       "modify": "Modified",
       "delete": "Deleted"
     },
-    "preview": "Preview",
     "previewOf": "View the change to {{ path }}",
-    "includeFile": "Include {{ name }}",
+    "preview": "Preview",
     "previewTitle": "Proposed version",
     "previewHint": "Comparison between your draft and the proposed content. On accept, the change merges with your local edits and stops if they overlap.",
     "backToEditor": "Back to editor",
@@ -34742,6 +35371,59 @@
     "notReadyTitle": "The environment is not ready yet",
     "notReadyBody": "Wait for the challenge preparation to finish and try again.",
     "noPermissionTitle": "You cannot clone this challenge",
-    "noPermissionBody": "You need the challenge's Git authorization permission to generate the command."
+    "noPermissionBody": "You need the challenge's Git authorization permission to generate the command.",
+    "accessMode": {
+      "label": "Permissions",
+      "readOnly": "Read only",
+      "readWrite": "Read and write",
+      "hint": "Read only allows cloning, updating and accessing private tests. Read and write also allows pushes.",
+      "readOnlyHint": "Allows cloning, updating and accessing private tests. It does not allow pushes."
+    },
+    "group": {
+      "label": "Group",
+      "hint": "Optional. Group this credential with others to manage them together.",
+      "search": "Search groups",
+      "placeholder": "Search and choose a group",
+      "none": "No group",
+      "empty": "No groups match.",
+      "loading": "Loading groups…",
+      "errorTitle": "Groups could not be loaded",
+      "errorBody": "You can retry or continue without a group.",
+      "retry": "Retry",
+      "create": "Create group",
+      "selected": "Group: {{ name }}",
+      "page": "Page {{ page }} of {{ pages }}"
+    },
+    "groupForm": {
+      "title": "Create group",
+      "name": "Group name",
+      "nameHint": "Up to 80 characters.",
+      "create": "Create and select",
+      "cancel": "Cancel",
+      "saving": "Creating…",
+      "created": "Group created and selected.",
+      "error": "The group could not be created",
+      "nameConflict": "You already have a group with that name."
+    },
+    "expiration": {
+      "label": "Expiration",
+      "hint": "Expiration cannot be changed after the credential is issued.",
+      "days": "{{ days }} days",
+      "custom": "Custom",
+      "never": "No expiration",
+      "date": "Expiration date",
+      "dateHint": "The credential works through the end of that day in your time zone: {{ timeZone }}.",
+      "dateRequired": "Choose a date to continue.",
+      "dateInvalid": "Choose a valid date after today.",
+      "timeZone": "Time zone: {{ timeZone }}",
+      "summary": "Expires on {{ date }} ({{ timeZone }}).",
+      "neverSummary": "It does not expire by time.",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "invalidDate": "Invalid date",
+      "outOfRange": "Date outside the allowed range",
+      "picker": "Open calendar",
+      "today": "Today"
+    }
   }
 }

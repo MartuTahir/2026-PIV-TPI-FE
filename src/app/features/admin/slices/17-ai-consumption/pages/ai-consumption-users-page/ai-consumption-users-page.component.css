@@ -1,6 +1,8 @@
 :host {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--page-gap);
+  min-width: 0;
 }
 
 .page-head {
@@ -24,6 +26,11 @@
 
 .role-tabs {
   flex: 1 1 auto;
+  min-width: 0;
+}
+
+.list {
+  min-width: 0;
 }
 
 .course-filter {

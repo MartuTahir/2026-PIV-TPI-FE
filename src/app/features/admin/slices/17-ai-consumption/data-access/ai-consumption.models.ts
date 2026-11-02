@@ -379,7 +379,7 @@ export interface UsersConsumption {
   page: UsersPage;
 }
 
-/** Body of `PUT /api/llm/admin/courses/{course_cohort_id}/ai-budget` [3.7.0, not merged yet]. */
+/** Body of `PUT /api/llm/admin/courses/{course_cohort_id}/ai-budget` (3.7.0). */
 export interface CourseBudgetRequest {
   totalUsd: DecimalUsd;
   /** Mandatory. */
