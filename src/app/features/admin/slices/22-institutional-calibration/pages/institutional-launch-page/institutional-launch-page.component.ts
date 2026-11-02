@@ -130,10 +130,10 @@ export class InstitutionalLaunchPageComponent {
   );
 
   private readonly templateItems = computed(() =>
-    this.templates.hasValue() ? this.templates.value().items : [],
+    this.templates.value()?.items ?? [],
   );
   private readonly goldenSetItems = computed(() =>
-    this.goldenSets.hasValue() ? this.goldenSets.value().items : [],
+    this.goldenSets.value()?.items ?? [],
   );
 
   readonly published = computed(() =>

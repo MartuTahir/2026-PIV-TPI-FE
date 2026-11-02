@@ -70,7 +70,7 @@
       @if (firstLoad()) {
         <span class="tpi-sr-only" role="status">{{ 'calibrationFlow.common.loading' | t }}</span>
         <generic-skeleton variant="card" />
-      } @else if (groups.error() && !groups.hasValue()) {
+      } @else if (groups.error() && !groups.value()) {
         <generic-callout tone="danger" [title]="'calibrationFlow.history.loadError' | t">
           <generic-button variant="ghost" size="sm" (click)="groups.reload()">
             {{ 'calibrationFlow.common.retry' | t }}

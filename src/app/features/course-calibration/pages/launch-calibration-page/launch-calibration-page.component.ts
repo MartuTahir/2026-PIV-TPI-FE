@@ -176,13 +176,13 @@ export class LaunchCalibrationPageComponent {
 
   // ---- Choosing ---------------------------------------------------------------------------
 
-  // An httpResource throws on `value()` after a failure: every read asks `hasValue()` first.
+  // The calibration resources are `SafeResource`s: `value()` is undefined after a failure.
   private readonly packItems = computed(() =>
-    this.packs.hasValue() ? this.packs.value().items : [],
+    this.packs.value()?.items ?? [],
   );
-  private readonly setItems = computed(() => (this.sets.hasValue() ? this.sets.value().items : []));
+  private readonly setItems = computed(() => (this.sets.value()?.items ?? []));
   private readonly activeCalibrationId = computed(() =>
-    this.active.hasValue() ? this.active.value().calibration_run_id : null,
+    this.active.value()?.calibration_run_id ?? null,
   );
 
   readonly published = computed(() =>
@@ -280,17 +280,17 @@ export class LaunchCalibrationPageComponent {
     return courseId && runId ? { courseId, runId } : undefined;
   }, QUIET_WIRE);
   private readonly activeRubricId = computed(
-    () => (this.activeRun.hasValue() ? this.activeRun.value().rubric_version_id : null) ?? null,
+    () => this.activeRun.value()?.rubric_version_id ?? null,
   );
 
   /** The starts of the course, newest first. */
   private readonly allGroups = computed(() =>
-    [...(this.groups.hasValue() ? this.groups.value().items : [])].sort((a, b) =>
+    [...(this.groups.value()?.items ?? [])].sort((a, b) =>
       (b.created_at ?? '').localeCompare(a.created_at ?? ''),
     ),
   );
   readonly total = computed(() => this.allGroups().length);
-  readonly firstLoad = computed(() => !this.groups.hasValue() && this.groups.isLoading());
+  readonly firstLoad = computed(() => !this.groups.value() && this.groups.isLoading());
 
   readonly columns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
@@ -358,7 +358,7 @@ export class LaunchCalibrationPageComponent {
     () =>
       !!this.selectedId() &&
       this.selectedId() !== this.pendingRunId() &&
-      this.groups.hasValue() &&
+      !!this.groups.value() &&
       !this.groups.error() &&
       !this.groups.isLoading() &&
       !this.selectedGroup(),
