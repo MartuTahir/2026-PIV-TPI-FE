@@ -64,6 +64,17 @@ describe('ShellCrumbsComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('nav')).toBeNull();
   });
 
+  it('starts at the first crumb, with no separator before it, when the home crumb is off', async () => {
+    trail.set([{ label: 'Organizaciones', path: '/platform' }, { label: 'UTN' }]);
+    const { fixture } = await render('/platform/organizations/utn');
+    fixture.componentRef.setInput('showHome', false);
+    fixture.detectChanges();
+
+    const nav = (fixture.nativeElement as HTMLElement).querySelector('nav')!;
+    expect(nav.firstElementChild?.textContent?.trim()).toBe('Organizaciones');
+    expect(nav.querySelectorAll('.separator').length).toBe(1);
+  });
+
   it('lists every course from the crumb, marking the current one and keeping the organization', async () => {
     const { fixture, http } = await render('/o/tup/courses/a/general');
     http
@@ -86,6 +97,53 @@ describe('ShellCrumbsComponent', () => {
     ]);
     expect(links.map(link => link.getAttribute('aria-current'))).toEqual(['page', null]);
     expect(document.querySelector('a.all-courses')?.getAttribute('href')).toBe('/o/tup/courses');
+  });
+
+  it('keeps the query string of a crumb and navigates to that URL', async () => {
+    const url = '/o/tup/courses/a/grades?studentId=student-1&challengeId=c1';
+    trail.set([{ label: 'Calificaciones', path: url }, { label: 'Revisión' }]);
+    const { fixture, http } = await render('/o/tup/courses/a/review');
+    http.expectOne(COHORTS_URL).flush({ content: [] });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const crumb = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>(
+      'a.crumb:not([href="/dashboard"])',
+    )!;
+    expect(crumb.getAttribute('href')).toBe(url);
+
+    crumb.click();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(Router).url).toBe(url);
+  });
+
+  it('shows the configured name of a course in the switcher', async () => {
+    const { fixture, http } = await render('/o/tup/courses/a/general');
+    http.expectOne(COHORTS_URL).flush({
+      content: [{ ...cohort('a', 'Programming'), settings: { displayName: 'Evening group' } }],
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('generic-popover button')!
+      .click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.querySelector('a.course-link')?.textContent).toContain('Evening group');
+  });
+
+  it('keeps the trail when the courses fail to load', async () => {
+    const { fixture, http } = await render('/o/tup/courses/a/general');
+    http.expectOne(COHORTS_URL).flush('', { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('a[href="/o/tup/courses"]')).not.toBeNull();
+    expect(host.querySelector('generic-popover')).toBeNull();
   });
 
   it('keeps the crumb a plain link on a route that is not one of the courses', async () => {

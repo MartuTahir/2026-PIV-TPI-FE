@@ -24,6 +24,7 @@ import {
 import { AnnouncePaginationDirective } from '../../../../../../core/a11y/pagination-announcer.directive';
 import { PAGE_SIZE as PAGE_SIZES } from '../../../../../../core/pagination';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { Role } from '../../../../../../core/models/auth.model';
 import { HelpHintBesideTitleDirective } from '../../../../../../core/ui/help-hint/help-hint-beside-title.directive';
 import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -41,6 +42,9 @@ const PAGE_SIZE = PAGE_SIZES.list;
 
 /** How long the typing has to rest before the text filters ask again. */
 const TYPING_PAUSE_MS = 350;
+
+/** The roles the list can be narrowed to, in the order the rest of the terms screens show them. */
+const ROLES: readonly Role[] = ['STUDENT', 'PROFESSOR', 'GESTOR', 'ADMIN'];
 
 type BadgeTone = 'primary' | 'secondary' | 'gold' | 'success' | 'danger' | 'neutral';
 
@@ -64,8 +68,8 @@ const TONES: Record<TermsAuditAction, BadgeTone> = {
 /**
  * Audit of the terms of service: what admins did with versions (draft, edit, schedule, cancel,
  * activation) and what people did with their acceptance (accept, withdraw, decline). Read-only on
- * purpose - there is nothing here to edit or delete - and filterable by action, version, person
- * and date. Closed until opened: nothing is asked of the backend before that.
+ * purpose - there is nothing here to edit or delete - and filterable by action, role, version,
+ * person and date. Closed until opened: nothing is asked of the backend before that.
  */
 @Component({
   selector: 'app-terms-audit',
@@ -111,7 +115,7 @@ export class TermsAuditComponent {
   protected readonly total = computed(() => this.auditResource.value()?.totalElements);
   protected readonly hasFilters = computed(() => {
     const t = this.typed();
-    return !!(t.action || t.version || t.user || t.from || t.to);
+    return !!(t.action || t.role || t.version || t.user || t.from || t.to);
   });
 
   constructor() {
@@ -131,6 +135,18 @@ export class TermsAuditComponent {
 
   protected setAction(value: string): void {
     this.change({ action: value as TermsAuditAction | '' });
+  }
+
+  protected roleOptions(): GenericSelectOption[] {
+    this.i18n.lang();
+    return [
+      { value: '', label: this.i18n.t('admin.legalTerms.audit.allRoles') },
+      ...ROLES.map(role => ({ value: role, label: this.i18n.t(`navbar.roles.${role}`) })),
+    ];
+  }
+
+  protected setRole(value: string): void {
+    this.change({ role: value as Role | '' });
   }
 
   protected setDate(key: 'from' | 'to', value: string): void {

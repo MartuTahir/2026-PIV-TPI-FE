@@ -152,6 +152,18 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
     expect(text()).toContain('¿Reemplazar tu criterio?');
   });
 
+  it('marks the replace confirmation as destructive, since it drops what was written', () => {
+    setup({ text: 'Mi criterio' });
+
+    select()?.value.set('comparison');
+    fixture.detectChanges();
+    const confirm = [...host().querySelectorAll('generic-confirm-modal button')].find(
+      button => button.textContent?.trim() === 'Reemplazar',
+    );
+
+    expect(confirm?.classList.contains('tpi-btn-danger')).toBe(true);
+  });
+
   it('drops the reference once the professor edits the text of a predefined rubric', () => {
     setup({ applyDefault: true });
 
@@ -305,6 +317,24 @@ describe('OpenAnswerCriterionComponent (D19)', () => {
 
       expect(fixture.componentInstance.text()).toBe('Mi criterio');
       expect(text()).not.toContain('Propuesta del asistente');
+    });
+
+    it('puts the ghost discard before the primary use of the proposal', () => {
+      setup({ text: 'Mi criterio' });
+
+      click('Mejorar con IA');
+      answer.next({
+        gradingInstructions: 'Criterio mejorado',
+        rationale: '',
+        model: 'm',
+        promptVersion: 'p',
+      });
+      fixture.detectChanges();
+      const buttons = [...host().querySelectorAll('.proposal-actions generic-button')];
+
+      expect(buttons.map(button => button.textContent?.trim())).toEqual(['Descartar', 'Usar esta']);
+      expect(buttons[0].querySelector('button')?.classList.contains('tpi-btn-ghost')).toBe(true);
+      expect(buttons[1].querySelector('button')?.classList.contains('tpi-btn-primary')).toBe(true);
     });
 
     it('lets the professor cancel the wait', () => {

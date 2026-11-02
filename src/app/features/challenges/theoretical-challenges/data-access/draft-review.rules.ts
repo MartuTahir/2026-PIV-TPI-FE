@@ -163,33 +163,67 @@ const allDistinct = (texts: readonly string[]): boolean =>
   new Set(texts.map(text => text.toLowerCase())).size === texts.length;
 
 /** The four options and the correct one of a multiple choice question or blank. */
-const multipleChoiceErrors = (
+const choiceOptionsErrors = (
   rawOptions: readonly string[] | undefined,
-  index: number | undefined,
+  count: number,
   t: TheoryTranslate,
 ): string[] => {
   const errors: string[] = [];
   const options = (rawOptions ?? []).map(option => option.trim());
-  if (options.length !== MULTIPLE_CHOICE_OPTIONS || options.some(option => option === '')) {
-    errors.push(
-      t('theoretical.draftReview.validation.options', { count: MULTIPLE_CHOICE_OPTIONS }),
-    );
+  if (options.length !== count || options.some(option => option === '')) {
+    errors.push(t('theoretical.draftReview.validation.options', { count }));
   } else if (!allDistinct(options)) {
     errors.push(t('theoretical.draftReview.validation.distinct'));
   }
   if (options.some(option => option.length > OPTION_MAX_LENGTH)) {
     errors.push(t('theoretical.draftReview.validation.optionLength', { max: OPTION_MAX_LENGTH }));
   }
-  if (
-    index === undefined ||
-    !Number.isInteger(index) ||
-    index < 0 ||
-    index >= MULTIPLE_CHOICE_OPTIONS
-  ) {
+  return errors;
+};
+
+/** Whether an index points to one of the options. */
+const isOptionIndex = (index: number | undefined, count: number): boolean =>
+  index !== undefined && Number.isInteger(index) && index >= 0 && index < count;
+
+/** The options of a question or blank and its one right option. */
+const multipleChoiceErrors = (
+  rawOptions: readonly string[] | undefined,
+  index: number | undefined,
+  t: TheoryTranslate,
+  count = MULTIPLE_CHOICE_OPTIONS,
+): string[] => {
+  const errors = choiceOptionsErrors(rawOptions, count, t);
+  if (!isOptionIndex(index, count)) {
     errors.push(t('theoretical.draftReview.validation.correctOption'));
   }
   return errors;
 };
+
+/** The number of options and of right ones an edition has to keep. */
+export interface ChoiceShape {
+  options: number;
+  correct: number;
+}
+
+/**
+ * The right options of a multiple choice question, whichever way it says them.
+ * @param question the question
+ * @returns their indexes; empty when none is marked
+ */
+export const correctIndexesOf = (
+  question: Pick<DraftQuestion, 'correctOptionIndex' | 'correctOptionIndexes'>,
+): number[] =>
+  question.correctOptionIndexes ??
+  (question.correctOptionIndex === undefined ? [] : [question.correctOptionIndex]);
+
+/**
+ * The shape of a multiple choice question: the one its request asked for.
+ * @param question the question
+ */
+export const choiceShapeOf = (question: DraftQuestion): ChoiceShape => ({
+  options: question.options?.length ?? MULTIPLE_CHOICE_OPTIONS,
+  correct: Math.max(correctIndexesOf(question).length, 1),
+});
 
 /** The single word of a short answer question or blank. */
 const shortAnswerErrors = (rawAnswer: string | undefined, t: TheoryTranslate): string[] => {
@@ -357,12 +391,14 @@ const ITEM_RULES: ListRules = {
  * Checks an edition before sending it (E5). llm-service validates again.
  * @param type the type of the question, which the edition cannot change
  * @param edit the statement and the answer fields of the type, as typed
+ * @param shape the shape a multiple choice question has to keep
  * @returns the messages to show; empty when the edition can be sent
  */
 export const validateQuestionEdit = (
   type: GeneratedQuestionType,
   edit: DraftQuestionForm,
   t: TheoryTranslate = key => key,
+  shape: ChoiceShape = { options: MULTIPLE_CHOICE_OPTIONS, correct: 1 },
 ): string[] => {
   const errors: string[] = [];
   const statement = edit.statement.trim();
@@ -376,7 +412,22 @@ export const validateQuestionEdit = (
   }
   switch (type) {
     case 'MULTIPLE_CHOICE':
-      errors.push(...multipleChoiceErrors(edit.options, edit.correctOptionIndex, t));
+      if (shape.correct > 1) {
+        errors.push(...choiceOptionsErrors(edit.options, shape.options, t));
+        const marked = edit.correctOptionIndexes ?? [];
+        if (
+          marked.length !== shape.correct ||
+          !marked.every(index => isOptionIndex(index, shape.options))
+        ) {
+          errors.push(
+            t('theoretical.draftReview.validation.correctOptions', { count: shape.correct }),
+          );
+        }
+      } else {
+        errors.push(
+          ...multipleChoiceErrors(edit.options, edit.correctOptionIndex, t, shape.options),
+        );
+      }
       break;
     case 'TRUE_FALSE':
       if (edit.correctAnswer === undefined) {
@@ -519,7 +570,9 @@ export const editOf = (question: DraftQuestion): DraftQuestionForm => {
       return {
         statement,
         options: [...(question.options ?? [])],
-        correctOptionIndex: question.correctOptionIndex,
+        ...((question.correctOptionIndexes?.length ?? 0) > 1
+          ? { correctOptionIndexes: [...(question.correctOptionIndexes ?? [])] }
+          : { correctOptionIndex: question.correctOptionIndex }),
       };
     case 'TRUE_FALSE':
       return { statement, correctAnswer: question.correctAnswer };
@@ -592,7 +645,9 @@ export const toQuestionEdit = (
       return {
         statement,
         options: (edit.options ?? []).map(option => option.trim()),
-        correctOptionIndex: edit.correctOptionIndex,
+        ...(edit.correctOptionIndexes
+          ? { correctOptionIndexes: edit.correctOptionIndexes }
+          : { correctOptionIndex: edit.correctOptionIndex }),
       };
     case 'TRUE_FALSE':
       return { statement, correctAnswer: edit.correctAnswer };

@@ -17,8 +17,11 @@ export const ENTRY_ITEMS_TIMEOUT_MS = 3000;
 /** Statuses of an attempt the Motor resumes instead of opening a new one. */
 const OPEN_STATUSES: readonly AttemptStatus[] = ['STARTED', 'PROVISIONING'];
 
-/** Own attempts read to find an open one; a student has very few open at a time. */
-const OPEN_ATTEMPTS_PAGE_SIZE = 50;
+/**
+ * Own attempts read to find an open one; a student has very few open at a time. It is the largest page Motor
+ * accepts for the own attempts (`MAX_OWN_ATTEMPTS_PAGE_SIZE`): a larger size answers 400.
+ */
+const OPEN_ATTEMPTS_PAGE_SIZE = 48;
 
 /** One equipped unit the challenge would reserve, as the entry confirmation names it. */
 export interface EntryItem {

@@ -1,0 +1,40 @@
+<generic-drawer
+  [open]="open()"
+  (openChange)="onOpenChange($event)"
+  side="right"
+  size="sm"
+  [dismissable]="true"
+  [title]="title() | t"
+  [closeLabel]="'common.actions.close' | t"
+>
+  <form class="form" (submit)="onSubmit($event)">
+    <generic-input
+      [label]="'profile.gitCredentials.groups.form.name' | t"
+      [placeholder]="'profile.gitCredentials.groups.form.nameHint' | t"
+      [value]="name()"
+      (valueChange)="setName($event)"
+      [required]="true"
+      [maxlength]="80"
+      [disabled]="busy()"
+      autocomplete="off"
+    />
+    @if (error(); as message) {
+      <generic-callout tone="danger" density="compact">
+        <p>{{ message }}</p>
+      </generic-callout>
+    }
+    <div class="actions">
+      <generic-button
+        type="button"
+        variant="ghost"
+        [disabled]="busy()"
+        (click)="onOpenChange(false)"
+      >
+        {{ 'common.actions.cancel' | t }}
+      </generic-button>
+      <generic-button type="submit" variant="primary" [disabled]="!valid()">
+        {{ (busy() ? 'profile.gitCredentials.groups.form.saving' : submitLabel()) | t }}
+      </generic-button>
+    </div>
+  </form>
+</generic-drawer>

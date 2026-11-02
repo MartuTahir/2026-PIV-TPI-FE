@@ -23,7 +23,7 @@ import { gatesGuard } from './gates.guard';
 import { permissionGuard } from './permission.guard';
 import { safeReturnUrl } from '../utils/safe-return-url';
 
-type AccountStatus = 'PENDING' | 'ACTIVE';
+type AccountStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED';
 
 interface GatesState {
   accountStatus?: AccountStatus | null;
@@ -49,6 +49,7 @@ function stubStore(
   | 'mustChangePassword'
   | 'onboardingPending'
   | 'termsReacceptanceRequired'
+  | 'clear'
 > {
   const authenticatedSignal = signal(authenticated);
   const rolesSignal = signal(roles);
@@ -63,6 +64,7 @@ function stubStore(
     mustChangePassword: signal(gates.mustChangePassword ?? false).asReadonly(),
     onboardingPending: signal(gates.onboardingPending ?? false).asReadonly(),
     termsReacceptanceRequired: signal(gates.termsReacceptanceRequired ?? false).asReadonly(),
+    clear: vi.fn(),
   };
 }
 
@@ -243,6 +245,15 @@ describe('gatesGuard', () => {
       TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
     );
     expect(tree.toString()).toBe('/account-pending');
+  });
+
+  it('ends a suspended session and sends it to the login, never to /account-pending', () => {
+    setup(true, ['STUDENT'], { accountStatus: 'SUSPENDED' });
+    const tree = asUrlTree(
+      TestBed.runInInjectionContext(() => gatesGuard({} as never, {} as never)),
+    );
+    expect(tree.toString()).toBe('/login?reason=account-suspended');
+    expect(TestBed.inject(TokenStoreService).clear).toHaveBeenCalledTimes(1);
   });
 
   it('sends a forced password change to /change-password', () => {

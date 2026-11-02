@@ -315,6 +315,16 @@ export class AdminDashboardsService {
           return acc;
         }, {});
 
+        const signupsByPeriod = filtered.reduce<Record<string, number>>((acc, u) => {
+          const created = extractIsoDate(u.createdAt);
+          const period = created ? created.slice(0, 7) : 'General';
+          acc[period] = (acc[period] ?? 0) + 1;
+          return acc;
+        }, {});
+        const signups = Object.entries(signupsByPeriod)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([period, count]) => ({ period, count }));
+
         return {
           totalUsers: total,
           activeUsers: active,
@@ -327,7 +337,7 @@ export class AdminDashboardsService {
             value,
           })),
           ...UNMEASURED_USER_FIGURES,
-          signups: [],
+          signups,
         };
       }),
     );

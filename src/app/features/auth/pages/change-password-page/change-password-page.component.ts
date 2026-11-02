@@ -9,6 +9,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { signOutLoginPath } from '../../../../core/auth/auth-navigation.util';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { TPipe } from '../../../../core/i18n';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
@@ -44,9 +45,11 @@ export class ChangePasswordPageComponent {
    * ends the session on the server (like `/account-pending`), and the gate waits for the next login.
    */
   protected confirmLogout(): void {
+    // Read before signing out: the session still knows the organization the person returns to.
+    const loginPath = signOutLoginPath(this.router, this.tokenStore);
     this.authService.logout().subscribe({
-      next: () => void this.router.navigateByUrl('/login'),
-      error: () => void this.router.navigateByUrl('/login'),
+      next: () => void this.router.navigateByUrl(loginPath),
+      error: () => void this.router.navigateByUrl(loginPath),
     });
   }
 }

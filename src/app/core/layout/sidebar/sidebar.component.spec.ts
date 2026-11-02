@@ -88,13 +88,15 @@ describe('SidebarComponent', () => {
     );
   });
 
-  it('uses a neutral platform brand on platform routes', async () => {
+  it('shows the product mark, named for screen readers, on platform routes', async () => {
     fixture.componentRef.setInput('navigation', NAVIGATION_BY_ROLE.ADMIN);
     await TestBed.inject(Router).navigateByUrl('/platform');
     fixture.detectChanges();
 
-    expect(host().querySelector('a.brand')?.textContent?.trim()).toBe('Plataforma');
-    expect(host().querySelector('a.brand')?.getAttribute('aria-label')).toBe('Plataforma');
+    const brand = host().querySelector('a.brand');
+    expect(brand?.getAttribute('aria-label')).toBe('Plataforma');
+    expect(brand?.querySelector('img')?.getAttribute('src')).toBe('assets/favicon.svg');
+    expect(brand?.querySelector('img')?.getAttribute('alt')).toBe('');
   });
 
   describe('with the organization logo disabled', () => {

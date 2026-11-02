@@ -121,6 +121,31 @@ describe('QuickSearchComponent', () => {
     expect(entries()).toEqual(['/o/tup/courses/a/attendance']);
   });
 
+  it('keeps the sections of the session when the courses fail to load', async () => {
+    const http = await render();
+    openWithShortcut();
+    http.expectOne(COHORTS_URL).flush('', { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(entries()).toEqual(['/o/tup/dashboard']);
+  });
+
+  it('finds a course by its configured name', async () => {
+    const http = await render();
+    openWithShortcut();
+    await flush(http, [
+      { ...cohort('a', 'Programming'), settings: { displayName: 'Evening group' } },
+    ]);
+
+    type('evening');
+
+    expect(entries()[0]).toBe('/o/tup/courses/a');
+    expect((fixture.nativeElement as HTMLElement).querySelector('a.entry')?.textContent).toContain(
+      'Evening group',
+    );
+  });
+
   it('ignores accents and case', async () => {
     const http = await render();
     openWithShortcut();

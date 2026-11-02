@@ -9,15 +9,25 @@ import {
   input,
   linkedSignal,
   model,
+  output,
 } from '@angular/core';
 
-import { GenericButton, GenericDropdown, GenericMenuItem, GenericProgress } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericDropdown,
+  GenericMenuItem,
+  GenericSegmented,
+  GenericSegmentedOption,
+} from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { CountFieldComponent } from '../count-field/count-field.component';
 
 import {
+  DIFFICULTY_PERCENT_FIELD,
+  GENERATED_QUESTION_DIFFICULTIES,
+  GENERATED_QUESTION_DIFFICULTY_LABELS,
   GENERATED_QUESTION_TYPES,
   GENERATED_QUESTION_TYPE_LABELS,
   GeneratedQuestionType,
@@ -27,6 +37,11 @@ import {
   EMPTY_TYPE_PERCENT,
   MAX_QUESTIONS,
   TypeCount,
+  TypeDifficultyMode,
+  TypePlans,
+  difficultyOfPlan,
+  drawnPlan,
+  drawRandomSeed,
   spreadEvenly,
   toTypePercent,
   totalQuestionsOf,
@@ -53,8 +68,26 @@ const TYPE_HINTS: Record<GeneratedQuestionType, string> = {
  */
 @Component({
   selector: 'app-question-type-counts',
-  imports: [CountFieldComponent, GenericButton, GenericDropdown, GenericProgress, TPipe],
+  imports: [CountFieldComponent, GenericButton, GenericDropdown, GenericSegmented, TPipe],
   template: `
+    <div class="actions">
+      @if (addable().length > 0) {
+        <generic-dropdown
+          [label]="'theoretical.generator.form.addType' | t"
+          [items]="addable()"
+          (itemSelect)="add($event)"
+        />
+      }
+      <generic-button
+        variant="secondary"
+        size="sm"
+        [disabled]="disabled() || shown().length < 2 || total() === 0"
+        (click)="spreadEvenly()"
+      >
+        {{ 'theoretical.generator.form.spreadEvenly' | t }}
+      </generic-button>
+    </div>
+
     @if (shown().length === 0) {
       <p class="hint">{{ 'theoretical.generator.form.typesEmpty' | t }}</p>
     } @else {
@@ -73,36 +106,33 @@ const TYPE_HINTS: Record<GeneratedQuestionType, string> = {
               [disabled]="disabled()"
               (valueChange)="write(type, $event)"
               (removed)="remove(type)"
-            />
+            >
+              <div countDetail class="detail">
+                <span class="breakdown">{{ breakdown(type) }}</span>
+                @if (modeOf(type) === 'CUSTOM') {
+                  <generic-button
+                    variant="ghost"
+                    size="sm"
+                    [disabled]="disabled()"
+                    (click)="customized.emit(type)"
+                  >
+                    {{ 'theoretical.generator.mode.edit' | t }}
+                  </generic-button>
+                }
+              </div>
+              <generic-segmented
+                countControl
+                size="sm"
+                [label]="'theoretical.generator.mode.label' | t: { type: typeLabels[type] | t }"
+                [options]="modes()"
+                [value]="modeOf(type)"
+                (valueChange)="setMode(type, $event)"
+              />
+            </app-count-field>
           </li>
         }
       </ul>
     }
-
-    <div class="actions">
-      @if (addable().length > 0) {
-        <generic-dropdown
-          [label]="'theoretical.generator.form.addType' | t"
-          [items]="addable()"
-          (itemSelect)="add($event)"
-        />
-      }
-      <generic-button
-        variant="secondary"
-        size="sm"
-        [disabled]="disabled() || shown().length < 2 || total() === 0"
-        (click)="spreadEvenly()"
-      >
-        {{ 'theoretical.generator.form.spreadEvenly' | t }}
-      </generic-button>
-    </div>
-    <generic-progress
-      [value]="total()"
-      [max]="max"
-      [label]="'theoretical.generator.form.totalLabel' | t"
-      [valueText]="'theoretical.generator.form.totalOf' | t: { count: total(), max: max }"
-      [showValue]="true"
-    />
   `,
   styleUrl: './question-type-counts.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -114,6 +144,10 @@ export class QuestionTypeCountsComponent {
 
   /** How many questions of each type the request asks for. */
   readonly counts = model.required<TypeCount>();
+  /** How each type spreads among the difficulties. */
+  readonly plans = model<TypePlans>({});
+  /** The professor wants to set the custom split of a type. */
+  readonly customized = output<GeneratedQuestionType>();
   /** Turns every control off, while the request is being sent. */
   readonly disabled = input(false);
 
@@ -150,6 +184,59 @@ export class QuestionTypeCountsComponent {
   /** The share of each type in percent: the same whole numbers E1 carries. */
   protected readonly percent = computed(() => toTypePercent(this.counts()));
 
+  /** The ways a type can spread; Media is reached only through the custom split. */
+  protected readonly modes = computed<GenericSegmentedOption[]>(() => {
+    this.i18n.lang();
+    return (['RANDOM', 'EASY', 'HARD', 'CUSTOM'] as const).map(value => ({
+      value,
+      label: this.i18n.t(`theoretical.generator.mode.${value}`),
+      disabled: this.disabled(),
+    }));
+  });
+
+  protected modeOf(type: GeneratedQuestionType): TypeDifficultyMode {
+    return this.plans()[type]?.mode ?? 'RANDOM';
+  }
+
+  /**
+   * The custom split waits for the professor to finish it; the rest apply right away. Going back
+   * to "Aleatorio" draws again.
+   */
+  protected setMode(type: GeneratedQuestionType, value: string): void {
+    const mode = value as TypeDifficultyMode;
+    if (mode === 'CUSTOM') {
+      this.customized.emit(type);
+      return;
+    }
+    const count = this.counts()[this.field(type)];
+    this.plans.update(plans => ({
+      ...plans,
+      [type]: {
+        custom: { easy: 0, medium: 0, hard: 0 },
+        choices: [],
+        ...plans[type],
+        mode,
+        ...(mode === 'RANDOM'
+          ? { seed: drawRandomSeed(plans[type], Number.isNaN(count) ? 0 : count) }
+          : {}),
+      },
+    }));
+  }
+
+  /** What a type asks for, as "Fácil 2 · Media 2", without the levels it does not use. */
+  protected breakdown(type: GeneratedQuestionType): string {
+    const count = this.counts()[this.field(type)];
+    const split = difficultyOfPlan(this.plans()[type], Number.isNaN(count) ? 0 : count);
+    return GENERATED_QUESTION_DIFFICULTIES.filter(
+      difficulty => split[DIFFICULTY_PERCENT_FIELD[difficulty]] > 0,
+    )
+      .map(
+        difficulty =>
+          `${this.i18n.t(GENERATED_QUESTION_DIFFICULTY_LABELS[difficulty])} ${split[DIFFICULTY_PERCENT_FIELD[difficulty]]}`,
+      )
+      .join(' · ');
+  }
+
   protected field(type: GeneratedQuestionType): keyof TypeCount {
     return TYPE_PERCENT_FIELD[type];
   }
@@ -171,7 +258,7 @@ export class QuestionTypeCountsComponent {
     return (Number.isNaN(own) ? 0 : own) + this.max - this.total();
   }
 
-  /** A new type starts with one question, and its field takes the focus. */
+  /** A new type starts with one question and its own draw, and its field takes the focus. */
   protected add(item: GenericMenuItem): void {
     if (this.disabled()) {
       return;
@@ -181,6 +268,7 @@ export class QuestionTypeCountsComponent {
       GENERATED_QUESTION_TYPES.filter(t => t === type || types.includes(t)),
     );
     this.write(type, this.total() < this.max ? 1 : 0);
+    this.plans.update(plans => (plans[type] ? plans : { ...plans, [type]: drawnPlan() }));
     this.focusLater(type);
   }
 

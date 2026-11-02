@@ -740,8 +740,8 @@ describe('ChallengeCreatePageComponent', () => {
         id: 'java-spring-boot-h2',
         technologyId: 'java',
         technology: 'Java',
-        framework: 'spring-boot',
-        persistence: 'h2',
+        framework: 'spring_boot',
+        persistence: 'jpa_h2',
         available: true,
         reasonCode: null,
       },
@@ -750,7 +750,7 @@ describe('ChallengeCreatePageComponent', () => {
 
     const selector = root.querySelector('app-web-stack-selector');
     expect(selector).not.toBeNull();
-    expect(selector?.textContent).toContain('Framework: spring-boot');
+    expect(selector?.textContent).toContain('Spring Boot');
   });
 
   it('offers the bug-fixing type, explains it and prepares the challenge with it', () => {
@@ -1444,6 +1444,19 @@ describe('ChallengeCreatePageComponent', () => {
   function parameters(): FakeAuthoringParametersService {
     return TestBed.inject(AuthoringParametersService) as unknown as FakeAuthoringParametersService;
   }
+
+  it('says the experience values failed to load and asks the service to read them again', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('app-challenge-rules-card .xp-unavailable')).toBeNull();
+
+    parameters().failed.set(true);
+    fixture.detectChanges();
+    const notice = root.querySelector('app-challenge-rules-card .xp-unavailable');
+
+    expect(notice).not.toBeNull();
+    notice?.querySelector('button')?.click();
+    expect(parameters().reloads).toBe(1);
+  });
 
   it('accepts retries above three, which PAR-13 now allows', () => {
     parameters().value.set({ ...FAKE_AUTHORING_PARAMETERS, maxRetries: 5 });
@@ -2478,6 +2491,29 @@ describe('ChallengeCreatePageComponent', () => {
     ]);
   });
 
+  it('sends Java with H2 as persistence in the existing provisioning contract', () => {
+    fakeSelection().resolveAs(resolvedSelection(['java', 'h2'], { persistenceKind: 'H2' }));
+    settle();
+    fillRequired();
+
+    component.onSubmit();
+
+    expect(ensureFromMotor.mock.calls[0]).toEqual([
+      mockCreatedChallenge.id,
+      'course-base-1',
+      'ALGORITHMS_WITH_AUTOMATIC_TESTS',
+      DESTINATION_COHORT_ID,
+      undefined,
+      undefined,
+      {
+        technologies: ['java', 'h2'],
+        compositionVersion: 1,
+        executionFunction: null,
+        persistenceKind: 'H2',
+      },
+    ]);
+  });
+
   it('asks before turning the modality into the SQL query, then follows the confirmed pick', () => {
     catalogWith('SQL');
     fakeSelection().resolveAs(resolvedSelection(['sql-query'], { language: 'SQL' }));
@@ -2637,7 +2673,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(submittedLlmAllowed()).toBe(false);
     });
 
-    it('2) B: disables switch and chips when ai_enabled is false, keeps Create enabled and submits llm_allowed=false', async () => {
+    it('2) B: disables switch and chips when ai_enabled is false, keeps Create enabled and preserves the challenge tutor setting', async () => {
       const { httpMock } = await setupAiTest({ courseCohortId: COHORT_B });
       httpMock.expectOne(COHORT_B_URL).flush(cohortDetail(COHORT_B, false));
       await settleAi();
@@ -2645,12 +2681,14 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.aiPermission()).toBe('denied');
       expect(createButton()?.disabled).toBe(false);
 
+      // The course forbids the AI at runtime, but it never rewrites the challenge's own setting:
+      // a cohort that turns the AI back on must not need the challenge edited again.
       component.settings.update(s => ({ ...s, llmAllowed: true }));
       TestBed.flushEffects();
       fixture.detectChanges();
 
-      expect(component.settings().llmAllowed).toBe(false);
-      expect(submittedLlmAllowed()).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
+      expect(submittedLlmAllowed()).toBe(true);
     });
 
     it('3) Error 500 sets unknown state, sends llm_allowed=false, and retry re-requests permission', async () => {
@@ -2698,7 +2736,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(submittedLlmAllowed()).toBe(false);
     });
 
-    it('6) Cambio A -> B -> A por query param re-queries each time and turns switch off without reactivating', async () => {
+    it('6) Cambio A -> B -> A por query param re-queries each time and keeps the challenge tutor setting', async () => {
       const { setQuery, httpMock } = await setupAiTest({ courseCohortId: COHORT_A });
       httpMock.expectOne(COHORT_A_URL).flush(cohortDetail(COHORT_A, true));
       await settleAi();
@@ -2707,18 +2745,18 @@ describe('ChallengeCreatePageComponent', () => {
       component.settings.update(s => ({ ...s, llmAllowed: true }));
       expect(component.settings().llmAllowed).toBe(true);
 
-      // Change to B
+      // Change to B: the cohort forbids the AI, but the challenge keeps its own setting.
       setQuery({ courseCohortId: COHORT_B });
       TestBed.flushEffects();
       fixture.detectChanges();
 
-      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
 
       httpMock.expectOne(COHORT_B_URL).flush(cohortDetail(COHORT_B, false));
       await settleAi();
 
       expect(component.aiPermission()).toBe('denied');
-      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
 
       // Change back to A
       setQuery({ courseCohortId: COHORT_A });
@@ -2729,7 +2767,7 @@ describe('ChallengeCreatePageComponent', () => {
       await settleAi();
 
       expect(component.aiPermission()).toBe('allowed');
-      expect(component.settings().llmAllowed).toBe(false);
+      expect(component.settings().llmAllowed).toBe(true);
     });
 
     it('7) Payload y query params never contain aiEnabled or ai_enabled', async () => {
@@ -3050,7 +3088,7 @@ describe('ChallengeCreatePageComponent', () => {
       expect(component.settings().llmAllowed).toBe(false);
     });
 
-    it('11) Node without AI: offers no AI options and keeps tutor and evaluator off', async () => {
+    it('11) Node without AI: hides the AI options, clears the evaluator and keeps the challenge tutor setting', async () => {
       const { httpMock } = await setupAiTest({
         origin: 'course',
         courseCohortId: COHORT_A,
@@ -3063,7 +3101,9 @@ describe('ChallengeCreatePageComponent', () => {
       await settleAi();
 
       expect(component.aiHidden()).toBe(true);
-      expect(component.settings().llmAllowed).toBe(false);
+      // The node decides its AI at runtime: hiding the block never rewrites the challenge default,
+      // only the evaluator, which belongs to the authoring plan.
+      expect(component.settings().llmAllowed).toBe(true);
       expect(component.aiEvaluator()).toBe(false);
       expect(
         (fixture.nativeElement as HTMLElement).querySelector('generic-filter-chips.ai-uses'),

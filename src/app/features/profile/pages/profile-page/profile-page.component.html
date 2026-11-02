@@ -510,7 +510,9 @@
                           [from]="currentTermsResource.value()"
                           [to]="doc"
                         />
-                        <div class="upcoming-text">{{ doc.sections[me.role] }}</div>
+                        <div class="upcoming-text">
+                          <app-legal-text [source]="doc.sections[me.role]" />
+                        </div>
                       }
                       @if (upcomingActionError()) {
                         <generic-callout tone="danger">{{ upcomingActionError() }}</generic-callout>
