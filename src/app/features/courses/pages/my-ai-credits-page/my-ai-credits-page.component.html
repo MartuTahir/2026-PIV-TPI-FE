@@ -183,9 +183,9 @@
           @if (canLoadMore()) {
             <div class="foot">
               <generic-button
+                #moreButton
                 variant="secondary"
                 size="sm"
-                data-load-more
                 [disabled]="history.page.isLoading()"
                 (click)="loadMore()"
               >

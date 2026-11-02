@@ -12,7 +12,7 @@ import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
 import { TokenStoreService } from '../../../../core/services/token-store.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
-import { MyAiCreditsPageComponent } from './my-ai-credits-page.component';
+import { MyAiCreditsPageComponent, RANGE_APPLY_DELAY_MS } from './my-ai-credits-page.component';
 
 const COHORT = '11111111-1111-4111-8111-111111111111';
 const URL = '/api/llm/me/ai-consumption';
@@ -160,6 +160,11 @@ describe('MyAiCreditsPageComponent', () => {
   function tick(): void {
     fixture.detectChanges();
     TestBed.inject(ApplicationRef).tick();
+  }
+  /** Lets the typed range apply, as when the student stops typing. */
+  async function pause(): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve, RANGE_APPLY_DELAY_MS + 20));
+    tick();
   }
   async function load(
     body: Record<string, unknown>,
@@ -415,7 +420,7 @@ describe('MyAiCreditsPageComponent', () => {
     const page = fixture.componentInstance;
     page.setRangeDay('from', '2026-10-01');
     page.setRangeDay('to', '2026-10-21');
-    tick();
+    await pause();
     const ranged = http.expectOne(req => req.url === HISTORY_URL);
     expect(ranged.request.params.get('from')).toBe('2026-10-01');
     expect(ranged.request.params.get('to')).toBe('2026-10-21');
@@ -443,16 +448,16 @@ describe('MyAiCreditsPageComponent', () => {
     );
     const page = fixture.componentInstance;
     page.setRangeDay('from', '2026-10-21');
-    tick();
+    await pause();
     // Half a range is someone still typing, not a mistake.
     expect(page.context.rangeError()).toBe(false);
     page.setRangeDay('to', '2026-10-01');
-    tick();
+    await pause();
     expect(page.context.rangeError()).toBe(true);
     expect(http.match(req => req.url === HISTORY_URL)).toHaveLength(0);
   });
 
-  it('keeps the focus where the student types, even while the year is half typed', async () => {
+  it('keeps the focus where the student types, and says nothing until typing pauses', async () => {
     await load(summary(), historyPage(onDays('2026-10-26')));
     const page = fixture.componentInstance;
     const [from] = [
@@ -462,17 +467,37 @@ describe('MyAiCreditsPageComponent', () => {
     ];
     page.setRangeDay('to', '2026-11-01');
     from.focus();
-    // The first digit of a year already makes a date: the range is wrong for now, but the next
-    // digits must still reach the same field.
-    page.setRangeDay('from', '0002-10-25');
-    tick();
-    expect(page.context.rangeError()).toBe(true);
-    expect(document.activeElement).toBe(from);
-    page.setRangeDay('from', '2026-10-25');
-    tick();
+    // Each digit of a year already makes a date. While they come, no error is said (it would be
+    // spoken on every digit) and the next digits still reach the same field.
+    for (const year of ['0002', '0020', '0202', '2026']) {
+      page.setRangeDay('from', `${year}-10-25`);
+      tick();
+      expect(page.context.rangeError()).toBe(false);
+      expect(document.activeElement).toBe(from);
+    }
+    await pause();
     expect(page.context.rangeError()).toBe(false);
     expect(document.activeElement).toBe(from);
     http.expectOne(req => req.url === HISTORY_URL && req.params.get('from') === '2026-10-25');
+  });
+
+  it('asks the history once per pause, not once per digit of a complete date', async () => {
+    await load(summary(), historyPage(onDays('2026-10-26')));
+    const page = fixture.componentInstance;
+    page.setRangeDay('from', '2026-10-25');
+    page.setRangeDay('to', '2026-11-01');
+    await pause();
+    http.expectOne(req => req.url === HISTORY_URL).flush(historyPage(onDays('2026-10-26')));
+    await fixture.whenStable();
+    // Changing the day of a complete date: "2", then "21". Each digit is a valid range.
+    page.setRangeDay('from', '2026-10-02');
+    tick();
+    page.setRangeDay('from', '2026-10-21');
+    tick();
+    expect(http.match(req => req.url === HISTORY_URL)).toHaveLength(0);
+    await pause();
+    const requests = http.match(req => req.url === HISTORY_URL);
+    expect(requests.map(req => req.request.params.get('from'))).toEqual(['2026-10-21']);
   });
 
   it('loads the next page with its cursor and keeps what was already shown', async () => {

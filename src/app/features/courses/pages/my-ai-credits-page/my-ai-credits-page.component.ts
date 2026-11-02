@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -9,6 +10,7 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 
 import {
@@ -54,6 +56,12 @@ import { COURSES_HELP_TOPICS } from '../../help-topics';
 
 /** Days with movements shown before the student asks for older ones with the date filter. */
 const RECENT_DAYS = 3;
+
+/**
+ * Pause after the last change of a date before the range applies: each digit typed already makes
+ * a date, and neither a query nor an error message is wanted for every one of them.
+ */
+export const RANGE_APPLY_DELAY_MS = 400;
 
 /**
  * "Mis créditos de IA": what the student can still use of their AI assistance budget in the
@@ -199,10 +207,15 @@ export class MyAiCreditsPageComponent {
   );
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  /** "Ver más", focused through the kit instead of its inner markup. */
+  private readonly moreButton = viewChild('moreButton', { read: GenericButton });
   /** Movements on display when "Ver más" was asked for; the first one after them gets the focus. */
   private readonly shownBeforeMore = signal<number | null>(null);
+  /** The pending application of a typed range, replaced by each new change. */
+  private rangeTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.rangeTimer));
     refreshCourseCreditsAutomatically(() => {
       if (!this.summary.isLoading() && canRetryCourseCredits(this.summary.error()))
         this.summary.reload();
@@ -240,13 +253,12 @@ export class MyAiCreditsPageComponent {
     afterNextRender(
       () => {
         const host = this.host.nativeElement;
-        const target =
-          [...host.querySelectorAll<HTMLElement>('[data-movement]')].find(
-            row => row.dataset['movement'] === id,
-          ) ??
-          host.querySelector<HTMLElement>('[data-load-more] button') ??
-          host.querySelector<HTMLElement>('#my-credits-history');
-        target?.focus();
+        const row = [...host.querySelectorAll<HTMLElement>('[data-movement]')].find(
+          candidate => candidate.dataset['movement'] === id,
+        );
+        if (row) row.focus();
+        else if (this.moreButton()) this.moreButton()?.focus();
+        else host.querySelector<HTMLElement>('#my-credits-history')?.focus();
       },
       { injector: this.injector },
     );
@@ -258,16 +270,21 @@ export class MyAiCreditsPageComponent {
    *
    * Focus never moves here, unlike the professor's explicit "Apply": the range applies as the
    * student types, and each digit of a year already makes a date ("0002-10-25"). Moving focus to
-   * the field to fix would send the next digits elsewhere, so a year could not be typed.
+   * the field to fix would send the next digits elsewhere, so a year could not be typed. For the
+   * same reason the range applies, and a wrong one is said, only once typing pauses: the error
+   * lives in a polite live region that would otherwise speak on every digit.
    */
   setRangeDay(field: 'from' | 'to', value: string): void {
     (field === 'from' ? this.context.from : this.context.to).set(value);
-    if (!this.context.from() === !this.context.to()) this.context.applyRange();
-    else this.context.rangeError.set(false);
+    this.context.rangeError.set(false);
+    clearTimeout(this.rangeTimer);
+    if (!this.context.from() === !this.context.to())
+      this.rangeTimer = setTimeout(() => this.context.applyRange(), RANGE_APPLY_DELAY_MS);
   }
 
-  /** "Clear filters": back to the most recent days. */
+  /** "Clear filters": back to the most recent days, dropping a range still waiting to apply. */
   clearRange(): void {
+    clearTimeout(this.rangeTimer);
     this.context.clearRange();
   }
 
