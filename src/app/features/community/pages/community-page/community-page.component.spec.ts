@@ -1132,6 +1132,19 @@ describe('CommunityPageComponent', () => {
   describe('archive and restore', () => {
     const archived: Forum = { ...mockForums[0], isArchived: true };
 
+    it('asks with a destructive confirmation, since it blocks new questions for the whole cohort', () => {
+      component.requestArchive();
+      fixture.detectChanges();
+
+      const modal = fixture.debugElement
+        .queryAll(By.directive(GenericConfirmModal))
+        .map(debug => debug.componentInstance as GenericConfirmModal)
+        .find(candidate => candidate.title() === 'community.forums.archiveConfirm.title');
+
+      expect(modal?.open()).toBe(true);
+      expect(modal?.destructive()).toBe(true);
+    });
+
     it('asks for confirmation before archiving and does not call the server yet', () => {
       component.requestArchive();
 
