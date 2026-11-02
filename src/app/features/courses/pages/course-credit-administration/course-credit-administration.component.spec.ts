@@ -82,13 +82,30 @@ describe('CourseCreditAdministrationComponent', () => {
     expect(page.choose('a')).toBe(true);
     expect(page.recipients()).toEqual(['a']);
     expect(page.query()).toBe('');
+    // Bruno was chosen before: dropping him is said, not done silently.
+    expect(page.replacedNote()).toBe('Se eligió solo a Ana; la selección anterior se quitó.');
     fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.chosen')?.textContent).toContain(
+      'la selección anterior se quitó',
+    );
     await fixture.whenStable();
     const amount = (fixture.nativeElement as HTMLElement).querySelector(
       '[data-credit-amount] input',
     );
     expect(amount).not.toBeNull();
     expect(document.activeElement).toBe(amount);
+  });
+
+  it('says nothing about a previous selection when there was none, and forgets it once changed', async () => {
+    await create();
+    const page = fixture.componentInstance;
+    page.choose('a');
+    expect(page.replacedNote()).toBe('');
+    page.selected.set(['b']);
+    page.choose('a');
+    expect(page.replacedNote()).not.toBe('');
+    page.toggle('b', true);
+    expect(page.replacedNote()).toBe('');
   });
 
   it('never chooses from outside a student who cannot receive credits, nor while locked', async () => {

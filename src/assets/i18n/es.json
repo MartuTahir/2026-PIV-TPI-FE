@@ -31632,6 +31632,7 @@
       "fieldInvalid": "Revisá este campo y volvé a intentarlo.",
       "recipients": "Destinatarios",
       "noneSelected": "Ningún alumno seleccionado.",
+      "replacedSelection": "Se eligió solo a {{ name }}; la selección anterior se quitó.",
       "selectedCount": "{{ count }} alumno(s) seleccionado(s)",
       "clearSelection": "Quitar todos",
       "allStudents": "Seleccionar todos los alumnos activos de la cohorte ({{ count }})",

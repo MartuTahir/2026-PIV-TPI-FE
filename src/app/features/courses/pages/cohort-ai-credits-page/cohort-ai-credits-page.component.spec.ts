@@ -4,7 +4,13 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ApplicationRef, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ActivatedRoute, convertToParamMap, provideRouter, type ParamMap } from '@angular/router';
+import {
+  ActivatedRoute,
+  Router,
+  convertToParamMap,
+  provideRouter,
+  type ParamMap,
+} from '@angular/router';
 import { Subject } from 'rxjs';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { caseConverterInterceptor } from '../../../../core/interceptors/case-converter.interceptor';
@@ -366,16 +372,20 @@ describe('CohortAiCreditsPageComponent', () => {
     await load();
     const host = fixture.nativeElement as HTMLElement;
     expect(text()).toContain('Acciones');
-    const buttons = [...host.querySelectorAll<HTMLElement>('generic-table generic-button')];
-    const byLabel = (name: string): HTMLButtonElement | null | undefined =>
-      buttons
-        .find(button => button.querySelector('button')?.getAttribute('aria-label')?.endsWith(name))
-        ?.querySelector('button');
-    expect(byLabel('Ana Pérez')?.disabled).toBe(false);
-    // In the credit records but not an active student of the roster: no command can reach them.
-    const inactive = buttons.filter(button => button.querySelector('button')?.disabled);
-    expect(inactive).toHaveLength(1);
-    byLabel('Ana Pérez')?.click();
+    const labels = [...host.querySelectorAll('generic-table generic-button button')].map(button =>
+      button.getAttribute('aria-label'),
+    );
+    // In the credit records but not an active student of the roster: no command can reach them,
+    // so their row offers nothing instead of a disabled button.
+    expect(labels).toEqual(
+      expect.arrayContaining(['Cargar créditos a Ana Pérez', 'Cargar créditos a Bruno Díaz']),
+    );
+    expect(labels).toHaveLength(2);
+    const ana = host.querySelector<HTMLButtonElement>(
+      'generic-table button[aria-label="Cargar créditos a Ana Pérez"]',
+    );
+    expect(ana?.disabled).toBe(false);
+    ana?.click();
     tick();
     const administration = fixture.debugElement.query(
       By.directive(CourseCreditAdministrationComponent),
@@ -387,9 +397,20 @@ describe('CohortAiCreditsPageComponent', () => {
     expect(text()).not.toContain('Acciones');
     expect(text()).not.toContain('Cargar créditos');
   });
+  it('leaves the row actions out in a course without budget, which the administration explains', async () => {
+    canWrite.set(true);
+    poolConfigured = false;
+    await load();
+    expect(text()).toContain('Todavía no podés distribuir créditos');
+    expect(text()).not.toContain('Acciones');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('generic-table generic-button'),
+    ).toBeNull();
+  });
   it('chooses the student a professor came from on their detail, once', async () => {
     fixture.destroy();
     snapshot.queryParamMap = convertToParamMap({ student: student.student_id });
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     fixture = TestBed.createComponent(CohortAiCreditsPageComponent);
     canWrite.set(true);
     await load();
@@ -397,6 +418,12 @@ describe('CohortAiCreditsPageComponent', () => {
       By.directive(CourseCreditAdministrationComponent),
     ).componentInstance as CourseCreditAdministrationComponent;
     expect(administration.recipients()).toEqual([student.student_id]);
+    // Used once: the parameter leaves the URL, so a reload does not choose the student again.
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ queryParams: { student: null }, replaceUrl: true }),
+    );
     administration.clearSelection();
     tick();
     expect(administration.recipients()).toEqual([]);

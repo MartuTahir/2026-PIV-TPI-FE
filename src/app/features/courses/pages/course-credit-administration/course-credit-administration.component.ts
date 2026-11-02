@@ -174,6 +174,16 @@ export class CourseCreditAdministrationComponent {
   readonly hiddenChips = computed(() =>
     this.allSelected() ? 0 : this.recipients().length - this.chips().length,
   );
+  /** Student chosen alone from outside when others were already chosen. */
+  private readonly replacedFor = signal<string | null>(null);
+  /** Said only while that student is still the only one chosen. */
+  readonly replacedNote = computed(() => {
+    const id = this.replacedFor();
+    const recipients = this.recipients();
+    return id && recipients.length === 1 && recipients[0] === id
+      ? this.t('replacedSelection', { name: this.names().get(id) ?? id })
+      : '';
+  });
   readonly valid = computed(
     () =>
       isValidCreditAllocation(this.credits()) &&
@@ -297,6 +307,8 @@ export class CourseCreditAdministrationComponent {
    */
   choose(id: string): boolean {
     if (!this.editable() || !this.students().some(student => student.id === id)) return false;
+    // Other chosen students are let go, and the status says so instead of dropping them silently.
+    this.replacedFor.set(this.selected().some(selected => selected !== id) ? id : null);
     this.selected.set([id]);
     this.query.set('');
     afterNextRender(

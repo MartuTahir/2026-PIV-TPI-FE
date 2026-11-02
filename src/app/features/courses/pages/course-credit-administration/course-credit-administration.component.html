@@ -79,6 +79,9 @@
           } @else {
             <span class="note">{{ t('noneSelected') }}</span>
           }
+          @if (replacedNote()) {
+            <span class="note">{{ replacedNote() }}</span>
+          }
           @if (recipients().length) {
             <generic-button variant="ghost" size="sm" (click)="clearSelection()">
               {{ t('clearSelection') }}

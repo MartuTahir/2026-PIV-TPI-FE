@@ -31632,6 +31632,7 @@
       "fieldInvalid": "Check this field and try again.",
       "recipients": "Recipients",
       "noneSelected": "No student selected.",
+      "replacedSelection": "Only {{ name }} is chosen now; the previous selection was cleared.",
       "selectedCount": "{{ count }} student(s) selected",
       "clearSelection": "Remove all",
       "allStudents": "Select all active students in this cohort ({{ count }})",
