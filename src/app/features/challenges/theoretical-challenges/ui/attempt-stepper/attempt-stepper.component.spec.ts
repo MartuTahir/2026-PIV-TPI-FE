@@ -47,10 +47,12 @@ describe('AttemptStepperComponent (HU74)', () => {
     );
   });
 
-  it('keeps the three buttons in their three places on every question', () => {
+  it('keeps back on the left and one button on the right on every question', () => {
     for (const position of [1, 2, 3]) {
       const slots = bar(render({ position, total: 3, canGoBack: position > 1 })).map(b => b.slot);
-      expect(slots).toEqual(['slot-back', 'slot-next', 'slot-submit']);
+      expect(slots[0]).toBe('slot-back');
+      expect(slots[1]).toContain('slot-next');
+      expect(slots).toHaveLength(2);
     }
   });
 
@@ -62,17 +64,14 @@ describe('AttemptStepperComponent (HU74)', () => {
     expect(bar(render({ position: 2, canGoBack: true }))[0].disabled).toBe(false);
   });
 
-  it('disables "Siguiente" on the last question, and "Entregar" is always there', () => {
+  it('shows "Siguiente" until the last question, where "Entregar" takes its place', () => {
     const middle = bar(render({ position: 2, total: 3 }));
-    expect(middle[1].disabled).toBe(false);
-    expect(middle[2]).toMatchObject({
-      label: 'theoretical.attempt.stepper.submit',
-      disabled: false,
-    });
+    expect(middle).toHaveLength(2);
+    expect(middle[1]).toMatchObject({ label: 'theoretical.attempt.stepper.next', disabled: false });
 
     const last = bar(render({ position: 3, total: 3 }));
-    expect(last[1]).toMatchObject({ label: 'theoretical.attempt.stepper.next', disabled: true });
-    expect(last[2].disabled).toBe(false);
+    expect(last).toHaveLength(2);
+    expect(last[1]).toMatchObject({ label: 'theoretical.attempt.stepper.submit', disabled: false });
   });
 
   it('emits what each button asks for', () => {
@@ -80,17 +79,20 @@ describe('AttemptStepperComponent (HU74)', () => {
     const events: string[] = [];
     fixture.componentInstance.back.subscribe(() => events.push('back'));
     fixture.componentInstance.next.subscribe(() => events.push('next'));
-    fixture.componentInstance.deliver.subscribe(() => events.push('deliver'));
 
     host.querySelectorAll<HTMLElement>('.bar generic-button').forEach(button => button.click());
+    expect(events).toEqual(['back', 'next']);
 
+    const last = render({ position: 3, total: 3 });
+    fixture.componentInstance.deliver.subscribe(() => events.push('deliver'));
+    last.querySelector<HTMLElement>('.slot-submit')?.click();
     expect(events).toEqual(['back', 'next', 'deliver']);
   });
 
-  it('disables "Entregar" when the page says it cannot deliver yet, and never emits from it', () => {
+  it('disables "Entregar" on the last question when the page says it cannot deliver yet', () => {
     fixture = TestBed.createComponent(AttemptStepperComponent);
     fixture.componentRef.setInput('question', question);
-    fixture.componentRef.setInput('position', 1);
+    fixture.componentRef.setInput('position', 3);
     fixture.componentRef.setInput('total', 3);
     fixture.componentRef.setInput('canDeliver', false);
     fixture.detectChanges();
@@ -100,7 +102,7 @@ describe('AttemptStepperComponent (HU74)', () => {
 
     host.querySelector<HTMLElement>('.slot-submit')?.click();
 
-    expect(bar(host)[2]).toMatchObject({
+    expect(bar(host)[1]).toMatchObject({
       label: 'theoretical.attempt.stepper.submit',
       disabled: true,
     });
@@ -114,7 +116,6 @@ describe('AttemptStepperComponent (HU74)', () => {
     fixture.componentInstance.next.subscribe(() => events.push('next'));
 
     host.querySelector<HTMLElement>('.slot-back')?.click();
-    host.querySelector<HTMLElement>('.slot-next')?.click();
 
     expect(events).toEqual([]);
   });

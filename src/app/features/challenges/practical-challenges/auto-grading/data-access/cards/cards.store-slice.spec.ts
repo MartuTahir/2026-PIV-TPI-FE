@@ -456,10 +456,10 @@ describe('withTestCards (without TestBed)', () => {
       'uid-2': { points: 'required' },
     });
 
-    store.updateCard('uid-1', { points: 1.5, id: 'prueba-2' });
+    store.updateCard('uid-1', { points: 0, id: 'prueba-2' });
 
     expect(store.cardErrors()).toEqual({
-      'uid-1': { id: 'duplicate', points: 'notInteger' },
+      'uid-1': { id: 'duplicate', points: 'min' },
       'uid-2': { id: 'duplicate', points: 'required' },
     });
   });

@@ -8,7 +8,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import {
   GenericButton,
@@ -116,6 +116,16 @@ export class CohortAiCreditsPageComponent {
   private readonly service = inject(CourseAiCreditsService);
   readonly search = signal('');
   private readonly table = viewChild<GenericTable>('creditsTable');
+  protected readonly administration = viewChild(CourseCreditAdministrationComponent);
+  /**
+   * Student chosen on their detail to receive credits (`?student=`): read once, and chosen as soon
+   * as the administration can take them.
+   */
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly requestedStudent = signal(
+    this.route.snapshot?.queryParamMap?.get('student') ?? null,
+  );
   readonly roster = inject(CourseAiConsumptionService).studentsRosterResource(
     () => this.context.query()?.cohortId,
   );
@@ -285,7 +295,33 @@ export class CohortAiCreditsPageComponent {
     ...(this.allRows().some(row => row.alert)
       ? [{ key: 'alert', header: this.i18n.t('courseAiCredits.students.alert') }]
       : []),
+    ...(this.chargeable()
+      ? [{ key: 'actions', header: this.i18n.t('courseAiCredits.students.actions') }]
+      : []),
   ]);
+  /**
+   * Whether credits can be added from the rows at all. Without a course budget or a complete roster
+   * the administration above already says why, so the column is left out instead of disabled.
+   */
+  readonly chargeable = computed(
+    () =>
+      this.context.canWrite() &&
+      this.poolReady() &&
+      !this.roster.error() &&
+      this.roster.value()?.complete === true,
+  );
+  /** Active students of the roster: only they can receive credits. */
+  private readonly activeIds = computed(
+    () => new Set(this.allocationStudents().map(student => student.id)),
+  );
+  /** Whether a row offers the action: a student no longer active in the course gets none. */
+  canCharge(studentId: string): boolean {
+    return this.activeIds().has(studentId);
+  }
+  /** Chooses the student of a row in the administration, so no search is needed. */
+  charge(studentId: string): void {
+    this.administration()?.choose(studentId);
+  }
   /** Names start A to Z; credit columns start with the highest amount. */
   onSort(event: { key: string; direction: 'asc' | 'desc' }): void {
     if (event.key !== 'name' && !(event.key in CREDIT_SORT_FIELDS)) return;
@@ -332,6 +368,24 @@ export class CohortAiCreditsPageComponent {
       }
     });
     effect(() => this.cursor.setStudentsQuery(this.context.query()));
+    // The student chosen on their detail waits for the administration; one who is not an active
+    // student of the course is dropped once the roster is complete, without choosing anyone.
+    effect(() => {
+      const requested = this.requestedStudent();
+      const administration = this.administration();
+      if (!requested || !administration?.editable()) return;
+      untracked(() => {
+        administration.choose(requested);
+        this.requestedStudent.set(null);
+        // Used once: a reload of the page does not choose the student again.
+        void this.router.navigate([], {
+          relativeTo: this.route,
+          queryParams: { student: null },
+          queryParamsHandling: 'merge',
+          replaceUrl: true,
+        });
+      });
+    });
     loadAllCourseCreditStudents(this.cursor, () => this.studentsCurrent());
     effect(() => {
       const pending = this.pendingStudentRefresh();

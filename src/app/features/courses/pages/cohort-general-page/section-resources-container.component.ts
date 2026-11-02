@@ -16,8 +16,8 @@ import { Router } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
+  GenericStatusLabel,
   GenericCallout,
   GenericIcon,
   type GenericIconName,
@@ -105,10 +105,9 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
   selector: 'app-section-resources-container',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
+    GenericStatusLabel,
     GenericCallout,
-
     GenericIcon,
     PrerequisiteChipsComponent,
     RepositoryFolderTreeComponent,
@@ -281,6 +280,20 @@ export class SectionResourcesContainerComponent {
       livesPolicy: node.livesPolicy,
       isVisited,
     });
+  }
+
+  /** The state of a row: the word first, and what follows it (the grade) on a second line. */
+  protected challengeStatus(
+    node: Activity,
+  ): { label: string; detail: string; tone: 'success' | 'danger' | 'warning' | 'neutral' } | null {
+    const badge = this.challengeBadge(node);
+    if (!badge) return null;
+    const [label, ...detail] = this.i18n.t(badge.labelKey, badge.labelParams).split(' · ');
+    return {
+      label,
+      detail: detail.join(' · '),
+      tone: badge.tone === 'gold' ? 'warning' : badge.tone,
+    };
   }
 
   /** Reading nodes of the unit: the contents the student sees listed under «Recursos». */

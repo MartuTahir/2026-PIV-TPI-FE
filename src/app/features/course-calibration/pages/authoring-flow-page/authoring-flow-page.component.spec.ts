@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ToastService } from '../../../../core/services/toast.service';
 import { CohortContextFacade } from '../../../courses/data-access/cohort-context.facade';
+import { courseAuthoringScope } from '../../data-access/authoring-scope';
 import { CourseRubricPacksService } from '../../data-access/catalogs-api';
 import { CourseRubricsService } from '../../data-access/course-calibration-api';
 import { RubricAuthoringService } from '../../data-access/rubric-authoring-api';
@@ -81,6 +82,8 @@ function mountFlow(
   TestBed.configureTestingModule({
     imports: [AuthoringFlowPageComponent],
     providers: [
+      // The page reads its course through the scope, as the course routes provide it.
+      courseAuthoringScope(),
       provideSpanishI18n(),
       provideRouter([]),
       {

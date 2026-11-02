@@ -105,7 +105,6 @@ import {
   rebalancePoints,
   toCents,
 } from '../../data-access/quiz-points';
-import { isArcadeCompatible } from '../../data-access/arcade-compatibility';
 import { statementText } from '../../data-access/statement-code';
 import {
   BANK_PAGE_SIZE,
@@ -923,7 +922,6 @@ export class ComposeQuizPageComponent {
       pointsError: this.pointsFieldError(selection.pointsInput),
       locked: selection.locked,
       pendingBankWrite: selection.kind === 'draft' || !!selection.request,
-      classicOnly: this.isClassicOnly(selection),
     }));
   });
 
@@ -950,8 +948,12 @@ export class ComposeQuizPageComponent {
     const firstFixed = list.findIndex(selection => selection.locked) + 1 || 1;
     for (const kind of ['empty', 'invalid', 'notPositive'] as const) {
       // What is fixed already passing the full score is the cause; the automatic rows at zero
-      // are only its effect, so the overshoot is said first.
-      if (kind === 'notPositive' && this.totalCents() > this.fullScore()) {
+      // are only its effect, so the overshoot is said first, unless it stays inside the tolerance the backend accepts (6 x 16,67).
+      if (
+        kind === 'notPositive' &&
+        this.totalCents() > this.fullScore() &&
+        !this.sumWithinTolerance()
+      ) {
         return this.pointsOverProblem(firstFixed);
       }
       const positions = list.flatMap((selection, index) =>
@@ -2146,23 +2148,6 @@ export class ComposeQuizPageComponent {
 
   private typeOf(selection: QuizSelection): TheoryItemType {
     return selection.kind === 'draft' ? selection.type : selection.item.type;
-  }
-
-  /**
-   * D-D (6.3): whether the arcade could not show the question whole. The bank listing carries no
-   * options, so a bank question is judged by its statement until its detail has been opened.
-   * @param selection a question of the quiz
-   * @returns true when the student can only answer it in the classic view
-   */
-  private isClassicOnly(selection: QuizSelection): boolean {
-    const statement =
-      selection.request?.statement ?? (selection.kind === 'bank' ? selection.item.statement : '');
-    const payload =
-      selection.request?.payload ??
-      (selection.kind === 'bank'
-        ? this.previewItems().get(selection.item.itemVersionId)?.payload
-        : undefined);
-    return !isArcadeCompatible({ statement, payload });
   }
 
   private selectionStatement(selection: QuizSelection): string {

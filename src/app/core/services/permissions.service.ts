@@ -206,6 +206,11 @@ const RULES = {
    */
   viewAiRubricTemplates: ['ADMIN'],
   /**
+   * Building the institutional rubric with the teacher's flow (`/admin/rubric-authoring/*`, llm-service
+   * P8): only `llm.rubric-template.write`, so a read-only admin sees the hub and cannot start it.
+   */
+  authorInstitutionalRubric: ['ADMIN'],
+  /**
    * Writing the global AI providers, the evaluator models and the global key funds. llm-service
    * asks the human ADMIN role AND `llm.provider.write` / `llm.catalog.write` /
    * `llm.consumption.write`, which only the platform pack holds today: an organization ADMIN reads
@@ -439,6 +444,7 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'manageAiFunds',
   'startInstitutionalCalibration',
   'viewAiRubricTemplates',
+  'authorInstitutionalRubric',
   'editGlobalConfig',
   'manageTerms',
   'viewAlerts',
@@ -481,6 +487,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   previewChallenges: ['engine-challenge.challenge.read'],
   editGlobalConfig: ['backoffice.org-reports.read'],
   viewAiRubricTemplates: ['llm.rubric-template.read', 'llm.rubric-template.write'],
+  authorInstitutionalRubric: ['llm.rubric-template.write'],
   readUsers: ['users.users.read'],
   readChallengePool: ['roadmap.challenge-pool.read'],
   manageUsers: ['users.users.write'],

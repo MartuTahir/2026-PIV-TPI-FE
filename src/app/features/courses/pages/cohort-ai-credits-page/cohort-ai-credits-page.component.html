@@ -227,6 +227,21 @@
           <ng-template genericTableCell="allocatedRank" let-row>{{ row.allocated }}</ng-template>
           <ng-template genericTableCell="consumedRank" let-row>{{ row.consumed }}</ng-template>
           <ng-template genericTableCell="availableRank" let-row>{{ row.available }}</ng-template>
+          <!-- ui-review: the kit row actions are the same on every row; this one is offered only to active students. -->
+          <ng-template genericTableCell="actions" let-row>
+            @if (canCharge(row.id)) {
+              <!-- Disabled only while the administration is busy: it says why above. -->
+              <generic-button
+                variant="ghost"
+                size="sm"
+                [disabled]="!administration()?.editable()"
+                [ariaLabel]="'courseAiCredits.students.chargeFor' | t: { name: row.name }"
+                (click)="charge(row.id)"
+              >
+                {{ 'courseAiCredits.students.charge' | t }}
+              </generic-button>
+            }
+          </ng-template>
         </generic-table>
         @if (filtered().length > pageSize) {
           <div class="pagination">

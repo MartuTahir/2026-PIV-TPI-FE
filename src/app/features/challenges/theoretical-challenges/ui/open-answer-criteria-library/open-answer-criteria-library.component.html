@@ -135,23 +135,24 @@
       }
     </div>
     <div footer class="footer">
-      @if (savedRubricRef()) {
+      <!-- Saving as a new rubric is the main action: updating overwrites the one they came from. -->
+      @if (canUpdateOrigin()) {
         <generic-button
           variant="secondary"
-          class="save-new"
-          [disabled]="saving()"
-          (click)="saveRubric('create')"
-        >
-          {{ 'theoretical.rubric.library.saveNew' | t }}
-        </generic-button>
-        <generic-button
-          variant="primary"
           class="update-rubric"
           [disabled]="saving()"
           (click)="saveRubric('update')"
         >
+          {{ 'theoretical.rubric.library.update' | t: { name: originName() } }}
+        </generic-button>
+        <generic-button
+          variant="primary"
+          class="save-new"
+          [disabled]="saving()"
+          (click)="saveRubric('create')"
+        >
           {{
-            (saving() ? 'theoretical.rubric.library.saving' : 'theoretical.rubric.library.update')
+            (saving() ? 'theoretical.rubric.library.saving' : 'theoretical.rubric.library.saveNew')
               | t
           }}
         </generic-button>
@@ -163,7 +164,12 @@
           (click)="saveRubric('create')"
         >
           {{
-            (saving() ? 'theoretical.rubric.library.saving' : 'theoretical.rubric.library.save') | t
+            (saving()
+              ? 'theoretical.rubric.library.saving'
+              : savedRubricRef()
+                ? 'theoretical.rubric.library.saveNew'
+                : 'theoretical.rubric.library.save'
+            ) | t
           }}
         </generic-button>
       }

@@ -15,8 +15,15 @@ import {
   viewChild,
 } from '@angular/core';
 
-import { GenericConfirmModal } from '@2026-p4-fe/ui';
+import {
+  GenericButton,
+  GenericButtonStyle,
+  GenericConfirmModal,
+  GenericModal,
+  GenericRadioGroup,
+} from '@2026-p4-fe/ui';
 
+import { OverlayFocusDirective } from '../../../../../core/a11y/overlay-focus.directive';
 import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import {
@@ -88,12 +95,14 @@ const machineMechanic = (spot: Spot | undefined): 'TYPEWRITER' | 'CALCULATOR' | 
         ? 'LECTERN'
         : null;
 import { LevelLayout, WALKWAY_LAYOUT } from './walkway-layout';
+import { layerRenderWindow } from './walkway-render-window';
 import {
   buildTerrain,
   Ladder,
   ladderPrompt,
   levelAt,
   onGround,
+  stepAutopilot,
   PlayerMode,
   PlayerState,
   stepPlayer,
@@ -101,10 +110,16 @@ import {
 } from './walkway-terrain';
 import { petArt } from './pet-art';
 import { AttemptSettlementStep } from '../../data-access/attempt-settlement.service';
+import { ArcadeSpaceFrameComponent } from './arcade-space-frame.component';
+import { ArcadeMeadowFrameComponent } from './arcade-meadow-frame.component';
+import { ArcadePirateFrameComponent } from './arcade-pirate-frame.component';
 import { ArcadeCoinRainComponent } from './arcade-coin-rain.component';
+import { ArcadeDeliverySignComponent, DeliveryPhase } from './arcade-delivery-sign.component';
+import { readingSurface } from './scene-reading';
 import { ArcadeFinishSignComponent } from './arcade-finish-sign.component';
 import { ArcadeTerrainComponent } from './arcade-terrain.component';
 import { ArcadeBridgeComponent } from './arcade-bridge.component';
+import { optionLetter } from '../theory-question-view/option-letter';
 import { ArcadeCarryableComponent } from './arcade-carryable.component';
 import { ArcadeChoiceDoorComponent } from './arcade-choice-door.component';
 import { ArcadeDeskComponent } from './arcade-desk.component';
@@ -114,11 +129,21 @@ import {
 } from './arcade-question-sign.component';
 import { IntegrityCaptureDirective } from '../integrity-capture.directive';
 import { ArcadeActorComponent } from './arcade-actor.component';
+import { ArcadeZombieRescueComponent } from './arcade-zombie-rescue.component';
+import { ArcadeDesertFinaleComponent } from './arcade-desert-finale.component';
+import { sphinxLayout } from './desert-sphinx';
+import { ArcadeCemeteryFinaleComponent } from './arcade-cemetery-finale.component';
+import { ArcadeSnowFinaleComponent } from './arcade-snow-finale.component';
+import { ArcadePirateFinaleComponent } from './arcade-pirate-finale.component';
+import { ArcadeJapanFinaleComponent } from './arcade-japan-finale.component';
+import { ArcadeLavaFinaleComponent } from './arcade-lava-finale.component';
+import { ArcadeLavaCurtainComponent } from './arcade-lava-curtain.component';
+import { ArcadeSpaceFinaleComponent } from './arcade-space-finale.component';
+import { cemeteryShoreOffset } from './cemetery-ferryman';
 import { ArcadeHudComponent } from './arcade-hud.component';
 import { gapColor } from './gap-colors';
 import { ArcadePromptComponent } from './arcade-prompt.component';
 import { ArcadeSentMarkComponent } from './arcade-sent-mark.component';
-import { ArcadeSealView, ArcadeSealsComponent } from './arcade-seals.component';
 import {
   gapOfSpot,
   HOLE_SPAN,
@@ -128,7 +153,6 @@ import {
   nextWalkTarget,
   npcXAt,
   pendingQuestions,
-  plankSpanOf,
   spanOfSpot,
   spotOffsetsOf,
   spotXAt,
@@ -186,6 +210,47 @@ export const SPEED = 420;
  */
 export const SPEED_STEPS = [1, 1.25, 1.5, 1.75, 2] as const;
 
+/**
+ * Longest an automatic walk takes, in seconds, whatever the distance, so a long walkway never makes
+ * the student wait. A walk keeps the speed of `SPEED` when it is already shorter than this. The
+ * walk after entering has no limit of its own: a quicker first leg made the player race to the
+ * first character and then slow down, so every leg follows the same rule.
+ */
+const AUTO_LEG_SECONDS = 4;
+
+/** How many frames without moving the automatic walk waits before it places the player at its end. */
+const AUTO_STALL_FRAMES = 20;
+
+/**
+ * The walk through the exit door when the attempt is delivered: short, because the player already
+ * stands at the door.
+ */
+const EXIT_LEG_SECONDS = 1.2;
+
+/**
+ * The stop on each chest or bridge the student answered, so the choice can be seen. The walk to it
+ * has no limit of its own: it keeps the speed the student picked, like every other walk, and a
+ * far chest (the D) takes longer instead of being run to.
+ */
+const ANSWER_PAUSE_MS = 500;
+
+/**
+ * The closing scene of a delivery: the player goes on through the door (how far past it, in px) and
+ * fades into it (how long, in ms) before the result shows.
+ */
+const DOOR_ENTER_PX = 90;
+const DOOR_FADE_MS = 700;
+
+/**
+ * The closing scene of a delivery to a mailbox: how long the envelope takes to reach the slot (the
+ * same time as the `envelope-fly` animation), and how long the lit slot stays before the result.
+ */
+const ENVELOPE_MS = 900;
+const SLOT_LIT_HOLD_MS = 600;
+
+/** How high over the floor the envelope leaves the player's hands, in cqh. */
+const ENVELOPE_HAND_CQH = 14;
+
 /** The localStorage key of the speed the student picked. */
 const SPEED_KEY = 'arcade-walkway-speed';
 
@@ -234,6 +299,16 @@ const DOWN_KEYS = new Set(['ArrowDown', 's', 'S']);
 /** Speed of the camera on the tour back, in pixels per second: a look at the walkway, not a race. */
 const TOUR_SPEED = 520;
 
+/**
+ * How far the camera may look left of the start, in px, once the attempt is delivered: the first
+ * character stands near the edge of the world, and without this room the camera could not center
+ * it, so the sign of the grade and the correction would only show landscape.
+ */
+export const REVIEW_LEFT_REACH = 520;
+
+/** From this many characters of statement and options a question opens on the wide board. */
+const LONG_QUESTION_CHARS = 700;
+
 /** The longest the tour back travels, in seconds: a long walkway moves faster instead of running on. */
 const TOUR_MAX_SECONDS = 5;
 
@@ -243,33 +318,13 @@ const TOUR_PAUSE_MS = 700;
 /** The most the stops of the tour back add up to, in ms, however many characters there are. */
 const TOUR_PAUSES_MS = 6000;
 
-/** The screen of the pixel exit is this many blocks wide and tall. */
-const PIXEL_COLUMNS = 24;
-const PIXEL_ROWS = 14;
+/** How long the gold of a chest takes to spill, in ms: the CSS animation lasts the same. */
+const GOLD_MS = 1400;
 
-/** How long the blocks take to cover the scene, in ms: its last block is in by then. */
-export const PIXEL_COVER_MS = 1200;
-
-/** How long the blocks take to uncover it again, in ms. */
-export const PIXEL_REVEAL_MS = 900;
-
-/** How long the sign of an attempt under review stays before the pixel exit takes the student on, in ms. */
-export const AUTO_DETAIL_MS = 3500;
-
-/**
- * The blocks of the pixel exit, each with the delay it starts at: a diagonal wave with some
- * scatter, so the scene breaks up into blocks instead of fading. The scatter is fixed, not
- * random, so every run looks the same.
- */
-const PIXEL_CELLS: readonly { readonly delay: string }[] = Array.from(
-  { length: PIXEL_COLUMNS * PIXEL_ROWS },
-  (_, index) => {
-    const column = index % PIXEL_COLUMNS;
-    const row = Math.floor(index / PIXEL_COLUMNS);
-    const scatter = ((index * 7919) % 100) / 100;
-    return { delay: `${(column + row) * 0.015 + scatter * 0.35}s` };
-  },
-);
+/** A button under the question board: "Entregar" when asking, these three when reviewing it. */
+type DialogAction = 'deliver' | 'previous' | 'next' | 'close';
+const DELIVER_ACTIONS: readonly DialogAction[] = ['deliver'];
+const REVIEW_ACTIONS: readonly DialogAction[] = ['close', 'previous', 'next'];
 
 /** The mark on a character's bubble once its answer is graded. */
 const OUTCOME_MARKS: Readonly<Record<QuestionOutcome, string>> = {
@@ -325,12 +380,21 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
   imports: [
     StatementTextPipe,
     StatementViewComponent,
+    GenericButtonStyle,
+    GenericButton,
     GenericConfirmModal,
+    GenericModal,
+    GenericRadioGroup,
+    OverlayFocusDirective,
     TheoryQuestionAnswerComponent,
     CalculatorPadComponent,
     TypewriterPadComponent,
     ParchmentPadComponent,
     ArcadeCoinRainComponent,
+    ArcadeDeliverySignComponent,
+    ArcadePirateFrameComponent,
+    ArcadeMeadowFrameComponent,
+    ArcadeSpaceFrameComponent,
     ArcadeFinishSignComponent,
     ArcadeTerrainComponent,
     ArcadeBridgeComponent,
@@ -340,10 +404,18 @@ const OUTCOME_NAMES: Readonly<Record<QuestionOutcome, string>> = {
     ArcadeQuestionSignComponent,
     IntegrityCaptureDirective,
     ArcadeActorComponent,
+    ArcadeZombieRescueComponent,
+    ArcadeDesertFinaleComponent,
+    ArcadeCemeteryFinaleComponent,
+    ArcadeSnowFinaleComponent,
+    ArcadePirateFinaleComponent,
+    ArcadeJapanFinaleComponent,
+    ArcadeLavaFinaleComponent,
+    ArcadeLavaCurtainComponent,
+    ArcadeSpaceFinaleComponent,
     ArcadeHudComponent,
     ArcadePromptComponent,
     ArcadeSentMarkComponent,
-    ArcadeSealsComponent,
     TPipe,
   ],
   templateUrl: './arcade-walkway.component.html',
@@ -364,6 +436,10 @@ export class ArcadeWalkwayComponent {
 
   private readonly scene = viewChild<ElementRef<HTMLElement>>('scene');
   private readonly dialogBox = viewChild<ElementRef<HTMLElement>>('dialogBox');
+  private readonly exitBox = viewChild<ElementRef<HTMLElement>>('exitBox');
+  private readonly finishSign = viewChild<unknown, ElementRef<HTMLElement>>('finishSign', {
+    read: ElementRef,
+  });
   private readonly calculatorPad = viewChild(CalculatorPadComponent);
   private readonly typewriterPad = viewChild(TypewriterPadComponent);
   private readonly parchmentPad = viewChild(ParchmentPadComponent);
@@ -386,6 +462,12 @@ export class ArcadeWalkwayComponent {
    */
   readonly outcomes = input<Readonly<Record<number, QuestionOutcome>> | null>(null);
 
+  /**
+   * The key of each question by its version, once the attempt is graded in full: the review marks
+   * the right options with it. Empty while a professor still owes a grade.
+   */
+  readonly keys = input<Readonly<Record<number, unknown>> | null>(null);
+
   /** Whether characters already talked to can be answered again. */
   readonly navigation = input<WalkwayNavigation>('FREE');
 
@@ -399,6 +481,12 @@ export class ArcadeWalkwayComponent {
   /** Off for the professor's preview: a still picture, without controls. */
   readonly interactive = input(true);
 
+  /**
+   * The player walks by itself, from character to character, and the student only answers in the
+   * dialog each one opens: no arrows, no E, no touch pad, no stepping on the doors or the bridge.
+   */
+  readonly autopilot = input(false);
+
   /** How the line is drawn on screen: flat by default. Only the drawing goes through it. */
   readonly levelLayout = input<LevelLayout>(WALKWAY_LAYOUT);
 
@@ -411,8 +499,12 @@ export class ArcadeWalkwayComponent {
    * tests, which must not change when a world gets new art. Null draws the world's scene.
    */
   readonly sceneOverride = input<SceneArt | null>(null);
+  readonly piratePixelPreview = input(true);
 
   readonly art = computed(() => this.sceneOverride() ?? sceneArt(this.world()));
+
+  /** The paper and ink a text to read is drawn with: the scene's colors, checked for contrast. */
+  readonly reading = computed(() => readingSurface(this.art().sign));
 
   /** The student's pet, which plays them instead of the scene's character (roadmap). */
   readonly pet = input<StudentPet | null>(null);
@@ -437,6 +529,20 @@ export class ArcadeWalkwayComponent {
   /** What the player carries: a plank to a hole of its bridge, or an object to a pedestal. */
   readonly carried = signal<Carried | null>(null);
 
+  /** Objects physically placed or collected so far while the player acts out a saved answer. */
+  private readonly answerReplay = signal<{
+    question: number;
+    response: unknown;
+    collected: readonly string[];
+  } | null>(null);
+
+  /** The physical scene before edits in the dialog; draft changes must not move its objects. */
+  private readonly dialogScene = signal<{
+    question: number;
+    response: unknown;
+    collected: readonly string[];
+  } | null>(null);
+
   /** The student answered a question in a dialog, through a door or on a bridge. */
   readonly answer = output<WalkwayAnswer>();
 
@@ -452,10 +558,12 @@ export class ArcadeWalkwayComponent {
   /** What the delivery changed in the account: the sign tells it and, with coins, they rain. */
   readonly reward = input<AttemptSettlementStep | null>(null);
 
-  /** The coins won, once the sign is up: they drive the rain over the scene. */
+  /** The coins won, once the sign is up: they drive the rain over the scene. Only a pass rains. */
   protected readonly rainCoins = computed(() => {
     const step = this.reward();
-    return this.tourDone() && step?.kind === 'settled' && step.coins > 0 ? step.coins : 0;
+    return this.tourDone() && step?.kind === 'settled' && step.passed && step.coins > 0
+      ? step.coins
+      : 0;
   });
 
   /**
@@ -470,23 +578,90 @@ export class ArcadeWalkwayComponent {
   /** The student asked to leave the delivered attempt, from the sign at the end of the tour. */
   readonly leave = output<void>();
 
-  /** The student asked to see the detail of the attempt, from the sign at the end of the tour. */
-  readonly detail = output<void>();
+  /** Pregunta visible en el panel de respuestas; nulo cuando está cerrado. */
+  readonly reviewIndex = signal<number | null>(null);
 
-  /** The blocks of the pixel exit, and where it stands: covering the scene, or uncovering it. */
-  protected readonly pixelCells = PIXEL_CELLS;
-  protected readonly pixelColumns = PIXEL_COLUMNS;
-  protected readonly pixelRows = PIXEL_ROWS;
-  readonly pixelPhase = signal<'idle' | 'cover' | 'reveal'>('idle');
+  /** Preguntas cuyo cofre ya tiró su oro: sale una sola vez por pregunta, aunque se cambie la elección. */
+  private readonly goldSpent = new Set<number>();
+  private goldTimers: ReturnType<typeof setTimeout>[] = [];
 
-  private pixelTimer: ReturnType<typeof setTimeout> | undefined;
-  private autoDetailTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Preguntas cuyo cofre está tirando oro ahora mismo. */
+  readonly goldPlaying = signal<ReadonlySet<number>>(new Set());
 
-  /** Whether the sign already scheduled the pixel exit by itself: it does once per attempt. */
-  private autoDetailScheduled = false;
+  /**
+   * Cómo reacciona el jugador al resultado, una vez que el recorrido terminó: festeja si todo lo
+   * corregido está bien y se sacude si todo está mal. Con resultados mezclados, o mientras algo
+   * espera al profesor, no reacciona: lo dicen los personajes uno por uno.
+   */
+  readonly playerReaction = computed<'cheer' | 'shake' | null>(() => {
+    const graded = Object.values(this.outcomes() ?? {}).filter(outcome => outcome !== 'pending');
+    if (!this.tourDone() || graded.length === 0) {
+      return null;
+    }
+    if (graded.every(outcome => outcome === 'correct')) {
+      return 'cheer';
+    }
+    return graded.every(outcome => outcome === 'incorrect' || outcome === 'penalized')
+      ? 'shake'
+      : null;
+  });
+
+  /** Cofre cuyo selector está abierto; abrirlo no guarda una respuesta. */
+  readonly choiceIndex = signal<number | null>(null);
+  readonly choiceValue = signal<string | undefined>(undefined);
+
+  readonly choiceView = computed(() => {
+    const index = this.choiceIndex();
+    if (index === null) return null;
+    const spot = this.stations()[index]?.spots[0];
+    return spot?.kind === 'door' && spot.options
+      ? {
+          index,
+          options: spot.options.map((option, position) => ({
+            value: String(position),
+            label: `${option.letter}. ${option.label}`,
+          })),
+        }
+      : null;
+  });
+
+  /** El estado de la pregunta que se revisa; la respuesta y las marcas las dibuja el mismo cartel. */
+  readonly reviewView = computed(() => {
+    const index = this.reviewIndex();
+    if (index === null) return null;
+    const question = this.questions()[index];
+    if (!question) return null;
+    this.i18n.lang();
+    const outcome = this.outcomes()?.[question.itemVersionId] ?? 'pending';
+    return {
+      index,
+      status: this.i18n.t(
+        this.emptySubmission() ? 'theoretical.attempt.review.noAnswer' : OUTCOME_NAMES[outcome],
+      ),
+    };
+  });
 
   /** The student confirmed at the door: the page submits. */
   readonly exit = output<void>();
+
+  /** Where the page's delivery stands, so the sign of the door can follow it to the tick. */
+  readonly delivery = input<'idle' | 'confirm' | 'sending' | 'sent'>('idle');
+
+  /** The student pressed "Ver resultado" on the sign of a delivery that arrived. */
+  readonly seeResult = output<void>();
+
+  /** The step the delivery sign shows: the question at the door, then the page's delivery. */
+  readonly deliveryPhase = computed<DeliveryPhase | null>(() => {
+    if (this.rescueActive() || (this.art().key === 'LAVA' && this.tourDone())) return null;
+    if (!this.autopilot()) {
+      return null;
+    }
+    if (this.confirmingExit()) {
+      return 'confirm';
+    }
+    const step = this.delivery();
+    return step === 'sending' || step === 'sent' ? step : null;
+  });
 
   /**
    * The question the walkway opens at, from 0: the one the student was on in the other view, so
@@ -620,6 +795,7 @@ export class ArcadeWalkwayComponent {
 
   /** Whether the tour back is over: from then on every outcome is revealed. */
   readonly tourDone = signal(false);
+  readonly emptySubmission = signal(false);
 
   /** How many questions were answered right: the partial ones do not count. */
   readonly correctCount = computed(() => {
@@ -651,9 +827,12 @@ export class ArcadeWalkwayComponent {
    * @param part the board or the title ribbon
    * @returns the url, or null when the scene's sign is drawn in colors only
    */
-  signArt(part: 'board' | 'ribbon'): string | null {
+  signArt(
+    part: 'board' | 'ribbon' | 'question' | 'questionRibbon' | 'resultsBoard' | 'resultsRibbon',
+  ): string | null {
     const art = this.art().sign.art;
-    return art ? `url(${art[part]})` : null;
+    const ribbon = part === 'questionRibbon' || part === 'resultsRibbon';
+    return art ? `url(${art[part] ?? (ribbon ? art.ribbon : art.board)})` : null;
   }
 
   /** Whether the camera stays at the start after the tour, until the player walks again. */
@@ -664,7 +843,11 @@ export class ArcadeWalkwayComponent {
     () =>
       this.openIndex() !== null ||
       this.machineIndex() !== null ||
+      this.choiceIndex() !== null ||
       this.confirmingExit() ||
+      this.rescuePending() ||
+      this.rescueActive() ||
+      this.answerReplay() !== null ||
       this.tourX() !== null,
   );
 
@@ -694,7 +877,7 @@ export class ArcadeWalkwayComponent {
   );
 
   /** The visible width of the scene, to move the camera. */
-  private readonly viewportWidth = signal(640);
+  protected readonly viewportWidth = signal(640);
 
   /** The visible height of the scene, to size the ship. */
   readonly viewportHeight = signal(360);
@@ -731,24 +914,35 @@ export class ArcadeWalkwayComponent {
   );
 
   /** The fixed positions of the walkway: the characters, the door and the spots. */
+  /**
+   * How far from a character the player stands to talk to it: side by side, the sprites apart.
+   * It follows the rendered size because the sprites grow with the height of the scene and the
+   * world pixels do not, so a fixed distance would put one on top of the other.
+   */
+  readonly talkDistance = computed(() =>
+    Math.max(
+      TALK_RANGE * 0.75,
+      ((this.playerSize() + this.art().spriteSize) * this.viewportHeight()) / 200 + 12,
+    ),
+  );
+
+  /** How close the player has to be to talk: the standing distance with some room to spare. */
+  readonly talkReach = computed(() => Math.max(TALK_RANGE, this.talkDistance() + 20));
+
   private readonly layout = computed<WalkLayout>(() => {
     const spotCounts = this.stations().map(station => station?.spots.length ?? 0);
     // A hole takes the room of a whole bridge, so the planks of the next gap lie past its end.
     const spotOffsets = this.stations().map(station =>
-      spotOffsetsOf(
-        (station?.spots ?? []).map(spot =>
-          spot.kind === 'plank'
-            ? plankSpanOf(spot.label, this.spotGap(), this.viewportHeight() / 100)
-            : spanOfSpot(spot),
-        ),
-        this.spotGap(),
-      ),
+      spotOffsetsOf((station?.spots ?? []).map(spanOfSpot), this.spotGap()),
     );
     return {
       slots: walkwaySlots(this.spacing(), this.spotGap(), spotCounts, spotOffsets),
       spotGap: this.spotGap(),
       spotCounts,
       spotOffsets,
+      reach: this.talkReach(),
+      // One pixel of margin: the player stands exactly there and that character is not ahead.
+      stand: this.talkDistance() + 1,
     };
   });
 
@@ -765,7 +959,26 @@ export class ArcadeWalkwayComponent {
   });
 
   /** Where the ship's deck starts, in px: the helm stands at the door. Null without a ship. */
+  readonly pirateShoreX = computed(
+    () => this.doorX() + Math.max(48, Math.min(this.viewportWidth(), this.viewportHeight()) * 0.16),
+  );
+
+  readonly exitStandX = computed(() => {
+    if (this.art().key === 'DESERT') {
+      const { standX } = sphinxLayout(
+        this.viewportWidth(),
+        this.viewportHeight(),
+        (this.playerSize() * this.viewportHeight()) / 100,
+      );
+      return this.doorX() + standX;
+    }
+    return this.art().key === 'PIRATE_ISLAND'
+      ? this.doorX() - Math.min(this.talkDistance(), this.viewportWidth() * 0.18)
+      : this.doorX();
+  });
+
   readonly deckFrom = computed<number | null>(() => {
+    if (this.art().key === 'PIRATE_ISLAND') return this.pirateShoreX();
     const finale = this.art().finale;
     if (!finale) {
       return null;
@@ -848,31 +1061,6 @@ export class ArcadeWalkwayComponent {
   /** What fills the drops of the scene, or null for the dark gradient. */
   readonly pitArt = computed(() => this.art().terrain?.pit ?? null);
 
-  /** Where the seals row starts, in px: over the ship's middle, else over the door. */
-  readonly sealsLeft = computed(() => {
-    const view = this.finaleView();
-    return view ? view.left + this.finalePx() / 2 : this.doorX();
-  });
-
-  /** Where the seals row stands, as a CSS bottom: on the ship's top, else above the door. */
-  readonly sealsBottom = computed(() => {
-    const view = this.finaleView();
-    return view
-      ? `calc(var(--floor) - ${view.finale.sink}cqh + ${view.finale.size}cqh)`
-      : 'calc(var(--floor) + 34cqh)';
-  });
-
-  /** The answer marks shown over the exit or finale. */
-  readonly sealViews = computed<readonly ArcadeSealView[]>(() => {
-    const seal = this.finaleView()?.finale.seal ?? null;
-    return this.questions().map(question => ({
-      itemVersionId: question.itemVersionId,
-      lit: this.isAnswered(question.itemVersionId),
-      image: seal,
-      imageWidth: `${this.pixels(15)}cqh`,
-    }));
-  });
-
   /**
    * Every place the player can stand at on purpose: the start, each character,
    * each spot and the exit. A hole also has its edges, where the player stops
@@ -900,7 +1088,7 @@ export class ArcadeWalkwayComponent {
     const x = this.playerX();
     let reached = 0;
     this.questions().forEach((_question, i) => {
-      if (this.npcX(i) - TALK_RANGE <= x) {
+      if (this.npcX(i) - this.talkReach() <= x) {
         reached = i;
       }
     });
@@ -920,13 +1108,13 @@ export class ArcadeWalkwayComponent {
   private readonly stationInReach = computed(() => {
     const x = this.playerX();
     return this.stations().findIndex((station, i) => {
-      if (station === null || x < this.npcX(i) - TALK_RANGE) {
+      if (station === null || x < this.npcX(i) - this.talkReach()) {
         return false;
       }
       const last = station.spots.length - 1;
       const reachEnd =
         last < 0
-          ? this.npcX(i) + TALK_RANGE
+          ? this.npcX(i) + this.talkReach()
           : this.spotX(i, last) + (this.spotGap() * spanOfSpot(station.spots[last])) / 2;
       return x <= reachEnd;
     });
@@ -963,14 +1151,14 @@ export class ArcadeWalkwayComponent {
           kind: 'choices',
           entries: spots.flatMap((spot, spotIndex) =>
             spot.kind === 'door'
-              ? [
-                  {
-                    letter: spot.letter,
-                    label: spot.label,
-                    near: this.isNear(index, spotIndex),
-                    chosen: this.isChosen(spot, this.answers()[question.itemVersionId]),
-                  },
-                ]
+              ? (spot.options ?? [spot]).map(option => ({
+                  letter: option.letter,
+                  label: option.label,
+                  near: this.isNear(index, spotIndex),
+                  chosen:
+                    JSON.stringify(option.response) ===
+                    JSON.stringify(this.answers()[question.itemVersionId]),
+                }))
               : [],
           ),
         },
@@ -982,6 +1170,9 @@ export class ArcadeWalkwayComponent {
         statement: question.statement,
         content: {
           kind: 'delivery',
+          items: spots.flatMap((spot, k) =>
+            spot.kind === 'item' ? [{ letter: this.propCode(index, k), label: spot.left }] : [],
+          ),
           entries: spots.flatMap((spot, spotIndex) =>
             spot.kind === 'pedestal'
               ? [
@@ -1002,7 +1193,13 @@ export class ArcadeWalkwayComponent {
       return {
         index,
         statement: question.statement,
-        content: { kind: 'order', entries: this.scrollOrder(index) },
+        content: {
+          kind: 'order',
+          entries: this.scrollOrder(index).map(entry => ({
+            ...entry,
+            letter: optionLetter(this.orderItems(index).indexOf(entry.item)),
+          })),
+        },
       };
     }
     if (mechanic === 'BRIDGE') {
@@ -1011,6 +1208,11 @@ export class ArcadeWalkwayComponent {
         statement: question.statement,
         content: {
           kind: 'bridge',
+          choices: spots.flatMap((spot, k) =>
+            spot.kind === 'plank'
+              ? [{ gap: spot.gap + 1, letter: this.propCode(index, k), label: spot.label }]
+              : [],
+          ),
           segments: this.bridgeText(question).map((segment, gapIndex) => ({
             before: segment.textBefore,
             gap: segment.gap ? `${gapIndex + 1}: ${this.plankIn(index, gapIndex) ?? '___'}` : null,
@@ -1070,7 +1272,11 @@ export class ArcadeWalkwayComponent {
     );
   }
 
-  readonly worldWidth = computed(() => worldWidthFor(this.doorX()));
+  readonly worldWidth = computed(() =>
+    ['DESERT', 'CEMETERY', 'SNOW', 'JAPAN', 'LAVA', 'PIRATE_ISLAND'].includes(this.art().key)
+      ? Math.max(worldWidthFor(this.doorX()), this.doorX() + this.viewportWidth() * 0.72)
+      : worldWidthFor(this.doorX()),
+  );
 
   /** The camera follows the player, a third into the screen, inside the world; the tour moves it on its own. */
   readonly cameraX = computed(() => {
@@ -1080,10 +1286,52 @@ export class ArcadeWalkwayComponent {
       return Math.min(Math.max(tour, 0), maxCamera);
     }
     if (this.tourHold()) {
-      return 0;
+      // After the delivery the camera stays on a character: the one being corrected, or the first.
+      const focus = this.npcX(this.reviewIndex() ?? 0) - this.viewportWidth() / 2;
+      return Math.min(Math.max(focus, -REVIEW_LEFT_REACH), maxCamera);
     }
     return Math.min(Math.max(this.playerX() - this.viewportWidth() / 3, 0), maxCamera);
   });
+
+  /** Whether the camera glides between characters (after the delivery) instead of following the walk. */
+  readonly panning = computed(() => this.tourHold() && this.tourX() === null);
+
+  /** Stable between viewport boundaries, so NPC animation membership is not rebuilt per frame. */
+  private readonly cameraBand = computed(() =>
+    Math.floor(this.cameraX() / Math.max(1, this.viewportWidth())),
+  );
+
+  readonly animatedNpcs = computed(() => {
+    const width = this.viewportWidth();
+    const band = this.cameraBand();
+    const margin = (this.art().spriteSize * this.viewportHeight()) / 100;
+    const from = (band - 1) * width - margin;
+    const to = (band + 3) * width + margin;
+    const gliding = this.panning();
+    return this.questions().map((_, index) => {
+      const x = this.npcX(index);
+      return gliding || (x >= from && x <= to);
+    });
+  });
+
+  /** Background surfaces stay bounded while their artwork keeps its original world alignment. */
+  readonly renderedLayers = computed(() =>
+    this.art().layers.map(layer => {
+      const camera = Math.round(this.cameraX() * layer.depth);
+      const fullWidth = this.layerWidth(layer.depth);
+      const window = layerRenderWindow(camera, this.viewportWidth(), fullWidth, REVIEW_LEFT_REACH);
+      // CSS glides interpolate the camera between two positions. Keep the whole path covered
+      // during review; changing the window's left edge must never animate its texture origin.
+      const gliding = this.panning();
+      return {
+        ...layer,
+        width: gliding ? fullWidth : window.width,
+        left: gliding ? -REVIEW_LEFT_REACH : window.left,
+        transform: `translate3d(${window.translate}px, 0, 0)`,
+        backgroundPosition: `${gliding ? REVIEW_LEFT_REACH : window.backgroundPosition}px`,
+      };
+    }),
+  );
 
   /**
    * How far the world drops, in cqh: it follows the height of the player, so a high floor
@@ -1130,24 +1378,30 @@ export class ArcadeWalkwayComponent {
    * In `FORWARD_ONLY` the player cannot walk past the first character not
    * talked to yet; in `FREE` only the end of the world stops them.
    */
-  readonly maxX = computed(() =>
-    maxWalkX(
+  readonly maxX = computed(() => {
+    const end = maxWalkX(
       this.layout(),
       this.navigation(),
       pendingQuestions(this.questions().length, this.fixedQuestions()),
       this.worldWidth(),
-    ),
-  );
+    );
+    return this.art().key === 'PIRATE_ISLAND'
+      ? Math.min(end, this.pirateShoreX() - (this.playerSize() * this.viewportHeight()) / 200)
+      : end;
+  });
 
   /** What the player is next to: a character's index, the door, or nothing. */
   readonly nearby = computed<number | 'door' | null>(() =>
     nearbyCharacter(this.layout(), this.playerX(), this.grounded(), x => this.atPlayerLevel(x)),
   );
 
-  /** The floating hint over the player: the ladder in reach when nothing else is near. */
+  /**
+   * The floating hint over the player: the ladder in reach when nothing else is near. The autopilot
+   * walks and talks on its own, so the student presses nothing and no hint is shown.
+   */
   readonly promptLabel = computed(() => {
     this.i18n.lang();
-    if (this.submitted()) {
+    if (this.autopilot() || this.submitted()) {
       return null;
     }
     const near = this.nearby();
@@ -1173,13 +1427,55 @@ export class ArcadeWalkwayComponent {
 
   /** The question of the open dialog. */
   readonly openQuestion = computed(() => {
-    const index = this.openIndex();
+    const reviewing = this.reviewIndex();
+    const index = reviewing ?? this.openIndex();
     if (index === null) {
       return null;
     }
     const question = this.questions().at(index);
-    return question ? { index, question } : null;
+    return question ? { index, question, review: reviewing !== null } : null;
   });
+
+  /**
+   * Whether a question needs the wide board: it has code, or its statement and options together
+   * run long. The board then takes about half of the screen instead of a third.
+   * @param question the question of the open board
+   * @returns true when the board should open wide
+   */
+  isLongQuestion(question: StudentQuestion): boolean {
+    const size = question.statement.length + JSON.stringify(question.payload ?? {}).length;
+    return question.statement.includes('```') || size > LONG_QUESTION_CHARS;
+  }
+
+  /** What the buttons under the question board do: deliver it, or walk the review. */
+  dialogActions(review: boolean): readonly DialogAction[] {
+    return review ? REVIEW_ACTIONS : DELIVER_ACTIONS;
+  }
+
+  /** Whether a button of the board is off: the review stops at its first and last question. */
+  dialogActionOff(action: DialogAction, index: number): boolean {
+    return (
+      (action === 'previous' && index === 0) ||
+      (action === 'next' && index === this.questions().length - 1)
+    );
+  }
+
+  /** The i18n key of the label of a button of the board. */
+  dialogActionLabel(action: DialogAction): string {
+    return action === 'deliver' ? 'theoretical.arcade.walkway.deliver' : `common.actions.${action}`;
+  }
+
+  /** Runs a button of the board. */
+  runDialogAction(action: DialogAction): void {
+    if (action === 'previous') this.moveReview(-1);
+    else if (action === 'next') this.moveReview(1);
+    else this.closeDialog();
+  }
+
+  /** The key of a question for the review, undefined when it is not revealed. */
+  keyOf(question: StudentQuestion): unknown {
+    return this.keys()?.[question.itemVersionId];
+  }
 
   readonly answeredCount = computed(
     () => this.questions().filter(question => this.isAnswered(question.itemVersionId)).length,
@@ -1215,10 +1511,27 @@ export class ArcadeWalkwayComponent {
     destroyRef.onDestroy(() => {
       clearTimeout(this.sentTimer);
       clearTimeout(this.machineTimer);
-      clearTimeout(this.pixelTimer);
-      clearTimeout(this.autoDetailTimer);
+      this.goldTimers.forEach(timer => clearTimeout(timer));
       this.stopWalking();
+      this.stopAutoWalk();
       this.stopTour();
+    });
+    // The walk starts once the scene is interactive (after the student picked the view).
+    effect(() => {
+      if (this.autopilot() && this.interactive() && !this.submitted() && !this.autoStarted) {
+        untracked(() => {
+          this.autoStarted = true;
+          afterNextRender(
+            () => {
+              const start = this.startIndex();
+              if (start >= 0 && start < this.questions().length && !this.isLocked(start)) {
+                this.goToQuestion(start);
+              } else this.resumeAutopilot();
+            },
+            { injector: this.injector },
+          );
+        });
+      }
     });
     // Walking away from the station of an open sign closes it.
     effect(() => {
@@ -1229,20 +1542,40 @@ export class ArcadeWalkwayComponent {
     });
     // The tour starts once, when the attempt is submitted and its grade has arrived.
     effect(() => {
-      if (this.submitted() && this.outcomes() !== null && !this.tourStarted) {
-        untracked(() => this.startTour());
-      }
-    });
-    // An attempt under review has nothing more to play: after a moment on its sign, the pixel
-    // exit takes the student to the detail, where the professor's pending correction is said.
-    effect(() => {
-      if (this.tourDone() && this.awaitingReview() && !this.autoDetailScheduled) {
+      if (!this.rescuePending()) return;
+      if (this.delivery() === 'sending') this.rescueSawSending = true;
+      if (this.submitted()) {
+        if (this.art().key === 'LAVA' && this.outcomes() === null && !this.emptySubmission())
+          return;
         untracked(() => {
-          this.autoDetailScheduled = true;
-          if (!this.prefersReducedMotion()) {
-            this.autoDetailTimer = setTimeout(() => this.seeDetail(), AUTO_DETAIL_MS);
+          this.rescuePending.set(false);
+          if (this.prefersReducedMotion() || this.lavaCurtainSkipped()) this.finishSpecialFinale();
+          else {
+            this.rescueActive.set(true);
+            afterNextRender(() => this.rescueSkipButton()?.nativeElement.focus(), {
+              injector: this.injector,
+            });
           }
         });
+      } else if (this.delivery() === 'idle' && this.rescueSawSending) {
+        untracked(() => {
+          this.rescuePending.set(false);
+          this.rescueActive.set(false);
+          this.lavaCurtainSkipped.set(false);
+          this.closing.set(false);
+        });
+      }
+    });
+    effect(() => {
+      if (!this.submitted() || this.tourStarted || this.closing() || this.delivery() !== 'idle')
+        return;
+      if (this.emptySubmission()) {
+        untracked(() => {
+          this.tourStarted = true;
+          this.finishTour();
+        });
+      } else if (this.outcomes() !== null) {
+        untracked(() => this.startTour());
       }
     });
     // Tells the page where the player is, so the classic view can open on the same question.
@@ -1260,7 +1593,7 @@ export class ArcadeWalkwayComponent {
       }
       const start = this.startIndex();
       if (start > 0 && start < this.questions().length) {
-        this.placeOnGround(this.npcX(start) - TALK_RANGE / 2);
+        this.placeOnGround(this.questionStandX(start, -1));
       }
       // The keys work as soon as the scene shows: nobody has to click it first.
       if (this.interactive()) {
@@ -1316,6 +1649,88 @@ export class ArcadeWalkwayComponent {
    */
   isChosen(door: DoorSpot, response: unknown): boolean {
     return isChosen(door, response);
+  }
+
+  /**
+   * The chests (`<question>:<spot>`) whose answer was set in the question dialog and that the player
+   * has not opened yet: they stay closed until the character walks to them, so changing the option
+   * in the dialog does not open anything by itself.
+   */
+  private readonly unopenedChests = signal<ReadonlySet<string>>(new Set());
+
+  /**
+   * Whether a chest shows open in the scene: it is the one the saved answer went through, and the
+   * character already opened it (or the attempt is over). An answer given by walking to the chest
+   * opens it at once, because the player is standing there.
+   * @param index the question, from 0
+   * @param spotIndex the chest's spot in its station
+   * @param door the chest
+   * @returns true when the chest is open
+   */
+  chestOpen(index: number, spotIndex: number, door: DoorSpot): boolean {
+    return (
+      isChosen(door, this.answers()[this.questions()[index].itemVersionId]) &&
+      (this.submitted() || !this.unopenedChests().has(`${index}:${spotIndex}`))
+    );
+  }
+
+  /**
+   * Saves the answer given in the question dialog and leaves the chests of that question closed:
+   * the character opens them when the dialog closes.
+   * @param index the question, from 0
+   * @param response the answer of the dialog
+   */
+  protected answerFromDialog(index: number, response: unknown): void {
+    if (this.dialogScene()?.question !== index) {
+      this.dialogScene.set({
+        question: index,
+        response: this.visibleSceneAnswer(index),
+        collected: this.collectedOf(index),
+      });
+    }
+    this.setChestsUnopened(index, true);
+    this.emitAnswer(index, response);
+  }
+
+  /**
+   * Marks every chest of a question as waiting to be opened, or as opened.
+   * @param index the question, from 0
+   * @param unopened true to leave them closed, false to let them show their answer
+   */
+  private setChestsUnopened(index: number, unopened: boolean): void {
+    const keys = (this.stations()[index]?.spots ?? []).flatMap((spot, k) =>
+      spot.kind === 'door' ? [`${index}:${k}`] : [],
+    );
+    if (keys.length === 0) {
+      return;
+    }
+    this.unopenedChests.update(current => {
+      const next = new Set(current);
+      keys.forEach(key => (unopened ? next.add(key) : next.delete(key)));
+      return next;
+    });
+  }
+
+  /**
+   * Lets the chests of a question that stand at a point show their answer: the character just
+   * arrived there.
+   * @param index the question, from 0
+   * @param x where the player stopped, in world pixels
+   */
+  private openChestsAt(index: number, x: number): void {
+    const keys = (this.stations()[index]?.spots ?? []).flatMap((spot, k) =>
+      spot.kind === 'door' && this.spotX(index, k) === x ? [`${index}:${k}`] : [],
+    );
+    if (keys.length === 0) {
+      return;
+    }
+    this.unopenedChests.update(current => {
+      const next = new Set(current);
+      keys.forEach(key => next.delete(key));
+      return next;
+    });
+    // The walking player opened a chest: its gold flies out now.
+    this.spillGold(index);
   }
 
   /** The blank a spot answers in a `CLOZE`, for the template (see `blankOf`). */
@@ -1385,22 +1800,49 @@ export class ArcadeWalkwayComponent {
    * @returns the word, or null when the hole is empty
    */
   plankIn(index: number, gap: number): string | null {
-    const option = placedPlank(this.answers()[this.questions()[index].itemVersionId], gap);
+    const option = placedPlank(this.visibleSceneAnswer(index), gap);
     const plank = this.stations()[index]?.spots.find(
       spot => spot.kind === 'plank' && spot.gap === gap && spot.option === option,
     );
     return plank?.kind === 'plank' ? plank.label : null;
   }
 
-  /**
-   * Whether a plank still lies on the floor: not in its hole, nor in the player's hands.
-   * @param index the question, from 0
-   * @param plank the plank
-   * @returns true when it is drawn on the floor
-   */
+  /** The reference painted on an inserted plank, or null while the hole is empty. */
+  plankCode(index: number, gap: number): string | null {
+    return this.plankIn(index, gap) === null
+      ? null
+      : optionLetter(placedPlank(this.visibleSceneAnswer(index), gap));
+  }
+
+  /** Only short references belong on scenery; full labels remain in the reading panels. */
+  propCode(index: number, spotIndex: number): string {
+    const spots = this.stations()[index]?.spots ?? [];
+    const spot = spots[spotIndex];
+    if (spot?.kind === 'door') return spot.letter;
+    if (spot?.kind === 'plank') return optionLetter(spot.option);
+    if (spot?.kind === 'item') return this.itemCode(index, spot.left) ?? '';
+    if (spot?.kind === 'scroll') return optionLetter(this.orderItems(index).indexOf(spot.item));
+    return '';
+  }
+
+  itemCode(index: number, item: string | null): string | null {
+    if (item === null) return null;
+    const items = (this.stations()[index]?.spots ?? []).flatMap(spot =>
+      spot.kind === 'item' ? [spot.left] : [],
+    );
+    return optionLetter(items.indexOf(item));
+  }
+
+  carriedCode(load: Carried): string {
+    return load.kind === 'plank'
+      ? optionLetter(load.option)
+      : (this.itemCode(load.question, load.left) ?? '');
+  }
+
+  /** Whether a plank still lies on the floor, outside its hole and the player's hands. */
   plankOnFloor(index: number, plank: PlankSpot): boolean {
     const inHands = this.carriesPlank(index, plank.gap, plank.option);
-    const placed = placedPlank(this.answers()[this.questions()[index].itemVersionId], plank.gap);
+    const placed = placedPlank(this.visibleSceneAnswer(index), plank.gap);
     return !inHands && placed !== plank.option;
   }
 
@@ -1454,8 +1896,17 @@ export class ArcadeWalkwayComponent {
    * @returns its width in px
    */
   layerWidth(depth: number): number {
+    if (this.art().key === 'CEMETERY' && depth === 1) {
+      // End the actual grass/soil layer at the same shore where the dock's water starts.
+      return Math.max(
+        0,
+        this.doorX() +
+          cemeteryShoreOffset(this.viewportWidth(), this.viewportHeight()) +
+          REVIEW_LEFT_REACH,
+      );
+    }
     const travel = Math.max(this.worldWidth() - this.viewportWidth(), 0) * depth;
-    return Math.ceil(travel + this.viewportWidth()) + 2;
+    return Math.ceil(travel + this.viewportWidth()) + REVIEW_LEFT_REACH + 2;
   }
 
   /**
@@ -1545,8 +1996,21 @@ export class ArcadeWalkwayComponent {
    * @param event the key pressed on the scene
    */
   onKeyDown(event: KeyboardEvent): void {
+    if (this.rescueActive()) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        this.finishSpecialFinale();
+      }
+      return;
+    }
     // The keys of the page's own control over the scene (the view switch) are not the player's.
     if (!this.interactive() || this.fromSceneCorner(event)) {
+      return;
+    }
+    // In the correction the side arrows walk the questions, whoever is walking the scene.
+    if (this.reviewIndex() !== null && (LEFT_KEYS.has(event.key) || RIGHT_KEYS.has(event.key))) {
+      event.preventDefault();
+      this.moveReview(LEFT_KEYS.has(event.key) ? -1 : 1);
       return;
     }
     if (this.busy()) {
@@ -1556,10 +2020,16 @@ export class ArcadeWalkwayComponent {
           this.cancelExit();
         } else if (this.machineIndex() !== null) {
           this.closeMachine();
+        } else if (this.choiceIndex() !== null) {
+          this.closeChoiceSelector();
         } else {
           this.closeDialog();
         }
       }
+      return;
+    }
+    if (this.autopilot()) {
+      // The player walks by itself: the arrows and E do nothing, only Escape in a dialog does.
       return;
     }
     if (event.key === 'Escape' && this.signIndex() !== null) {
@@ -1600,7 +2070,7 @@ export class ArcadeWalkwayComponent {
 
   /** Applies one touch-control direction and starts the existing movement frame loop. */
   setTouchDirection(direction: number): void {
-    if (this.submitted()) {
+    if (this.submitted() || this.choiceIndex() !== null) {
       return;
     }
     this.direction.set(direction);
@@ -1701,7 +2171,7 @@ export class ArcadeWalkwayComponent {
    * is where the answers are reviewed.
    */
   interact(): void {
-    if (this.submitted()) {
+    if (this.submitted() || this.choiceIndex() !== null) {
       return;
     }
     const near = this.nearby();
@@ -1754,7 +2224,9 @@ export class ArcadeWalkwayComponent {
    * @param index the question, from 0
    */
   private talkOrShowSign(index: number): void {
-    if (this.wholeMachine(index) !== null) {
+    if (this.autopilot()) {
+      this.openDialog(index);
+    } else if (this.wholeMachine(index) !== null) {
       // A machine for the whole question opens from its character, with no desk to walk to.
       // Frozen when it is locked, so the answer can still be read.
       this.machineIndex.set(index);
@@ -1786,7 +2258,8 @@ export class ArcadeWalkwayComponent {
       return;
     }
     if (spot.kind === 'door') {
-      this.answerSpot(index, blankOf(spot), spot.response);
+      if (spot.options) this.openChoiceSelector(index);
+      else this.answerSpot(index, blankOf(spot), spot.response);
     } else if (spot.kind === 'plank') {
       this.carried.set(
         this.carriesPlank(index, spot.gap, spot.option)
@@ -1853,7 +2326,7 @@ export class ArcadeWalkwayComponent {
    * @returns true when it is drawn on the floor
    */
   itemOnFloor(index: number, left: string): boolean {
-    const response = this.answers()[this.questions()[index].itemVersionId];
+    const response = this.visibleSceneAnswer(index);
     const onPedestal = this.pedestals(index).some(right => occupantOf(response, right) === left);
     return !onPedestal && !this.carriesItem(index, left);
   }
@@ -1865,7 +2338,15 @@ export class ArcadeWalkwayComponent {
    * @returns the left element on it, or null when it is empty
    */
   occupant(index: number, right: string): string | null {
-    return occupantOf(this.answers()[this.questions()[index].itemVersionId], right);
+    return occupantOf(this.visibleSceneAnswer(index), right);
+  }
+
+  /** Keeps the saved answer intact while the scene reveals its objects one at a time. */
+  private visibleSceneAnswer(index: number): unknown {
+    const replay = this.answerReplay() ?? this.dialogScene();
+    return replay?.question === index
+      ? replay.response
+      : this.answers()[this.questions()[index].itemVersionId];
   }
 
   /**
@@ -1931,6 +2412,10 @@ export class ArcadeWalkwayComponent {
    * @returns the elements collected, in order
    */
   collectedOf(index: number): readonly string[] {
+    const replay = this.answerReplay() ?? this.dialogScene();
+    if (replay?.question === index) {
+      return replay.collected;
+    }
     const items = this.orderItems(index);
     const saved = savedOrder(this.answers()[this.questions()[index].itemVersionId], items);
     const local = this.collected()[index];
@@ -2043,21 +2528,26 @@ export class ArcadeWalkwayComponent {
     const response = this.answers()[this.questions()[index].itemVersionId];
     const carried = this.carried();
     if (spot.kind === 'door') {
+      if (spot.options) {
+        return say(isChosen(spot, response) ? 'checkpointChange' : 'checkpointOpen');
+      }
       return isChosen(spot, response)
-        ? say('doorChosen', { letter: spot.letter, label: spot.label })
-        : say('doorEnter', { letter: spot.letter, label: spot.label });
+        ? say('doorChosen', { letter: spot.letter, label: this.propCode(index, spotIndex) })
+        : say('doorEnter', { letter: spot.letter, label: this.propCode(index, spotIndex) });
     }
     if (spot.kind === 'plank') {
       return this.carriesPlank(index, spot.gap, spot.option)
-        ? say('plankDrop', { label: spot.label })
-        : say('plankGrab', { label: spot.label });
+        ? say('plankDrop', { label: this.propCode(index, spotIndex) })
+        : say('plankGrab', { label: this.propCode(index, spotIndex) });
     }
     if (spot.kind === 'item') {
       if (this.carriesItem(index, spot.left)) {
-        return say('itemDrop', { item: spot.left });
+        return say('itemDrop', { item: this.propCode(index, spotIndex) });
       }
       const on = this.pedestalOf(index, spot.left);
-      return on ? say('itemOn', { place: on }) : say('itemGrab', { item: spot.left });
+      return on
+        ? say('itemOn', { place: on })
+        : say('itemGrab', { item: this.propCode(index, spotIndex) });
     }
     if (spot.kind === 'pedestal') {
       const holder = this.occupant(index, spot.right);
@@ -2066,16 +2556,22 @@ export class ArcadeWalkwayComponent {
           return say('wrongPlace');
         }
         return holder
-          ? say('pedestalSwap', { holder, carried: carried.label, letter: spot.letter })
-          : say('pedestalPut', { carried: carried.label, letter: spot.letter });
+          ? say('pedestalSwap', {
+              holder: this.itemCode(index, holder) ?? '',
+              carried: this.carriedCode(carried),
+              letter: spot.letter,
+            })
+          : say('pedestalPut', { carried: this.carriedCode(carried), letter: spot.letter });
       }
-      return holder ? say('pedestalTake', { holder, letter: spot.letter }) : say('pedestalBring');
+      return holder
+        ? say('pedestalTake', { holder: this.itemCode(index, holder) ?? '', letter: spot.letter })
+        : say('pedestalBring');
     }
     if (spot.kind === 'scroll') {
       const collected = this.collectedOf(index);
       const place = collected.indexOf(spot.item);
       return place === -1
-        ? say('scrollCollect', { item: spot.item, n: collected.length + 1 })
+        ? say('scrollCollect', { item: this.propCode(index, spotIndex), n: collected.length + 1 })
         : say('scrollDone', { n: place + 1 });
     }
     if (spot.kind === 'altar') {
@@ -2086,11 +2582,13 @@ export class ArcadeWalkwayComponent {
         return say('wrongPlace');
       }
       return carried.question === index && carried.gap === spot.gap
-        ? say('plankPut', { carried: carried.label })
+        ? say('plankPut', { carried: this.carriedCode(carried) })
         : say('plankOther');
     }
     const word = this.plankIn(index, spot.gap);
-    return word ? say('plankTake', { word }) : say('plankBring');
+    return word
+      ? say('plankTake', { word: this.plankCode(index, spot.gap) ?? '' })
+      : say('plankBring');
   }
 
   private emitAnswer(index: number, response: unknown): void {
@@ -2117,21 +2615,208 @@ export class ArcadeWalkwayComponent {
     this.direction.set(0);
     this.climb.set(0);
     this.stopWalking();
-    // The kit's confirmation moves the focus in by itself, onto "Seguir jugando".
+    // The kit's confirmation moves the focus in by itself, onto "Seguir jugando"; the panel of
+    // the autopilot is ours, so the focus goes in by hand.
     this.confirmingExit.set(true);
+    afterNextRender(() => this.exitBox()?.nativeElement.focus(), { injector: this.injector });
   }
 
-  /** "Entregar": the page submits. */
-  confirmExit(): void {
+  /** Whether the student can go back to any question: only in `FREE`, and while the attempt is open. */
+  readonly canJump = computed(
+    () =>
+      this.autopilot() &&
+      this.navigation() === 'FREE' &&
+      !this.submitted() &&
+      !this.disabled() &&
+      this.answerReplay() === null,
+  );
+
+  /** One chip of the HUD per question: answered or not, and the one the player is at. */
+  readonly questionChips = computed(() => {
+    const at = this.openIndex() ?? this.reachedQuestion();
+    return this.questions().map((question, index) => ({
+      number: index + 1,
+      answered: this.isAnswered(question.itemVersionId),
+      current: index === at,
+      // Each chip takes its mark when the tour reaches its character, not all at once.
+      outcome: this.outcomeOf(index),
+    }));
+  });
+
+  /**
+   * Walks to any question by itself from wherever the player is: closes the dialog or the exit
+   * panel that is open and stops the walk in progress. Only in `FREE`.
+   * @param index the question, from 0
+   */
+  jumpTo(index: number): void {
+    if (!this.canJump() || this.isLocked(index)) {
+      return;
+    }
+    const open = this.openIndex();
+    if (open !== null) {
+      this.markVisited(open);
+      this.openIndex.set(null);
+    }
     this.confirmingExit.set(false);
-    this.exit.emit();
+    this.stopAutoWalk();
+    // HUD numbers are direct shortcuts, independent of ladders and intermediate platforms.
+    this.placeOnGround(this.questionStandX(index, -1));
+    this.facingLeft.set(false);
+    this.openDialog(index);
+  }
+
+  /** Whether the closing scene of the delivery is playing: the result waits for it. */
+  readonly closing = signal(false);
+
+  readonly rescuePending = signal(false);
+  readonly hasSpecialFinale = computed(() =>
+    ['ZOMBIE', 'DESERT', 'CEMETERY', 'SNOW', 'PIRATE_ISLAND', 'JAPAN', 'LAVA', 'SPACE'].includes(
+      this.art().key,
+    ),
+  );
+  readonly rescueActive = signal(false);
+  private readonly lavaCurtainSkipped = signal(false);
+  private rescueSawSending = false;
+  private readonly rescueSkipButton = viewChild<ElementRef<HTMLButtonElement>>('rescueSkip');
+  /** Whole art pixels, capped so the helicopter fits narrow viewports. */
+  readonly rescuePixel = computed(() =>
+    Math.max(1, Math.floor(Math.min(this.viewportHeight() / 176, this.viewportWidth() / 230))),
+  );
+
+  finishSpecialFinale(): void {
+    if (
+      this.art().key === 'LAVA' &&
+      this.rescuePending() &&
+      (!this.submitted() || (this.outcomes() === null && !this.emptySubmission()))
+    ) {
+      this.lavaCurtainSkipped.set(true);
+      this.rescueActive.set(false);
+      this.scene()?.nativeElement.focus();
+      return;
+    }
+    this.rescueActive.set(false);
+    this.rescuePending.set(false);
+    this.entering.set(true);
+    this.closing.set(false);
     this.scene()?.nativeElement.focus();
+  }
+
+  /** Where the envelope starts, for the template. */
+  protected readonly handHeight = ENVELOPE_HAND_CQH;
+
+  /** Whether the envelope is on its way to the slot of the finale. */
+  readonly posting = signal(false);
+
+  /** Whether the envelope already went in, so the finale is lit. */
+  private readonly landed = signal(false);
+
+  /**
+   * Whether the finale shows its lit picture: after the envelope went in, or once the quiz is handed
+   * in. A finale without an envelope lights as soon as the delivery starts, as the door opens.
+   */
+  readonly finaleLit = computed(() => {
+    const finale = this.art().finale;
+    if (!finale?.imageLit) {
+      return false;
+    }
+    if (finale.envelope) {
+      return this.landed() || (this.submitted() && !this.posting() && !this.closing());
+    }
+    return this.submitted() || this.closing();
+  });
+
+  /** Whether the player already went into the door. */
+  private readonly entering = signal(false);
+
+  /** Whether the player is out of sight, gone through the door of a delivery. */
+  readonly playerGone = computed(() => this.entering() && (this.closing() || this.submitted()));
+
+  /**
+   * "Entregar": the page submits. With the autopilot the player also goes on through the door and
+   * fades into it, and the result waits for that, so the scene closes before the grade shows.
+   */
+  confirmExit(): void {
+    if (
+      this.hasSpecialFinale() &&
+      (this.rescuePending() || this.rescueActive() || this.submitted())
+    )
+      return;
+    this.confirmingExit.set(false);
+    this.emptySubmission.set(this.questions().length > 0 && this.answeredCount() === 0);
+    if (this.hasSpecialFinale()) {
+      this.stopWalking();
+      this.stopAutoWalk();
+      this.rescueSawSending = false;
+      this.closing.set(true);
+      this.rescuePending.set(true);
+      this.lavaCurtainSkipped.set(false);
+      if (this.art().key === 'LAVA' && !this.prefersReducedMotion()) {
+        this.rescueActive.set(true);
+        afterNextRender(() => this.rescueSkipButton()?.nativeElement.focus(), {
+          injector: this.injector,
+        });
+      }
+      this.exit.emit();
+      afterNextRender(
+        () => {
+          if (this.rescuePending() && !this.submitted() && this.delivery() === 'idle') {
+            this.rescuePending.set(false);
+            this.rescueActive.set(false);
+            this.lavaCurtainSkipped.set(false);
+            this.closing.set(false);
+          }
+        },
+        { injector: this.injector },
+      );
+      return;
+    }
+    this.exit.emit();
+    if (this.autopilot()) {
+      this.closing.set(true);
+      if (this.art().finale?.envelope) {
+        this.postEnvelope();
+        return;
+      }
+      this.autoWalkTo(
+        this.doorX() + DOOR_ENTER_PX,
+        () => {
+          this.entering.set(true);
+          this.enactTimer = setTimeout(() => this.closing.set(false), DOOR_FADE_MS);
+        },
+        EXIT_LEG_SECONDS,
+      );
+      return;
+    }
+    this.scene()?.nativeElement.focus();
+  }
+
+  /**
+   * The delivery to a mailbox: the player stays where it is and posts the envelope, the slot lights
+   * when it goes in, and the result waits a moment for the lit slot to be seen.
+   */
+  private postEnvelope(): void {
+    this.landed.set(false);
+    this.posting.set(true);
+    this.enactTimer = setTimeout(() => {
+      this.landed.set(true);
+      this.posting.set(false);
+      this.enactTimer = setTimeout(() => this.closing.set(false), SLOT_LIT_HOLD_MS);
+    }, ENVELOPE_MS);
   }
 
   /** "Seguir jugando" or Esc: back to the walkway, in front of the door. */
   cancelExit(): void {
     this.confirmingExit.set(false);
     this.scene()?.nativeElement.focus();
+    if (this.autopilot()) {
+      // Back to the first question left without an answer, when there is one to go back to.
+      const unanswered = this.questions().findIndex(
+        (question, index) => !this.isAnswered(question.itemVersionId) && !this.isLocked(index),
+      );
+      if (unanswered !== -1) {
+        this.goToQuestion(unanswered);
+      }
+    }
   }
 
   /**
@@ -2217,6 +2902,70 @@ export class ArcadeWalkwayComponent {
     }
   }
 
+  /** Abre el selector del cofre sin crear ni modificar una respuesta. */
+  openChoiceSelector(index: number): void {
+    const spot = this.stations()[index]?.spots[0];
+    if (spot?.kind !== 'door' || !spot.options || this.disabled() || this.isLocked(index)) return;
+    const saved = this.answers()[this.questions()[index].itemVersionId];
+    const position = spot.options.findIndex(
+      option => JSON.stringify(option.response) === JSON.stringify(saved),
+    );
+    this.choiceValue.set(position < 0 ? undefined : String(position));
+    this.direction.set(0);
+    this.stopWalking();
+    this.choiceIndex.set(index);
+    // The chest spills its gold as it opens, not when the answer is confirmed.
+    this.spillGold(index);
+  }
+
+  /** Confirma la opción por la misma ruta de guardado de las puertas anteriores. */
+  confirmChoice(): void {
+    const index = this.choiceIndex();
+    const position = Number(this.choiceValue());
+    const spot = index === null ? undefined : this.stations()[index]?.spots[0];
+    if (
+      index === null ||
+      this.choiceValue() === undefined ||
+      spot?.kind !== 'door' ||
+      !spot.options?.[position] ||
+      this.disabled() ||
+      this.isLocked(index)
+    )
+      return;
+    this.setChestsUnopened(index, false);
+    this.answerSpot(index, undefined, spot.options[position].response);
+    this.closeChoiceSelector();
+  }
+
+  /**
+   * Hace que el cofre de la pregunta tire su oro. Pasa una sola vez por pregunta: si en modo libre
+   * el alumno reabre el selector y cambia la elección, el cofre cambia pero no vuelve a tirar oro.
+   * @param index la pregunta, desde 0
+   */
+  private spillGold(index: number): void {
+    if (this.goldSpent.has(index)) {
+      return;
+    }
+    this.goldSpent.add(index);
+    this.sound.coins();
+    this.goldPlaying.update(current => new Set(current).add(index));
+    this.goldTimers.push(
+      setTimeout(() => {
+        this.goldPlaying.update(current => {
+          const next = new Set(current);
+          next.delete(index);
+          return next;
+        });
+      }, GOLD_MS),
+    );
+  }
+
+  /** Cierra el selector sin responder cuando no hubo confirmación. */
+  closeChoiceSelector(): void {
+    this.choiceIndex.set(null);
+    this.choiceValue.set(undefined);
+  }
+
   /**
    * The student sealed a text on the lectern: it is the answer, and the parchment closes.
    * A blank parchment is no answer, as in the dialog.
@@ -2243,8 +2992,43 @@ export class ArcadeWalkwayComponent {
     this.sound.setEnabled(!this.soundOn());
   }
 
+  /** The question whose "Omitir" is waiting for confirmation (only in `FORWARD_ONLY`), or null. */
+  readonly skipWarning = signal<number | null>(null);
+
+  /**
+   * Skips the open question without answering it. In `FREE` it only moves on: the student can come
+   * back whenever they want. In `FORWARD_ONLY` the first press warns that the question stays
+   * incomplete and is worth 0, and the second one moves on for good.
+   */
+  skipQuestion(): void {
+    const index = this.openIndex();
+    if (index === null || this.isAnswered(this.questions()[index].itemVersionId)) {
+      return;
+    }
+    if (this.navigation() === 'FORWARD_ONLY' && this.skipWarning() !== index) {
+      this.skipWarning.set(index);
+      return;
+    }
+    this.skipWarning.set(null);
+    this.closeDialog();
+  }
+
+  /** Goes back to the question from the warning of "Omitir". */
+  cancelSkip(): void {
+    this.skipWarning.set(null);
+  }
+
   /** Closes the dialog: the character counts as talked to. */
   closeDialog(): void {
+    if (this.reviewIndex() !== null) {
+      this.closeReview();
+      return;
+    }
+    // Escape on the warning of "Omitir" goes back to the question instead of locking it.
+    if (this.skipWarning() !== null) {
+      this.skipWarning.set(null);
+      return;
+    }
     const index = this.openIndex();
     if (index === null) {
       return;
@@ -2252,6 +3036,7 @@ export class ArcadeWalkwayComponent {
     this.markVisited(index);
     this.openIndex.set(null);
     this.scene()?.nativeElement.focus();
+    this.enactAnswer(index, () => this.resumeAutopilot(index));
   }
 
   /**
@@ -2276,21 +3061,19 @@ export class ArcadeWalkwayComponent {
     if (hole) {
       this.talkTo(hole.question);
     } else if (target === 'door') {
-      this.placeOnGround(this.doorX());
+      this.placeOnGround(this.exitStandX());
       this.scene()?.nativeElement.focus();
     } else {
       this.talkTo(target);
     }
   }
 
-  /**
-   * Jumps in front of a character and talks to it as E does: its sign, or its dialog. A sign
-   * takes no focus, so the scene gets it back from the button and the keys move the player.
-   * @param index the question, from 0
-   */
+  /** Salta al lado del personaje desde el lado de llegada y abre su cartel o diálogo. */
   private talkTo(index: number): void {
-    this.placeOnGround(this.npcX(index) - TALK_RANGE / 2);
-    this.facingLeft.set(false);
+    const npc = this.npcX(index);
+    const side = this.playerX() <= npc ? -1 : 1;
+    this.placeOnGround(this.questionStandX(index, side));
+    this.facingLeft.set(side > 0);
     this.talkOrShowSign(index);
     if (this.signIndex() === index) {
       this.scene()?.nativeElement.focus();
@@ -2312,9 +3095,16 @@ export class ArcadeWalkwayComponent {
     }
     const before = this.anchors();
     const x = this.playerX();
+    const conversation = this.openIndex();
+    const conversationX = conversation === null ? null : this.npcX(conversation);
     this.viewportWidth.set(width);
     if (height > 0) {
       this.viewportHeight.set(height);
+    }
+    if (conversation !== null && conversationX !== null) {
+      const side = x <= conversationX ? -1 : 1;
+      this.placeOnGround(this.questionStandX(conversation, side));
+      return;
     }
     const after = this.anchors();
     let nearest = 0;
@@ -2554,26 +3344,22 @@ export class ArcadeWalkwayComponent {
     });
   }
 
-  /**
-   * Takes the student to the detail of the attempt. Under review it goes through the pixel exit:
-   * the scene breaks up into blocks, the page moves to the detail behind them, and they clear.
-   * Under reduced motion, or for a graded attempt, it goes straight there.
-   */
+  /** Abre las respuestas enviadas encima de la escena, desde el cartel final. */
   seeDetail(): void {
-    clearTimeout(this.autoDetailTimer);
-    if (!this.awaitingReview() || this.prefersReducedMotion()) {
-      this.detail.emit();
-      return;
-    }
-    if (this.pixelPhase() !== 'idle') {
-      return;
-    }
-    this.pixelPhase.set('cover');
-    this.pixelTimer = setTimeout(() => {
-      this.detail.emit();
-      this.pixelPhase.set('reveal');
-      this.pixelTimer = setTimeout(() => this.pixelPhase.set('idle'), PIXEL_REVEAL_MS);
-    }, PIXEL_COVER_MS);
+    if (!this.rescueActive() && this.tourDone() && this.questions().length > 0)
+      this.reviewIndex.set(0);
+  }
+
+  /** Cierra el panel; la directiva de foco devuelve el teclado al cartel final. */
+  closeReview(): void {
+    this.reviewIndex.set(null);
+  }
+
+  /** Navega sin salir de la lista de preguntas. */
+  moveReview(step: -1 | 1): void {
+    const index = this.reviewIndex();
+    if (index !== null)
+      this.reviewIndex.set(Math.max(0, Math.min(this.questions().length - 1, index + step)));
   }
 
   /** Ends the tour: the camera follows the player again and every outcome shows. */
@@ -2583,6 +3369,11 @@ export class ArcadeWalkwayComponent {
     this.tourDone.set(true);
     // Jumping back to the ship would hide the outcomes the tour just showed.
     this.tourHold.set(true);
+    if (this.emptySubmission()) {
+      afterNextRender(() => this.finishSign()?.nativeElement.focus({ preventScroll: true }), {
+        injector: this.injector,
+      });
+    }
   }
 
   private stopTour(): void {
@@ -2667,6 +3458,16 @@ export class ArcadeWalkwayComponent {
     this.playerLadder.set(null);
   }
 
+  /** Keeps the standing point on the character's platform, even with large sprites on tall screens. */
+  private questionStandX(index: number, side: -1 | 1): number {
+    const npc = this.npcX(index);
+    const desired = npc + side * this.talkDistance();
+    const platform = this.terrain().segments.find(
+      segment => segment.from <= npc && npc < segment.to,
+    );
+    return platform ? Math.max(platform.from + 1, Math.min(platform.to - 1, desired)) : desired;
+  }
+
   /**
    * Whether the player is at the height of a point of the walkway, so the point is in reach.
    * @param x the point, in px
@@ -2691,6 +3492,293 @@ export class ArcadeWalkwayComponent {
       this.playerX(),
       this.navigation(),
     );
+  }
+
+  /** Whether the automatic walk already started: it starts once, then the dialogs resume it. */
+  private autoStarted = false;
+
+  private autoFrame: number | null = null;
+
+  private enactTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /**
+   * Walks to the next character still to talk to, or to the door. The start, the dialogs and the
+   * exit confirmation call it to keep the player going by itself.
+   */
+  private resumeAutopilot(afterIndex?: number): void {
+    if (!this.autopilot() || this.submitted() || this.busy() || this.autoFrame !== null) {
+      return;
+    }
+    // Finishing the last question leads to submission; earlier omissions remain in its warning.
+    const target = afterIndex === this.questions().length - 1 ? 'door' : this.nextTarget();
+    if (target === 'door') {
+      this.autoWalkTo(this.exitStandX(), () => this.askToExit());
+    } else {
+      this.goToQuestion(target);
+    }
+  }
+
+  /**
+   * Walks to a character by itself and opens its dialog there. A question already fixed (in
+   * `FORWARD_ONLY`) cannot be gone back to.
+   * @param index the question, from 0
+   */
+  goToQuestion(index: number): void {
+    if (this.submitted() || this.isLocked(index) || this.autoFrame !== null) {
+      return;
+    }
+    this.autoWalkTo(
+      this.questionStandX(index, -1),
+      () => this.openDialog(index),
+      undefined,
+      () => this.questionStandX(index, -1),
+    );
+  }
+
+  /**
+   * Moves the player along the walkway to a point, jogging, then runs `arrive`. The walk keeps
+   * the student's speed but never lasts longer than its limit, so a far character is not far.
+   * @param x where the player ends, in world pixels
+   * @param arrive what happens once there
+   * @param seconds the longest the walk takes; the leg's usual limit when left out
+   * @param target recalculates an anchored destination when the scene is resized during the walk
+   */
+  private autoWalkTo(x: number, arrive: () => void, seconds?: number, target?: () => number): void {
+    this.stopAutoWalk();
+    const limit = seconds ?? AUTO_LEG_SECONDS;
+    const distance = Math.abs(x - this.playerX());
+    if (
+      distance < 1 ||
+      typeof requestAnimationFrame === 'undefined' ||
+      this.prefersReducedMotion()
+    ) {
+      this.placeOnGround(x);
+      arrive();
+      return;
+    }
+    const speed = Math.max(SPEED * this.speedFactor(), distance / limit);
+    let last = performance.now();
+    let stalled = 0;
+    const step = (time: number): void => {
+      // A long pause (a hidden tab) must not teleport the player.
+      const seconds = Math.min((time - last) / 1000, 0.05);
+      last = time;
+      const before = this.playerX();
+      const destination = target?.() ?? x;
+      const moved = this.autoStep(destination, speed, seconds);
+      stalled = moved ? 0 : stalled + 1;
+      if (moved === null || stalled > AUTO_STALL_FRAMES) {
+        // Nothing can bring the player there (no ladder, a wall): it is placed, not left stuck.
+        this.autoFrame = null;
+        this.direction.set(0);
+        this.placeOnGround(destination);
+        arrive();
+        return;
+      }
+      this.direction.set(
+        moved ? (this.playerX() === before ? 0 : Math.sign(destination - before)) : 0,
+      );
+      if (
+        this.playerMode() === 'walk' &&
+        this.playerLevel() === levelAt(this.terrain(), destination) &&
+        Math.abs(destination - this.playerX()) < 0.5
+      ) {
+        this.autoFrame = null;
+        this.direction.set(0);
+        this.placeOnGround(destination);
+        arrive();
+        return;
+      }
+      this.autoFrame = requestAnimationFrame(step);
+    };
+    this.autoFrame = requestAnimationFrame(step);
+  }
+
+  /**
+   * One frame of the automatic walk: the player walks along their level, goes to the foot of the
+   * ladder that leads up to the level of the goal and climbs it rung by rung, and falls down an
+   * edge when the goal is lower: the same rules as walking by hand, only the input is decided here.
+   * @param x where the walk ends, in world pixels
+   * @param speed the pace of the walk, in px per second
+   * @param seconds the time of the frame
+   * @returns whether the player moved (or is climbing or falling), or null when they cannot get there
+   */
+  private autoStep(x: number, speed: number, seconds: number): boolean | null {
+    const terrain = this.terrain();
+    const state = this.playerState();
+    const here = state.x;
+    const next = stepAutopilot(terrain, state, x, speed * seconds, seconds * this.speedFactor());
+    if (next === null) return null;
+    this.playerX.set(next.x);
+    this.playerLevel.set(next.level);
+    this.playerMode.set(next.mode);
+    this.playerLadder.set(next.ladder);
+    if (next.mode === 'walk' && next.x !== here) {
+      this.facingLeft.set(next.x < here);
+    }
+    return next.mode !== 'walk' || next.x !== here || next.level !== state.level;
+  }
+
+  private stopAutoWalk(): void {
+    clearTimeout(this.enactTimer);
+    if (this.autoFrame !== null) {
+      cancelAnimationFrame(this.autoFrame);
+      this.autoFrame = null;
+    }
+    this.direction.set(0);
+  }
+
+  /**
+   * Shows the answer of a question on the scene once its dialog closes: the player walks to the
+   * door (the chest) the student chose, or across the bridge they filled, stops a moment there, and
+   * then goes on. Scrolls are collected in the chosen order; crates and planks are carried to their places.
+   * @param index the question, from 0
+   * @param then what happens once the answer was shown
+   */
+  private enactAnswer(index: number, then: () => void): void {
+    const stops = this.answerStops(index);
+    const spots = this.stations()[index]?.spots ?? [];
+    const stopSpots = stops.map(x => spots.findIndex((_, spot) => this.spotX(index, spot) === x));
+    const response = this.answers()[this.questions()[index]?.itemVersionId];
+    const replaying = stops.length > 0;
+    if (replaying) {
+      this.carried.set(null);
+      this.answerReplay.set({ question: index, response: undefined, collected: [] });
+    }
+    this.dialogScene.set(null);
+    const visit = (k: number): void => {
+      if (k >= stops.length) {
+        if (replaying) {
+          if (spots.some(spot => spot.kind === 'scroll')) {
+            this.collected.update(current => ({
+              ...current,
+              [index]: savedOrder(response, this.orderItems(index)),
+            }));
+          }
+          this.carried.set(null);
+          this.answerReplay.set(null);
+        }
+        this.setChestsUnopened(index, false);
+        then();
+        return;
+      }
+      this.autoWalkTo(
+        stops[k],
+        () => {
+          if (replaying) {
+            const spot = spots[stopSpots[k]];
+            if (spot?.kind === 'item') {
+              this.carried.set({
+                kind: 'item',
+                question: index,
+                left: spot.left,
+                label: spot.left,
+              });
+            } else if (spot?.kind === 'pedestal') {
+              const left = occupantOf(response, spot.right);
+              if (left !== null) {
+                this.answerReplay.update(replay => ({
+                  question: index,
+                  response: withDelivery(replay?.response, left, spot.right),
+                  collected: replay?.collected ?? [],
+                }));
+                this.carried.set(null);
+              }
+            } else if (spot?.kind === 'plank') {
+              this.carried.set({
+                kind: 'plank',
+                question: index,
+                gap: spot.gap,
+                option: spot.option,
+                label: spot.label,
+              });
+            } else if (spot?.kind === 'hole') {
+              const holes = spots.filter(candidate => candidate.kind === 'hole').length;
+              this.answerReplay.update(replay => ({
+                question: index,
+                response: withPlank(
+                  replay?.response,
+                  holes,
+                  spot.gap,
+                  placedPlank(response, spot.gap),
+                ),
+                collected: replay?.collected ?? [],
+              }));
+              this.carried.set(null);
+            } else if (spot?.kind === 'scroll') {
+              this.answerReplay.update(replay => ({
+                question: index,
+                response: replay?.response,
+                collected: [...(replay?.collected ?? []), spot.item],
+              }));
+            }
+          }
+          this.openChestsAt(index, this.spotX(index, stopSpots[k]));
+          this.enactTimer = setTimeout(() => visit(k + 1), ANSWER_PAUSE_MS / this.speedFactor());
+        },
+        undefined,
+        () => this.spotX(index, stopSpots[k]),
+      );
+    };
+    visit(0);
+  }
+
+  /**
+   * Whether a machine took its own answer: the whole one, or the one of its blank in a `CLOZE`.
+   * @param spot the machine's spot
+   * @param response the saved answer of the question
+   * @returns true when the machine has its answer
+   */
+  private machineAnswered(spot: Spot, response: unknown): boolean {
+    const gap = blankOf(spot);
+    return (gap === undefined ? response : clozeBlankResponse(response, gap)) !== undefined;
+  }
+
+  /**
+   * Where the player stops to show the answer of a question: each door the student chose and each
+   * hole of a bridge that has its plank, from left to right; then, for an ordering, each scroll in
+   * the order they gave; and for a matching, each object followed by the pedestal they put it on.
+   * @param index the question, from 0
+   * @returns the x of each stop, in world pixels, in the order the player visits them
+   */
+  private answerStops(index: number): number[] {
+    const station = this.stations()[index];
+    const response = this.answers()[this.questions()[index]?.itemVersionId];
+    if (!station || this.submitted() || response === undefined) {
+      return [];
+    }
+    const spots = station.spots;
+    const at = (spot: number): number => this.spotX(index, spot);
+    const crossed: number[] = [];
+    spots.forEach((spot, k) => {
+      if (
+        (spot.kind === 'door' && isChosen(spot, response)) ||
+        (spot.kind === 'plank' && placedPlank(response, spot.gap) === spot.option) ||
+        (spot.kind === 'hole' && placedPlank(response, spot.gap) !== -1) ||
+        (machineMechanic(spot) !== null && this.machineAnswered(spot, response))
+      ) {
+        crossed.push(at(k));
+      }
+    });
+    const scrolls = spots.some(spot => spot.kind === 'scroll')
+      ? savedOrder(response, this.orderItems(index)).flatMap(item => {
+          const k = spots.findIndex(spot => spot.kind === 'scroll' && spot.item === item);
+          return k === -1 ? [] : [at(k)];
+        })
+      : [];
+    const delivered: number[] = [];
+    spots.forEach((spot, k) => {
+      const holder = spot.kind === 'pedestal' ? occupantOf(response, spot.right) : null;
+      if (holder === null) {
+        return;
+      }
+      const object = spots.findIndex(other => other.kind === 'item' && other.left === holder);
+      if (object !== -1) {
+        delivered.push(at(object));
+      }
+      delivered.push(at(k));
+    });
+    return [...crossed.sort((a, b) => a - b), ...scrolls, ...delivered];
   }
 
   private openDialog(index: number): void {

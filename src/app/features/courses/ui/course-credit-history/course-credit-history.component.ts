@@ -23,7 +23,6 @@ import { CreditAmountComponent } from '../../../../shared/ai-credits/ui/credit-a
 import {
   canRetryCourseCredits,
   courseCreditDomain,
-  courseCreditUsd,
 } from '../../data-access/course-ai-credit-context';
 import type { ProfessorCreditMovement } from '../../data-access/course-ai-credit.models';
 
@@ -65,8 +64,5 @@ export class CourseCreditHistoryComponent {
   readonly reservationKeys = ['original', 'currentHeld', 'releasedAmount'] as const;
   domain(value: string | null): string {
     return courseCreditDomain(value, this.i18n);
-  }
-  usd(value: string | null | undefined): string {
-    return courseCreditUsd(value ?? null, this.i18n);
   }
 }
