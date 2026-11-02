@@ -84,7 +84,7 @@ describe('MandatoryConditionsPanelComponent', () => {
     expect(text()).toContain(
       'Ningún peso, preset, perfil de la biblioteca ni criterio de IA puede desactivar',
     );
-    expect(text()).toContain('suman puntaje además de estas condiciones');
+    expect(text()).toContain('solo suman puntaje');
   });
 
   it('offers no control that could switch the condition off', () => {

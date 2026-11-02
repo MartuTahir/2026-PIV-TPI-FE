@@ -24906,8 +24906,7 @@
         "failed": "não pôde ser lida ou calculada por um problema do serviço, não do código. Tente novamente mais tarde."
       },
       "lead": "Para ser aprovada, a tentativa deve cumprir as duas coisas, independentemente da nota.",
-      "cannotBeDisabled": "Nenhum peso, preset, perfil da biblioteca nem critério de IA pode desativar estas condições.",
-      "additionalScoring": "Os pesos e critérios abaixo somam nota além destas condições: é preciso cumprir ambas."
+      "cannotBeDisabled": "Nenhum peso, preset, perfil da biblioteca nem critério de IA pode desativar estas condições; os pesos e critérios abaixo só somam nota."
     },
     "plan": {
       "title": "Seu plano",

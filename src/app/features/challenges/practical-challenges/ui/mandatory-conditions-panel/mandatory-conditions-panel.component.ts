@@ -34,7 +34,6 @@ import { MandatoryConditionKind, ReferenceRunState } from '../../data-access/man
         <li>{{ 'rubricAuthoring.mandatory.' + kind() + '.condition2' | t }}</li>
       </ul>
       <p>{{ 'rubricAuthoring.mandatory.cannotBeDisabled' | t }}</p>
-      <p>{{ 'rubricAuthoring.mandatory.additionalScoring' | t }}</p>
       @if (referenceKey(); as key) {
         <p class="reference">
           <strong>{{ 'rubricAuthoring.mandatory.reference.label' | t }}</strong>

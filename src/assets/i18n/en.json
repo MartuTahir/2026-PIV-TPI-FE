@@ -24935,8 +24935,7 @@
         "failed": "could not be read or computed because of a service problem, not your code. Try again later."
       },
       "lead": "To pass, the attempt must meet both, whatever the score.",
-      "cannotBeDisabled": "No weight, preset, library profile or AI criterion can disable these conditions.",
-      "additionalScoring": "The weights and criteria below add scoring on top of these conditions: both must be met."
+      "cannotBeDisabled": "No weight, preset, library profile or AI criterion can disable these conditions; the weights and criteria below only add scoring."
     },
     "plan": {
       "title": "Your plan",

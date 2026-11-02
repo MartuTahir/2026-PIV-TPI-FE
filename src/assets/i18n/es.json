@@ -24935,8 +24935,7 @@
         "failed": "no se pudo leer o calcular por un problema del servicio, no del código. Reintentá más tarde."
       },
       "lead": "Para aprobar, el intento debe cumplir las dos cosas, sin importar el puntaje.",
-      "cannotBeDisabled": "Ningún peso, preset, perfil de la biblioteca ni criterio de IA puede desactivar estas condiciones.",
-      "additionalScoring": "Los pesos y criterios de abajo suman puntaje además de estas condiciones: hay que cumplir ambas cosas."
+      "cannotBeDisabled": "Ningún peso, preset, perfil de la biblioteca ni criterio de IA puede desactivar estas condiciones; los pesos y criterios de abajo solo suman puntaje."
     },
     "plan": {
       "title": "Tu plan",
