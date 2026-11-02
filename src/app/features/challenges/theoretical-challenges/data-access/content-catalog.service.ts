@@ -7,6 +7,7 @@ import { HttpGenericService } from '../../../../core/http';
 
 import {
   ComposeContentRequest,
+  DrawRule,
   ComposeQuestionRequest,
   ComposedContent,
   ChallengeHistoryEntry,
@@ -51,6 +52,7 @@ export class ContentCatalogService {
    * @param levelKind the shape of the arcade level (HU74)
    * @param shuffleQuestions whether each attempt draws its own question order (HU100)
    * @param courseCohortId HU51: the course cohort of the authoring context, if any
+   * @param drawRules question pool: the rules of a quiz where each student gets some of its questions
    * @returns the created content
    */
   compose(
@@ -61,6 +63,7 @@ export class ContentCatalogService {
     levelKind: LevelKind = 'WALKWAY',
     shuffleQuestions = false,
     courseCohortId?: string,
+    drawRules?: readonly DrawRule[],
   ): Observable<ComposedContent> {
     const request: ComposeContentRequest = {
       challengeId,
@@ -71,6 +74,8 @@ export class ContentCatalogService {
       shuffleQuestions,
       // HU51: the course the challenge is published in; the backend validates it with Cursos.
       ...(courseCohortId ? { courseCohortId } : {}),
+      // Question pool: absent keeps every question fixed, as before.
+      ...(drawRules?.length ? { drawRules: [...drawRules] } : {}),
     };
     // The composer shows every composition failure on the page (HU51 adds the course ones).
     return this.httpService.post<ComposedContent, ComposeContentRequest>(CONTENTS_PATH, request, {

@@ -6109,6 +6109,27 @@
       "replacedMeanwhile": "Otro guardado cambió este cuestionario mientras lo editabas y no lo pisamos. Volvé a abrirlo para ver la versión vigente.",
       "conflict": "No pudimos guardar el cuestionario con su estado actual. Volvé a abrirlo desde el desafío para consultar su estado."
     },
+    "draw": {
+      "label": "Sortear preguntas por alumno",
+      "help": "Cada alumno recibe una selección distinta de las preguntas cargadas, en orden aleatorio. Los puntos se reparten solos entre las que recibe.",
+      "helpLabel": "Más información",
+      "helpSplit": "Los puntos del cuestionario se dividen en partes iguales entre las preguntas que recibe cada alumno.",
+      "helpAll": "Si recibe todas, nadie tiene preguntas distintas: solo cambia el orden.",
+      "unsupportedHelp": "Este cuestionario tiene preguntas fijas junto con sorteadas, o varios grupos de sorteo. Se creó fuera del compositor y acá no se puede activar ni cambiar el sorteo.",
+      "openNotice": "Hay preguntas abiertas que no pueden entrar al sorteo.",
+      "openHelp": "Las abiertas las corrige el profesor. Si una estuviera en el sorteo, un alumno al que no le tocó quedaría esperando una corrección que no existe. Por ahora solo se admiten las que se corrigen solas.",
+      "openNotAllowed": "Las preguntas abiertas ({{ positions }}) no pueden entrar al sorteo. Quitalas del cuestionario.",
+      "removeOpen": "Quitar las abiertas",
+      "excluded": "Quitala para poder sortear",
+      "each": "Cada alumno recibe",
+      "of": "de {{ total }} preguntas",
+      "fewer": "Una pregunta menos por alumno",
+      "more": "Una pregunta más por alumno",
+      "share": "Cada pregunta vale {{ points }} puntos.",
+      "panelLabel": "Preguntas por alumno",
+      "reviewValue": "Sorteo: {{ count }} de {{ total }} por alumno",
+      "splitDoesNotFit": "Con {{ count }} preguntas por alumno los puntos no se pueden repartir en partes iguales y sumar el total. Probá con otra cantidad."
+    },
     "mode": {
       "navigation": "Navegación",
       "navigationFree": "Libre",
