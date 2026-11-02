@@ -452,6 +452,15 @@ describe('GoalFormComponent', () => {
     expect(component.fieldError('title')).toBe('El título ya está en uso');
   });
 
+  it('draws Cancelar as a ghost button, not as a quiet one', () => {
+    const cancel = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.actions button'),
+    ).find(button => button.textContent?.includes('Cancelar'));
+
+    expect(cancel?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(cancel?.classList.contains('tpi-btn-quiet')).toBe(false);
+  });
+
   it('emits cancelled when cancel action is triggered', () => {
     let cancelled = false;
     component.cancelled.subscribe(() => (cancelled = true));

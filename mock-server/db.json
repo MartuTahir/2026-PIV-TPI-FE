@@ -101,6 +101,18 @@
       "created_at": "2026-01-09T10:00:00Z"
     }
   ],
+  "organizations": [
+    {
+      "id": "6f1c2a40-7d3b-4c8e-9a51-0b2e7f4d1a10",
+      "slug": "tup",
+      "name": "Tecnológica Universitaria Provincial",
+      "display_name": null,
+      "logo_url": null,
+      "primary_color": null,
+      "access_methods": ["PASSWORD"],
+      "self_registration": false
+    }
+  ],
   "whitelist": [
     {
       "id": "w1",
@@ -128,7 +140,16 @@
     }
   ],
   "terms": {
-    "version": "2026.1",
-    "texto": "Términos y condiciones de uso de la plataforma (texto de referencia para desarrollo local)."
+    "version_code": "2026.1",
+    "effective_from": "2026-01-01T00:00:00Z",
+    "enforcement_date": null,
+    "change_summary": "Versión de referencia para desarrollo local.",
+    "sections": {
+      "STUDENT": "Términos y condiciones de uso de la plataforma (texto de referencia para desarrollo local).",
+      "PROFESSOR": "Términos y condiciones de uso de la plataforma (texto de referencia para desarrollo local).",
+      "GESTOR": "Términos y condiciones de uso de la plataforma (texto de referencia para desarrollo local).",
+      "ADMIN": "Términos y condiciones de uso de la plataforma (texto de referencia para desarrollo local)."
+    },
+    "scheduled": null
   }
 }

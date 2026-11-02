@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+
+import { ChestEditorPrize } from './chest-editor-form';
+import { ChestEditorOfferInfo, chestEditorPrizeItems } from './chest-editor-prizes';
+import { ChestPrizeResponse } from './chest.models';
+
+describe('chestEditorPrizeItems (US-14145, #14154)', () => {
+  const prize = (id: number, sourceOfferId: number): ChestEditorPrize => ({
+    id,
+    sourceOfferId,
+    rarity: 'RARE',
+    suggestedRarity: 'RARE',
+    isCustomRarity: false,
+  });
+  const offer = (
+    overrides: Partial<ChestEditorOfferInfo> & { id: number },
+  ): ChestEditorOfferInfo => ({
+    name: `Oferta ${overrides.id}`,
+    itemType: 'SHIELD',
+    icon: { shape: 2, variant: 'azure' },
+    blockedReason: null,
+    ...overrides,
+  });
+  const saved = (
+    overrides: Partial<ChestPrizeResponse> & { sourceOfferId: number },
+  ): ChestPrizeResponse => ({
+    prizeId: overrides.sourceOfferId * 10,
+    rewardKind: 'ITEM',
+    position: 0,
+    rarity: 'COMMON',
+    suggestedRarity: 'COMMON',
+    probability: 100,
+    itemValue: 50,
+    itemType: 'LIFE',
+    name: `Copia ${overrides.sourceOfferId}`,
+    livesGranted: 1,
+    ...overrides,
+  });
+
+  it('shows a new prize by the offer as it is today', () => {
+    const [item] = chestEditorPrizeItems([prize(1, 5)], [], [offer({ id: 5, name: 'Escudo' })]);
+
+    expect(item).toEqual({
+      id: 1,
+      sourceOfferId: 5,
+      name: 'Escudo',
+      kind: 'shield',
+      icon: { shape: 2, variant: 'azure' },
+      rarity: 'RARE',
+      blockedReason: null,
+    });
+  });
+
+  it('shows a saved prize by its frozen copy, even when the offer changed', () => {
+    const [item] = chestEditorPrizeItems(
+      [prize(1, 5)],
+      [saved({ sourceOfferId: 5, name: 'Vida (copia)', iconShape: 3, iconVariant: 'emerald' })],
+      [offer({ id: 5, name: 'Escudo editado', blockedReason: 'INCOMPLETE' })],
+    );
+
+    expect(item).toMatchObject({
+      name: 'Vida (copia)',
+      kind: 'heart',
+      icon: { shape: 3, variant: 'emerald' },
+      blockedReason: null,
+    });
+  });
+
+  it('keeps a saved prize whose offer left the catalog', () => {
+    const [item] = chestEditorPrizeItems([prize(1, 9)], [saved({ sourceOfferId: 9 })], []);
+
+    expect(item).toMatchObject({ name: 'Copia 9', blockedReason: null });
+  });
+
+  it('blocks a saved copy of a boost by duration, whatever the offer says today', () => {
+    const [item] = chestEditorPrizeItems(
+      [prize(1, 6)],
+      [saved({ sourceOfferId: 6, itemType: 'BOOST_XP', boostMode: 'TTL', multiplier: 2 })],
+      [offer({ id: 6, itemType: 'BOOST_XP' })],
+    );
+
+    expect(item.blockedReason).toBe('TTL_BOOST');
+  });
+
+  it('keeps the order of the editor prizes', () => {
+    const items = chestEditorPrizeItems(
+      [prize(3, 2), prize(1, 1)],
+      [],
+      [offer({ id: 1 }), offer({ id: 2 })],
+    );
+
+    expect(items.map(i => i.id)).toEqual([3, 1]);
+  });
+});

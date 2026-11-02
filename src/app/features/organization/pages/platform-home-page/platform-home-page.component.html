@@ -1,4 +1,4 @@
-<app-page [title]="'organization.platform.title' | t">
+<app-page [title]="'organization.platform.title' | t" [subtitle]="summary()">
   @if (!canRead()) {
     <generic-empty-state
       [title]="'organization.platform.readDeniedTitle' | t"
@@ -35,6 +35,15 @@
       <generic-callout tone="warning" [title]="'organization.platform.incompleteTitle' | t">
         {{ incompleteDescription() }}
       </generic-callout>
+    }
+    @if (attention().groups.length > 0) {
+      <app-organization-attention-list
+        [groups]="attention().groups"
+        [canEditBrand]="canEditBrand()"
+        [canSuspend]="canSuspend()"
+        [busyId]="mutatingId()"
+        (reactivate)="reactivateFromList($event)"
+      />
     }
     <div class="toolbar" role="search">
       <generic-search-field
@@ -92,9 +101,18 @@
         [caption]="'organization.platform.listLabel' | t"
       >
         <ng-template genericTableCell="name" let-row>
-          <span class="org-name">
-            <strong>{{ row['name'] }}</strong>
-            <code class="org-slug">{{ row['slug'] }}</code>
+          <span class="org-cell">
+            @if (organizationFromRow(row); as organization) {
+              <generic-avatar
+                size="sm"
+                [name]="brandName(organization)"
+                [src]="logoSrc(organization)"
+              />
+            }
+            <span class="org-name">
+              <strong>{{ row['name'] }}</strong>
+              <code class="org-slug">{{ row['slug'] }}</code>
+            </span>
           </span>
         </ng-template>
         <ng-template genericTableCell="status" let-row>

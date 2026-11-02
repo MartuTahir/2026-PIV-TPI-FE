@@ -7,6 +7,7 @@ import {
   inject,
   input,
   linkedSignal,
+  output,
   signal,
   untracked,
   viewChild,
@@ -49,10 +50,12 @@ import {
   RubricValidationState,
 } from '../../data-access/rubric-document.models';
 import { GRADING_PLAN_ENABLED } from '../../data-access/grading-plan.flag';
+import { mandatoryConditionKind, ReferenceRunState } from '../../data-access/mandatory-conditions';
 import { GradingPlanTabComponent } from '../grading-plan-tab/grading-plan-tab.component';
 import { LlmGradingRubricTabComponent } from '../llm-grading-rubric-tab/llm-grading-rubric-tab.component';
 import { LlmPromptApprovalModalComponent } from '../llm-prompt-approval-modal/llm-prompt-approval-modal.component';
 import { LanguageCatalogNoticeComponent } from '../../ui/language-catalog-notice/language-catalog-notice.component';
+import { MandatoryConditionsPanelComponent } from '../../ui/mandatory-conditions-panel/mandatory-conditions-panel.component';
 import { RubricEditorComponent } from '../../ui/rubric-editor/rubric-editor.component';
 import { RubricLibraryPanelComponent } from '../rubric-library-panel/rubric-library-panel.component';
 
@@ -97,6 +100,7 @@ interface EvaluatorFailure {
     HelpHintComponent,
     LlmGradingRubricTabComponent,
     LlmPromptApprovalModalComponent,
+    MandatoryConditionsPanelComponent,
     RubricEditorComponent,
     RubricLibraryPanelComponent,
     TPipe,
@@ -159,6 +163,17 @@ interface EvaluatorFailure {
         </section>
       }
 
+      @if (mandatoryKind(); as kind) {
+        <!-- Same panel in every mode: no evaluator, weight or preset can switch the condition off. -->
+        <app-mandatory-conditions-panel
+          [kind]="kind"
+          [referenceRun]="referenceRun()"
+          [minComplexityImprovementPct]="minComplexityImprovementPct()"
+          [maxStyleRegressionPct]="maxStyleRegressionPct()"
+          (editPolicy)="editPolicy.emit()"
+        />
+      }
+
       @if (planMode) {
         <!-- The hybrid plan holds both kinds of evaluation: there is no evaluator to choose. -->
         <app-grading-plan-tab
@@ -177,6 +192,19 @@ interface EvaluatorFailure {
       } @else if (showLlm()) {
         <app-llm-grading-rubric-tab [challengeId]="challengeId()" (saved)="llmRubricSaved()" />
       } @else if (isReady()) {
+        @if (conflictNotice()) {
+          <generic-callout tone="warning" [title]="'rubricAuthoring.conflictNotice.title' | t">
+            <p>{{ 'rubricAuthoring.conflictNotice.body' | t }}</p>
+            <div action class="conflict-actions">
+              <generic-button variant="secondary" size="sm" (click)="loadCurrentRubric()">
+                {{ 'rubricAuthoring.gradingPlan.conflictLoad' | t }}
+              </generic-button>
+              <generic-button variant="quiet" size="sm" (click)="conflictNotice.set(false)">
+                {{ 'rubricAuthoring.gradingPlan.conflictKeep' | t }}
+              </generic-button>
+            </div>
+          </generic-callout>
+        }
         <app-rubric-editor
           [document]="service.document.value()!"
           [catalog]="service.catalog.value()!"
@@ -278,6 +306,12 @@ interface EvaluatorFailure {
       gap: 0.5rem;
     }
 
+    .conflict-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
     .evaluator-row {
       display: flex;
       align-items: center;
@@ -336,6 +370,16 @@ export class RubricAuthoringTabComponent {
   readonly language = input('JAVA');
   /** Challenge type, so the hybrid plan uses refactoring rubric metadata when it applies. */
   readonly challengeType = input<string | undefined>(undefined);
+  /** What the page knows of the reference run of the starter code, spelled out by the mandatory panel. */
+  readonly referenceRun = input<ReferenceRunState>('unknown');
+  /** Minimum complexity improvement the backend last reported for a refactoring draft, in percent. */
+  readonly minComplexityImprovementPct = input<number | null>(null);
+  /** Maximum style regression the backend last reported for a refactoring draft, in percent. */
+  readonly maxStyleRegressionPct = input<number | null>(null);
+  /** Asks the page to open the existing refactoring policy editor. */
+  readonly editPolicy = output<void>();
+  /** The mandatory condition of the challenge, decided only by its exact type; null for every other type. */
+  readonly mandatoryKind = computed(() => mandatoryConditionKind(this.challengeType()));
   /** The tab edits the hybrid grading plan instead of the legacy rubric (see the flag). */
   protected readonly planMode = inject(GRADING_PLAN_ENABLED);
 
@@ -428,6 +472,8 @@ export class RubricAuthoringTabComponent {
 
   /** Outcome of the last dry run for the rubric on screen. */
   readonly validation = signal<RubricValidationState>(IDLE_VALIDATION);
+  /** The rubric changed while it was edited: the teacher chooses what to keep. */
+  readonly conflictNotice = signal(false);
   /** The rubric in force has answered (or failed): only then is the descriptor final. */
   private readonly metadataSettled = computed(
     () => this.service.current.hasValue() || !!this.service.current.error(),
@@ -560,6 +606,15 @@ export class RubricAuthoringTabComponent {
   );
   /** Whether there is something to save or discard. */
   readonly isDirty = computed(() => this.pendingChanges() > 0);
+  /**
+   * The last save failure is shown only inside the tab (marked problems or a rejected plan), so a
+   * save started from another tab has to point here.
+   */
+  readonly saveFailureInline = computed(() =>
+    this.planMode
+      ? (this.planTab()?.saveFailureInline() ?? false)
+      : !this.showLlm() && this.validation().status === 'invalid',
+  );
   /** Shares the active editor's validation, including the problems the backend already found. */
   readonly canSaveChanges = computed(
     () =>
@@ -757,6 +812,12 @@ export class RubricAuthoringTabComponent {
     this.approvalOpen.set(true);
   }
 
+  /** After a conflict: drops the edits and shows the rubric the backend holds now. */
+  loadCurrentRubric(): void {
+    this.conflictNotice.set(false);
+    this.service.document.reload();
+  }
+
   /** Checks the rubric once more and then publishes it. */
   private savePublished(options?: RubricSaveOptions): void {
     const document = this.editor()?.builtDocument();
@@ -780,6 +841,7 @@ export class RubricAuthoringTabComponent {
       .subscribe({
         complete: () => {
           this.saving.set(false);
+          this.conflictNotice.set(false);
           // A published document is a new version of the challenge: no library profile is in force.
           this.library.current.reload();
           if (!options?.quietSuccess) this.toast.success(this.i18n.t('rubricAuthoring.saved'));
@@ -802,15 +864,15 @@ export class RubricAuthoringTabComponent {
   private handleSaveError(document: RubricDocument, error: unknown): void {
     this.saving.set(false);
     if (error instanceof RubricWriteError && error.status === 409) {
-      // The rubric changed meanwhile: read it again and show the stored one.
-      this.service.document.reload();
-      this.toast.warning(this.i18n.t('rubricAuthoring.conflict'));
+      // The rubric changed meanwhile. Reading it again would reset the draft and lose the edits:
+      // the teacher chooses between the current version and going on with the draft.
+      this.conflictNotice.set(true);
       return;
     }
     if (error instanceof RubricWriteError && error.issues.length > 0) {
-      // The problems are marked on the rubric itself, next to what has to change.
+      // The problems are marked on the rubric itself, next to what has to change: no toast
+      // repeats the summary callout.
       this.validation.set(this.failedCheck(document, error));
-      this.toast.error(this.i18n.t('rubricAuthoring.saveInvalid'));
       return;
     }
     // The backend text never reaches the toast (UUID-010). A 400 rejects the rubric itself (an

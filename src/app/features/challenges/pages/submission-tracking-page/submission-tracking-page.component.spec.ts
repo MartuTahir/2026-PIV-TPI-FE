@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { ApiError, ErrorTypeSlug } from '../../../../core/models/problem-details.model';
+import { ChallengeVariant } from '../../practical-challenges/data-access/challenge-variants.models';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import {
   BreadcrumbService,
@@ -16,6 +17,8 @@ import {
 import { ToastService } from '../../../../core/services/toast.service';
 import { TrackingSnapshot } from '../../data-access/submission-tracking.models';
 import { SubmissionTrackingService } from '../../data-access/submission-tracking.service';
+import { CourseIntegrityRow } from '../../practical-challenges/evidence/data-access/evidence-integrity';
+import { IntegrityBoardService } from '../../practical-challenges/evidence/data-access/integrity-board.service';
 import { SubmissionTrackingPageComponent } from './submission-tracking-page.component';
 import {
   mockOverlayLayout,
@@ -103,6 +106,22 @@ describe('SubmissionTrackingPageComponent', () => {
   const loading = signal(false);
   const error = signal<unknown>(undefined);
   const reload = vi.fn();
+  const boardRead = new Subject<ReadonlyMap<string, CourseIntegrityRow>>();
+  const signalsOf = (
+    attemptId: string,
+    priorityCount: number,
+    similarity: number | null,
+  ): CourseIntegrityRow => ({
+    attemptId,
+    studentId: 's1',
+    submitted: true,
+    reviewSignalCount: priorityCount,
+    integritySignalCount: 0,
+    priorityCount,
+    maxSimilarity: similarity,
+    similarityStatus: 'DONE',
+    origin: 'ENVIRONMENT',
+  });
   const annul = vi.fn();
   const success = vi.fn();
   const resource = {
@@ -139,6 +158,7 @@ describe('SubmissionTrackingPageComponent', () => {
           provide: SubmissionTrackingService,
           useValue: { resource: (): typeof resource => resource, annul },
         },
+        { provide: IntegrityBoardService, useValue: { board: () => boardRead } },
         { provide: ToastService, useValue: { success } },
         {
           provide: PermissionsService,
@@ -177,6 +197,44 @@ describe('SubmissionTrackingPageComponent', () => {
 
     expect(page.scoreLabel(page.rows()[0])).toBe('6,4');
     expect(page.rawScoreLabel(page.rows()[0])).toContain('8');
+  });
+  it('shows the variant column and numbers each variant by its position in the pool', () => {
+    const pool = (id: string): ChallengeVariant => ({
+      id,
+      challengeId: 'challenge-1',
+      provisioningStatus: 'READY',
+      creationDatetime: '2026-10-01T10:00:00Z',
+    });
+    response.set({
+      ...data,
+      attempts: [
+        { ...data.attempts[0], attemptId: 'a1', variantId: 'variant-2' },
+        { ...data.attempts[0], attemptId: 'a2', studentId: 's2', variantId: 'challenge-1' },
+      ],
+      variantPool: [pool('challenge-1'), pool('variant-1'), pool('variant-2')],
+    });
+    const page = render().componentInstance;
+
+    expect(page.columns().map(column => column.key)).toContain('variant');
+    expect(page.variantText(page.rows()[0])).toBe('Variante 2');
+    expect(page.variantText(page.rows()[1])).toBe('Base');
+  });
+  it('keeps the variant column out of a table without variant attempts', () => {
+    response.set({ ...data, attempts: [{ ...data.attempts[0], variantId: 'challenge-1' }] });
+    const page = render().componentInstance;
+
+    expect(page.columns().map(column => column.key)).not.toContain('variant');
+  });
+  it('names a variant by its short id when the pool cannot be read', () => {
+    response.set({
+      ...data,
+      attempts: [{ ...data.attempts[0], variantId: 'b7f3c2d9-4e5a' }],
+      variantPool: null,
+    });
+    const page = render().componentInstance;
+
+    expect(page.columns().map(column => column.key)).toContain('variant');
+    expect(page.variantText(page.rows()[0])).toBe('Variante b7f3c2d9');
   });
   it('requires a non-blank reason and never makes an optimistic local cancellation', () => {
     const page = render().componentInstance;
@@ -325,6 +383,46 @@ describe('SubmissionTrackingPageComponent', () => {
       queryParams: { challengeId: 'challenge-1', cohortId: 'cohort-1' },
     });
   });
+  it('puts the signals and the similarity of each attempt next to it, once they are read', () => {
+    hasEvidenceCapability = true;
+    const fixture = render();
+    const page = fixture.componentInstance;
+    const row = page.rows()[0];
+
+    expect(page.columns().map(column => column.key)).toEqual(
+      expect.arrayContaining(['signals', 'similarity']),
+    );
+    expect(page.boardState()).toBe('loading');
+    expect(page.signalsLabel(row)).toBe('…');
+
+    boardRead.next(new Map([['a1', signalsOf('a1', 2, 0.826)]]));
+    fixture.detectChanges();
+    expect(page.boardState()).toBe('ready');
+    expect(page.signalsLabel(row)).toBe('2');
+    expect(page.similarityLabel(row)).toBe('83 %');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('no cambian la nota');
+  });
+
+  it('shows a dash when an attempt has no similarity and says when the signals could not be read', () => {
+    hasEvidenceCapability = true;
+    const fixture = render();
+    const page = fixture.componentInstance;
+
+    boardRead.next(new Map([['a1', signalsOf('a1', 0, null)]]));
+    expect(page.signalsLabel(page.rows()[0])).toBe('0');
+    expect(page.similarityLabel(page.rows()[0])).toBe('—');
+
+    boardRead.error(new Error('boom'));
+    expect(page.boardState()).toBe('failed');
+  });
+
+  it('keeps the signals out of the table for who may not read the evidence', () => {
+    const page = render().componentInstance;
+
+    expect(page.columns().map(column => column.key)).not.toContain('signals');
+    expect(page.boardState()).toBe('idle');
+  });
+
   it('does not enable annulment when Courses omits the professor role', () => {
     response.set({ ...data, cohort: { ...data.cohort, professorRole: undefined } });
     const page = render().componentInstance;
@@ -562,7 +660,7 @@ describe('SubmissionTrackingPageComponent', () => {
       expect(bound).toBeDefined();
       const crumbs = bound?.();
       expect(crumbs).toEqual([
-        { label: 'Cursos', path: '/courses' },
+        { label: 'Mis cursos', path: '/courses' },
         { label: 'Course', path: '/courses/cohort-1/general' },
         { label: 'Calificaciones', path: '/courses/cohort-1/grades' },
       ]);

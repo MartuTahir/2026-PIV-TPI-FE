@@ -98,6 +98,16 @@ describe('RubricLibraryPanelComponent', () => {
   /** The element that holds the focus; the fixture above shadows the global `document`. */
   const activeElement = (): Element | null => globalThis.document.activeElement;
   const title = (): HTMLElement => host().querySelector<HTMLElement>('#rubric-library-title')!;
+  /** The confirmation that precedes applying a profile (the second one; the first is delete). */
+  const applyModal = (): GenericConfirmModal =>
+    fixture.debugElement.queryAll(By.directive(GenericConfirmModal))[1]
+      .componentInstance as GenericConfirmModal;
+  /** Clicks "use in this challenge" and confirms it. */
+  const applyConfirmed = (label: string = APPLY_ALGORITHMS): void => {
+    button(label)?.click();
+    fixture.detectChanges();
+    applyModal().confirm();
+  };
 
   beforeEach(() => {
     toast.success.mockClear();
@@ -220,12 +230,36 @@ describe('RubricLibraryPanelComponent', () => {
   });
 
   describe('apply', () => {
+    it('asks before replacing the rubric and applies nothing until confirmed', () => {
+      render();
+
+      button(APPLY_ALGORITHMS)?.click();
+      fixture.detectChanges();
+
+      expect(applyModal().open()).toBe(true);
+      expect(applyModal().destructive()).toBe(false);
+      expect(applyModal().message()).toContain('«Algorithms»');
+      expect(service.apply).not.toHaveBeenCalled();
+    });
+
+    it('leaves the rubric as it was when the confirmation is cancelled', () => {
+      render();
+      button(APPLY_ALGORITHMS)?.click();
+      fixture.detectChanges();
+
+      applyModal().cancel();
+      fixture.detectChanges();
+
+      expect(applyModal().open()).toBe(false);
+      expect(service.apply).not.toHaveBeenCalled();
+    });
+
     it('selects the profile on this challenge, tells the professor and notifies the container', () => {
       render();
       const applied = vi.fn();
       component().applied.subscribe(applied);
 
-      button(APPLY_ALGORITHMS)?.click();
+      applyConfirmed();
 
       expect(service.apply).toHaveBeenCalledWith('p-1');
       expect(toast.success).toHaveBeenCalledWith(
@@ -237,7 +271,7 @@ describe('RubricLibraryPanelComponent', () => {
     it('moves the focus to the section title once applied', () => {
       render();
 
-      button(APPLY_ALGORITHMS)?.click();
+      applyConfirmed();
       TestBed.tick();
 
       expect(activeElement()).toBe(title());
@@ -259,7 +293,7 @@ describe('RubricLibraryPanelComponent', () => {
       const applied = vi.fn();
       component().applied.subscribe(applied);
 
-      button(APPLY_ALGORITHMS)?.click();
+      applyConfirmed();
       fixture.componentRef.setInput('dirty', true);
       response.next(profile('p-1', 'Algorithms'));
       response.complete();
@@ -276,7 +310,7 @@ describe('RubricLibraryPanelComponent', () => {
       const applied = vi.fn();
       component().applied.subscribe(applied);
 
-      button(APPLY_ALGORITHMS)?.click();
+      applyConfirmed();
       fixture.detectChanges();
 
       expect(host().textContent).toContain(
@@ -291,7 +325,7 @@ describe('RubricLibraryPanelComponent', () => {
       service.apply.mockReturnValue(throwError(() => new LibraryWriteError(503, 'down')));
       render();
 
-      button(APPLY_ALGORITHMS)?.click();
+      applyConfirmed();
       fixture.detectChanges();
 
       expect(host().textContent).toContain('No se pudo aplicar el perfil. Volvé a intentar.');
@@ -305,7 +339,7 @@ describe('RubricLibraryPanelComponent', () => {
       render();
 
       const apply = button(APPLY_ALGORITHMS)!;
-      apply.click();
+      applyConfirmed();
       fixture.detectChanges();
       apply.click();
 
@@ -325,7 +359,7 @@ describe('RubricLibraryPanelComponent', () => {
       const applied = vi.fn();
       component().applied.subscribe(applied);
 
-      button(APPLY_ALGORITHMS)?.click();
+      applyConfirmed();
       expect(response.observed).toBe(true);
       fixture.destroy();
 
@@ -511,7 +545,7 @@ describe('RubricLibraryPanelComponent', () => {
       service.apply.mockReturnValue(response);
       render();
 
-      button(APPLY_ALGORITHMS)?.click();
+      applyConfirmed();
       component().askDelete(profile('p-2', 'Data structures'));
 
       expect(component().deleteOpen()).toBe(false);

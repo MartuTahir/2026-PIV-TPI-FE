@@ -1,9 +1,14 @@
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
+import {
+  BreadcrumbService,
+  PageCrumb,
+  ParentCrumb,
+} from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { it, vi } from 'vitest';
 import { ApiError } from '../../../../../core/models/problem-details.model';
 
@@ -90,6 +95,41 @@ describe('QuizPreviewPageComponent', () => {
     // The requirement "vista previa sin clave" implies the child component doesn't get correct answers,
     // and that the payload is passed as is from the backend (which also strips it).
     expect(questionInstance.payload()).toEqual({ options: ['3', '4', '5'] });
+  });
+
+  it('says the content has no questions instead of an empty page', () => {
+    contentValue.set({ contentId: 'c123', questions: [] });
+
+    const { fixture } = render();
+    const empty = (fixture.nativeElement as HTMLElement).querySelector('generic-empty-state');
+
+    expect(empty?.textContent).toContain('Sin preguntas');
+    expect(empty?.textContent).toContain('Este contenido todavía no tiene preguntas para mostrar.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.questions')).toBeNull();
+  });
+
+  it('does not say the content is empty while it has questions or has not answered yet', () => {
+    const { fixture } = render();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('generic-empty-state')).toBeNull();
+
+    contentValue.set({
+      contentId: 'c123',
+      questions: [
+        {
+          itemVersionId: 42,
+          type: 'MULTIPLE_CHOICE',
+          statement: 'Cuanto es 2+2?',
+          points: 100,
+          payload: { options: ['3', '4', '5'] },
+          criterion: null,
+        },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect(host.querySelector('generic-empty-state')).toBeNull();
   });
 
   it('shows a contextual error without inferring the cause of an unknown load failure', () => {
@@ -185,6 +225,57 @@ describe('QuizPreviewPageComponent', () => {
       contentValue.set(withPoints());
 
       expect(shownText(render().fixture)).toContain('25,00 pts');
+    });
+  });
+
+  describe('the way back', () => {
+    const cohortId = '80673be8-e9a8-4e93-a833-1228df0cfb4c';
+
+    /** Renders the page as the link that brought the professor here made it, and answers its parent crumb. */
+    function crumbFor(query: Record<string, string>): PageCrumb | null | undefined {
+      TestBed.configureTestingModule({
+        providers: [
+          {
+            provide: ActivatedRoute,
+            useValue: { snapshot: { queryParamMap: convertToParamMap(query) } },
+          },
+        ],
+      });
+      let parent: (() => ParentCrumb) | undefined;
+      vi.spyOn(TestBed.inject(BreadcrumbService), 'bindParentCrumb').mockImplementation(answer => {
+        parent = answer;
+      });
+      const fixture = TestBed.createComponent(QuizPreviewPageComponent);
+      fixture.componentRef.setInput('contentId', 'c123');
+      for (const key of ['challengeId', 'from']) {
+        if (query[key]) fixture.componentRef.setInput(key, query[key]);
+      }
+      fixture.detectChanges();
+      return parent?.() as PageCrumb | null | undefined;
+    }
+
+    it('goes back to the history of the quiz it was opened from, with its course', () => {
+      const crumb = crumbFor({ from: 'history', challengeId: 'ch-1', courseCohortId: cohortId });
+
+      expect(crumb?.label).toBe('Historial del cuestionario');
+      expect(crumb?.path).toBe(`/challenges/theoretical/history/ch-1?courseCohortId=${cohortId}`);
+    });
+
+    it('goes back to the editor when the editor opened it', () => {
+      const crumb = crumbFor({ from: 'editor', challengeId: 'ch-1', courseCohortId: cohortId });
+
+      expect(crumb?.label).toBe('Mi cuestionario');
+      expect(crumb?.path).toBe(
+        `/challenges/theoretical/authoring/ch-1?edit=1&courseCohortId=${cohortId}`,
+      );
+    });
+
+    it('keeps the route crumb when the link says nothing about where it came from', () => {
+      expect(crumbFor({})).toBeNull();
+    });
+
+    it('keeps the route crumb when the origin is not one the page knows', () => {
+      expect(crumbFor({ from: 'elsewhere', challengeId: 'ch-1' })).toBeNull();
     });
   });
 });

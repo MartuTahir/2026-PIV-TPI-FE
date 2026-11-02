@@ -25,6 +25,7 @@ import {
   GenericButtonStyle,
   GenericCallout,
   GenericCheckbox,
+  GenericConfirmModal,
   GenericDrawer,
   GenericEmptyState,
   GenericInput,
@@ -105,6 +106,7 @@ const GROUP_ERRORS = new Set([
     GenericButtonStyle,
     GenericCallout,
     GenericCheckbox,
+    GenericConfirmModal,
     GenericDrawer,
     GenericEmptyState,
     GenericInput,
@@ -140,15 +142,18 @@ export class CourseRoadmapsPageComponent {
     { initialValue: this.courseRoute.snapshot.paramMap.get('id') ?? '' },
   );
 
-  readonly list = this.service.listResource(this.courseId);
-  readonly settings = this.service.settingsResource(this.courseId);
+  readonly list = this.service.listResource(this.courseId, { quiet: true });
+  /** Quiet: the page shows a failed read of the settings next to the switch. */
+  readonly settings = this.service.settingsResource(this.courseId, { quiet: true });
 
   readonly roadmaps = computed<readonly CourseRoadmap[]>(() =>
     this.list.hasValue() ? this.list.value() : [],
   );
 
   /** Groups of the course in Courses, to choose who sees each roadmap (HU-61, T-61.3). */
-  readonly groups = this.cohortGroups.listGroups(() => this.courseId() || undefined);
+  readonly groups = this.cohortGroups.listGroups(() => this.courseId() || undefined, {
+    quiet: true,
+  });
   readonly courseGroups = computed(() => (this.groups.hasValue() ? this.groups.value() : []));
   readonly groupNames = computed(
     () => new Map(this.courseGroups().map(group => [group.id, group.name])),
@@ -188,12 +193,12 @@ export class CourseRoadmapsPageComponent {
     this.settings.hasValue() ? this.settings.value().multipleRoadmapsAllowed : false,
   );
 
-  /** The first roadmap can always be created; another one needs the setting on. */
+  /**
+   * The first roadmap can always be created; another one needs the setting on. An archived course
+   * does not block the roadmap itself: the teacher can still create, rename, clone and assign them.
+   */
   readonly canCreate = computed(
-    () =>
-      !this.readOnly() &&
-      this.list.hasValue() &&
-      (this.roadmaps().length === 0 || this.allowMultiple()),
+    () => this.list.hasValue() && (this.roadmaps().length === 0 || this.allowMultiple()),
   );
 
   /** One change at a time: every action waits for the one in flight. */
@@ -377,8 +382,41 @@ export class CourseRoadmapsPageComponent {
     );
   }
 
+  /**
+   * Something of the roadmap being edited (name, XP mode or who sees it) differs from what is
+   * saved. The groups are compared as chosen, so a group deleted in Courses is not a change.
+   */
+  readonly editDirty = computed(() => {
+    const roadmap = this.editing();
+    if (!roadmap || !this.editOpen()) return false;
+    const all = this.editAudience() !== AUDIENCE_GROUPS;
+    return (
+      this.editName().trim() !== roadmap.name ||
+      (this.editScope() ?? roadmap.progressScope) !== roadmap.progressScope ||
+      audienceChanged(roadmap, all, all ? [] : this.editGroupIds())
+    );
+  });
+
+  /** Opens the «discard the roadmap changes?» confirmation. */
+  readonly confirmEditDiscard = signal(false);
+
+  /**
+   * «Cancelar», X, Escape and the backdrop of the Edit drawer: with unsaved changes it asks before
+   * discarding them; while a save is in flight it waits.
+   */
   closeEdit(): void {
+    if (this.saving()) return;
+    if (this.editDirty()) {
+      this.confirmEditDiscard.set(true);
+      return;
+    }
     this.editOpen.set(false);
+  }
+
+  /** Answer of the discard confirmation: discarding closes the drawer, staying keeps the changes. */
+  resolveEditDiscard(discard: boolean): void {
+    this.confirmEditDiscard.set(false);
+    if (discard) this.editOpen.set(false);
   }
 
   submitEdit(event: Event): void {
@@ -470,6 +508,59 @@ export class CourseRoadmapsPageComponent {
     });
   }
 
+  // ── Visibility ─────────────────────────────────────────────────────────────
+
+  /** Hides it from students or shows it again; reversible, so no confirmation. */
+  toggleHidden(roadmap: CourseRoadmap): void {
+    const hide = !roadmap.isHidden;
+    if (this.saving() || this.readOnly() || (hide && roadmap.isPrimary)) return;
+    this.saving.set(true);
+    this.service.update(roadmap.roadmapId, { isHidden: hide }).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.toast.success(
+          this.i18n.t(hide ? 'courseRoadmaps.feedback.hidden' : 'courseRoadmaps.feedback.shown', {
+            name: roadmap.name,
+          }),
+        );
+        this.list.reload();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.fail(error, 'visibility');
+      },
+    });
+  }
+
+  // ── Archive ────────────────────────────────────────────────────────────────
+
+  /** Roadmap waiting for the teacher's confirmation to be archived. */
+  readonly archiveTarget = signal<CourseRoadmap | undefined>(undefined);
+
+  askArchive(roadmap: CourseRoadmap): void {
+    if (this.saving() || this.readOnly() || roadmap.isPrimary) return;
+    this.archiveTarget.set(roadmap);
+  }
+
+  confirmArchive(): void {
+    const roadmap = this.archiveTarget();
+    this.archiveTarget.set(undefined);
+    if (!roadmap || this.saving() || this.readOnly() || roadmap.isPrimary) return;
+    this.saving.set(true);
+    this.service.archive(roadmap.roadmapId).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.toast.success(this.i18n.t('courseRoadmaps.feedback.archived', { name: roadmap.name }));
+        this.list.reload();
+        this.focusHeading();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.fail(error, 'archive');
+      },
+    });
+  }
+
   // ── Clone ──────────────────────────────────────────────────────────────────
 
   /** Opens the dialog; the destination is chosen on purpose, it starts empty. */
@@ -507,6 +598,7 @@ export class CourseRoadmapsPageComponent {
             undefined,
             () => 0,
             () => 100,
+            { quiet: true },
           ),
         ),
       );

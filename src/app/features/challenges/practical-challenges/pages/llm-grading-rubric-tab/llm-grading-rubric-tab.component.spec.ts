@@ -441,7 +441,9 @@ describe('LlmGradingRubricTabComponent', () => {
 
     expect(fixture.componentInstance.criterionIdAt(2)).toBe('tests_utiles');
     expect(fixture.componentInstance.sectionIdAt(1)).toBe('credito_parcial');
-    expect(host().textContent).toContain('tests_utiles');
+    // The stored identifiers are internal: the teacher does not see them.
+    expect(host().textContent).not.toContain('tests_utiles');
+    expect(host().textContent).not.toContain('Identificador');
     // The form keeps tracking the row by its placeholder while the label is typed.
     expect(fixture.componentInstance.draft()?.criteria[2].criterionId).toBe('criterion_new');
 

@@ -79,6 +79,8 @@ export class CourseGoalsStudentService {
 
   /**
    * Reactive query for one goal as the calling student sees it, with their own contribution.
+   * Quiet on failure: the goal page shows its own "not found" or "could not load" callout, and
+   * the contribution tracker polls it in the background.
    * @param courseId the course-cohort id
    * @param goalId the goal id
    * @returns the student view of the goal
@@ -90,14 +92,20 @@ export class CourseGoalsStudentService {
     return this.httpService.resource<GoalStudentView>(() => {
       const id = courseId();
       const gid = goalId();
-      return id && gid ? `${this.goalsBasePath(id)}/${gid}` : undefined;
+      return id && gid
+        ? {
+            url: `${this.goalsBasePath(id)}/${gid}`,
+            context: new HttpContext().set(SKIP_ERROR_TOAST, true),
+          }
+        : undefined;
     });
   }
 
   /**
    * Contributes to an open goal (US-9473). Accounting confirms the hold later, so the `202`
    * carries a contribution still in flight. Fails with an RxJS `TimeoutError` after
-   * {@link CONTRIBUTION_REQUEST_TIMEOUT_MS}; a retry must reuse the same idempotency key.
+   * {@link CONTRIBUTION_REQUEST_TIMEOUT_MS}; a retry must reuse the same idempotency key. Quiet
+   * on failure: the contribution status explains the refusal next to the form.
    * @param courseId the course-cohort id
    * @param goalId the goal id
    * @param request the amount and the idempotency key of this attempt
@@ -112,6 +120,7 @@ export class CourseGoalsStudentService {
       .post<GoalContributionResponse, GoalContributionRequest>(
         `${this.goalsBasePath(courseId)}/${goalId}/contributions`,
         request,
+        { context: new HttpContext().set(SKIP_ERROR_TOAST, true) },
       )
       .pipe(timeout(CONTRIBUTION_REQUEST_TIMEOUT_MS));
   }

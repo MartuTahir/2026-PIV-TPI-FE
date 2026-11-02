@@ -13,6 +13,8 @@ export interface BankSelection extends QuizPointsEntry {
   key: string;
   item: TheoryItemBase;
   request?: TheoryItemRequest;
+  /** Question pool: the rule of the saved quiz this question belongs to. The composer only carries it. */
+  drawRule?: number;
 }
 
 /** A question created in this quiz; it reaches the bank when the quiz is saved. */

@@ -4,8 +4,8 @@ import {
   computed,
   inject,
   input,
+  model,
   output,
-  signal,
 } from '@angular/core';
 
 import { Router } from '@angular/router';
@@ -24,6 +24,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { DesktopViewportService } from '../../../../core/services/desktop-viewport.service';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import { COURSES_HELP_TOPICS } from '../../help-topics';
 import { getCourseAccessTimestamps } from '../../data-access/course-access.util';
@@ -85,6 +86,7 @@ import { StudentCourseCardComponent } from '../student-course-card/student-cours
         />
         <div class="toolbar-sort" role="group" [attr.aria-label]="'courses.list.sortAria' | t">
           <generic-select
+            [ariaLabel]="'courses.list.sortAria' | t"
             [options]="sortOptions()"
             [value]="sort()"
             (valueChange)="onSortChange($event)"
@@ -216,6 +218,7 @@ export class StudentCoursesComponent {
   protected readonly help = COURSES_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly desktopViewport = inject(DesktopViewportService);
 
   readonly courses = input.required<readonly StudentCourse[]>();
   readonly enterLabel = input.required<string>();
@@ -224,18 +227,21 @@ export class StudentCoursesComponent {
   /** The student opens a course in Adventure Mode (the 3D roadmap). */
   readonly openRoadmap = output<string>();
 
-  readonly tab = signal<StudentCourseTab>('active');
-  readonly sort = signal<StudentCourseSort>('recent');
-  readonly search = signal('');
-  readonly view = signal<ViewMode>('cards');
+  readonly tab = model<StudentCourseTab>('active');
+  readonly sort = model<StudentCourseSort>('recent');
+  readonly search = model('');
+  readonly view = model<ViewMode>('cards');
 
   readonly viewOptions = computed<GenericSegmentedOption[]>(() => {
     this.i18n.lang();
-    return [
+    const options: GenericSegmentedOption[] = [
       { value: 'cards', label: this.i18n.t('courses.list.view.cards') },
       { value: 'list', label: this.i18n.t('courses.list.view.list') },
-      { value: '3d', label: this.i18n.t('courses.list.view.threeD') },
     ];
+    // The 3D view is the harbor, which only opens on a desktop.
+    return this.desktopViewport.isDesktop()
+      ? [...options, { value: '3d', label: this.i18n.t('courses.list.view.threeD') }]
+      : options;
   });
 
   onViewChange(value: string): void {
@@ -269,7 +275,6 @@ export class StudentCoursesComponent {
       this.courses(),
       this.tab(),
       this.sort(),
-      this.search(),
       getCourseAccessTimestamps(),
       this.i18n.locale(),
     ),

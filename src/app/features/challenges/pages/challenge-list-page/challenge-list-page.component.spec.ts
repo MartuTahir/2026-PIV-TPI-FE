@@ -17,6 +17,7 @@ import { TokenStoreService } from '../../../../core/services/token-store.service
 
 import { ChallengeMarketplaceService } from '../../data-access/challenge-marketplace.service';
 import { ChallengesService } from '../../data-access/challenges.service';
+import { ChallengePoolCountService } from '../../practical-challenges/data-access/challenge-pool-count.service';
 import {
   Challenge,
   ChallengeResponse,
@@ -76,6 +77,9 @@ describe('ChallengeListPageComponent', () => {
     incomplete: false,
   };
   const teachingLoad = vi.fn();
+  const poolSelect = vi.fn<(cohortIds: readonly string[]) => void>();
+  const poolCounts = signal<ReadonlyMap<string, number>>(new Map());
+  const poolEnabled = signal(false);
   const teachingReload = vi.fn();
   const teachingOptions = signal<TeachingOptions>({ courses: [], cohorts: [] });
   const teachingLoading = signal(false);
@@ -96,6 +100,9 @@ describe('ChallengeListPageComponent', () => {
     updateChallenge.mockReset();
     updateChallengeStatus.mockReset();
     teachingLoad.mockClear();
+    poolSelect.mockClear();
+    poolCounts.set(new Map());
+    poolEnabled.set(false);
     teachingReload.mockClear();
     getOwnChallenges.mockReset();
     teachingOptions.set({ courses: [], cohorts: [] });
@@ -185,6 +192,10 @@ describe('ChallengeListPageComponent', () => {
           },
         },
         { provide: ChallengeMarketplaceService, useValue: { publish, withdraw } },
+        {
+          provide: ChallengePoolCountService,
+          useValue: { select: poolSelect, variantCounts: poolCounts, enabled: poolEnabled },
+        },
       ],
     });
     page = TestBed.runInInjectionContext(() => new ChallengeListPageComponent());
@@ -1269,6 +1280,60 @@ describe('ChallengeListPageComponent', () => {
     });
   });
 
+  describe('pool badge', () => {
+    it('loads the teacher cohorts with the catalog when the badge is enabled', () => {
+      poolEnabled.set(true);
+      TestBed.tick();
+
+      expect(teachingLoad).toHaveBeenCalled();
+    });
+
+    it('counts the pools of every teacher cohort without choosing one for tracking', () => {
+      poolEnabled.set(true);
+      teachingOptions.set({
+        courses: [],
+        cohorts: [
+          { value: 'cohort-9', label: 'Algoritmos — 2026', courseId: 'course-1' },
+          { value: 'cohort-4', label: 'Algoritmos — 2025', courseId: 'course-1' },
+        ],
+      });
+      TestBed.tick();
+
+      expect(poolSelect).toHaveBeenLastCalledWith(['cohort-9', 'cohort-4']);
+    });
+
+    it('counts nothing while the teacher cohorts are loading', () => {
+      poolEnabled.set(true);
+      teachingLoading.set(true);
+      teachingOptions.set({
+        courses: [],
+        cohorts: [{ value: 'cohort-9', label: 'Algoritmos — 2026', courseId: 'course-1' }],
+      });
+      TestBed.tick();
+
+      expect(poolSelect).toHaveBeenLastCalledWith([]);
+    });
+
+    it('neither loads the cohorts nor counts pools while the badge is disabled', () => {
+      teachingOptions.set({
+        courses: [],
+        cohorts: [{ value: 'cohort-9', label: 'Algoritmos — 2026', courseId: 'course-1' }],
+      });
+      TestBed.tick();
+
+      expect(teachingLoad).not.toHaveBeenCalled();
+      expect(poolSelect).toHaveBeenLastCalledWith([]);
+    });
+
+    it('hands the merged counts to the catalog', () => {
+      poolEnabled.set(true);
+      TestBed.tick();
+
+      poolCounts.set(new Map([['challenge-2', 3]]));
+      expect(page.variantCounts().get('challenge-2')).toBe(3);
+    });
+  });
+
   describe('archiving from the catalog', () => {
     it('announces the archived challenge and clears the pending archive', () => {
       value.set({ content: [createdChallenge], page: 0, size: 5, totalElements: 1, totalPages: 1 });
@@ -1677,7 +1742,8 @@ describe('ChallengeListPageComponent', () => {
       page.openQuestionsEditor(theoretical);
 
       expect(navigate).toHaveBeenCalledWith(['/challenges/theoretical/authoring', 'quiz-1'], {
-        queryParams: { edit: 1, returnUrl: '/courses' },
+        // No course in the list's filter: the router drops a null, so the composer decides by role.
+        queryParams: { edit: 1, returnUrl: '/courses', courseCohortId: null },
       });
     });
   });

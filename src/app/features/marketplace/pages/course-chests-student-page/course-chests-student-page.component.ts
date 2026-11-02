@@ -16,13 +16,13 @@ import {
   GenericItemIcon,
   GenericPagination,
   GenericSkeleton,
-  GenericSpinner,
   ItemIconVariant,
   ItemKind,
   Tone,
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { WalletFlightService } from '../../../../core/layout/wallet-flight/wallet-flight.service';
 import { generateUuidV4 } from '../../../../core/utils/secure-random-uuid';
 import { ToastService } from '../../../../core/services/toast.service';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -80,7 +80,6 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
     GenericItemIcon,
     GenericPagination,
     GenericSkeleton,
-    GenericSpinner,
     MarketHeaderComponent,
     TPipe,
   ],
@@ -144,6 +143,7 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
             <app-chest-roulette
               [prizes]="chest.prizes"
               [round]="round()"
+              [waiting]="purchasing() || tracking()"
               (stopped)="onRouletteStopped($event)"
             />
 
@@ -183,11 +183,11 @@ const ITEM_TYPE_KINDS: Record<ItemType, ItemKind> = {
                       {{ 'marketplace.chests.student.retryLoadPrize' | t }}
                     </generic-button>
                   </div>
-                } @else if (spinning() || tracking() || purchasing()) {
-                  <div class="spinning-state">
-                    <generic-spinner size="sm" />
-                    <span class="muted">{{ 'marketplace.chests.student.spinning' | t }}</span>
-                  </div>
+                } @else if (isBusy()) {
+                  <!-- The roulette is the feedback; without motion this text stands in for it. -->
+                  <span class="muted busy-text" aria-hidden="true">
+                    {{ 'marketplace.chests.student.spinning' | t }}
+                  </span>
                 } @else if (!hasEnoughBalance()) {
                   <span class="muted error-text">
                     {{
@@ -292,6 +292,7 @@ export class CourseChestsStudentPageComponent {
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nPort);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly walletFlight = inject(WalletFlightService);
 
   readonly courseId = input.required<string>();
 
@@ -390,6 +391,7 @@ export class CourseChestsStudentPageComponent {
     this.purchasing.set(true);
     this.wonPrize.set(null);
     this.confirmedPendingPrize.set(null);
+    this.announcement.set(this.i18n.t('marketplace.chests.student.spinning'));
     const account = this.headerData.accountOf(this.courseId());
     this.livesFullAtOpen.set(!!account && account.currentLives >= account.maxLives);
 
@@ -517,6 +519,13 @@ export class CourseChestsStudentPageComponent {
             rarity: rarityLabel,
           }),
     );
+    if (!this.lifeNotCredited()) {
+      this.walletFlight.fly({
+        kind: this.prizeItemKind(prize.itemType),
+        tier: prize.iconShape ?? 1,
+        variant: this.prizeIconVariant(prize.iconVariant),
+      });
+    }
 
     this.headerData.reloadAccount();
     this.chestsResource.reload();

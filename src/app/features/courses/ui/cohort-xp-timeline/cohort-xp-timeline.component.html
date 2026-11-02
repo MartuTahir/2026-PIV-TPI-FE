@@ -21,7 +21,7 @@
     [(open)]="open"
   >
     @if (periodParams(); as period) {
-      <p class="note">{{ 'dashboards.course.summary.xp.period' | t: period }}</p>
+      <p class="note">{{ periodKey() | t: period }}</p>
       @if (hasBeenOpened()) {
         <app-dashboard-accessible-chart
           chartType="line"
@@ -35,7 +35,7 @@
     } @else if (emptyKey(); as reason) {
       <generic-empty-state
         [title]="'dashboards.course.summary.xp.' + reason + '.title' | t"
-        [description]="'dashboards.course.summary.xp.' + reason + '.description' | t"
+        [description]="emptyDescriptionKey(reason) | t"
       />
     } @else {
       <generic-skeleton />

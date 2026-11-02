@@ -17,7 +17,6 @@ import { filter, map } from 'rxjs';
 
 import {
   GenericBadge,
-  GenericBreadcrumb,
   GenericButtonStyle,
   GenericConfirmModal,
   GenericIcon,
@@ -39,9 +38,11 @@ import { ChatPanelStateService } from '../../../features/chat/data-access/chat-p
 import { ChatUnreadPollingService } from '../../../features/chat/data-access/chat-unread-polling.service';
 import { ChatPanelPageComponent } from '../../../features/chat/pages/chat-panel-page/chat-panel-page.component';
 import { AccountPreferencesComponent } from '../account-preferences/account-preferences.component';
-import { CHAT_ITEM, ROLES_WITH_CHAT } from '../navigation/navigation';
-import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
+import { CharacterModalComponent } from '../character-modal/character-modal.component';
+import { CHAT_ITEM, NavItem, ROLES_WITH_CHAT } from '../navigation/navigation';
 import { OrganizationBrandComponent } from '../organization-brand/organization-brand.component';
+import { QuickSearchComponent } from '../quick-search/quick-search.component';
+import { DesktopViewportService } from '../../services/desktop-viewport.service';
 import { PermissionsService } from '../../services/permissions.service';
 import { TokenStoreService } from '../../services/token-store.service';
 
@@ -56,8 +57,8 @@ export interface TopbarUser {
 }
 
 /**
- * Top bar of the shell: the breadcrumb from `BreadcrumbService`, notifications and the
- * account menu with the appearance switches, language and sign out.
+ * Top bar of the shell: the brand when no rail shows it, notifications and the account menu
+ * with the appearance switches, language and sign out.
  */
 @Component({
   selector: 'app-topbar',
@@ -67,16 +68,17 @@ export interface TopbarUser {
     ChatPanelPageComponent,
     CountBubbleDirective,
     GenericBadge,
-    GenericBreadcrumb,
     GenericButtonStyle,
     GenericConfirmModal,
     GenericIcon,
     GenericPopover,
     GenericTopbar,
     AccountPreferencesComponent,
+    CharacterModalComponent,
     NotificationBellComponent,
     NoticeDotComponent,
     OrganizationBrandComponent,
+    QuickSearchComponent,
     TPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,7 +90,6 @@ export interface TopbarUser {
   },
 })
 export class TopbarComponent {
-  protected readonly breadcrumb = inject(BreadcrumbService);
   /** The organization logo shows in the top bar only when its flag is on (SYS-07). */
   protected readonly logoEnabled = environment.organizationLogoEnabled;
 
@@ -98,6 +99,10 @@ export class TopbarComponent {
   readonly brandLogoUrl = input<string | null>(null);
   readonly routePrefix = input('');
   readonly isPlatform = input(false);
+  /** No rail on desktop for this session: the bar carries the brand, the way back to the home. */
+  readonly showBrand = input(false);
+  /** Where the "Ir a…" field can go besides the courses. */
+  readonly destinations = input<readonly NavItem[]>([]);
   /** A newer terms version is waiting: dots on the account chip and on "My profile". */
   readonly termsPending = input(false);
   readonly signOut = output<void>();
@@ -173,6 +178,8 @@ export class TopbarComponent {
   }
 
   protected readonly menuOpen = signal(false);
+  /** Open while the rapid-access character editor modal is displayed. */
+  protected readonly characterModalOpen = signal(false);
   /** Open while the user confirms signing out from the account menu. */
   protected readonly signOutConfirmOpen = signal(false);
 
@@ -205,11 +212,21 @@ export class TopbarComponent {
   });
 
   protected readonly isStudent = computed(() => this.user()?.role === 'STUDENT');
+  /** Rapid character customization shortcut for teachers. */
+  protected readonly canEditCharacter = computed(() => this.user()?.role === 'PROFESSOR');
+  /** The student edits the character in the harbor, which only opens on a desktop. */
+  protected readonly canOpenHarbor = inject(DesktopViewportService).isDesktop;
 
   /** "Mis keys de IA": only the roles llm-service lets manage personal keys. */
   protected readonly managesAiKeys = computed(() => {
     this.user();
     return this.permissions.can('managePersonalAiKeys');
+  });
+
+  /** "Mis credenciales de Git": the read capability that also gates the profile route. */
+  protected readonly viewsGitCredentials = computed(() => {
+    this.user();
+    return this.permissions.can('viewPersonalGitCredentials');
   });
 
   protected readonly legajo = computed(() => this.user()?.legajo ?? null);
@@ -235,6 +252,11 @@ export class TopbarComponent {
       : this.scopePath('/profile'),
   );
 
+  protected openCharacterModal(): void {
+    this.closeMenu();
+    this.characterModalOpen.set(true);
+  }
+
   protected toggleMenu(): void {
     this.menuOpen.update(open => !open);
   }
@@ -248,10 +270,6 @@ export class TopbarComponent {
 
   onDocumentClick(event: Event): void {
     if (!this.account().nativeElement.contains(event.target as Node)) this.closeMenu();
-  }
-
-  protected goHome(): void {
-    void this.router.navigateByUrl(this.homePath());
   }
 
   /** Falls back to the initials, and asks once for a fresh url in case this one expired. */

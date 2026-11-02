@@ -30,9 +30,9 @@ import { HelpHintComponent } from '../../../../../../core/ui/help-hint/help-hint
 import { I18nPort } from '../../../../../../core/i18n';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
 
+import { LeaveConfirmable } from '../../../../../../core/guards/unsaved-changes.guard';
 import { languageDefinition } from '../../../data-access/language-registry';
 import { AUTO_GRADING_HELP_TOPICS } from '../../help-topics';
-import { LeaveConfirmable } from '../../../../data-access/unsaved-changes.guard';
 import { WorkspaceFileDto } from '../../../data-access/practical-challenges.models';
 import { AutoGradingStore } from '../../data-access/auto-grading.store';
 import { TestCard } from '../../data-access/cards/test-card.model';
@@ -277,12 +277,23 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
     if (saved !== null && this.store.compiledYaml().trim() !== saved.trim()) {
       return true;
     }
-    const snapshot = this.limitsSnapshot();
-    if (snapshot !== null && snapshot.target !== this.draftTarget()) {
-      return true;
-    }
-    return false;
+    return this.targetPending();
   });
+
+  /**
+   * Whether the CI chosen in "Profile and limits" differs from the one jobs go to now. It is sent
+   * with the page Save, together with the grading.yml, never on its own.
+   */
+  readonly targetPending = computed(() => {
+    const draft = this.draftTarget();
+    return draft !== '' && draft !== (this.executionTarget.effectiveKind() ?? '');
+  });
+
+  /**
+   * The text the YAML drawer shows and compares: the one the Save writes, with the comments and the
+   * keys the form does not edit (like `image`), not the canonical compiled file.
+   */
+  readonly yamlToShow = computed(() => this.yamlToSave());
 
   /** Summary of card validation errors for yaml panel and save blocker. */
   readonly cardErrorsSummary = computed<readonly CardErrorSummary[]>(() => {
@@ -397,7 +408,7 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   /** Save blocker key and human-readable explanation when saving cannot proceed. */
   readonly saveBlocker = computed<{
-    key: 's1' | 'errors' | 'empty' | 'points' | 'unsupported' | 'profile';
+    key: 's1' | 'errors' | 'empty' | 'points' | 'unsupported' | 'profile' | 'store';
     text: string;
   } | null>(() => {
     this.i18n.lang();
@@ -444,6 +455,15 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
         text: this.i18n.t('autoGrading.saveBar.blockedPoints', {
           total: points,
         }),
+      };
+    }
+    // The store refuses the save on rules the checks above do not see (a test without its class
+    // or methods, a Sandbox validation that failed): say it instead of a silent "Ready to save".
+    if (!this.store.canSaveGradingConfig()) {
+      return {
+        key: 'store',
+        text:
+          this.store.saveDisabledReason() ?? this.i18n.t('autoGrading.saveBar.blockedErrorsOne'),
       };
     }
     return null;
@@ -594,7 +614,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
 
   /** Opens the limits form below the summary, remembering the values Cancel puts back. */
   openLimitsEditor(): void {
-    this.draftTarget.set(this.executionTarget.effectiveKind() ?? '');
+    // A CI applied before and not saved yet is still the one the form shows.
+    if (!this.targetPending()) this.draftTarget.set(this.executionTarget.effectiveKind() ?? '');
     this.limitsSnapshot.set({
       target: this.draftTarget(),
       profileId: this.store.selectedProfileId(),
@@ -619,11 +640,12 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   /**
-   * Closes the form. The profile and the limits were already applied to the configuration as they
-   * were made; the target is the only part saved now, and the form stays open if that fails.
+   * Applies the form and closes it. Nothing is sent now: the profile and the limits are already in
+   * the draft configuration, and the CI is assigned with the page Save, together with the
+   * grading.yml, so a draft that is then discarded never leaves the CI changed.
    */
   saveLimitsEditing(): void {
-    this.applyTarget(() => this.limitsSnapshot.set(null));
+    this.limitsSnapshot.set(null);
   }
 
   /**
@@ -640,25 +662,29 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       return;
     }
     this.isSaving.set(true);
-    this.applyTarget(() => {
-      this.limitsSnapshot.set(null);
-      const compiled = this.yamlToSave();
-      // What the page compares against is the canonical YAML of the form at this moment, not the
-      // patched text that is written: a file with comments or `image` never equals the compiled one.
-      const baseline = this.store.compiledYaml();
-      const sentIds = this.store.cards().map(card => card.id);
-      this.lastEmittedYaml = compiled;
-      this.gradingYamlChange.emit(compiled);
-      this.saveRequested.emit(saved => {
-        this.isSaving.set(false);
-        if (saved) {
-          // What was sent is the base to retire ids from, also for cards added this session.
-          this.store.markSaved(sentIds);
-          this.savedYaml.set(baseline);
-          this.justSaved.set(true);
-        }
-      });
-    });
+    this.applyTarget(
+      () => {
+        this.limitsSnapshot.set(null);
+        const compiled = this.yamlToSave();
+        // What the page compares against is the canonical YAML of the form at this moment, not the
+        // patched text that is written: a file with comments or `image` never equals the compiled one.
+        const baseline = this.store.compiledYaml();
+        const sentIds = this.store.cards().map(card => card.id);
+        this.lastEmittedYaml = compiled;
+        this.gradingYamlChange.emit(compiled);
+        this.saveRequested.emit(saved => {
+          this.isSaving.set(false);
+          if (saved) {
+            // What was sent is the base to retire ids from, also for cards added this session.
+            this.store.markSaved(sentIds);
+            this.savedYaml.set(baseline);
+            this.justSaved.set(true);
+          }
+        });
+      },
+      // The CI could not be assigned: its error is shown, and nothing else is sent.
+      () => this.isSaving.set(false),
+    );
   }
 
   /**
@@ -670,6 +696,8 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
       return;
     }
     if (blocker.key === 'errors') {
+      this.reviewFirstError();
+    } else if (blocker.key === 'store') {
       this.reviewFirstError();
     } else if (blocker.key === 's1') {
       if (typeof document !== 'undefined') {
@@ -712,25 +740,25 @@ export class AutoGradingPageComponent implements OnDestroy, LeaveConfirmable {
   }
 
   /**
-   * Saves the CI chosen in the form when it differs from the one the form opened with.
+   * Saves the CI chosen in the form when it differs from the one jobs go to now.
    * @param onSettled runs once there is nothing left to save, right away when nothing changed
+   * @param onFailed runs when the CI could not be assigned
    */
-  private applyTarget(onSettled: () => void): void {
+  private applyTarget(onSettled: () => void, onFailed: () => void): void {
     const scope = this.testsScope();
-    const snapshot = this.limitsSnapshot();
-    if (scope === null || snapshot === null || snapshot.target === this.draftTarget()) {
+    if (scope === null || !this.targetPending()) {
       onSettled();
       return;
     }
     const target = this.executionTarget.targetOfKind(this.draftTarget() as ExecutionTargetKind);
     if (target === null) {
+      onFailed();
       return;
     }
     // Choosing the CI of the default target goes back to the default instead of pinning it.
     this.executionTarget.assign(scope, target.isDefault ? null : target.id, saved => {
-      if (saved) {
-        onSettled();
-      }
+      if (saved) onSettled();
+      else onFailed();
     });
   }
 

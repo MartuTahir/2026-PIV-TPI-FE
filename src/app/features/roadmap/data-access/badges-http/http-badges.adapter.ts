@@ -3,6 +3,7 @@ import { Injectable, inject, type ResourceRef } from '@angular/core';
 
 import { Observable, catchError, map, throwError } from 'rxjs';
 
+import { skipErrorToast } from '../../../../core/http';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiResponse } from '../../../../core/models/api-response.model';
 import { ApiError } from '../../../../core/models/problem-details.model';
@@ -102,13 +103,18 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       );
   }
 
+  /** Quiet on failure: the catalog page shows a failed read as its own error state. */
   override catalogResource(
     courseId: () => string | undefined,
   ): ResourceRef<BadgeCatalog[] | undefined> {
     return this.http.resource<BadgeCatalog[]>(
       () => {
         const id = courseId();
-        return id ? `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/badges` : undefined;
+        if (!id) return undefined;
+        return {
+          url: `${ROADMAP_API_PREFIX}/courses/${encodeURIComponent(id)}/badges`,
+          context: skipErrorToast(),
+        };
       },
       {
         parse: body =>
@@ -132,10 +138,12 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       );
   }
 
+  /** Quiet on failure: its readers (the ranking drawer, the badges page) show their own error. */
   override getStudentBadges(courseCohortId: string, studentId: string): Observable<StudentBadges> {
     return this.http
       .get<ApiResponse<BackendStudentBadges>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/students/${studentId}/badges`,
+        { context: skipErrorToast() },
       )
       .pipe(
         map((response: ApiResponse<BackendStudentBadges>) => {
@@ -149,12 +157,14 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       );
   }
 
+  /** Quiet on failure, like {@link update} and {@link remove}: the catalog page explains it. */
   override create(courseCohortId: string, dto: NewBadge): Observable<BadgeCatalog> {
     const body = toBackendBadgeRequest(dto);
     return this.http
       .post<ApiResponse<BackendBadgeResponse>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges`,
         body,
+        { context: skipErrorToast() },
       )
       .pipe(
         map((response: ApiResponse<BackendBadgeResponse>) =>
@@ -174,6 +184,7 @@ export class HttpBadgesAdapter extends BadgesDataPort {
       .put<ApiResponse<BackendBadgeResponse>>(
         `${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges/${badgeId}`,
         body,
+        { context: skipErrorToast() },
       )
       .pipe(
         map((response: ApiResponse<BackendBadgeResponse>) =>
@@ -237,7 +248,9 @@ export class HttpBadgesAdapter extends BadgesDataPort {
 
   override remove(courseCohortId: string, badgeId: string): Observable<void> {
     return this.http
-      .delete<void>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges/${badgeId}`)
+      .delete<void>(`${ROADMAP_API_PREFIX}/courses/${courseCohortId}/badges/${badgeId}`, {
+        context: skipErrorToast(),
+      })
       .pipe(this.fail('remove'));
   }
 }

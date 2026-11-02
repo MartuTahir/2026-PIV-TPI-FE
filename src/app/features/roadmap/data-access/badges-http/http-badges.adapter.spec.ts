@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { it, vi } from 'vitest';
 import { throwError } from 'rxjs';
+import { SKIP_ERROR_TOAST } from '../../../../core/http';
 import { HttpGenericService } from '../../../../core/http/http-generic.service';
 import { ApiError } from '../../../../core/models/problem-details.model';
 
@@ -23,6 +24,8 @@ describe('HttpBadgesAdapter', () => {
     const query = TestBed.runInInjectionContext(() => adapter.catalogResource(course));
     TestBed.tick();
     const oldRead = httpTesting.expectOne('/api/roadmap/courses/old-course/badges');
+    // The catalog page shows a failed read as its own error state.
+    expect(oldRead.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
     course.set('new-course');
     TestBed.tick();
     expect(oldRead.cancelled).toBe(true);
@@ -240,6 +243,8 @@ describe('HttpBadgesAdapter', () => {
 
       const req = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges`);
       expect(req.request.method).toBe('POST');
+      // The form shows why a save failed: no global toast on top.
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(req.request.body).toEqual({
         name: 'Super Estrella',
         description: 'XP mínimo acumulado: 500',
@@ -306,6 +311,7 @@ describe('HttpBadgesAdapter', () => {
 
       const req = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges/badge-9`);
       expect(req.request.method).toBe('PUT');
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(req.request.body).toEqual({
         name: 'Experto en funciones',
         description: 'Completá el desafío de Funciones.',
@@ -371,6 +377,8 @@ describe('HttpBadgesAdapter', () => {
 
       const req = httpTesting.expectOne(`/api/roadmap/courses/${COURSE_ID}/badges/badge-9`);
       expect(req.request.method).toBe('DELETE');
+      // The catalog shows a failed removal in its own callout.
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
 
       req.flush(null, { status: 204, statusText: 'No Content' });
 
@@ -536,6 +544,8 @@ describe('HttpBadgesAdapter', () => {
         `/api/roadmap/courses/${COURSE_ID}/students/${STUDENT_ID}/badges`,
       );
       expect(req.request.method).toBe('GET');
+      // Its readers show their own error state.
+      expect(req.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
       req.flush(envelope);
 
       expect(result).toEqual({

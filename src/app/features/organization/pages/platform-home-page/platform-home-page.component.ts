@@ -1,7 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import {
+  GenericAvatar,
   GenericBadge,
   GenericButton,
   GenericButtonStyle,
@@ -28,13 +40,17 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
 import { latched } from '../../data-access/latched-permission';
+import { attentionGroups } from '../../data-access/organization-attention';
 import { platformOrganizationErrorKind } from '../../data-access/platform-organizations.errors';
 import {
   PlatformOrganization,
   PlatformOrganizationStatus,
+  organizationBrandName,
+  organizationLogoSrc,
 } from '../../data-access/platform-organizations.models';
 import { isIncomplete } from '../../data-access/read-all-items';
 import { PlatformOrganizationsService } from '../../data-access/platform-organizations.service';
+import { OrganizationAttentionListComponent } from '../../ui/organization-attention-list/organization-attention-list.component';
 
 /** Rows the table shows per page; every page of the directory is read, so search and sort cover all rows. */
 const PAGE_SIZE = 10;
@@ -44,6 +60,7 @@ const PAGE_SIZE = 10;
   selector: 'app-platform-home-page',
   standalone: true,
   imports: [
+    GenericAvatar,
     GenericBadge,
     GenericButton,
     GenericButtonStyle,
@@ -57,6 +74,7 @@ const PAGE_SIZE = 10;
     GenericTable,
     GenericTableCell,
     LocalDateTimePipe,
+    OrganizationAttentionListComponent,
     PageComponent,
     RouterLink,
     TPipe,
@@ -70,6 +88,7 @@ export class PlatformHomePageComponent {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
   private readonly organizations = inject(PlatformOrganizationsService);
+  private readonly injector = inject(Injector);
   protected readonly permissions = inject(PermissionsService);
 
   readonly pageSize = PAGE_SIZE;
@@ -82,8 +101,13 @@ export class PlatformHomePageComponent {
   protected readonly canSuspend = latched(() =>
     this.permissions.can('suspendPlatformOrganization'),
   );
-  /** Editing branding is written with the same permission as creation. */
-  protected readonly canEdit = this.canCreate;
+  /** Branding is written with the same permission as creation. */
+  protected readonly canEditBrand = this.canCreate;
+  protected readonly canManageDomains = latched(() =>
+    this.permissions.can('managePlatformOrganizationDomains'),
+  );
+  /** Same rule as the detail page: its edit mode opens for either permission. */
+  protected readonly canEdit = computed(() => this.canEditBrand() || this.canManageDomains());
   protected readonly page = this.organizations.all(() => this.canRead());
   protected readonly items = computed(() => this.page.value()?.items ?? []);
   /** More rows exist than the screen could read: it says so instead of showing a partial list as whole. */
@@ -94,6 +118,36 @@ export class PlatformHomePageComponent {
       total: this.page.value()?.totalElements ?? 0,
     }),
   );
+  /** Organizations that need a look, from the list fields alone; it ignores the table's search and filters. */
+  protected readonly attention = computed(() => attentionGroups(this.items()));
+  /**
+   * Page subtitle: how many organizations exist and how many need a look. On a partial read it never
+   * claims everything is in order, since the unread rows may be the ones that need a look.
+   */
+  protected readonly summary = computed(() => {
+    const total = this.items().length;
+    if (total === 0) return undefined;
+    const { pending } = this.attention();
+    const organizations = this.i18n.t(
+      total === 1
+        ? 'organization.platform.summary.organizationsOne'
+        : 'organization.platform.summary.organizations',
+      { count: total },
+    );
+    if (pending > 0) {
+      return this.i18n.t('organization.platform.summary.pending', {
+        organizations,
+        count: pending,
+      });
+    }
+    return this.incomplete()
+      ? organizations
+      : this.i18n.t('organization.platform.summary.clear', { organizations });
+  });
+  private readonly attentionList = viewChild(OrganizationAttentionListComponent);
+  private readonly searchField = viewChild(GenericSearchField, { read: ElementRef });
+  /** Set while a reactivation started from the review list waits for the refreshed directory. */
+  private focusAfterReactivation = false;
   protected readonly query = signal('');
   protected readonly statusFilter = signal<string[]>([]);
   protected readonly statusOptions = computed<GenericFilterChipOption[]>(() => [
@@ -151,6 +205,30 @@ export class PlatformHomePageComponent {
     return this.items().find(organization => organization.id === id) ?? null;
   }
 
+  protected readonly brandName = organizationBrandName;
+  protected readonly logoSrc = organizationLogoSrc;
+
+  constructor() {
+    // The reactivated row leaves the review list: focus lands on the list, or on the search when the list is gone.
+    effect(() => {
+      this.attention();
+      if (!this.focusAfterReactivation) return;
+      this.focusAfterReactivation = false;
+      afterNextRender(
+        () => {
+          const list = this.attentionList();
+          if (list) {
+            list.focusTitle();
+            return;
+          }
+          const search = this.searchField()?.nativeElement as HTMLElement | undefined;
+          search?.querySelector('input')?.focus();
+        },
+        { injector: this.injector },
+      );
+    });
+  }
+
   protected menuItems(organization: PlatformOrganization): GenericMenuItem[] {
     const items: GenericMenuItem[] = [
       { id: 'view', label: this.i18n.t('organization.platform.viewDetails') },
@@ -184,6 +262,11 @@ export class PlatformHomePageComponent {
     void this.router.navigate(['/platform/organizations', organization.id], {
       queryParams: item.id === 'edit' ? { edit: '1' } : {},
     });
+  }
+
+  protected reactivateFromList(organization: PlatformOrganization): void {
+    this.focusAfterReactivation = true;
+    this.requestStatusChange(organization);
   }
 
   /** Suspending revokes every session of the organization, so it asks first. */
@@ -230,6 +313,7 @@ export class PlatformHomePageComponent {
       },
       error: (error: unknown) => {
         this.mutatingId.set(null);
+        this.focusAfterReactivation = false;
         this.toast.error(
           this.i18n.t(
             this.errorKind(error) === 'forbidden'

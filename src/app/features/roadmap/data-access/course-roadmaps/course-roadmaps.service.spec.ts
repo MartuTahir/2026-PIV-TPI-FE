@@ -6,6 +6,7 @@ import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Observable } from 'rxjs';
 
+import { SKIP_ERROR_TOAST } from '../../../../core/http/http-context-tokens';
 import { RoadmapApiError } from '../roadmap-http/http-roadmap.adapter';
 import type { ClonedRoadmap, CourseRoadmap } from './course-roadmaps.models';
 import { cloneErrorKey, isNameError, roadmapErrorKey } from './course-roadmaps.models';
@@ -188,6 +189,23 @@ describe('CourseRoadmapsService', () => {
     expect((failure as RoadmapApiError).code).toBe('roadmap.group-unknown');
   });
 
+  it('hides a roadmap from students with PATCH is_hidden', () => {
+    service.update('r-2', { isHidden: true }).subscribe();
+    const request = http.expectOne('/api/roadmap/roadmaps/r-2');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ isHidden: true });
+    request.flush(envelope({ ...PRIMARY, isPrimary: false, isHidden: true }));
+  });
+
+  it('archives a roadmap with POST /roadmaps/{id}/archive', () => {
+    let done = false;
+    service.archive('r 1').subscribe(() => (done = true));
+    const request = http.expectOne('/api/roadmap/roadmaps/r%201/archive');
+    expect(request.request.method).toBe('POST');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(done).toBe(true);
+  });
+
   it('clones a roadmap with POST /roadmaps/{id}/clone and returns what lost its anchor', () => {
     let cloned: ClonedRoadmap | undefined;
     service.clone('r-1', 'c-2', 'Práctico B').subscribe(roadmap => (cloned = roadmap));
@@ -262,6 +280,36 @@ describe('CourseRoadmapsService', () => {
     expect(failure?.code).toBe(code);
     expect(failure?.status).toBe(status);
   });
+
+  it('sends every change without the global toast: each screen explains its failure', () => {
+    service.updateSettings('c-1', true).subscribe();
+    service.create('c-1', 'Roadmap').subscribe();
+    service.update('r-1', { name: 'Roadmap' }).subscribe();
+    service.assignGroups('r-1', true, []).subscribe();
+    service.clone('r-1', 'c-2', 'Copia').subscribe();
+
+    const requests = http.match(() => true);
+    expect(requests).toHaveLength(5);
+    for (const request of requests) {
+      expect(request.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+      request.flush(envelope(PRIMARY));
+    }
+  });
+
+  it('reads the settings quietly only for a screen that shows the failure', () => {
+    runInInjectionContext(TestBed.inject(Injector), () => {
+      service.settingsResource(() => 'c-1', { quiet: true });
+      service.settingsResource(() => 'c-2');
+    });
+    flushEffects();
+
+    const quiet = http.expectOne('/api/roadmap/courses/c-1/settings');
+    const loud = http.expectOne('/api/roadmap/courses/c-2/settings');
+    expect(quiet.request.context.get(SKIP_ERROR_TOAST)).toBe(true);
+    expect(loud.request.context.get(SKIP_ERROR_TOAST)).toBe(false);
+    quiet.flush(envelope({ multipleRoadmapsAllowed: false }));
+    loud.flush(envelope({ multipleRoadmapsAllowed: false }));
+  });
 });
 
 describe('roadmap management error messages', () => {
@@ -272,6 +320,8 @@ describe('roadmap management error messages', () => {
     ['roadmap.name-taken', 'courseRoadmaps.errors.nameTaken'],
     ['roadmap.name-required', 'courseRoadmaps.errors.nameRequired'],
     ['roadmap.primary-unset', 'courseRoadmaps.errors.primaryUnset'],
+    ['roadmap.primary-archive', 'courseRoadmaps.errors.primaryArchive'],
+    ['roadmap.primary-hidden', 'courseRoadmaps.errors.primaryHidden'],
     ['course.archived', 'courseRoadmaps.errors.courseArchived'],
     ['course.not-owner', 'courseRoadmaps.errors.notOwner'],
     ['roadmap.not-found-by-id', 'courseRoadmaps.errors.notFound'],

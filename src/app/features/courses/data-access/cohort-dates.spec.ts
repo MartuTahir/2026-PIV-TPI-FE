@@ -1,4 +1,4 @@
-import { addMonthsIso, formatDisplayDate, parseDisplayDate } from './cohort-dates';
+import { addDaysIso, addMonthsIso, formatDisplayDate, parseDisplayDate } from './cohort-dates';
 
 describe('cohort-dates', () => {
   describe('formatDisplayDate', () => {
@@ -44,6 +44,18 @@ describe('cohort-dates', () => {
 
     it('returns an empty string for an invalid date', () => {
       expect(addMonthsIso('', 6)).toBe('');
+    });
+  });
+
+  describe('addDaysIso', () => {
+    it('adds days within the same month and across months/years', () => {
+      expect(addDaysIso('2026-10-31', 1)).toBe('2026-11-01');
+      expect(addDaysIso('2026-12-31', 1)).toBe('2027-01-01');
+      expect(addDaysIso('2026-03-10', 5)).toBe('2026-03-15');
+    });
+
+    it('returns an empty string for an invalid date', () => {
+      expect(addDaysIso('', 1)).toBe('');
     });
   });
 });

@@ -1,4 +1,4 @@
-<div class="rm-page" [class.is-compact]="activeTab() === 'graph'">
+<div class="rm-page" [class.is-compact]="activeTab() === 'nodes'">
   <app-back-link [to]="courseLink()" [label]="'courseEditor.backToCourse' | t" />
   <header class="editor-head">
     <generic-title [level]="1" class="editor-title">
@@ -43,7 +43,12 @@
     }
   </header>
 
-  <app-roadmap-course-status [courseCohortId]="courseCohortId()" [roadmapId]="roadmapId()" />
+  <!-- Each tab that draws the roadmap shows a failed read itself. -->
+  <app-roadmap-course-status
+    [courseCohortId]="courseCohortId()"
+    [roadmapId]="roadmapId()"
+    [reportLoadError]="false"
+  />
 
   @if (showOtherRoadmap()) {
     <generic-callout
@@ -94,6 +99,7 @@
           [saving]="mentorSaving()"
           [error]="mentorError()"
           (save)="saveMentor($event)"
+          (dirtyChange)="guideDirty.set($event)"
         />
       } @else if (mentorResource.error()) {
         <generic-callout tone="danger" [title]="'mentorEditor.loadErrorTitle' | t">
@@ -110,3 +116,14 @@
     </section>
   }
 </div>
+
+<generic-confirm-modal
+  [destructive]="true"
+  [open]="confirmGuideDiscard()"
+  [title]="'courseEditor.guideDiscard.title' | t"
+  [message]="'courseEditor.guideDiscard.message' | t"
+  [confirmLabel]="'courseEditor.guideDiscard.discard' | t"
+  [cancelLabel]="'courseEditor.guideDiscard.stay' | t"
+  (confirmed)="resolveGuideDiscard(true)"
+  (cancelled)="resolveGuideDiscard(false)"
+/>

@@ -4,6 +4,7 @@ import type { Routes } from '@angular/router';
 import { permissionGuard } from '../../core/guards/permission.guard';
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../core/i18n';
+import { DesktopOnlyOutletComponent } from '../../core/ui/desktop-gate/desktop-only-outlet.component';
 import { RoadmapRoleService } from './data-access/session/roadmap-role.service';
 import { RoadmapShellComponent } from './pages/roadmap-shell/roadmap-shell.component';
 import { ROADMAP_PROVIDERS } from './roadmap.providers';
@@ -62,6 +63,8 @@ export const ROADMAP_ROUTES: Routes = [
         path: 'teacher/course/:id',
         canMatch: TEACHER_ONLY,
         title: () => inject(I18nPort).t('breadcrumb.courseBuilder'),
+        // Unsaved changes of the guide tab: the page asks to discard them or stay before leaving.
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./pages/course-editor-page/course-editor-page.component').then(
             m => m.CourseEditorPageComponent,
@@ -69,25 +72,18 @@ export const ROADMAP_ROUTES: Routes = [
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'map' },
           { path: 'list', redirectTo: 'map' },
+          // Unified graph editor: units and nodes with their unlock rules.
           {
             path: 'map',
-            title: () => inject(I18nPort).t('courseMap.mapView'),
-            loadComponent: () =>
-              import('./pages/course-map-page/course-map-page.component').then(
-                m => m.CourseMapPageComponent,
-              ),
-          },
-          // Unified graph editor: units and nodes with the active node's unlock rule beside them.
-          {
-            path: 'graph',
             title: () => inject(I18nPort).t('graphEditor.title'),
-            // Unsaved rule drafts: the page asks to discard them or stay before leaving.
             canDeactivate: [unsavedChangesGuard],
+            runGuardsAndResolvers: 'paramsOrQueryParamsChange',
             loadComponent: () =>
               import('./pages/graph-editor-page/graph-editor-page.component').then(
                 m => m.GraphEditorPageComponent,
               ),
           },
+          { path: 'graph', pathMatch: 'full', redirectTo: 'map' },
           // Roadmaps of the course: allow several, create, rename, primary, XP mode, archive (T-57.3).
           {
             path: 'roadmaps',
@@ -131,29 +127,37 @@ export const ROADMAP_ROUTES: Routes = [
       { path: 'teacher/map/:id', redirectTo: 'teacher/course/:id/map' },
       // The student enters a course from My courses (/courses); this former home only redirects.
       { path: 'student', pathMatch: 'full', redirectTo: '/courses' },
-      // Worlds hub of the course
+      // The 3D views, not created outside a desktop. The shell shows the notice.
       {
-        path: 'play/:id',
-        title: () => inject(I18nPort).t('hexWorld.worlds'),
-        loadComponent: () =>
-          import('./pages/worlds-page/worlds-page.component').then(m => m.WorldsPageComponent),
-      },
-      // 3D hexagon map per section
-      {
-        path: 'play/:id/:sectionId',
-        title: () => inject(I18nPort).t('hexWorld.contents'),
-        loadComponent: () =>
-          import('./pages/hex-world-page/hex-world-page.component').then(
-            m => m.HexWorldPageComponent,
-          ),
-      },
-      {
-        path: 'student/play/:sectionId',
-        title: () => inject(I18nPort).t('hexWorld.contents'),
-        loadComponent: () =>
-          import('./pages/hex-world-page/hex-world-page.component').then(
-            m => m.HexWorldPageComponent,
-          ),
+        path: '',
+        component: DesktopOnlyOutletComponent,
+        data: { gateInParent: true },
+        children: [
+          // Worlds hub of the course
+          {
+            path: 'play/:id',
+            title: () => inject(I18nPort).t('hexWorld.worlds'),
+            loadComponent: () =>
+              import('./pages/worlds-page/worlds-page.component').then(m => m.WorldsPageComponent),
+          },
+          // 3D hexagon map per section
+          {
+            path: 'play/:id/:sectionId',
+            title: () => inject(I18nPort).t('hexWorld.contents'),
+            loadComponent: () =>
+              import('./pages/hex-world-page/hex-world-page.component').then(
+                m => m.HexWorldPageComponent,
+              ),
+          },
+          {
+            path: 'student/play/:sectionId',
+            title: () => inject(I18nPort).t('hexWorld.contents'),
+            loadComponent: () =>
+              import('./pages/hex-world-page/hex-world-page.component').then(
+                m => m.HexWorldPageComponent,
+              ),
+          },
+        ],
       },
       {
         path: 'badges/:id',

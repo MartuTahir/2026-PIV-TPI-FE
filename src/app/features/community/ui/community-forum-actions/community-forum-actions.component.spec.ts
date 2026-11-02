@@ -35,6 +35,7 @@ describe('CommunityForumActionsComponent', () => {
     'community.forums.actions.edit': 'Editar',
     'community.forums.actions.archive': 'Archivar',
     'community.forums.actions.restore': 'Restaurar',
+    'community.forums.actions.delete': 'Eliminar',
     'community.forums.actions.readOnlyHint':
       'La comunidad está archivada: no se pueden editar foros.',
   };
@@ -158,21 +159,45 @@ describe('CommunityForumActionsComponent', () => {
       expect(disabledMenuTrigger()).toBeNull();
     });
 
-    it('offers text-only Edit and Archive for an active forum', () => {
+    it('offers text-only Edit, Archive and Delete for an active forum', () => {
       openMenu();
 
-      expect(menuItems().map(item => item.textContent?.trim())).toEqual(['Editar', 'Archivar']);
+      expect(menuItems().map(item => item.textContent?.trim())).toEqual([
+        'Editar',
+        'Archivar',
+        'Eliminar',
+      ]);
       expect(menuItems().every(item => item.querySelector('generic-icon, svg') === null)).toBe(
         true,
       );
     });
 
-    it('offers Edit and Restore instead of Archive for an archived forum', () => {
+    it('offers Edit and Restore instead of Archive for an archived forum, and still Delete', () => {
       fixture.componentRef.setInput('forum', archivedForum);
       fixture.detectChanges();
       openMenu();
 
-      expect(menuItems().map(item => item.textContent?.trim())).toEqual(['Editar', 'Restaurar']);
+      expect(menuItems().map(item => item.textContent?.trim())).toEqual([
+        'Editar',
+        'Restaurar',
+        'Eliminar',
+      ]);
+    });
+
+    it('emits deleteRequested and nothing else', () => {
+      const remove = vi.fn();
+      const archive = vi.fn();
+      const restore = vi.fn();
+      component.deleteRequested.subscribe(remove);
+      component.archiveRequested.subscribe(archive);
+      component.restoreRequested.subscribe(restore);
+      openMenu();
+
+      pick('Eliminar');
+
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(archive).not.toHaveBeenCalled();
+      expect(restore).not.toHaveBeenCalled();
     });
 
     it('emits editRequested', () => {

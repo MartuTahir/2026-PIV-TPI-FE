@@ -418,6 +418,25 @@ describe('bugFixPreviewNotice with visible and private tests', () => {
         ?.detailKey,
     ).toBe(`practicalAuthoringV2.bugFixBaseline.${key}`);
   });
+  describe('preview stage failures', () => {
+    it.each([
+      ['GIT_CONFIGURATION', 'gitConfiguration'],
+      ['SNAPSHOT_CREATION', 'snapshotCreation'],
+      ['SNAPSHOT_PERSISTENCE', 'snapshotPersistence'],
+      ['SANDBOX_DISPATCH', 'sandboxDispatch'],
+    ])('explains %s without displaying server diagnostics', (stage, key) => {
+      const notice = bugFixPreviewNotice(
+        preview({
+          status: 'FAILED',
+          errorCode: 'PRACTICAL_PREVIEW_' + stage + '_FAILED',
+          reason: 'private diagnostics',
+        }),
+      );
+      expect(notice?.detailKey).toBe('practicalAuthoringV2.previewErrors.' + key);
+      expectTranslation(notice!.detailKey);
+      expect(JSON.stringify(notice)).not.toContain('private diagnostics');
+    });
+  });
 });
 
 describe('bugFixPreviewRequestProblem', () => {

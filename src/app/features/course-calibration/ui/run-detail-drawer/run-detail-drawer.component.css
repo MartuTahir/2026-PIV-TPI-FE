@@ -1,0 +1,101 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.running {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.bars,
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend {
+  gap: 0.25rem;
+  padding-inline-start: 1.125rem;
+  list-style: disc;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  --bar-color: var(--tpi-danger);
+}
+
+.bar-row[data-tone='success'] {
+  --bar-color: var(--tpi-success);
+}
+
+.bar-row[data-tone='warning'] {
+  --bar-color: var(--tpi-warning);
+}
+
+.bar-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: var(--fs-small);
+}
+
+.bar-head strong {
+  color: var(--bar-color);
+}
+
+.track {
+  display: block;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--tpi-surface-alt);
+  overflow: hidden;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--bar-color);
+}
+
+.hint {
+  margin: 0;
+  color: var(--tpi-text-secondary);
+  font-size: var(--fs-small);
+}
+
+.not-yet {
+  margin-top: 0.5rem;
+  text-align: end;
+}
+
+/* Requirement of the course: the drawer's buttons sit together on the right. */
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}

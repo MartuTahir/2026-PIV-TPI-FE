@@ -18,6 +18,13 @@ MOCK_AUTH_PORT=8301 npx ng serve --port 4301 --proxy-config proxy.conf.practical
 
 Log in at `http://localhost:4301` as `profesor@utn.edu.ar` / `profesor123` (2FA code `000000`).
 
+Organization login: open `http://localhost:4301/o/tup/login` with the same credentials. The mock
+serves the organization `tup` (`db.json`, `organizations`): its public branding, a session that
+names it on `/me` (`organization_id`, `organization_slug`), a capabilities snapshot with the
+PROFESSOR codes at `/api/users/me/capabilities`, and a membership with write rights for any cohort
+id (`/api/course/course-cohorts/:id/membership`, organization sessions only). A root session
+(`/login`) keeps the legacy answers: no organization, and `/me/capabilities` answers 404.
+
 ## Scenarios
 
 For inline authoring UX previews, open `/challenges/practical/setup/demo-bug-hunting` or
@@ -26,14 +33,16 @@ Java source, statement and editable answer key. Template and statement saves sta
 reset when the mock restarts. The authoring mock also serves empty chat, notifications and system
 settings for the authenticated shell, plus a Java language catalog.
 
-| Open                                                     | What you see                                                                                                                                                              |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/challenges/practical/setup/<any-id>?courseId=course-1` | `POST /challenges` (201, `PROVISIONING`), then the editor opens at once with the snapshot files and the banner; `READY` after ~4 s (`PRACTICAL_AUTHORING_MOCK_READY_MS`). |
-| `/challenges/practical/edit/demo-failed`                 | `PROVISIONING` for 2 s, then `FAILED` (`GITHUB_RATE_LIMIT`). "Reintentar" goes back to `PROVISIONING` and then `READY` after 3 s.                                         |
-| `/challenges/practical/edit/demo-mismatch`               | `READY` with `baseline_matches=false`: the repository changed `Util.java`. Edit `Main.java` meanwhile: both are kept.                                                     |
-| `/challenges/practical/edit/demo-conflict`               | Same, but the repository changed `Main.java`. Edit `Main.java` meanwhile: the conflict notice lists it.                                                                   |
-| `/challenges/practical/edit/demo-ready`                  | Already `READY`, no banner.                                                                                                                                               |
-| `/challenges/practical/edit/demo-validating`             | Already `READY`; the first `template/sync` answers `202` with `operation_id`/`validation_id`, and the resend with that `operation_id` commits.                            |
+| Open                                                     | What you see                                                                                                                                                                                                                |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/challenges/practical/setup/<any-id>?courseId=course-1` | `POST /challenges` (201, `PROVISIONING`), then the editor opens at once with the snapshot files and the banner; `READY` after ~4 s (`PRACTICAL_AUTHORING_MOCK_READY_MS`).                                                   |
+| `/challenges/practical/edit/demo-failed`                 | `PROVISIONING` for 2 s, then `FAILED` (`GITHUB_RATE_LIMIT`). "Reintentar" goes back to `PROVISIONING` and then `READY` after 3 s.                                                                                           |
+| `/challenges/practical/edit/demo-mismatch`               | `READY` with `baseline_matches=false`: the repository changed `Util.java`. Edit `Main.java` meanwhile: both are kept.                                                                                                       |
+| `/challenges/practical/edit/demo-conflict`               | Same, but the repository changed `Main.java`. Edit `Main.java` meanwhile: the conflict notice lists it.                                                                                                                     |
+| `/challenges/practical/edit/demo-ready`                  | Already `READY`, no banner.                                                                                                                                                                                                 |
+| `/challenges/practical/edit/demo-validating`             | Already `READY`; the first `template/sync` answers `202` with `operation_id`/`validation_id`, and the resend with that `operation_id` commits.                                                                              |
+| `/challenges/practical/edit/demo-pool`                   | Base `READY` with two variants in "Variantes": `demo-pool-variant-1` is `READY`, `demo-pool-variant-2` is `FAILED` (`GITHUB_RATE_LIMIT`, retryable). "Reintentar" on variant 2 goes `PROVISIONING`, then `READY` after 3 s. |
+| `/challenges/practical/edit/demo-ready`                  | Already `READY`, with no variants: "Agregar variante" in "Variantes" answers `201` `PROVISIONING`, then `READY` after ~4 s. The variant copies the base statement and files.                                                |
 
 Behaviours reproduced: `template/files` is a bare array with `X-Template-Source: SNAPSHOT` and
 `X-Template-Snapshot-Id` while provisioning; `template/sync` requires a nonblank JSON
@@ -41,9 +50,41 @@ Behaviours reproduced: `template/files` is a bare array with `X-Template-Source:
 `VALIDATION_ERROR` with `errors[].field = commit_message`); `template/sync` answers
 `409 challenge-provisioning` with `Retry-After: 2` until `READY`; the statement `PATCH` works in
 every state and takes no commit message; an unknown id answers `404` on `GET /challenges/:id`
-(demo ids are created on first touch).
+(demo ids are created on first touch). `GET .../variants` lists the base first, then its variants in
+creation order; `POST .../variants` answers `201` with a `PROVISIONING` variant, and `422`
+`PRACTICAL_CHALLENGE_VARIANT_NOT_ALLOWED` when the target is a variant or its base is not `READY`.
+
+`GET /challenges?course_cohort_id=<id>` lists the base challenges of that cohort (variants hidden)
+with `variant_count` counting every pool row, the base included: `demo-pool` answers 3, a challenge
+without variants 1. The teacher catalog reads it for the "N variantes" badge. The demo ids of the
+cohort `mock-course-cohort` are created when the list is first read. The mock does not serve the
+teacher catalog itself (`/engine-challenge/challenges`), so the catalog page of the mock lists no
+challenges; the badge only shows once the page has a cohort selected for tracking.
 
 `MOCK_AUTH_PORT` also overrides the port of the mock login server (default 8001).
+
+## Recalculate grades (teacher page)
+
+`/challenges/practical/recalculation/<row id>` (also reached from the "Recalcular notas" button of a
+READY row in "Variantes") serves the bulk grade recalculation of a row, from
+`practical-grading-recalculation-api.mjs`. Both demo rows have an active plan version, seeded by the
+grading plan mock (`practical-grading-plan-api.mjs`, `DEMO_ACTIVE_PLAN_VERSIONS`).
+
+| Open                                                      | What you see                                                                                                                                                                                                  |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/challenges/practical/recalculation/demo-pool-variant-1` | Preview of 5 affected attempts, compatible. Confirm with a reason: `201` with 1 updated (`attempt-001`), 1 unchanged, 1 skipped (`NO_ORIGINAL_RUN`) and 2 conflicts (`attempt-004`, `attempt-005`) to decide. |
+| `/challenges/practical/recalculation/demo-pool`           | Preview of 2 attempts graded with a version that has a new item and a changed threshold: "No se puede recalcular", with each reason. The confirmation is off.                                                 |
+
+Reason words on a demo row: a reason with `reject` answers `422` `PRACTICAL_GRADING_RECALCULATION_REJECTED`
+with `params.problems` (the plan changed after the preview); a reason with `running` answers `201` with
+status `RUNNING` and no outcomes, and the same recalculation reads `COMPLETED` after 3 s
+(`PRACTICAL_RECALCULATION_MOCK_RUNNING_MS`). Deciding a conflict twice answers `409`
+`PRACTICAL_GRADING_RECALCULATION_CONFLICT` (the "recalculate again" path). Taking the recalculated grade of `attempt-005` answers `409`
+`PRACTICAL_GRADING_RECALCULATION_ITEM_STALE` (its grade changed after the recalculation: the same path, with
+the code the backend uses; keeping the manual grade still works). An attempt that was never a
+conflict answers the same `409`; an unknown attempt or recalculation answers `404`
+`PRACTICAL_GRADING_RECALCULATION_NOT_FOUND`. Rows outside the demo pool answer `404`
+`PRACTICAL_CHALLENGE_NOT_FOUND`. Decisions and recalculations are in memory and reset on restart.
 
 ## Fix the bug screenshot scenarios
 

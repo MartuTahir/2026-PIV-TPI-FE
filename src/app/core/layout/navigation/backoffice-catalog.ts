@@ -199,6 +199,12 @@ export const GROUPS: readonly BackofficeGroup[] = [
         capability: 'followSourcesFreshness',
       },
       {
+        id: 'academic-summary',
+        labelKey: `${NAV}.academicSummary`,
+        route: '/admin/reports/academic-summary',
+        capability: 'viewAcademicSummary',
+      },
+      {
         id: 'teacher-panel',
         labelKey: `${NAV}.teacherPanel`,
         route: '/admin/reports/teacher',

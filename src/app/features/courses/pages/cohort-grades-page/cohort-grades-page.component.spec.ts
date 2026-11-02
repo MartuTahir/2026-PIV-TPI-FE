@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastService } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
-import { PermissionsService } from '../../../../core/services/permissions.service';
+import { Capability, PermissionsService } from '../../../../core/services/permissions.service';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -72,6 +72,7 @@ describe('CohortGradesPageComponent', () => {
   const saveBlob = vi.fn<(blob: Blob, filename: string) => void>();
   const showToast = vi.fn();
   let isProfessor = true;
+  let mayCorrectTheory = true;
   const breakdown: CourseGradeBreakdown = {
     studentId: 'u1',
     finalScore: 80,
@@ -89,7 +90,13 @@ describe('CohortGradesPageComponent', () => {
       providers: [
         provideSpanishI18n(),
         provideRouter([]),
-        { provide: PermissionsService, useValue: { can: () => isProfessor } },
+        {
+          provide: PermissionsService,
+          useValue: {
+            can: (capability: Capability): boolean =>
+              isProfessor && (capability !== 'correctTheoreticalAnswers' || mayCorrectTheory),
+          },
+        },
         { provide: CohortContextFacade, useValue: { cohort: signal({ id: 'cohort-1' }) } },
         {
           provide: CohortGradesService,
@@ -144,6 +151,7 @@ describe('CohortGradesPageComponent', () => {
   beforeEach(() => {
     loads = 0;
     isProfessor = true;
+    mayCorrectTheory = true;
     breakdownRequests = [];
     saveBlob.mockClear();
     showToast.mockClear();
@@ -303,6 +311,26 @@ describe('CohortGradesPageComponent', () => {
     expect(host.querySelector('app-cohort-grades-table')).not.toBeNull();
   });
 
+  it('shows the failure as an announced error state with its retry inside', async () => {
+    load = () => throwError(() => new Error('down'));
+    const host = await render();
+
+    const state = host.querySelector('app-error-state');
+    expect(state?.querySelector('[role="alert"]')).not.toBeNull();
+    const retry = Array.from(state?.querySelectorAll('button') ?? []).find(button =>
+      button.textContent?.includes('Reintentar'),
+    );
+    expect(retry).toBeDefined();
+
+    load = () => of(snapshot());
+    retry!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(loads).toBe(2);
+    expect(host.querySelector('app-error-state')).toBeNull();
+  });
+
   it('explains an empty course: no challenges to grade', async () => {
     load = () => of(snapshot({ columns: [], matrix: null }));
     const host = await render();
@@ -439,18 +467,32 @@ describe('CohortGradesPageComponent', () => {
     expect(page.selectedStudentId()).toBe('u9');
   });
 
-  it('lets a professor reach the correction queue and the submissions of each challenge', async () => {
+  it('lets a professor reach the correction queue and the submissions to review', async () => {
     await render();
     const page = fixture.componentInstance;
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     expect(page.correctionsLink()).toBe('/courses/cohort-1/grades/corrections');
-    expect(page.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
-    page.openSubmissions('c1');
+    expect(page.reviewQueueLink()).toBe('/courses/cohort-1/review-queue');
+  });
 
-    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c1', 'tracking'], {
-      queryParams: { cohortId: 'cohort-1' },
-    });
+  it('offers the recalculation of the filtered practical challenge, never of a theoretical one', async () => {
+    const base = snapshot();
+    load = () =>
+      of({
+        ...base,
+        columns: [
+          { ...base.columns[0], contentType: 'PRACTICAL' },
+          { ...base.columns[0], challengeId: 'c2', title: 'Quiz', contentType: 'THEORETICAL' },
+        ],
+      });
+    await render();
+    const page = fixture.componentInstance;
+
+    expect(page.recalculationLink()).toBeNull();
+    page.setChallengeFilter('c1');
+    expect(page.recalculationLink()).toBe('/challenges/practical/recalculation/c1');
+    page.setChallengeFilter('c2');
+    expect(page.recalculationLink()).toBeNull();
   });
 
   it('keeps the challenge filter and the challengeId query param in step', async () => {
@@ -477,12 +519,19 @@ describe('CohortGradesPageComponent', () => {
     );
   });
 
+  it('sends to the correction queue only a session its route would let in', async () => {
+    mayCorrectTheory = false;
+    await render();
+
+    expect(fixture.componentInstance.correctionsLink()).toBeNull();
+    expect(fixture.componentInstance.canCorrectTheory()).toBe(false);
+  });
+
   it('hides the correction shortcuts from a course manager', async () => {
     isProfessor = false;
     await render();
 
     expect(fixture.componentInstance.correctionsLink()).toBeNull();
-    expect(fixture.componentInstance.submissionItems()).toEqual([]);
   });
 
   it('exports the filtered students, every page, as a CSV file', async () => {

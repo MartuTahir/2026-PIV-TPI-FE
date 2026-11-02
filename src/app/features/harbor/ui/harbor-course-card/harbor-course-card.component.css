@@ -2,12 +2,26 @@
   display: block;
   max-width: 100%;
   overflow: hidden;
+  cursor: pointer;
+  transition:
+    box-shadow 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.course-card-wrapper:hover {
+  box-shadow: var(--shadow-card);
 }
 
 .sidebar-course-card {
   display: grid;
   gap: 0.65rem;
   min-width: 0;
+}
+
+.sidebar-course-card:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-control);
 }
 
 .course-card-wrapper.is-active-cohort {

@@ -116,7 +116,7 @@ const REPORT_STATUSES: readonly ReportStatus[] = ['PENDING', 'RESOLVED', 'DISMIS
   providers: [ModerationQueueStore, ModerationAuditStore],
   template: `
     <!-- The page header draws the title and the back link to its parent crumb, Comunidad. -->
-    <app-page [title]="'community.moderation.title' | t" [subtitle]="subtitle()">
+    <app-page [title]="'community.moderation.title' | t" [titleLevel]="2" [subtitle]="subtitle()">
       <section class="moderation">
         @if (loading()) {
           <div

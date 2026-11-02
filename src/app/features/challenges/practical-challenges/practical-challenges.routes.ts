@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 
 import { permissionGuard } from '../../../core/guards/permission.guard';
-import { unsavedChangesGuard } from '../data-access/unsaved-changes.guard';
+import { unsavedChangesGuard } from '../../../core/guards/unsaved-changes.guard';
 import { I18nPort } from '../../../core/i18n';
 
 import { PracticalAttemptPageComponent } from './pages/practical-attempt-page/practical-attempt-page.component';
@@ -90,6 +90,16 @@ export const PRACTICAL_CHALLENGES_ROUTES: Routes = [
     loadComponent: () =>
       import('./retest/pages/challenge-retest-page/challenge-retest-page.component').then(
         m => m.ChallengeRetestPageComponent,
+      ),
+  },
+  {
+    // Recalculates the grades of a row (the base or a variant) after its grading plan changed. Lazy, like the editor.
+    path: 'recalculation/:challengeId',
+    title: () => inject(I18nPort).t('challengeVariants.recalculation.routeTitle'),
+    canMatch: [permissionGuard('recalculateGrades')],
+    loadComponent: () =>
+      import('./pages/grading-recalculation-page/grading-recalculation-page.component').then(
+        m => m.GradingRecalculationPageComponent,
       ),
   },
   {

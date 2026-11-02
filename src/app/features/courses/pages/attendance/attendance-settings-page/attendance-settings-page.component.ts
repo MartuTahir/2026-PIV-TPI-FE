@@ -9,6 +9,9 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+
+import { EMPTY, Subject, catchError, concatMap, finalize, tap } from 'rxjs';
 
 import {
   GenericButton,
@@ -26,10 +29,8 @@ import {
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { ToastService } from '../../../../../core/services/toast.service';
 import { HelpHintComponent } from '../../../../../core/ui/help-hint/help-hint.component';
-import {
-  attendanceErrorCode,
-  attendanceErrorMessage,
-} from '../../../data-access/attendance/attendance-errors';
+import { attendanceErrorMessage } from '../../../data-access/attendance/attendance-errors';
+import { errorCode } from '../../../data-access/http-error.utils';
 import { AttendanceSettingsStore } from '../../../data-access/attendance/attendance-settings.store';
 import {
   ATTENDANCE_ALERT_LEVELS,
@@ -428,6 +429,8 @@ export class AttendanceSettingsPageComponent {
   private resyncFrom: { settings: unknown } | undefined;
   private thresholdTimer: ReturnType<typeof setTimeout> | undefined;
   private qrTimer: ReturnType<typeof setTimeout> | undefined;
+  private readonly settingsChanges = new Subject<UpdateAttendanceSettingsRequest>();
+  private readonly pendingSaves = signal(0);
 
   protected readonly maxStatuses = MAX_ATTENDANCE_STATUSES;
   protected readonly alertTypes = ATTENDANCE_ALERT_TYPES;
@@ -435,13 +438,17 @@ export class AttendanceSettingsPageComponent {
   /** Help of the statuses, the QR and the suspicion alerts, beside their headings. */
   protected readonly help = COURSES_HELP_TOPICS;
 
-  /** Settings as the professor is editing them; it follows the store whenever the store changes. */
-  protected readonly draft = linkedSignal<UpdateAttendanceSettingsRequest>(() => {
-    const { statuses: _statuses, ...settings } = this.store.settings() ?? {
-      ...DEFAULT_SETTINGS,
-      statuses: [],
-    };
-    return settings;
+  /** Keep newer edits visible until every queued settings snapshot has been saved. */
+  protected readonly draft = linkedSignal({
+    source: () => ({ settings: this.store.settings(), pending: this.pendingSaves() }),
+    computation: (source, previous): UpdateAttendanceSettingsRequest => {
+      if (source.pending > 0 && previous) return previous.value;
+      const { statuses: _statuses, ...settings } = source.settings ?? {
+        ...DEFAULT_SETTINGS,
+        statuses: [],
+      };
+      return settings;
+    },
   });
 
   // Each switch shows what the professor just chose, so a refused change can be put back.
@@ -503,6 +510,26 @@ export class AttendanceSettingsPageComponent {
   );
 
   constructor() {
+    this.settingsChanges
+      .pipe(
+        concatMap(request =>
+          this.store.saveSettings(request).pipe(
+            tap(() => this.saved()),
+            catchError((error: unknown) => {
+              this.fail(error);
+              // A newer complete snapshot can still succeed; reload only when the queue is empty.
+              if (this.pendingSaves() === 1) {
+                this.resyncFrom = { settings: this.store.settings() };
+                this.store.reload();
+              }
+              return EMPTY;
+            }),
+            finalize(() => this.pendingSaves.update(count => count - 1)),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe();
     inject(DestroyRef).onDestroy(() => {
       clearTimeout(this.thresholdTimer);
       clearTimeout(this.qrTimer);
@@ -554,7 +581,7 @@ export class AttendanceSettingsPageComponent {
         this.saved();
       },
       error: (error: unknown) => {
-        const field = this.fieldOfCode(attendanceErrorCode(error));
+        const field = this.fieldOfCode(errorCode(error) ?? '');
         if (field) {
           this.setStatusError(edit.statusId, {
             [field]: attendanceErrorMessage(error, this.i18n),
@@ -585,7 +612,7 @@ export class AttendanceSettingsPageComponent {
       next: () => this.saved(),
       error: (error: unknown) => {
         // Records carry the status: ask before removing it from all of them.
-        if (!force && attendanceErrorCode(error) === 'STATUS_HAS_RECORDS') {
+        if (!force && errorCode(error) === 'STATUS_HAS_RECORDS') {
           this.statusToRemove.set(statusId);
         } else {
           this.fail(error);
@@ -746,16 +773,10 @@ export class AttendanceSettingsPageComponent {
   private persist(patch: Partial<UpdateAttendanceSettingsRequest>): void {
     if (!this.canWrite()) return;
     const next: UpdateAttendanceSettingsRequest = { ...this.draft(), ...patch };
+    this.pendingSaves.update(count => count + 1);
     this.draft.set(next);
     this.syncNumberText();
-    this.store.saveSettings(next).subscribe({
-      next: () => this.saved(),
-      error: (error: unknown) => {
-        this.fail(error);
-        this.resyncFrom = { settings: this.store.settings() };
-        this.store.reload();
-      },
-    });
+    this.settingsChanges.next(next);
   }
 
   private ruleIn(

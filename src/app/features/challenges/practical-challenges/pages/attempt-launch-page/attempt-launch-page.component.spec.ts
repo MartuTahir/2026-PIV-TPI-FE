@@ -7,6 +7,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  AccentService,
   AppearanceService,
   GenericCountdownTimer,
   PaletteService,
@@ -14,7 +15,6 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { provideSpanishI18n } from '../../../../../core/i18n/i18n-testing';
-import { AccentService } from '../../../../../core/accent/accent.service';
 
 import { provideFakeLanguageCatalog } from '../../data-access/language-catalog-testing';
 import { elementOf, textOf } from '../../../../../testing/dom.testing';
@@ -134,7 +134,8 @@ class SilentCountdownTimer {
 
 /**
  * Stand-in for an `httpResource`: `answer` is what the backend answered (undefined while it
- * failed or has not answered), and `id` the identifier the page asked for.
+ * failed or has not answered), and `id` the identifier the page asked for. Like the real one,
+ * `value()` throws while `failure` is set.
  */
 class FakeResource<T> {
   readonly answer = signal<T | undefined>(undefined);
@@ -144,7 +145,10 @@ class FakeResource<T> {
   readonly reload = vi.fn(() => true);
   readonly hasValue = (): boolean =>
     this.id() !== undefined && this.answer() !== undefined && this.failure() === undefined;
-  readonly value = (): T | undefined => (this.id() === undefined ? undefined : this.answer());
+  readonly value = (): T | undefined => {
+    if (this.failure() !== undefined) throw new Error('Resource is in an error state');
+    return this.id() === undefined ? undefined : this.answer();
+  };
   readonly isLoading = (): boolean => this.loading();
   readonly error = (): unknown => this.failure();
   asRef(): HttpResourceRef<T | undefined> {
@@ -257,7 +261,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       TestBed.inject(ThemeService).theme.set('light');
       TestBed.inject(AppearanceService).appearance.set('arcade');
       TestBed.inject(PaletteService).palette.set('neon');
-      TestBed.inject(AccentService).accent.set('#10b981');
+      TestBed.inject(AccentService).set('#10b981');
       fixture.detectChanges();
       const initial = fixture.componentInstance.runCommand();
       if (!initial?.ok) throw new Error('Expected a valid launch command');
@@ -272,7 +276,8 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
     it('keeps the launch command available when cosmetic settings are invalid', () => {
       render();
       click('request-command');
-      TestBed.inject(AccentService).accent.set('#invalid');
+      // The kit's AccentService ignores a colour that is not hex, so the palette carries the bad value.
+      TestBed.inject(PaletteService).palette.set('invalid' as never);
       fixture.detectChanges();
       const command = fixture.componentInstance.runCommand();
       if (!command?.ok) throw new Error('Expected the launch command without appearance');
@@ -811,6 +816,25 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(query('[data-testid="statement"] figure')).toBeNull();
     });
 
+    it('tells the student what a bug-fixing or refactoring attempt must meet before starting', () => {
+      for (const type of [ChallengeType.BugFixing, ChallengeType.Refactoring]) {
+        challengeResource.answer.set({ ...challengeDetail, type });
+        render();
+
+        expect(query('app-attempt-requirement-notice')).not.toBeNull();
+      }
+    });
+
+    it('shows no requirement for any other challenge type', () => {
+      challengeResource.answer.set({
+        ...challengeDetail,
+        type: ChallengeType.AlgorithmsWithAutomaticTests,
+      });
+      render();
+
+      expect(query('app-attempt-requirement-notice')).toBeNull();
+    });
+
     it('shows language, difficulty and modality as chips', () => {
       render();
 
@@ -818,7 +842,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
         elementOf(fixture).querySelectorAll('.brief-chips generic-badge'),
         chip => chip.textContent?.trim(),
       );
-      expect(chips).toEqual(['Java', 'Dificultad: Básica', 'Algoritmo con pruebas automáticas']);
+      expect(chips).toEqual(['Java', 'Dificultad: Básica', 'Código base + tests']);
     });
 
     it('shows badge skeletons while the challenge facts load', () => {
@@ -973,6 +997,31 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       fixture.detectChanges();
 
       expect(query('[data-testid="session-status"]')?.textContent).toContain('App conectada');
+    });
+
+    it('says once, on the page, that the status could not be refreshed', () => {
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'ONLINE' });
+      render();
+      expect(query('[data-testid="status-stale"]')).toBeNull();
+
+      statusResource.failure.set(new Error('boom'));
+      fixture.detectChanges();
+      expect(query('[data-testid="session-status"]')?.textContent).toContain('App conectada');
+      expect(query('[data-testid="status-stale"]')?.textContent).toContain(
+        'No pudimos actualizar el estado',
+      );
+
+      // The next poll is in flight: the status is still the old one.
+      statusResource.failure.set(undefined);
+      statusResource.loading.set(true);
+      statusResource.answer.set(undefined);
+      fixture.detectChanges();
+      expect(query('[data-testid="status-stale"]')).not.toBeNull();
+
+      statusResource.loading.set(false);
+      statusResource.answer.set({ session: 'ACTIVE', connection: 'ONLINE' });
+      fixture.detectChanges();
+      expect(query('[data-testid="status-stale"]')).toBeNull();
     });
 
     it('keeps the status sentence alone in the live region, away from times and countdowns', () => {
