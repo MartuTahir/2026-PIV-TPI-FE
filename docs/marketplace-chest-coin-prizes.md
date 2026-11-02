@@ -34,6 +34,13 @@ The coins arrive a few seconds after the order is `CONFIRMED`: Market asks Accou
 - It is sent as `{ rewardKind: 'COINS', coinAmount, rarity }`; item rows without an offer are still left out, so `prizes[i]` counts the sent rows only.
 - `prizes[i].coin_amount` marks the amount, and `prizes[i].reward_kind` (the 400 of tpi-market with its flag off) says coins prizes are not enabled yet. Neither shows the backend text.
 
+## Step editor (`ui/chest-editor`)
+
+- `ChestEditorPrize` has `kind` and `coinAmount`; `chestEditorFormFromResponse` loads coins prizes as such and `chestEditorFormToRequest` sends `rewardKind` on every prize, coins with their amount and no offer.
+- `addChestEditorCoinsPrize(form, amount)` adds one with the rarity its amount suggests; the same amount can be added twice. `parseChestCoinAmount` validates what is typed (1 to 999 999). `resuggestChestRarities` judges a coins prize by its amount.
+- The prizes step shows a "Monedas" card above the offer grid, behind the same flag, with the amount, its suggested rarity and "Agregar monedas". It is there even when the course has no offers.
+- The preview names the coins prize by its amount with the coin; it is removed like any other prize.
+
 ## Decisions (2026-11-01)
 
 1. A front flag, `chestCoinPrizesEnabled` in `environment*.ts` (off in production), gates the professor's coins option. It is turned on together with the backend flag.
@@ -47,6 +54,6 @@ The coins arrive a few seconds after the order is `CONFIRMED`: Market asks Accou
 | 1. Models: `coinAmount`, `rewardKind` on the drawn prize, `MAX_CHEST_COIN_PRIZE`, `isCoinsPrize` | Done                                                                                        |
 | 2. Shared prize icon (`coin` from the UI kit) and label                                          | Done                                                                                        |
 | 3. Classic form behind the flag                                                                  | Done                                                                                        |
-| 4. Step editor                                                                                   | Pending                                                                                     |
+| 4. Step editor                                                                                   | Done (the editor still cannot save, Taiga #14156)                                           |
 | 5–7. Professor detail, student view and opening, student orders                                  | Icon and name done in step 2; credit notice, delayed balance reload and order views pending |
 | 8. Accounting movement label                                                                     | Waiting for Accounting's final movement name                                                |
