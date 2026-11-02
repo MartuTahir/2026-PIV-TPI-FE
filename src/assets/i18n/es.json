@@ -7222,7 +7222,7 @@
         "store": "Tienda",
         "goals": "Metas colaborativas",
         "auctions": "Subastas",
-        "analysis": "Análisis",
+        "movements": "Movimientos",
         "filters": "Filtros",
         "filtersActive": "Filtros ({{ count }} activos)",
         "filtersDone": "Listo",
@@ -7281,28 +7281,6 @@
         "BOOST_XP": "Potenciador de XP",
         "BOOST_COINS": "Potenciador de monedas",
         "LIFE": "Vida extra"
-      },
-      "analysis": {
-        "title": "Análisis de ventas",
-        "subtitle": "El catálogo de hoy y lo que se vendió en el período elegido.",
-        "catalogTitle": "Catálogo",
-        "catalogHint": "Totales desde que abrió la tienda. No cambian con el período.",
-        "catalogFailed": "No pudimos cargar los totales del catálogo.",
-        "periodTitle": "Ventas en el período",
-        "wholeCourse": "Toda la cursada.",
-        "range": "Del {{ from }} al {{ to }}.",
-        "start": "inicio",
-        "today": "día de hoy",
-        "averagePerOrder": "Promedio por pedido",
-        "byType": "Unidades por tipo de ítem",
-        "byTypeUnavailable": "No pudimos leer el catálogo, así que no podemos separar las unidades por tipo.",
-        "unitsOf": "Unidades de {{ type }}",
-        "preset": {
-          "week": "Últimos 7 días",
-          "month": "Últimos 30 días",
-          "course": "Toda la cursada",
-          "custom": "Personalizado"
-        }
       },
       "auctions": {
         "title": "Subastas",
@@ -7607,6 +7585,18 @@
         "dayUnit": "d",
         "hourUnit": "h",
         "minuteUnit": "min"
+      },
+      "catalogHelp": {
+        "catalog": {
+          "title": "Catálogo",
+          "step1": "Son las ofertas de la tienda del curso y lo que se vendió.",
+          "step2": "Cuenta desde que se abrió la tienda, sin importar el período elegido."
+        },
+        "catalogSpent": {
+          "title": "Monedas gastadas en la tienda",
+          "step1": "Son las monedas que se gastaron en la tienda del curso.",
+          "step2": "No incluye subastas ni metas colectivas, por eso puede ser menor que Gastadas."
+        }
       }
     },
     "chests": {
@@ -14501,100 +14491,6 @@
     "enterCta": "Entrar a la tienda",
     "openCta": "Ir al Mercado"
   },
-  "salesSummary": {
-    "open": "Resumen de ventas",
-    "title": "Resumen de ventas",
-    "subtitle": "Monedas gastadas y pedidos del curso en el período elegido.",
-    "loading": "Cargando resumen de ventas...",
-    "period": {
-      "legend": "Período",
-      "from": "Desde",
-      "to": "Hasta",
-      "clear": "Quitar período",
-      "invalid": "La fecha “Desde” no puede ser posterior a “Hasta”."
-    },
-    "error": {
-      "title": "No pudimos cargar el resumen de ventas",
-      "fallback": "No pudimos cargar el resumen de ventas del curso.",
-      "retry": "Reintentar"
-    },
-    "stats": {
-      "totalCoinsSpent": "Monedas gastadas",
-      "confirmedOrders": "Pedidos confirmados",
-      "failedOrders": "Pedidos fallidos"
-    },
-    "offers": {
-      "title": "Ventas por oferta",
-      "offer": "Oferta",
-      "unitsSold": "Unidades vendidas",
-      "coinsSpent": "Monedas gastadas",
-      "empty": "No hubo ventas en este período.",
-      "noMatch": "Ninguna oferta coincide con tu búsqueda.",
-      "search": {
-        "label": "Buscar oferta",
-        "placeholder": "Buscá por nombre de oferta",
-        "clear": "Borrar búsqueda"
-      },
-      "pager": {
-        "noun": "ofertas"
-      },
-      "unnamed": "Oferta sin nombre",
-      "countOne": "1 oferta",
-      "countMany": "{{ count }} ofertas"
-    },
-    "failures": {
-      "title": "Pedidos fallidos por motivo",
-      "reason": "Motivo",
-      "count": "Pedidos",
-      "empty": "No hubo pedidos fallidos en este período.",
-      "reasons": {
-        "INSUFFICIENT_FUNDS": "Saldo insuficiente",
-        "ITEM_PROVISION_FAILED": "No se pudo entregar el ítem",
-        "HOLD_NOT_SETTLED": "No se pudo cobrar la reserva de monedas",
-        "EXPIRED": "El pedido venció",
-        "REJECTED": "La reserva de monedas fue rechazada"
-      }
-    },
-    "footnote": "Los pedidos rechazados al crearse por falta de stock no se registran, así que no aparecen en esta lista.",
-    "history": {
-      "title": "Historial de compras",
-      "hint": "Quién compró qué y cuándo. Filtrá por persona o por ítem para ver cuánto gastó y cuántas unidades compró.",
-      "filters": {
-        "student": "Persona",
-        "item": "Ítem",
-        "sort": "Ordenar por",
-        "allStudents": "Todas las personas",
-        "allItems": "Todos los ítems",
-        "clear": "Limpiar filtros",
-        "optionWithCoins": "{{ label }} · {{ coins }} monedas"
-      },
-      "sort": {
-        "newest": "Más recientes primero",
-        "oldest": "Más antiguas primero",
-        "mostCoins": "Más monedas primero",
-        "fewestCoins": "Menos monedas primero"
-      },
-      "totals": {
-        "orders": "Compras",
-        "units": "Unidades",
-        "coins": "Monedas gastadas"
-      },
-      "columns": {
-        "purchasedAt": "Fecha y hora",
-        "student": "Persona",
-        "item": "Ítem",
-        "units": "Unidades",
-        "coins": "Monedas"
-      },
-      "chestItem": "Cofre: {{ name }}",
-      "empty": "Todavía no hay compras en este período.",
-      "noMatch": "Ninguna compra coincide con los filtros.",
-      "error": "No pudimos cargar el historial de compras.",
-      "pager": {
-        "noun": "compras"
-      }
-    }
-  },
   "ranking": {
     "groups": {
       "viewLabel": "Ver",
@@ -15465,7 +15361,8 @@
           "AUCTION_WIN_DEBIT": "Subasta ganada en Mercado",
           "COLLECTIVE_PURCHASE_DEBIT": "Aporte a una meta colectiva",
           "COLLECTIVE_FORFEIT_DEBIT": "Monedas perdidas en una meta colectiva",
-          "COINS_REVERSAL": "Reversión de un movimiento"
+          "COINS_REVERSAL": "Reversión de un movimiento",
+          "CHEST_REWARD_CREDIT": "Recompensa de un cofre"
         },
         "lives": {
           "INITIAL_CREDIT": "Vidas iniciales",
@@ -15555,6 +15452,139 @@
         "useOther": "usos"
       },
       "seeMore": "Ver todos los movimientos de ítems"
+    },
+    "staffEconomy": {
+      "title": "Economía del curso",
+      "subtitle": "Toda la actividad de monedas, vidas e ítems de la cohorte",
+      "screensLabel": "Pantallas de movimientos",
+      "screens": {
+        "economy": "Economía",
+        "ranking": "Ranking"
+      },
+      "period": {
+        "month": "Este mes",
+        "week": "Esta semana",
+        "course": "Toda la cursada",
+        "custom": "Personalizado"
+      },
+      "reload": "Actualizar",
+      "filtersLabel": "Filtros de los movimientos",
+      "searchPlaceholder": "Buscar alumno por nombre o legajo…",
+      "filterLabel": "Tipo",
+      "filter": {
+        "all": "Todos los tipos",
+        "coins": "Monedas (todas)",
+        "challenge": "Desafíos",
+        "purchase": "Compras",
+        "auction": "Subasta",
+        "goal": "Meta colectiva",
+        "lives": "Vidas",
+        "items": "Ítems",
+        "reversal": "Reversiones"
+      },
+      "rosterFailed": "No pudimos cargar el padrón: los nombres de los alumnos y la búsqueda no están disponibles.",
+      "searchCut": "Hay más de 100 alumnos que coinciden: afiná la búsqueda para verlos a todos.",
+      "loadErrorTitle": "No pudimos cargar los movimientos",
+      "unknownStudent": "Alumno",
+      "purchaseTitle": "{{ item }} ×{{ units }}",
+      "revertedMark": "revertido",
+      "tableCaption": "Movimientos del curso",
+      "col": {
+        "date": "Fecha",
+        "student": "Alumno",
+        "type": "Tipo",
+        "detail": "Detalle",
+        "amount": "Monto"
+      },
+      "chip": {
+        "challenge": "Desafío",
+        "adjustment": "Ajuste",
+        "purchase": "Compra",
+        "auction": "Subasta",
+        "goal": "Meta",
+        "chest": "Cofre",
+        "reversal": "Reversión",
+        "life": "Vida",
+        "item": "Ítem",
+        "coins": "Monedas"
+      },
+      "itemTitle": {
+        "ACQUIRED": "{{ item }} recibido",
+        "RESOLVED": "{{ item }} usado en un desafío",
+        "CHARGE_RESTORED": "Carga devuelta: {{ item }}",
+        "RECTIFICATION_SPENT": "Carga de {{ item }} gastada por cambio de nota",
+        "RECTIFICATION_RESTORED": "Carga de {{ item }} devuelta por cambio de nota",
+        "REVOKED": "{{ item }} revocado"
+      },
+      "detail": {
+        "challenge": "Desafío",
+        "outcome": "Resultado",
+        "approved": "Aprobado",
+        "disapproved": "Desaprobado",
+        "charges": "Cargas restantes",
+        "chargesOf": "{{ left }} de {{ max }}",
+        "reason": "Motivo",
+        "requestedBy": "Pedida por",
+        "role": {
+          "PROFESSOR": "Profesor",
+          "ADMIN": "Administrador",
+          "GESTOR": "Gestor"
+        },
+        "balanceAfter": "Saldo después",
+        "livesAfter": "Vidas después",
+        "active": "Vigente"
+      },
+      "linked": {
+        "reversed": "Este movimiento se revirtió.",
+        "reversedAt": "Este movimiento se revirtió el {{ date }}.",
+        "reverts": "Compensa un movimiento anterior.",
+        "revertsAt": "Compensa un movimiento del {{ date }}.",
+        "seeReversal": "Ver la reversión",
+        "seeOriginal": "Ver el movimiento original"
+      },
+      "summary": {
+        "title": "Resumen del período",
+        "failed": "No pudimos cargar estas cifras.",
+        "inCirculation": "En circulación",
+        "earned": "Ganadas",
+        "spent": "Gastadas",
+        "reserved": "Reservadas",
+        "average": "Promedio por alumno",
+        "lost": "Perdidas",
+        "withoutLives": "Alumnos sin vidas",
+        "available": "Disponibles",
+        "equipped": "Equipados",
+        "inUse": "En uso en un desafío",
+        "consumed": "Consumidos",
+        "revoked": "Revocados",
+        "seeCoins": "Ver movimientos de monedas",
+        "seeLives": "Ver movimientos de vidas",
+        "seeItems": "Ver movimientos de ítems",
+        "seeMarket": "Ver compras de Mercado"
+      },
+      "help": {
+        "spent": {
+          "title": "Gastadas",
+          "step1": "Son las monedas que los alumnos gastaron en el período elegido.",
+          "step2": "Suman las compras en la tienda, las subastas ganadas y lo aportado a metas colectivas.",
+          "step3": "Si una compra se revierte, se descuenta de este total."
+        },
+        "reserved": {
+          "title": "Reservadas",
+          "step1": "Son monedas apartadas para una compra o una puja que todavía no se confirmó.",
+          "step2": "No cuentan como gastadas: si la compra no se concreta, vuelven al alumno."
+        },
+        "lost": {
+          "title": "Vidas perdidas",
+          "step1": "Son las vidas que los alumnos perdieron en el período elegido.",
+          "step2": "Si se anula un intento o la nota se corrige a aprobado, esa pérdida se descuenta."
+        },
+        "items": {
+          "title": "Ítems",
+          "step1": "Son los ítems que tienen hoy los alumnos activos, según su estado.",
+          "step2": "No dependen del período elegido: muestran cómo están ahora."
+        }
+      }
     }
   },
   "challengePool": {
@@ -15616,7 +15646,6 @@
     },
     "studentProgress": {
       "title": "Mi progreso",
-      "subtitle": "Tu avance, tu economía y tus resultados en este curso.",
       "errorTitle": "No pudimos cargar esta sección",
       "errorHint": "Probá de nuevo en unos segundos.",
       "retry": "Reintentar",
@@ -15624,12 +15653,10 @@
         "title": "Progreso en el mapa",
         "xp": "XP total",
         "streak": "Racha actual",
-        "bestStreak": "Mejor racha: {{ days }} días",
-        "completed": "Nodos completados",
-        "completion": "Avance del mapa",
         "locked": "{{ count }} nodos bloqueados",
         "empty": "Todavía no hay progreso en el mapa.",
-        "open": "Abrir el mapa"
+        "open": "Abrir el mapa",
+        "nodesOf": "{{ done }} de {{ total }} nodos completados"
       },
       "level": {
         "title": "Nivel y experiencia",
@@ -15642,16 +15669,13 @@
       },
       "account": {
         "title": "Economía del curso",
-        "coins": "Monedas",
-        "lives": "Vidas",
-        "empty": "La cuenta del curso todavía no está disponible."
+        "empty": "La cuenta del curso todavía no está disponible.",
+        "livesOf": "{{ lives }} de {{ max }} vidas",
+        "coinsLabel": "Monedas:",
+        "coinsUnit": "monedas"
       },
       "grade": {
         "title": "Calificación",
-        "threshold": "Aprobación: {{ score }}",
-        "passed": "Aprobados",
-        "failed": "Desaprobados",
-        "pending": "Pendientes",
         "pendingCorrection": "Corrección pendiente",
         "untitled": "Desafío sin título",
         "noChallenges": "Todavía no hay desafíos calificados.",
@@ -15674,27 +15698,33 @@
           "gradedEmpty": "Todavía no hay desafíos corregidos.",
           "ungradedEmpty": "No hay desafíos sin corregir.",
           "close": "Cerrar"
-        }
+        },
+        "current": "Nota actual",
+        "passed": "Aprobados",
+        "failed": "Desaprobados",
+        "pending": "Pendientes",
+        "inCorrection": "En corrección"
       },
       "attendance": {
         "title": "Asistencia",
         "percent": "Asistencia",
-        "classes": "Clases dadas",
-        "absences": "Faltas",
         "flagged": "Alcanzaste el umbral de faltas del curso.",
         "flaggedStaff": "Alcanzó el umbral de faltas del curso.",
         "empty": "Todavía no hay asistencias registradas.",
-        "open": "Ver mi asistencia"
+        "open": "Ver mi asistencia",
+        "absences": "Faltas",
+        "classes": "Clases dadas"
       },
       "ranking": {
         "title": "Ranking",
-        "position": "Posición",
-        "percentile": "Percentil",
         "zoneP90": "Top 10%",
         "zoneP10": "Último 10%",
         "zoneNone": "Sin zona",
         "empty": "El ranking todavía no está disponible.",
-        "open": "Ver ranking"
+        "open": "Ver ranking",
+        "position": "Puesto",
+        "percentile": "Percentil",
+        "ofTotal": "{{ position }} de {{ total }}"
       },
       "agenda": {
         "title": "Próximos desafíos",
@@ -15759,17 +15789,17 @@
           "summary": "{{ level }} · Factores: {{ count }}"
         }
       },
-      "summary": {
-        "roadmap": "XP: {{ xp }} · Nodos: {{ done }} / {{ total }}",
-        "level": "Nivel {{ level }} · XP: {{ current }} / {{ required }}",
-        "levelMax": "Nivel {{ level }} · Nivel máximo",
-        "levelOnly": "Nivel {{ level }}",
-        "account": "Monedas: {{ coins }} · Vidas: {{ lives }} / {{ max }}",
-        "grade": "Nota: {{ score }} · Aprobados: {{ passed }} · Desaprobados: {{ failed }}",
-        "gradeNoScore": "Aprobados: {{ passed }} · Desaprobados: {{ failed }}",
-        "attendance": "Asistencia: {{ percent }}% · Faltas: {{ absences }}",
-        "attendanceNoPercent": "Clases dadas: {{ classes }} · Faltas: {{ absences }}",
-        "ranking": "Posición: {{ position }} / {{ total }} · Percentil: {{ percentile }}"
+      "activity": {
+        "weekXp": "XP esta semana",
+        "day": "día",
+        "days": "días",
+        "bestStreak": "Mejor racha"
+      },
+      "game": {
+        "title": "Tu juego en el curso"
+      },
+      "standing": {
+        "title": "Tu cursada"
       }
     }
   },
@@ -17275,6 +17305,13 @@
         "VIDEO_EXTERNAL": "Video externo",
         "GITHUB_REPO": "Repositorio de GitHub"
       },
+      "youtube": {
+        "switchedTitle": "Detectamos un enlace de YouTube",
+        "switchedBody": "Lo publicamos como Video externo para que el tutor pueda leer la transcripción. El título y el enlace no cambian.",
+        "switchedAdjustedBody": "Lo publicamos como Video externo para que el tutor pueda leer la transcripción. El título no cambia y reescribimos el enlace al formato youtube.com/watch para que el tutor pueda procesarlo.",
+        "notAVideoTitle": "Ese enlace de YouTube no es un video",
+        "notAVideoBody": "Pegá el enlace de un video (youtube.com/watch?v=…, youtu.be/… o un Short). La página principal, un canal o una lista no se pueden indexar."
+      },
       "errors": {
         "emptyFile": "El archivo está vacío.",
         "fileType": "Tipo de archivo no permitido. Podés subir PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown (.md) o imágenes (PNG, JPG, WEBP).",
@@ -17432,6 +17469,8 @@
       "urlLabel": "Dirección web",
       "urlPlaceholder": "https://…",
       "type": "Tipo de recurso",
+      "videoTypeOption": "Video externo (YouTube)",
+      "videoTypeHint": "Enlace de YouTube con vista previa y transcripción.",
       "chooseFile": "Elegir archivo",
       "dropOrSelect": "Arrastrá y soltá un archivo aquí, o",
       "fileHint": "PDF, Word, Excel, PowerPoint, CSV, TXT, Markdown, PNG, JPG o WEBP. Máximo 20 MB.",
@@ -22843,9 +22882,9 @@
     "materialSourceNew": "Archivo",
     "materialSourceNewHint": "PDF, presentación, documento o imagen que se sube al curso.",
     "materialSourceLink": "Enlace",
-    "materialSourceLinkHint": "Una página web que el alumno abre en otra pestaña.",
+    "materialSourceLinkHint": "Una página web (que no sea de YouTube) que el alumno abre en otra pestaña.",
     "materialSourceVideo": "Video externo",
-    "materialSourceVideoHint": "Video externo con vista previa.",
+    "materialSourceVideoHint": "Enlace de YouTube con vista previa y transcripción.",
     "singleResourceLimitTitle": "Ya hay contenido vinculado",
     "singleResourceLimit": "Cada contenido teórico admite un solo archivo o recurso. Eliminá el actual antes de agregar otro.",
     "externalResourceSubtitle": "El recurso se publicará en esta sección.",
@@ -29950,7 +29989,6 @@
     "reviewed": "Revisada",
     "allReviewed": {
       "title": "Intento revisado",
-
       "back": "Volver a la revisión de integridad"
     },
     "flagsExplanation": "Alertas de integridad abiertas en esta respuesta, como texto pegado de afuera o salidas del examen. No cambian la nota: revisalas en Revisión de integridad.",
@@ -30308,6 +30346,14 @@
           "forbidden": {
             "title": "No tenés acceso a la XP semanal",
             "description": "La ven quienes administran el curso y quien lo dicta, si es dueño de la cohorte."
+          },
+          "own": {
+            "title": "Tu XP por semana",
+            "caption": "Tu XP por semana en las últimas {{ weeks }} semanas, hasta el {{ to }}",
+            "period": "Últimas {{ weeks }} semanas, hasta el {{ to }}.",
+            "noData": {
+              "description": "Cuando sumes XP en el curso, la vas a ver acá semana a semana."
+            }
           }
         },
         "error": {
@@ -31576,23 +31622,35 @@
       "emptyDescription": "Cuando se cree una organización, va a aparecer en esta lista.",
       "suspendConfirmDescription": "Se van a revocar las sesiones de esta organización y sus integrantes no podrán ingresar hasta que la reactives.",
       "brand": {
-        "logoUrlPlaceholder": "https://ejemplo.edu.ar/logo.png",
         "previewCaption": "Así se va a ver en el login:",
         "saved": "La marca de la organización quedó actualizada.",
-        "logoUrlHint": "Opcional. Enlace público a la imagen, que debe empezar con https://.",
         "description": "Nombre y logo que ven las personas al ingresar a la organización y en su barra lateral y superior.",
-        "logoUrlInvalid": "Ingresá una URL válida que empiece con https://.",
         "save": "Guardar marca",
         "displayNameHint": "Opcional. Si lo dejás vacío se usa el nombre de la organización.",
-        "logoUrl": "Logo (URL)",
+        "logo": "Logo",
+        "logoChoose": "Elegir logo",
+        "logoReplace": "Reemplazar logo",
+        "logoUploading": "Subiendo logo…",
+        "logoRemove": "Quitar logo",
+        "logoHint": "Opcional. Imagen JPG, PNG o WebP de hasta 20 MB; se reduce antes de subirla.",
+        "logoErrorType": "El logo tiene que ser una imagen JPG, PNG o WebP.",
+        "logoErrorSize": "El logo es demasiado pesado, incluso después de reducirlo. Probá con una imagen más liviana.",
+        "logoErrorSourceSize": "La imagen supera los 20 MB. Elegí una más liviana.",
+        "logoErrorInvalid": "No pudimos aceptar esa imagen. Probá con otra JPG, PNG o WebP de hasta 2 MB.",
+        "logoErrorForbidden": "No tenés permiso para cambiar el logo de esta organización.",
+        "logoErrorUnavailable": "El almacenamiento de imágenes no está disponible por ahora. Probá de nuevo en unos minutos.",
+        "logoErrorFailed": "No pudimos actualizar el logo. Intentá de nuevo.",
+        "logoUpdated": "El logo quedó actualizado.",
+        "logoReady": "El logo está listo; se aplica al crear la organización.",
+        "logoRemoved": "El logo se quitó.",
+        "logoSavedHint": "El logo se guarda al instante: Cancelar no lo revierte.",
         "title": "Marca en el login",
         "displayNameTooLong": "El nombre para mostrar puede tener hasta 160 caracteres.",
         "previewLabel": "Vista previa de la marca",
         "saveError": "No pudimos guardar la marca. Revisá los datos e intentá de nuevo.",
         "saving": "Guardando marca…",
         "displayName": "Nombre para mostrar en el login",
-        "logoUrlTooLong": "La URL puede tener hasta 2048 caracteres.",
-        "logoFailed": "No pudimos cargar la imagen de esa URL. Revisá que el enlace sea público y apunte a una imagen."
+        "logoFailed": "No pudimos cargar la imagen del logo."
       },
       "suspending": "Suspendiendo organización…",
       "navigation": {
