@@ -16487,6 +16487,12 @@
       "codeSaveErrorTitle": "No se pudo guardar el código",
       "save": "Guardar"
     },
+    "studentOverview": {
+      "sections": "Secciones",
+      "sectionDone": "Completa",
+      "sectionCurrent": "En curso",
+      "challenges": "Desafíos"
+    },
     "nav": {
       "aria": "Navegación del curso",
       "ranking": "Ranking",
