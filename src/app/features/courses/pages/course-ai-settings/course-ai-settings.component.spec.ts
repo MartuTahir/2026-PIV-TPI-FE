@@ -109,6 +109,21 @@ describe('CourseAiSettingsComponent', () => {
     expect(component.dirty()).toBe(false);
     expect(reload).toHaveBeenCalled();
   });
+  it('hides the saved confirmation after a moment so the next change can announce itself', () => {
+    vi.useFakeTimers();
+    try {
+      const { component } = render();
+      component.aiSwitch.set(true);
+      component.save();
+      expect(component.success()).toBe(true);
+
+      vi.advanceTimersByTime(2500);
+
+      expect(component.success()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('keeps edits and reports a failed save', () => {
     const { component, update } = render();
     update.mockReturnValue(throwError(() => new Error('failure')));

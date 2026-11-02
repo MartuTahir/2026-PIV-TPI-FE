@@ -5,7 +5,7 @@
     </generic-callout>
   }
   <div class="switches">
-    <div class="pill" [class.on]="aiEnabled()">
+    <div class="pill">
       <generic-switch
         [label]="'courses.settings.aiSwitch' | t"
         [disabled]="locked()"
@@ -18,7 +18,7 @@
         placement="bottom"
       />
     </div>
-    <div class="pill" [class.on]="authoringEnabled()">
+    <div class="pill">
       <generic-switch
         [label]="'courses.settings.authoringSwitch' | t"
         [disabled]="locked() || !aiEnabled()"
@@ -41,9 +41,9 @@
     </generic-callout>
   }
   @if (!readOnlyReason()) {
-    <p class="note" aria-live="polite">
+    <p class="saved" aria-live="polite">
       @if (saved() && !dirty()) {
-        {{ 'courses.settings.saveBar.saved' | t }}
+        <span class="flash">{{ 'courses.settings.saveBar.saved' | t }}</span>
       }
     </p>
     <!-- The switches save themselves; these only appear to retry or undo after a failed save. -->

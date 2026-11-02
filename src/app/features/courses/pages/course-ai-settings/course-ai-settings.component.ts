@@ -23,6 +23,9 @@ import { CoursesService } from '../../data-access/courses.service';
 import { configurationErrorMessage } from '../../data-access/cohort-configuration-error';
 import { CourseAiSettingsFormComponent } from '../../ui/course-ai-settings-form/course-ai-settings-form.component';
 
+/** How long "Cambios guardados" stays; the form's fade animation lasts exactly this long. */
+const SAVED_MESSAGE_MS = 2500;
+
 function preferenceSwitch(cohortId: () => string | undefined, saved: () => boolean) {
   return linkedSignal<{ id: string | undefined; saved: boolean }, boolean>({
     source: () => ({ id: cohortId(), saved: saved() }),
@@ -59,6 +62,7 @@ export class CourseAiSettingsComponent {
     const cohortId = cohortIdFromRoute(this.route);
     if (cohortId && this.facade.cohort()?.id === cohortId) this.facade.refresh();
     inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.hideSaved);
       this.registry.unregister(this);
       this.finishLeave(false);
     });
@@ -97,6 +101,7 @@ export class CourseAiSettingsComponent {
     resolve?.(allow);
   }
 
+  private hideSaved: ReturnType<typeof setTimeout> | undefined;
   readonly saving = signal(false);
   readonly success = signal(false);
   readonly error = signal('');
@@ -144,6 +149,7 @@ export class CourseAiSettingsComponent {
     if (this.authoringSwitch() !== this.savedAuthoring())
       changes.authoringEnabled = this.authoringSwitch();
     this.saving.set(true);
+    clearTimeout(this.hideSaved);
     this.success.set(false);
     this.error.set('');
     this.service
@@ -154,6 +160,8 @@ export class CourseAiSettingsComponent {
           this.facade.applyConfiguration(updated);
           this.list.reload();
           this.success.set(true);
+          // The confirmation is momentary: it goes away, so the next change can announce itself.
+          this.hideSaved = setTimeout(() => this.success.set(false), SAVED_MESSAGE_MS);
         },
         error: (error: unknown) => this.error.set(configurationErrorMessage(error, this.i18n)),
       });

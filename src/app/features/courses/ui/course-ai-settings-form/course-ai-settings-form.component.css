@@ -1,4 +1,5 @@
 :host {
+  position: relative;
   display: block;
 }
 
@@ -16,19 +17,12 @@
   justify-content: flex-end;
 }
 
-/* Each switch is a pill with its own (i); the border says which one is on. */
+/* Each switch floats on its own, with its (i): no border and no background around it. */
 .pill {
   display: inline-flex;
   gap: var(--space-2);
   align-items: center;
-  padding: var(--space-1) var(--space-3);
-  background: var(--tpi-surface);
-  border: 1px solid var(--tpi-border);
-  border-radius: var(--radius-pill);
-}
-
-.pill.on {
-  border-color: var(--tpi-primary);
+  padding: var(--space-1) var(--space-2);
 }
 
 .note {
@@ -37,8 +31,47 @@
   color: var(--tpi-text-secondary);
 }
 
-.note:empty {
-  display: none;
+/*
+ * "Cambios guardados" floats under the switches in the gap before the tabs, so showing or
+ * hiding it never changes the height of the page. The animation lasts as long as the timer that
+ * removes it (SAVED_MESSAGE_MS in the page), so it fades out before it goes.
+ */
+.saved {
+  position: absolute;
+  top: 100%;
+  right: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+  pointer-events: none;
+}
+
+.flash {
+  display: block;
+  animation: saved-flash 2500ms ease-out both;
+}
+
+@keyframes saved-flash {
+  0% {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+
+  8%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    animation: none;
+  }
 }
 
 .actions {
