@@ -2332,7 +2332,7 @@ export class EntityEditorDialogComponent implements OnInit {
   });
 
   /** Configuration groups the teacher opened; more than one can stay open at a time. */
-  readonly openConfigGroups = signal<readonly OverrideGroup[]>(['timeLimit']);
+  readonly openConfigGroups = signal<readonly OverrideGroup[]>([]);
 
   isGroupOpen(group: OverrideGroup): boolean {
     return this.openConfigGroups().includes(group);

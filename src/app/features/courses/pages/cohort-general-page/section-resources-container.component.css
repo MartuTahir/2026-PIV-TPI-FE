@@ -41,10 +41,26 @@
   color: var(--tpi-text-secondary);
 }
 
+/* A row whose state is not known yet: it is not an action, so it reads muted and not clickable. */
+.node-loading {
+  opacity: 0.72;
+}
+
+.node-loading .node-icon {
+  color: var(--tpi-text-secondary);
+}
+
 .node-copy {
   display: grid;
   min-width: 0;
   gap: 0.15rem;
+}
+
+/* The exam mark sits above the node name, like a storm over the tower. */
+.exam-cloud {
+  display: inline-flex;
+  justify-self: start;
+  margin-bottom: -0.1rem;
 }
 
 /* The title opens the challenge, but it keeps the look of the row: no underline, no color change. */

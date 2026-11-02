@@ -388,7 +388,10 @@ export class ChallengeAttemptService {
     this.request = undefined;
     this.setPending({ command, studentId, challengeId: command.challengeId });
     const practical = command.nodeType !== 'theoretical-challenge';
-    if (practical) {
+    // A recovery node is only offered with no free lives: asking the gate first avoids opening its
+    // preparing screen just to bounce back when the student still has lives.
+    const gateFirst = practical && attemptKindOf(command.livesPolicy, command.isExam) === 'LIVES';
+    if (practical && !gateFirst) {
       // The screen is the answer to the click: it does not wait for the gate.
       void this.showPreparing(command, studentId);
     }
@@ -397,11 +400,16 @@ export class ChallengeAttemptService {
         switchMap(eligibility => {
           if (eligibility && !eligibility.eligible) {
             this.showBlocked(eligibility.reason);
-            if (practical) {
+            if (practical && !gateFirst) {
               const reattaching = this.reattaching;
               if (reattaching) void reattaching.then(() => this.leavePreparing(command));
               else this.leavePreparing(command);
             }
+            return EMPTY;
+          }
+          // Without the gate answer a recovery node cannot know whether it is offered: never open it.
+          if (gateFirst && !eligibility) {
+            this.toast.error(this.i18n.t('attemptGate.openFailed'));
             return EMPTY;
           }
           const challengeId = eligibility?.challengeId ?? command.challengeId;
@@ -414,8 +422,14 @@ export class ChallengeAttemptService {
             attemptType:
               eligibility?.attemptType ?? attemptKindOf(command.livesPolicy, command.isExam),
           };
-          if (practical) this.followChallenge(command, challengeId);
           this.request = { challengeId, payload, entryItems };
+          if (gateFirst) {
+            // The gate already answered: the preparing screen can be shown now, without waiting
+            // for it, and the attempt is asked for right after.
+            void this.showPreparing(command, studentId, challengeId);
+            return this.createAttempt(this.request, command.courseId, studentId);
+          }
+          if (practical) this.followChallenge(command, challengeId);
           return this.createAttempt(
             this.request,
             command.courseId,

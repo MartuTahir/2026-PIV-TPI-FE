@@ -76,6 +76,7 @@ import { combinedRuleOf } from '../../../roadmap/domain/rule-tree';
 import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
 import { prerequisiteRuleMetOf } from '../../../roadmap/domain/world-unlock';
 import { LIVES_POLICY_LABEL, NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
+import { ExamCloudComponent } from '../../../roadmap/ui/exam-cloud/exam-cloud.component';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
@@ -117,6 +118,7 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
     SectionResourceListComponent,
     TPipe,
     ChallengeEntryConfirmComponent,
+    ExamCloudComponent,
   ],
   templateUrl: './section-resources-container.component.html',
   styleUrl: './section-resources-container.component.css',
@@ -221,9 +223,14 @@ export class SectionResourcesContainerComponent {
       new Map((this.store?.progress()?.nodes ?? []).map(progress => [progress.nodeId, progress])),
   );
 
-  studentNodeState(node: Activity): 'resolved' | 'available' | 'blocked' {
+  studentNodeState(node: Activity): 'resolved' | 'available' | 'blocked' | 'loading' {
     if (this.completedNodeIds().has(node.id)) return 'resolved';
     const progress = this.store?.progress();
+    // Until the student's progress arrives every node reads as available: opening one would let
+    // them into a challenge that is actually locked. The store knows whether that read is in
+    // flight; a store that was never opened (a teacher preview, a unit test) is not loading.
+    if (!progress && this.store?.progressLoading()) return 'loading';
+    if (!progress && this.store?.progressFailed()) return 'blocked';
     const nodeProgress = this.progressNodesById().get(node.id);
     if (
       node.available === false ||
@@ -245,7 +252,7 @@ export class SectionResourcesContainerComponent {
 
   private readonly unblockedChallengeNodes = computed(() =>
     this.challengeNodes().filter(
-      node => !!node.challengeId && this.studentNodeState(node) !== 'blocked',
+      node => !!node.challengeId && this.studentNodeState(node) === 'available',
     ),
   );
 
@@ -269,8 +276,8 @@ export class SectionResourcesContainerComponent {
   });
 
   challengeBadge(node: Activity): StudentNodeBadge | null {
-    const isLocked = this.studentNodeState(node) === 'blocked';
-    if (isLocked) return null;
+    const state = this.studentNodeState(node);
+    if (state === 'blocked' || state === 'loading') return null;
     const counted = this.countedAttempts().get(node.id);
     const isVisited = this.visits?.isChallengeOpened(this.courseCohortId(), node.id) ?? false;
     const progress = this.progressNodesById().get(node.id);
@@ -483,6 +490,8 @@ export class SectionResourcesContainerComponent {
   openChallenge(node: Activity): void {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
+    const state = this.studentNodeState(node);
+    if (state === 'loading' || state === 'blocked') return;
     this.visits?.openChallenge(this.courseCohortId(), node.id);
     if (this.attempts.canReattach(node.id)) {
       // The student left this node's attempt while it was being created: go straight back to it.

@@ -24122,7 +24122,8 @@
     "movedTo": "“{{ name }}” is now in position {{ position }} of {{ total }}.",
     "studentStatus": {
       "resolved": "Resolved",
-      "blocked": "Blocked"
+      "blocked": "Blocked",
+      "loading": "Loading…"
     },
     "dependency": {
       "title": "Depends on",
@@ -33488,6 +33489,7 @@
       "self": "is this same element",
       "optional": "is optional, so the student may skip it",
       "boundary": "is a unit start or end wired by the system",
+      "recovery": "is a life-recovery challenge and is only offered with no lives",
       "containment": "contains this element or sits inside it",
       "cycle": "would close a prerequisite cycle"
     },

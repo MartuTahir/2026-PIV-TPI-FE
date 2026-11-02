@@ -34,7 +34,7 @@
     />
   </ng-template>
   @if (repositoryDrawerOpen()) {
-    <!-- «Repositorio de GitHub» of a unit of its own roadmap: a side sheet over this page. -->
+    <!-- -�Repositorio de GitHub-+ of a unit of its own roadmap: a side sheet over this page. -->
     <app-repository-selection-drawer
       [cohortId]="courseCohortId()"
       (finished)="onRepositoryFinished()"
@@ -60,11 +60,22 @@
               [class.node-resolved]="studentNodeState(node) === 'resolved'"
               [class.node-available]="studentNodeState(node) === 'available'"
               [class.node-blocked]="studentNodeState(node) === 'blocked'"
+              [class.node-loading]="studentNodeState(node) === 'loading'"
+              [attr.aria-busy]="studentNodeState(node) === 'loading'"
             >
               <span class="node-icon" aria-hidden="true">
                 <generic-icon [name]="challengeIconName(node)" [size]="20" />
               </span>
               <span class="node-copy">
+                @if (node.type === 'boss') {
+                  <span
+                    class="exam-cloud"
+                    role="img"
+                    [attr.aria-label]="'roadmapLabels.nodeType.boss' | t"
+                  >
+                    <app-exam-cloud aria-hidden="true" />
+                  </span>
+                }
                 @if (studentNodeState(node) === 'resolved') {
                   <span class="node-state-heading">
                     <generic-icon
@@ -111,7 +122,7 @@
                       </generic-badge>
                     }
                   </div>
-                } @else {
+                } @else if (studentNodeState(node) === 'blocked') {
                   <span class="node-state-heading node-state-heading-blocked">
                     <generic-icon
                       class="node-state-icon"
@@ -122,6 +133,13 @@
                     <span class="node-name">{{ node.name }}</span>
                     <generic-badge tone="gold" size="sm" class="node-status-badge">
                       {{ 'roadmapNodes.studentStatus.blocked' | t }}
+                    </generic-badge>
+                  </span>
+                } @else {
+                  <span class="node-state-heading node-state-heading-loading">
+                    <span class="node-name">{{ node.name }}</span>
+                    <generic-badge tone="neutral" size="sm" class="node-status-badge">
+                      {{ 'roadmapNodes.studentStatus.loading' | t }}
                     </generic-badge>
                   </span>
                 }

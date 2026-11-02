@@ -31,6 +31,7 @@ import { explainRule, type ExplainedGroup } from '../../domain/missing-rule';
 import { resolveStudentNodeStatus } from '../../domain/node-student-status';
 import { NODE_BLOCK_REASON_LABEL, NODE_TYPE_LABEL } from '../labels';
 import { MissingRuleComponent } from '../missing-rule/missing-rule.component';
+import { ExamCloudComponent } from '../exam-cloud/exam-cloud.component';
 
 type StatusTone = 'success' | 'neutral' | 'gold' | 'danger';
 
@@ -80,6 +81,8 @@ export interface NodeRow {
   /** Why the node is locked, in words; empty when it is not. */
   reason: string;
   typeIcon: GenericIconName;
+  /** True for an exam node (backend `NodeType.EXAM`), which carries the storm mark. */
+  isExam?: boolean;
   statusLabel: string;
   statusTone: StatusTone;
   statusIcon: GenericIconName;
@@ -138,6 +141,7 @@ function missingIdsOf(missing: MissingRule): string[] {
     GenericIconButton,
     GenericTooltip,
     MissingRuleComponent,
+    ExamCloudComponent,
     TPipe,
   ],
   styleUrl: './unit-node-list.component.css',
@@ -309,6 +313,7 @@ export class UnitNodeListComponent {
       }),
       reason,
       typeIcon: TYPE_ICON[node.type],
+      isExam: node.type === 'boss',
       statusLabel: this.i18n.t('unitNodeList.locked'),
       statusTone: 'gold',
       statusIcon: 'lock',
@@ -382,6 +387,7 @@ export class UnitNodeListComponent {
       }),
       reason: '',
       typeIcon: TYPE_ICON[node.type],
+      isExam: node.type === 'boss',
       statusLabel: fogged ? this.i18n.t('unitNodeList.locked') : status.label,
       statusTone: fogged ? 'gold' : status.tone,
       statusIcon: fogged ? 'lock' : status.icon,

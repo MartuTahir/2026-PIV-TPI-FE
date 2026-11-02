@@ -410,6 +410,21 @@ export class RoadmapStore {
     ),
   );
   /**
+   * Whether a student's progress is still being read: the screens that lock nodes by it must wait
+   * instead of treating every node as open. False for a teacher or before the course is opened.
+   */
+  readonly progressLoading = computed(() => {
+    const query = this.progressQuery();
+    return (
+      query.opened &&
+      !!query.studentId &&
+      !!query.courseCohortId &&
+      query.groupKnown &&
+      !this._progressFailed() &&
+      this.progress() === undefined
+    );
+  });
+  /**
    * Student's level in the open course (HU-38), resolved by the backend. `undefined` until loaded
    * or when it is not available (teachers/admins get 403, so does a student not enrolled yet):
    * the level HUD simply stays hidden instead of crashing the screen.
