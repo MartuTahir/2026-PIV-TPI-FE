@@ -6513,6 +6513,7 @@
       "wallet": {
         "available": "{{ n }} available",
         "reserved": "{{ n }} reserved",
+        "failed": "We could not read your balance.",
         "tooltip": "Reserved coins are held by purchases in progress and by your open bids in auctions. They go back to your available coins if the purchase fails or your bid does not win."
       },
       "coins": "{{ n }} coins"

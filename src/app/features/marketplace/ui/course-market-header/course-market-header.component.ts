@@ -10,6 +10,7 @@ import {
   GenericTooltip,
   type GenericNavTabItem,
 } from '@2026-p4-fe/ui';
+import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { CourseSwitcherComponent } from '../../../../shared/ui/course-switcher/course-switcher.component';
@@ -54,6 +55,16 @@ export const COURSE_MARKET_SECTIONS: readonly CourseMarketSection[] = [
             <generic-icon name="arrow-left" [size]="16" label="" />
             {{ 'marketplace.misc.header.backToWorld' | t }}
           </a>
+        }
+        <!-- A balance that could not be read is told, not dropped: the actions that depend on it
+             would otherwise look disabled for no reason. -->
+        @if (walletFailed()) {
+          <span class="wallet-failed" role="status">
+            {{ 'marketplace.header.wallet.failed' | t }}
+            <button genericButton variant="ghost" size="sm" type="button" (click)="retryWallet()">
+              {{ 'common.actions.retry' | t }}
+            </button>
+          </span>
         }
         <!-- Available coins (already net of the reserved ones) and, only when there are
              any, the coins held by purchases still in progress. -->
@@ -127,6 +138,7 @@ export class CourseMarketHeaderComponent {
   readonly returnTo = input<string | null>(null);
   private readonly i18n = inject(I18nPort);
   private readonly router = inject(Router);
+  private readonly headerData = inject(MarketHeaderDataService);
   /** The world URL carries its own query string, so the link takes it as a parsed tree. */
   protected readonly returnLink = computed(() => {
     const url = this.returnTo();
@@ -180,6 +192,13 @@ export class CourseMarketHeaderComponent {
       ];
     }, 'section');
   }
+  /** The shared account of this course failed to load. */
+  protected readonly walletFailed = computed(() => this.headerData.accountErrorOf(this.courseId()));
+
+  protected retryWallet(): void {
+    this.headerData.reloadAccount();
+  }
+
   /** The wallet chip is hidden while the balance is unknown or unavailable. */
   protected readonly hasWallet = computed(() => typeof this.balance() === 'number');
   protected readonly coins = computed(() => this.format(this.balance() ?? 0));

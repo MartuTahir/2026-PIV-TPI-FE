@@ -1,6 +1,6 @@
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Route, Router, provideRouter } from '@angular/router';
@@ -9,6 +9,7 @@ import { it, vi } from 'vitest';
 import { GenericDropdown, GenericTooltip } from '@2026-p4-fe/ui';
 
 import { BreadcrumbService } from '../../../../core/layout/breadcrumb/breadcrumb.service';
+import { MarketHeaderDataService } from '../../data-access/market-header-data.service';
 import { CourseMarketHeaderComponent } from './course-market-header.component';
 
 @Component({ template: '' })
@@ -257,6 +258,53 @@ describe('CourseMarketHeaderComponent', () => {
       fixture.componentRef.setInput('balance', null);
       fixture.detectChanges();
       expect(element().querySelector('a.wallet')).toBeNull();
+    });
+  });
+
+  describe('wallet that could not be read', () => {
+    const accountFailed = signal(true);
+    const reloadAccount = vi.fn();
+
+    async function renderWithAccount(): Promise<void> {
+      await TestBed.configureTestingModule({
+        imports: [CourseMarketHeaderComponent],
+        providers: [
+          provideSpanishI18n(),
+          provideRouter([{ path: '**', component: BlankPageComponent }]),
+          {
+            provide: MarketHeaderDataService,
+            useValue: { accountErrorOf: () => accountFailed(), reloadAccount },
+          },
+        ],
+      }).compileComponents();
+      await TestBed.inject(Router).navigateByUrl('/courses/c-1/market');
+      fixture = TestBed.createComponent(CourseMarketHeaderComponent);
+      fixture.componentRef.setInput('courseId', 'c-1');
+      fixture.componentRef.setInput('courseName', 'Programación IV');
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      accountFailed.set(true);
+      reloadAccount.mockClear();
+    });
+
+    it('says the balance could not be read and offers a retry, instead of dropping the chip', async () => {
+      await renderWithAccount();
+
+      expect(element().querySelector('a.wallet')).toBeNull();
+      expect(element().textContent).toContain('No pudimos leer tu saldo');
+      Array.from(element().querySelectorAll('button'))
+        .find(button => button.textContent?.includes('Reintentar'))
+        ?.click();
+      expect(reloadAccount).toHaveBeenCalledTimes(1);
+    });
+
+    it('says nothing while the balance is only loading', async () => {
+      accountFailed.set(false);
+      await renderWithAccount();
+
+      expect(element().textContent).not.toContain('No pudimos leer tu saldo');
     });
   });
 
