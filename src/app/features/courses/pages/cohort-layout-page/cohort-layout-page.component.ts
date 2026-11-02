@@ -215,6 +215,37 @@ function professorAssignmentErrorMessage(error: unknown, i18n: I18nPort): string
       max-width: 100%;
       margin: 0;
     }
+
+    /* A tab that is a full-window scene (the ranking's 3D podium) takes all the height under the
+       course tabs: the shell is fullbleed, so each level passes its height down. */
+    :host:has([data-shell-fullbleed]) {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    :host:has([data-shell-fullbleed]) .cohort-layout-wrapper,
+    :host:has([data-shell-fullbleed]) .cohort-main-body,
+    :host:has([data-shell-fullbleed]) .cohort-inner-content {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+    }
+    :host:has([data-shell-fullbleed]) .cohort-main-body {
+      padding-block-start: 0;
+    }
+    /* The shell drops its padding for the scene; the course header and tabs keep theirs, so the
+       course looks the same on every tab and only the scene goes edge to edge. */
+    :host:has([data-shell-fullbleed]) app-cohort-professor-header,
+    :host:has([data-shell-fullbleed]) app-cohort-professor-nav {
+      box-sizing: border-box;
+      width: min(100% - 2 * var(--shell-pad-inline), 1600px - 2 * var(--shell-pad-inline));
+      margin-inline: auto;
+    }
+    :host:has([data-shell-fullbleed]) app-cohort-professor-header {
+      margin-block-start: var(--shell-pad-top);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

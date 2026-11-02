@@ -64,6 +64,11 @@
   text-decoration: none;
 }
 
+/* With a logo the bar shows only the logo: the name stays as the link's label. */
+.brand ::ng-deep .brand-text.has-logo {
+  display: none;
+}
+
 /* The desktop rail owns the identity; the top bar brand returns when that rail is hidden. */
 @media (width > 820px) {
   .topbar:not(.with-brand) .brand {

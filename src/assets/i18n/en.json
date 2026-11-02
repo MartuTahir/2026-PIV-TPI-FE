@@ -15351,6 +15351,30 @@
       "reachedFirst": "Tie broken by reaching it first",
       "shared": "Shared position"
     },
+    "podium3d": {
+      "stageLabel": "3D podium of the top three places",
+      "loading": "Getting the podium ready…",
+      "unavailable": "We could not show the 3D scene in this browser. The places are in the cards below.",
+      "openList": "See the full ranking",
+      "closeList": "Close ranking",
+      "panelLabel": "Full ranking",
+      "controlsLabel": "Camera controls",
+      "zoomIn": "Zoom the camera in",
+      "zoomOut": "Zoom the camera out",
+      "boardTitle": "Leaderboard",
+      "emptyStep": "Open place",
+      "viewTable": "View standings",
+      "backToPodium": "Back to podium",
+      "dance": "Dance",
+      "emotes": "Emotes",
+      "previousEmotes": "Previous emotes",
+      "nextEmotes": "More emotes",
+      "useDance": "Use this dance",
+      "useDanceHint": "Everyone will see it on the podium",
+      "needsCharacter": "Build your character at the harbor to equip a dance.",
+      "sceneView": "View in 3D",
+      "back": "Back"
+    },
     "picker": {
       "loading": "Loading your courses...",
       "errorTitle": "We couldn't load your courses",
@@ -15553,9 +15577,9 @@
       },
       "summary": {
         "label": "Students by zone",
-        "promo": "promoted",
-        "regular": "regular",
-        "free": "free"
+        "promo": "Promoted",
+        "regular": "Regular",
+        "free": "Free"
       }
     },
     "detail": {
@@ -15611,7 +15635,10 @@
         "pending": "Pending",
         "failed": "Not met",
         "unknown": "No data"
-      }
+      },
+      "characterTitle": "Character profile",
+      "loadingBadges": "Loading badges…",
+      "publicBadgeCount": "Details visible only to their owner and teaching staff."
     },
     "help": {
       "promo": {
@@ -15620,6 +15647,14 @@
         "step2": "Have 100% of the assigned mandatory activities completed.",
         "step3": "Have 0 lost lives in challenges with attempt limits."
       }
+    },
+    "cinematic": {
+      "title": "Podium presentation",
+      "skip": "Skip presentation",
+      "replay": "Watch podium presentation",
+      "level": "Level {{ level }}",
+      "badge": "1 badge",
+      "badges": "{{ count }} badges"
     }
   },
   "invitation": {
@@ -19411,6 +19446,10 @@
         },
         "torso": {
           "hooded": "Hooded",
+          "jerseyBelgrano": "Sky blue and black shirt",
+          "jerseyIndependiente": "Red and white shirt",
+          "jerseyRiver": "White and red shirt",
+          "jerseyMercadoLibre": "Yellow shirt",
           "knight": "Knight",
           "barbarian": "Barbarian",
           "mage": "Mage",
@@ -19596,7 +19635,40 @@
       "sceneAria": "Interactive 3D harbor stage",
       "errorTitle": "Couldn't start 3D harbor",
       "errorInit": "Your browser or device does not support 3D WebGL acceleration.",
-      "retry": "Retry"
+      "retry": "Retry",
+      "dances": {
+        "title": "Emotes",
+        "myDances": "My emotes",
+        "equippedHint": "Choose your emote. It is saved with your character and used on the podium.",
+        "preview": "Preview emote",
+        "stop": "Stop",
+        "loading": "Preparing emote…",
+        "loadError": "Could not load the emote. Try again.",
+        "reducedMotion": "Emote preview is disabled by your reduced motion preference.",
+        "belgranoPirata": "Belgrano · Pirata",
+        "sixSeven": "Six Seven",
+        "samba": "Samba",
+        "thriller": "Thriller",
+        "twerk": "Twerk",
+        "breakdance": "Breakdance",
+        "thriller3": "Thriller · Part 3",
+        "thriller4": "Thriller · Part 4",
+        "salsa": "Salsa",
+        "swing": "Swing",
+        "headspin": "Headspin",
+        "breakdanceEnding": "Breakdance finish",
+        "chapaGiratoria": "Spinning kick",
+        "taunt": "Taunt",
+        "painGesture": "Pain gesture",
+        "guitar": "Play guitar",
+        "strut": "Strut",
+        "fishing": "Fishing cast",
+        "shooting": "Shoot",
+        "goalkeeperKick": "Goalkeeper kick",
+        "soccerHeader": "Soccer header",
+        "hitBackwards": "Hit backwards",
+        "flipKick": "Flip kick"
+      }
     },
     "aiSettings": {
       "agent": {
