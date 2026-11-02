@@ -26995,6 +26995,7 @@
     "pendingChange": "{{ count }} change pending save.",
     "pendingChanges": "{{ count }} changes pending save.",
     "unchanged": "No changes",
+    "statementNotPublished": "The statement is not published: save the content to derive it from the README",
     "cancel": "Cancel",
     "saving": "Saving…",
     "save": "Save changes",

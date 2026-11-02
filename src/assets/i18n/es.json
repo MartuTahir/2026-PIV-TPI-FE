@@ -26995,6 +26995,7 @@
     "pendingChange": "{{ count }} cambio pendiente de guardar.",
     "pendingChanges": "{{ count }} cambios pendientes de guardar.",
     "unchanged": "Sin cambios",
+    "statementNotPublished": "La consigna no está publicada: guardá el contenido para generarla desde el README",
     "cancel": "Cancelar",
     "saving": "Guardando…",
     "save": "Guardar cambios",
