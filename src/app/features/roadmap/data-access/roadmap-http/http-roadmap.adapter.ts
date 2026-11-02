@@ -1351,11 +1351,14 @@ export class HttpRoadmapAdapter extends RoadmapDataPort {
           ),
       );
     }
-    // The case converter turns `hiddenTypes` into `hidden_types` on the wire.
+    // The case converter turns `hiddenTypes` into `hidden_types` on the wire. The store says a
+    // failure in its own toast, so the global one would repeat it.
     return this.http
-      .put<unknown>(`${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/hidden-relation-types`, {
-        hiddenTypes: types.map(type => CATALOG_TO_WIRE_RELATION[type]),
-      })
+      .put<unknown>(
+        `${ROADMAP_API_PREFIX}/roadmaps/${roadmapId}/hidden-relation-types`,
+        { hiddenTypes: types.map(type => CATALOG_TO_WIRE_RELATION[type]) },
+        quietRequest(),
+      )
       .pipe(
         map(() => undefined),
         this.fail('setHiddenRelationTypes'),

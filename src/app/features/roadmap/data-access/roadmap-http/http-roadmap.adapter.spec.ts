@@ -1579,6 +1579,8 @@ describe('HttpRoadmapAdapter', () => {
 
       expect(httpService.lastEndpoint).toBe('/roadmap/roadmaps/r-1/hidden-relation-types');
       expect(httpService.lastBody).toEqual({ hiddenTypes: ['requires', 'related_to'] });
+      // The store tells the failure in its own toast.
+      expect(httpService.lastOptions?.context?.get(SKIP_ERROR_TOAST)).toBe(true);
       expect(done).toBe(true);
     });
 
