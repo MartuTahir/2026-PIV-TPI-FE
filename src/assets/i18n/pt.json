@@ -10037,8 +10037,7 @@
           "notification": "Notificação",
           "actions": "Ações"
         },
-        "delete": "Excluir alerta",
-        "deleteLabel": "Excluir alerta de {{ indicator }} — {{ course }}"
+        "delete": "Excluir alerta"
       },
       "units": {
         "days": "dias"

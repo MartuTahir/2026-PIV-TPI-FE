@@ -10037,8 +10037,7 @@
           "notification": "Notice",
           "actions": "Actions"
         },
-        "delete": "Delete alert",
-        "deleteLabel": "Delete {{ indicator }} alert — {{ course }}"
+        "delete": "Delete alert"
       },
       "units": {
         "days": "days"
