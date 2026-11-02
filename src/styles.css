@@ -435,3 +435,29 @@ generic-radio-group.radio-columns .tpi-radio-group.is-horizontal {
   order: -1;
   color: var(--accent-success);
 }
+
+/* ---------- Challenge introduction → launch wizard (practical challenges only) ----------
+   The router only starts this transition for that navigation (`limitViewTransition`). The statement
+   box becomes the main card of the wizard, the rules box its summary and the title its heading;
+   everything else fades. These pseudo-elements cannot live in a component stylesheet. */
+::view-transition-group(root),
+::view-transition-group(challenge-main),
+::view-transition-group(challenge-side),
+::view-transition-group(challenge-title) {
+  animation-duration: 450ms;
+  animation-timing-function: ease;
+}
+
+/* The boxes change size while they morph: whatever does not fit in the group is clipped, not squashed. */
+::view-transition-group(challenge-main),
+::view-transition-group(challenge-side) {
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}

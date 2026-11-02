@@ -1,6 +1,7 @@
 <app-page
   [title]="data()?.title ?? ('courses.challengeIntro.routeTitle' | t)"
   focusTitle
+  [titleTransitionName]="morphs() ? 'challenge-title' : null"
   [backLink]="backLink()"
   [backLabel]="'courses.challengeIntro.back' | t"
 >
@@ -43,7 +44,10 @@
           </header>
 
           <div class="layout">
-            <generic-card padding="md">
+            <generic-card
+              padding="md"
+              [style.view-transition-name]="morphs() ? 'challenge-main' : null"
+            >
               <h2 class="section-title">{{ 'courses.challengeIntro.statement' | t }}</h2>
               @if (challenge.description?.trim()) {
                 <app-challenge-description [description]="challenge.description" />
@@ -53,7 +57,10 @@
             </generic-card>
 
             <aside class="side">
-              <generic-card padding="md">
+              <generic-card
+                padding="md"
+                [style.view-transition-name]="morphs() ? 'challenge-side' : null"
+              >
                 <h2 class="section-title">{{ 'courses.challengeIntro.rules' | t }}</h2>
                 <dl class="facts">
                   @for (fact of facts(); track fact.key) {

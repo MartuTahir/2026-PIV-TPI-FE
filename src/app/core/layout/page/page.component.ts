@@ -45,7 +45,13 @@ let nextInstanceId = 0;
           <div class="titles">
             <!-- titleAside: something about the title itself, such as its help, right after it. -->
             <div class="title-line">
-              <generic-title #pageTitle tabindex="-1" [attr.id]="titleId" [level]="titleLevel()">
+              <generic-title
+                #pageTitle
+                tabindex="-1"
+                [attr.id]="titleId"
+                [level]="titleLevel()"
+                [style.view-transition-name]="titleTransitionName()"
+              >
                 {{ title() }}
               </generic-title>
               <ng-content select="[titleAside]" />
@@ -77,6 +83,8 @@ export class PageComponent {
   readonly titleLevel = input<1 | 2>(1);
   /** Moves the focus to the title when the screen opens, so keyboard and screen reader users land on it. */
   readonly focusTitle = input(false, { transform: booleanAttribute });
+  /** Name this title takes in a view transition, so it can morph into the next screen's. */
+  readonly titleTransitionName = input<string | null>(null);
   /** Where back goes when the parent crumb is not enough; leave out to use the parent crumb. */
   readonly backLink = input<string | readonly unknown[] | UrlTree>();
   /** Name of the `backLink` destination ("Funcionalidades"); leave out for a plain "Back". */
