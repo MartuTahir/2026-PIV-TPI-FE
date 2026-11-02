@@ -66,6 +66,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'managePersonalAiKeys',
     'authorChallenges',
     'manageChallengeGitAuthorizations',
+    'viewPersonalGitCredentials',
     'manageChallengeVariants',
     'readChallengeVariants',
     'recalculateGrades',
@@ -88,6 +89,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewAttemptEvidence',
     'viewCourseAttempts',
     'configureAutoGrading',
+    'viewTeacherPanel',
+    'openTeacherPanel',
     'pickTeacherPanelCourse',
     'readCohortById',
     'manageBadges',
@@ -97,6 +100,15 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
     'readCohortAiConsumption',
+    'readCohortGradesSummary',
+    'readCohortPracticalSummary',
+    'viewCourseCalibration',
+    'readCourseRubrics',
+    'readCourseGoldenSets',
+    'authorCourseRubric',
+    'createCourseRubric',
+    'writeCourseGoldenSets',
+    'startCourseCalibration',
   ],
   GESTOR: [
     'editRoadmap',
@@ -128,6 +140,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'viewCourseStats',
     'readCohortCommunityStats',
     'readCohortAiConsumption',
+    'readCohortGradesSummary',
+    'readCohortPracticalSummary',
   ],
   ADMIN: [
     'editRoadmap',
@@ -151,6 +165,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageAlertThresholds',
     'viewPlatformKpis',
     'viewPlatformOverview',
+    'viewAcademicSummary',
     'useReportBuilder',
     'saveReportTemplates',
     'viewAiProviders',
@@ -163,6 +178,7 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageAiProviders',
     'manageAiModels',
     'manageAiFunds',
+    'manageCourseAiBudget',
     'startInstitutionalCalibration',
     'manageBadges',
     'readGoalContributors',
@@ -180,6 +196,8 @@ const EXPECTED: Record<Role, Capability[]> = {
     'readCohortRiskSummary',
     'readCohortSurveyKpis',
     'readCohortAiConsumption',
+    'readCohortGradesSummary',
+    'readCohortPracticalSummary',
     'viewCourseAttempts',
     'pickTeacherPanelCourse',
     'editUsers',
@@ -195,6 +213,9 @@ const EXPECTED: Record<Role, Capability[]> = {
     'manageOrganizationAccess',
     'readOrganizationEmailDomains',
     'manageOrganizationEmailDomains',
+    'viewCourseCalibration',
+    'readCourseRubrics',
+    'readCourseGoldenSets',
     'manageOrganizationGitLinkSettings',
   ],
 };
@@ -348,6 +369,30 @@ describe('PermissionsService · resource-level rules', () => {
         'manageChallengeGitAuthorizations',
       ),
     ).toBe(false);
+  });
+
+  it('reads personal Git credentials only with its exact read code', () => {
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.git-authorization.read']).can(
+        'viewPersonalGitCredentials',
+      ),
+    ).toBe(true);
+    TestBed.resetTestingModule();
+    expect(
+      permissionsFor('PROFESSOR', 'ready', ['practical-challenge.git-authorization.write']).can(
+        'viewPersonalGitCredentials',
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps personal Git credentials closed to students, platform sessions and a denying snapshot', () => {
+    expect(permissionsFor('STUDENT').can('viewPersonalGitCredentials')).toBe(false);
+    TestBed.resetTestingModule();
+    expect(permissionsFor('PROFESSOR', 'error', [], null).can('viewPersonalGitCredentials')).toBe(
+      false,
+    );
+    TestBed.resetTestingModule();
+    expect(permissionsFor('PROFESSOR', 'ready', []).can('viewPersonalGitCredentials')).toBe(false);
   });
 
   it('opens the question generator to a professor holding the generation write permission', () => {
@@ -737,7 +782,15 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['viewAiProviders', 'llm.provider.read'],
     ['viewAiModels', 'llm.catalog.read'],
     ['viewAiConsumption', 'llm.consumption.read'],
+    // llm-service checks the course budget code alone for a person, not the ADMIN role.
+    ['manageCourseAiBudget', 'llm.budget-admin.write'],
     ['viewAiCalibration', 'llm.calibrations.read'],
+    ['viewCourseCalibration', 'llm.calibrations.read'],
+    ['readCourseRubrics', 'llm.rubric.read'],
+    ['readCourseGoldenSets', 'llm.golden-set.read'],
+    ['authorCourseRubric', 'llm.rubric.write'],
+    ['writeCourseGoldenSets', 'llm.golden-set.write'],
+    ['startCourseCalibration', 'llm.calibration.write'],
     ['readParameters', 'backoffice.parameter.read'],
     ['manageParameters', 'backoffice.parameters.write'],
     ['manageSystemSettings', 'backoffice.settings.write'],
@@ -782,7 +835,39 @@ describe('PermissionsService · capabilities decided by the catalogue', () => {
     ['readCohortRiskSummary', 'backoffice.reports.read'],
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
+    ['readCohortGradesSummary', 'engine-challenge.grade-roster.read'],
+    ['readCohortPracticalSummary', 'practical-challenge.course-attempt-summary.read'],
   ];
+
+  it('requires all confirmation permissions to create a course rubric', () => {
+    const codes = ['llm.rubric.write', 'llm.golden-set.write', 'llm.calibration.write'];
+    for (const missing of codes) {
+      expect(
+        permissionsFor(
+          'PROFESSOR',
+          'ready',
+          codes.filter(code => code !== missing),
+        ).can('createCourseRubric'),
+      ).toBe(false);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('PROFESSOR', 'ready', codes).can('createCourseRubric')).toBe(true);
+  });
+
+  it('requires both overview and reports permissions to view academic summary', () => {
+    const codes = ['backoffice.overview.read', 'backoffice.reports.read'];
+    for (const missing of codes) {
+      expect(
+        permissionsFor(
+          'ADMIN',
+          'ready',
+          codes.filter(code => code !== missing),
+        ).can('viewAcademicSummary'),
+      ).toBe(false);
+      TestBed.resetTestingModule();
+    }
+    expect(permissionsFor('ADMIN', 'ready', codes).can('viewAcademicSummary')).toBe(true);
+  });
 
   it('follows the challenge-pool code once the snapshot is ready', () => {
     // The current code is `roadmap.challenge-pool.read`, the same one the pool controller
@@ -1123,7 +1208,15 @@ describe('PermissionsService · teacher panel entry', () => {
     for (const state of ['loading', 'error'] as const) {
       expect(permissionsFor('ADMIN', state).can('openTeacherPanel')).toBe(true);
       TestBed.resetTestingModule();
-      expect(permissionsFor('PROFESSOR', state).can('openTeacherPanel')).toBe(false);
+      // The panel of their courses, never the one of every course
+      const professor = permissionsFor('PROFESSOR', state);
+      expect(professor.can('openTeacherPanel')).toBe(true);
+      expect(professor.can('viewTeacherPanel')).toBe(true);
+      expect(professor.can('viewPlatformTeacherPanel')).toBe(false);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('GESTOR', state).can('viewTeacherPanel')).toBe(false);
+      TestBed.resetTestingModule();
+      expect(permissionsFor('STUDENT', state).can('openTeacherPanel')).toBe(false);
       TestBed.resetTestingModule();
     }
   });
@@ -1160,6 +1253,8 @@ describe('PermissionsService · cohort summary blocks', () => {
     ['readCohortRiskSummary', 'backoffice.reports.read'],
     ['readCohortSurveyKpis', 'backoffice.csat.read'],
     ['readCohortAiConsumption', 'llm.budget.read'],
+    ['readCohortGradesSummary', 'engine-challenge.grade-roster.read'],
+    ['readCohortPracticalSummary', 'practical-challenge.course-attempt-summary.read'],
   ];
 
   for (const [capability, code] of BLOCKS) {
@@ -1199,5 +1294,18 @@ describe('PermissionsService · cohort summary blocks', () => {
     expect(
       permissionsFor('GESTOR', 'ready', ['backoffice.reports.read']).can('readCohortRiskSummary'),
     ).toBe(true);
+  });
+
+  it('offers the grades and practical blocks to every staff role, and never to a student', () => {
+    // Motor (`grade-roster.read`) and Prácticos (`course-attempt-summary.read`) answer
+    // `legacyRoles = {"PROFESSOR", "ADMIN", "GESTOR"}`, so a GESTOR is not left with a 403 block.
+    for (const capability of ['readCohortGradesSummary', 'readCohortPracticalSummary'] as const) {
+      for (const role of ['PROFESSOR', 'GESTOR', 'ADMIN'] as const) {
+        expect(permissionsFor(role, 'error').can(capability)).toBe(true);
+        TestBed.resetTestingModule();
+      }
+      expect(permissionsFor('STUDENT', 'error').can(capability)).toBe(false);
+      TestBed.resetTestingModule();
+    }
   });
 });

@@ -222,10 +222,29 @@ describe('LlmProvidersPanelComponent', () => {
     expect(
       host.querySelector('button[aria-label="Tus claves se guardan de forma segura"]'),
     ).not.toBeNull();
-    expect(panel.destination(GROQ_CARD)).toBe('api.groq.com');
-    expect(panel.destination(ANTHROPIC_CARD)).toBe('api.anthropic.com');
-    expect(panel.destination(ONNX_CARD)).toBe('dentro de llm-service');
+    expect(panel.destination(GROQ_CARD, 'detail')).toBe('api.groq.com');
+    expect(panel.destination(ANTHROPIC_CARD, 'detail')).toBe('api.anthropic.com');
+    expect(panel.destination(ONNX_CARD, 'detail')).toBe('dentro de llm-service');
+    expect(panel.destination(GROQ_CARD, 'card')).toBe('api.groq.com');
     expect(panel.present()).toEqual(['onnx-local']);
+  });
+
+  it('theToxicityCardNamesOnlyThePlatform_theDetailTheFullHost_andWithoutUrlItIsNotConfigured', () => {
+    render();
+    const toxicity: ProviderCard = {
+      ...GROQ_CARD,
+      providerKey: 'onnx-toxicity',
+      configuration: { baseUrl: 'https://tpi-llm-toxicity.env.chilecentral.azurecontainerapps.io' },
+    };
+
+    expect(panel.destination(toxicity, 'card')).toBe('azurecontainerapps.io');
+    expect(panel.destination(toxicity, 'detail')).toBe(
+      'tpi-llm-toxicity.env.chilecentral.azurecontainerapps.io',
+    );
+
+    const withoutUrl: ProviderCard = { ...toxicity, configuration: {} };
+    expect(panel.destination(withoutUrl, 'card')).toBe('sin configurar');
+    expect(panel.destination(withoutUrl, 'detail')).toBe('sin configurar');
   });
 
   it('theCourseVariantExplainsTheBudgetAndItsEmptyState', () => {

@@ -1,4 +1,19 @@
-@if (facade.cohort()) {
+@if (facade.cohort() && layout() === 'bar') {
+  <app-course-ai-settings-bar
+    [(aiEnabled)]="aiSwitch"
+    [(authoringEnabled)]="authoringSwitch"
+    [aiChanged]="aiChanged()"
+    [authoringChanged]="authoringChanged()"
+    [locked]="locked()"
+    [saving]="saving()"
+    [saved]="success()"
+    [error]="error()"
+    [readOnlyReason]="readOnlyReason()"
+    [pending]="pendingCalibration()"
+    (discard)="discard()"
+    (save)="save()"
+  />
+} @else if (facade.cohort()) {
   <app-course-ai-settings-form
     [(aiEnabled)]="aiSwitch"
     [(authoringEnabled)]="authoringSwitch"

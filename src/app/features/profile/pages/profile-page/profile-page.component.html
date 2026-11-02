@@ -235,6 +235,11 @@
                 <generic-callout tone="info">
                   {{ 'profile.appearance.accentColorblindNote' | t }}
                 </generic-callout>
+              } @else if (appearance() === 'sober') {
+                <!-- The kit's AccentService leaves the sober palette alone: say where the color shows. -->
+                <generic-callout tone="info">
+                  {{ 'profile.appearance.accentSoberNote' | t }}
+                </generic-callout>
               }
               <app-accent-picker
                 [value]="accent()"
@@ -505,7 +510,9 @@
                           [from]="currentTermsResource.value()"
                           [to]="doc"
                         />
-                        <div class="upcoming-text">{{ doc.sections[me.role] }}</div>
+                        <div class="upcoming-text">
+                          <app-legal-text [source]="doc.sections[me.role]" />
+                        </div>
                       }
                       @if (upcomingActionError()) {
                         <generic-callout tone="danger">{{ upcomingActionError() }}</generic-callout>

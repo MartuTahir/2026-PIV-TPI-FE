@@ -1,6 +1,6 @@
 # HU-9.2-T8 (frontend) — "Try with the model solution" button, polling and per-suite result
 
-> **Historical:** this task describes the dry-run of «Ejecución y límites». #1436 removed the «Probar y publicar» section from the screen and #1512 (issue #1454) deleted its code (`auto-grading/data-access/dry-run/`) and the `autoGrading.dryRun.*` keys. Nothing below describes the current front; the implementation remains in Git history.
+> **Historical:** this task describes the dry-run of «Ejecución y límites». #1436 removed the «Probar y publicar» section from the screen and #1512 (issue #1454) deleted its code (`auto-grading/data-access/dry-run/`) and the `autoGrading.dryRun.*` keys; the `errors.byCode.SANDBOX_DRY_RUN_*` texts were removed afterwards. Nothing below describes the current front; the implementation remains in Git history.
 
 Objective: the teacher presses "Probar con la solución modelo" on the auto-grading tab, sees the
 progress (queued, running) and, at the end, the score and the result per suite, without reloading.

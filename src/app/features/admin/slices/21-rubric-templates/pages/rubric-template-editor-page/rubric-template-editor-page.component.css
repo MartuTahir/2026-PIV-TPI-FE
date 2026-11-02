@@ -26,20 +26,20 @@
 }
 
 .loading,
-.dimensions,
+.levels,
 .feedback {
   display: grid;
   gap: var(--space-3);
 }
 
-.balance {
-  margin: 0;
-  font-weight: 600;
-  color: var(--tpi-warning);
+.levels-head {
+  display: grid;
+  gap: var(--space-1);
 }
 
-.balance-ok {
-  color: var(--tpi-success);
+.levels-head h3 {
+  margin: 0;
+  font-size: var(--fs-body);
 }
 
 .actions {

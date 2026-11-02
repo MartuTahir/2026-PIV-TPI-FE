@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import es from '../../../../../assets/i18n/es.json';
 import en from '../../../../../assets/i18n/en.json';
+import pt from '../../../../../assets/i18n/pt.json';
 
 import { BugFixBaseline, BugFixBaselineStatus, BugFixPreview } from './challenge-authoring.models';
 import { WriteHttpError } from './write-http-error';
@@ -131,18 +132,21 @@ describe('bugFixAuthoringReadProblem', () => {
   );
 });
 
+function translationOf(dictionary: unknown, key: string): string {
+  const value = key
+    .split('.')
+    .reduce<unknown>(
+      (node, part) =>
+        node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
+      dictionary,
+    );
+  expect(typeof value).toBe('string');
+  expect(value).not.toBe(key);
+  return value as string;
+}
+
 function expectTranslation(key: string): void {
-  for (const dictionary of [es, en]) {
-    const value = key
-      .split('.')
-      .reduce<unknown>(
-        (node, part) =>
-          node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
-        dictionary,
-      );
-    expect(typeof value).toBe('string');
-    expect(value).not.toBe(key);
-  }
+  for (const dictionary of [es, en]) translationOf(dictionary, key);
 }
 
 describe('bugFixBaselineNotice', () => {
@@ -418,6 +422,73 @@ describe('bugFixPreviewNotice with visible and private tests', () => {
         ?.detailKey,
     ).toBe(`practicalAuthoringV2.bugFixBaseline.${key}`);
   });
+  describe('preview stage failures', () => {
+    it.each([
+      ['GIT_CONFIGURATION', 'gitConfiguration'],
+      ['SNAPSHOT_CREATION', 'snapshotCreation'],
+      ['SNAPSHOT_PERSISTENCE', 'snapshotPersistence'],
+      ['SANDBOX_DISPATCH', 'sandboxDispatch'],
+    ])('explains %s without displaying server diagnostics', (stage, key) => {
+      const notice = bugFixPreviewNotice(
+        preview({
+          status: 'FAILED',
+          errorCode: 'PRACTICAL_PREVIEW_' + stage + '_FAILED',
+          reason: 'private diagnostics',
+        }),
+      );
+      expect(notice?.detailKey).toBe('practicalAuthoringV2.previewErrors.' + key);
+      expectTranslation(notice!.detailKey);
+      expect(JSON.stringify(notice)).not.toContain('private diagnostics');
+    });
+  });
+});
+
+describe('misplaced tests copy', () => {
+  const LANGUAGE_SPECIFIC_FOLDERS = [
+    'src/test/java',
+    'tests/src/test/java',
+    'tests/hidden',
+    'tests/visible',
+  ];
+
+  it.each([
+    'practicalAuthoringV2.bugFixBaseline.saveGate.misplaced',
+    'practicalAuthoringV2.bugFixBaseline.previewMisplaced',
+    'errors.byCode.PRACTICAL_TEST_SOURCE_MISPLACED',
+  ])('stays neutral for C#, Java and JavaScript challenges: %s', key => {
+    for (const dictionary of [es, en, pt]) {
+      const text = translationOf(dictionary, key);
+      for (const folder of LANGUAGE_SPECIFIC_FOLDERS) expect(text).not.toContain(folder);
+      expect(text.toLowerCase()).toContain('test');
+    }
+  });
+
+  it.each(['PRACTICAL_TEST_SOURCE_MISPLACED', 'PRACTICAL_MISPLACED_TEST_SOURCE'])(
+    'maps %s to the same neutral copy whatever the challenge language',
+    code => {
+      const failure = new WriteHttpError(400, 'Raw backend detail', {
+        code,
+        type: undefined,
+        title: undefined,
+        detail: 'Raw backend detail',
+        retryAfter: undefined,
+      });
+      expect(bugFixSaveRequestProblem(failure)).toBe(
+        'practicalAuthoringV2.bugFixBaseline.saveGate.misplaced',
+      );
+      expect(bugFixPreviewRequestProblem(failure)).toBe(
+        'practicalAuthoringV2.bugFixBaseline.previewMisplaced',
+      );
+      for (const dictionary of [es, en, pt]) {
+        expect(translationOf(dictionary, bugFixSaveRequestProblem(failure)!)).not.toContain(
+          'Raw backend detail',
+        );
+        expect(translationOf(dictionary, bugFixPreviewRequestProblem(failure))).not.toContain(
+          'Raw backend detail',
+        );
+      }
+    },
+  );
 });
 
 describe('bugFixPreviewRequestProblem', () => {

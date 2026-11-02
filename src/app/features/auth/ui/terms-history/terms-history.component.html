@@ -84,7 +84,7 @@
     >
       <p class="change-summary">{{ current.changeSummary }}</p>
       <app-terms-section-change [role]="role()" [from]="previousDoc()" [to]="current" />
-      <div class="terms-text">{{ current.sections[role()] }}</div>
+      <div class="terms-text"><app-legal-text [source]="current.sections[role()]" /></div>
       <div footer class="actions">
         @if (acceptable()) {
           <generic-button
@@ -135,7 +135,7 @@
       </generic-callout>
     } @else if (versionResource.value(); as full) {
       <p class="change-summary">{{ full.changeSummary }}</p>
-      <div class="terms-text">{{ full.sections[role()] }}</div>
+      <div class="terms-text"><app-legal-text [source]="full.sections[role()]" /></div>
     }
     <div footer class="actions">
       <generic-button variant="ghost" size="sm" (click)="closeVersion()">

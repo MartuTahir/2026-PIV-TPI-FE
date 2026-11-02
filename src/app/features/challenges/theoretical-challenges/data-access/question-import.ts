@@ -140,11 +140,21 @@ export const toImportedItem = (
   });
   switch (question.type) {
     case 'MULTIPLE_CHOICE':
-      return item(
-        'MULTIPLE_CHOICE',
-        { options: [...(question.options ?? [])] },
-        { correctIndex: question.correctOptionIndex },
-      );
+      // Several right options score only when the student marks exactly those.
+      return (question.correctOptionIndexes?.length ?? 0) > 1
+        ? item(
+            'MULTIPLE_CHOICE',
+            { options: [...(question.options ?? [])], multipleAnswers: true },
+            {
+              correctIndexes: [...(question.correctOptionIndexes ?? [])],
+              scoring: { mode: 'ALL_OR_NOTHING' },
+            },
+          )
+        : item(
+            'MULTIPLE_CHOICE',
+            { options: [...(question.options ?? [])] },
+            { correctIndex: question.correctOptionIndex },
+          );
     case 'TRUE_FALSE':
       return item('TRUE_FALSE', {}, { correctValue: question.correctAnswer });
     case 'SHORT_ANSWER':

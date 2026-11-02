@@ -456,3 +456,29 @@ generic-textarea ::ng-deep textarea {
   padding: 0;
   list-style: none;
 }
+
+.ai-corrector-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
+.ai-corrector-rubric {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 22rem;
+}
+
+.ai-corrector-rubric-title {
+  font-weight: 600;
+}
+
+.ai-corrector-rubric-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

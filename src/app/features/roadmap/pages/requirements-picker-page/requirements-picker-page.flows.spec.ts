@@ -146,6 +146,7 @@ interface Mounted {
   readonly query: BehaviorSubject<ParamMap>;
   readonly saveRules: Mock<RoadmapStore['saveRules']>;
   readonly saveUnitRules: Mock<RoadmapStore['saveUnitRules']>;
+  readonly failureMessage: Mock<RoadmapStore['failureMessage']>;
   readonly navigate: MockInstance<Router['navigateByUrl']>;
 }
 
@@ -160,6 +161,8 @@ function mount(query: Record<string, string>): Mounted {
   );
   const saveRules = vi.fn<RoadmapStore['saveRules']>();
   const saveUnitRules = vi.fn<RoadmapStore['saveUnitRules']>();
+  // The real store words the error from its code; the screen's own text is the fallback.
+  const failureMessage = vi.fn((_err: unknown, fallback: string): string => fallback);
   TestBed.configureTestingModule({
     imports: [RequirementsPickerPageComponent],
     providers: [
@@ -182,13 +185,14 @@ function mount(query: Record<string, string>): Mounted {
           ensureOpen: vi.fn(),
           saveRules,
           saveUnitRules,
+          failureMessage,
         },
       },
     ],
   });
   const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
   const page = TestBed.createComponent(RequirementsPickerPageComponent).componentInstance;
-  return { page, query: queryMap, saveRules, saveUnitRules, navigate };
+  return { page, query: queryMap, saveRules, saveUnitRules, failureMessage, navigate };
 }
 
 const unitOwner = (id = 'u5'): Mounted => mount({ owner: 'section', id });
@@ -362,6 +366,7 @@ describe('RequirementsPickerPage flows: saving', () => {
       { mode: 'AND', prerequisiteIds: ['u1', 'u3'] },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
     expect(saveRules).not.toHaveBeenCalled();
   });
@@ -387,6 +392,7 @@ describe('RequirementsPickerPage flows: saving', () => {
       },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
   });
 
@@ -427,6 +433,25 @@ describe('RequirementsPickerPage flows: saving', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  // One failure, one message (audit 2026-10-27, theme 01): the footer says why the save failed
+  // and the store is asked not to add its toast.
+  // Given «Redes» with a pick and a store that refuses the rule with a reason
+  // When the rule is saved
+  // Then the footer shows that reason and the save asked for an inline error
+  it('says why the save failed in the footer, without the store toast', () => {
+    const { page, saveUnitRules, failureMessage } = unitOwner();
+    const refused = Object.assign(new Error('409'), { status: 409 });
+    saveUnitRules.mockImplementation((_id, _choice, _onOk, onError) => onError?.(refused));
+    failureMessage.mockReturnValueOnce('Esa regla cerraría un ciclo.');
+    pick(page, 'u1');
+
+    page.save();
+
+    expect(saveUnitRules.mock.calls[0][4]).toEqual({ inlineError: true });
+    expect(failureMessage).toHaveBeenCalledWith(refused, expect.any(String));
+    expect(page.saveError()).toBe('Esa regla cerraría un ciclo.');
+  });
+
   // One request at a time: a second press while saving must not send the rule twice (design
   // decision, `saving` guard of `save()`).
   // Given a save still in flight (the store has not answered)
@@ -459,6 +484,7 @@ describe('RequirementsPickerPage flows: saving', () => {
       { mode: 'AND', prerequisiteIds: ['n1', 'n7'] },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
     expect(saveUnitRules).not.toHaveBeenCalled();
   });
@@ -782,6 +808,7 @@ describe('RequirementsPickerPage flows: access settings', () => {
       expect.objectContaining({ rule: { op: 'AND', operands: [{ elementId: 'u1' }], minXp: 20 } }),
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
   });
 
@@ -1166,6 +1193,7 @@ describe('RequirementsPickerPage flows: combine conditions', () => {
       },
       expect.any(Function),
       expect.any(Function),
+      { inlineError: true },
     );
   });
 

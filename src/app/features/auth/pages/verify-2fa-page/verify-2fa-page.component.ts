@@ -171,6 +171,10 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
       this.toast.error(this.i18n.t('auth.verify.errors.secondaryNotVerified'));
       return;
     }
+    if (error.slug === 'account-suspended') {
+      this.errorMessage.set(this.i18n.t('auth.login.errors.accountSuspended'));
+      return;
+    }
     if (error.slug === 'too-many-attempts') {
       this.errorMessage.set(
         this.i18n.t('auth.verify.errors.tooManyAttempts', {
@@ -323,6 +327,9 @@ export class Verify2faPageComponent implements OnInit, OnDestroy {
                   seconds: error.problem.retryAfterSeconds ?? 60,
                 }),
               );
+            } else if (error.slug === 'account-suspended') {
+              // Suspended between the password and the code: the code can never work.
+              this.errorMessage.set(this.i18n.t('auth.login.errors.accountSuspended'));
             } else {
               this.errorMessage.set(this.i18n.t('auth.verify.errors.network'));
             }

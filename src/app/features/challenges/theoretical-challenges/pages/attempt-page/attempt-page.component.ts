@@ -15,7 +15,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlTree } from '@angular/router';
 import {
   Observable,
   Subject,
@@ -57,6 +57,7 @@ import {
 } from '../../../../../core/layout/breadcrumb/breadcrumb.service';
 import { CoursesService } from '../../../../courses/data-access/courses.service';
 import { cohortDisplayName } from '../../../../courses/data-access/cohort-settings.models';
+import { attemptRoadmapLink } from '../../../data-access/attempt-roadmap-link';
 import { challengeErrorStatus } from '../../../data-access/challenge-error-message';
 import { isQuestionAnswered, unansweredCount } from '../../data-access/answer-completeness';
 import { reviewOutcomeOf } from '../../data-access/attempt-review';
@@ -101,6 +102,7 @@ import { PresentationMode } from '../../data-access/content-catalog.models';
 import { ARCADE_ENABLED } from '../../data-access/presentation-features';
 import { QuestionOutcome } from '../../ui/arcade-walkway/question-outcome';
 import { AttemptResultComponent } from '../../ui/attempt-result/attempt-result.component';
+import { AttemptItemsComponent } from '../../../../accounting/pages/attempt-items/attempt-items.component';
 import { AttemptRewardComponent } from '../../ui/attempt-reward/attempt-reward.component';
 import { PresentationModePickerComponent } from '../../ui/presentation-mode-picker/presentation-mode-picker.component';
 import { SentCheckComponent } from '../../ui/sent-check/sent-check.component';
@@ -219,6 +221,7 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
     SentCheckComponent,
     TPipe,
     NgTemplateOutlet,
+    AttemptItemsComponent,
   ],
   host: {
     '[class.arcade]': 'shownArcade()',
@@ -365,6 +368,15 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
             <ng-container [ngTemplateOutlet]="status" />
             <ng-container [ngTemplateOutlet]="modeControl" />
           </div>
+          <!-- With which equipped items the student entered, and once submitted which were spent:
+               a row of its own under the header, its detail floating under it. -->
+          <app-attempt-items
+            class="entry-items"
+            [courseId]="entryCourseId"
+            [challengeId]="view()?.challengeId ?? null"
+            [attemptId]="attemptId()"
+            [settled]="submitted()"
+          />
         </header>
       }
 
@@ -438,6 +450,13 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
                   </generic-button>
                 }
                 <ng-container [ngTemplateOutlet]="modeControl" />
+                <!-- Over the scene too the entry items are a button: the detail floats under it. -->
+                <app-attempt-items
+                  [courseId]="entryCourseId"
+                  [challengeId]="view()?.challengeId ?? null"
+                  [attemptId]="attemptId()"
+                  [settled]="submitted()"
+                />
               </div>
               <div sceneCornerEnd class="scene-controls">
                 <ng-container [ngTemplateOutlet]="status" />
@@ -710,6 +729,10 @@ const storeMode = (attemptId: string, mode: ChosenMode): void => {
 
       .header-back {
         justify-self: start;
+      }
+
+      .entry-items {
+        grid-column: 1 / -1;
       }
 
       .titles {
@@ -1167,19 +1190,21 @@ export class AttemptPageComponent {
   private readonly route = inject(ActivatedRoute);
 
   /**
-   * Unit the attempt was opened from, when the entry point provided it: the attempt then offers a
-   * direct way back to that unit in the roadmap. Null when the course or the unit is unknown.
+   * Where the attempt offers to go back in the roadmap, from what its entry point provided. Null
+   * when the origin is unknown.
    */
-  get roadmapLink(): readonly string[] | null {
-    const courseId = this.route.snapshot.queryParamMap.get('courseId');
-    const sectionId = this.route.snapshot.queryParamMap.get('sectionId');
-    return courseId && sectionId ? ['/roadmap/play', courseId, sectionId] : null;
+  get roadmapLink(): readonly string[] | UrlTree | null {
+    return attemptRoadmapLink(this.router, this.router.url, this.route.snapshot.queryParamMap);
   }
 
-  /** Returns to the unit (roadmap world) the challenge was opened from. */
+  /** Course the attempt was opened from, when the entry point provided it. */
+  protected readonly entryCourseId = this.route.snapshot.queryParamMap.get('courseId');
+
+  /** Returns to the place of the roadmap the attempt came from. */
   backToRoadmap(): void {
     const link = this.roadmapLink;
-    if (link) void this.router.navigate(link);
+    if (link instanceof UrlTree) void this.router.navigateByUrl(link);
+    else if (link) void this.router.navigate(link);
   }
 
   /** Leaves a delivered arcade attempt: to the unit it started from, or home when it is unknown. */

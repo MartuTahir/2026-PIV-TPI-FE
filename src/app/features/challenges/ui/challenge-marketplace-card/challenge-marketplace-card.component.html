@@ -44,8 +44,8 @@
         type="button"
         variant="secondary"
         size="sm"
-        [attr.aria-disabled]="copying() || null"
-        (click)="copyRequested.emit()"
+        [attr.aria-disabled]="copying() || copyLocked() || null"
+        (click)="requestCopy()"
         [attr.aria-label]="('challengeMarketplace.copy.ariaLabel' | t) + ': ' + challenge().title"
       >
         {{ 'challengeMarketplace.copy.button' | t }}

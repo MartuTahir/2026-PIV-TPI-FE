@@ -335,9 +335,17 @@ export class LlmProviderDrawerComponent {
     return field.hint ?? '';
   }
 
-  /** @param field a protocol field; only the base URL has an example */
+  /**
+   * @param field a protocol field; only the base URL has an example
+   * @returns the example the protocol sends as the field hint (the toxicity service sends a bare
+   *   host), else the generic `https://…/v1`; {@link fieldHint} shows its own text, so the example
+   *   is not repeated
+   */
   fieldPlaceholder(field: CredentialField): string {
-    return field.key === 'baseUrl' ? 'https://…/v1' : '';
+    if (field.key !== 'baseUrl') {
+      return '';
+    }
+    return field.hint?.trim().length ? field.hint : 'https://…/v1';
   }
 
   /** "Probar conexión" in step 2. */
