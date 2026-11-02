@@ -12558,6 +12558,7 @@
           "title": "Modificar parámetro",
           "close": "Cerrar edición",
           "requestErrorTitle": "No se pudo modificar el parámetro",
+          "successToast": "El parámetro {{ key }} fue actualizado exitosamente.",
           "forbidden": "No tenés permisos para modificar parámetros. Si necesitás cambiar uno, pedíselo a un administrador.",
           "notRetroactiveTitle": "Este cambio no es retroactivo",
           "notRetroactiveBody": "La modificación entrará en vigencia a partir de su guardado y no afectará registros históricos.",
@@ -12622,6 +12623,12 @@
             "label": "Buscar parámetro",
             "placeholder": "Buscar por clave, nombre o descripción"
           },
+          "filter": {
+            "statusLabel": "Estado del parámetro",
+            "active": "Activos",
+            "inactive": "Inactivos",
+            "all": "Todos"
+          },
           "noMatch": "Ningún parámetro coincide con la búsqueda.",
           "readOnlyHint": "Solo ADMIN puede editar parámetros",
           "notInRegistry": "Sin valor en el registro",
@@ -12635,10 +12642,17 @@
           "noMicroBadge": "Aún sin conexión",
           "plannedBadge": "Esperando a {{ micro }}",
           "driftBadge": "Difiere de lo que declaró",
-          "deprecatedBadge": "En desuso"
+          "deprecatedBadge": "En desuso",
+          "columns": {
+            "key": "Clave",
+            "name": "Parámetro",
+            "value": "Valor vigente",
+            "actions": "Acciones"
+          }
         },
         "create": {
           "button": "Crear parámetro",
+          "courseDisabledHint": "La creación de parámetros solo está permitida en Parámetros de sistema.",
           "title": "Nuevo parámetro",
           "subtitle": "Seleccioná y configurá un ajuste de la plataforma.",
           "discardMessage": "Si salís ahora, se pierde lo que cargaste en los tres pasos. Para crear el parámetro, volvé al formulario y presioná “Crear parámetro”.",
@@ -12843,6 +12857,10 @@
           "successToast": "El parámetro {{ key }} fue eliminado exitosamente.",
           "requestErrorTitle": "No se pudo eliminar el parámetro",
           "forbidden": "No tenés permisos para eliminar parámetros."
+        },
+        "tabs": {
+          "course": "Parámetros globales de cursos",
+          "system": "Parámetros de sistema"
         }
       },
       "home": {
@@ -14670,7 +14688,8 @@
           "expired": "La vinculación venció o ya se usó. Iniciá una nueva.",
           "failed": "No pudimos completar la vinculación. Intentá de nuevo."
         }
-      }
+      },
+      "createConfigButton": "Crear configuración"
     },
     "goldenSetCases": {
       "readOnlyPermission": "Tu acceso permite consultar los casos de referencia, pero no crear, editar, eliminar ni publicar versiones.",

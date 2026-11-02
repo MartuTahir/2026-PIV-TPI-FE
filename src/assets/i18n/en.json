@@ -12558,6 +12558,7 @@
           "title": "Edit parameter",
           "close": "Close editing",
           "requestErrorTitle": "The parameter could not be changed",
+          "successToast": "Parameter {{ key }} was updated successfully.",
           "forbidden": "You are not allowed to change parameters. If you need to change one, ask an administrator.",
           "notRetroactiveTitle": "This change is not retroactive",
           "notRetroactiveBody": "The change takes effect from the moment it is saved and does not affect historical records.",
@@ -12622,6 +12623,12 @@
             "label": "Search parameter",
             "placeholder": "Search by key, name or description"
           },
+          "filter": {
+            "statusLabel": "Parameter status",
+            "active": "Active",
+            "inactive": "Inactive",
+            "all": "All"
+          },
           "noMatch": "No parameter matches the search.",
           "readOnlyHint": "Only ADMIN can edit parameters",
           "notInRegistry": "No value in the registry",
@@ -12635,10 +12642,17 @@
           "noMicroBadge": "Not connected yet",
           "plannedBadge": "Waiting for {{ micro }}",
           "driftBadge": "Differs from declared",
-          "deprecatedBadge": "Deprecated"
+          "deprecatedBadge": "Deprecated",
+          "columns": {
+            "key": "Key",
+            "name": "Parameter",
+            "value": "Current value",
+            "actions": "Actions"
+          }
         },
         "create": {
           "button": "Create parameter",
+          "courseDisabledHint": "Parameter creation is only allowed in System parameters.",
           "title": "New parameter",
           "subtitle": "Select and configure a platform setting.",
           "discardMessage": "If you leave now, what you entered in the three steps is lost. To create the parameter, go back to the form and press “Create parameter”.",
@@ -12843,6 +12857,10 @@
           "successToast": "Parameter {{ key }} was successfully deleted.",
           "requestErrorTitle": "Could not delete parameter",
           "forbidden": "You do not have permission to delete parameters."
+        },
+        "tabs": {
+          "course": "Course global parameters",
+          "system": "System parameters"
         }
       },
       "home": {
@@ -14670,7 +14688,8 @@
           "expired": "The connection expired or was already used. Start a new one.",
           "failed": "We couldn't complete the connection. Try again."
         }
-      }
+      },
+      "createConfigButton": "Create configuration"
     },
     "goldenSetCases": {
       "readOnlyPermission": "Your access allows you to view reference cases, but not create, edit, delete or publish versions.",
