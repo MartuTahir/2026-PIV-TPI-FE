@@ -173,7 +173,7 @@ describe('GradingPlanPromptComponent', () => {
     };
 
     it('keeps the whole prompt in one document and locks what the system completes', () => {
-      renderOne(true);
+      renderOne(false);
 
       expect(root().querySelectorAll('.frame').length).toBe(1);
       expect(root().querySelector('.frame .rules')?.textContent).toContain(
@@ -188,7 +188,7 @@ describe('GradingPlanPromptComponent', () => {
     });
 
     it('opens only the rules for editing, with the text the model receives', () => {
-      renderOne(true);
+      renderOne(false);
 
       button('prompt-edit').click();
       fixture.detectChanges();
