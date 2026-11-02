@@ -779,6 +779,7 @@ export class World3dService {
     spot: NpcSpot;
     top: number;
     root: THREE.Group;
+    build?: AvatarBuild;
   }[] = [];
   /** Character within talking range (outside a conversation), and the one being talked to. */
   private nearNpc: { ctl: NpcController | ProfessorNpcController; spot: NpcSpot } | null = null;
@@ -3565,6 +3566,10 @@ export class World3dService {
   despawnProfessors(): void {
     for (const p of this.professorNpcs) {
       p.ctl.dispose();
+      p.build?.detach();
+      if (p.build?.groundPet) {
+        this.scene?.remove(p.build.groundPet);
+      }
       this.scene?.remove(p.root);
       const idx = this.npcs.findIndex(n => n.ctl === p.ctl);
       if (idx !== -1) this.npcs.splice(idx, 1);
@@ -3626,6 +3631,10 @@ export class World3dService {
         const build = await this.avatarModular.buildAvatar(config);
         const model = build.group;
         model.updateMatrixWorld(true);
+
+        if (build.groundPet) {
+          this.scene.add(build.groundPet);
+        }
 
         const h =
           build.baseHeight > 0
@@ -3706,7 +3715,7 @@ export class World3dService {
           dialogues: prof.dialogues,
         };
 
-        const npcEntry = { ctl, spot, top, root: model };
+        const npcEntry = { ctl, spot, top, root: model, build };
         this.npcs.push(npcEntry);
         this.professorNpcs.push(npcEntry);
         this.scene.add(model);
@@ -4234,6 +4243,10 @@ export class World3dService {
         if (closest !== this.nearNpc && !this.talkingNpc) {
           this.nearNpc = closest;
           this.ngZone.run(() => this.callbacks?.onNearNpc?.(closest?.spot ?? null));
+        }
+
+        for (const prof of this.professorNpcs) {
+          prof.build?.tick(t, dt);
         }
       }
       // Arrow over the character the student was told to talk to: follows it and bobs
