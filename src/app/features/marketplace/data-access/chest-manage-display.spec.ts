@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { spanishI18n } from '../../../core/i18n/i18n-testing';
 import { ChestStatus } from './chest.models';
-import { chestActionsFor, chestCommandFailure } from './chest-manage-display';
+import { chestActionsFor, chestCommandFailure, chestEditorFailure } from './chest-manage-display';
 
 const i18n = spanishI18n();
 
@@ -112,6 +112,69 @@ describe('chest manage display', () => {
         'No se pudo reactivar el cofre. Probá de nuevo en unos segundos.',
       );
       expect(failure.stale).toBe(false);
+    });
+  });
+  describe('chestEditorFailure', () => {
+    const problem = (status: number, slug: string, code: string): HttpErrorResponse =>
+      new HttpErrorResponse({
+        status,
+        error: {
+          type: `https://tpi.utn.frc/errors/${slug}`,
+          code,
+          detail: 'Texto del backend',
+          status,
+        },
+      });
+
+    it('offers to reload the chest after a version conflict', () => {
+      const failure = chestEditorFailure(
+        i18n,
+        'saveChanges',
+        problem(409, 'chest-version-conflict', 'MARKET_CHEST_VERSION_CONFLICT'),
+      );
+      expect(failure.recovery).toBe('reload');
+      expect(failure.message).toContain('Alguien guard');
+      expect(failure.message).not.toContain('Texto del backend');
+    });
+
+    it('offers to reload the chest after a state conflict, also on a command', () => {
+      const failure = chestEditorFailure(
+        i18n,
+        'deactivate',
+        problem(409, 'chest-state-conflict', 'MARKET_CHEST_STATE_CONFLICT'),
+      );
+      expect(failure.recovery).toBe('reload');
+      expect(failure.message).toContain('El estado del cofre cambi');
+    });
+
+    it('offers to retry without connection', () => {
+      const failure = chestEditorFailure(i18n, 'publish', new HttpErrorResponse({ status: 0 }));
+      expect(failure).toEqual({
+        message: 'No pudimos conectar con el Mercado. Probá de nuevo en unos momentos.',
+        recovery: 'retry',
+      });
+    });
+
+    it('offers to retry after a server failure, with its own text', () => {
+      const failure = chestEditorFailure(i18n, 'saveDraft', problem(503, 'internal', 'X'));
+      expect(failure.recovery).toBe('retry');
+      expect(failure.message).toBe('El borrador no se guardó. Probá de nuevo en unos segundos.');
+    });
+
+    it('never shows the backend text of an unknown refusal', () => {
+      const failure = chestEditorFailure(i18n, 'saveChanges', problem(400, 'other', 'OTHER'));
+      expect(failure.recovery).toBeNull();
+      expect(failure.message).toBe('Los cambios no se guardaron. Probá de nuevo en unos segundos.');
+    });
+
+    it('reads a chest that cannot be drawn as the list does', () => {
+      const failure = chestEditorFailure(
+        i18n,
+        'publish',
+        problem(400, 'chest-invalid-parameters', 'VALIDATION_ERROR'),
+      );
+      expect(failure.message).toContain('al menos un premio');
+      expect(failure.recovery).toBeNull();
     });
   });
 });
