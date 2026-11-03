@@ -2763,7 +2763,6 @@ export class CourseCohortFormModalComponent {
     }
 
     const assigned = this.assignedProfessors();
-    const selfId = this.authService?.currentUser()?.id;
     const primaryProfId = assigned.length > 0 ? assigned[0].id : undefined;
     const allProfIds = assigned.length > 0 ? assigned.map(p => p.id) : undefined;
     const deadline = this.enrollmentDeadline().trim() || undefined;
