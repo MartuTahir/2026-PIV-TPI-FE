@@ -2148,7 +2148,9 @@ describe('ComposeQuizPageComponent', () => {
 
       expect(page.randomOrder()).toBe(true);
       const field = element.querySelector('app-quiz-score-footer .random-order-field');
-      expect(field?.getAttribute('title')).toContain('Cada intento ve su propio orden');
+      expect(field?.querySelector('#random-order-hint')?.textContent).toContain(
+        'Cada intento ve su propio orden',
+      );
       expect(field?.querySelector('generic-badge')).toBeNull();
     });
   });
