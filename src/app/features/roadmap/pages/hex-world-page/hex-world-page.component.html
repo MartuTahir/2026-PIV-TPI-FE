@@ -55,6 +55,12 @@
       <generic-title [level]="1">{{ title() || ('hexWorld.pageHeading' | t) }}</generic-title>
     </div>
     <canvas #cv class="hex-canvas"></canvas>
+    <app-avatar-emotes
+      [suspended]="inShop() || !!reading() || !!challenge() || !!dialogue()"
+      [anchor]="headPoint"
+      (holding)="holdEmoteWheel($event)"
+      (emote)="playEmote($event)"
+    />
 
     <!-- HUD in three groups: where I am, how I am doing, what I can do. -->
     <div class="hex-hud">
@@ -795,13 +801,15 @@
           towerDisplayState(nearTower()!.moduleId) !== 'passed' && reservedLifeNotice();
           as notice
         ) {
-          <!-- El contador muestra las vidas; ésta ya está comprometida por un intento abierto. -->
-          <generic-callout density="compact" tone="warning">
-            {{ notice }}
-            <generic-button action variant="secondary" size="sm" (click)="openMyAttempts()">
+          <!-- The counter shows the lives; this one is already held by an open attempt.
+               The button sits below, not inside: inside it stole the width and split the text
+               into a column of a few letters. -->
+          <div class="hud-reserved-lives">
+            <generic-callout density="compact" tone="warning">{{ notice }}</generic-callout>
+            <generic-button block variant="secondary" size="sm" (click)="openMyAttempts()">
               {{ 'hexWorld.viewAttempts' | t }}
             </generic-button>
-          </generic-callout>
+          </div>
         }
       </aside>
     } @else if (nearNpc(); as npc) {
@@ -896,6 +904,8 @@
 <app-challenge-entry-confirm
   [open]="entryConfirmation() !== null"
   [items]="entryItems()"
+  [blocked]="entryBlocked()"
+  [acceptsItems]="entryConfirmation()?.acceptsItems ?? true"
   [courseId]="entryConfirmation()?.command?.courseId ?? ''"
   (confirmed)="confirmEntry()"
   (cancelled)="cancelEntry()"

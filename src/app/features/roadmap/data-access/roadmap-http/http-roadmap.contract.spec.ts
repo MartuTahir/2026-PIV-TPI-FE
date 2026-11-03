@@ -1032,6 +1032,51 @@ describe('HttpRoadmapAdapter wire contract (editor writes)', () => {
     });
 
     /*
+     * Contract: every value of the node's Configuración tab travels as a node override, never as a
+     * challenge update: the retry budget, the time limit, the window, the difficulty and the AI
+     * assistants go on the node's full PUT. The challenge catalog is not contacted at all.
+     * Given the teacher sets 0 attempts, 45 minutes, a window, hard difficulty and the TUTOR
+     * When the adapter saves the node
+     * Then the PUT carries those node fields and no other request is made.
+     */
+    it('sends the whole Configuración tab as node overrides on the full PUT', () => {
+      const current = editableNode(readRoadmap(), 'n-2');
+      const edit = editedNodeFromEditor(
+        {
+          title: current.name,
+          description: current.description ?? '',
+          nodeType: current.type,
+          url: '',
+          challengeId: current.challengeId,
+          iconKey: current.iconKey,
+          isMandatory: current.isMandatory,
+          difficulty: 'hard',
+          livesPolicy: current.livesPolicy,
+          available: current.available,
+          availableFrom: '2026-11-10T10:00:00.000Z',
+          availableUntil: '2026-11-20T10:00:00.000Z',
+          allowedRetries: 0,
+          timeLimitMinutes: 45,
+          aiRoles: ['TUTOR'],
+        },
+        current,
+      );
+      adapter.updateActivity('c-1', 's-1', 'n-2', edit).subscribe();
+      flushRoadmapRead();
+
+      const request = expectRequest('PUT', '/nodes/n-2');
+      expect(sentJson(request)).toMatchObject({
+        allowed_retries: 0,
+        time_limit_minutes: 45,
+        available_from: '2026-11-10T10:00:00.000Z',
+        available_until: '2026-11-20T10:00:00.000Z',
+        difficulty: 'hard',
+        ai_roles: ['TUTOR'],
+      });
+      request.flush(envelope(WIRE_ROADMAP.sections[0].nodes[1]));
+    });
+
+    /*
      * Contract: a reading's material travels alone, only when it changes: `PATCH
      * /nodes/{nodeId}/content` with `{ content_id }`, null unlinking it (HU-04).
      * Given the reading n-1 (material ct-1) is saved with ct-1, then ct-9, then no material

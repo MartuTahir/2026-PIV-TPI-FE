@@ -284,6 +284,7 @@ export function readEvaluatorPromotion(run: CalibrationRun): EvaluatorPromotion 
 export interface EvaluatorCandidate {
   id: string;
   credential_name?: string | null;
+  display_name?: string | null;
   provider_key?: string | null;
   model_id?: string | null;
   state?: string | null;

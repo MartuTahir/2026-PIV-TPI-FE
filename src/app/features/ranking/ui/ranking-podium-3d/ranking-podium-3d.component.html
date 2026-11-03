@@ -107,6 +107,17 @@
         type="button"
         variant="gold"
         size="sm"
+        class="podium-cinema-sound"
+        [attr.aria-pressed]="musicEnabled()"
+        (click)="toggleMusic()"
+      >
+        {{ (musicEnabled() ? 'ranking.cinematic.mute' : 'ranking.cinematic.sound') | t }}
+      </button>
+      <button
+        genericButton
+        type="button"
+        variant="gold"
+        size="sm"
         class="podium-cinema-skip"
         (click)="skipPresentation()"
       >

@@ -515,8 +515,9 @@ export class ComposeQuizPageComponent {
   readonly deactivationError = signal<string | null>(null);
   readonly confirmDeactivationOpen = signal(false);
   readonly deactivating = signal(false);
-  readonly conflictsResource = this.contentCatalog.conflictsResource(
-    () => this.courseCohortId() ?? undefined,
+  // Embedded in a node there is no recalculation to settle: the page that holds it owns that.
+  readonly conflictsResource = this.contentCatalog.conflictsResource(() =>
+    this.embedded() ? undefined : (this.courseCohortId() ?? undefined),
   );
   readonly conflicts = computed(() =>
     (this.conflictsResource.hasValue() ? (this.conflictsResource.value() ?? []) : []).filter(

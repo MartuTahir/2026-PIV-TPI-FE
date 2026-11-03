@@ -176,15 +176,15 @@ describe('WorldsComponent (island map)', () => {
     return (fixture.nativeElement as HTMLElement).textContent ?? '';
   }
 
-  it('opens Menú without duplicate inventory with a text button and closes it with Escape', async () => {
+  it('opens Menú without duplicate inventory with an icon button and closes it with Escape', async () => {
     const fixture = await create();
     const root = fixture.nativeElement as HTMLElement;
     const button = root.querySelector<HTMLButtonElement>(
       '.worlds-hud-right button[aria-label="Menú"]',
     );
     expect(button).not.toBeNull();
-    expect(button?.querySelector('svg')).toBeNull();
-    expect(button?.textContent?.trim()).toBe('Menú');
+    expect(button?.querySelector('svg')).not.toBeNull();
+    expect(button?.textContent?.trim()).toBe('');
     expect(root.querySelector('app-inventory-link')).toBeNull();
     button?.click();
     fixture.detectChanges();
@@ -562,10 +562,10 @@ describe('WorldsComponent (island map)', () => {
       };
     }
 
-    it('says it is loading, with the kit page loading, while the course is on its way', async () => {
+    it('says it is loading, with the shared 3D loader, while the course is on its way', async () => {
       const fixture = await create({ port: portAnswering(NEVER) });
 
-      expect(fixture.debugElement.query(By.css('generic-page-loading'))).toBeTruthy();
+      expect(fixture.debugElement.query(By.css('app-avatar-run-loader'))).toBeTruthy();
       expect(text(fixture)).toContain('Cargando…');
       expect(text(fixture)).not.toContain('Archipiélago no encontrado');
     });

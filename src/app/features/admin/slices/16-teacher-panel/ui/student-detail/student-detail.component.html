@@ -206,64 +206,66 @@
         }
       </section>
 
-      <!-- Inline Pedagogical Notice (Taiga #11596: no modal) -->
-      <section class="block wide notice-section" aria-labelledby="detail-notice-heading">
-        <div class="notice-header">
-          <h3 id="detail-notice-heading">{{ 'admin.teacherPanel.detail.noticeSection' | t }}</h3>
-          @if (!showNoticeForm()) {
-            <generic-button
-              variant="secondary"
-              size="sm"
-              type="button"
-              (click)="toggleNoticeForm()"
-            >
-              <generic-icon name="edit" tone="primary" />
-              {{ 'admin.teacherPanel.detail.composeNotice' | t }}
-            </generic-button>
-          }
-        </div>
-
-        @if (showNoticeForm()) {
-          <div class="notice-inline-form">
-            <p class="muted">
-              {{ 'admin.teacherPanel.detail.noticeHelp' | t }}
-            </p>
-            <generic-textarea
-              [label]="'admin.teacherPanel.detail.noticeReasonLabel' | t"
-              [maxLength]="500"
-              [showCount]="true"
-              [rows]="3"
-              [disabled]="sendingNotice()"
-              [value]="noticeReason()"
-              (valueChange)="onReasonInput($event)"
-            />
-            <div class="notice-form-actions">
+      <!-- Inline Pedagogical Notice (Taiga #11596: no modal); only for who may send it -->
+      @if (canNotify()) {
+        <section class="block wide notice-section" aria-labelledby="detail-notice-heading">
+          <div class="notice-header">
+            <h3 id="detail-notice-heading">{{ 'admin.teacherPanel.detail.noticeSection' | t }}</h3>
+            @if (!showNoticeForm()) {
               <generic-button
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 type="button"
-                [disabled]="sendingNotice()"
-                (click)="cancelNotice()"
+                (click)="toggleNoticeForm()"
               >
-                {{ 'admin.teacherPanel.detail.cancel' | t }}
+                <generic-icon name="edit" tone="primary" />
+                {{ 'admin.teacherPanel.detail.composeNotice' | t }}
               </generic-button>
-              <generic-button
-                variant="primary"
-                size="sm"
-                type="button"
-                [disabled]="!canSendNotice()"
-                (click)="submitNotice()"
-              >
-                @if (sendingNotice()) {
-                  {{ 'admin.teacherPanel.detail.sending' | t }}
-                } @else {
-                  {{ 'admin.teacherPanel.detail.confirmSend' | t }}
-                }
-              </generic-button>
-            </div>
+            }
           </div>
-        }
-      </section>
+
+          @if (showNoticeForm()) {
+            <div class="notice-inline-form">
+              <p class="muted">
+                {{ 'admin.teacherPanel.detail.noticeHelp' | t }}
+              </p>
+              <generic-textarea
+                [label]="'admin.teacherPanel.detail.noticeReasonLabel' | t"
+                [maxLength]="noticeMaxLength"
+                [showCount]="true"
+                [rows]="3"
+                [disabled]="sendingNotice()"
+                [value]="noticeReason()"
+                (valueChange)="onReasonInput($event)"
+              />
+              <div class="notice-form-actions">
+                <generic-button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  [disabled]="sendingNotice()"
+                  (click)="cancelNotice()"
+                >
+                  {{ 'admin.teacherPanel.detail.cancel' | t }}
+                </generic-button>
+                <generic-button
+                  variant="primary"
+                  size="sm"
+                  type="button"
+                  [disabled]="!canSendNotice()"
+                  (click)="submitNotice()"
+                >
+                  @if (sendingNotice()) {
+                    {{ 'admin.teacherPanel.detail.sending' | t }}
+                  } @else {
+                    {{ 'admin.teacherPanel.detail.confirmSend' | t }}
+                  }
+                </generic-button>
+              </div>
+            </div>
+          }
+        </section>
+      }
     </div>
   }
 </generic-drawer>

@@ -2,9 +2,8 @@
   <!-- One spinner over the whole page until the data, the scene and the figures are all in. -->
   @if (fullScreen() && !podiumSettled()) {
     <div class="page-loading page-loading-cover" aria-busy="true">
-      <generic-spinner
-        size="lg"
-        [label]="(loading() ? 'ranking.page.loading' : 'ranking.podium3d.loading') | t"
+      <app-avatar-run-loader
+        [label]="loading() ? 'ranking.page.loading' : 'ranking.podium3d.loading'"
       />
     </div>
   }
@@ -195,17 +194,6 @@
               {{ 'ranking.page.export.csv' | t }}
             </generic-button>
           }
-          @if (!staff() && !groupsMode()) {
-            <generic-view-toggle
-              [mode]="viewMode()"
-              (modeChange)="setViewMode($event)"
-              [groupLabel]="'ranking.page.view.label' | t"
-              [cardsLabel]="'ranking.page.view.cards' | t"
-              [cardsTitle]="''"
-              [listLabel]="'ranking.page.view.list' | t"
-              [listTitle]="''"
-            />
-          }
         </div>
       </div>
     }
@@ -340,75 +328,83 @@
                     }}
                   </generic-badge>
                 </div>
-                @if (meBar(); as bar) {
-                  @if (currentOrder() === 'SCORE') {
-                    <generic-progress
-                      [value]="m.avgScore ?? 0"
-                      [max]="bar.target"
-                      [tone]="bar.done ? 'success' : 'primary'"
-                      size="sm"
-                      [label]="'ranking.page.meBarScore' | t"
-                      [valueText]="
-                        'ranking.page.meBarScoreValue'
-                          | t: { score: m.avgScore ?? 0, target: bar.target }
-                      "
-                    />
-                  } @else {
-                    <generic-progress
-                      [value]="m.xp"
-                      [max]="bar.target"
-                      [tone]="bar.done ? 'success' : 'primary'"
-                      size="sm"
-                      [label]="'ranking.page.meBar' | t"
-                      [valueText]="'ranking.page.meBarValue' | t: { xp: m.xp, target: bar.target }"
-                    />
-                  }
-                }
-                @if (meGap(); as gap) {
-                  <span class="me-gap">
-                    @switch (gap.kind) {
-                      @case ('top') {
-                        {{ 'ranking.page.gap.top' | t }}
-                      }
-                      @case ('tied') {
-                        @if (currentOrder() === 'SCORE') {
-                          {{ 'ranking.page.gap.tiedScore' | t: { position: gap.position } }}
-                        } @else {
-                          {{ 'ranking.page.gap.tied' | t: { position: gap.position } }}
-                        }
-                      }
-                      @case ('behind') {
-                        @if (currentOrder() === 'SCORE') {
-                          {{
-                            'ranking.page.gap.behindScore'
-                              | t: { score: gap.score ?? 0, position: gap.position }
-                          }}
-                        } @else {
-                          {{
-                            'ranking.page.gap.behind'
-                              | t: { xp: gap.xp ?? 0, position: gap.position }
-                          }}
-                        }
+                <div class="me-meters">
+                  <div class="me-meter">
+                    @if (meBar(); as bar) {
+                      @if (currentOrder() === 'SCORE') {
+                        <generic-progress
+                          [value]="m.avgScore ?? 0"
+                          [max]="bar.target"
+                          [tone]="bar.done ? 'success' : 'primary'"
+                          size="sm"
+                          [label]="'ranking.page.meBarScore' | t"
+                          [valueText]="
+                            'ranking.page.meBarScoreValue'
+                              | t: { score: m.avgScore ?? 0, target: bar.target }
+                          "
+                        />
+                      } @else {
+                        <generic-progress
+                          [value]="m.xp"
+                          [max]="bar.target"
+                          [tone]="bar.done ? 'success' : 'primary'"
+                          size="sm"
+                          [label]="'ranking.page.meBar' | t"
+                          [valueText]="
+                            'ranking.page.meBarValue' | t: { xp: m.xp, target: bar.target }
+                          "
+                        />
                       }
                     }
-                  </span>
-                }
-                @if (meZoneGap(); as zoneGap) {
-                  <span class="me-gap">
-                    {{ 'ranking.page.zoneGap.behind' | t: { xp: zoneGap } }}
-                  </span>
-                } @else if (meZoneGap() === 0) {
-                  <span class="me-gap">{{ 'ranking.page.zoneGap.level' | t }}</span>
-                }
-                <generic-progress
-                  class="me-mandatory"
-                  [value]="m.mandatoryPct"
-                  [max]="100"
-                  [tone]="m.mandatoryPct >= 100 ? 'success' : 'primary'"
-                  size="sm"
-                  [label]="'ranking.page.mandatoryShort' | t: { pct: m.mandatoryPct }"
-                  [valueText]="m.mandatoryPct + ' %'"
-                />
+                    @if (meGap(); as gap) {
+                      <span class="me-gap">
+                        @switch (gap.kind) {
+                          @case ('top') {
+                            {{ 'ranking.page.gap.top' | t }}
+                          }
+                          @case ('tied') {
+                            @if (currentOrder() === 'SCORE') {
+                              {{ 'ranking.page.gap.tiedScore' | t: { position: gap.position } }}
+                            } @else {
+                              {{ 'ranking.page.gap.tied' | t: { position: gap.position } }}
+                            }
+                          }
+                          @case ('behind') {
+                            @if (currentOrder() === 'SCORE') {
+                              {{
+                                'ranking.page.gap.behindScore'
+                                  | t: { score: gap.score ?? 0, position: gap.position }
+                              }}
+                            } @else {
+                              {{
+                                'ranking.page.gap.behind'
+                                  | t: { xp: gap.xp ?? 0, position: gap.position }
+                              }}
+                            }
+                          }
+                        }
+                      </span>
+                    }
+                    @if (meZoneGap(); as zoneGap) {
+                      <span class="me-gap">
+                        {{ 'ranking.page.zoneGap.behind' | t: { xp: zoneGap } }}
+                      </span>
+                    } @else if (meZoneGap() === 0) {
+                      <span class="me-gap">{{ 'ranking.page.zoneGap.level' | t }}</span>
+                    }
+                  </div>
+                  <div class="me-meter">
+                    <generic-progress
+                      class="me-mandatory"
+                      [value]="m.mandatoryPct"
+                      [max]="100"
+                      [tone]="m.mandatoryPct >= 100 ? 'success' : 'primary'"
+                      size="sm"
+                      [label]="'ranking.page.mandatoryShort' | t: { pct: m.mandatoryPct }"
+                      [valueText]="m.mandatoryPct + ' %'"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </generic-callout>
@@ -525,115 +521,6 @@
                 </generic-badge>
               </ng-template>
             </generic-table>
-          } @else if (viewMode() === 'cards') {
-            <!-- The rows in order, with a mark at the P90 and P10 cutoffs (RF-RNK-04). -->
-            <div class="leaderboard-stream">
-              <ol class="zone-rows-list" role="list">
-                @for (row of pageRows(); track row.line.position + row.line.label) {
-                  @if (row.gapBefore) {
-                    <li class="rank-gap" aria-hidden="true"></li>
-                  }
-                  @if (row.cut; as cut) {
-                    <li class="cut" [class]="'cut-' + cut">
-                      <span class="cut-rule">{{ 'ranking.page.cut.' + cut | t }}</span>
-                    </li>
-                  }
-                  <!-- The whole card is the button: one tab stop and one click target (K-01). -->
-                  <li class="rank-card-item">
-                    <button
-                      type="button"
-                      genericButton
-                      variant="quiet"
-                      class="rank-card"
-                      [class]="'standing-' + row.line.standing"
-                      [class.me]="row.line.isMe"
-                      (click)="openDetail(row.line)"
-                    >
-                      <span class="rank-card-top">
-                        <generic-badge
-                          [tone]="
-                            row.line.position === 1
-                              ? 'gold'
-                              : row.line.position === 2
-                                ? 'secondary'
-                                : 'neutral'
-                          "
-                          size="sm"
-                        >
-                          #{{ row.line.position }}
-                        </generic-badge>
-                        @if (zonesActive()) {
-                          @if (row.line.standing === 'promo') {
-                            <generic-badge tone="success" size="sm">
-                              <span aria-hidden="true">★</span>
-                              {{ 'ranking.page.state.promo' | t }}
-                            </generic-badge>
-                          } @else if (row.line.standing === 'risk') {
-                            <generic-badge tone="danger" size="sm">
-                              <span aria-hidden="true">▲</span>
-                              {{ 'ranking.page.state.risk' | t }}
-                            </generic-badge>
-                          } @else {
-                            <generic-badge tone="neutral" size="sm">
-                              <span aria-hidden="true">●</span>
-                              {{ 'ranking.page.state.regular' | t }}
-                            </generic-badge>
-                          }
-                        }
-                      </span>
-
-                      <span class="rank-card-who">
-                        <generic-avatar
-                          size="md"
-                          [src]="photoOf(row.line)"
-                          [name]="row.line.label"
-                        />
-                        <span class="rank-card-identity">
-                          <span class="rank-card-name">{{ row.line.label }}</span>
-                          @if (row.line.isMe) {
-                            <generic-badge tone="primary" size="sm">
-                              {{ 'ranking.page.you' | t }}
-                            </generic-badge>
-                          }
-                          @if (row.line.tiebreakKey; as key) {
-                            <span class="tiebreak">{{ key | t }}</span>
-                          }
-                        </span>
-                      </span>
-
-                      <span class="rank-card-metrics">
-                        @if (row.line.level !== null) {
-                          <span class="rank-metric">
-                            <span class="rank-metric-label">
-                              {{ 'ranking.page.col.level' | t }}
-                            </span>
-                            <strong class="rank-metric-value">{{ row.line.level }}</strong>
-                          </span>
-                        }
-                        <span class="rank-metric">
-                          <span class="rank-metric-label">{{ 'ranking.page.col.badges' | t }}</span>
-                          <strong class="rank-metric-value">🏅 {{ row.line.badges }}</strong>
-                        </span>
-                        @if (zonesActive()) {
-                          <span class="rank-metric">
-                            <span class="rank-metric-label">
-                              {{ 'ranking.page.col.percentile' | t }}
-                            </span>
-                            <strong class="rank-metric-value">{{ row.line.percentile }}</strong>
-                          </span>
-                        }
-                      </span>
-
-                      <span class="rank-card-score">
-                        <strong class="rank-score-value">{{ row.line.xp }}</strong>
-                        <span class="rank-score-label">{{ 'ranking.page.col.xp' | t }}</span>
-                      </span>
-                      <span class="visually-hidden">{{ 'ranking.page.card.openDetail' | t }}</span>
-                    </button>
-                  </li>
-                }
-              </ol>
-            </div>
           } @else {
             <!-- Table view -->
             <div class="table-wrap">

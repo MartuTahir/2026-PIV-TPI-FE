@@ -142,8 +142,30 @@
               {{ 'admin.teacherPanel.page.compare' | t }}
             </generic-button>
           }
+          <!-- A notice belongs to one course: the platform mixes courses, so it is offered per row. -->
+          @if (canNoticeList()) {
+            <generic-button
+              variant="secondary"
+              size="sm"
+              type="button"
+              (click)="openRemindDrawer(rows())"
+            >
+              <generic-icon name="edit" tone="primary" />
+              {{ 'admin.teacherPanel.page.noticeList' | t: { count: rows().length } }}
+            </generic-button>
+          }
         </div>
       </div>
+
+      @if (isPlatform() && canSendNotices() && rows().length > 0) {
+        <p class="search-note">{{ 'admin.teacherPanel.page.noticeListPlatform' | t }}</p>
+      }
+
+      @if (noticeListTooLong()) {
+        <p class="search-note">
+          {{ 'admin.teacherPanel.page.noticeListTooLong' | t: { max: noticeListMax } }}
+        </p>
+      }
 
       @if (searchNote(); as note) {
         <p class="search-note">{{ note }}</p>
@@ -250,11 +272,22 @@
   <app-teacher-panel-student-detail
     [row]="selectedRow()"
     [canOpenProgress]="selectedProgressLink() !== null"
-    [sendingNotice]="remindSending()"
+    [sendingNotice]="inlineNoticeSending()"
     [noticeSent]="inlineNoticeSent()"
+    [canNotify]="canSendNotices()"
     (closed)="closeDetail()"
     (openProgress)="openSelectedProgress()"
     (sendNotice)="onInlineSendNotice($event)"
+  />
+
+  <!-- Hidden as soon as the permission to send notices goes away, even with the drawer open. -->
+  <app-manual-notice-drawer
+    [open]="remindDrawerOpen() && canSendNotices()"
+    [studentName]="remindRecipientLabel()"
+    [suggestedReason]="'admin.teacherPanel.notice.suggested' | t"
+    [sending]="remindSending()"
+    (closed)="closeRemindDrawer()"
+    (confirmed)="confirmRemindNotice($event)"
   />
 
   <app-teacher-panel-student-comparator

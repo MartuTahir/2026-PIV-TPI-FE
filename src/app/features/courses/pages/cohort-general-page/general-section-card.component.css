@@ -1,5 +1,8 @@
 :host {
   display: block;
+
+  /* Scrolled to from a creation page: the sticky header of the course must not cover its title. */
+  scroll-margin-top: 9rem;
 }
 
 .section-heading,
