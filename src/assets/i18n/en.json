@@ -11012,7 +11012,15 @@
       "distribution": {
         "title": "Distribution by stars",
         "oneStar": "1 star",
-        "stars": "{{ count }} stars"
+        "stars": "{{ count }} stars",
+        "chartCaption": "Number of answers per star rating"
+      },
+      "npsChart": {
+        "title": "NPS breakdown",
+        "caption": "Number of answers from promoters, passives and detractors",
+        "promoters": "Promoters",
+        "passives": "Passives",
+        "detractors": "Detractors"
       },
       "empty": {
         "title": "No KPIs",
