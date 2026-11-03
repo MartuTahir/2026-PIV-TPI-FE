@@ -13268,6 +13268,8 @@
           "share": "{{ share }} % of students with a computed risk",
           "noStudentsTitle": "No students with a computed risk",
           "noStudentsDescription": "Risk shows up once the students of the course start solving challenges.",
+          "noCourseDataTitle": "No data for this course yet",
+          "noCourseDataDescription": "The teacher panel fills in once the course has students or teachers and starts recording activity.",
           "approval": "Course approval {{ rate }}%",
           "computedAt": "Computed {{ when }}",
           "worsenedOne": "1 got worse",
