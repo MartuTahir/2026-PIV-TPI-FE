@@ -539,11 +539,6 @@ describe('AlertsPageComponent', () => {
 
     it('has no evaluation button: the backend evaluates the thresholds on its own', () => {
       const root = fixture.nativeElement as HTMLElement;
-      const labels = Array.from(root.querySelectorAll('.header-actions generic-button')).map(
-        button => button.textContent?.trim(),
-      );
-
-      expect(labels).toEqual(['Nuevo']);
       expect(root.textContent).not.toContain('Ejecutar evaluación');
       expect('triggerEvaluation' in component).toBe(false);
     });
@@ -842,7 +837,7 @@ describe('AlertsPageComponent', () => {
     expect(component.feedbackError()).not.toContain('notification_worker_password=secret');
   });
 
-  it('headerButton_everyTab_rendersSingleNewButton', () => {
+  it('headerButton_reflectsActiveTabContextually', () => {
     // GIVEN
     const root = fixture.nativeElement as HTMLElement;
     const labels = (): (string | undefined)[] =>
@@ -850,25 +845,32 @@ describe('AlertsPageComponent', () => {
         btn.textContent?.trim(),
       );
 
-    // WHEN / THEN
-    for (const tab of ['thresholds', 'alerts', 'manual'] as const) {
-      component.activeTab.set(tab);
-      fixture.detectChanges();
-      expect(labels()).toEqual(['Nuevo']);
-    }
+    // WHEN on thresholds tab -> shows Nuevo umbral
+    component.activeTab.set('thresholds');
+    fixture.detectChanges();
+    expect(labels()).toEqual(['Nuevo umbral']);
+
+    // WHEN on alerts tab -> no create button
+    component.activeTab.set('alerts');
+    fixture.detectChanges();
+    expect(labels()).toEqual([]);
+
+    // WHEN on manual tab -> shows Nueva alerta
+    component.activeTab.set('manual');
+    fixture.detectChanges();
+    expect(labels()).toEqual(['Nueva alerta']);
   });
 
-  it('openNewItem_whenTriggeredFromHeaderButton_opensChooserWithoutOpeningForms', () => {
+  it('openNewItem_whenTriggered_opensChooserWithoutOpeningForms', () => {
     // GIVEN
-    const root = fixture.nativeElement as HTMLElement;
+    expect(component.isNewItemOpen()).toBe(false);
 
     // WHEN
-    root.querySelector<HTMLButtonElement>('.header-actions generic-button button')?.click();
+    component.openNewItem();
     fixture.detectChanges();
 
     // THEN
     expect(component.isNewItemOpen()).toBe(true);
-    expect(root.querySelector('app-new-alert-item-drawer generic-drawer')).not.toBeNull();
     expect(component.isManualAlertOpen()).toBe(false);
     expect(component.isModalOpen()).toBe(false);
   });

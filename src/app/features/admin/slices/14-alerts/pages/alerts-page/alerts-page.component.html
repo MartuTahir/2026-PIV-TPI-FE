@@ -8,10 +8,15 @@
     </div>
 
     <div class="header-actions">
-      <!-- One entry point: a drawer asks whether to create an alert or a threshold. -->
-      <generic-button variant="primary" size="md" (click)="openNewItem()">
-        {{ 'admin.alerts.new' | t }}
-      </generic-button>
+      @if (activeTab() === 'thresholds' && canManageThresholds) {
+        <generic-button variant="primary" size="md" (click)="openCreateModal()">
+          {{ 'admin.alerts.createThreshold' | t }}
+        </generic-button>
+      } @else if (activeTab() === 'manual') {
+        <generic-button variant="primary" size="md" (click)="openManualAlert()">
+          {{ 'admin.alerts.manual.create' | t }}
+        </generic-button>
+      }
     </div>
   </header>
 
