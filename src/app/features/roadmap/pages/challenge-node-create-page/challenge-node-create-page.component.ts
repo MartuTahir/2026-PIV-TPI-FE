@@ -63,11 +63,6 @@ import { PageComponent } from '../../../../core/layout/page/page.component';
 import { ToastService } from '../../../../core/services/toast.service';
 import { safeReturnUrl } from '../../../../core/utils/safe-return-url';
 import type { LeaveConfirmable } from '../../../../core/guards/unsaved-changes.guard';
-import { MultiSelectDropdownComponent } from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.component';
-import type {
-  MultiSelectGroup,
-  MultiSelectOption,
-} from '../../../../shared/ui/multi-select-dropdown/multi-select-dropdown.models';
 import { SearchableSelectComponent } from '../../../../shared/ui/searchable-select/searchable-select.component';
 import { createChallengeDraftForm } from '../../../challenges/data-access/challenge-draft-form';
 import {
@@ -111,6 +106,7 @@ import {
   type ExecutionFunction,
   type TechnologyKind,
 } from '../../../challenges/practical-challenges/data-access/technology-selection.models';
+import type { TechnologyBlockCode } from '../../../challenges/practical-challenges/data-access/selection-compatibility';
 import { LanguageCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/language-catalog-notice/language-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
@@ -154,6 +150,7 @@ import {
   type PrerequisiteMode,
 } from '../../data-access/roadmap/roadmap.models';
 import { RoadmapStore } from '../../data-access/roadmap/roadmap.store';
+import { PrerequisiteFinderComponent } from '../../ui/prerequisite-finder/prerequisite-finder.component';
 import {
   prerequisiteOptionsForNewNode,
   type PrerequisiteSection,
@@ -295,8 +292,6 @@ const MAX_RECOVERED_LIVES = 3;
 type LivesMode = 'NONE' | 'STANDARD' | 'RECOVERY';
 /** Most XP a course challenge gives; the engine accepts more, the course does not offer it. */
 const MAX_XP = 1000;
-/** Value of «No challenge» / «No unit» in the prerequisite selects: it empties the select. */
-const NO_PREREQUISITE = 'none';
 
 /** A large figure of the review: a value with its label. */
 interface ReviewStat {
@@ -376,7 +371,7 @@ const NOTHING_SAVED: Progress = {
     Icon3dComponent,
     LanguageCatalogNoticeComponent,
     PageComponent,
-    MultiSelectDropdownComponent,
+    PrerequisiteFinderComponent,
     NgTemplateOutlet,
     SearchableSelectComponent,
     TPipe,
@@ -457,7 +452,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   readonly exitUrl = computed(
     () => safeReturnUrl(this.returnUrl() ?? null) ?? `/courses/${this.cohortId()}/general`,
   );
-  /** The way back keeps the query of the page that opened it (`?roadmap=`), so it lands on the same unit. */
+  /**
+   * The way back as an address with its query (`?roadmap=`) and its fragment, so it lands on the same
+   * unit and the course opens on the section the teacher was working in.
+   */
   readonly backLink = computed(() => this.router.parseUrl(this.exitUrl()));
 
   // ---- Steps.
@@ -777,61 +775,21 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
   private readonly prerequisiteById = computed(
     () => new Map(this.prerequisiteOptions().elements.map(element => [element.id, element])),
   );
-  /** The chosen challenges (nodes) and units, each in its own select; one rule holds both. */
+  /** The chosen challenges (nodes) and units, told apart for the review; one rule holds both. */
   readonly prerequisiteNodeIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'node'),
   );
   readonly prerequisiteUnitIds = computed(() =>
     this.prerequisiteIds().filter(id => this.prerequisiteById().get(id)?.kind === 'section'),
   );
-  /**
-   * «No challenge» first, then the nodes the rule can require, a group per unit or subsection:
-   * ticking a group ticks every node created in it.
-   */
-  readonly prerequisiteNodeGroups = computed<MultiSelectGroup[]>(() => {
-    this.i18n.lang();
-    const groups: MultiSelectGroup[] = [
-      {
-        name: '',
-        key: NO_PREREQUISITE,
-        options: [
-          { value: NO_PREREQUISITE, label: this.i18n.t('challengeNodeCreate.course.noNode') },
-        ],
-      },
-    ];
-    const walk = (sections: readonly PrerequisiteSection[], path: string): void => {
-      for (const section of sections) {
-        const name = path ? `${path} › ${section.element.name}` : section.element.name;
-        const options: MultiSelectOption[] = section.nodes
-          .filter(node => !node.blocked)
-          .map(node => ({ value: node.id, label: node.name }));
-        if (options.length) groups.push({ name, key: section.element.id, options });
-        walk(section.sections, name);
-      }
-    };
-    walk(this.prerequisiteOptions().sections, '');
-    return groups;
+  /** The tree the finder offers: an exam waits only for whole units, so their nodes are left out. */
+  readonly prerequisiteTree = computed(() => {
+    const sections = this.prerequisiteOptions().sections;
+    if (!this.examOn()) return sections;
+    const unitsOnly = (list: readonly PrerequisiteSection[]): PrerequisiteSection[] =>
+      list.map(section => ({ ...section, nodes: [], sections: unitsOnly(section.sections) }));
+    return unitsOnly(sections);
   });
-  /** «No unit» first, then every unit or subsection the node can wait for. */
-  readonly prerequisiteUnitOptions = computed<MultiSelectOption[]>(() => {
-    this.i18n.lang();
-    return [
-      { value: NO_PREREQUISITE, label: this.i18n.t('challengeNodeCreate.course.noUnit') },
-      ...this.prerequisiteOptions()
-        .elements.filter(element => element.kind === 'section' && !element.blocked)
-        .map(element => ({
-          value: element.id,
-          label: element.path ? `${element.path} › ${element.name}` : element.name,
-        })),
-    ];
-  });
-  /** What each select shows as chosen: «No challenge» / «No unit» while it holds nothing. */
-  readonly prerequisiteNodeSelection = computed(() =>
-    this.prerequisiteNodeIds().length ? this.prerequisiteNodeIds() : [NO_PREREQUISITE],
-  );
-  readonly prerequisiteUnitSelection = computed(() =>
-    this.prerequisiteUnitIds().length ? this.prerequisiteUnitIds() : [NO_PREREQUISITE],
-  );
   /** What the student has to finish first, in the order it was chosen. */
   readonly prerequisiteSummary = computed(() => {
     this.i18n.lang();
@@ -989,7 +947,8 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       : 'challengeNodeCreate.content.practical.technologies.' + row.id;
     const blockedByModality =
       this.form.selection.notStandaloneIds().includes(row.id) && !row.checked;
-    const disabled = blockedByModality || row.state !== 'available';
+    const blocked = this.form.selection.technologyBlocks()[row.toggleId] ?? null;
+    const disabled = blockedByModality || blocked != null || row.state !== 'available';
     return {
       value: row.id,
       toggleId: row.toggleId,
@@ -998,11 +957,22 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       kind: row.kind,
       kindLabel: this.i18n.t('technologySelector.kind.' + row.kind),
       description: this.i18n.has(descriptionKey) ? this.i18n.t(descriptionKey) : '',
-      reason: blockedByModality ? '' : this.technologyRowReason(row),
+      reason: blockedByModality
+        ? ''
+        : row.state !== 'available'
+          ? this.technologyRowReason(row)
+          : blocked != null
+            ? this.blockReason(blocked)
+            : '',
       picked: row.checked,
       disabled,
       radio: [{ value: row.id, label, disabled }],
     };
+  }
+  /** Why the current pick leaves no room for the row, in words; empty when it does not. */
+  private blockReason(code: TechnologyBlockCode): string {
+    const key = `technologySelector.blocks.${code}`;
+    return this.i18n.has(key) ? this.i18n.t(key) : '';
   }
   /** Why a row cannot be picked, in words; empty when it can or when the modality already said it. */
   private technologyRowReason(row: TechnologyPickRow): string {
@@ -1666,21 +1636,6 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
     this.prerequisiteIds.update(ids =>
       ids.includes(id) ? ids.filter(existing => existing !== id) : [...ids, id],
     );
-  }
-
-  /**
-   * A select of prerequisites changed. Ticking «No challenge» / «No unit» on its own empties that
-   * select; anything else keeps the real choices. The other select is left as it was.
-   */
-  pickPrerequisites(kind: 'node' | 'section', values: string[]): void {
-    const current = kind === 'node' ? this.prerequisiteNodeIds() : this.prerequisiteUnitIds();
-    const chosen = values.filter(value => value !== NO_PREREQUISITE);
-    const onlyNoneTicked =
-      values.includes(NO_PREREQUISITE) && current.length > 0 && chosen.length === current.length;
-    const kept = this.prerequisiteIds().filter(
-      id => this.prerequisiteById().get(id)?.kind !== kind,
-    );
-    this.prerequisiteIds.set([...kept, ...(onlyNoneTicked ? [] : chosen)]);
   }
 
   setSource(value: string): void {

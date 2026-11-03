@@ -1235,7 +1235,7 @@
           "useRegrade": "Usar esta nota",
           "finalLabel": "Nota da solução (0 a 100)",
           "finalHint": "É a nota antes das penalidades (por exemplo, atraso na entrega). Até duas casas decimais. Deixe em branco para publicar sem alterar a nota.",
-          "reasonLabel": "Motivo da nota",
+          "reasonLabel": "Motivo da nota (opcional)",
           "line": "Nota vigente: {{ quality }} (revisão {{ revision }})",
           "lineWaived": "Nota vigente: {{ quality }} (revisão {{ revision }}, mínimos dispensados)",
           "adjustAction": "Ajustar nota",
@@ -1244,7 +1244,7 @@
           "minimums": {
             "failedNotice": "Esta tentativa não cumpriu os mínimos obrigatórios do plano de correção. Se você só mudar a nota, o aluno continuará reprovado.",
             "waiveLabel": "Aprovar mesmo sem cumprir os mínimos obrigatórios",
-            "waiveNotice": "Você vai dispensar os mínimos obrigatórios desta tentativa. Se a nota atingir o limite de aprovação, o aluno é aprovado, recebe as moedas e a experiência, e os desafios que dependem deste são desbloqueados. A decisão fica registrada com seu nome e o motivo.",
+            "waiveNotice": "Você vai dispensar os mínimos obrigatórios desta tentativa. Se a nota atingir o limite de aprovação, o aluno é aprovado, recebe as moedas e a experiência, e os desafios que dependem deste são desbloqueados. A decisão fica registrada com seu nome e, se você escrever um, o motivo.",
             "confirmTitle": "Aprovar sem cumprir os mínimos?",
             "confirmMessage": "Revise a nota e o motivo. Um ajuste posterior sem esta opção volta a aplicar os mínimos.",
             "confirmAction": "Aprovar mesmo assim"
@@ -1255,7 +1255,6 @@
               "invalid": "Insira uma nota de 0 a 100 com até duas casas decimais."
             },
             "reason": {
-              "required": "O motivo é obrigatório para confirmar uma nota.",
               "tooLong": "O motivo é muito longo (máximo de 2.000 caracteres)."
             }
           }
@@ -10071,7 +10070,11 @@
     "h2Role": "Com Java",
     "h2Description": "Banco H2 em memória dentro do app Java, carregado com o seu schema.sql e data.sql.",
     "h2RemovedWithJava": "O banco H2 foi desmarcado porque requer Java.",
-    "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro."
+    "h2NeedsJava": "O H2 é usado dentro de um app Java: marque Java primeiro.",
+    "blocks": {
+      "STANDS_ALONE": "É usado sozinho: não se combina com outra tecnologia.",
+      "STACK_WITHOUT_DATABASE": "O stack escolhido não usa banco de dados. Escolha um stack que o inclua ou remova o banco do projeto."
+    }
   },
   "webStackSelector": {
     "legend": "Stack do backend",
@@ -10101,6 +10104,10 @@
       "STACK_NOT_ENABLED": "A plataforma ainda não habilitou este stack.",
       "TEMPLATE_PIN_MISSING": "Falta ao stack o template verificado.",
       "GRADING_PROFILE_MISMATCH": "O perfil de correção do stack não corresponde ao do desafio."
+    },
+    "compatibility": {
+      "TECHNOLOGY_REQUIRED": "Requer {{ technology }}: o desafio já está montado com outra tecnologia.",
+      "PERSISTENCE_CONFLICT": "Este stack não inclui o banco de dados que você já escolheu."
     }
   },
   "teachingDestination": {
@@ -14365,6 +14372,9 @@
         "send": "Enviar",
         "sending": "Enviando…",
         "sent": "Lembrete enviado.",
+        "sentMany": "Lembrete enviado a {{ count }} alunos.",
+        "manyRecipients": "{{ count }} alunos da lista",
+        "suggested": "Olá, vimos que há alguns dias você não avança no curso. Se precisar de ajuda, escreva para nós.",
         "failed": "Não foi possível enviar o lembrete.",
         "close": "Fechar lembrete",
         "cancel": "Cancelar"
@@ -14448,6 +14458,9 @@
         "noFilterMatchTitle": "Nenhum aluno com esses filtros",
         "noFilterMatchBody": "Escolha outras opções ou veja todos os alunos novamente.",
         "compare": "Comparar alunos",
+        "noticeList": "Avisar a lista ({{ count }})",
+        "noticeListPlatform": "Em toda a plataforma cada aviso vai para o curso da sua linha: o aviso à lista é oferecido ao escolher um curso.",
+        "noticeListTooLong": "O aviso à lista chega a até {{ max }} alunos. Ajuste os filtros para enviá-lo à lista filtrada.",
         "platformTitle": "Toda a plataforma",
         "platformDetail": "Os alunos de todos os cursos. Um aluno inscrito em dois cursos aparece uma vez por curso."
       },
@@ -14468,6 +14481,7 @@
       "unknownStudent": "Aluno sem informações de conta",
       "filterAll": "Todos ({{ count }})",
       "detailAction": "Detalhe",
+      "remindAction": "Enviar lembrete",
       "courseNameUnavailable": "Não foi possível ler o nome do curso.",
       "trend": {
         "WORSENED": "Piorou",
@@ -15992,7 +16006,8 @@
       "noCoursesDescription": "Quando você se matricular em um curso, verá aqui a economia dele.",
       "movements": "Movimentos",
       "auctions": "Leilões",
-      "backToWallet": "Retornar ao inventário"
+      "backToWallet": "Retornar ao inventário",
+      "backToChallenge": "Voltar ao desafio"
     },
     "recent": {
       "movementsTitle": "Últimos movimentos",
@@ -21417,6 +21432,7 @@
       "saveChanges": "Salvar alterações",
       "publish": "Publicar",
       "published": "Pronto: o repositório foi publicado com o que você escolheu.",
+      "nodeNotCreated": "O repositório foi publicado, mas não foi possível criar o nó dele. Você pode criá-lo pela lista da seção.",
       "updated": "Pronto: os alunos já veem o que você escolheu.",
       "titleRequired": "Escreva um título para o repositório.",
       "collapseFolder": "Fechar a pasta {{ name }}",
@@ -22557,6 +22573,15 @@
     }
   },
   "manualCorrection": {
+    "saveAndContinue": "Salvar e continuar",
+    "saveAndFinish": "Salvar e finalizar",
+    "saveChange": "Salvar alteração",
+    "leave": {
+      "title": "Sair sem salvar a correção?",
+      "message": "Há notas ou devolutivas sem salvar. Se você sair desta seção, essas alterações serão perdidas.",
+      "confirm": "Sair sem salvar",
+      "cancel": "Continuar corrigindo"
+    },
     "rubric": "Rubrica:",
     "answer": "Resposta",
     "help": {
@@ -22628,7 +22653,7 @@
       "backToTracking": "Voltar ao acompanhamento de entregas",
       "backToGrades": "Voltar às notas",
       "questionPosition": "Pergunta {{ position }} de {{ total }}",
-      "studentAnswer": "Resposta do estudante",
+      "studentAnswer": "Resposta do aluno",
       "completedAnswers": "Respostas corrigidas",
       "criteriaColumn": "Como corrigi-la",
       "rubric": "Sua rubrica",
@@ -22643,13 +22668,13 @@
       "previousLabel": "Resposta anterior",
       "next": "Próxima",
       "nextLabel": "Próxima resposta",
-      "stripHint": "Toque em uma resposta para vê-la ou corrigi-la novamente.",
+      "stripHint": "Toque em uma resposta para vê-la ou corrigi-la de novo.",
       "chipScore": "{{ points }}/{{ scale }}",
       "chipPending": "Pendente",
       "chipGradedLabel": "Resposta {{ position }}, corrigida: {{ points }} de {{ scale }}",
       "chipPendingLabel": "Resposta {{ position }}, pendente",
       "savedNext": "Salva: {{ points }} de {{ max }}. Agora resposta {{ position }} de {{ total }}.",
-      "savedLast": "Salva: {{ points }} de {{ max }}. Não há respostas pendentes.",
+      "savedLast": "Salva: {{ points }} de {{ max }}. Não restam respostas pendentes.",
       "savedChange": "Alteração salva: {{ points }} de {{ max }}."
     },
     "row": {
@@ -23797,14 +23822,14 @@
       "heading": "Pré-requisitos para desbloquear",
       "selectedCount": "{{ count }} selecionados",
       "chooseHeading": "Escolher pré-requisitos",
-      "search": "Buscar nó, unidade ou subseção",
-      "searchPlaceholder": "Nome do nó, unidade ou subseção…",
-      "unitFilter": "Unidade de origem",
+      "search": "Buscar nó, seção ou subseção",
+      "searchPlaceholder": "Nome do nó, seção ou subseção…",
+      "unitFilter": "Seção de origem",
       "kindFilter": "Tipo de elemento",
-      "allUnits": "Todas as unidades",
+      "allUnits": "Todas as seções",
       "allKinds": "Todos os tipos",
       "kinds": {
-        "unit": "Unidade",
+        "unit": "Seção",
         "subsection": "Subseção",
         "node": "Nó"
       },
@@ -23814,7 +23839,7 @@
       "summaryNone": "Sem pré-requisitos · 0 selecionados",
       "summaryOne": "{{ count }} elemento selecionado",
       "summaryMany": "{{ count }} elementos selecionados",
-      "appliesNotice": "O pré-requisito desbloqueia este nó; o resto da unidade não muda."
+      "appliesNotice": "O pré-requisito desbloqueia este nó; o resto da seção não muda."
     },
     "challengePicker": {
       "confirmed": "Desafio confirmado neste nó",
@@ -24431,7 +24456,8 @@
     "rulesAria": "Regras do nó {{ name }}",
     "challengeUnavailable": "Desafio desativado",
     "removePendingAria": "{{ name }} ainda não é um nó: não há nada para remover",
-    "noNodeYet": "Leitura sem configurar",
+    "noNodeYet": "Os alunos o veem na lista, mas não no mapa até você convertê-lo em nó",
+    "resourceOnlyBadge": "Recurso sem nó",
     "newChallengeHeading": "Novo desafio",
     "newContentHeading": "Novo conteúdo",
     "biome": "Bioma da unidade",
@@ -24844,11 +24870,11 @@
     "groupMembersLabel": "Elementos do grupo {{ n }}",
     "previewLabel": "A regra fica:",
     "tree": {
-      "unitTag": "Unidade",
+      "unitTag": "Seção",
       "subsectionTag": "Subseção",
       "nodeTag": "Nó",
       "pickHint": "Clique ou Espaço para escolher ou remover",
-      "selectingHint": "Modo de seleção: um clique em qualquer elemento o adiciona à regra ou o remove dela; a seta de uma unidade ou subseção só a abre ou fecha. Esc sai do modo.",
+      "selectingHint": "Modo de seleção: um clique em qualquer elemento o adiciona à regra ou o remove dela; a seta de uma seção ou subseção só a abre ou fecha. Esc sai do modo.",
       "unitPicked": "{{ n }} na regra",
       "leafOrder": "pré-requisito {{ n }} da regra",
       "blocked": "Não pode ser escolhido: fecharia um ciclo de pré-requisitos.",
@@ -25193,7 +25219,8 @@
     "noItems": {
       "title": "Entrar no desafio?",
       "message": "Você não tem itens equipados que sirvam neste desafio, então entra sem itens.",
-      "confirm": "Entrar no desafio"
+      "confirm": "Entrar no desafio",
+      "inventoryHint": "Se quiser usar itens, equipe-os no seu inventário: ao abri-lo você ainda não entra no desafio."
     }
   },
   "attemptItems": {
@@ -27767,8 +27794,6 @@
       "resultsOne": "1 resultado",
       "more": "Mais filtros",
       "selectAll": "Selecionar tudo",
-      "showGroup": "Mostrar {{ name }}",
-      "hideGroup": "Ocultar {{ name }}",
       "clearSelection": "Limpar"
     },
     "pagination": {
@@ -35557,6 +35582,16 @@
         "step1": "É a maior diferença aceita em uma única nota: um caso em um critério.",
         "step2": "Mesmo com uma boa média, se alguma nota se afastar mais de 10 pontos, a execução não é aprovada."
       }
+    }
+  },
+  "contentNodeCreate": {
+    "leaveWithResources": {
+      "title": "Você enviou recursos que ainda não estão em um nó",
+      "message": "Os recursos que você enviou ainda não pertencem a nenhum nó: {{ names }}. Para que nenhum fique solto, salve o nó ou exclua os recursos.",
+      "remove": "Excluí-los e sair",
+      "removing": "Excluindo…",
+      "stay": "Continuar editando",
+      "error": "Não foi possível excluir os recursos. Tente de novo ou mantenha-os."
     }
   },
   "challengeNodeCreate": {

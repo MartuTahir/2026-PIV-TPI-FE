@@ -575,7 +575,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(call[5]?.op).toBe('OR');
   });
 
-  it('groups the challenges to wait for by unit and subsection, without the blocked ones', () => {
+  it('offers an exam only whole units and subsections, without their challenges', () => {
     const node = (id: string, blocked = false): object => ({
       id,
       kind: 'node',
@@ -602,14 +602,26 @@ describe('ChallengeNodeCreatePageComponent', () => {
       elements: [],
     } as unknown as ReturnType<typeof page.prerequisiteOptions>);
 
-    expect(
-      page
-        .prerequisiteNodeGroups()
-        .map(group => [group.key, group.name, group.options.map(option => option.value)]),
-    ).toEqual([
-      ['none', '', ['none']],
-      ['unit-1', 'Unidad 1', ['node-a']],
-      ['sub-1', 'Unidad 1 › Práctica', ['node-c']],
+    const shape = (
+      sections: ReturnType<typeof page.prerequisiteTree>,
+    ): [string, string[], unknown[]][] =>
+      sections.map(section => [
+        section.element.id,
+        section.nodes.map(item => item.id),
+        shape(section.sections),
+      ]);
+
+    expect(shape(page.prerequisiteTree())).toEqual([
+      ['unit-1', ['node-a', 'node-b'], [['sub-1', ['node-c'], []]]],
+      ['unit-2', [], []],
+    ]);
+
+    page.form.settings.update(settings => ({ ...settings, timeLimitMinutes: 45 }));
+    page.setExamMode(true);
+
+    expect(shape(page.prerequisiteTree())).toEqual([
+      ['unit-1', [], [['sub-1', [], []]]],
+      ['unit-2', [], []],
     ]);
   });
 
@@ -793,7 +805,7 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(http.match(request => request.method !== 'GET')).toEqual([]);
   });
 
-  it('keeps the challenges and the units of the rule apart, and «none» empties only its select', () => {
+  it('keeps the challenges and the units of the rule apart while they are picked one by one', () => {
     const options = {
       sections: [],
       elements: [
@@ -805,17 +817,15 @@ describe('ChallengeNodeCreatePageComponent', () => {
       options as unknown as ReturnType<typeof page.prerequisiteOptions>,
     );
 
-    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
-    page.pickPrerequisites('node', ['none', 'node-a']);
-    page.pickPrerequisites('section', ['none', 'unit-b']);
+    page.togglePrerequisite('node-a');
+    page.togglePrerequisite('unit-b');
     expect(page.prerequisiteNodeIds()).toEqual(['node-a']);
     expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
 
-    page.pickPrerequisites('node', ['node-a', 'none']);
+    page.togglePrerequisite('node-a');
 
     expect(page.prerequisiteNodeIds()).toEqual([]);
     expect(page.prerequisiteUnitIds()).toEqual(['unit-b']);
-    expect(page.prerequisiteNodeSelection()).toEqual(['none']);
   });
 
   it('reviews the unlock rule in its own groups: the nodes, then the units, only those chosen', () => {

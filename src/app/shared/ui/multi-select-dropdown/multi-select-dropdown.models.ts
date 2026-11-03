@@ -8,6 +8,4 @@ export interface MultiSelectOption {
 export interface MultiSelectGroup {
   name: string;
   options: MultiSelectOption[];
-  /** Identity of the group when two can share a name; the name otherwise. */
-  key?: string;
 }

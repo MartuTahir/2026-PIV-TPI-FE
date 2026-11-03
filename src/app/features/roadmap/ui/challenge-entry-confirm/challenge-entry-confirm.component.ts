@@ -17,7 +17,8 @@ interface EntryItemGroup {
 /**
  * Asks the student to confirm entering a challenge, before the attempt is created, naming the
  * equipped items it would reserve: once in, they are spent by the result. Declining creates
- * nothing; the way to enter without the items is to unequip them in the inventory, linked here.
+ * nothing; the way to enter without the items is to unequip them in the inventory, and the way
+ * to enter with some is to equip them there, so the link to it is always shown.
  * When the inventory could not be read it says so, instead of telling the student they enter
  * without items while the Motor may still reserve some.
  */
@@ -54,11 +55,12 @@ interface EntryItemGroup {
         </ul>
         <p class="note">{{ 'attemptEntry.note' | t }}</p>
         <p class="note">{{ 'attemptEntry.unequipHint' | t }}</p>
-        <!-- Leaving for the inventory declines the entry, so nothing stays waiting for an answer. -->
-        <app-inventory-link [courseId]="courseId()" (click)="cancelled.emit()" />
-      } @else if (unknown()) {
-        <app-inventory-link [courseId]="courseId()" (click)="cancelled.emit()" />
+      } @else if (!unknown()) {
+        <p class="note">{{ 'attemptEntry.noItems.inventoryHint' | t }}</p>
       }
+      <!-- Always there, to unequip items or to equip some before entering. Leaving for the
+           inventory declines the entry, so nothing stays waiting for an answer. -->
+      <app-inventory-link [courseId]="courseId()" (click)="cancelled.emit()" />
     </generic-confirm-modal>
   `,
   styleUrl: './challenge-entry-confirm.component.css',

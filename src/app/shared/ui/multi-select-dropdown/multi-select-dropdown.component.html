@@ -7,7 +7,6 @@
     [attr.aria-labelledby]="instanceId + '-label'"
     [attr.aria-controls]="instanceId + '-panel'"
     [attr.aria-expanded]="isOpen()"
-    [disabled]="disabled()"
     aria-haspopup="menu"
     (click)="toggleMenu()"
   >
@@ -52,55 +51,21 @@
       }
 
       <div class="popover-body">
-        @for (group of viewGroups(); track groupKey(group); let index = $index) {
-          @if (groupSelect() && group.name) {
-            <!-- A group of its own: a checkbox for all its options and a button that shows them. -->
-            <div class="group-header">
-              <generic-checkbox
-                class="group-label"
-                [label]="group.name"
-                [checked]="groupState(group) === 'all'"
-                (checkedChange)="toggleGroup(group)"
-              />
-              <button
-                genericButton
-                variant="quiet"
-                size="sm"
-                iconOnly
-                type="button"
-                class="group-toggle"
-                [attr.aria-expanded]="isGroupOpen(group)"
-                [attr.aria-controls]="instanceId + '-group-' + index"
-                [attr.aria-label]="
-                  (isGroupOpen(group) ? 'common.filters.hideGroup' : 'common.filters.showGroup')
-                    | t: { name: group.name }
-                "
-                (click)="toggleGroupOpen(group)"
-              >
-                <generic-icon name="chevron" [size]="14" />
-              </button>
-            </div>
-          } @else if (isGrouped() && group.name) {
+        @for (group of viewGroups(); track group.name) {
+          @if (isGrouped()) {
             <div class="category-header">── {{ group.name }} ──</div>
           }
-          @if (!groupSelect() || !group.name || isGroupOpen(group)) {
-            <div
-              [id]="instanceId + '-group-' + index"
-              [class.group-options]="groupSelect() && group.name"
-            >
-              @for (item of group.options; track item.value) {
-                <label class="checkbox-option">
-                  <input
-                    [type]="single() ? 'radio' : 'checkbox'"
-                    [attr.name]="instanceId"
-                    class="tpi-checkbox"
-                    [checked]="selected().includes(item.value)"
-                    (change)="toggle(item.value)"
-                  />
-                  <span>{{ item.label }}</span>
-                </label>
-              }
-            </div>
+          @for (item of group.options; track item.value) {
+            <label class="checkbox-option">
+              <input
+                [type]="single() ? 'radio' : 'checkbox'"
+                [attr.name]="instanceId"
+                class="tpi-checkbox"
+                [checked]="selected().includes(item.value)"
+                (change)="toggle(item.value)"
+              />
+              <span>{{ item.label }}</span>
+            </label>
           }
         }
       </div>

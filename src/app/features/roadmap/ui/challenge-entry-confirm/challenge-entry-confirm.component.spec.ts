@@ -1,7 +1,7 @@
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { EntryItem } from '../../data-access/challenge-attempt/challenge-entry-items.service';
@@ -56,5 +56,28 @@ describe('ChallengeEntryConfirmComponent', () => {
     expect(text()).toContain('No pudimos ver tus ítems equipados');
     expect(text()).not.toContain('entrás sin ítems');
     expect(dialog()?.querySelector('app-inventory-link')).not.toBeNull();
+  });
+
+  it.each([
+    ['with items', [shield]],
+    ['without items, to equip some first', []],
+    ['when the items could not be read', null],
+  ] as const)('offers the way to the inventory %s, and leaving for it declines', (_case, items) => {
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const cancelled = vi.fn();
+    fixture.componentInstance.cancelled.subscribe(cancelled);
+    render(items);
+
+    const link = dialog()?.querySelector<HTMLAnchorElement>('a.inventory-link');
+    expect(link?.getAttribute('href')).toContain('/accounting/inventory?course=c-1');
+    link?.click();
+    expect(cancelled).toHaveBeenCalledOnce();
+  });
+
+  it('says what the inventory is for when there are no items, and that it does not enter', () => {
+    render([]);
+
+    expect(text()).toContain('equipalos en tu inventario');
+    expect(text()).toContain('no entrás todavía');
   });
 });
