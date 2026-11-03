@@ -63,6 +63,11 @@ h2 {
   min-width: 0;
 }
 
+.color-error {
+  color: var(--tpi-danger);
+  font-size: var(--fs-small);
+}
+
 .form-actions {
   display: flex;
   flex-wrap: wrap;

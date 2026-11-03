@@ -10,6 +10,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { Observable, catchError, finalize, forkJoin, map, of, switchMap, tap } from 'rxjs';
 
@@ -50,6 +51,10 @@ import {
 } from '../../data-access/course-cohort.models';
 import { CoursesService } from '../../data-access/courses.service';
 import { CourseContentService } from '../../data-access/course-content.service';
+import {
+  cloneSelectedCourseQuestions,
+  type CourseQuestionCloneProgress,
+} from '../../data-access/course-question-clone.orchestrator';
 import { SectionsService } from '../../data-access/sections.service';
 import {
   cloneCourseRoadmap,
@@ -83,6 +88,7 @@ import { RoadmapDataPort } from '../../../roadmap/data-access/roadmap/roadmap-da
 import { CourseRoadmapsService } from '../../../roadmap/data-access/course-roadmaps/course-roadmaps.service';
 import type { Roadmap } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import type { CloneCourseContentSelection } from '../../ui/course-cohort-form-modal/course-cohort-form-modal.component';
+import { TheoryBankService } from '../../../challenges/theoretical-challenges/data-access/theory-bank.service';
 
 const DEFAULT_INSTITUTION_NAME = 'Universidad Tecnológica Nacional';
 
@@ -371,6 +377,10 @@ const STUDENT_COHORTS_PAGE_SIZE = 12;
           [cloneOriginCohort]="selectedCohortToClone()"
           [originRoadmap]="cloneOriginRoadmap()"
           [originMaterials]="cloneOriginContents.value() ?? []"
+          [originQuestions]="cloneOriginQuestions.value() ?? []"
+          [originQuestionsLoading]="cloneOriginQuestions.isLoading()"
+          [originQuestionsError]="cloneOriginQuestionError()"
+          [cloneQuestionsProgress]="cloneQuestionsProgress()"
           [originRoadmapLoading]="cloneOriginRoadmapLoading() || cloneOriginContents.isLoading()"
           [originRoadmapError]="cloneOriginRoadmapError() || cloneOriginContentError()"
           [submitting]="isSubmittingCohort()"
@@ -570,6 +580,7 @@ export class CourseListPageComponent {
   private readonly courseRoadmaps = inject(CourseRoadmapsService);
   private readonly sectionsService = inject(SectionsService);
   private readonly courseContentService = inject(CourseContentService);
+  private readonly questionBank = inject(TheoryBankService);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   readonly currentUser = this.auth.currentUser;
@@ -584,6 +595,7 @@ export class CourseListPageComponent {
   readonly cloneOriginRoadmapLoading = signal(false);
   readonly cloneOriginRoadmapError = signal('');
   readonly cloneOriginCohortId = signal('');
+  readonly isCreateCohortModalOpen = signal(false);
   readonly cloneOriginContents = this.courseContentService?.listContents(
     () => this.cloneOriginCohortId() || undefined,
     () => undefined,
@@ -592,6 +604,14 @@ export class CourseListPageComponent {
   );
   readonly cloneOriginContentError = computed(() =>
     this.cloneOriginContents.error() ? this.i18n.t('courses.cohortForm.cloneContentError') : '',
+  );
+  readonly cloneOriginQuestions = rxResource({
+    params: () =>
+      this.isCreateCohortModalOpen() ? this.cloneOriginCohortId() || undefined : undefined,
+    stream: ({ params: cohortId }) => this.questionBank.fetchAll({ cohortId }),
+  });
+  readonly cloneOriginQuestionError = computed(() =>
+    this.cloneOriginQuestions.error() ? this.i18n.t('courses.cohortForm.cloneQuestionsError') : '',
   );
   readonly isSurveyModalOpen = signal(false);
   readonly surveyLoadError = signal(false);
@@ -849,7 +869,6 @@ export class CourseListPageComponent {
   readonly baseShortNameTakenError = signal('');
 
   // Course Cohort modal state
-  readonly isCreateCohortModalOpen = signal(false);
   readonly isLoadingCohortData = signal(false);
   readonly isSubmittingCohort = signal(false);
   readonly selectedCohortToClone = signal<CourseCohortItem | null>(null);
@@ -866,6 +885,8 @@ export class CourseListPageComponent {
   );
   readonly cohortRequestError = signal('');
   readonly cohortNameConflict = signal(false);
+  /** Progress of the selected question copies, null until their source bank is being read. */
+  readonly cloneQuestionsProgress = signal<CourseQuestionCloneProgress | null>(null);
 
   /**
    * Toasts a failed lookup: the specific reason of the backend code first, then a 403 explains the
@@ -1115,6 +1136,7 @@ export class CourseListPageComponent {
   retryCloneOriginLoad(): void {
     this.reloadProfessors();
     this.cloneOriginContents.reload();
+    this.cloneOriginQuestions.reload();
     const originId = this.cloneOriginCohortId();
     if (originId) this.loadCloneOriginRoadmap(originId);
   }
@@ -1127,6 +1149,8 @@ export class CourseListPageComponent {
     if (!this.canCreateCohort()) {
       return;
     }
+    let questionCloneFailed = false;
+    this.cloneQuestionsProgress.set(null);
     this.isSubmittingCohort.set(true);
     this.cohortRequestError.set('');
     this.cohortNameConflict.set(false);
@@ -1203,6 +1227,32 @@ export class CourseListPageComponent {
                     );
                     return of(cloned);
                   }),
+                  switchMap(cloned => {
+                    const questionIds = event.selection?.questionIds ?? [];
+                    if (questionIds.length === 0) return of(cloned);
+                    this.cloneQuestionsProgress.set({ completed: 0, total: questionIds.length });
+                    return this.questionBank.fetchAll({ cohortId: event.originCohortId }).pipe(
+                      switchMap(questions =>
+                        cloneSelectedCourseQuestions(
+                          this.questionBank,
+                          questions,
+                          new Set(questionIds),
+                          cloned.id,
+                          progress => this.cloneQuestionsProgress.set(progress),
+                        ),
+                      ),
+                      map(copied => {
+                        if (copied !== new Set(questionIds).size) {
+                          questionCloneFailed = true;
+                        }
+                        return cloned;
+                      }),
+                      catchError(() => {
+                        questionCloneFailed = true;
+                        return of(cloned);
+                      }),
+                    );
+                  }),
                 );
             }),
           ),
@@ -1211,7 +1261,7 @@ export class CourseListPageComponent {
       .pipe(finalize(() => this.isSubmittingCohort.set(false)))
       .subscribe({
         // Open the course after its roadmap nodes are ready for the initial page load.
-        next: cohort => this.openCreatedCohort(cohort),
+        next: cohort => this.openCreatedCohort(cohort, questionCloneFailed),
         error: (error: unknown) => this.showCohortError(error, 'courses.list.errors.cloneCourse'),
       });
   }
@@ -1244,14 +1294,18 @@ export class CourseListPageComponent {
    * A new course is a draft, so the "Active" list would not show it: the toast confirms it and the
    * course opens right away, where the teacher goes next anyway.
    */
-  private openCreatedCohort(cohort: CourseCohortResponse): void {
+  private openCreatedCohort(cohort: CourseCohortResponse, questionCloneFailed = false): void {
     this.isCreateCohortModalOpen.set(false);
     this.selectedCohortToClone.set(null);
     this.reloadCohorts();
-    this.toast.success(
-      this.i18n.t('courses.list.courseCreatedTitle'),
-      this.i18n.t('courses.list.courseCreatedBody', { status: this.statusLabel(cohort.status) }),
-    );
+    if (questionCloneFailed) {
+      this.toast.warning(this.i18n.t('courses.cohortForm.cloneQuestionsFailed'));
+    } else {
+      this.toast.success(
+        this.i18n.t('courses.list.courseCreatedTitle'),
+        this.i18n.t('courses.list.courseCreatedBody', { status: this.statusLabel(cohort.status) }),
+      );
+    }
     void this.router.navigate(['/courses', cohort.id]);
   }
 
