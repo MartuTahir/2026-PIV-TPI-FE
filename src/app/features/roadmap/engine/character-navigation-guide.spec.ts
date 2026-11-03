@@ -42,6 +42,7 @@ interface World3dInternals {
   spinners: unknown[];
   floaters: unknown[];
   iconFloaters: unknown[];
+  recoveryRings: { ring: THREE.Mesh; phase: number }[];
   fogWall: unknown[];
   attachmentFogBounds: Map<string, unknown>;
   groups: Map<string, unknown>;
@@ -214,6 +215,7 @@ describe('Character Navigation Guide (Floor Ring & Arrow)', () => {
       internals.spinners = [];
       internals.floaters = [];
       internals.iconFloaters = [];
+      internals.recoveryRings = [];
       internals.fogWall = [];
       internals.attachmentFogBounds = new Map();
       internals.groups = new Map();

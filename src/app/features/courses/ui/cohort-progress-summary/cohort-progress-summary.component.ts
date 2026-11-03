@@ -10,6 +10,7 @@ import {
 
 import { GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
@@ -50,6 +51,7 @@ interface StatText {
 })
 export class CohortProgressSummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** How the request of the progress is doing. */
   readonly state = input.required<BlockState>();
@@ -101,7 +103,7 @@ export class CohortProgressSummaryComponent {
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.progress()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.progress()?.generatedAt, this.regionalFormat),
   );
 
   /** Whether the section is open: it starts closed and opens on its own. */

@@ -12,16 +12,6 @@ export const ROADMAP_HELP_SOURCES: Readonly<Record<keyof typeof ROADMAP_HELP_TOP
       '2026-PIV-TPI-FE:src/assets/i18n/es.json (entityEditor.scopeBody)',
       'defined by Benjamin Polzoni, 2026-10-27',
     ],
-    mandatoryNode: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/ui/node-inspector/node-inspector.component.html (dataMandatory, mandatoryEditable)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (graphEditor.data.mandatoryHint, graphEditor.data.mandatoryFixed)',
-      OWNER,
-    ],
-    nodeUnlockMatch: [
-      '2026-PIV-TPI-FE:src/app/features/roadmap/ui/node-inspector/node-inspector.component.html (active.op, matchChange)',
-      '2026-PIV-TPI-FE:src/assets/i18n/es.json (graphEditor.unlock.matchHelp)',
-      OWNER,
-    ],
     requirementsPicker: [
       '2026-PIV-TPI-FE:src/app/features/roadmap/pages/requirements-picker-page/requirements-picker-page.component.html (page-head, heading, subtitle)',
       '2026-PIV-TPI-FE:src/assets/i18n/es.json (requirementsPicker.subtitleNode, requirementsPicker.subtitleUnit)',

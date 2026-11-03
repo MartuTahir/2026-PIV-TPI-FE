@@ -173,13 +173,15 @@
   font-weight: 700;
 }
 
-.row.is-picked .row-check {
+:where(.row.is-picked > .row-main) .row-check,
+:where(.content-row.is-picked) .row-check {
   background: var(--tpi-primary);
   box-shadow: none;
   color: var(--tpi-surface);
 }
 
-.row.is-refused .row-check {
+:where(.row.is-refused > .row-main) .row-check,
+:where(.content-row.is-refused) .row-check {
   box-shadow: none;
 }
 
@@ -255,6 +257,11 @@
   gap: var(--space-3);
   min-height: 2.25rem;
   font-size: var(--fs-small);
+}
+
+.content-pick {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  min-height: 2.25rem;
 }
 
 .content-name {

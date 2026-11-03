@@ -82,9 +82,8 @@ describe('QuizScoreFooterComponent', () => {
     );
   });
 
-  it('keeps the reserved message line, empty or not', () => {
-    expect(element.querySelector('.footer-message')).not.toBeNull();
-    expect(element.querySelector('.blocked-reason')).toBeNull();
+  it('shows the message line only while there is a message', () => {
+    expect(element.querySelector('.footer-message')).toBeNull();
 
     set('blockedReason', 'Falta una pregunta');
 

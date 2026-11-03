@@ -160,6 +160,19 @@
   color: var(--tpi-text);
 }
 
+.won-texts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Coins prize: they reach the balance a few seconds after the win (DEC-034). */
+.won-note {
+  font-size: var(--fs-small);
+  color: var(--tpi-text-secondary);
+}
+
 .rarity-common {
   --rarity: var(--text-muted);
 }

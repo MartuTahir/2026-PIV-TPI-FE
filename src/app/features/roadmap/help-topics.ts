@@ -8,8 +8,6 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
 export const ROADMAP_HELP_TOPICS: Readonly<
   Record<
     | 'nodeName'
-    | 'mandatoryNode'
-    | 'nodeUnlockMatch'
     | 'requirementsPicker'
     | 'combineRequirements'
     | 'multipleRoadmaps',
@@ -23,24 +21,6 @@ export const ROADMAP_HELP_TOPICS: Readonly<
       'roadmap.help.nodeName.step1',
       'roadmap.help.nodeName.step2',
       'roadmap.help.nodeName.step3',
-    ],
-  },
-  mandatoryNode: {
-    id: 'mandatoryNode',
-    titleKey: 'graphEditor.help.mandatoryNode.title',
-    stepKeys: [
-      'graphEditor.help.mandatoryNode.step1',
-      'graphEditor.help.mandatoryNode.step2',
-      'graphEditor.help.mandatoryNode.step3',
-    ],
-  },
-  nodeUnlockMatch: {
-    id: 'nodeUnlockMatch',
-    titleKey: 'graphEditor.help.nodeUnlockMatch.title',
-    stepKeys: [
-      'graphEditor.help.nodeUnlockMatch.step1',
-      'graphEditor.help.nodeUnlockMatch.step2',
-      'graphEditor.help.nodeUnlockMatch.step3',
     ],
   },
   requirementsPicker: {

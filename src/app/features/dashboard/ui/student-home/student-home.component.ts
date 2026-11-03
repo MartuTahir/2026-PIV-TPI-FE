@@ -135,6 +135,8 @@ import { HomeAttendanceRowComponent } from '../home-attendance-row/home-attendan
                     [title]="attempt.title ?? ('homeSummary.student.untitled' | t)"
                     [meta]="'homeSummary.student.continue' | t"
                     [link]="attemptRoute(attempt)"
+                    [clickable]="attemptNeedsNavigation(attempt)"
+                    (itemClick)="openAttempt(attempt)"
                   >
                     <generic-badge trailing tone="gold" size="sm">
                       {{ 'homeSummary.student.inProgress' | t }}

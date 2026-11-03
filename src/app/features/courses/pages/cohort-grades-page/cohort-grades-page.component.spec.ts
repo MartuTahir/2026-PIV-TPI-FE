@@ -467,12 +467,18 @@ describe('CohortGradesPageComponent', () => {
     expect(page.selectedStudentId()).toBe('u9');
   });
 
-  it('lets a professor reach the correction queue and the submissions to review', async () => {
+  it('lets a professor reach the submissions of each challenge and the ones to review', async () => {
     await render();
     const page = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
-    expect(page.correctionsLink()).toBe('/courses/cohort-1/grades/corrections');
     expect(page.reviewQueueLink()).toBe('/courses/cohort-1/review-queue');
+    expect(page.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
+    page.openSubmissions('c1');
+
+    expect(navigate).toHaveBeenCalledWith(['/challenges', 'c1', 'tracking'], {
+      queryParams: { cohortId: 'cohort-1' },
+    });
   });
 
   it('offers the recalculation of the filtered practical challenge, never of a theoretical one', async () => {
@@ -519,19 +525,19 @@ describe('CohortGradesPageComponent', () => {
     );
   });
 
-  it('sends to the correction queue only a session its route would let in', async () => {
+  it('keeps the submissions of each challenge for whoever may not correct theory', async () => {
     mayCorrectTheory = false;
     await render();
 
-    expect(fixture.componentInstance.correctionsLink()).toBeNull();
     expect(fixture.componentInstance.canCorrectTheory()).toBe(false);
+    expect(fixture.componentInstance.submissionItems()).toEqual([{ id: 'c1', label: 'Loops TP' }]);
   });
 
-  it('hides the correction shortcuts from a course manager', async () => {
+  it('hides the submissions menu from a course manager', async () => {
     isProfessor = false;
     await render();
 
-    expect(fixture.componentInstance.correctionsLink()).toBeNull();
+    expect(fixture.componentInstance.submissionItems()).toEqual([]);
   });
 
   it('exports the filtered students, every page, as a CSV file', async () => {

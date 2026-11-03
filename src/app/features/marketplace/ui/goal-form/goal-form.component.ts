@@ -30,6 +30,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -604,6 +605,7 @@ export class GoalFormComponent {
 
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   readonly courseId = input.required<string>();
   readonly initialGoal = input<GoalProfessorView | null | undefined>(null);
@@ -1367,14 +1369,7 @@ export class GoalFormComponent {
 
   /** The max closing date as dd/mm/yyyy hh:mm, in the order of the active locale. */
   private formattedMaxClosesAt(): string {
-    return this.maxClosesAt().toLocaleString(this.i18n.locale(), {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    });
+    return this.format.dateTime(this.maxClosesAt());
   }
 
   /**

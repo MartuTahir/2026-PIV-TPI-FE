@@ -9,6 +9,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 
 import {
@@ -45,6 +46,7 @@ export const MISSING_VALUE = '—';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReportResultsComponent {
+  private readonly format = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
   /** One page of the run, as the backend returned it. */
   readonly response = input.required<ReportRunResponse>();
@@ -108,7 +110,12 @@ export class ReportResultsComponent {
    */
   readonly freshnessNotice = computed<FreshnessNotice | null>(() => {
     this.i18n.lang();
-    return buildFreshnessNotice(this.response().freshness, this.unavailableLabels(), this.i18n);
+    return buildFreshnessNotice(
+      this.response().freshness,
+      this.unavailableLabels(),
+      this.i18n,
+      this.format,
+    );
   });
 
   readonly totalPages = computed(() =>

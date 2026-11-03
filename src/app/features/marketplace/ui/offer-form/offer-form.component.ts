@@ -35,6 +35,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { CodeFieldDirective } from '../../../../core/ui/code-field/code-field.directive';
 import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
@@ -693,6 +694,7 @@ export class OfferFormComponent {
 
   protected readonly helpTopics = MARKETPLACE_HELP_TOPICS;
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   readonly cohortEndDate = input<string | null>(null);
   readonly cohortName = input<string | null>(null);
@@ -723,7 +725,7 @@ export class OfferFormComponent {
   );
   readonly publicationExpiry = computed(() =>
     formatPublicationExpiry(
-      this.i18n.locale(),
+      this.format,
       this.initialValue()?.publicationExpiresAt ?? this.initialValue()?.publicationExpiredAt,
     ),
   );
@@ -1655,12 +1657,7 @@ export class OfferFormComponent {
   }
 
   private formatDurationDate(date: Date): string {
-    return new Intl.DateTimeFormat(this.i18n.locale(), {
-      timeZone: 'America/Argentina/Buenos_Aires',
-      dateStyle: 'short',
-      timeStyle: 'short',
-      hour12: false,
-    }).format(date);
+    return this.format.dateTime(date);
   }
 
   private durationText(minutes: number): string {
@@ -1679,7 +1676,7 @@ export class OfferFormComponent {
 
   private balanceExpiry(): string {
     return this.active() && this.initialValue()?.publicationExpiresAt
-      ? formatPublicationExpiry(this.i18n.locale(), this.initialValue()?.publicationExpiresAt)
+      ? formatPublicationExpiry(this.format, this.initialValue()?.publicationExpiresAt)
       : this.active()
         ? this.expiryAfter(this.initialValue()?.publicationRemainingMinutes ?? 0)
         : this.i18n.t('marketplace.offerForm.duration.fromActivation');

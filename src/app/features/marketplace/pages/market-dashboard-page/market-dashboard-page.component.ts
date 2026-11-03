@@ -20,6 +20,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { AccountingApiService } from '../../../accounting/data-access/accounting-http/accounting-api.service';
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { chestIconOf } from '../../data-access/chest-icon';
 import { ChestStudentService } from '../../data-access/chest-student.service';
@@ -203,6 +204,7 @@ export class MarketDashboardPageComponent {
   );
 
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   protected readonly auctions = inject(CourseAuctionsStudentService).openAuctions(this.ownCourse);
   // tpi-market sorts server-side: PROGRESS puts the goal closest to its target first, so one is enough.
   protected readonly goals = inject(CourseGoalsStudentService).list(this.ownCourse, () => ({
@@ -314,7 +316,7 @@ export class MarketDashboardPageComponent {
 
   private closes(value: string): string {
     return this.i18n.t('marketplace.dashboard.closes', {
-      date: formatGoalDate(value, this.i18n.locale()),
+      date: formatGoalDate(value, this.format),
     });
   }
 

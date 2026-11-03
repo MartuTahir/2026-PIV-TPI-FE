@@ -94,6 +94,14 @@ export class MechanicSound {
     this.noiseBurst('bandpass', 1400, 0.8, 0.03, 0.35);
   }
 
+  /** The chest opens and spills its gold: a quick run of coin chimes, the second note higher. */
+  coins(): void {
+    [0, 0.06, 0.12, 0.2, 0.27, 0.35].forEach((delay, i) => {
+      this.tone(i % 2 === 0 ? 1319 : 1760, 0.1, 'square', 0.4, delay);
+      this.tone(2637, 0.08, 'triangle', 0.25, delay + 0.015);
+    });
+  }
+
   /** The bell that warns the student is near the end of the line. */
   bell(): void {
     this.tone(2000, 0.6, 'sine', 0.5);

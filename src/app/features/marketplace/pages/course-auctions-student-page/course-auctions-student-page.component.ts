@@ -9,6 +9,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { Subscription } from 'rxjs';
 import {
   GenericButton,
   GenericItemIcon,
@@ -69,6 +70,17 @@ function lotNameOf(auction: StudentAuctionItem): string {
 /** Auctions per page, in both the cards and the list view. */
 const PAGE_SIZE = 3;
 const VIEW_PREF_KEY = 'tpi.view.marketplace.auctions-student';
+
+/** Initial delay before the first status poll of a pending auction bid. */
+export const BID_INITIAL_POLL_DELAY_MS = 800;
+
+/**
+ * Growing delays (ms) for polling getOwnBid when a bid is PENDING.
+ * Total polling window spans ~30s (800ms initial + 29s across 9 retries).
+ */
+export const BID_POLL_DELAYS: readonly number[] = [
+  1000, 1000, 2000, 2000, 3000, 5000, 5000, 5000, 5000,
+];
 
 function readViewPref(): ViewMode {
   try {
@@ -312,6 +324,7 @@ export class CourseAuctionsStudentPageComponent {
   private readonly context = inject(CourseMarketContextService);
   private readonly headerData = inject(MarketHeaderDataService);
   private readonly auctionService = inject(CourseAuctionsStudentService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly courseId = input.required<string>();
   readonly courseName = this.context.courseName(() => this.courseId());
@@ -346,6 +359,9 @@ export class CourseAuctionsStudentPageComponent {
   protected readonly submittingId = signal<string | null>(null);
   protected readonly ownBids = signal<Record<string, number | undefined>>({});
   private readonly bidKeys = new Map<string, string>();
+  private pollTimer: ReturnType<typeof setTimeout> | null = null;
+  private pollSub: Subscription | null = null;
+  private isDestroyed = false;
 
   protected readonly auctionsResource = this.auctionService.openAuctions(() => this.courseId());
 
@@ -469,6 +485,15 @@ export class CourseAuctionsStudentPageComponent {
     ];
   });
 
+  private clearPollTimer(): void {
+    if (this.pollTimer !== null) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = null;
+    }
+    this.pollSub?.unsubscribe();
+    this.pollSub = null;
+  }
+
   constructor() {
     this.toast.show(
       'info',
@@ -478,7 +503,11 @@ export class CourseAuctionsStudentPageComponent {
     );
 
     const timer = setInterval(() => this.now.set(Date.now()), 5000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    this.destroyRef.onDestroy(() => {
+      this.isDestroyed = true;
+      clearInterval(timer);
+      this.clearPollTimer();
+    });
 
     // A reload (after each bid) keeps the bids on screen until their new answer arrives, so the
     // "my bids" count does not drop to 0 in between; no auctions (another course loading) clears them.
@@ -565,6 +594,8 @@ export class CourseAuctionsStudentPageComponent {
 
     this.auctionService.placeBid(cid, auction.id, request).subscribe({
       next: res => {
+        if (this.isDestroyed) return;
+
         if (res.status === 'CONFIRMED') {
           this.toast.success(
             this.i18n.t('marketplace.studentAuctions.bidSuccessTitle'),
@@ -594,10 +625,16 @@ export class CourseAuctionsStudentPageComponent {
           this.i18n.t('marketplace.studentAuctions.bidPendingDetail', { amount }),
         );
 
-        let attemptsLeft = 5;
+        let attempt = 0;
         const poll = (): void => {
-          this.auctionService.getOwnBid(cid, auction.id).subscribe({
+          this.pollTimer = null;
+          if (this.isDestroyed) return;
+
+          this.pollSub = this.auctionService.getOwnBid(cid, auction.id).subscribe({
             next: bid => {
+              this.pollSub = null;
+              if (this.isDestroyed) return;
+
               if (bid && bid.amount >= amount && CONFIRMED_STATUSES.has(bid.status)) {
                 this.toast.success(
                   this.i18n.t('marketplace.studentAuctions.bidSuccessTitle'),
@@ -619,9 +656,10 @@ export class CourseAuctionsStudentPageComponent {
                 this.submittingId.set(null);
                 this.headerData.reloadAccount();
                 this.auctionsResource.reload();
-              } else if (attemptsLeft > 0) {
-                attemptsLeft--;
-                setTimeout(poll, 1000);
+              } else if (attempt < BID_POLL_DELAYS.length) {
+                const delay = BID_POLL_DELAYS[attempt];
+                attempt++;
+                this.pollTimer = setTimeout(poll, delay);
               } else {
                 this.toast.info(
                   this.i18n.t('marketplace.studentAuctions.bidPendingHoldTitle'),
@@ -633,6 +671,9 @@ export class CourseAuctionsStudentPageComponent {
               }
             },
             error: () => {
+              this.pollSub = null;
+              if (this.isDestroyed) return;
+
               this.toast.info(
                 this.i18n.t('marketplace.studentAuctions.bidPendingHoldTitle'),
                 this.i18n.t('marketplace.studentAuctions.bidPendingHoldDetail'),
@@ -644,9 +685,10 @@ export class CourseAuctionsStudentPageComponent {
           });
         };
 
-        setTimeout(poll, 800);
+        this.pollTimer = setTimeout(poll, BID_INITIAL_POLL_DELAY_MS);
       },
       error: () => {
+        if (this.isDestroyed) return;
         this.toast.error(
           this.i18n.t('marketplace.studentAuctions.bidErrorTitle'),
           this.i18n.t('marketplace.studentAuctions.bidErrorDetail'),

@@ -101,7 +101,12 @@ export class RankingOwnCharacterComponent {
       await avatars.load();
       const config = avatars.read();
       if (!config || this.destroyed) return;
-      const build = await avatars.buildAvatar(config);
+      // In the ranking the character stands alone: nothing in the hands.
+      const build = await avatars.buildAvatar({
+        ...config,
+        rightHandItem: 'none',
+        leftHandItem: 'none',
+      });
       if (this.destroyed) {
         build.detach();
         return;

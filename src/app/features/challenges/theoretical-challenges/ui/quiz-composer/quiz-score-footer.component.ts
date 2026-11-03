@@ -73,6 +73,11 @@ export class QuizScoreFooterComponent {
   /** Whether each attempt draws its own question order (HU100). */
   readonly randomOrder = input(false);
   readonly randomOrderHint = input('');
+  /**
+   * Question pool: each student gets some of the questions, in their own order. The order switch and
+   * the even split have nothing left to do, so they go away.
+   */
+  readonly drawMode = input(false);
   readonly canSave = input(false);
   /** Why the quiz cannot be saved yet; null when it can. */
   readonly blockedReason = input<string | null>(null);

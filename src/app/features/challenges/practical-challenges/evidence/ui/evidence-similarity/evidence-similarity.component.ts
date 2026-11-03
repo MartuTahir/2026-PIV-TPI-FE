@@ -13,6 +13,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { HttpGenericService } from '../../../../../../core/http';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
 import { SKIP_ERROR_TOAST } from '../../../../../../core/interceptors/auth.interceptor';
 import {
@@ -201,6 +202,7 @@ const STATUS_KEYS: Readonly<Record<string, string>> = {
 export class EvidenceSimilarityComponent {
   private readonly http = inject(HttpGenericService);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** The attempt whose similar submissions are read. */
   readonly attemptId = input.required<string>();
@@ -226,7 +228,7 @@ export class EvidenceSimilarityComponent {
   }
 
   timestamp(value: string): string {
-    return formatEvidenceTimestamp(value, this.i18n.locale());
+    return formatEvidenceTimestamp(value, this.regionalFormat);
   }
 
   /** The file and the lines of one side of a fragment. */

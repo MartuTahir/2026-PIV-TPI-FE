@@ -28,10 +28,8 @@ describe('ROADMAP_HELP_TOPICS', () => {
   it('has a help for exactly the concepts the person approved', () => {
     expect(Object.keys(ROADMAP_HELP_TOPICS).sort()).toEqual([
       'combineRequirements',
-      'mandatoryNode',
       'multipleRoadmaps',
       'nodeName',
-      'nodeUnlockMatch',
       'requirementsPicker',
     ]);
   });

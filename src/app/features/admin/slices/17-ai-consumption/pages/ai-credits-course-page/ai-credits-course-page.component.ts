@@ -1,4 +1,4 @@
-import { DatePipe, NgTemplateOutlet, formatDate } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
@@ -39,6 +39,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { AppDateTimePipe, RegionalFormatService } from '../../../../../../core/format';
 import { ApiError } from '../../../../../../core/models/problem-details.model';
 import { PageComponent } from '../../../../../../core/layout/page/page.component';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -154,7 +155,7 @@ interface FeatureRow extends GenericTableRow {
 @Component({
   selector: 'app-ai-credits-course-page',
   imports: [
-    DatePipe,
+    AppDateTimePipe,
     NgTemplateOutlet,
     GenericButton,
     PageComponent,
@@ -186,6 +187,7 @@ interface FeatureRow extends GenericTableRow {
 })
 export class AiCreditsCoursePageComponent {
   protected readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly service = inject(AdminAiCreditsService);
@@ -254,7 +256,7 @@ export class AiCreditsCoursePageComponent {
     this.i18n.lang();
     const course = this.catalog.entries().find(entry => entry.id === this.courseCohortId());
     if (!course?.name) return '';
-    const context = cohortStatusAndDates(course, this.i18n.locale(), this.i18n);
+    const context = cohortStatusAndDates(course, this.i18n.locale(), this.i18n, this.format);
     return `${course.name} · ${context}`;
   });
   readonly budgetWritable = computed(
@@ -326,7 +328,7 @@ export class AiCreditsCoursePageComponent {
       { label: key('version'), value: String(pool.version) },
       {
         label: key('asOf'),
-        value: formatDate(pool.asOf, 'medium', this.i18n.locale(), 'UTC') + ' UTC',
+        value: this.format.dateTime(pool.asOf),
       },
     ];
   });

@@ -1,6 +1,13 @@
 import { AvatarConfig } from '../../../roadmap/data-access/avatar/avatar.models';
+import { sanitizeAvatarDance } from '../../../harbor/data-access/avatar-dances';
 import { placeholderAvatar } from '../placeholder-avatar';
-import { RankingAnonRow, RankingRow, RankingView, TiebreakCriterion } from '../ranking.models';
+import {
+  CelebrationLook,
+  RankingAnonRow,
+  RankingRow,
+  RankingView,
+  TiebreakCriterion,
+} from '../ranking.models';
 import { BackendRankingRow, BackendRankingView, BackendTiebreak } from './backend-ranking.dto';
 
 /** Name and file number of a student, as Courses lists the cohort (staff view only). */
@@ -38,9 +45,22 @@ const TIEBREAKS: Record<BackendTiebreak, TiebreakCriterion> = {
   shared: 'shared',
 };
 
+/** Keeps only the plain values of the look: anything else is not part of the contract. */
+function lookOf(raw: Record<string, unknown> | null | undefined): CelebrationLook | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const look = Object.fromEntries(
+    Object.entries(raw).filter(
+      ([, value]) => typeof value === 'string' || typeof value === 'boolean',
+    ),
+  ) as Record<string, string | boolean>;
+  return Object.keys(look).length > 0 ? look : null;
+}
+
 /** Fields every row has, identified or not. Lives and coins are not part of this endpoint. */
 function statsOf(row: BackendRankingRow, avatar: AvatarConfig): Omit<RankingAnonRow, 'pseudonym'> {
   return {
+    celebrationDance: sanitizeAvatarDance(row.celebrationDance),
+    celebrationAvatar: lookOf(row.celebrationAvatar),
     position: row.position,
     avatar,
     xpTotal: row.xpTotal,

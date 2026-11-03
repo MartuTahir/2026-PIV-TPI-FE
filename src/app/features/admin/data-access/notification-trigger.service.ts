@@ -37,7 +37,7 @@ export class NotificationTriggerService {
   /**
    * Creates a new notification trigger (POST /api/notifications/admin/notification-triggers).
    *
-   * @param payload creation payload with mandatory triggerId and modificationReason.
+   * @param payload creation payload with mandatory triggerId and reason.
    * @returns Observable emitting the created NotificationTrigger.
    */
   createTrigger(payload: CreateNotificationTriggerRequest): Observable<NotificationTrigger> {
@@ -52,7 +52,7 @@ export class NotificationTriggerService {
    * Updates an existing notification trigger (PATCH /api/notifications/admin/notification-triggers/{triggerId}).
    *
    * @param triggerId target trigger identifier.
-   * @param payload partial update payload with mandatory modificationReason.
+   * @param payload partial update payload with mandatory reason.
    * @returns Observable emitting the updated NotificationTrigger.
    */
   updateTrigger(

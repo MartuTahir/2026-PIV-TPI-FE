@@ -41,6 +41,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { SEARCH_DEBOUNCE_MS, debouncedTerm } from '../../data-access/catalog-paging';
 import { formatCoinAmount } from '../../data-access/coin-amount.format';
 import {
@@ -321,6 +322,7 @@ export class CourseGoalsStudentPageComponent {
   private readonly context = inject(CourseMarketContextService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly format = inject(RegionalFormatService);
 
   readonly courseId = input.required<string>();
   readonly courseName = this.context.courseName(() => this.courseId());
@@ -536,7 +538,7 @@ export class CourseGoalsStudentPageComponent {
         percent: g.progressPercent,
       }),
       contributors: String(g.contributorsCount),
-      closesAt: formatGoalDate(g.closesAt, this.i18n.locale()),
+      closesAt: formatGoalDate(g.closesAt, this.format),
     }));
   });
 
