@@ -2956,14 +2956,24 @@ describe('ChallengeCreatePageComponent', () => {
         });
       });
 
-      it('stays on the challenge when saved without a return URL', async () => {
+      it('goes to the course when saved with a course but without a return URL', async () => {
         await openEdit('challenge-node-4', { origin: 'course', courseCohortId: COHORT_A });
 
         component.submitEdit(false);
         await fixture.whenStable();
 
         expect(serviceStub.updateChallenge).toHaveBeenCalledTimes(1);
-        expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-node-4']);
+        expect(navigateByUrl).toHaveBeenCalledWith(`/courses/${COHORT_A}/general`);
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('stays on the challenge when saved with no context', async () => {
+        await openEdit('challenge-node-6', {});
+
+        component.submitEdit(false);
+        await fixture.whenStable();
+
+        expect(navigate).toHaveBeenCalledWith(['/challenges', 'challenge-node-6']);
         expect(navigateByUrl).not.toHaveBeenCalled();
       });
 
