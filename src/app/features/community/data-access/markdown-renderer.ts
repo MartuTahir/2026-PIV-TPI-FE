@@ -142,6 +142,19 @@ const SANITIZE_CONFIG: Config = {
   ALLOW_ARIA_ATTR: false,
 };
 
+/** Class of the visually hidden new-tab notice; styled in `community-markdown.component.css`. */
+const NEW_TAB_NOTICE_CLASS = 'sr-only';
+
+/**
+ * Second-pass config: the only place `span` and `class` are allowed, because author markup was
+ * already sanitized with `SANITIZE_CONFIG` before the notice is added.
+ */
+const LINK_POLICY_SANITIZE_CONFIG: Config = {
+  ...SANITIZE_CONFIG,
+  ALLOWED_TAGS: [...(SANITIZE_CONFIG.ALLOWED_TAGS ?? []), 'span'],
+  ALLOWED_ATTR: [...(SANITIZE_CONFIG.ALLOWED_ATTR ?? []), 'class'],
+};
+
 /** Own instance, so hooks or settings another library adds to the shared one never apply here. */
 const purifier = DOMPurify();
 
@@ -320,9 +333,13 @@ function applyLinkPolicy(html: string, context: MarkdownLinkContext): string {
     }
     link.setAttribute('target', '_blank');
     link.setAttribute('rel', 'noopener noreferrer');
-    link.append(doc.createTextNode(` ${context.newTabLabel}`));
+    // Announced to assistive tech only: sighted users see just the link text.
+    const notice = doc.createElement('span');
+    notice.className = NEW_TAB_NOTICE_CLASS;
+    notice.textContent = ` ${context.newTabLabel}`;
+    link.append(notice);
   }
-  return purifier.sanitize(doc.body.innerHTML, SANITIZE_CONFIG);
+  return purifier.sanitize(doc.body.innerHTML, LINK_POLICY_SANITIZE_CONFIG);
 }
 
 function escapeHtml(value: string): string {
