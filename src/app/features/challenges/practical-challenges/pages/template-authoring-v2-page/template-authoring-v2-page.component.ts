@@ -189,6 +189,7 @@ import {
 } from '../../data-access/refactoring-source-hash';
 import {
   nodeHandBackState,
+  returnsToNode,
   readChallengeAuthoringContext,
 } from '../../../utils/challenge-authoring-context.util';
 import { MonacoEditorComponent } from '../../ui/monaco/monaco-editor.component';
@@ -1537,9 +1538,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return this.i18n.t(
       context.returnTo === 'content'
         ? 'practicalAuthoringV2.exitContent'
-        : context.returnUrl
-          ? 'practicalAuthoringV2.exitCourse'
-          : 'practicalAuthoringV2.exitChallenges',
+        : returnsToNode(context)
+          ? 'practicalAuthoringV2.exitNode'
+          : context.returnUrl
+            ? 'practicalAuthoringV2.exitCourse'
+            : 'practicalAuthoringV2.exitChallenges',
     );
   });
   /**
@@ -1572,9 +1575,11 @@ export class TemplateAuthoringV2PageComponent implements LeaveConfirmable {
     return this.i18n.t(
       context.returnTo === 'content'
         ? 'practicalAuthoringV2.exitContentHint'
-        : context.returnUrl
-          ? 'practicalAuthoringV2.exitCourseHint'
-          : 'practicalAuthoringV2.exitChallengesHint',
+        : returnsToNode(context)
+          ? 'practicalAuthoringV2.exitNodeHint'
+          : context.returnUrl
+            ? 'practicalAuthoringV2.exitCourseHint'
+            : 'practicalAuthoringV2.exitChallengesHint',
     );
   });
   private readonly creationForm = viewChild<ElementRef<HTMLElement>>('creationForm');
