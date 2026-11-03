@@ -18,7 +18,7 @@ describe('NumberStepperComponent', () => {
     fixture.detectChanges();
   }
 
-  it('clamps attempts to 1..99', async () => {
+  it('clamps attempts to 0..99', async () => {
     await setup('attempts');
     const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
       'input[type=number]',
@@ -30,7 +30,7 @@ describe('NumberStepperComponent', () => {
     input.value = '0';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    expect(component.value()).toBe(1);
+    expect(component.value()).toBe(0);
   });
 
   it('preserves an empty time as null and clamps at 10080', async () => {

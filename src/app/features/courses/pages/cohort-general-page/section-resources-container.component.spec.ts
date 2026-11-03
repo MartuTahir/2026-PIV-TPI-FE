@@ -1302,6 +1302,20 @@ describe('SectionResourcesContainerComponent · challenge button with a pending 
     http.expectNone(intentos);
     http.expectNone(req => req.url.endsWith('/eligibility'));
   });
+
+  it('explains the block reason of a locked node in the student list', () => {
+    const store = TestBed.inject(RoadmapStore);
+    const progress = (store as unknown as { progress: WritableSignal<unknown> }).progress;
+    progress.set({
+      nodes: [
+        { nodeId: 'a', status: 'locked', blockReason: 'lives_available' },
+        { nodeId: 'b', status: 'enabled' },
+      ],
+    });
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('vidas disponibles');
+  });
 });
 
 describe('SectionResourcesContainerComponent counted attempts', () => {

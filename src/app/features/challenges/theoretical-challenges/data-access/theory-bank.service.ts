@@ -294,11 +294,14 @@ export class TheoryBankService {
     cohortId: string,
     reloadAfterCreate = true,
   ): Observable<TheoryItem> {
-    const created = this.httpService
-      .post<TheoryItem>(`${THEORETICAL_CHALLENGE_API_PATH}/items`, request, {
+    const created = this.httpService.post<TheoryItem>(
+      `${THEORETICAL_CHALLENGE_API_PATH}/items`,
+      request,
+      {
         params: { [COHORT_PARAM]: cohortId },
         context: inlineErrors(),
-      });
+      },
+    );
     return reloadAfterCreate ? created.pipe(tap(() => this.reload())) : created;
   }
 
