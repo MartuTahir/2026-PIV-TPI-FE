@@ -719,7 +719,8 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
     const answerId = this.editingAnswerId();
     if (!answerId) return;
 
-    const previousText = this.answers().find(a => a.id === answerId)?.contentMarkdown ?? '';
+    const editedAnswer = this.answers().find(a => a.id === answerId);
+    const previousText = editedAnswer?.contentMarkdown ?? '';
     this.moderation.submitEditAnswer(
       answerId,
       this.isAnswerReasonRequired(),
@@ -737,6 +738,7 @@ export class ThreadPageComponent implements OnInit, LeaveConfirmable {
       msg => {
         this.showPageToast('error', msg);
       },
+      editedAnswer?.isHidden === true,
     );
   }
 

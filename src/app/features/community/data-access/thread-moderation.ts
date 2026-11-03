@@ -24,8 +24,15 @@ export function parseTags(tagsStr: string): string[] {
     .filter(t => t.length > 0);
 }
 
-/** Resolves a user-facing error message for failed inline edit operations. */
-export function resolveEditError(error: unknown, i18n: I18nPort): string {
+/**
+ * Resolves a user-facing error message for failed inline edit operations.
+ *
+ * @param error What the edit request threw.
+ * @param i18n Translator.
+ * @param contentHidden Whether the client knows the edited content is hidden by moderation. The
+ *   backend answers the same generic 409 for locked and hidden content, so this tells them apart.
+ */
+export function resolveEditError(error: unknown, i18n: I18nPort, contentHidden = false): string {
   if (error instanceof ApiError) {
     const type = error.problem.type ?? '';
     const slug = error.slug ?? type.split('/').pop() ?? '';
@@ -36,10 +43,15 @@ export function resolveEditError(error: unknown, i18n: I18nPort): string {
       return i18n.t('community.thread.errors.readOnly');
     }
     if (slug === 'conflict' || error.problem.status === 409) {
-      return i18n.t('community.thread.errors.locked');
+      return i18n.t(
+        contentHidden ? 'community.thread.errors.hidden' : 'community.thread.errors.locked',
+      );
     }
     if (slug === 'access-denied' || error.problem.status === 403) {
       return i18n.t('community.thread.errors.accessDenied');
+    }
+    if (error.problem.status === 404) {
+      return i18n.t('community.thread.errors.unavailable');
     }
   }
   return i18n.t('community.thread.edit.error');
@@ -238,6 +250,7 @@ export class ThreadModerationCoordinator {
     isReasonRequired: boolean,
     onSuccess: (updated: Partial<ThreadAnswer>) => void,
     onError: (msg: string) => void,
+    isHidden = false,
   ): void {
     this.isUpdatingAnswer.set(true);
 
@@ -259,7 +272,7 @@ export class ThreadModerationCoordinator {
         },
         error: err => {
           this.isUpdatingAnswer.set(false);
-          onError(resolveEditError(err, this.i18n));
+          onError(resolveEditError(err, this.i18n, isHidden));
         },
       });
   }

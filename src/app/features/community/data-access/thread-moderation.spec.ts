@@ -168,6 +168,31 @@ describe('ThreadModerationCoordinator', () => {
       );
     });
 
+    it('tells hidden content apart from locked content on a 409', () => {
+      const i18n = mockI18n as unknown as I18nPort;
+      expect(resolveEditError(makeApiError(409, 'conflict'), i18n, true)).toBe(
+        'community.thread.errors.hidden',
+      );
+      expect(resolveEditError(makeApiError(409, 'conflict'), i18n, false)).toBe(
+        'community.thread.errors.locked',
+      );
+    });
+
+    it('maps a 404 on edit to the content-unavailable message', () => {
+      expect(
+        resolveEditError(makeApiError(404, 'not-found'), mockI18n as unknown as I18nPort),
+      ).toBe('community.thread.errors.unavailable');
+    });
+
+    it('passes the hidden state of the answer to the edit error', () => {
+      mockCommunityService.updateAnswer.mockReturnValue(
+        throwError(() => makeApiError(409, 'conflict')),
+      );
+      const onError = vi.fn();
+      coordinator.submitEditAnswer('ans-1', false, vi.fn(), onError, true);
+      expect(onError).toHaveBeenCalledWith('community.thread.errors.hidden');
+    });
+
     it('resolves delete errors', () => {
       expect(
         resolveDeleteError(makeApiError(409, 'conflict'), mockI18n as unknown as I18nPort),
