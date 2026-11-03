@@ -39,6 +39,7 @@ import {
   CourseGoldenSetsService,
   CourseRubricsService,
   IdempotencyKeys,
+  QUIET_WIRE,
 } from '../../data-access/course-calibration-api';
 
 /** Steps of the wizard, in order. */
@@ -99,8 +100,9 @@ export class CalibrationWizardPageComponent {
 
   readonly courseId = computed(() => this.facade.cohort()?.id);
   readonly canWrite = computed(() => this.facade.canWrite());
-  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId());
-  readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId());
+  // A failed read of either list stops the wizard with a retry (loadFailed): no toast.
+  readonly rubrics = this.rubricsApi.rubricsResource(() => this.courseId(), QUIET_WIRE);
+  readonly goldenSets = this.goldenSetsApi.goldenSetsResource(() => this.courseId(), QUIET_WIRE);
   readonly limits = this.verification.limitsResource(() => this.courseId());
 
   readonly publishedRubrics = computed(() =>

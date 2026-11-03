@@ -2,6 +2,7 @@ import { Provider, computed, inject, signal } from '@angular/core';
 
 import { isInlineType } from './inline-attempt.models';
 import { LanguageCatalogService } from './language-catalog.service';
+import { StackBlockCode, TechnologyBlockCode } from './selection-compatibility';
 import {
   ExecutionFunction,
   SelectionResolution,
@@ -66,6 +67,8 @@ export class FakeTechnologySelectionStore {
   readonly chosenFunction = signal<ExecutionFunction | null>(null);
   readonly stackOptions = signal<readonly WebStackOption[]>([]);
   readonly chosenStackId = signal<string | null>(null);
+  readonly stackBlocks = signal<Readonly<Record<string, StackBlockCode | null>>>({});
+  readonly technologyBlocks = signal<Readonly<Record<string, TechnologyBlockCode | null>>>({});
   readonly stacksState = signal<StackCatalogState>('idle');
   /** How many times a screen asked for the stack catalog. */
   stackReads = 0;

@@ -151,6 +151,29 @@ describe('AttemptPreparingPageComponent', () => {
     expect(query('[data-testid="preparing-retry"]')).not.toBeNull();
   });
 
+  it('shows an unavailable challenge without a waiting promise and with a secondary retry', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    handoff.fail(
+      'Este desafío todavía no está disponible para empezar un intento. Si sigue igual, pedile a tu docente que lo publique.',
+      false,
+      true,
+    );
+    render();
+
+    expect(query('[data-testid="preparing-failure"]')?.textContent).not.toMatch(/minuto/i);
+    const retry = query('[data-testid="preparing-retry"]');
+    expect(retry?.querySelector('.tpi-btn-secondary')).not.toBeNull();
+    expect(retry?.querySelector('.tpi-btn-primary')).toBeNull();
+  });
+
+  it('keeps the retry primary for an ordinary refusal', () => {
+    handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
+    handoff.fail('Ya usaste todos tus intentos');
+    render();
+
+    expect(query('[data-testid="preparing-retry"] .tpi-btn-primary')).not.toBeNull();
+  });
+
   it('offers no Git link for any other refusal, nor after a retry', () => {
     handoff.begin('chal-1', { retry: vi.fn(), leave: vi.fn() });
     handoff.fail('Ya usaste todos tus intentos');

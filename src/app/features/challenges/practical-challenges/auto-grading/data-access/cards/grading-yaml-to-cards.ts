@@ -38,6 +38,14 @@ const SELECT_KEYS = new Set(['classes', 'methods']);
 const SNAKEYAML_INT =
   /^[-+]?(0b[01_]+|0[0-7_]+|0|[1-9][0-9_]*|0x[0-9a-fA-F_]+|[1-9][0-9_]*(:[0-5]?[0-9])+)$/;
 
+/**
+ * Decimal forms of the SnakeYAML 1.1 resolver (plain and leading-dot), e.g. `33.33` or `.5`,
+ * optionally with an exponent. The Sandbox accepts `points` as a decimal (BigDecimal) now, so a
+ * suite's points can be either this or {@link SNAKEYAML_INT}; it never needs sexagesimal or
+ * `.inf`/`.nan`, which a points value could not sensibly be.
+ */
+const SNAKEYAML_FLOAT = /^[-+]?([0-9][0-9_]*\.[0-9_]*|\.[0-9][0-9_]*)([eE][-+]?[0-9]+)?$/;
+
 const NO_SUITES: GradingSuitesRead = { cards: [], unsupported: false };
 const UNSUPPORTED: GradingSuitesRead = { cards: [], unsupported: true };
 
@@ -112,7 +120,7 @@ function suiteToDraft(suite: unknown): TestCardDraft {
     name: optionalText(map.get('name', true)),
     id: optionalText(map.get('id', true)),
     idEdited: true,
-    points: optionalInteger(map.get('points', true)),
+    points: optionalPoints(map.get('points', true)),
     scoring: oneOf<TestCardScoring>(map.get('scoring', true), SCORING_MODES),
     visibility:
       map.get('visibility', true) === undefined
@@ -219,6 +227,30 @@ function optionalInteger(node: unknown): number | null {
     typeof node.value !== 'number' ||
     !Number.isInteger(node.value) ||
     !SNAKEYAML_INT.test(node.source ?? '')
+  ) {
+    throw new UnsupportedSuiteError();
+  }
+  return node.value;
+}
+
+/**
+ * Like {@link optionalInteger}, but for `points`: the Sandbox reads it as a decimal (BigDecimal)
+ * now, so an integer or a plain/leading-dot decimal source both resolve; anything else (text,
+ * sexagesimal, `.inf`/`.nan`) is unsupported.
+ * @param node scalar node, or undefined when the key is missing
+ * @returns its numeric value, null when missing
+ * @throws UnsupportedSuiteError when it is not a number the Sandbox would accept for points
+ */
+function optionalPoints(node: unknown): number | null {
+  if (node === undefined) {
+    return null;
+  }
+  const source = isScalar(node) ? (node.source ?? '') : '';
+  if (
+    !isScalar(node) ||
+    typeof node.value !== 'number' ||
+    !Number.isFinite(node.value) ||
+    !(SNAKEYAML_INT.test(source) || SNAKEYAML_FLOAT.test(source))
   ) {
     throw new UnsupportedSuiteError();
   }

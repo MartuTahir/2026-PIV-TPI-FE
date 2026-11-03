@@ -4,6 +4,7 @@ import {
   GenericBadge,
   GenericButton,
   GenericCallout,
+  GenericEmptyState,
   GenericSkeleton,
   GenericTitle,
 } from '@2026-p4-fe/ui';
@@ -31,6 +32,7 @@ import { ParameterHistoryListComponent } from '../../ui/parameter-history-list/p
     GenericBadge,
     GenericButton,
     GenericCallout,
+    GenericEmptyState,
     GenericSkeleton,
     GenericTitle,
     HelpHintComponent,

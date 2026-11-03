@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { unsavedChangesGuard } from '../../core/guards/unsaved-changes.guard';
 import { TokenStoreService } from '../../core/services/token-store.service';
+import { DesktopOnlyOutletComponent } from '../../core/ui/desktop-gate/desktop-only-outlet.component';
 import { fakeTokenStore, runCanMatchGuard } from '../../testing/route-guard.testing';
 import { RoadmapDataPort } from './data-access/roadmap/roadmap-data.port';
 import { provideSessionRole } from './data-access/session/roadmap-role.testing';
@@ -142,6 +143,32 @@ describe('ROADMAP_ROUTES teacher subtree guard', () => {
   });
 });
 
+describe('ROADMAP_ROUTES 3D views', () => {
+  const shellChildren = (): Route[] =>
+    ROADMAP_ROUTES.find(route => route.path === '' && route.children)?.children ?? [];
+  const desktopOnlyGroup = (): Route | undefined =>
+    shellChildren().find(route => route.component === DesktopOnlyOutletComponent);
+
+  it('keeps the archipelago and the islands behind the desktop-only outlet', () => {
+    expect(desktopOnlyGroup()?.children?.map(route => route.path)).toEqual([
+      'play/:id',
+      'play/:id/:sectionId',
+      'student/play/:sectionId',
+    ]);
+  });
+
+  it('leaves the notice to the roadmap shell, so it does not show twice', () => {
+    expect(desktopOnlyGroup()?.data).toEqual({ gateInParent: true });
+  });
+
+  it('leaves the screens without a 3D view out of the group', () => {
+    const paths = shellChildren().map(route => route.path);
+
+    expect(paths).toContain('student/inventory');
+    expect(paths).toContain('badges/:id');
+  });
+});
+
 describe('course map routing', () => {
   it('mounts the graph editor with the unsaved changes guard and redirects the legacy graph path', async () => {
     const shell = ROADMAP_ROUTES.find(route => route.path === '' && route.children);
@@ -190,4 +217,38 @@ describe('map unsaved changes guard', () => {
       }
     },
   );
+});
+
+@Component({ template: '' })
+class BackpackStub {}
+
+describe('ROADMAP_ROUTES old inventory', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideSpanishI18n(),
+        provideRouter([
+          {
+            path: 'o/:slug',
+            children: [
+              { path: 'roadmap', children: ROADMAP_ROUTES },
+              { path: 'accounting/inventory', component: BackpackStub },
+            ],
+          },
+          { path: 'roadmap', children: ROADMAP_ROUTES },
+          { path: 'accounting/inventory', component: BackpackStub },
+        ]),
+        provideSessionRole('student'),
+      ],
+    });
+  });
+
+  it.each([
+    ['/o/tup/roadmap/student/inventory?course=c-1', '/o/tup/accounting/inventory?course=c-1'],
+    ['/roadmap/student/inventory?course=c-1', '/accounting/inventory?course=c-1'],
+  ])('sends %s to the Economy backpack of the same organization', async (url, target) => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    expect(TestBed.inject(Router).url).toBe(target);
+  });
 });

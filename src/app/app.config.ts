@@ -56,6 +56,8 @@ export const appConfig: ApplicationConfig = {
     ),
     provideAnimationsAsync(),
     provideI18n(),
+    // Creates SystemSettingsService at boot (it injects it), so SYS-01..08 are requested as soon as
+    // the session is restored and every date uses them; it does not wait for them.
     provideSystemLanguage(),
     { provide: TitleStrategy, useExisting: LocalizedTitleStrategy },
     { provide: ErrorHandler, useClass: GlobalErrorHandler },

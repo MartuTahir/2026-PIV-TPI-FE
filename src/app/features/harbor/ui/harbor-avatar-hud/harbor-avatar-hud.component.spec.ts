@@ -1,8 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach } from 'vitest';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // already initialized
+}
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import { sanitizeModularConfig, type AvatarModularConfig } from '../../data-access/avatar-config';
+import { AVATAR_DANCES } from '../../data-access/avatar-dances';
 import { applyArchetype, applyHead, HarborAvatarHudComponent } from './harbor-avatar-hud.component';
 
 describe('applyArchetype', () => {
@@ -65,12 +73,14 @@ describe('HarborAvatarHudComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(HarborAvatarHudComponent);
     fixture.componentRef.setInput('config', sanitizeModularConfig(null));
+    // The harbor, which plays the dance preview, shows the Emotes tab.
+    fixture.componentRef.setInput('showDances', true);
     fixture.detectChanges();
     await fixture.whenStable();
   });
 
-  it('renders the five translated category tabs with pressed state', () => {
-    expect(railTabs()).toHaveLength(5);
+  it('renders the six translated category tabs with pressed state', () => {
+    expect(railTabs()).toHaveLength(6);
     expect(
       railTabs()
         .map(tab => tab.textContent)
@@ -82,9 +92,11 @@ describe('HarborAvatarHudComponent', () => {
 
   it('keeps all categories and options inline without a second close button', () => {
     fixture.componentRef.setInput('embedded', true);
+    fixture.componentRef.setInput('showDances', false);
     fixture.detectChanges();
     expect(root().classList.contains('embedded')).toBe(true);
     expect(root().querySelector('.hud-rail.inline')).not.toBeNull();
+    // A host that does not play the preview has no Emotes tab.
     expect(railTabs()).toHaveLength(5);
     expect(cards().length).toBeGreaterThan(0);
     expect(root().querySelector('.hud-top-bar')).toBeNull();
@@ -160,5 +172,86 @@ describe('HarborAvatarHudComponent', () => {
     expect(arrows).toHaveLength(2);
     expect(arrows[0].getAttribute('aria-label')).toContain('anteriores');
     expect(arrows[1].getAttribute('aria-label')).toContain('siguientes');
+  });
+
+  it('renders the dialogue tab and inputs when showDialogues is enabled', async () => {
+    fixture.componentRef.setInput('showDialogues', true);
+    fixture.componentRef.setInput('dialogues', ['Hola a todos', 'Bienvenidos']);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(railTabs()).toHaveLength(7);
+    const dialogueTab = railTabs().find(tab => tab.textContent?.includes('Diálogo'));
+    expect(dialogueTab).toBeDefined();
+
+    dialogueTab!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const panel = root().querySelector('.hud-dialogue-panel');
+    expect(panel).not.toBeNull();
+
+    const textareas = [
+      ...root().querySelectorAll<HTMLTextAreaElement>('.hud-dialogue-input textarea'),
+    ];
+    expect(textareas).toHaveLength(3);
+    expect(textareas[0].value).toBe('Hola a todos');
+    expect(textareas[1].value).toBe('Bienvenidos');
+    expect(textareas[2].value).toBe('');
+
+    textareas[0].value = 'Nuevo mensaje';
+    textareas[0].dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.dialogues()[0]).toBe('Nuevo mensaje');
+  });
+
+  it('equips a personal dance and requests its preview without changing appearance', () => {
+    const changed: AvatarModularConfig[] = [];
+    const previews: (string | null)[] = [];
+    fixture.componentInstance.configChange.subscribe(value => changed.push(value));
+    fixture.componentInstance.danceRequested.subscribe(value => previews.push(value));
+    railTabs()
+      .find(tab => tab.textContent?.includes('Emotes'))!
+      .click();
+    fixture.detectChanges();
+    expect(cards()).toHaveLength(AVATAR_DANCES.length);
+    cards()
+      .find(card => card.textContent?.includes('Thriller'))!
+      .click();
+    expect(changed[0]).toEqual({ ...sanitizeModularConfig(null), danceId: 'thriller' });
+    expect(previews).toEqual(['thriller']);
+  });
+
+  it('equips and previews every emote, including actions and poses', () => {
+    const changed: AvatarModularConfig[] = [];
+    const previews: (string | null)[] = [];
+    fixture.componentInstance.configChange.subscribe(value => changed.push(value));
+    fixture.componentInstance.danceRequested.subscribe(value => previews.push(value));
+    railTabs()
+      .find(tab => tab.textContent?.includes('Emotes'))!
+      .click();
+    fixture.detectChanges();
+    for (const [index, emote] of AVATAR_DANCES.entries()) {
+      expect(cards()[index].textContent).not.toContain('courses.harbor');
+      cards()[index].click();
+      expect(changed.at(-1)).toEqual({ ...sanitizeModularConfig(null), danceId: emote.id });
+      expect(previews.at(-1)).toBe(emote.id);
+    }
+  });
+
+  it('allows choosing a dance with reduced motion while keeping the preview still', () => {
+    const previews: (string | null)[] = [];
+    fixture.componentRef.setInput('danceReducedMotion', true);
+    fixture.componentInstance.danceRequested.subscribe(value => previews.push(value));
+    railTabs()
+      .find(tab => tab.textContent?.includes('Emotes'))!
+      .click();
+    fixture.detectChanges();
+    cards()
+      .find(card => card.textContent?.includes('Samba'))!
+      .click();
+    expect(previews).toEqual([]);
+    expect(root().textContent).toContain('movimiento reducido');
   });
 });

@@ -1,6 +1,6 @@
 import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 
-import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
+import { skipErrorToast } from '../../../core/http';
 import { ApiError, httpStatusOf } from '../../../core/models/problem-details.model';
 
 /** Fixed engine placeholders: they hide the real cause, so they never reach the user. */
@@ -66,8 +66,9 @@ export function challengeErrorReason(error: unknown): string | null {
 /**
  * Request context for calls whose page shows the failure in place, such as the marketplace
  * sharing refusals on the catalog and the copy failures on the card: the global toast stays
- * quiet, so it neither repeats the engine's English detail nor fires on every copy retry.
+ * quiet, so it neither repeats the engine's English detail nor fires on every copy retry. The
+ * name the challenges give to `skipErrorToast()`, which builds it.
  */
 export function inlineErrors(): HttpContext {
-  return new HttpContext().set(SKIP_ERROR_TOAST, true);
+  return skipErrorToast();
 }

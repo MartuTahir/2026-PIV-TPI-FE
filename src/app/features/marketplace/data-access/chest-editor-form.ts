@@ -2,17 +2,25 @@ import { ItemIconVariant } from '@2026-p4-fe/ui';
 
 import { I18nPort } from '../../../core/i18n';
 import { chestIconOf } from './chest-icon';
+import { ChestEditorAction } from './chest-manage-display';
 import {
   ChestLimitPeriod,
+  ChestPrizeRequest,
   ChestPrizeResponse,
   ChestRarity,
   ChestRarityWeights,
   ChestRequest,
   ChestResponse,
+  ChestStatus,
   DEFAULT_CHEST_RARITY_WEIGHTS,
+  isCoinsPrize,
   suggestRarity,
 } from './chest.models';
-import { MAX_CHEST_PURCHASE_LIMIT } from './market-input-limits';
+import {
+  MAX_CHEST_COIN_PRIZE,
+  MAX_CHEST_PURCHASE_LIMIT,
+  MAX_CHEST_RARITY_WEIGHT,
+} from './market-input-limits';
 
 /**
  * Technical and PRD constraints for course chest fields (US-12002, US-14145, DEC-032).
@@ -31,15 +39,34 @@ export const CHEST_EDITOR_STEPS = ['data', 'prizes', 'rarities', 'review'] as co
 export type ChestEditorStep = (typeof CHEST_EDITOR_STEPS)[number];
 
 /**
- * Representation of one prize entry in the editor state.
+ * Representation of one prize entry in the editor state. An `ITEM` prize names its offer; a
+ * `COINS` prize carries `coinAmount` and no offer (DEC-035 H6).
  */
 export interface ChestEditorPrize {
   readonly id: number;
+  /** `ITEM` when omitted. */
+  readonly kind?: 'ITEM' | 'COINS';
   readonly sourceOfferId: number | null;
+  /** Coins a `COINS` prize gives. */
+  readonly coinAmount?: number | null;
   readonly rarity: ChestRarity;
   readonly suggestedRarity?: ChestRarity | null;
   readonly isCustomRarity?: boolean;
 }
+
+/**
+ * Weight of each rarity as the professor typed it, like `coinPrice`: a field can be empty or out
+ * of range while it is being edited. Read with {@link chestEditorWeights}.
+ */
+export type ChestEditorRarityWeights = { readonly [K in keyof ChestRarityWeights]: string };
+
+/** Keys of the weights, from Common to Legendary, as the columns of the rarities step. */
+export const CHEST_WEIGHT_KEYS: Readonly<Record<ChestRarity, keyof ChestRarityWeights>> = {
+  COMMON: 'common',
+  RARE: 'rare',
+  EPIC: 'epic',
+  LEGENDARY: 'legendary',
+};
 
 /**
  * Unified editor form state holding all fields across the 4 steps (US-14145).
@@ -54,7 +81,7 @@ export interface ChestEditorFormValue {
   readonly limitPeriod: ChestLimitPeriod;
   readonly iconShape: number;
   readonly iconVariant: ItemIconVariant;
-  readonly rarityWeights: ChestRarityWeights;
+  readonly rarityWeights: ChestEditorRarityWeights;
   readonly prizes: readonly ChestEditorPrize[];
 }
 
@@ -73,6 +100,15 @@ export interface ChestDataStepErrors {
  */
 export interface ChestPrizesStepErrors {
   readonly prizes?: string;
+}
+
+/**
+ * Validation errors for the "rarities" step: one per weight out of range, and `draw` when every
+ * weight is valid but no rarity with prizes has weight (tpi-market `ChestRules`, `rarity_weights`).
+ */
+export interface ChestRaritiesStepErrors {
+  readonly weights?: Partial<Record<keyof ChestRarityWeights, string>>;
+  readonly draw?: string;
 }
 
 /**
@@ -95,9 +131,47 @@ export function emptyChestEditorForm(): ChestEditorFormValue {
     limitPeriod: 'DAY',
     iconShape: 1,
     iconVariant: 'default',
-    rarityWeights: { ...DEFAULT_CHEST_RARITY_WEIGHTS },
+    rarityWeights: chestEditorWeightsText(DEFAULT_CHEST_RARITY_WEIGHTS),
     prizes: [],
   };
+}
+
+/** The weights as the fields of the rarities step show them. */
+export function chestEditorWeightsText(weights: ChestRarityWeights): ChestEditorRarityWeights {
+  return {
+    common: String(weights.common),
+    rare: String(weights.rare),
+    epic: String(weights.epic),
+    legendary: String(weights.legendary),
+  };
+}
+
+/**
+ * A typed weight when it is a whole number from 0 to `MAX_CHEST_RARITY_WEIGHT` (tpi-market
+ * `ChestLimits.MAX_RARITY_WEIGHT`), or `null` otherwise: empty, negative, decimal or text.
+ * @param raw what the professor typed
+ * @returns the weight, or `null` when it is not a valid one
+ */
+export function parseChestRarityWeight(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^[0-9]+$/.test(trimmed)) return null;
+  const weight = Number(trimmed);
+  return weight <= MAX_CHEST_RARITY_WEIGHT ? weight : null;
+}
+
+/**
+ * The weights of the form as numbers, or `null` while any of them is not a valid one.
+ * @param form the editor state
+ * @returns the weights, or `null`
+ */
+export function chestEditorWeights(form: ChestEditorFormValue): ChestRarityWeights | null {
+  const common = parseChestRarityWeight(form.rarityWeights.common);
+  const rare = parseChestRarityWeight(form.rarityWeights.rare);
+  const epic = parseChestRarityWeight(form.rarityWeights.epic);
+  const legendary = parseChestRarityWeight(form.rarityWeights.legendary);
+  return common == null || rare == null || epic == null || legendary == null
+    ? null
+    : { common, rare, epic, legendary };
 }
 
 /**
@@ -115,10 +189,12 @@ export function chestEditorFormFromResponse(chest: ChestResponse): ChestEditorFo
     limitPeriod: chest.purchaseLimit?.period ?? 'DAY',
     iconShape: icon.shape,
     iconVariant: icon.variant,
-    rarityWeights: { ...chest.rarityWeights },
+    rarityWeights: chestEditorWeightsText(chest.rarityWeights),
     prizes: chest.prizes.map((prize, index) => ({
       id: index + 1,
-      sourceOfferId: prize.sourceOfferId,
+      ...(isCoinsPrize(prize)
+        ? { kind: 'COINS' as const, sourceOfferId: null, coinAmount: prize.coinAmount ?? null }
+        : { kind: 'ITEM' as const, sourceOfferId: prize.sourceOfferId }),
       rarity: prize.rarity,
       suggestedRarity: prize.suggestedRarity,
       isCustomRarity: prize.rarity !== prize.suggestedRarity,
@@ -149,13 +225,22 @@ export function chestEditorFormToRequest(
     purchaseLimit,
     iconShape: form.iconShape,
     iconVariant: form.iconVariant,
-    rarityWeights: { ...form.rarityWeights },
+    // The rarities step does not let an invalid weight through; one left as it is goes as typed,
+    // and the backend refuses it on its field.
+    rarityWeights: {
+      common: Number(form.rarityWeights.common.trim()),
+      rare: Number(form.rarityWeights.rare.trim()),
+      epic: Number(form.rarityWeights.epic.trim()),
+      legendary: Number(form.rarityWeights.legendary.trim()),
+    },
+    // An item prize without an offer is left out; a coins prize carries its amount and no offer.
     prizes: form.prizes
-      .filter(p => p.sourceOfferId != null)
-      .map(p => ({
-        sourceOfferId: p.sourceOfferId!,
-        rarity: p.rarity,
-      })),
+      .filter(p => isChestEditorCoinsPrize(p) || p.sourceOfferId != null)
+      .map((p): ChestPrizeRequest =>
+        isChestEditorCoinsPrize(p)
+          ? { rewardKind: 'COINS', coinAmount: p.coinAmount ?? undefined, rarity: p.rarity }
+          : { rewardKind: 'ITEM', sourceOfferId: p.sourceOfferId!, rarity: p.rarity },
+      ),
     ...(version !== undefined ? { version } : {}),
   };
 }
@@ -238,13 +323,35 @@ export function isChestDataStepValid(form: ChestEditorFormValue): boolean {
  * @returns the value of each offer id
  */
 export function chestPrizeValues(
-  savedPrizes: readonly Pick<ChestPrizeResponse, 'sourceOfferId' | 'itemValue'>[],
+  savedPrizes: readonly (Pick<ChestPrizeResponse, 'sourceOfferId' | 'itemValue'> &
+    Partial<Pick<ChestPrizeResponse, 'rewardKind'>>)[],
   offers: readonly { readonly id: number; readonly coinPrice: number }[],
 ): ChestPrizeValues {
   const values = new Map<number, number>();
   for (const offer of offers) values.set(offer.id, offer.coinPrice);
-  for (const prize of savedPrizes) values.set(prize.sourceOfferId, prize.itemValue);
+  // Coins prizes have no offer, so they are not keyed here.
+  for (const prize of savedPrizes) {
+    if (!isCoinsPrize(prize)) values.set(prize.sourceOfferId, prize.itemValue);
+  }
   return values;
+}
+
+/** Whether an editor prize is a coins prize (DEC-035 H6). */
+export function isChestEditorCoinsPrize(prize: Pick<ChestEditorPrize, 'kind'>): boolean {
+  return prize.kind === 'COINS';
+}
+
+/**
+ * Coins a typed amount stands for, when it is a whole number from 1 to `MAX_CHEST_COIN_PRIZE`
+ * (tpi-market `ChestLimits.MAX_COIN_PRIZE`), or `null` otherwise.
+ * @param raw what the professor typed
+ * @returns the amount, or `null` when it is not a valid one
+ */
+export function parseChestCoinAmount(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^[0-9]+$/.test(trimmed)) return null;
+  const amount = Number(trimmed);
+  return amount >= 1 && amount <= MAX_CHEST_COIN_PRIZE ? amount : null;
 }
 
 /** The chest price when it is a valid one, or `null` while the professor is typing it. */
@@ -291,6 +398,41 @@ export function addChestEditorPrize(
 }
 
 /**
+ * Adds a coins prize, at the end, in the rarity its amount suggests for the current price, as an
+ * offer of that price would (DEC-031, DEC-035 H6). Unlike an offer, the same amount can be added
+ * more than once. An amount out of range, or a chest that already has {@link MAX_CHEST_PRIZES},
+ * leaves the form as it is.
+ * @param form the editor state
+ * @param amount coins the prize gives, 1 to `MAX_CHEST_COIN_PRIZE`
+ * @returns the new editor state
+ */
+export function addChestEditorCoinsPrize(
+  form: ChestEditorFormValue,
+  amount: number,
+): ChestEditorFormValue {
+  if (form.prizes.length >= MAX_CHEST_PRIZES) return form;
+  if (parseChestCoinAmount(String(amount)) == null) return form;
+  const price = validChestPrice(form);
+  const suggested = price != null ? suggestRarity(amount, price) : null;
+  const id = form.prizes.reduce((max, prize) => Math.max(max, prize.id), 0) + 1;
+  return {
+    ...form,
+    prizes: [
+      ...form.prizes,
+      {
+        id,
+        kind: 'COINS',
+        sourceOfferId: null,
+        coinAmount: amount,
+        rarity: suggested ?? 'COMMON',
+        suggestedRarity: suggested,
+        isCustomRarity: false,
+      },
+    ],
+  };
+}
+
+/**
  * Removes one prize, by its editor id.
  * @param form the editor state
  * @param prizeId editor id of the prize
@@ -318,7 +460,8 @@ export function removeChestEditorOffer(
 }
 
 /**
- * Suggests again the rarity of every prize for the current price (DEC-031). A prize that follows
+ * Suggests again the rarity of every prize for the current price (DEC-031); a coins prize is judged
+ * by its amount. A prize that follows
  * its suggestion moves with it; one whose rarity the professor picked keeps it and only updates
  * the suggestion. While the price is not a valid one, nothing changes.
  * @param form the editor state
@@ -333,7 +476,11 @@ export function resuggestChestRarities(
   if (price == null) return form;
   let changed = false;
   const prizes = form.prizes.map(prize => {
-    const value = prize.sourceOfferId == null ? undefined : values.get(prize.sourceOfferId);
+    const value = isChestEditorCoinsPrize(prize)
+      ? (prize.coinAmount ?? undefined)
+      : prize.sourceOfferId == null
+        ? undefined
+        : values.get(prize.sourceOfferId);
     if (value == null) return prize;
     const suggested = suggestRarity(value, price);
     const rarity = prize.isCustomRarity ? prize.rarity : suggested;
@@ -378,6 +525,116 @@ export function validateChestPrizesStep(
 }
 
 /**
+ * Moves one prize to a rarity the professor picks. Picking its suggestion makes it follow the
+ * price again; any other rarity stays when the price changes (`resuggestChestRarities`). A prize
+ * without a suggestion yet (no valid price) keeps the rarity as picked. Its place in the list,
+ * which is the order tpi-market saves, does not change.
+ * @param form the editor state
+ * @param prizeId editor id of the prize
+ * @param rarity the rarity to move it to
+ * @returns the new editor state, or the same one when nothing changed
+ */
+export function moveChestEditorPrize(
+  form: ChestEditorFormValue,
+  prizeId: number,
+  rarity: ChestRarity,
+): ChestEditorFormValue {
+  const isCustomRarity = (prize: ChestEditorPrize): boolean =>
+    prize.suggestedRarity == null || rarity !== prize.suggestedRarity;
+  return withPrizes(form, prize =>
+    prize.id === prizeId &&
+    (prize.rarity !== rarity || prize.isCustomRarity !== isCustomRarity(prize))
+      ? { ...prize, rarity, isCustomRarity: isCustomRarity(prize) }
+      : prize,
+  );
+}
+
+/**
+ * Puts one prize back in its suggested rarity, so it follows the price again. A prize without a
+ * suggestion yet stays where it is.
+ * @param form the editor state
+ * @param prizeId editor id of the prize
+ * @returns the new editor state, or the same one when nothing changed
+ */
+export function resetChestPrizeRarity(
+  form: ChestEditorFormValue,
+  prizeId: number,
+): ChestEditorFormValue {
+  return withPrizes(form, prize => (prize.id === prizeId ? suggestedPrize(prize) : prize));
+}
+
+/**
+ * Puts every prize back in its suggested rarity.
+ * @param form the editor state
+ * @returns the new editor state, or the same one when nothing changed
+ */
+export function resetAllChestPrizeRarities(form: ChestEditorFormValue): ChestEditorFormValue {
+  return withPrizes(form, suggestedPrize);
+}
+
+/** Whether any prize is out of its suggested rarity, so "Volver a lo sugerido" has work to do. */
+export function hasCustomChestRarities(form: ChestEditorFormValue): boolean {
+  return form.prizes.some(prize => suggestedPrize(prize) !== prize);
+}
+
+/**
+ * Sets the weights back to the defaults of DEC-032 (60/25/12/3). The prizes stay where they are.
+ * @param form the editor state
+ * @returns the new editor state
+ */
+export function resetChestRarityWeights(form: ChestEditorFormValue): ChestEditorFormValue {
+  return { ...form, rarityWeights: chestEditorWeightsText(DEFAULT_CHEST_RARITY_WEIGHTS) };
+}
+
+/**
+ * Validates the "rarities" step: every weight a whole number from 0 to `MAX_CHEST_RARITY_WEIGHT`,
+ * and some rarity with prizes with weight, or there is nothing to draw and tpi-market refuses the
+ * chest (`ChestRules.validate`, `rarity_weights` / `VALIDATION_INVALID_VALUE`).
+ * @param form the editor state
+ * @param i18n translation port; without it the keys are returned
+ * @returns the step errors
+ */
+export function validateChestRaritiesStep(
+  form: ChestEditorFormValue,
+  i18n?: I18nPort | null,
+): ChestRaritiesStepErrors {
+  const t = (key: string, params?: Record<string, string | number>): string =>
+    i18n ? i18n.t(key, params) : key;
+  const weights: Partial<Record<keyof ChestRarityWeights, string>> = {};
+  for (const key of Object.values(CHEST_WEIGHT_KEYS)) {
+    if (parseChestRarityWeight(form.rarityWeights[key]) == null) {
+      weights[key] = t('marketplace.chests.editor.rarities.weightError', {
+        max: MAX_CHEST_RARITY_WEIGHT,
+      });
+    }
+  }
+  if (Object.keys(weights).length > 0) return { weights };
+  const parsed = chestEditorWeights(form)!;
+  const drawable = form.prizes.some(prize => parsed[CHEST_WEIGHT_KEYS[prize.rarity]] > 0);
+  return form.prizes.length > 0 && !drawable
+    ? { draw: t('marketplace.chests.editor.rarities.nothingToDraw') }
+    : {};
+}
+
+/** The prize in its suggested rarity, or the same prize when it already is or has none yet. */
+function suggestedPrize(prize: ChestEditorPrize): ChestEditorPrize {
+  const suggested = prize.suggestedRarity;
+  if (suggested == null) return prize;
+  return prize.rarity === suggested && !prize.isCustomRarity
+    ? prize
+    : { ...prize, rarity: suggested, isCustomRarity: false };
+}
+
+/** Maps the prizes and keeps the same form when none changed. */
+function withPrizes(
+  form: ChestEditorFormValue,
+  map: (prize: ChestEditorPrize) => ChestEditorPrize,
+): ChestEditorFormValue {
+  const prizes = form.prizes.map(map);
+  return prizes.some((prize, index) => prize !== form.prizes[index]) ? { ...form, prizes } : form;
+}
+
+/**
  * Compares two form values to determine if any user changes exist.
  */
 export function isChestEditorDirty(
@@ -385,4 +642,68 @@ export function isChestEditorDirty(
   pristine: ChestEditorFormValue,
 ): boolean {
   return JSON.stringify(current) !== JSON.stringify(pristine);
+}
+
+/**
+ * Step that holds a field the editor marks from a tpi-market refusal (`chestEditorFieldErrors`):
+ * the prizes on Premios, the weights on Rarezas, everything else on Datos.
+ * @param field the editor key of the field
+ * @returns the index of its step
+ */
+export function chestEditorFieldStep(field: string): number {
+  if (field === 'prizes') return CHEST_EDITOR_STEPS.indexOf('prizes');
+  if (field === 'rarityWeights') return CHEST_EDITOR_STEPS.indexOf('rarities');
+  return CHEST_EDITOR_STEPS.indexOf('data');
+}
+
+/** The two buttons of the review step: the main one on the right and the other beside it. */
+export interface ChestEditorActions {
+  readonly primary: ChestEditorAction;
+  readonly secondary: ChestEditorAction;
+}
+
+/**
+ * Actions of the review step by the status of the chest (Taiga #14156): a new chest or a draft is
+ * saved or published; a published one keeps its changes and can be deactivated; a deactivated one
+ * keeps its changes and can be reactivated.
+ * @param status the status of the saved chest, `null` while it is new
+ * @returns the two actions
+ */
+export function chestEditorActions(status: ChestStatus | null): ChestEditorActions {
+  switch (status) {
+    case 'PUBLISHED':
+      return { primary: 'saveChanges', secondary: 'deactivate' };
+    case 'DEACTIVATED':
+      return { primary: 'saveChanges', secondary: 'reactivate' };
+    default:
+      return { primary: 'publish', secondary: 'saveDraft' };
+  }
+}
+
+/**
+ * Editor keys (`chestEditorFieldErrors`) of the fields that differ between two states, so the
+ * error tpi-market gave a field goes away once the professor changes it.
+ * @param before the state before the change
+ * @param after the state after it
+ * @returns the keys of the changed fields
+ */
+export function chestEditorChangedFields(
+  before: ChestEditorFormValue,
+  after: ChestEditorFormValue,
+): readonly string[] {
+  const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+  const changed: string[] = [];
+  if (before.name !== after.name) changed.push('name');
+  if (before.description !== after.description) changed.push('description');
+  if (before.coinPrice !== after.coinPrice) changed.push('coinPrice');
+  if (
+    before.limitEnabled !== after.limitEnabled ||
+    before.limitMax !== after.limitMax ||
+    before.limitPeriod !== after.limitPeriod
+  ) {
+    changed.push('limitMax');
+  }
+  if (!same(before.rarityWeights, after.rarityWeights)) changed.push('rarityWeights');
+  if (!same(before.prizes, after.prizes)) changed.push('prizes');
+  return changed;
 }

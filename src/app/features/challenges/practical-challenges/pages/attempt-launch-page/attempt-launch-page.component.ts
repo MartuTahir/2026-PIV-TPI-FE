@@ -1,4 +1,4 @@
-import { NgTemplateOutlet, formatDate } from '@angular/common';
+import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import {
   ChangeDetectionStrategy,
@@ -26,6 +26,7 @@ import {
   ThemeService,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 
 import { LanguageCatalogService } from '../../data-access/language-catalog.service';
@@ -40,6 +41,7 @@ import { formatTimeLeft, timeLeftUntil } from '../../data-access/deadline-time-l
 import { DOCKER_DIAGNOSTICS, dockerRunTroubles } from '../../data-access/docker-run-help';
 import { deriveLaunchState, isAppConnected, isInstantPassed } from '../../data-access/launch-state';
 import { PracticalChallengesService } from '../../data-access/practical-challenges.service';
+import { mandatoryConditionKind } from '../../data-access/mandatory-conditions';
 import { rendersStatementAsMarkdown } from '../../data-access/statement-preview';
 import { PracticalLaunchHandoff } from '../../data-access/practical-launch-handoff';
 import {
@@ -135,6 +137,7 @@ export const SHELL_IDS: readonly RunCommandShell[] = ['powershell', 'cmd'];
           [markdown]="statementIsMarkdown()"
           [loading]="detailLoading()"
           [failed]="detailFailed()"
+          [mandatoryKind]="mandatoryKind()"
         />
 
         @if (firstLanguageDownload()) {
@@ -256,6 +259,7 @@ export class AttemptLaunchPageComponent {
   private readonly viewport = inject(ViewportService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly regionalFormat = inject(RegionalFormatService);
   protected readonly i18n = inject(I18nPort);
   private readonly injector = inject(Injector);
   private readonly startAgainButton = viewChild<GenericButton, ElementRef<HTMLElement>>(
@@ -448,6 +452,8 @@ export class AttemptLaunchPageComponent {
   readonly statementIsMarkdown = computed(() =>
     rendersStatementAsMarkdown(this.challengeDetail()?.type),
   );
+  /** The requirement every new attempt of this challenge is pinned to, from its exact type. */
+  readonly mandatoryKind = computed(() => mandatoryConditionKind(this.challengeDetail()?.type));
   /** Language, difficulty and modality as chips; empty until the challenge is read. */
   readonly languageCatalog = inject(LanguageCatalogService);
   readonly firstLanguageDownload = computed(() => {
@@ -508,7 +514,7 @@ export class AttemptLaunchPageComponent {
       return null;
     }
     return this.i18n.t('attemptLaunch.deadlineValue', {
-      date: formatDate(deadline, 'dd/MM, HH:mm', this.i18n.locale()),
+      date: this.regionalFormat.dateTime(deadline),
       left: formatTimeLeft(this.i18n, left),
     });
   });
@@ -516,7 +522,7 @@ export class AttemptLaunchPageComponent {
   readonly lastSignalText = computed(() => {
     this.i18n.lang();
     const signalAt = this.status()?.lastSignalAt;
-    return signalAt ? formatDate(signalAt, 'HH:mm:ss', this.i18n.locale()) : null;
+    return signalAt ? this.regionalFormat.timeWithSeconds(signalAt) : null;
   });
   /**
    * The code on screen is no longer valid. The kit countdown can be paused by the student (its own

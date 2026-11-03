@@ -1,9 +1,9 @@
 import { HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, from, map, switchMap } from 'rxjs';
+import { Observable, map, switchMap } from 'rxjs';
 
 import { API } from '../../../core/config/api.config';
-import { HttpGenericService } from '../../../core/http';
+import { HttpGenericService, putFileToPresignedUrl } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import {
   InvitationAvatarUploadRequest,
@@ -56,27 +56,9 @@ export class InvitationService {
     );
   }
 
-  /**
-   * Uploads the picture straight to object storage with native `fetch`: the
-   * target is another origin and must carry no cookies, interceptors or
-   * Authorization header (storage rejects a request with two signatures).
-   * Content-Type has to match the one signed in the first step.
-   */
+  /** Uploads the picture straight to object storage (see `putFileToPresignedUrl`). */
   uploadAvatarBytes(url: string, file: File): Observable<void> {
-    return from(
-      fetch(url, {
-        method: 'PUT',
-        body: file,
-        headers: { 'Content-Type': file.type },
-        credentials: 'omit',
-      }),
-    ).pipe(
-      map(response => {
-        if (!response.ok) {
-          throw new Error(`Avatar upload failed with status ${response.status}`);
-        }
-      }),
-    );
+    return putFileToPresignedUrl(url, file);
   }
 
   /** Full picture upload: presigned url, bytes, and the resulting storage key. */

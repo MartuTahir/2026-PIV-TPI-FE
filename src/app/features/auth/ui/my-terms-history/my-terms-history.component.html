@@ -1,6 +1,6 @@
 <div class="with-hint">
   <generic-disclosure [title]="'myTermsHistory.title' | t">
-    @if (historyResource.isLoading()) {
+    @if (historyResource.isLoading() && !historyResource.value()) {
       <generic-spinner size="sm" [label]="'myTermsHistory.loading' | t" />
     } @else if (historyResource.error()) {
       <generic-callout tone="danger">

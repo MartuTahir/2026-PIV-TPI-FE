@@ -62,7 +62,8 @@ generic-offer-card ::ng-deep .tpi-offer-card {
 }
 
 /* Paused or expired: the art loses its colour, like the mock's paused card. */
-.is-paused .art generic-item-icon {
+.is-paused .art generic-item-icon,
+.is-paused .art app-item-icon-3d {
   filter: grayscale(1);
   opacity: 0.5;
 }

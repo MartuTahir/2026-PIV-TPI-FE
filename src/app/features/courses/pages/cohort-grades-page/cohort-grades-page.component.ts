@@ -33,6 +33,7 @@ import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.direc
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { PermissionsService } from '../../../../core/services/permissions.service';
 import { ToastService } from '../../../../core/services/toast.service';
+import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { ExportService } from '../../../../core/services/export.service';
 import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { CohortGroupsService } from '../../data-access/cohort-groups.service';
@@ -61,10 +62,6 @@ import { CohortGradesTableComponent } from '../../ui/cohort-grades-table/cohort-
 import { CohortGradesToolbarComponent } from '../../ui/cohort-grades-toolbar/cohort-grades-toolbar.component';
 
 const PAGE_SIZE = 10;
-
-/** The professor's manual correction queue, mounted inside the course shell. */
-const correctionsUrl = (cohortId: string): string =>
-  '/courses/' + encodeURIComponent(cohortId) + '/grades/corrections';
 
 const COURSE_STATUSES: CourseGradeStatus[] = ['APPROVED', 'FAILED', 'IN_PROGRESS', 'NOT_STARTED'];
 const CELL_STATES: GradeCellState[] = [
@@ -100,6 +97,7 @@ function isArrowKeyField(target: EventTarget | null): boolean {
   standalone: true,
   imports: [
     AnnouncePaginationDirective,
+    ErrorStateComponent,
     CohortGradeBreakdownComponent,
     GenericButton,
     GenericButtonStyle,
@@ -281,16 +279,34 @@ export class CohortGradesPageComponent {
 
   readonly canCorrectTheory = computed(() => this.permissions.can('correctTheoreticalAnswers'));
 
-  readonly correctionsLink = computed(() => {
-    const cohortId = this.cohortId();
-    return this.canCorrectTheory() && cohortId ? correctionsUrl(cohortId) : null;
-  });
-
   readonly submissionItems = computed<GenericMenuItem[]>(() =>
     this.canCorrect()
       ? this.columns().map(column => ({ id: column.challengeId, label: column.title }))
       : [],
   );
+
+  /** The submissions to review of the course, for who may read the evidence of the attempts. */
+  readonly reviewQueueLink = computed(() => {
+    const cohortId = this.cohortId();
+    return cohortId && this.permissions.can('viewAttemptEvidence')
+      ? '/courses/' + encodeURIComponent(cohortId) + '/review-queue'
+      : null;
+  });
+
+  /**
+   * Recalculating grades is offered for one practical challenge at a time, the one the toolbar filters: it is
+   * the way into the recalculation page that does not depend on having just edited the challenge.
+   */
+  readonly recalculationLink = computed(() => {
+    const challengeId = this.challengeFilter();
+    const column = this.columns().find(candidate => candidate.challengeId === challengeId);
+    return challengeId &&
+      column &&
+      column.contentType !== 'THEORETICAL' &&
+      this.permissions.can('recalculateGrades')
+      ? '/challenges/practical/recalculation/' + encodeURIComponent(challengeId)
+      : null;
+  });
 
   /** How Motor computed the final grade, so the number can be read without guessing. */
   readonly policy = computed<string | null>(() => {

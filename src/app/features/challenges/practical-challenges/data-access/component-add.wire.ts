@@ -94,6 +94,10 @@ export interface ScaffoldPreviewRequest {
     readonly evaluationJson?: string;
     readonly paths: readonly string[];
   };
+  /** Web stack of the new component (`stack_id` on the wire); absent when none was chosen. */
+  readonly stackId?: string;
+  /** Ask for the example endpoints (`include_examples` on the wire); absent when not asked. */
+  readonly includeExamples?: boolean;
 }
 
 /** Body of `POST /challenges/{id}/composition/initial-preview`; its answer is a scaffold preview. */
@@ -214,7 +218,7 @@ export function toCompositionRefs(
  * @param intent what the author asked for
  * @param refs refs of the baseline the editor holds
  * @param draftFiles every file of the draft
- * @returns the request body
+ * @returns the request body, with the stack and the example endpoints only when they were asked
  */
 export function toScaffoldPreviewRequest(
   intent: ComponentAddIntent,
@@ -238,6 +242,8 @@ export function toScaffoldPreviewRequest(
       ...(evaluationJson !== undefined ? { evaluationJson } : {}),
       paths: draftFiles.map(file => file.path),
     },
+    ...(intent.stackId ? { stackId: intent.stackId } : {}),
+    ...(intent.includeExamples ? { includeExamples: true } : {}),
   };
 }
 

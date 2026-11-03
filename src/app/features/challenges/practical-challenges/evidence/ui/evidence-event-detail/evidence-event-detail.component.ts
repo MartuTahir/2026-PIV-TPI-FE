@@ -8,13 +8,21 @@ import {
   GenericDataList,
   GenericEmptyState,
   GenericSpinner,
+  GenericTable,
   GenericText,
   type GenericDataItem,
+  type GenericTableColumn,
+  type GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../../core/format';
 import { I18nPort } from '../../../../../../core/i18n/i18n.port';
 import { TPipe } from '../../../../../../core/i18n/t.pipe';
-import { EvidenceDetailState, toEventDetail } from '../../evidence-event-detail.state';
+import {
+  EvidenceDetailState,
+  toEventDetail,
+  type ConsoleLogEntryDetail,
+} from '../../evidence-event-detail.state';
 import {
   evidenceEventText,
   evidenceEventSummary,
@@ -22,7 +30,13 @@ import {
   evidenceValueText,
 } from '../../evidence-catalog';
 import { EvidenceEventHelpComponent } from '../evidence-event-help/evidence-event-help.component';
-import { ConfidenceLabel, ErasureAuditPayload, TimelineItem } from '../../evidence-panel.models';
+import { evidenceFlagReasonsOf } from '../../data-access/evidence-flag-reasons';
+import {
+  ConfidenceLabel,
+  ErasureAuditPayload,
+  EvidenceFlag,
+  TimelineItem,
+} from '../../evidence-panel.models';
 import { formatEvidenceTimestamp } from '../../evidence-timestamps';
 import { cleanTerminalText } from '../../data-access/terminal-text';
 
@@ -141,6 +155,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     GenericDataList,
     GenericEmptyState,
     GenericSpinner,
+    GenericTable,
     GenericText,
     TPipe,
     EvidenceEventHelpComponent,
@@ -173,6 +188,21 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
         <p>{{ eventSummary() }}</p>
       } @else {
         <p class="detail__explanation">{{ eventHelp() }}</p>
+      }
+      @if (reasons().length > 0) {
+        <generic-callout tone="warning" [title]="'evidencePanel.detail.flagged.title' | t">
+          <ul class="detail__reasons">
+            @for (reason of reasons(); track $index) {
+              <li>
+                <strong>{{ reason.titleKey | t }}</strong>
+                <span>
+                  {{ reason.factsKey ? (reason.factsKey | t: reason.params) : (reason.whyKey | t) }}
+                </span>
+                <span class="detail__limit">{{ reason.limitKey | t }}</span>
+              </li>
+            }
+          </ul>
+        </generic-callout>
       }
       @switch (state()) {
         @case ('loading') {
@@ -478,6 +508,144 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
                   </p>
                 }
               }
+              @case ('egress-blocked') {
+                <dl class="detail__fields">
+                  @if (d.destinationHost) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.destination' | t }}</dt>
+                      <dd class="detail__mono">
+                        {{ d.destinationHost
+                        }}{{ d.destinationPort ? ':' + d.destinationPort : '' }}
+                      </dd>
+                    </div>
+                  }
+                  @if (d.protocol) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.protocol' | t }}</dt>
+                      <dd class="detail__mono">{{ d.protocol }}</dd>
+                    </div>
+                  }
+                  @if (d.count !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.attempts' | t }}</dt>
+                      <dd>{{ d.count }}</dd>
+                    </div>
+                  }
+                  @if (d.origin === 'PREVIEW') {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.surface' | t }}</dt>
+                      <dd>{{ 'evidencePanel.detail.families.preview.surfacePreview' | t }}</dd>
+                    </div>
+                  }
+                </dl>
+                <p class="detail__note" role="note">
+                  {{ 'evidencePanel.detail.families.preview.egressNote' | t }}
+                </p>
+              }
+              @case ('preview-window') {
+                <dl class="detail__fields">
+                  <div class="detail__field">
+                    <dt>{{ 'evidencePanel.detail.families.preview.window' | t }}</dt>
+                    <dd>
+                      {{
+                        (d.opened
+                          ? 'evidencePanel.detail.families.preview.windowOpen'
+                          : 'evidencePanel.detail.families.preview.windowClosed'
+                        ) | t
+                      }}
+                    </dd>
+                  </div>
+                  @if (d.port !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.port' | t }}</dt>
+                      <dd class="detail__mono">{{ d.port }}</dd>
+                    </div>
+                  }
+                  @if (d.durationMs !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('durationMs') }}</dt>
+                      <dd>{{ durationLabel(d.durationMs) }}</dd>
+                    </div>
+                  }
+                </dl>
+                <p class="detail__note" role="note">
+                  {{ 'evidencePanel.detail.families.preview.windowNote' | t }}
+                </p>
+              }
+              @case ('devtools') {
+                <dl class="detail__fields">
+                  <div class="detail__field">
+                    <dt>{{ 'evidencePanel.detail.families.preview.devtools' | t }}</dt>
+                    <dd>
+                      {{
+                        (d.opened
+                          ? 'evidencePanel.detail.families.preview.devtoolsOpen'
+                          : 'evidencePanel.detail.families.preview.devtoolsClosed'
+                        ) | t
+                      }}
+                    </dd>
+                  </div>
+                  @if (d.durationMs !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ fieldLabel('durationMs') }}</dt>
+                      <dd>{{ durationLabel(d.durationMs) }}</dd>
+                    </div>
+                  }
+                </dl>
+                <p class="detail__note" role="note">
+                  {{ 'evidencePanel.detail.families.preview.devtoolsNote' | t }}
+                </p>
+              }
+              @case ('console-summary') {
+                <dl class="detail__fields">
+                  @if (d.errorCount !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.errors' | t }}</dt>
+                      <dd>{{ d.errorCount }}</dd>
+                    </div>
+                  }
+                  @if (d.warningCount !== undefined) {
+                    <div class="detail__field">
+                      <dt>{{ 'evidencePanel.detail.families.preview.warnings' | t }}</dt>
+                      <dd>{{ d.warningCount }}</dd>
+                    </div>
+                  }
+                </dl>
+                @if (d.errors.length > 0) {
+                  <p class="detail__label">
+                    {{ 'evidencePanel.detail.families.preview.mostFrequent' | t }}
+                  </p>
+                  <ul class="detail__files">
+                    @for (error of d.errors; track $index) {
+                      <li class="detail__mono">
+                        {{ error.message }}{{ error.count ? ' (×' + error.count + ')' : '' }}
+                      </li>
+                    }
+                  </ul>
+                }
+              }
+              @case ('console-log') {
+                <generic-table
+                  [caption]="'evidencePanel.detail.families.preview.logTitle' | t"
+                  [columns]="logColumns()"
+                  [rows]="logRows(d.entries)"
+                  rowKey="id"
+                  [compact]="true"
+                  [searchable]="false"
+                  [pageSize]="10"
+                  [rowTone]="logRowTone"
+                />
+                @if (d.dropped > 0) {
+                  <p class="detail__note" role="note">
+                    {{
+                      'evidencePanel.detail.families.preview.logDropped' | t: { count: d.dropped }
+                    }}
+                  </p>
+                }
+                <p class="detail__note" role="note">
+                  {{ 'evidencePanel.detail.families.preview.logNote' | t }}
+                </p>
+              }
               @case ('fields') {
                 <p>{{ 'evidencePanel.detail.unclassifiedContent' | t }}</p>
               }
@@ -688,6 +856,21 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
     .detail__mono {
       font-family: var(--tpi-font-mono, 'IBM Plex Mono', monospace);
     }
+    .detail__reasons {
+      display: grid;
+      gap: var(--space-3);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .detail__reasons li {
+      display: grid;
+      gap: var(--space-1);
+    }
+    .detail__limit {
+      color: var(--tpi-text-secondary);
+      font-size: var(--fs-small);
+    }
     .detail__counts {
       display: flex;
       flex-wrap: wrap;
@@ -732,6 +915,7 @@ const ERASURE_REASON_LABEL_KEYS: Readonly<Record<string, string>> = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EvidenceEventDetailComponent {
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly i18n = inject(I18nPort);
 
   /** What a terminal command or its output says, without the control sequences of the shell. */
@@ -748,6 +932,50 @@ export class EvidenceEventDetailComponent {
 
   /** The payload read, or undefined while it is loading or failed. */
   readonly payload = input<unknown>(undefined);
+
+  /** The columns of the table of console messages, with their translated headers. */
+  protected readonly logColumns = computed<GenericTableColumn[]>(() => {
+    this.i18n.lang();
+    const header = (key: string): string =>
+      this.i18n.t(`evidencePanel.detail.families.preview.logColumns.${key}`);
+    return [
+      { key: 'level', header: header('level') },
+      { key: 'message', header: header('message') },
+      { key: 'count', header: header('count'), align: 'right' },
+      { key: 'origin', header: header('origin') },
+    ];
+  });
+
+  /** One row per distinct message; the level is shown in words, never by color alone. */
+  protected logRows(entries: readonly ConsoleLogEntryDetail[]): GenericTableRow[] {
+    return entries.map((entry, index) => ({
+      id: String(index),
+      level: this.logLevelText(entry.level),
+      message: entry.message ?? '',
+      count: entry.count ?? 1,
+      origin: [entry.sourcePath, entry.line === undefined ? undefined : String(entry.line)]
+        .filter(Boolean)
+        .join(':'),
+      tone: entry.level ?? '',
+    }));
+  }
+
+  /** Errors are tinted danger and warnings gold; the level column says it in words too. */
+  protected readonly logRowTone = (row: GenericTableRow): 'danger' | 'gold' | null =>
+    row['tone'] === 'error' ? 'danger' : row['tone'] === 'warn' ? 'gold' : null;
+
+  private logLevelText(level: string | undefined): string {
+    const known = ['log', 'info', 'warn', 'error', 'debug'];
+    return level !== undefined && known.includes(level)
+      ? this.i18n.t(`evidencePanel.detail.families.preview.logLevels.${level}`)
+      : (level ?? '');
+  }
+
+  /** The signals of the attempt: the ones that point at this event explain why it was flagged. */
+  readonly flags = input<readonly EvidenceFlag[]>([]);
+
+  /** Why this event was flagged, one entry per signal that points at it. */
+  readonly reasons = computed(() => evidenceFlagReasonsOf(this.flags(), this.item().eventId));
 
   /** The permitted erasure audit, or null when absent or unreadable. */
   readonly audit = input<ErasureAuditPayload | null>(null);
@@ -822,7 +1050,7 @@ export class EvidenceEventDetailComponent {
    * @returns the formatted instant, or `?`
    */
   timestamp(value: string | null | undefined): string {
-    return formatEvidenceTimestamp(value, this.i18n.locale());
+    return formatEvidenceTimestamp(value, this.regionalFormat);
   }
 
   /** The detail subtitle: how well the fact is proven. */

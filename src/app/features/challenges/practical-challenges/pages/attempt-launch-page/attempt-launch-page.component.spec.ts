@@ -816,6 +816,25 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       expect(query('[data-testid="statement"] figure')).toBeNull();
     });
 
+    it('tells the student what a bug-fixing or refactoring attempt must meet before starting', () => {
+      for (const type of [ChallengeType.BugFixing, ChallengeType.Refactoring]) {
+        challengeResource.answer.set({ ...challengeDetail, type });
+        render();
+
+        expect(query('app-attempt-requirement-notice')).not.toBeNull();
+      }
+    });
+
+    it('shows no requirement for any other challenge type', () => {
+      challengeResource.answer.set({
+        ...challengeDetail,
+        type: ChallengeType.AlgorithmsWithAutomaticTests,
+      });
+      render();
+
+      expect(query('app-attempt-requirement-notice')).toBeNull();
+    });
+
     it('shows language, difficulty and modality as chips', () => {
       render();
 
@@ -823,7 +842,7 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
         elementOf(fixture).querySelectorAll('.brief-chips generic-badge'),
         chip => chip.textContent?.trim(),
       );
-      expect(chips).toEqual(['Java', 'Dificultad: Básica', 'Código base + tests']);
+      expect(chips).toEqual(['Java', 'Dificultad: Fácil', 'Código base + tests']);
     });
 
     it('shows badge skeletons while the challenge facts load', () => {
@@ -910,7 +929,9 @@ describe('AttemptLaunchPageComponent (G05-HU-57, container mode)', () => {
       render();
 
       const deadline = query('[data-testid="deadline"]');
-      expect(deadline?.textContent).toMatch(/^\d{2}\/\d{2}, \d{2}:\d{2} · faltan 17 días 4 h$/);
+      expect(deadline?.textContent).toMatch(
+        /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} · faltan 17 días 4 h$/,
+      );
       expect(deadline?.querySelector('generic-countdown-timer')).toBeNull();
     });
 

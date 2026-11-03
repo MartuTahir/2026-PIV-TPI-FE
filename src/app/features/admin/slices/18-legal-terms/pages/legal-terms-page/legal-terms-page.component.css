@@ -316,10 +316,6 @@
   margin: 0;
 }
 
-.reading-text {
-  white-space: pre-wrap;
-}
-
 /* "All together" reading: each role's text under its own heading, one after the other. */
 .reading-role + .reading-role {
   margin-top: var(--space-4);

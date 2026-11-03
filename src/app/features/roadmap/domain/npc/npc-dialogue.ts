@@ -16,10 +16,6 @@ export type NpcKind = 'alien' | 'astronaut' | 'mech' | 'adventurer';
 export interface NpcCharacter {
   /** Dictionary key of its name. */
   name: string;
-  /**
-   * Name the teacher gave it, shown as typed instead of the dictionary one (T-69.2: the course's
-   * guide, e.g. «Marta» instead of Hernán). Read it through `npcName`.
-   */
   displayName?: string;
   kind: NpcKind;
   /** File in the space decoration folder (gltf/decoration/space/); empty for an adventurer. */
@@ -177,8 +173,6 @@ export interface NpcChallengeContext {
   /** Annexes of this challenge's stretch: they unlock it. */
   annexes: NpcAnnex[];
   unit: NpcUnitProgress;
-  /** The course's librarian, named by the keepers (T-69.2); Hernán when not given. */
-  librarian?: NpcCharacter;
 }
 
 /** What picking an option does: continue, go to the challenge, leave, or open an annex. */
@@ -192,16 +186,6 @@ export interface NpcLine {
 
 const t = (i18n: I18nPort, key: string, params?: Record<string, string | number>): string =>
   i18n.t(`npc.talk.${key}`, params);
-
-/**
- * Name to show of a character: the one the teacher gave it, or its dictionary name.
- * @param i18n translation port
- * @param character the character
- * @returns its name, ready to show
- */
-export function npcName(i18n: I18nPort, character: NpcCharacter): string {
-  return character.displayName ?? i18n.t(character.name);
-}
 
 const next = (i18n: I18nPort): NpcLine['options'][0] => ({ id: 'next', label: t(i18n, 'next') });
 const bye = (i18n: I18nPort): NpcLine['options'][0] => ({
@@ -344,7 +328,7 @@ export function challengeTalk(i18n: I18nPort, ctx: NpcChallengeContext): NpcLine
   const intro: NpcLine = {
     text: t(i18n, 'intro', {
       greeting: i18n.t(ctx.character.greeting),
-      name: npcName(i18n, ctx.character),
+      name: i18n.t(ctx.character.name),
       kind: t(i18n, ctx.challenge === 'theoretical' ? 'kindTheoretical' : 'kindPractical'),
       title: ctx.challengeTitle,
     }),
@@ -363,7 +347,7 @@ export function afterReadingLine(
   return {
     text: t(i18n, 'afterReading', {
       annex: annexTitle,
-      librarian: npcName(i18n, ctx.librarian ?? LIBRARIAN),
+      librarian: i18n.t(LIBRARIAN.name),
       next: step.text,
     }),
     options: step.options,
@@ -401,7 +385,7 @@ export function librarianTalk(i18n: I18nPort, ctx: LibrarianContext): NpcLine[] 
   const intro: NpcLine = {
     text: t(i18n, 'libraryIntro', {
       greeting: i18n.t(character.greeting),
-      name: npcName(i18n, character),
+      name: i18n.t(character.name),
       section: ctx.sectionTitle,
     }),
     options: [next(i18n)],

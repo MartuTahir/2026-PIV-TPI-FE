@@ -29,7 +29,7 @@ export function platformOrganizationErrorKind(error: unknown): PlatformOrganizat
 }
 
 export type PlatformOrganizationField =
-  'slug' | 'name' | 'initialAdminEmail' | 'allowedEmailDomains' | 'displayName' | 'logoUrl';
+  'slug' | 'name' | 'initialAdminEmail' | 'allowedEmailDomains' | 'displayName' | 'logoKey';
 
 export type PlatformOrganizationFieldErrorCode =
   'required' | 'invalidFormat' | 'tooShort' | 'tooLong' | 'invalid';
@@ -45,7 +45,7 @@ const FIELD_ALIASES: Record<string, PlatformOrganizationField> = {
   initialadminemail: 'initialAdminEmail',
   allowedemaildomains: 'allowedEmailDomains',
   displayname: 'displayName',
-  logourl: 'logoUrl',
+  logokey: 'logoKey',
 };
 
 const CODE_ALIASES: Record<string, PlatformOrganizationFieldErrorCode> = {

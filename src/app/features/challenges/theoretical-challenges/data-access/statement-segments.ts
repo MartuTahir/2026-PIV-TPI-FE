@@ -5,10 +5,22 @@
  * the fence names a language.
  */
 export type StatementSegment =
-  { kind: 'text'; value: string } | { kind: 'code'; lang?: string; value: string };
+  | { kind: 'text'; value: string }
+  | { kind: 'code'; lang?: string; value: string }
+  | { kind: 'reading'; lang: string; value: string };
 
-/** A line that opens a block: three backticks, an optional language tag, nothing else. */
-const OPENING_FENCE = /^[ \t]*```[ \t]*([^\s`]*)[ \t]*$/;
+/**
+ * The tag of a fence that holds a text to read instead of code: ```` ```reading ````, optionally
+ * followed by the language of the passage (```` ```reading en ````) so a reader that speaks
+ * another language announces it right. It is answered about, but it is not code.
+ */
+export const READING_FENCE = 'reading';
+
+/**
+ * A line that opens a block: three backticks, an optional language tag, nothing else. Only the
+ * reading fence takes a second word, the language of its passage.
+ */
+const OPENING_FENCE = /^[ \t]*```[ \t]*([^\s`]*)(?:[ \t]+([A-Za-z-]+))?[ \t]*$/;
 
 /** A line that closes a block: three backticks and nothing else. */
 const CLOSING_FENCE = /^[ \t]*```[ \t]*$/;
@@ -29,14 +41,19 @@ export function parseStatementSegments(statement: string): StatementSegment[] {
   let index = 0;
 
   while (index < lines.length) {
-    const opening = OPENING_FENCE.exec(lines[index]);
+    const match = OPENING_FENCE.exec(lines[index]);
+    const opening = match && (!match[2] || match[1] === READING_FENCE) ? match : null;
     const closing = opening ? findClosingFence(lines, index + 1) : -1;
     if (opening && closing !== -1) {
       pushProse(segments, prose);
       prose = [];
       const value = lines.slice(index + 1, closing).join('\n');
       segments.push(
-        opening[1] ? { kind: 'code', lang: opening[1], value } : { kind: 'code', value },
+        opening[1] === READING_FENCE
+          ? { kind: 'reading', lang: opening[2] ?? '', value: value.trim() }
+          : opening[1]
+            ? { kind: 'code', lang: opening[1], value }
+            : { kind: 'code', value },
       );
       index = closing + 1;
       continue;

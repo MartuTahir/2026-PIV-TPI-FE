@@ -2,7 +2,7 @@
   display: contents;
 }
 
-/* The kit bar lays out the breadcrumb and the actions; this only makes it the sticky shell bar. */
+/* The kit bar lays out the brand and the actions; this only makes it the shell bar. */
 .topbar {
   position: sticky;
   top: 0;
@@ -13,12 +13,9 @@
   border-bottom: var(--border-width) solid var(--border-subtle);
   display: flex;
   align-items: center;
-}
 
-/* The kit bar only sets a min-height: stretch it so its rows center on the whole bar height. */
-.topbar ::ng-deep .tpi-campus-breadcrumb {
-  /* The breadcrumb keeps a bottom margin for page flow; in the bar it would push it off the actions' center. */
-  margin: 0;
+  /* Container queries follow the rendered width under CSS zoom; media queries do not. */
+  container-type: inline-size;
 }
 
 .topbar ::ng-deep .start,
@@ -38,21 +35,43 @@
 .topbar ::ng-deep .bar {
   flex: 1;
   align-self: stretch;
+
+  /* Without this the trail's max-content width is the flex floor and a long breadcrumb widens the page. */
+  min-width: 0;
+}
+
+/* Centered on the whole bar, whatever the brand and the actions measure. */
+.quick-search {
+  position: absolute;
+  inset-inline-start: 50%;
+  top: 50%;
+  width: min(32.5rem, 40vw);
+  transform: translate(-50%, -50%);
 }
 
 .brand {
+  --brand-logo-max-height: 2rem;
+  --brand-align: flex-start;
+
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  min-height: 2rem;
+  max-height: 2.5rem;
   min-width: 0;
-  max-width: min(18rem, 28vw);
+  max-width: min(34rem, 28vw);
   color: var(--text-primary);
   text-decoration: none;
 }
 
+/* With a logo the bar shows only the logo: the name stays as the link's label. */
+.brand ::ng-deep .brand-text.has-logo {
+  display: none;
+}
+
 /* The desktop rail owns the identity; the top bar brand returns when that rail is hidden. */
 @media (width > 820px) {
-  .brand {
+  .topbar:not(.with-brand) .brand {
     display: none;
   }
 }
@@ -60,6 +79,10 @@
 @media (width <= 820px) {
   .brand {
     max-width: 8rem;
+  }
+
+  .quick-search {
+    display: none;
   }
 }
 
@@ -332,4 +355,20 @@ button.menu-item.character-btn:active {
    unread bubble pins on the corner of that frame. */
 .chat-trigger {
   position: relative;
+}
+
+/* At 200% zoom the bar is ~190px wide and the actions alone need ~130px; tighten the gaps and
+   drop the decorative chevron so nothing overflows. The account button keeps its accessible name. */
+@container (width <= 240px) {
+  .topbar ::ng-deep .bar {
+    gap: var(--space-1);
+  }
+
+  .actions {
+    gap: var(--space-1);
+  }
+
+  .chev {
+    display: none;
+  }
 }

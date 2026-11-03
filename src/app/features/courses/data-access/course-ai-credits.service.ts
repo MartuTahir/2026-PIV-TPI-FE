@@ -6,24 +6,32 @@ import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 import { HttpGenericService } from '../../../core/http';
 import { SKIP_ERROR_TOAST } from '../../../core/interceptors/auth.interceptor';
 import type {
+  StudentCreditHistory,
+  StudentCreditSummary,
+} from '../../../shared/ai-credits/data-access/ai-credit.models';
+import type {
   CoursePool,
   CourseCreditScope,
   CourseCreditQuery,
   CourseCreditStudentQuery,
   CourseCreditHistoryQuery,
+  MyCreditHistoryQuery,
   ProfessorCreditSummary,
   ProfessorCreditStudent,
   ProfessorCreditStudentPage,
   ProfessorCreditHistory,
 } from './course-ai-credit.models';
 
-/** Four read-only cohort endpoints. Never calls ADMIN or budget mutation APIs. */
 /**
  * Students per credit page: the contract maximum, so a course of about 150 students loads in two
  * reads and the pages can search, sort and paginate every student on the client.
  */
 const STUDENTS_PAGE_LIMIT = '100';
 
+/**
+ * Read-only credit endpoints: the pool and the four professor projections of a cohort, and the
+ * student's own balance and history. Never calls ADMIN or budget mutation APIs.
+ */
 @Injectable({ providedIn: 'root' })
 export class CourseAiCreditsService {
   private readonly http = inject(HttpGenericService);
@@ -36,6 +44,49 @@ export class CourseAiCreditsService {
       return q?.subjectId && q.cohortId
         ? {
             url: '/llm/courses/' + encodeURIComponent(q.cohortId) + '/ai-budget/credits',
+            context: this.quiet(),
+          }
+        : undefined;
+    });
+  }
+  /**
+   * The signed-in student's own credits in a course (`GET /me/ai-consumption`). The identity comes
+   * from the session, so no student id is sent, and the answer has no USD.
+   */
+  myCreditsResource(
+    cohortId: () => string | undefined,
+  ): HttpResourceRef<StudentCreditSummary | undefined> {
+    return this.http.resource<StudentCreditSummary>(() => {
+      const id = cohortId();
+      return id
+        ? {
+            url: '/llm/me/ai-consumption',
+            params: { course_cohort_id: id },
+            context: this.quiet(),
+          }
+        : undefined;
+    });
+  }
+  /**
+   * One page of the signed-in student's own history (`GET /me/ai-consumption/history`): postings or
+   * reservation states, by opaque cursor. Like the summary, it carries no student id and no USD.
+   */
+  myHistoryResource(
+    query: () => MyCreditHistoryQuery | undefined,
+  ): HttpResourceRef<StudentCreditHistory | undefined> {
+    return this.http.resource<StudentCreditHistory>(() => {
+      const q = query();
+      return q
+        ? {
+            url: '/llm/me/ai-consumption/history',
+            params: {
+              course_cohort_id: q.cohortId,
+              view: q.view,
+              limit: '20',
+              ...(q.from ? { from: q.from } : {}),
+              ...(q.to ? { to: q.to } : {}),
+              ...(q.cursor !== undefined ? { cursor: q.cursor } : {}),
+            },
             context: this.quiet(),
           }
         : undefined;
