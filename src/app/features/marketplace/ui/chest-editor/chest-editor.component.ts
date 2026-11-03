@@ -32,6 +32,7 @@ import {
   addChestEditorCoinsPrize,
   addChestEditorPrize,
   chestEditorActions,
+  chestEditorChangedFields,
   chestEditorFieldStep,
   chestEditorFormFromResponse,
   chestEditorFormToRequest,
@@ -143,6 +144,9 @@ export class ChestEditorComponent {
   readonly reloaded = input(false);
 
   readonly cancelled = output<void>();
+
+  /** The fields tpi-market refused, until the professor changes each one. */
+  readonly fieldErrors = linkedSignal<ApiFieldErrors>(() => this.serverErrors());
   /** Save, publish or change the status of the chest; the page runs it. */
   readonly submitted = output<ChestEditorSubmit>();
   /** "Recargar cofre" after a conflict. */
@@ -338,6 +342,16 @@ export class ChestEditorComponent {
         this.focusStep();
       });
     });
+    // A failure or a reload moves the focus to what it says: the pressed button is disabled or
+    // gone by then, and the focus would fall to the page. A refused field takes it instead.
+    effect(() => {
+      const shown = this.saveError() !== null || this.reloaded();
+      if (!shown || untracked(() => Object.keys(this.serverErrors()).length > 0)) return;
+      afterNextRender(
+        () => this.host.nativeElement.querySelector<HTMLElement>('[data-save-feedback]')?.focus(),
+        { injector: this.injector },
+      );
+    });
   }
 
   /** Text of an action button: what it does, or what it is doing while it runs. */
@@ -409,7 +423,7 @@ export class ChestEditorComponent {
       const { prizes: _prizes, rarityWeights: _weights, ...rest } = changes;
       changes = rest;
     }
-    this.value.update(current => {
+    this.change(current => {
       const next = { ...current, ...changes };
       // A new price suggests the rarities again, except in a chest whose prizes are fixed.
       return changes.coinPrice !== undefined && !this.frozen()
@@ -421,7 +435,7 @@ export class ChestEditorComponent {
   /** Adds the offer as a prize, or takes it out when it already is one. */
   toggleOffer(offerId: number): void {
     if (this.frozen()) return;
-    this.value.update(current =>
+    this.change(current =>
       current.prizes.some(prize => prize.sourceOfferId === offerId)
         ? removeChestEditorOffer(current, offerId)
         : addChestEditorPrize(current, offerId, this.prizeValues()),
@@ -431,12 +445,24 @@ export class ChestEditorComponent {
   /** Adds a coins prize of the typed amount (DEC-035 H6). */
   addCoinsPrize(amount: number): void {
     if (this.frozen()) return;
-    this.value.update(current => addChestEditorCoinsPrize(current, amount));
+    this.change(current => addChestEditorCoinsPrize(current, amount));
   }
 
   removePrize(prizeId: number): void {
     if (this.frozen()) return;
-    this.value.update(current => removeChestEditorPrize(current, prizeId));
+    this.change(current => removeChestEditorPrize(current, prizeId));
+  }
+
+  /** Changes the form and drops the refusal of every field that changed. */
+  private change(update: (current: ChestEditorFormValue) => ChestEditorFormValue): void {
+    const before = this.value();
+    this.value.update(update);
+    const changed = chestEditorChangedFields(before, this.value());
+    if (changed.some(field => field in this.fieldErrors())) {
+      this.fieldErrors.update(errors =>
+        Object.fromEntries(Object.entries(errors).filter(([field]) => !changed.includes(field))),
+      );
+    }
   }
 
   next(): void {

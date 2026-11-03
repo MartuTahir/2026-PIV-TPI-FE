@@ -8439,7 +8439,7 @@
             "saveChanges": "The changes were not saved. Try again in a few seconds."
           },
           "versionConflict": "Someone saved changes to this chest while you were editing it. Reload it to see the current version: what you changed here was not saved.",
-          "stateConflict": "The status of the chest changed while you were editing it, so it cannot be saved like this. Reload it to see how it is now: what you changed here was not saved.",
+          "stateConflict": "Someone published, deactivated or reactivated the chest while you had it open. Reload it to see how it is now: if you had changed something here, it was not saved.",
           "savedNote": "The changes were saved, though.",
           "fieldsRejected": "The Market did not accept some of the data. We marked it on its step: fix it and try again.",
           "fieldRejected": "The Market did not accept this value. Check it and try again.",

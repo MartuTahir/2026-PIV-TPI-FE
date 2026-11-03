@@ -4,50 +4,57 @@
       <generic-stepper [steps]="steps()" [currentIndex]="step()" (stepClick)="goTo($event.index)" />
 
       @if (saveError(); as error) {
-        <generic-callout
-          tone="danger"
-          [title]="'marketplace.chests.editor.review.failedTitle.' + error.action | t"
-        >
-          <p class="callout-text">
-            {{ error.message }}
-            @if (error.saved) {
-              {{ 'marketplace.chests.editor.review.savedNote' | t }}
-            }
-          </p>
-          @if (error.refusedPrizes.length > 0) {
+        <!-- The editor moves the focus here when an action fails or the chest is reloaded. -->
+        <div class="save-feedback" tabindex="-1" data-save-feedback>
+          <generic-callout
+            tone="danger"
+            [title]="'marketplace.chests.editor.review.failedTitle.' + error.action | t"
+          >
             <p class="callout-text">
-              {{
-                'marketplace.chests.editor.review.refusedPrizes'
-                  | t: { names: error.refusedPrizes.join(', ') }
-              }}
+              {{ error.message }}
+              @if (error.saved) {
+                {{ 'marketplace.chests.editor.review.savedNote' | t }}
+              }
             </p>
-          }
-          @if (error.recovery) {
-            <generic-button
-              action
-              variant="ghost"
-              size="sm"
-              [disabled]="isBusy()"
-              (click)="recover()"
-            >
-              {{
-                (busy() === 'reload'
-                  ? 'marketplace.chests.editor.review.actions.reloading'
-                  : error.recovery === 'reload'
-                    ? 'marketplace.chests.editor.review.reload'
-                    : 'marketplace.manage.retry'
-                ) | t
-              }}
-            </generic-button>
-          }
-        </generic-callout>
+            @if (error.refusedPrizes.length > 0) {
+              <p class="callout-text">
+                {{
+                  'marketplace.chests.editor.review.refusedPrizes'
+                    | t: { names: error.refusedPrizes.join(', ') }
+                }}
+              </p>
+            }
+            @if (error.recovery) {
+              <generic-button
+                action
+                variant="ghost"
+                size="sm"
+                [disabled]="isBusy()"
+                (click)="recover()"
+              >
+                {{
+                  (busy() === 'reload'
+                    ? 'marketplace.chests.editor.review.actions.reloading'
+                    : error.recovery === 'reload'
+                      ? 'marketplace.chests.editor.review.reload'
+                      : 'marketplace.manage.retry'
+                  ) | t
+                }}
+              </generic-button>
+            }
+          </generic-callout>
+        </div>
       } @else if (reloaded()) {
-        <generic-callout
-          tone="warning"
-          [title]="'marketplace.chests.editor.review.reloadedTitle' | t"
-        >
-          <p class="callout-text">{{ 'marketplace.chests.editor.review.reloadedMessage' | t }}</p>
-        </generic-callout>
+        <div class="save-feedback" tabindex="-1" data-save-feedback>
+          <generic-callout
+            tone="warning"
+            [title]="'marketplace.chests.editor.review.reloadedTitle' | t"
+          >
+            <p class="callout-text">
+              {{ 'marketplace.chests.editor.review.reloadedMessage' | t }}
+            </p>
+          </generic-callout>
+        </div>
       }
 
       @switch (step()) {
@@ -57,7 +64,7 @@
               [form]="value()"
               [isFrozen]="frozen()"
               [touched]="dataStepTouched()"
-              [serverErrors]="serverErrors()"
+              [serverErrors]="fieldErrors()"
               (formChange)="patch($event)"
             />
           </fieldset>

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { chestEditorActions, chestEditorFieldStep } from './chest-editor-form';
+import {
+  chestEditorActions,
+  chestEditorChangedFields,
+  chestEditorFieldStep,
+  emptyChestEditorForm,
+} from './chest-editor-form';
 import { ChestStatus } from './chest.models';
 
 describe('chest editor form: review step (#14156)', () => {
@@ -22,5 +27,20 @@ describe('chest editor form: review step (#14156)', () => {
     ['rarityWeights', 2],
   ])('opens %s on step %i', (field, step) => {
     expect(chestEditorFieldStep(field)).toBe(step);
+  });
+
+  it('names the refusable fields that changed', () => {
+    const before = emptyChestEditorForm();
+    expect(chestEditorChangedFields(before, before)).toEqual([]);
+    expect(
+      chestEditorChangedFields(before, { ...before, coinPrice: '5', limitPeriod: 'WEEK' }),
+    ).toEqual(['coinPrice', 'limitMax']);
+    expect(
+      chestEditorChangedFields(before, {
+        ...before,
+        rarityWeights: { ...before.rarityWeights, rare: '1' },
+        prizes: [{ id: 1, sourceOfferId: 3, rarity: 'COMMON' }],
+      }),
+    ).toEqual(['rarityWeights', 'prizes']);
   });
 });

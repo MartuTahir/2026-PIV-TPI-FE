@@ -4,6 +4,7 @@ import {
   GenericBadge,
   GenericDataItem,
   GenericDataList,
+  GenericDataValue,
   GenericIcon,
   GenericSectionCard,
 } from '@2026-p4-fe/ui';
@@ -22,7 +23,7 @@ import { chestRarityLabelKey } from '../../../chest-rarity';
 
 /**
  * Step 4 (Revisar) of the chest editor wizard (Taiga #14156).
- * Left, the summary of the chest and the average value of a draw, as the chest detail shows them;
+ * Left, the summary of the chest with the average value of a draw, as the chest detail shows them;
  * right, at full height, the warnings tpi-market will answer for it (`chestEditorWarnings`). To
  * change something the professor goes back with the stepper. Saving and publishing are the
  * editor's buttons below, not part of this step.
@@ -30,7 +31,14 @@ import { chestRarityLabelKey } from '../../../chest-rarity';
 @Component({
   selector: 'app-chest-step-review',
   standalone: true,
-  imports: [GenericBadge, GenericDataList, GenericIcon, GenericSectionCard, TPipe],
+  imports: [
+    GenericBadge,
+    GenericDataList,
+    GenericDataValue,
+    GenericIcon,
+    GenericSectionCard,
+    TPipe,
+  ],
   templateUrl: './chest-step-review.component.html',
   styleUrl: './chest-step-review.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,10 +62,16 @@ export class ChestStepReviewComponent {
     const t = (key: string, params?: Record<string, string | number>): string =>
       this.i18n.t(key, params);
     return [
-      { label: t('marketplace.chests.manage.form.nameLabel'), value: form.name.trim(), wide: true },
+      { label: t('marketplace.chests.manage.form.nameLabel'), value: form.name.trim() },
       {
         label: t('marketplace.chests.manage.form.priceLabel'),
         value: formatCoinAmount(this.i18n, Number(form.coinPrice.trim())),
+      },
+      // Drawn by its own template, with the share of the price and the badge.
+      {
+        key: 'average',
+        label: t('marketplace.chests.manage.detail.groups.averageLabel'),
+        value: this.averageView()?.value ?? '',
       },
       {
         label: t('marketplace.chests.manage.detail.statusTitle'),

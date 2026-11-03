@@ -49,6 +49,16 @@
   margin: 0;
 }
 
+/* Takes the focus after a failure or a reload (tabindex="-1"): visible only for the keyboard. */
+.save-feedback:focus {
+  outline: none;
+}
+
+.save-feedback:focus-visible {
+  outline: 2px solid var(--tpi-primary);
+  outline-offset: 3px;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

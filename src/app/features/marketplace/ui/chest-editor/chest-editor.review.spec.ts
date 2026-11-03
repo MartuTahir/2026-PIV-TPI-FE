@@ -348,4 +348,40 @@ describe('ChestEditorComponent: review step and actions (#14156)', () => {
       expect.objectContaining({ rewardKind: 'COINS', coinAmount: 1500 }),
     ]);
   });
+
+  it('drops the refusal of a field once the professor changes it', () => {
+    toReview(1);
+    fixture.componentRef.setInput('serverErrors', {
+      coinPrice: 'El Mercado no aceptó este valor. Revisalo y probá de nuevo.',
+      name: 'El Mercado no aceptó este valor. Revisalo y probá de nuevo.',
+    });
+    fixture.detectChanges();
+
+    component.patch({ coinPrice: '120' });
+    fixture.detectChanges();
+
+    expect(Object.keys(component.fieldErrors())).toEqual(['name']);
+  });
+
+  it('moves the focus to the failure, and to the notice once reloaded', async () => {
+    toReview(1);
+    fixture.componentRef.setInput('saveError', {
+      action: 'saveDraft',
+      message: 'x',
+      recovery: 'retry',
+      saved: false,
+      refusedPrizes: [],
+    } satisfies ChestEditorSaveError);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement?.hasAttribute('data-save-feedback')).toBe(true);
+
+    fixture.componentRef.setInput('saveError', null);
+    fixture.componentRef.setInput('reloaded', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement?.textContent).toContain('Cargamos la versión guardada del cofre');
+  });
 });

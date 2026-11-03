@@ -679,3 +679,31 @@ export function chestEditorActions(status: ChestStatus | null): ChestEditorActio
       return { primary: 'publish', secondary: 'saveDraft' };
   }
 }
+
+/**
+ * Editor keys (`chestEditorFieldErrors`) of the fields that differ between two states, so the
+ * error tpi-market gave a field goes away once the professor changes it.
+ * @param before the state before the change
+ * @param after the state after it
+ * @returns the keys of the changed fields
+ */
+export function chestEditorChangedFields(
+  before: ChestEditorFormValue,
+  after: ChestEditorFormValue,
+): readonly string[] {
+  const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+  const changed: string[] = [];
+  if (before.name !== after.name) changed.push('name');
+  if (before.description !== after.description) changed.push('description');
+  if (before.coinPrice !== after.coinPrice) changed.push('coinPrice');
+  if (
+    before.limitEnabled !== after.limitEnabled ||
+    before.limitMax !== after.limitMax ||
+    before.limitPeriod !== after.limitPeriod
+  ) {
+    changed.push('limitMax');
+  }
+  if (!same(before.rarityWeights, after.rarityWeights)) changed.push('rarityWeights');
+  if (!same(before.prizes, after.prizes)) changed.push('prizes');
+  return changed;
+}

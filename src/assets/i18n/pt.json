@@ -8439,7 +8439,7 @@
             "saveChanges": "As alterações não foram salvas. Tente de novo em alguns segundos."
           },
           "versionConflict": "Alguém salvou alterações neste baú enquanto você o editava. Recarregue-o para ver a versão atual: o que você mudou aqui não foi salvo.",
-          "stateConflict": "O estado do baú mudou enquanto você o editava, e assim não pode ser salvo. Recarregue-o para ver como ficou: o que você mudou aqui não foi salvo.",
+          "stateConflict": "Alguém publicou, desativou ou reativou o baú enquanto você o tinha aberto. Recarregue-o para ver como ficou: se você tinha mudado algo aqui, não foi salvo.",
           "savedNote": "As alterações, sim, foram salvas.",
           "fieldsRejected": "O Mercado não aceitou alguns dados. Marcamos na sua etapa: corrija-os e tente de novo.",
           "fieldRejected": "O Mercado não aceitou este valor. Revise-o e tente de novo.",

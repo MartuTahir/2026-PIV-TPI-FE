@@ -16,42 +16,34 @@
   color: var(--tpi-text-secondary);
 }
 
-/* Summary and average value on the left; the warnings at full height on the right (mockup
-   "Armar cofre", Review step). */
+/* The summary, with the average value as one more fact, on the left; the warnings at full height
+   on the right (mockup "Armar cofre", Review step). The summary takes two thirds, so its facts
+   fit in two columns from 1280px on and the step does not scroll at 1366x768 (CA3). */
 .review {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: stretch;
   min-width: 0;
 }
 
-@media (width <= 75rem) {
+@media (width <= 48rem) {
   .review {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.review-side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
 }
 
 .average {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
+  gap: var(--space-1) var(--space-2);
 }
 
 .average-coins {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: var(--fs-h3);
   font-weight: 600;
   color: var(--tpi-text);
 }
@@ -62,18 +54,24 @@
   color: var(--tpi-text-secondary);
 }
 
-/* A chest with many warnings scrolls inside its card, so the page does not grow (CA3). */
 .checks {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-height: 22rem;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
   font-size: var(--fs-small);
   line-height: 1.4;
+}
+
+/* Beside the summary, a chest with many warnings scrolls inside its card, so the page does not
+   grow (CA3). On a phone the page scrolls anyway, and a second scroll would only get in the way. */
+@media (width > 48rem) {
+  .checks {
+    max-height: 14rem;
+    overflow-y: auto;
+  }
 }
 
 .check {

@@ -144,7 +144,7 @@ describe('chest manage display', () => {
         problem(409, 'chest-state-conflict', 'MARKET_CHEST_STATE_CONFLICT'),
       );
       expect(failure.recovery).toBe('reload');
-      expect(failure.message).toContain('El estado del cofre cambi');
+      expect(failure.message).toContain('desactivó o reactivó el cofre');
     });
 
     it('offers to retry without connection', () => {
