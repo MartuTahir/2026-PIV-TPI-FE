@@ -19869,6 +19869,21 @@
     "grades": {
       "heading": "Grades",
       "intro": "Computed by the Challenge Engine.",
+      "annul": {
+        "action": "Cancel attempt",
+        "actionNamed": "Cancel {{ attempt }} of {{ challenge }}",
+        "title": "Cancel attempt",
+        "subtitle": "{{ challenge }} · {{ attempt }}",
+        "warning": "The attempt closes as cancelled. It cannot be reopened; coins, experience and items already granted are kept.",
+        "reason": "Reason",
+        "reasonPlaceholder": "Explain why you are cancelling this attempt.",
+        "reasonRequired": "Write the reason.",
+        "confirm": "Cancel attempt",
+        "cancelling": "Cancelling…",
+        "errorTitle": "The attempt could not be cancelled",
+        "failed": "The attempt could not be cancelled.",
+        "done": "Attempt cancelled."
+      },
       "policy": "Final grade: {{ rule }}; passes above {{ threshold }}.",
       "rule": {
         "AVERAGE_MANDATORY": "average of the mandatory challenges",

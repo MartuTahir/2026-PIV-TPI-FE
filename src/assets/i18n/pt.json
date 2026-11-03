@@ -19869,6 +19869,21 @@
     "grades": {
       "heading": "Avaliações",
       "intro": "Calculadas pelo Motor de Desafios.",
+      "annul": {
+        "action": "Cancelar tentativa",
+        "actionNamed": "Cancelar {{ attempt }} de {{ challenge }}",
+        "title": "Cancelar tentativa",
+        "subtitle": "{{ challenge }} · {{ attempt }}",
+        "warning": "A tentativa fecha como cancelada. Não pode ser reaberta; as moedas, a experiência e os itens já concedidos são mantidos.",
+        "reason": "Motivo",
+        "reasonPlaceholder": "Explique por que você está cancelando esta tentativa.",
+        "reasonRequired": "Escreva o motivo.",
+        "confirm": "Cancelar tentativa",
+        "cancelling": "Cancelando…",
+        "errorTitle": "Não foi possível cancelar a tentativa",
+        "failed": "Não foi possível cancelar a tentativa.",
+        "done": "Tentativa cancelada."
+      },
       "policy": "Nota final: {{ rule }}; aprova com mais de {{ threshold }}.",
       "rule": {
         "AVERAGE_MANDATORY": "média dos desafios obrigatórios",
