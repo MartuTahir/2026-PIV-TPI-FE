@@ -39,7 +39,7 @@ import { RoadmapStore } from '../../../roadmap/data-access/roadmap/roadmap.store
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MarkContentReadComponent {
-  private readonly store = inject(RoadmapStore);
+  private readonly store = inject(RoadmapStore, { optional: true });
   private readonly auth = inject(AuthService);
 
   readonly courseCohortId = input<string | undefined>();
@@ -53,14 +53,14 @@ export class MarkContentReadComponent {
   readonly nodes = computed(() => {
     const contentId = this.contentId();
     const url = this.externalUrl();
-    if (!this.isStudent() || !contentId) return [];
+    if (!this.store || !this.isStudent() || !contentId) return [];
     return withSubsections(this.store.sections())
       .flatMap(section => section.activities)
       .filter(node => node.contentId === contentId || (!!url && node.resourceUrl === url));
   });
 
   readonly pendingIds = computed(() => {
-    const completed = this.store.completedNodeIds();
+    const completed = this.store?.completedNodeIds() ?? new Set<string>();
     return this.nodes()
       .map(node => node.id)
       .filter(id => !completed.has(id));
@@ -70,11 +70,11 @@ export class MarkContentReadComponent {
     // Opened straight from a link, the roadmap of the course is not loaded yet.
     effect(() => {
       const id = this.courseCohortId();
-      if (id && this.isStudent()) untracked(() => this.store.ensureOpen(id));
+      if (id && this.isStudent()) untracked(() => this.store?.ensureOpen(id));
     });
   }
 
   markRead(): void {
-    for (const id of this.pendingIds()) this.store.markContentRead(id);
+    for (const id of this.pendingIds()) this.store?.markContentRead(id);
   }
 }
