@@ -15,6 +15,7 @@ import {
   GenericTitle,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../../core/format';
 import { I18nPort, TPipe } from '../../../../../core/i18n';
 import { inlineErrors } from '../../../data-access/challenge-error-message';
 import { challengeLoadErrorKey } from '../../../data-access/challenge-page-errors';
@@ -194,6 +195,7 @@ export class MyQuizzesPageComponent {
   private readonly service = inject(ChallengesService);
   private readonly router = inject(Router);
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   readonly pageSize = PAGE_SIZE;
 
@@ -266,7 +268,7 @@ export class MyQuizzesPageComponent {
       return this.i18n.t('teacherCatalog.noDueDate');
     }
     const unavailable = this.i18n.t('teacherCatalog.unavailableDate');
-    return formatChallengeDate(item.dueDate, unavailable, unavailable, this.i18n.lang());
+    return formatChallengeDate(item.dueDate, unavailable, unavailable, this.regionalFormat);
   }
 
   /**

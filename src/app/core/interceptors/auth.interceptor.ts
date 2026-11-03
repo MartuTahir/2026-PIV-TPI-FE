@@ -36,9 +36,13 @@ import { SILENT_AUTH_CHECK } from './auth-context.tokens';
 
 export { SILENT_AUTH_CHECK } from './auth-context.tokens';
 
-/** Types the component itself is expected to show inline (form errors, countdowns). */
+/**
+ * Types only the screen that asked can explain (a specific flow's codes). The generic ones that any
+ * request can get (`validation`, `access-denied`, `too-many-attempts`) are not here: they are
+ * toasted unless the request carries `skipErrorToast()`, so a screen that shows them itself says so
+ * and one that does not still tells the person something.
+ */
 const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
-  'validation',
   'whitelist-request-expired',
   'invalid-code',
   'invalid-credentials',
@@ -48,13 +52,11 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'already-registered-other-role',
   'last-admin',
   'invalid-transition',
-  'too-many-attempts',
   'duplicate-legajo',
   'duplicate-roster-entry',
   'invalid-invitation',
   'invitation-locked',
   'course-unavailable',
-  'access-denied',
   'invalid-audience',
   'route-not-found',
   'email-not-whitelisted',
@@ -70,6 +72,7 @@ const INLINE_HANDLED: ReadonlySet<ErrorTypeSlug> = new Set([
   'provider-invalid-identity',
   'secondary-email-taken',
   'institutional-email',
+  'same-as-main-email',
   'secondary-already-verified',
   'secondary-not-found',
   'pending-mismatch',
@@ -237,7 +240,7 @@ function readProblemBody(body: unknown): unknown {
 export const SKIP_SERVICE_UNAVAILABLE_RETRY = new HttpContextToken<boolean>(() => false);
 
 /** Longest wait the automatic 503 retry will honour, in seconds. */
-const MAX_RETRY_AFTER_SECONDS = 30;
+export const MAX_RETRY_AFTER_SECONDS = 30;
 
 /**
  * Keeps `Retry-After` available to the authoring flows that read it (the silent
@@ -359,7 +362,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     switch (slug) {
       case 'session-closed':
       case 'session-superseded':
-      case 'not-authenticated': {
+      case 'not-authenticated':
+      case 'account-suspended': {
+        // A suspension ends the session like a closed one: straight to the login with its own
+        // notice, never through the account-pending screen. On the login page itself the screen
+        // shows the refusal inline.
         const url = currentUrl();
         const organizationSlug = activeOrganizationSlug();
         const loginTree = organizationLoginTree(router, url, organizationSlug, slug);

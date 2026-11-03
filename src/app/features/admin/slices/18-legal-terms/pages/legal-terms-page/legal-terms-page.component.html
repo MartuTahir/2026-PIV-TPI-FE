@@ -28,7 +28,7 @@
           | t
             : {
                 version: versionDisplay(scheduled),
-                date: (scheduled.effectiveFrom | date: 'dd/MM/yyyy' : 'UTC') ?? '',
+                date: dateAtUtc(scheduled.effectiveFrom),
               }
       }}
       <!-- Whether acceptance is asked, and the grace period only when there is one. -->
@@ -37,8 +37,7 @@
           {{ 'admin.legalTerms.scheduledRequiresApproval' | t }}
           @if (hasGracePeriod(scheduled)) {
             {{
-              'admin.legalTerms.scheduledGrace'
-                | t: { date: (scheduled.enforcementDate | date: 'dd/MM/yyyy' : 'UTC') ?? '' }
+              'admin.legalTerms.scheduledGrace' | t: { date: dateAtUtc(scheduled.enforcementDate) }
             }}
           }
         } @else {
@@ -67,7 +66,12 @@
       <generic-skeleton variant="text" [lines]="6" aria-hidden="true" />
     </div>
   } @else if (versionsResource.error()) {
-    <generic-callout tone="danger">{{ 'admin.legalTerms.loadError' | t }}</generic-callout>
+    <generic-callout tone="danger">
+      {{ 'admin.legalTerms.loadError' | t }}
+      <generic-button action variant="ghost" size="sm" (click)="versionsResource.reload()">
+        {{ 'common.actions.retry' | t }}
+      </generic-button>
+    </generic-callout>
   } @else {
     @if (!editing()) {
       <div class="with-hint">
@@ -621,11 +625,13 @@
           @for (block of readingBlocks(); track block.role) {
             <section class="reading-role">
               <h3 class="reading-summary-title">{{ block.label }}</h3>
-              <div class="reading-text">{{ block.text }}</div>
+              <div class="reading-text">
+                <app-legal-text [source]="block.text" [topHeadingLevel]="4" />
+              </div>
             </section>
           }
         } @else {
-          <div class="reading-text">{{ readingText() }}</div>
+          <div class="reading-text"><app-legal-text [source]="readingText()" /></div>
         }
       </article>
     </div>

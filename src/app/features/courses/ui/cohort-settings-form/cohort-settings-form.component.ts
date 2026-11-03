@@ -1010,7 +1010,7 @@ export class CohortSettingsFormComponent {
 
   /** Formats an ISO date (`yyyy-MM-dd`) with the platform date format (SYS-03/SYS-04). */
   private formatDate(isoDate: string): string {
-    return this.regionalFormat.date(isoDate);
+    return this.regionalFormat.date(isoDate, 'UTC');
   }
 
   submit(): void {

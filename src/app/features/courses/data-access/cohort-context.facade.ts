@@ -30,6 +30,9 @@ export class CohortContextFacade {
   /** Currently active cohort details. */
   readonly cohort = signal<CourseCohortDetail | null>(null);
 
+  /** Last requested cohort, retained after failures so retry targets the current route. */
+  private requestedCohortId: string | null = null;
+
   /** Tracks in-flight load requests to avoid duplicate concurrent HTTP calls. */
   private inFlightCohortId: string | null = null;
 
@@ -101,7 +104,14 @@ export class CohortContextFacade {
   );
 
   /** Whether the user can change the cohort: a write role on a cohort that is not archived. */
-  readonly canWrite = computed<boolean>(() => this.hasWriteRole() && !this.isArchived());
+  readonly canWrite = computed<boolean>(
+    () =>
+      this.cohort() !== null &&
+      !this.isLoading() &&
+      !this.error() &&
+      this.hasWriteRole() &&
+      !this.isArchived(),
+  );
 
   /** Whether the authenticated professor is restricted to read-only mode. */
   readonly isReadOnly = computed<boolean>(() => !this.canWrite());
@@ -160,6 +170,15 @@ export class CohortContextFacade {
     // response for another cohort cannot overwrite the active context. Its
     // finalize runs now, before the new request state is set.
     this.cancelLoad();
+    this.requestedCohortId = cohortId;
+    if (this.cohort()?.id !== cohortId) {
+      this.cohort.set(null);
+      this.saveCodeError.set('');
+    }
+    // The membership guard may already have resolved the destination membership.
+    if (this.membership()?.courseCohortId !== cohortId) {
+      this.membership.set(null);
+    }
     this.inFlightCohortId = cohortId;
     this.isLoading.set(true);
     this.error.set(null);
@@ -190,6 +209,7 @@ export class CohortContextFacade {
   /** Sets the cohort directly (e.g. from tests or preloaded state). */
   setCohort(cohort: CourseCohortDetail | null): void {
     this.cohort.set(cohort);
+    this.requestedCohortId = cohort?.id ?? null;
     this.error.set(null);
   }
 
@@ -243,7 +263,7 @@ export class CohortContextFacade {
 
   /** Reloads the current cohort. */
   reload(): void {
-    const currentId = this.cohort()?.id;
+    const currentId = this.requestedCohortId ?? this.cohort()?.id;
     if (currentId) {
       this.loadCohort(currentId, true);
     }
@@ -282,6 +302,7 @@ export class CohortContextFacade {
   /** Clears the active cohort context. */
   clear(): void {
     this.cancelLoad();
+    this.requestedCohortId = null;
     this.cohort.set(null);
     this.membership.set(null);
     this.error.set(null);
@@ -303,6 +324,7 @@ export class CohortContextFacade {
 
     this.isRegeneratingCode.set(true);
 
+    // error-toast-exempt: the facade only frees the button; the global toast is the one notice.
     this.coursesService
       .regenerateInvitationCode(cohortId)
       .pipe(

@@ -1,14 +1,14 @@
 <!-- ui-kit#265: use visible sections until disclosure chevron hit targets and nested states are fixed. -->
 <section class="preview" aria-labelledby="title">
+  @if (navigationCohortId(); as cohort) {
+    <app-course-ai-header />
+    <app-course-ai-section-nav [cohortId]="cohort" active="consumption" />
+  }
   <app-course-tab-header
     headingId="title"
     [heading]="t('title')"
     [description]="t('description')"
   />
-  @if (navigationCohortId(); as cohort) {
-    <app-course-ai-settings />
-    <app-course-ai-section-nav [cohortId]="cohort" active="consumption" />
-  }
   @if (aiEnabled()) {
     <section aria-labelledby="usage" [attr.aria-busy]="analyticsLoading()">
       <h2 id="usage">{{ t('periodTitle') }}</h2>
@@ -65,6 +65,17 @@
         />
       }
     </section>
+    @if (rosterProblem(); as problem) {
+      <generic-callout
+        class="roster-notice"
+        [tone]="problem === 'failed' ? 'danger' : 'warning'"
+        [title]="t(problem === 'failed' ? 'rosterFailed' : 'rosterIncomplete')"
+      >
+        <generic-button action variant="ghost" size="sm" (click)="retryRoster()">
+          {{ t('retry') }}
+        </generic-button>
+      </generic-callout>
+    }
     <app-course-ai-activity
       [range]="range()"
       [names]="rosterNames()"

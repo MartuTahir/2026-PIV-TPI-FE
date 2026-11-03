@@ -12,6 +12,7 @@ import { RouterLink } from '@angular/router';
 import { GenericButtonStyle, GenericCallout, GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { RegionalFormatService } from '../../../../core/format';
 import { injectCurrentUrl } from '../../../../core/layout/navigation/navigation';
 import {
   organizationPathPrefix,
@@ -73,6 +74,7 @@ interface CommunityStatText {
 })
 export class CohortCommunitySummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
   private readonly currentUrl = injectCurrentUrl();
 
   /** How the request of the community numbers is doing. */
@@ -146,7 +148,7 @@ export class CohortCommunitySummaryComponent {
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.stats()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.stats()?.generatedAt, this.regionalFormat),
   );
 
   /** The line under the title while the section is closed. */

@@ -1,6 +1,6 @@
 import type { OutputEmitterRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { provideSpanishI18n } from '../../../../core/i18n/i18n-testing';
 import type { LayoutResult } from '../../domain/map-layout/map-layout';
@@ -167,6 +167,17 @@ describe('LearningMapCanvasComponent', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
+  it('keeps automatic packing unchanged when the viewport changes', () => {
+    const canvas = fixture.componentInstance as unknown as {
+      viewportSize: { set(size: { width: number; height: number }): void };
+      automaticLayout(): LayoutResult;
+    };
+    canvas.viewportSize.set({ width: 1200, height: 600 });
+    const before = canvas.automaticLayout();
+    canvas.viewportSize.set({ width: 500, height: 900 });
+    expect(canvas.automaticLayout()).toBe(before);
+  });
+
   // Rule: every unit is a region, empty ones too, and every node a compact card
   // (learning-map-editor.md › What the map shows).
   // Given three units, one without nodes,
@@ -250,6 +261,7 @@ describe('LearningMapCanvasComponent', () => {
     expect(labels).toContain('Editar');
     expect(labels).toContain('Cambiar');
     expect(labels).not.toContain('Añadir');
+    expect(labels).not.toContain('Conectar');
     const change = Array.from(
       host().querySelectorAll<HTMLButtonElement>('.map-popover button'),
     ).find(item => text(item) === 'Cambiar')!;
@@ -263,6 +275,9 @@ describe('LearningMapCanvasComponent', () => {
     clickButton(region('u1').querySelector<HTMLButtonElement>('.region-name')!);
     expect(text(host().querySelector('.map-popover'))).toContain('Fundamentos');
     expect(text(host().querySelector('.map-popover'))).toContain('2 nodos');
+    expect(
+      Array.from(host().querySelectorAll<HTMLButtonElement>('.map-popover button')).map(text),
+    ).not.toContain('Conectar');
     expect(region('u4').classList.contains('is-empty')).toBe(true);
   });
 
@@ -399,6 +414,7 @@ describe('LearningMapCanvasComponent', () => {
   });
 
   it('draws the ghost and requests a valid pointer connection without selecting a node', () => {
+    vi.stubGlobal('requestAnimationFrame', undefined);
     const requests = collect(fixture.componentInstance.connectRequested);
     const selected = collect(fixture.componentInstance.selectNode);
     const canvas = fixture.componentInstance as unknown as {
@@ -427,6 +443,7 @@ describe('LearningMapCanvasComponent', () => {
       { sourceId: 'A', sourceKind: 'node', targetId: 'E', targetKind: 'node' },
     ]);
     expect(selected).toEqual([]);
+    vi.unstubAllGlobals();
   });
 
   it('supports keyboard port connections to section headers and validation feedback', () => {
@@ -1090,6 +1107,76 @@ describe('manual relation routing', () => {
     const moved = layout().nodes.get('A')!;
     expect([moved.x, moved.x + moved.width]).toContain(read.drawn()[0].route.points[0].x);
     expect(read.drawn()[0].route.points[0].y).toBe(before.y);
+  });
+
+  it('moves a previously displaced region from its drawn position', () => {
+    fixture = mount(UNITS, [REQUIRES_A_E], { manualEditing: true });
+    const canvas = fixture.componentInstance as unknown as {
+      writeRegionOffset(id: string, offset: { x: number; y: number }): void;
+      moveRegionWithKey(event: KeyboardEvent, id: string): void;
+    };
+    const a = layout().regions.get('u1')!;
+    const b = layout().regions.get('u3')!;
+    canvas.writeRegionOffset('u1', { x: b.x - a.x, y: b.y - a.y });
+    const before = layout().regions.get('u3')!;
+    const displacedX = before.x !== b.x;
+    canvas.moveRegionWithKey(
+      new KeyboardEvent('keydown', { key: displacedX ? 'ArrowRight' : 'ArrowDown' }),
+      'u3',
+    );
+    expect(layout().regions.get('u3')!.x).toBe(before.x + (displacedX ? 10 : 0));
+    expect(layout().regions.get('u3')!.y).toBe(before.y + (displacedX ? 0 : 10));
+  });
+
+  it('previews a region move without invalidating its layout or routed edges', () => {
+    fixture = mount(UNITS, [REQUIRES_A_E], { manualEditing: true });
+    const canvas = fixture.componentInstance as unknown as {
+      startRegionMove(event: PointerEvent, id: string): void;
+      applyRegionMove(event: PointerEvent): void;
+      commitRegionMove(activate: boolean): void;
+      drawn(): unknown;
+    };
+    const header = region('u1').querySelector<HTMLElement>('.region-head')!;
+    const pointer = (x: number): PointerEvent =>
+      ({
+        button: 0,
+        pointerId: 1,
+        clientX: x,
+        clientY: 0,
+        currentTarget: header,
+        stopPropagation: () => undefined,
+      }) as unknown as PointerEvent;
+    const beforeLayout = layout();
+    const beforeDrawn = canvas.drawn();
+    const path = host().querySelector('path.edge')!;
+    const beforePath = path.getAttribute('d');
+    canvas.startRegionMove(pointer(0), 'u1');
+    canvas.applyRegionMove(pointer(12));
+    expect(layout()).toBe(beforeLayout);
+    expect(canvas.drawn()).toBe(beforeDrawn);
+    expect(region('u1').style.transform).toContain('translate(');
+    expect(path.getAttribute('d')).not.toBe(beforePath);
+    canvas.commitRegionMove(false);
+  });
+
+  it('does not invalidate layout when a region header is pressed without moving', () => {
+    fixture = mount(UNITS, [REQUIRES_A_E], { manualEditing: true });
+    const canvas = fixture.componentInstance as unknown as {
+      startRegionMove(event: PointerEvent, id: string): void;
+      commitRegionMove(): void;
+    };
+    const pointer = {
+      button: 0,
+      pointerId: 1,
+      clientX: 0,
+      clientY: 0,
+      currentTarget: region('u1').querySelector('.region-head'),
+      stopPropagation: () => undefined,
+    } as unknown as PointerEvent;
+    const before = layout();
+    canvas.startRegionMove(pointer, 'u1');
+    canvas.commitRegionMove();
+    expect(layout()).toBe(before);
   });
 
   it('moves a selected route segment with the keyboard', () => {

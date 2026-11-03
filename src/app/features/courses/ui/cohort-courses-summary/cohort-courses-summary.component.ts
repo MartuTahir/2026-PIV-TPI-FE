@@ -10,6 +10,7 @@ import {
 
 import { GenericSkeleton, GenericStat } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { BlockState } from '../../../../core/utils/block-state';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
@@ -50,6 +51,7 @@ const KEYS = 'dashboards.course.summary';
 })
 export class CohortCoursesSummaryComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** How the request of the counters is doing. */
   readonly state = input.required<BlockState>();
@@ -84,7 +86,7 @@ export class CohortCoursesSummaryComponent {
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.summary()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.summary()?.generatedAt, this.regionalFormat),
   );
 
   protected readonly unfinishedHint = computed<string>(() => {

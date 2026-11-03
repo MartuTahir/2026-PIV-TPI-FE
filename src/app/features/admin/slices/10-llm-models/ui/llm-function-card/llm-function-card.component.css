@@ -42,9 +42,10 @@ section {
 
 .title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  justify-content: flex-start;
+  gap: var(--space-1) var(--space-2);
 }
 
 .title-row h3 {
@@ -150,6 +151,17 @@ section {
   align-items: flex-start;
   gap: var(--space-1);
   min-width: 0;
+}
+
+/* The course cards that open a drawer: provider and model share a line, and the model may wrap. */
+.model-row.inline {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.card-summary:has(.model-row.inline) {
+  min-height: 0;
 }
 
 .provider-badge {
@@ -379,9 +391,10 @@ generic-select {
 }
 
 .tier-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: var(--space-3);
   background: var(--bg-surface-alt);
   border: 1px solid var(--tpi-border);
@@ -393,27 +406,69 @@ generic-select {
   border-color: color-mix(in srgb, var(--tpi-primary) 30%, var(--tpi-border));
 }
 
-.tier-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .tier-badge-label {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
 
+.tier-list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The box leaves room on top for the handle, so it never covers the selector. */
+.tier-card.is-sortable {
+  padding-top: calc(var(--space-6) + var(--space-2));
+}
+
+.tier-title {
+  display: flex;
+  align-items: center;
+  padding: var(--space-1) 0;
+}
+
+/* Six dots in the top right corner: they show when the pointer is over the box or on focus. */
+.drag-handle {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  color: var(--tpi-text-secondary);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  touch-action: none;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+/* Six small dots (2 x 3) drawn in CSS, so their size does not depend on a font. */
+.grip {
+  display: block;
+  width: 10px;
+  height: 15px;
+  background: radial-gradient(circle, currentcolor 1px, transparent 1.4px) 0 0 / 5px 5px;
+}
+
+.drag-handle:focus-visible,
+.cdk-drag-preview .drag-handle,
+.tier-card:hover .drag-handle {
+  opacity: 1;
+}
+
+/* No hover on touch screens: the handle is always there. */
+@media (hover: none) {
+  .drag-handle {
+    opacity: 1;
+  }
+}
+
 .tier-label {
   font-size: var(--fs-small);
   font-weight: 600;
   color: var(--tpi-text);
-}
-
-.tier-remove-btn {
-  margin-left: auto;
 }
 
 .tier-card-body {
@@ -425,9 +480,6 @@ generic-select {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  min-height: 2rem;
-  padding-top: var(--space-2);
-  border-top: 1px solid color-mix(in srgb, var(--tpi-border) 60%, transparent);
 }
 
 .tier-test-btn {
@@ -454,7 +506,7 @@ generic-select {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  padding: var(--space-2) 0;
+  padding: var(--space-1) 0;
 }
 
 .connector-line {
@@ -532,12 +584,6 @@ generic-select {
   flex: 1 1 200px;
 }
 
-/* The link to the personal key sits at the bottom of the card, whatever the cards around it hold. */
-.foot-key {
-  margin-top: auto;
-  justify-content: flex-start;
-}
-
 .drawer-actions {
   display: flex;
   flex-wrap: wrap;
@@ -545,5 +591,120 @@ generic-select {
   align-items: center;
   justify-content: flex-end;
   padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--tpi-border);
+}
+
+.cdk-drag-preview {
+  box-shadow: var(--shadow-card);
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+.cdk-drop-list-dragging .tier-card:not(.cdk-drag-placeholder) {
+  transition: transform 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdk-drop-list-dragging .tier-card:not(.cdk-drag-placeholder) {
+    transition: none;
+  }
+}
+
+/* The title and its help stay together on the left; the handle takes the right corner. */
+.card-handle {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  z-index: 2;
+  color: var(--tpi-text-secondary);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  touch-action: none;
+}
+
+.card-handle:active {
+  cursor: grabbing;
+}
+
+.card-handle:focus-visible,
+.function:hover .card-handle {
+  opacity: 1;
+}
+
+/* No hover on touch screens: the handle is always there. */
+@media (hover: none) {
+  .card-handle {
+    opacity: 1;
+  }
+}
+
+/* List: the same card as one row, with the handle centered on the right. */
+.function.is-row section {
+  flex-flow: row wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+  padding-right: var(--space-7);
+}
+
+.function.is-row .head {
+  flex: 0 0 16rem;
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+}
+
+.function.is-row .body {
+  flex: 1 1 14rem;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-3) 0;
+}
+
+.function.is-row .model-row {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.function.is-row .meta-row {
+  min-height: 0;
+}
+
+.function.is-row .foot {
+  padding: 0;
+  margin-left: auto;
+  border-top: 0;
+}
+
+.function.is-row .card-handle {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* The single-model views of the platform: titles outside the boxes, as in the Tutor chain. */
+.single-tiers {
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* A long "model · provider" wraps inside the box instead of widening the drawer. */
+.single-tiers .model-name {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.model-row.inline .model-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.single-tiers .tier-card + .tier-title {
+  margin-top: var(--space-3);
+}
+
+.inherit-note {
+  margin: var(--space-2) 0 0;
 }

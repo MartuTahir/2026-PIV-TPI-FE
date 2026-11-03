@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { SECTIONS } from './backoffice-catalog';
+
 import {
   backofficeNavigation,
   isNavItemActive,
@@ -15,14 +17,12 @@ describe('shell navigation', () => {
   const primaryPaths = (role: keyof typeof NAVIGATION_BY_ROLE): string[] =>
     NAVIGATION_BY_ROLE[role].primary.map(item => item.path);
 
-  it('offers GoldenSet directly without requiring calibration permission', () => {
+  it('offers one Calibración tab, with the test cases inside it', () => {
     const navigation = backofficeNavigation(capability =>
-      ['viewInstitutionalGoldenSet'].includes(capability),
+      ['viewAiCalibration', 'viewInstitutionalGoldenSet'].includes(capability),
     );
-    expect(navigation.primary.map(item => item.path)).toContain('/admin/llm/golden-set/cases');
-    expect(navigation.primary.map(item => item.path)).not.toContain(
-      '/admin/llm/golden-set/profile',
-    );
+    expect(navigation.primary.map(item => item.path)).toContain('/admin/llm/golden-set');
+    expect(navigation.primary.map(item => item.path)).not.toContain('/admin/llm/golden-set/cases');
   });
 
   it('picks the most privileged role of the session', () => {
@@ -35,25 +35,14 @@ describe('shell navigation', () => {
     expect(primaryRole([])).toBe('STUDENT');
   });
 
-  it('gives students the main destinations of the mock', () => {
-    expect(primaryPaths('STUDENT')).toEqual([
-      '/dashboard',
-      '/courses',
-      '/ranking',
-      '/accounting',
-      '/marketplace',
-    ]);
+  it('gives students only the home and their courses', () => {
+    expect(primaryPaths('STUDENT')).toEqual(['/dashboard', '/courses']);
     // Challenges are no longer entered from the rail: students reach them from the roadmap.
     expect(NAVIGATION_BY_ROLE.STUDENT.secondary).toEqual([]);
   });
 
-  it('gives professors the home first, then course management', () => {
-    expect(primaryPaths('PROFESSOR')).toEqual([
-      '/dashboard',
-      '/courses',
-      '/ranking',
-      '/marketplace',
-    ]);
+  it('gives professors only the home and their courses', () => {
+    expect(primaryPaths('PROFESSOR')).toEqual(['/dashboard', '/courses']);
     expect(NAVIGATION_BY_ROLE.PROFESSOR.secondary).toEqual([]);
   });
 
@@ -152,15 +141,39 @@ describe('shell navigation', () => {
     expect(paths([])).not.toContain('/admin/reports/teacher');
   });
 
-  it('hides the AI-governance Backoffice entry when its permission is denied', () => {
+  it('offers a PROFESSOR the teacher panel on its own route, without the Backoffice', () => {
+    // GIVEN: the course report code, and no Backoffice
+    const professor = navigationForRole(
+      'PROFESSOR',
+      capability => capability === 'openTeacherPanel',
+    );
+
+    // THEN: one item after the professor's own, with the panel's name
+    expect(professor.primary).toEqual(NAVIGATION_BY_ROLE.PROFESSOR.primary);
+    expect(professor.secondary).toEqual([
+      {
+        path: '/admin/reports/teacher',
+        labelKey: 'admin.backoffice.sections.teacherPanel',
+        icon: 'report',
+      },
+    ]);
+  });
+
+  it('keeps the teacher panel out of the menu of whoever cannot open it', () => {
+    expect(navigationForRole('PROFESSOR', () => false)).toEqual(NAVIGATION_BY_ROLE.PROFESSOR);
+    expect(navigationForRole('STUDENT', () => false)).toEqual(NAVIGATION_BY_ROLE.STUDENT);
+  });
+
+  it('does not repeat the teacher panel when a Backoffice group already leads there', () => {
     const professor = navigationForRole(
       'PROFESSOR',
       capability => capability === 'openBackoffice' || capability === 'openTeacherPanel',
     );
 
-    expect(professor.secondary.flatMap(item => item.match ?? [item.path])).not.toContain(
-      '/admin/ia-governance/alerts',
+    const entries = professor.secondary.filter(item =>
+      (item.match ?? [item.path]).includes('/admin/reports/teacher'),
     );
+    expect(entries.length).toBe(1);
   });
 
   it('leads a Git-only Backoffice person to settings and offers no Git tab', () => {
@@ -206,6 +219,18 @@ describe('shell navigation', () => {
     expect(permissions?.match).toContain('/platform/base-packs');
   });
 
+  it('offers the legal terms entry only with the terms capability', () => {
+    const withTerms = platformNavigation(capability => capability === 'manageTerms').primary;
+    const without = platformNavigation(capability => capability !== 'manageTerms').primary;
+
+    expect(withTerms.map(item => item.path)).toEqual(['/platform/legal/terms']);
+    expect(without.map(item => item.path)).not.toContain('/platform/legal/terms');
+  });
+
+  it('never offers the legal terms entry in the organization Backoffice', () => {
+    expect(SECTIONS.map(section => section.route)).not.toContain('/admin/legal/terms');
+  });
+
   it('keeps platform navigation inside the platform consoles with no course destination', () => {
     const paths = platformNavigation(() => true).primary.map(item => item.path);
 
@@ -248,7 +273,7 @@ describe('isNavItemActive', () => {
     expect(isNavItemActive(overview, '/admin')).toBe(true);
     expect(isNavItemActive(overview, '/admin/audit')).toBe(false);
     expect(isNavItemActive(overview, '/admin/users/3/role')).toBe(false);
-    expect(isNavItemActive(overview, '/admin/llm/golden-set/runs')).toBe(false);
+    expect(isNavItemActive(overview, '/admin/llm/golden-set/launch')).toBe(false);
   });
 
   it('keeps the overview active on admin screens without a group of their own', () => {
@@ -263,26 +288,5 @@ describe('isNavItemActive', () => {
         expect(active.map(item => item.path)).toEqual([path]);
       }
     }
-  });
-
-  it('lights Monitoreo on the AI governance console, only for who can open it', () => {
-    const monitoring = (can: (capability: string) => boolean): NavItem | undefined =>
-      backofficeNavigation(can as never).primary.find(
-        item => item.labelKey === 'admin.backoffice.groups.monitoring',
-      );
-    const url = '/admin/ia-governance/calibration/c1';
-
-    expect(
-      isNavItemActive(
-        monitoring(() => true)!,
-        url,
-      ),
-    ).toBe(true);
-    expect(
-      isNavItemActive(
-        monitoring(capability => capability !== 'viewIaGovernanceAlerts')!,
-        url,
-      ),
-    ).toBe(false);
   });
 });

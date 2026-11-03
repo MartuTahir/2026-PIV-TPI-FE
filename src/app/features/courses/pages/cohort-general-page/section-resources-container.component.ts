@@ -16,8 +16,8 @@ import { Router } from '@angular/router';
 import { catchError, of } from 'rxjs';
 
 import {
-  GenericBadge,
   GenericButton,
+  GenericStatusLabel,
   GenericCallout,
   GenericIcon,
   type GenericIconName,
@@ -35,6 +35,7 @@ import { CohortContextFacade } from '../../data-access/cohort-context.facade';
 import { errorStatus } from '../../data-access/http-error.utils';
 import { isHtmlPage } from '../../data-access/html-page';
 import { SectionsService } from '../../data-access/sections.service';
+import { studentSegmentsOf } from './student-node-segments';
 import { RepositoryFolderTreeComponent } from '../../ui/repository-folder-tree/repository-folder-tree.component';
 import { RepositorySelectionDrawerComponent } from '../repository-selection-page/repository-selection-drawer.component';
 import {
@@ -57,7 +58,7 @@ import { ChallengesService } from '../../../challenges/data-access/challenges.se
 import {
   NodeFeedbackService,
   type NodeCountedAttempt,
-} from '../../../roadmap/data-access/challenge-attempt/node-feedback.service';
+} from '../../../challenges/data-access/node-feedback.service';
 import type { Activity } from '../../../roadmap/data-access/roadmap/roadmap.models';
 import {
   isEditableActivity,
@@ -74,7 +75,8 @@ import {
 import { combinedRuleOf } from '../../../roadmap/domain/rule-tree';
 import { prerequisitesOf } from '../../../roadmap/domain/unlock-rules';
 import { prerequisiteRuleMetOf } from '../../../roadmap/domain/world-unlock';
-import { NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
+import { LIVES_POLICY_LABEL, NODE_TYPE_LABEL } from '../../../roadmap/ui/labels';
+import { ExamCloudComponent } from '../../../roadmap/ui/exam-cloud/exam-cloud.component';
 import {
   type PrerequisiteChip,
   PrerequisiteChipsComponent,
@@ -104,10 +106,9 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
   selector: 'app-section-resources-container',
   standalone: true,
   imports: [
-    GenericBadge,
     GenericButton,
+    GenericStatusLabel,
     GenericCallout,
-
     GenericIcon,
     PrerequisiteChipsComponent,
     RepositoryFolderTreeComponent,
@@ -116,6 +117,7 @@ function roadmapKindOf(content: CourseContent): SectionResource['kind'] {
     SectionResourceListComponent,
     TPipe,
     ChallengeEntryConfirmComponent,
+    ExamCloudComponent,
   ],
   templateUrl: './section-resources-container.component.html',
   styleUrl: './section-resources-container.component.css',
@@ -220,9 +222,14 @@ export class SectionResourcesContainerComponent {
       new Map((this.store?.progress()?.nodes ?? []).map(progress => [progress.nodeId, progress])),
   );
 
-  studentNodeState(node: Activity): 'resolved' | 'available' | 'blocked' {
+  studentNodeState(node: Activity): 'resolved' | 'available' | 'blocked' | 'loading' {
     if (this.completedNodeIds().has(node.id)) return 'resolved';
     const progress = this.store?.progress();
+    // Until the student's progress arrives every node reads as available: opening one would let
+    // them into a challenge that is actually locked. The store knows whether that read is in
+    // flight; a store that was never opened (a teacher preview, a unit test) is not loading.
+    if (!progress && this.store?.progressLoading()) return 'loading';
+    if (!progress && this.store?.progressFailed()) return 'blocked';
     const nodeProgress = this.progressNodesById().get(node.id);
     if (
       node.available === false ||
@@ -243,9 +250,12 @@ export class SectionResourcesContainerComponent {
   }
 
   private readonly unblockedChallengeNodes = computed(() =>
-    this.challengeNodes().filter(
-      node => !!node.challengeId && this.studentNodeState(node) !== 'blocked',
-    ),
+    this.challengeNodes().filter(node => {
+      if (!node.challengeId) return false;
+      const state = this.studentNodeState(node);
+      // A resolved node still asks for its counted attempt: the badge must keep the grade.
+      return state === 'available' || state === 'resolved';
+    }),
   );
 
   private readonly loadCountedAttemptsEffect = effect(() => {
@@ -268,8 +278,8 @@ export class SectionResourcesContainerComponent {
   });
 
   challengeBadge(node: Activity): StudentNodeBadge | null {
-    const isLocked = this.studentNodeState(node) === 'blocked';
-    if (isLocked) return null;
+    const state = this.studentNodeState(node);
+    if (state === 'blocked' || state === 'loading') return null;
     const counted = this.countedAttempts().get(node.id);
     const isVisited = this.visits?.isChallengeOpened(this.courseCohortId(), node.id) ?? false;
     const progress = this.progressNodesById().get(node.id);
@@ -280,6 +290,20 @@ export class SectionResourcesContainerComponent {
       livesPolicy: node.livesPolicy,
       isVisited,
     });
+  }
+
+  /** The state of a row: the word first, and what follows it (the grade) on a second line. */
+  protected challengeStatus(
+    node: Activity,
+  ): { label: string; detail: string; tone: 'success' | 'danger' | 'warning' | 'neutral' } | null {
+    const badge = this.challengeBadge(node);
+    if (!badge) return null;
+    const [label, ...detail] = this.i18n.t(badge.labelKey, badge.labelParams).split(' · ');
+    return {
+      label,
+      detail: detail.join(' · '),
+      tone: badge.tone === 'gold' ? 'warning' : badge.tone,
+    };
   }
 
   /** Reading nodes of the unit: the contents the student sees listed under «Recursos». */
@@ -349,6 +373,19 @@ export class SectionResourcesContainerComponent {
       }),
     );
   });
+
+  /**
+   * What the student sees: the nodes of the unit as one list in the order of the roadmap, like the
+   * professor, split only where challenges give way to readings or the other way round.
+   */
+  readonly studentSegments = computed(() =>
+    studentSegmentsOf(this.unit()?.activities ?? [], this.challengeNodes(), this.resourceEntries()),
+  );
+
+  /** Index of the first run of readings: the completion checkbox belongs to its first row. */
+  readonly firstReadingSegment = computed(() =>
+    this.studentSegments().findIndex(segment => segment.kind === 'resources'),
+  );
 
   /** Focus coming from the resource list: the node behind that row, or the file itself. */
   onResourceFocus(key: string | null): void {
@@ -477,6 +514,8 @@ export class SectionResourcesContainerComponent {
   openChallenge(node: Activity): void {
     const unit = this.unit();
     if (!node.challengeId || !unit) return;
+    const state = this.studentNodeState(node);
+    if (state === 'loading' || state === 'blocked') return;
     this.visits?.openChallenge(this.courseCohortId(), node.id);
     if (this.attempts.canReattach(node.id)) {
       // The student left this node's attempt while it was being created: go straight back to it.
@@ -568,6 +607,8 @@ export class SectionResourcesContainerComponent {
     if (node.type) {
       parts.push(this.i18n.t(NODE_TYPE_LABEL[node.type]));
     }
+    // A recovery challenge opens only without lives: the student must see what kind it is.
+    if (node.livesPolicy === 'RECOVERY') parts.push(this.i18n.t(LIVES_POLICY_LABEL.RECOVERY));
     if (this.store) {
       const summary = nodeRequirementsOf(node, this.store, this.i18n);
       parts.push(summary.mandatoryLabel);

@@ -6,6 +6,7 @@ import { Router } from '@angular/router';
 
 import { vi } from 'vitest';
 
+import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideFakeI18n, spanishSubset } from '../../../../../../core/i18n/i18n-testing';
 import { Role } from '../../../../../../core/models/auth.model';
 import { TokenStoreService } from '../../../../../../core/services/token-store.service';
@@ -55,6 +56,7 @@ describe('TeacherPanelPageComponent · what each permission opens', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        provideSystemSettingsTesting(),
         provideFakeI18n(
           spanishSubset(
             'admin.courseCatalog',

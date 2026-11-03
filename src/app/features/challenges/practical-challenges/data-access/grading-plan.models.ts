@@ -96,6 +96,8 @@ export interface GradingPlanRequest {
   /** The candidate the edit started from; null when there was none (a stale id answers 409). */
   readonly expectedCandidateVersionId: string | null;
   readonly document: GradingPlanDocument;
+  /** Saving also approves the prompt of every AI item this content renders (one step, no second approval). */
+  readonly approvePrompts?: boolean;
 }
 
 /** A hypothetical result supplied by the teacher for one plan item. */

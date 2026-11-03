@@ -286,7 +286,7 @@ export class PracticalReviewPageComponent {
     if (this.isTeacher) return this.teacherBack().url;
     const courseId = this.current()?.courseId;
     return this.query().get('courseId') === courseId && courseId
-      ? `/courses/${encodeURIComponent(courseId)}/my-attempts`
+      ? `/courses/${encodeURIComponent(courseId)}/progress/attempts`
       : REVIEW_BACK_URL;
   });
   readonly backQuery = computed(() => {
@@ -590,7 +590,7 @@ export class PracticalReviewPageComponent {
       }
       crumbs.push({
         label: this.i18n.t('myAttempts.title'),
-        path: `/courses/${encodeURIComponent(courseId)}/my-attempts`,
+        path: `/courses/${encodeURIComponent(courseId)}/progress/attempts`,
       });
       return crumbs;
     }

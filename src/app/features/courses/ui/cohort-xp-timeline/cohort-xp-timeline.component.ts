@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -17,6 +18,7 @@ import {
   GenericTableRow,
 } from '@2026-p4-fe/ui';
 
+import { RegionalFormatService } from '../../../../core/format';
 import { I18nPort, TPipe } from '../../../../core/i18n';
 import { ErrorStateComponent } from '../../../../core/ui/error-state/error-state.component';
 import { BlockState } from '../../../../core/utils/block-state';
@@ -63,6 +65,7 @@ const CHART_HEIGHT = 280;
 })
 export class CohortXpTimelineComponent {
   private readonly i18n = inject(I18nPort);
+  private readonly regionalFormat = inject(RegionalFormatService);
 
   /** How the request of the series is doing. */
   readonly state = input.required<BlockState>();
@@ -72,11 +75,21 @@ export class CohortXpTimelineComponent {
   readonly forbidden = input(false);
   /** Name of the student the series belongs to; `null` for the whole cohort. */
   readonly student = input<string | null>(null);
+  /**
+   * The series is the reader's own ("Mi progreso"): the texts speak to them in the second person
+   * instead of naming them, and nothing mentions the student picked in a cohort.
+   */
+  readonly own = input(false);
+  /** Whether the section is open when it first draws; it stays closed by default. */
+  readonly startOpen = input(false);
   readonly retry = output<void>();
 
   /** The title names the student, so the series is never taken for the one of the cohort. */
   protected readonly title = computed<string>(() => {
     this.i18n.lang();
+    if (this.own()) {
+      return this.i18n.t(`${KEYS}.own.title`);
+    }
     const student = this.student();
     return student
       ? this.i18n.t(`${KEYS}.studentTitle`, { name: student })
@@ -160,18 +173,32 @@ export class CohortXpTimelineComponent {
     if (!params) {
       return '';
     }
-    const caption = student
-      ? this.i18n.t(`${KEYS}.studentCaption`, { ...params, name: student })
-      : this.i18n.t(`${KEYS}.caption`, params);
+    const caption = this.own()
+      ? this.i18n.t(`${KEYS}.own.caption`, params)
+      : student
+        ? this.i18n.t(`${KEYS}.studentCaption`, { ...params, name: student })
+        : this.i18n.t(`${KEYS}.caption`, params);
     return this.hasNegativeWeek() ? `${caption}. ${this.i18n.t(`${KEYS}.negativeNote`)}` : caption;
   });
 
   protected readonly generatedAt = computed<string>(() =>
-    formatGeneratedAt(this.timeline()?.generatedAt, this.i18n.locale()),
+    formatGeneratedAt(this.timeline()?.generatedAt, this.regionalFormat),
   );
 
-  /** Whether the section is open: it starts closed and opens on its own. */
-  protected readonly open = signal(false);
+  /** Key of the line above the chart: the cohort one says it does not filter the rest of the tab. */
+  protected readonly periodKey = computed<string>(() =>
+    this.own() ? `${KEYS}.own.period` : `${KEYS}.period`,
+  );
+
+  /** Key of the explanation of an empty series; the own one speaks to the reader. */
+  protected emptyDescriptionKey(reason: string): string {
+    return this.own() && reason === 'noData'
+      ? `${KEYS}.own.noData.description`
+      : `${KEYS}.${reason}.description`;
+  }
+
+  /** Whether the section is open: closed unless `startOpen`, then whatever the reader chose. */
+  protected readonly open = linkedSignal<boolean>(() => this.startOpen());
 
   /** Keep the chart mounted after the first opening so closing the section does not reset it. */
   protected readonly hasBeenOpened = signal(false);

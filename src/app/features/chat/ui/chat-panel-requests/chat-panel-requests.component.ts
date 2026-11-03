@@ -83,24 +83,36 @@ import {
                   <button
                     genericIconButton
                     type="button"
-                    class="request-accept"
+                    class="request-decline"
                     [disabled]="pendingIds().has(invitation.invitationId)"
-                    [attr.aria-label]="'chat.requests.accept' | t"
-                    [attr.title]="'chat.requests.accept' | t"
-                    (click)="acceptInvitation.emit(invitation)"
+                    [attr.aria-label]="
+                      'chat.requests.declineInvitationFrom'
+                        | t: { name: invitation.inviterName || someone() }
+                    "
+                    [attr.title]="
+                      'chat.requests.declineInvitationFrom'
+                        | t: { name: invitation.inviterName || someone() }
+                    "
+                    (click)="declineInvitation.emit(invitation)"
                   >
-                    <generic-icon name="check" [size]="16" />
+                    <generic-icon name="close" [size]="16" />
                   </button>
                   <button
                     genericIconButton
                     type="button"
-                    class="request-decline"
+                    class="request-accept"
                     [disabled]="pendingIds().has(invitation.invitationId)"
-                    [attr.aria-label]="'chat.requests.decline' | t"
-                    [attr.title]="'chat.requests.decline' | t"
-                    (click)="declineInvitation.emit(invitation)"
+                    [attr.aria-label]="
+                      'chat.requests.acceptInvitationFrom'
+                        | t: { name: invitation.inviterName || someone() }
+                    "
+                    [attr.title]="
+                      'chat.requests.acceptInvitationFrom'
+                        | t: { name: invitation.inviterName || someone() }
+                    "
+                    (click)="acceptInvitation.emit(invitation)"
                   >
-                    <generic-icon name="close" [size]="16" />
+                    <generic-icon name="check" [size]="16" />
                   </button>
                 </div>
               </li>
@@ -123,24 +135,36 @@ import {
                 <button
                   genericIconButton
                   type="button"
-                  class="request-accept"
+                  class="request-decline"
                   [disabled]="pendingIds().has(request.requestId)"
-                  [attr.aria-label]="'chat.requests.accept' | t"
-                  [attr.title]="'chat.requests.accept' | t"
-                  (click)="acceptRequest.emit(request)"
+                  [attr.aria-label]="
+                    'chat.requests.declineRequestFrom'
+                      | t: { name: request.requesterName || someone() }
+                  "
+                  [attr.title]="
+                    'chat.requests.declineRequestFrom'
+                      | t: { name: request.requesterName || someone() }
+                  "
+                  (click)="declineRequest.emit(request)"
                 >
-                  <generic-icon name="check" [size]="14" />
+                  <generic-icon name="close" [size]="14" />
                 </button>
                 <button
                   genericIconButton
                   type="button"
-                  class="request-decline"
+                  class="request-accept"
                   [disabled]="pendingIds().has(request.requestId)"
-                  [attr.aria-label]="'chat.requests.decline' | t"
-                  [attr.title]="'chat.requests.decline' | t"
-                  (click)="declineRequest.emit(request)"
+                  [attr.aria-label]="
+                    'chat.requests.acceptRequestFrom'
+                      | t: { name: request.requesterName || someone() }
+                  "
+                  [attr.title]="
+                    'chat.requests.acceptRequestFrom'
+                      | t: { name: request.requesterName || someone() }
+                  "
+                  (click)="acceptRequest.emit(request)"
                 >
-                  <generic-icon name="close" [size]="14" />
+                  <generic-icon name="check" [size]="14" />
                 </button>
               </div>
             </li>

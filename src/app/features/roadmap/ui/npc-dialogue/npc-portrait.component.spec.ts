@@ -3,8 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import * as THREE from 'three';
 
-import type { MentorLook } from '../../domain/npc/mentor-look';
-import { DEFAULT_MENTOR_LOOK, mentorAvatarConfig } from '../../domain/npc/mentor-look';
+import { mentorAvatarConfig } from '../../domain/npc/mentor-look';
 import type { NpcCharacter } from '../../domain/npc/npc-dialogue';
 import { AvatarModularService } from '../../engine/avatar-modular.service';
 import { NpcPortraitComponent } from './npc-portrait.component';
@@ -16,8 +15,6 @@ const LIBRARIAN: NpcCharacter = {
   emoji: '🧙',
   greeting: 'npc.greeting.archibaldo',
 };
-
-const SNOW_LOOK: MentorLook = { ...DEFAULT_MENTOR_LOOK, hair: 'long' };
 
 // jsdom has no WebGL, so the real renderer always throws. We hand it a stub context so the 3D
 // path runs end to end: the test only needs the renderer to construct, render once and be disposed.
@@ -151,18 +148,15 @@ describe('NpcPortraitComponent', () => {
     expect(emoji?.textContent?.trim()).toBe('🧙');
   });
 
-  it('builds the avatar of the librarian with the look and the biome of the world', async () => {
+  it('builds Archibaldo with the accessory of the biome of the world', async () => {
     fixture.componentRef.setInput('character', LIBRARIAN);
-    fixture.componentRef.setInput('look', SNOW_LOOK);
     fixture.componentRef.setInput('biome', 'snow');
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
     await vi.waitFor(() =>
-      expect(mockAvatarService.buildAvatar).toHaveBeenCalledWith(
-        mentorAvatarConfig(SNOW_LOOK, 'snow'),
-      ),
+      expect(mockAvatarService.buildAvatar).toHaveBeenCalledWith(mentorAvatarConfig('snow')),
     );
 
     const root = fixture.nativeElement as HTMLElement;

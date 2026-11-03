@@ -6,6 +6,7 @@ const KEYS = [
   'profile.secondaryEmail.resend',
   'profile.secondaryEmail.errors.taken',
   'profile.secondaryEmail.errors.institutional',
+  'profile.secondaryEmail.errors.sameAsMain',
   'profile.secondaryEmail.errors.notVerified',
   'profile.secondaryEmail.errors.alreadyVerified',
   'profile.secondaryEmail.errors.notFound',

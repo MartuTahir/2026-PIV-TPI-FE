@@ -452,6 +452,15 @@ describe('GoalFormComponent', () => {
     expect(component.fieldError('title')).toBe('El título ya está en uso');
   });
 
+  it('draws Cancelar as a ghost button, not as a quiet one', () => {
+    const cancel = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.actions button'),
+    ).find(button => button.textContent?.includes('Cancelar'));
+
+    expect(cancel?.classList.contains('tpi-btn-ghost')).toBe(true);
+    expect(cancel?.classList.contains('tpi-btn-quiet')).toBe(false);
+  });
+
   it('emits cancelled when cancel action is triggered', () => {
     let cancelled = false;
     component.cancelled.subscribe(() => (cancelled = true));
@@ -617,7 +626,7 @@ describe('GoalFormComponent', () => {
 
         expect(descriptionOf(closesAt)).toContain(
           'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
-            'La fecha máxima es 18/12/2026, 12:00.',
+            'La fecha máxima es 18/12/2026 12:00.',
         );
       });
 
@@ -629,7 +638,7 @@ describe('GoalFormComponent', () => {
 
         expect(descriptionOf(inputLabelled('Fecha y hora de cierre'))).toContain(
           'La fecha de cierre no puede superar los 2 meses desde la publicación. ' +
-            'La fecha máxima es 18/12/2026, 12:00.',
+            'La fecha máxima es 18/12/2026 12:00.',
         );
       });
 
@@ -646,7 +655,7 @@ describe('GoalFormComponent', () => {
         const closesAt = inputLabelled('Fecha y hora de cierre');
         typeInto(closesAt, '2026-12-18T12:02');
         clickButton('Publicar meta');
-        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026, 12:00.');
+        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026 12:00.');
 
         // A minute later, editing another field re-runs the validation on the new clock.
         vi.setSystemTime(new Date('2026-10-18T12:01:10'));
@@ -655,7 +664,7 @@ describe('GoalFormComponent', () => {
         expect(inputLabelled('Fecha y hora de cierre').getAttribute('max')).toBe(
           '2026-12-18T12:01',
         );
-        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026, 12:01.');
+        expect(descriptionOf(closesAt)).toContain('La fecha máxima es 18/12/2026 12:01.');
       });
     });
 

@@ -1,4 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { GenericItemIcon } from '@2026-p4-fe/ui';
+
 import { provideFakeI18n } from '../../../../core/i18n/i18n-testing';
 import { ChestStudentPrize } from '../../data-access/chest.models';
 import { ChestPrizeCardComponent } from './chest-prize-card.component';
@@ -24,6 +27,7 @@ describe('ChestPrizeCardComponent', () => {
       providers: [
         provideFakeI18n({
           'marketplace.chests.rarity.EPIC': 'Épico',
+          'marketplace.chests.coinsPrize.nameMany': '{{ amount }} monedas',
           'marketplace.chests.student.probabilitiesHidden': 'Probabilidades ocultas por el docente',
           'marketplace.chests.student.probabilitiesHiddenHint':
             'El docente configuró este cofre para no mostrar las probabilidades exactas.',
@@ -53,5 +57,24 @@ describe('ChestPrizeCardComponent', () => {
     const text = root.textContent ?? '';
     expect(text).toContain('Probabilidades ocultas por el docente');
     expect(text).not.toContain('12,5');
+  });
+
+  it('shows a coins prize as a coin named by its amount (DEC-035 H6)', () => {
+    fixture.componentRef.setInput('prize', {
+      ...mockPrize,
+      rewardKind: 'COINS',
+      itemType: null,
+      coinAmount: 1500,
+      name: 'Etiqueta del backend',
+      description: null,
+    } satisfies ChestStudentPrize);
+    fixture.detectChanges();
+
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('1.500 monedas');
+    expect(text).not.toContain('Etiqueta del backend');
+    const icon = fixture.debugElement.query(By.directive(GenericItemIcon))
+      .componentInstance as GenericItemIcon;
+    expect(icon.kind()).toBe('coin');
   });
 });

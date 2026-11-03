@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Event as RouterEvent, NavigationStart, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
-import { it, vi } from 'vitest';
+import { afterEach, beforeEach, it, vi } from 'vitest';
 
 import { provideSystemSettingsTesting } from '../../../../../../core/config/system-settings/system-settings.testing';
 import { provideEnglishI18n, provideSpanishI18n } from '../../../../../../core/i18n/i18n-testing';
@@ -100,14 +100,34 @@ describe('LlmProvidersPanelComponent', () => {
 
   afterEach(() => fixture?.destroy());
 
-  it('theHelpBesideTheTitleShowsTheTranslatedLede', () => {
+  /** Opens the help beside the title and reads every step of it, going through "Siguiente". */
+  function helpSteps(host: HTMLElement): string {
+    host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup="dialog"]')?.click();
+    fixture.detectChanges();
+    let text = '';
+    for (let step = 0; step < 4; step++) {
+      const dialog = document.querySelector('[role="dialog"]');
+      text += ` ${dialog?.textContent ?? ''}`;
+      const next = Array.from(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? []).find(
+        button => button.textContent?.includes('Siguiente'),
+      );
+      if (!next) {
+        break;
+      }
+      next.click();
+      fixture.detectChanges();
+    }
+    return text;
+  }
+
+  it('theHelpBesideTheTitleExplainsWhatAProviderIs', () => {
     const host = render();
 
     host.querySelector<HTMLButtonElement>('app-help-hint button[aria-haspopup="dialog"]')?.click();
     fixture.detectChanges();
 
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-      'Las conexiones a proveedores de modelos.',
+      'Un proveedor es la empresa que ofrece los modelos de IA',
     );
   });
 
@@ -139,19 +159,92 @@ describe('LlmProvidersPanelComponent', () => {
     expect(panel.addableProtocols().map(protocol => protocol.key)).not.toContain('onnx-local');
   });
 
+  describe('reordering the providers', () => {
+    beforeEach(() => localStorage.clear());
+    afterEach(() => localStorage.clear());
+
+    const names = (host: HTMLElement): string[] =>
+      Array.from(host.querySelectorAll('li[data-item]')).map(li => li.getAttribute('data-item')!);
+
+    it('draggingAProvider_changesTheOrder_andTheNextVisitFindsItThere', () => {
+      const host = render();
+      const first = names(host);
+      expect(first.length).toBe(3);
+
+      panel.drop({ previousIndex: 2, currentIndex: 0 } as never);
+      fixture.detectChanges();
+
+      const moved = names(host);
+      expect(moved).toEqual([first[2], first[0], first[1]]);
+
+      // A new visit reads the saved order.
+      fixture.destroy();
+      TestBed.resetTestingModule();
+      expect(names(render())).toEqual(moved);
+    });
+
+    it('theHandleMovesAProviderOnePlaceWithTheKeyboard_andTheEndsDoNotMove', () => {
+      const host = render();
+      const first = names(host);
+
+      panel.moveCard(1, -1);
+      fixture.detectChanges();
+      expect(names(host)).toEqual([first[1], first[0], first[2]]);
+
+      panel.moveCard(0, -1);
+      panel.moveCard(2, 1);
+      fixture.detectChanges();
+      expect(names(host)).toEqual([first[1], first[0], first[2]]);
+    });
+
+    it('everyCardHasAHandleWithItsOwnName', () => {
+      const host = render();
+
+      const handles = Array.from(host.querySelectorAll('.card-handle'));
+      expect(handles.length).toBe(3);
+      expect(handles[0].getAttribute('aria-label')).toContain('Mover');
+    });
+  });
+
   it('showsOneCardPerProviderAndTheVaultLine', () => {
     const host = render();
     const text = host.textContent ?? '';
 
     expect(host.querySelectorAll('app-llm-provider-card').length).toBe(3);
-    expect(text).toContain('Vault conectado');
+    expect(text).toContain('Claves activas');
     expect(text).toContain('Proveedores: 3 · Claves: 2');
-    expect(text).toContain('Configuración global.');
-    expect(host.querySelectorAll('app-help-hint').length).toBe(2);
-    expect(panel.destination(GROQ_CARD)).toBe('api.groq.com');
-    expect(panel.destination(ANTHROPIC_CARD)).toBe('api.anthropic.com');
-    expect(panel.destination(ONNX_CARD)).toBe('dentro de llm-service');
+    // The platform note now lives in the help beside the title.
+    expect(text).not.toContain('Configuración global.');
+    expect(host.querySelector('.note')).toBeNull();
+    // The title keeps its "i"; how the keys are kept is a lock beside the status, with no text.
+    expect(host.querySelectorAll('app-help-hint').length).toBe(1);
+    expect(host.querySelector('.secure-trigger')?.textContent?.trim()).toBe('');
+    expect(
+      host.querySelector('button[aria-label="Tus claves se guardan de forma segura"]'),
+    ).not.toBeNull();
+    expect(panel.destination(GROQ_CARD, 'detail')).toBe('api.groq.com');
+    expect(panel.destination(ANTHROPIC_CARD, 'detail')).toBe('api.anthropic.com');
+    expect(panel.destination(ONNX_CARD, 'detail')).toBe('dentro de llm-service');
+    expect(panel.destination(GROQ_CARD, 'card')).toBe('api.groq.com');
     expect(panel.present()).toEqual(['onnx-local']);
+  });
+
+  it('theToxicityCardNamesOnlyThePlatform_theDetailTheFullHost_andWithoutUrlItIsNotConfigured', () => {
+    render();
+    const toxicity: ProviderCard = {
+      ...GROQ_CARD,
+      providerKey: 'onnx-toxicity',
+      configuration: { baseUrl: 'https://tpi-llm-toxicity.env.chilecentral.azurecontainerapps.io' },
+    };
+
+    expect(panel.destination(toxicity, 'card')).toBe('azurecontainerapps.io');
+    expect(panel.destination(toxicity, 'detail')).toBe(
+      'tpi-llm-toxicity.env.chilecentral.azurecontainerapps.io',
+    );
+
+    const withoutUrl: ProviderCard = { ...toxicity, configuration: {} };
+    expect(panel.destination(withoutUrl, 'card')).toBe('sin configurar');
+    expect(panel.destination(withoutUrl, 'detail')).toBe('sin configurar');
   });
 
   it('theCourseVariantExplainsTheBudgetAndItsEmptyState', () => {
@@ -159,7 +252,9 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(text).toContain('Claves del curso');
-    expect(text).toContain(
+    // The budget note is the second step of the help beside the title, not a paragraph.
+    expect(text).not.toContain('descuenta del presupuesto');
+    expect(helpSteps(host)).toContain(
       'El consumo con estas claves también descuenta del presupuesto de IA del curso.',
     );
     expect(text).toContain('Este curso usa las claves de la plataforma');
@@ -170,7 +265,9 @@ describe('LlmProvidersPanelComponent', () => {
     const text = host.textContent ?? '';
 
     expect(text).toContain('Mis claves');
-    expect(text).toContain('no cuenta contra el presupuesto');
+    // The note lives in the help beside the title, not in a paragraph under it.
+    expect(text).not.toContain('no cuenta contra el presupuesto');
+    expect(helpSteps(host)).toContain('no cuenta contra el presupuesto');
     expect(text).toContain('Todavía no cargaste claves');
     expect(host.querySelector('#providers-title-mine')).not.toBeNull();
   });
@@ -180,7 +277,10 @@ describe('LlmProvidersPanelComponent', () => {
     status.value.set({ store: 'VAULT', reachable: false });
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('El vault no responde');
+    expect(host.textContent).toContain('Claves inactivas');
+    expect(host.textContent).not.toContain('Claves activas');
+    // The lock stays the same grey: only the dot and the text tell the state.
+    expect(host.querySelector('.secure-trigger')).not.toBeNull();
     expect(panel.vaultDown()).toBe(true);
   });
 
@@ -210,7 +310,7 @@ describe('LlmProvidersPanelComponent', () => {
     status.error.set(new Error('SECRET: vault topology and credentials'));
     fixture.detectChanges();
 
-    expect(host.textContent).toContain('No se pudo verificar el estado del Vault');
+    expect(host.textContent).toContain('No pudimos verificar las claves protegidas');
     expect(host.textContent).toContain(
       'Pod\u00e9s seguir viendo los proveedores, pero no pudimos confirmar si el servicio de claves est\u00e1 disponible. Reintent\u00e1 la consulta.',
     );
@@ -344,7 +444,7 @@ describe('LlmProvidersPanelComponent', () => {
     panel.add(NEW_GROQ);
 
     expect(panel.drawerError()).toEqual({
-      title: 'El vault no responde',
+      title: 'No podemos acceder a las claves protegidas',
       body: 'No se guardó nada. Probá de nuevo en unos minutos.',
     });
     expect(status.reload).toHaveBeenCalled();
@@ -519,7 +619,7 @@ describe('LlmProvidersPanelComponent', () => {
 
     panel.add(NEW_GROQ);
 
-    expect(panel.drawerError()?.title).toBe('The vault is not responding');
+    expect(panel.drawerError()?.title).toBe('We cannot reach the protected keys');
   });
 
   it('aNewUrlIsTestedWithTheStoredKeyRightAfterSaving_andTheNameAloneIsNot', () => {

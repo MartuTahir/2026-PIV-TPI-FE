@@ -34,6 +34,7 @@ import {
 } from '@2026-p4-fe/ui';
 
 import { I18nPort, TPipe } from '../../../../../../core/i18n';
+import { RegionalFormatService } from '../../../../../../core/format';
 import { studentProgressLink } from '../../../../../courses/data-access/student-progress-link';
 import { backofficeErrorText } from '../../../08-resilience-error-api';
 import { PermissionsService } from '../../../../../../core/services/permissions.service';
@@ -156,6 +157,7 @@ export class TeacherPanelPageComponent {
   private readonly teacherPanel = inject(TeacherPanelService);
   private readonly userLookup = inject(UserLookupService);
   private readonly locale = inject(LOCALE_ID);
+  private readonly format = inject(RegionalFormatService);
   private readonly document = inject(DOCUMENT);
   private readonly permissions = inject(PermissionsService);
   private readonly toastService = inject(ToastService);
@@ -295,13 +297,13 @@ export class TeacherPanelPageComponent {
     this.i18n.lang();
     const listed = this.listedCourse();
     if (listed) {
-      return toCourseHeading(listed, this.locale, this.i18n);
+      return toCourseHeading(listed, this.locale, this.i18n, this.format);
     }
     if (this.courseListPending() || this.courseResource.isLoading()) {
       return null;
     }
     const cohort = this.courseResource.hasValue() ? this.courseResource.value() : undefined;
-    return toCourseHeading(cohort, this.locale, this.i18n);
+    return toCourseHeading(cohort, this.locale, this.i18n, this.format);
   });
 
   constructor() {
@@ -413,7 +415,13 @@ export class TeacherPanelPageComponent {
       filterStudents(sortStudentsByUrgency(students), this.filter()),
       this.trendFilter(),
     );
-    return toStudentRows(visible, this.identities(), this.i18n, this.panel()?.livesConfig);
+    return toStudentRows(
+      visible,
+      this.identities(),
+      this.i18n,
+      this.panel()?.livesConfig,
+      this.format,
+    );
   });
 
   /**
@@ -471,7 +479,7 @@ export class TeacherPanelPageComponent {
 
   readonly columns = computed(() => {
     this.i18n.lang();
-    return buildStudentTableColumns(this.i18n, this.isPlatform());
+    return buildStudentTableColumns(this.i18n, this.isPlatform(), this.canSeePlatform());
   });
   readonly actions = computed(() => {
     this.i18n.lang();
@@ -631,7 +639,13 @@ export class TeacherPanelPageComponent {
     const id = this.selectedStudentId();
     const student = this.panel()?.students.find(candidate => this.rowIdOf(candidate) === id);
     return student
-      ? toStudentRows([student], this.identities(), this.i18n, this.panel()?.livesConfig)[0]
+      ? toStudentRows(
+          [student],
+          this.identities(),
+          this.i18n,
+          this.panel()?.livesConfig,
+          this.format,
+        )[0]
       : null;
   });
 

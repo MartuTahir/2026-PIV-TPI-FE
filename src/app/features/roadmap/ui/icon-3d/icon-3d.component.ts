@@ -10,8 +10,12 @@ import {
 } from '@angular/core';
 import * as THREE from 'three';
 
-import type { IconKey } from '../../data-access/roadmap/roadmap.models';
-import { ICON_CAMERA_POSITION, buildIconObject, orientIconForCamera } from './icon-3d-geometries';
+import {
+  ICON_CAMERA_POSITION,
+  buildIconObject,
+  orientIconForCamera,
+  type RoadmapIconKey,
+} from './icon-3d-geometries';
 
 /** Cache of rendered 2D icon canvases to prevent WebGL context exhaustion across rapid toggles. */
 const ICON_CACHE = new Map<string, HTMLCanvasElement>();
@@ -29,7 +33,7 @@ const ICON_CACHE = new Map<string, HTMLCanvasElement>();
   styleUrl: './icon-3d.component.css',
 })
 export class Icon3dComponent implements AfterViewInit, OnDestroy {
-  readonly iconKey = input.required<IconKey>();
+  readonly iconKey = input.required<RoadmapIconKey>();
   readonly size = input(32);
 
   private readonly canvasRef = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');

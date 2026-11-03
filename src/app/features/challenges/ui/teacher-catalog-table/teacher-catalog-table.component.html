@@ -64,7 +64,7 @@
               <dt>{{ 'teacherCatalog.columns.dueDate' | t }}</dt>
               <dd>
                 @if (item.dueDate) {
-                  <time [attr.datetime]="item.dueDate">{{ formatDate(item.dueDate) }}</time>
+                  <time [attr.datetime]="item.dueDate">{{ dateTimeLabel(item.dueDate) }}</time>
                 } @else {
                   {{ 'teacherCatalog.noDueDate' | t }}
                 }
@@ -154,7 +154,7 @@
         <!-- ui-review: Angular @let template variable declaration, not user-facing text -->
         @let dueItem = rowFor(row);
         @if (dueItem.dueDate) {
-          <time [attr.datetime]="dueItem.dueDate">{{ formatDate(dueItem.dueDate) }}</time>
+          <time [attr.datetime]="dueItem.dueDate">{{ dateTimeLabel(dueItem.dueDate) }}</time>
         } @else {
           <span class="fact-note" aria-hidden="true">—</span>
           <span class="visually-hidden">{{ 'teacherCatalog.noDueDate' | t }}</span>

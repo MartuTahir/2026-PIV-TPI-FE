@@ -20,6 +20,7 @@ import {
   CHEST_EDITOR_STEPS,
   ChestEditorFormValue,
   ChestPrizeValues,
+  addChestEditorCoinsPrize,
   addChestEditorPrize,
   chestEditorFormFromResponse,
   chestPrizeValues,
@@ -154,6 +155,7 @@ export class ChestEditorComponent {
       this.value().prizes,
       this.initialChest()?.prizes ?? [],
       this.offerInfos(),
+      this.i18n,
     ),
   );
 
@@ -226,6 +228,12 @@ export class ChestEditorComponent {
         ? removeChestEditorOffer(current, offerId)
         : addChestEditorPrize(current, offerId, this.prizeValues()),
     );
+  }
+
+  /** Adds a coins prize of the typed amount (DEC-035 H6). */
+  addCoinsPrize(amount: number): void {
+    if (this.frozen()) return;
+    this.value.update(current => addChestEditorCoinsPrize(current, amount));
   }
 
   removePrize(prizeId: number): void {

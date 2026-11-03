@@ -7,15 +7,14 @@ import {
   model,
   output,
 } from '@angular/core';
-import { RouterLink } from '@angular/router';
 
 import {
   GenericBadge,
   GenericButton,
-  GenericButtonStyle,
   GenericCallout,
   GenericDataItem,
   GenericDataList,
+  GenericDataValue,
   GenericDisclosure,
   GenericDrawer,
   GenericSpinner,
@@ -27,20 +26,19 @@ import {
 
 import { OverlayFocusDirective } from '../../../../core/a11y/overlay-focus.directive';
 import { I18nPort, TPipe } from '../../../../core/i18n';
+import { HelpHintComponent } from '../../../../core/ui/help-hint/help-hint.component';
 import {
-  CaseComparison,
   CriterionDifference,
-  differenceTone,
   RUN_STATUS_TONE,
   RunStatus,
 } from '../../data-access/calibration-history-view';
-import { MAX_FINAL_MAE } from '../../data-access/calibration.models';
+import { MAX_FINAL_MAE, MAX_INDIVIDUAL_ERROR } from '../../data-access/calibration.models';
+import { CALIBRATION_HELP } from '../../help-topics';
 
 /** What the drawer shows of one run, already resolved by the page. */
 export interface RunDetail {
   id: string;
   status: RunStatus;
-  runs?: { id: string; status: RunStatus }[];
   rubric: string;
   date: string;
   /** Average distance to the teacher's scores, in points; null while there is none. */
@@ -48,10 +46,32 @@ export interface RunDetail {
   progress: number | null;
   caseCount: number | null;
   criteria: string[];
+  /** Each run of a start (a course runs every start 3 times), with its own difference. */
+  runs?: RunAttempt[];
+}
+
+/** One of the runs of a start, as the drawer lists them. */
+export interface RunAttempt {
+  id: string;
+  status: RunStatus;
+  difference: number | null;
+  /** The largest error of one case in one criterion, in points; null while there is none. */
+  maxError: number | null;
   byCriterion: (CriterionDifference & { name: string })[];
-  byCase: CaseComparison[];
-  /** The run page, where a passed run is activated. */
-  runLink: string[];
+  /** Case by case and criterion by criterion: the teacher's score, the AI's and the gap. */
+  rows: AttemptRow[];
+}
+
+/** One score of one case in one criterion, as a run of the detail lists it. */
+export interface AttemptRow {
+  key: string;
+  caseLabel: string;
+  criterion: string;
+  teacher: number;
+  evaluator: number;
+  error: number;
+  /** Beyond the error a single score may have. */
+  over: boolean;
 }
 
 /**
@@ -64,16 +84,16 @@ export interface RunDetail {
   imports: [
     GenericBadge,
     GenericButton,
-    GenericButtonStyle,
     GenericCallout,
     GenericDataList,
+    GenericDataValue,
     GenericDisclosure,
     GenericDrawer,
     GenericSpinner,
     GenericTable,
     GenericTableCell,
+    HelpHintComponent,
     OverlayFocusDirective,
-    RouterLink,
     TPipe,
   ],
   templateUrl: './run-detail-drawer.component.html',
@@ -89,10 +109,19 @@ export class RunDetailDrawerComponent {
   readonly canChange = input(false);
   readonly canRelaunch = input(false);
   readonly relaunching = input(false);
+  /** Whether a passed run can be made the course's calibration now. */
+  readonly canActivate = input(false);
+  /** Why a passed run cannot be activated yet, in words; empty to say nothing. */
+  readonly activateNote = input('');
+  /** The case by case numbers could not be read. */
+  readonly metricsError = input(false);
   readonly changeRubric = output<void>();
   readonly relaunch = output<void>();
+  readonly activate = output<void>();
+  readonly retryMetrics = output<void>();
 
   protected readonly tone = RUN_STATUS_TONE;
+  protected readonly help = CALIBRATION_HELP;
   protected readonly statuses: RunStatus[] = [
     'active',
     'running',
@@ -106,79 +135,82 @@ export class RunDetailDrawerComponent {
     this.i18n.lang();
     const detail = this.detail();
     if (!detail) return [];
-    const points = (value: number) => {
-      const count = new Intl.NumberFormat(this.i18n.locale(), {
-        maximumFractionDigits: 1,
-      }).format(value);
-      return this.i18n.t(`calibrationFlow.history.points.${count === '1' ? 'one' : 'many'}`, {
-        count,
-      });
-    };
     return [
       {
-        label: this.i18n.t('calibrationFlow.history.difference'),
-        value:
-          detail.difference === null
-            ? this.i18n.t(
-                detail.status === 'running'
-                  ? 'calibrationFlow.history.noResultYet'
-                  : 'calibrationFlow.history.noResult',
-              )
-            : points(detail.difference),
+        label: this.i18n.t(
+          (detail.runs?.length ?? 0) > 1
+            ? 'calibrationFlow.history.averageDifference'
+            : 'calibrationFlow.history.difference',
+        ),
+        value: this.pointsOrPending(detail.difference),
       },
-      { label: this.i18n.t('calibrationFlow.history.maxToPass'), value: points(MAX_FINAL_MAE) },
+      {
+        key: 'maxToPass',
+        label: this.i18n.t('calibrationFlow.history.maxToPass'),
+        value: this.pointsText(MAX_FINAL_MAE),
+      },
+      {
+        key: 'maxError',
+        label: this.i18n.t('calibrationFlow.history.maxErrorAllowed'),
+        value: this.pointsText(MAX_INDIVIDUAL_ERROR),
+      },
       {
         label: this.i18n.t('calibrationFlow.history.cases'),
         value: detail.caseCount ?? '—',
       },
       {
         label: this.i18n.t('calibrationFlow.history.criteria'),
-        value: detail.criteria.length
-          ? `${detail.criteria.length} (${detail.criteria.join(', ')})`
-          : '—',
+        value: detail.criteria.length ? detail.criteria.join(', ') : '—',
         wide: true,
       },
     ];
   });
 
-  protected readonly worst = computed(() => this.detail()?.byCriterion[0] ?? null);
+  /** @returns "2,7 puntos": one decimal at most, in the active language */
+  protected pointsText(value: number): string {
+    const count = new Intl.NumberFormat(this.i18n.locale(), { maximumFractionDigits: 1 }).format(
+      value,
+    );
+    return this.i18n.t(`calibrationFlow.history.points.${count === '1' ? 'one' : 'many'}`, {
+      count,
+    });
+  }
 
-  protected readonly caseColumns = computed<GenericTableColumn[]>(() => {
+  /** @returns the points, or why there are none yet */
+  protected pointsOrPending(value: number | null): string {
+    if (value !== null) return this.pointsText(value);
+    return this.i18n.t(
+      this.detail()?.status === 'running'
+        ? 'calibrationFlow.history.noResultYet'
+        : 'calibrationFlow.history.noResult',
+    );
+  }
+
+  protected readonly rowColumns = computed<GenericTableColumn[]>(() => {
     this.i18n.lang();
     return [
       { key: 'case', header: this.i18n.t('calibrationFlow.history.case') },
+      { key: 'criterion', header: this.i18n.t('calibrationFlow.history.criterion') },
       { key: 'teacher', header: this.i18n.t('calibrationFlow.history.yourScore'), align: 'right' },
       {
         key: 'evaluator',
         header: this.i18n.t('calibrationFlow.history.evaluator'),
         align: 'right',
       },
-      { key: 'difference', header: this.i18n.t('calibrationFlow.history.gap'), align: 'right' },
+      { key: 'error', header: this.i18n.t('calibrationFlow.history.gap'), align: 'right' },
     ];
   });
 
-  protected readonly caseRows = computed<GenericTableRow[]>(() => {
-    this.i18n.lang();
-    return (this.detail()?.byCase ?? []).map((item, index) => ({
-      id: item.caseId,
-      case: this.i18n.t('calibrationFlow.cases.caseNumber', { n: index + 1 }),
-      teacher: item.teacher,
-      evaluator: item.evaluator,
-      difference: (item.difference > 0 ? '+' : '') + item.difference,
-      tone: item.tone,
+  /** @returns the rows of a run's table */
+  protected attemptRows(attempt: RunAttempt): GenericTableRow[] {
+    return attempt.rows.map(row => ({
+      id: row.key,
+      case: row.caseLabel,
+      criterion: row.criterion,
+      teacher: row.teacher,
+      evaluator: row.evaluator,
+      error: row.error,
+      over: row.over,
     }));
-  });
-
-  protected criterionTone(points: number): string {
-    return differenceTone(points);
-  }
-
-  protected badgeTone(tone: unknown): 'success' | 'gold' | 'danger' {
-    return tone === 'success' ? 'success' : tone === 'warning' ? 'gold' : 'danger';
-  }
-
-  /** Bar length: 0 points is a full bar, 20 or more points an empty one. */
-  protected barWidth(points: number): number {
-    return Math.max(4, 100 - points * 5);
   }
 }

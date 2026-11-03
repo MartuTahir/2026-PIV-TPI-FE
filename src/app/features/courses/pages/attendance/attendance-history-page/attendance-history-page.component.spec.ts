@@ -164,6 +164,14 @@ describe('AttendanceHistoryPageComponent', () => {
         },
       ],
     }).compileComponents();
+    TestBed.inject(CohortContextFacade).setCohort({
+      id: 'cohort-1',
+      courseBaseId: 'base-1',
+      courseBaseName: 'Course',
+      status: 'ACTIVE',
+      startDate: '2026-03-01',
+      endDate: '2026-07-01',
+    });
     TestBed.inject(CohortContextFacade).setMembership({
       courseCohortId: 'cohort-1',
       role: 'PROFESSOR',
@@ -275,8 +283,8 @@ describe('AttendanceHistoryPageComponent', () => {
       'section[aria-labelledby="matrix-title"]',
     )!;
 
-    expect(matrix.textContent).toContain('13/10');
-    expect(matrix.textContent).toContain('14/10 · Tarde');
+    expect(matrix.textContent).toContain('13/10/2026');
+    expect(matrix.textContent).toContain('14/10/2026 · Tarde');
     const cells = matrix.querySelectorAll('tbody button');
     expect(cells.length).toBe(4);
     expect(cells[0].textContent).toContain('P');
@@ -398,8 +406,8 @@ describe('AttendanceHistoryPageComponent', () => {
 
     expect(host.querySelector('.filter')).toBeNull();
     expect(host.querySelector('input[type="date"]')).toBeNull();
-    expect(text()).toContain('13/10');
-    expect(text()).toContain('14/10 · Tarde');
+    expect(text()).toContain('13/10/2026');
+    expect(text()).toContain('14/10/2026 · Tarde');
   });
 
   it('toggles a tag with its letter and stays on the cell', () => {

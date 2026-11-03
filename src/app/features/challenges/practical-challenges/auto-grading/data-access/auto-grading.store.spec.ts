@@ -1032,6 +1032,33 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
       expect(store.saveDisabledReason()).toBeNull();
     });
 
+    it('allows saving when cards have decimal points summing to 100', () => {
+      fakeHttp.setResponse(of(SAMPLE_WIRE_PAYLOAD));
+      store.loadProfiles();
+      store.selectProfile('java21-junit');
+      store.addCard('methods', 'Prueba 1');
+      store.addCard('methods', 'Prueba 2');
+      store.addCard('methods', 'Prueba 3');
+      const [c1, c2, c3] = store.cards();
+      store.updateCard(c1.uid, {
+        points: 33.33,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testA'],
+      });
+      store.updateCard(c2.uid, {
+        points: 33.33,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testB'],
+      });
+      store.updateCard(c3.uid, {
+        points: 33.34,
+        className: 'ar.edu.utn.FooTest',
+        methods: ['testC'],
+      });
+      expect(store.canSaveGradingConfig()).toBe(true);
+      expect(store.saveDisabledReason()).toBeNull();
+    });
+
     it('does not ask for a profile when the profiles cannot be loaded', () => {
       store.reset();
       store.addCard('methods', 'Prueba 1');
@@ -1135,6 +1162,7 @@ describe('AutoGradingStore validation wiring (HU-8.3-T9)', () => {
 
       store.updateCard(uid1, { points: 100 });
       expect(store.canSaveGradingConfig()).toBe(true);
+
       expect(store.saveDisabledReason()).toBeNull();
     });
 

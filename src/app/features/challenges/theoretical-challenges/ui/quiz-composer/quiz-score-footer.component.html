@@ -1,20 +1,22 @@
 <footer class="page-footer">
-  <!-- One reserved line for the messages: the footer never changes height when one shows up. -->
-  <div class="footer-message">
-    @if (submitError(); as message) {
-      <p class="submit-error" role="alert">{{ message }}</p>
-    } @else if (blockedReason(); as reason) {
-      <p class="blocked-reason" aria-live="polite">
-        @if (blockedPosition(); as position) {
-          <generic-button variant="quiet" size="sm" (click)="jump.emit(position)">
+  <!-- The message line exists only while there is something to say: the list keeps that height. -->
+  @if (submitError() || blockedReason()) {
+    <div class="footer-message">
+      @if (submitError(); as message) {
+        <p class="submit-error" role="alert">{{ message }}</p>
+      } @else if (blockedReason(); as reason) {
+        <p class="blocked-reason" aria-live="polite">
+          @if (blockedPosition(); as position) {
+            <generic-button variant="quiet" size="sm" (click)="jump.emit(position)">
+              {{ reason }}
+            </generic-button>
+          } @else {
             {{ reason }}
-          </generic-button>
-        } @else {
-          {{ reason }}
-        }
-      </p>
-    }
-  </div>
+          }
+        </p>
+      }
+    </div>
+  }
   <div class="footer-row">
     <generic-segmented
       class="navigation-field"
@@ -25,16 +27,18 @@
       [title]="navigationHint()"
       (valueChange)="navigationChange.emit($event)"
     />
-    <!-- HU100: the switch announces its own state; its hint is its description, read by screen readers. -->
-    <div class="random-order-field" [title]="randomOrderHint()">
-      <generic-switch
-        #randomOrderSwitch
-        [label]="'myQuiz.mode.randomOrder' | t"
-        [checked]="randomOrder()"
-        (checkedChange)="randomOrderChange.emit($event)"
-      />
-      <span id="random-order-hint" class="tpi-sr-only">{{ randomOrderHint() }}</span>
-    </div>
+    @if (!drawMode()) {
+      <!-- HU100: the switch announces its own state; its hint is its description, read by screen readers. -->
+      <div class="random-order-field" [title]="randomOrderHint()">
+        <generic-switch
+          #randomOrderSwitch
+          [label]="'myQuiz.mode.randomOrder' | t"
+          [checked]="randomOrder()"
+          (checkedChange)="randomOrderChange.emit($event)"
+        />
+        <span id="random-order-hint" class="tpi-sr-only">{{ randomOrderHint() }}</span>
+      </div>
+    }
     <div class="score-meter">
       <generic-progress
         class="score-progress"
@@ -47,24 +51,26 @@
         {{ 'myQuiz.composer.scoreValue' | t: { sum: totalLabel(), total: fullScoreLabel() } }}
       </span>
     </div>
-    <span class="split-tool">
-      <generic-button variant="ghost" size="sm" [disabled]="!canSplit()" (click)="split.emit()">
-        {{ 'myQuiz.composer.splitEvenly' | t }}
-      </generic-button>
-      <generic-tooltip [text]="'myQuiz.composer.splitEvenlyTitle' | t" position="top">
-        <button
-          genericButton
-          variant="quiet"
-          size="sm"
-          iconOnly
-          type="button"
-          class="help-dot"
-          [attr.aria-label]="'myQuiz.composer.splitEvenlyHelp' | t"
-        >
-          ?
-        </button>
-      </generic-tooltip>
-    </span>
+    @if (!drawMode()) {
+      <span class="split-tool">
+        <generic-button variant="ghost" size="sm" [disabled]="!canSplit()" (click)="split.emit()">
+          {{ 'myQuiz.composer.splitEvenly' | t }}
+        </generic-button>
+        <generic-tooltip [text]="'myQuiz.composer.splitEvenlyTitle' | t" position="top">
+          <button
+            genericButton
+            variant="quiet"
+            size="sm"
+            iconOnly
+            type="button"
+            class="help-dot"
+            [attr.aria-label]="'myQuiz.composer.splitEvenlyHelp' | t"
+          >
+            ?
+          </button>
+        </generic-tooltip>
+      </span>
+    }
     @if (!reviewHidden()) {
       <generic-button
         class="save-button"

@@ -23,7 +23,6 @@ import { WellbeingService } from '../../../notifications/wellbeing/data-access/w
 import type { Wellbeing } from '../../../notifications/wellbeing/data-access/wellbeing.models';
 import { RankingDataPort } from '../../../ranking/data-access/ranking-data.port';
 import type { RankingView } from '../../../ranking/data-access/ranking.models';
-import { DEFAULT_MENTOR_LOOK } from '../../domain/npc/mentor-look';
 import { MentorPreviewComponent } from '../mentor-preview/mentor-preview.component';
 import { WorldSettingsComponent } from './world-settings.component';
 import { MenuProfileComponent } from './menu-profile.component';
@@ -38,7 +37,6 @@ class PetPreviewStub {}
 /** Keep WebGL out of the profile form tests; the real preview is checked separately. */
 @Component({ selector: 'app-mentor-preview', template: '' })
 class AvatarPreviewStub {
-  readonly look = input(DEFAULT_MENTOR_LOOK);
   readonly avatarConfig = input<AvatarModularConfig | null>(null);
   readonly name = input('');
   readonly transparent = input(false);

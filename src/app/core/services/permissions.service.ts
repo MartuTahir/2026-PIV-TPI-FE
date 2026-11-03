@@ -35,6 +35,12 @@ const RULES = {
    */
   manageChallengeGitAuthorizations: ['PROFESSOR'],
   /**
+   * Reading one's own personal Git credentials in the profile
+   * (`practical-challenge.git-authorization.read`, legacy PROFESSOR). Issuing a key stays with
+   * `manageChallengeGitAuthorizations`; this read code never opens a mutation.
+   */
+  viewPersonalGitCredentials: ['PROFESSOR'],
+  /**
    * The variant pool of a base challenge: adding a variant and editing one (`practical-challenge.challenge.write`,
    * the same write code and role as `authorChallenges`). GESTOR is not offered it while authoring stays PROFESSOR.
    */
@@ -141,6 +147,8 @@ const RULES = {
    * organization, so it never gets it.
    */
   manageOrganizationGitLinkSettings: ['ADMIN'],
+  /** The maximum of trusted devices of the signed-in organization. */
+  manageOrganizationTrustedDevices: ['ADMIN'],
   /**
    * Organization alerts and the manual alerts list. Backoffice reads both with organization-wide
    * scope (`ReportScopeResolver`), which only ADMIN and GESTOR get: a PROFESSOR holds
@@ -170,6 +178,8 @@ const RULES = {
    * `GET /reports/platform/overview`, `backoffice.overview.read`, legacy role ADMIN).
    */
   viewPlatformOverview: ['ADMIN'],
+  /** Academic summary across all courses of the organization. */
+  viewAcademicSummary: ['ADMIN'],
   /** The dynamic report builder and its exports. */
   useReportBuilder: ['ADMIN'],
   /**
@@ -198,6 +208,11 @@ const RULES = {
    */
   viewAiRubricTemplates: ['ADMIN'],
   /**
+   * Building the institutional rubric with the teacher's flow (`/admin/rubric-authoring/*`, llm-service
+   * P8): only `llm.rubric-template.write`, so a read-only admin sees the hub and cannot start it.
+   */
+  authorInstitutionalRubric: ['ADMIN'],
+  /**
    * Writing the global AI providers, the evaluator models and the global key funds. llm-service
    * asks the human ADMIN role AND `llm.provider.write` / `llm.catalog.write` /
    * `llm.consumption.write`, which only the platform pack holds today: an organization ADMIN reads
@@ -207,14 +222,22 @@ const RULES = {
   manageAiModels: ['ADMIN'],
   manageAiFunds: ['ADMIN'],
   /**
+   * Setting the student credit budget of a course (LLM `PUT /admin/courses/{cohort}/ai-budget`,
+   * `llm.budget-admin.write`, legacy role ADMIN). The front requires both the role and the code, like the other admin
+   * writes; the service itself checks the code alone for a person.
+   */
+  manageCourseAiBudget: ['ADMIN'],
+  /**
    * Starting an institutional calibration run: `llm.calibration-admin.write` plus the human ADMIN role
    * (`requireHumanAdmin`). PROFESSOR holds the code and still gets 403, so both are required.
    */
   startInstitutionalCalibration: ['ADMIN'],
   /**
    * Publishing/scheduling terms-of-service versions (Users `/admin/legal/terms-versions`:
-   * `users.legal-terms.read` to list, `users.legal-terms.write` to change); GESTOR has no access
-   * at all (DEC-T07), so the ADMIN role stays on top of the codes.
+   * `users.legal-terms.read` to list, `users.legal-terms.write` to change). The terms are
+   * platform-wide, so this is a platform capability (in `PLATFORM_CAPABILITIES`): a platform
+   * account holding the codes gets it and an organization session never does. The role table
+   * entry only completes the record; a platform account has no usable role.
    */
   manageTerms: ['ADMIN'],
   /**
@@ -236,8 +259,14 @@ const RULES = {
   startCourseCalibration: ['PROFESSOR'],
   /** The AI-governance console; the permission snapshot determines who currently receives alerts. */
   viewIaGovernanceAlerts: ['PROFESSOR', 'ADMIN'],
-  /** The teacher panel; T02 checks course membership for each request. */
-  viewTeacherPanel: ['ADMIN'],
+  /**
+   * The teacher panel of one course: Backoffice `GET /reports/courses/{id}/teacher` is
+   * `@RequirePermission(backoffice.reports.read, legacyRoles = {ADMIN, PROFESSOR})`, and the
+   * catalogue gives that code to the ADMIN and PROFESSOR packs. The front only opens the door: the
+   * Backoffice asks T02 whether the PROFESSOR teaches that course (403 when not) and its row-level
+   * security keeps the rest out. A GESTOR is left out, as in the endpoint's legacy roles.
+   */
+  viewTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
    * The teacher panel of every course of the organization together (Backoffice
    * `GET /reports/platform/teacher`, `backoffice.org-reports.read`, legacy role ADMIN). A PROFESSOR
@@ -253,7 +282,7 @@ const RULES = {
    * left without the panel it can read. A course (`reports/teacher/:courseId`) still needs
    * `viewTeacherPanel`. This role table is only their union.
    */
-  openTeacherPanel: ['ADMIN'],
+  openTeacherPanel: ['ADMIN', 'PROFESSOR'],
   /**
    * The badge catalogue of a course (roadmap `/courses/{id}/badges`, `roadmap.badges.read`). The
    * GESTOR pack holds no badge code, so a GESTOR acting as teacher would only get 403s.
@@ -286,6 +315,19 @@ const RULES = {
    * `llm.budget.read`, legacy roles ADMIN, GESTOR and PROFESSOR).
    */
   readCohortAiConsumption: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
+   * Approval, score distribution and challenge difficulty of the cohort summary tab. Computed from
+   * Motor's `GET /courses/{id}/grades/matrix` (`engine-challenge.grade-roster.read`, legacy roles
+   * PROFESSOR, ADMIN and GESTOR), plus the Roadmap graph and the Courses roster the gradebook
+   * already reads. Re-check it when the block moves to `grades/summary` (E1).
+   */
+  readCohortGradesSummary: ['PROFESSOR', 'GESTOR', 'ADMIN'],
+  /**
+   * Practical deliveries, late ones and tutor usage of the cohort summary tab (Prácticos
+   * `GET /courses/{id}/attempts/summary`, `practical-challenge.course-attempt-summary.read`, legacy
+   * roles PROFESSOR, ADMIN and GESTOR).
+   */
+  readCohortPracticalSummary: ['PROFESSOR', 'GESTOR', 'ADMIN'],
   /** The own item inventory of a course (Accounting `/me/items` authorizes STUDENT by role). */
   viewOwnInventory: ['STUDENT'],
   /**
@@ -392,6 +434,7 @@ const PLATFORM_CAPABILITIES: readonly Capability[] = [
   'manageBasePacks',
   'managePlatformOrganizationDomains',
   'viewPlatformUserStats',
+  'manageTerms',
 ];
 
 /**
@@ -406,8 +449,8 @@ const ROLE_BOUND_CAPABILITIES: readonly Capability[] = [
   'manageAiFunds',
   'startInstitutionalCalibration',
   'viewAiRubricTemplates',
+  'authorInstitutionalRubric',
   'editGlobalConfig',
-  'manageTerms',
   'viewAlerts',
   'viewPlatformKpis',
   'viewPlatformTeacherPanel',
@@ -448,6 +491,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   previewChallenges: ['engine-challenge.challenge.read'],
   editGlobalConfig: ['backoffice.org-reports.read'],
   viewAiRubricTemplates: ['llm.rubric-template.read', 'llm.rubric-template.write'],
+  authorInstitutionalRubric: ['llm.rubric-template.write'],
   readUsers: ['users.users.read'],
   readChallengePool: ['roadmap.challenge-pool.read'],
   manageUsers: ['users.users.write'],
@@ -460,6 +504,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   resolveWhitelistRequests: ['users.whitelist-requests.resolve'],
   authorChallenges: ['practical-challenge.challenge.write'],
   manageChallengeGitAuthorizations: ['practical-challenge.git-authorization.write'],
+  viewPersonalGitCredentials: ['practical-challenge.git-authorization.read'],
   manageChallengeVariants: ['practical-challenge.challenge.write'],
   readChallengeVariants: ['practical-challenge.challenge.read'],
   recalculateGrades: ['practical-challenge.rubric.write'],
@@ -493,6 +538,8 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   readCohortRiskSummary: ['backoffice.reports.read'],
   readCohortSurveyKpis: ['backoffice.csat.read'],
   readCohortAiConsumption: ['llm.budget.read'],
+  readCohortGradesSummary: ['engine-challenge.grade-roster.read'],
+  readCohortPracticalSummary: ['practical-challenge.course-attempt-summary.read'],
   viewCourseCalibration: ['llm.calibrations.read'],
   readCourseRubrics: ['llm.rubric.read'],
   readCourseGoldenSets: ['llm.golden-set.read'],
@@ -540,6 +587,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   openSystemSettings: ['backoffice.settings.write', 'backoffice.git.write'],
   manageOrganizationGit: ['backoffice.git.write'],
   manageOrganizationGitLinkSettings: ['users.organization.write'],
+  manageOrganizationTrustedDevices: ['users.organization.write'],
   readAdministrativeAudit: ['backoffice.audit.read'],
   readUsersAudit: ['users.audit.read'],
   manageTerms: ['users.legal-terms.read', 'users.legal-terms.write'],
@@ -559,6 +607,7 @@ const PERMISSION_CODES: Partial<Record<Capability, readonly string[]>> = {
   manageAiProviders: ['llm.provider.write'],
   manageAiModels: ['llm.catalog.write'],
   manageAiFunds: ['llm.consumption.write'],
+  manageCourseAiBudget: ['llm.budget-admin.write'],
   startInstitutionalCalibration: ['llm.calibration-admin.write'],
   manageBadges: ['roadmap.badges.read'],
   readGoalContributors: ['market.goal-contributors.read'],
@@ -597,6 +646,9 @@ export class PermissionsService {
         this.can('writeCourseGoldenSets') &&
         this.can('startCourseCalibration')
       );
+    }
+    if (capability === 'viewAcademicSummary') {
+      return this.can('viewPlatformOverview') && this.can('useReportBuilder');
     }
     const delegates = COMPOSED_CAPABILITIES[capability];
     if (delegates) return delegates.some(delegate => this.can(delegate));
