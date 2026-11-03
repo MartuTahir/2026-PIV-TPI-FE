@@ -25,7 +25,7 @@ describe('InlineAttemptWorkbenchComponent', () => {
     });
     fixture = TestBed.createComponent(InlineAttemptWorkbenchComponent);
     fixture.componentRef.setInput('type', ChallengeType.BugHunting);
-    fixture.componentRef.setInput('title', 'Cuando las cuentas no cierran');
+    fixture.componentRef.setInput('challengeTitle', 'Cuando las cuentas no cierran');
     fixture.componentRef.setInput('statement', 'El método **suma** resta.');
     fixture.componentRef.setInput('source', SOURCE);
     fixture.componentRef.setInput('answer', EMPTY_ANSWER);

@@ -137,7 +137,7 @@ const problemSlug = (error: unknown): string | undefined =>
     } @else if (view(); as attempt) {
       <app-inline-attempt-workbench
         [type]="attempt.challengeType"
-        [title]="attempt.title"
+        [challengeTitle]="attempt.title"
         [statement]="attempt.statement"
         [source]="attempt.source"
         [blanks]="attempt.blanks"

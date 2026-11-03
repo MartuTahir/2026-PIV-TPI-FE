@@ -617,7 +617,7 @@ const writeEditorHeight = (key: string, height: number): void => {
         @if (isInline()) {
           @if (inlineKeyEditable()) {
             <app-inline-authoring-workbench
-              [title]="detail.title"
+              [challengeTitle]="detail.title"
               [type]="inlineType()"
               [languageLabel]="language().label"
               [monacoLanguage]="language().monacoId"

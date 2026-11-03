@@ -100,7 +100,7 @@ type SideTab = 'statement' | 'answer';
           <p class="eyebrow">
             {{ 'inlineWorkbench.attempt.eyebrow' | t: { kind: kindLabel() } }}
           </p>
-          <generic-title [level]="1" [attr.id]="titleId">{{ title() }}</generic-title>
+          <generic-title [level]="1" [attr.id]="titleId">{{ challengeTitle() }}</generic-title>
         </div>
         <div class="head-side">
           @if (showCountdown()) {
@@ -268,6 +268,7 @@ type SideTab = 'statement' | 'answer';
                       <generic-button variant="link" size="sm" (click)="focusBlank(blank.blankId)">
                         {{ 'inlineAttempt.blanks.label' | t: { n: blank.number } }}
                       </generic-button>
+                      <!-- ui-review: @let declares template variables, it is not copy -->
                       @let done = isAnswered(blank);
                       @let view = blankStatus(done);
                       <generic-badge [tone]="view.tone" [appearance]="view.appearance" size="sm">
@@ -376,6 +377,7 @@ type SideTab = 'statement' | 'answer';
           <generic-button variant="ghost" [disabled]="submitting()" (click)="reviewing.set(false)">
             {{ 'inlineWorkbench.submitModal.keepEditing' | t }}
           </generic-button>
+          <!-- ui-review: confirm of the submit dialog, a zone of its own -->
           <generic-button
             variant="primary"
             [disabled]="submitting()"
@@ -392,7 +394,8 @@ type SideTab = 'statement' | 'answer';
 export class InlineAttemptWorkbenchComponent {
   /** Bug hunting or code completion. */
   readonly type = input.required<ChallengeType>();
-  readonly title = input.required<string>();
+  /** Name of the challenge, heading the workbench (not a native `title` tooltip). */
+  readonly challengeTitle = input.required<string>();
   /** The statement, in Markdown. */
   readonly statement = input('');
   /** Code the student reads, with a `[[n]]` placeholder for each blank. */

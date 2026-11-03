@@ -115,7 +115,7 @@ let nextAuthoringId = 0;
           <p class="eyebrow">
             {{ 'inlineWorkbench.authoring.eyebrow' | t: { kind: kindLabel() } }}
           </p>
-          <generic-title [level]="1" [attr.id]="titleId">{{ title() }}</generic-title>
+          <generic-title [level]="1" [attr.id]="titleId">{{ challengeTitle() }}</generic-title>
         </div>
         <div class="head-side">
           <generic-badge [tone]="readiness().tone" [appearance]="readiness().appearance" size="md">
@@ -407,6 +407,7 @@ let nextAuthoringId = 0;
         (save)="submitStatement($event)"
         (closed)="statementOpen.set(false)"
       />
+      <!-- ui-review: @let declares a template variable, it is not copy -->
       @let editing = editedBlank();
       <app-inline-blank-modal
         [open]="!!editing"
@@ -427,8 +428,8 @@ let nextAuthoringId = 0;
   ],
 })
 export class InlineAuthoringWorkbenchComponent {
-  /** Title of the challenge. */
-  readonly title = input.required<string>();
+  /** Name of the challenge, heading the workbench (not a native `title` tooltip). */
+  readonly challengeTitle = input.required<string>();
   /** Bug hunting or code completion. */
   readonly type = input.required<ChallengeType>();
   /** Name of the language, shown under the code. */

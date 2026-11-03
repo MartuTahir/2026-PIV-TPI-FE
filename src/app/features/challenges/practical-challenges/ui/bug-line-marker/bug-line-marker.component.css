@@ -87,7 +87,7 @@
  * room; the extra bottom space lets the last lines of long code scroll above it.
  */
 .code-pending {
-  padding-bottom: 5rem;
+  padding-bottom: calc(var(--space-7) + var(--space-6));
 }
 
 .pending {

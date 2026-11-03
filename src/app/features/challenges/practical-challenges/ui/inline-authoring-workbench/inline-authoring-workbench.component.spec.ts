@@ -35,7 +35,7 @@ describe('InlineAuthoringWorkbenchComponent', () => {
       providers: [provideSpanishI18n(), provideRouter([])],
     });
     fixture = TestBed.createComponent(InlineAuthoringWorkbenchComponent);
-    fixture.componentRef.setInput('title', 'Cuando las cuentas no cierran');
+    fixture.componentRef.setInput('challengeTitle', 'Cuando las cuentas no cierran');
     fixture.componentRef.setInput('statement', 'El método suma resta.');
     fixture.componentRef.setInput('languageLabel', 'Java');
     fixture.componentRef.setInput('fileName', 'Main.java');
