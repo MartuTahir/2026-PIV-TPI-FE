@@ -211,7 +211,7 @@ export class ChallengeSidePanelComponent {
 
   readonly descriptionError = computed(() =>
     this.description().trim().length > DESCRIPTION_HTML_MAX_LENGTH
-      ? this.i18n.t('challengeForm.validation.descriptionTooLong')
+      ? this.i18n.t('challengeCreate.ui.validation.descriptionHtmlTooLong')
       : '',
   );
 

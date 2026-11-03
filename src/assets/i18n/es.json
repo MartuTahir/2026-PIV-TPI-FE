@@ -1614,7 +1614,7 @@
       "fields": "Revisa los campos marcados y vuelve a intentarlo.",
       "settings": "Revisa los valores de la configuración avanzada y vuelve a intentarlo.",
       "title": "El título debe tener entre 1 y 100 caracteres.",
-      "description": "La descripción puede tener hasta 500 caracteres.",
+      "description": "La descripción puede tener hasta 20.000 caracteres.",
       "type": "Selecciona un tipo de desafío de la lista.",
       "difficulty": "Selecciona una dificultad de la lista.",
       "retries": "Revisa la cantidad de reintentos e introduce otro valor.",

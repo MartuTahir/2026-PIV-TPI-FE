@@ -11,7 +11,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { DESCRIPTION_HTML_MAX_LENGTH } from '../../utils/challenge-html.util';
 import { Router } from '@angular/router';
 
 import {
@@ -57,6 +56,7 @@ import {
   withoutRetryOptions,
 } from '../../types/challenge-settings';
 import { ChallengeSettingsFormComponent } from '../../ui/challenge-settings-form/challenge-settings-form.component';
+import { DESCRIPTION_HTML_MAX_LENGTH } from '../../utils/challenge-html.util';
 import {
   ChallengeFormField,
   RefusedValues,
@@ -428,7 +428,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
     this.i18n.lang();
     const val = this.description().trim();
     if (val.length > DESCRIPTION_HTML_MAX_LENGTH) {
-      return this.i18n.t('challengeForm.validation.descriptionTooLong');
+      return this.i18n.t('challengeCreate.ui.validation.descriptionHtmlTooLong');
     }
     return this.refusal('description', this.description());
   });
