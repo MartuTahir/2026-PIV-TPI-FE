@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 
+import { DESCRIPTION_HTML_MAX_LENGTH } from '../../utils/challenge-html.util';
 import {
   GenericBadge,
   GenericButton,
@@ -41,7 +42,6 @@ import { poolBadgeOf } from '../../practical-challenges/data-access/challenge-po
 import { ChallengeSettingsFormComponent } from '../challenge-settings-form/challenge-settings-form.component';
 import { QuizEditActionComponent } from '../quiz-edit-action/quiz-edit-action.component';
 import {
-  CHALLENGE_DESCRIPTION_MAX,
   canManageChallenge,
   challengeStatusTone,
   dueDateProblem,
@@ -143,7 +143,7 @@ export class ChallengeSidePanelComponent {
   readonly saveError = input<string | null>(null);
   readonly save = output<UpdateChallengeRequest>();
 
-  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
+  readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
   readonly title = signal('');
   readonly description = signal('');
   /** Backoffice experience by difficulty (PAR-01), so the settings can show experience in points. */
@@ -210,7 +210,7 @@ export class ChallengeSidePanelComponent {
   });
 
   readonly descriptionError = computed(() =>
-    this.description().trim().length > CHALLENGE_DESCRIPTION_MAX
+    this.description().trim().length > DESCRIPTION_HTML_MAX_LENGTH
       ? this.i18n.t('challengeForm.validation.descriptionTooLong')
       : '',
   );

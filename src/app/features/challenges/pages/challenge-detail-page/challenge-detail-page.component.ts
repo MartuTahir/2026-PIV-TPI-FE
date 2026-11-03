@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { DESCRIPTION_HTML_MAX_LENGTH } from '../../utils/challenge-html.util';
 import { Router } from '@angular/router';
 
 import {
@@ -64,7 +65,6 @@ import {
   refusedValues,
 } from '../../data-access/challenge-refusal';
 import {
-  CHALLENGE_DESCRIPTION_MAX,
   dueDateProblem,
   dueDateToSend,
   isFutureOpening,
@@ -138,7 +138,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
 
   /** Form field signals */
   readonly title = signal<string>('');
-  readonly descriptionMax = CHALLENGE_DESCRIPTION_MAX;
+  readonly descriptionMax = DESCRIPTION_HTML_MAX_LENGTH;
   readonly description = signal<string>('');
   readonly difficulty = signal<ChallengeDifficulty>('MEDIUM');
   readonly retries = signal<string>('2');
@@ -427,7 +427,7 @@ export class ChallengeDetailPageComponent implements LeaveConfirmable {
   readonly descriptionError = computed<string>(() => {
     this.i18n.lang();
     const val = this.description().trim();
-    if (val.length > CHALLENGE_DESCRIPTION_MAX) {
+    if (val.length > DESCRIPTION_HTML_MAX_LENGTH) {
       return this.i18n.t('challengeForm.validation.descriptionTooLong');
     }
     return this.refusal('description', this.description());

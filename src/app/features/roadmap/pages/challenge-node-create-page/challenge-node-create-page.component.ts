@@ -286,8 +286,6 @@ const MAX_RECOVERED_LIVES = 3;
  * the amount (pending in the roadmap, see docs/roadmap/e02-challenge-source.md).
  */
 type LivesMode = 'NONE' | 'STANDARD' | 'RECOVERY';
-/** Most XP a course challenge gives; the engine accepts more, the course does not offer it. */
-const MAX_XP = 1000;
 
 /** A large figure of the review: a value with its label. */
 interface ReviewStat {
@@ -643,11 +641,10 @@ export class ChallengeNodeCreatePageComponent implements LeaveConfirmable, OnIni
       baseXpFor(this.courseXp(), this.form.difficulty()) ??
       FALLBACK_XP_BY_DIFFICULTY[toNodeDifficulty(this.form.difficulty())],
   );
-  /** The rules card reads the XP default and range of this page, not the engine's PAR-01 window. */
+  /** The rules card reads this page's XP default; the range is the editor's, per difficulty. */
   readonly rulesContext = computed<SettingsContext>(() => ({
     ...this.form.settingsContext(),
     baseXp: this.defaultXp(),
-    xpRange: { min: 0, max: MAX_XP },
   }));
   /** The rules card validates its own fields; the page only needs to know whether it may go on. */
   private readonly rulesCard = viewChild(ChallengeRulesCardComponent);

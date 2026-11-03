@@ -39,7 +39,7 @@ import {
 import { WebStackCatalogNoticeComponent } from '../../../challenges/practical-challenges/ui/web-stack-catalog-notice/web-stack-catalog-notice.component';
 import { TechnologyIconComponent } from '../../../challenges/practical-challenges/ui/technology-icon/technology-icon.component';
 import { WebStackSelectorComponent } from '../../../challenges/practical-challenges/ui/web-stack-selector/web-stack-selector.component';
-import { CHALLENGE_ITEM_EFFECTS } from '../../../challenges/types/challenge-settings';
+import { CHALLENGE_ITEM_EFFECTS, isXpInRange } from '../../../challenges/types/challenge-settings';
 import {
   CREATED_CHALLENGE_STATE_KEY,
   type CreatedChallengeForNode,
@@ -313,6 +313,16 @@ describe('ChallengeNodeCreatePageComponent', () => {
     for (let step = 0; step < 4 && page.step() !== 'review'; step++) page.next();
     expect(page.step()).toBe('review');
   }
+
+  it('keeps a Medium challenge to the editor XP range, so 100 XP is out of range', () => {
+    page.form.difficulty.set('MEDIUM');
+
+    const range = page.rulesContext().xpRange;
+
+    expect(range).toEqual({ min: 250, max: 500 });
+    expect(isXpInRange(100, range)).toBe(false);
+    expect(isXpInRange(300, range)).toBe(true);
+  });
 
   it('tells the rules card the XP values could not be read and reads them again on retry', () => {
     const parameters = TestBed.inject(
@@ -627,12 +637,12 @@ describe('ChallengeNodeCreatePageComponent', () => {
     expect(store.addActivityAfterPrevious).not.toHaveBeenCalled();
   });
 
-  it('offers none to three retries and the XP of each difficulty up to 1000', () => {
+  it('offers none to three retries and the XP of each difficulty within its editor range', () => {
     expect(page.retryChoices()).toEqual([0, 1, 2, 3]);
     expect(page.timeLimitMax).toBe(599);
 
     page.form.difficulty.set('BASIC');
-    expect(page.rulesContext()).toMatchObject({ baseXp: 100, xpRange: { min: 0, max: 1000 } });
+    expect(page.rulesContext()).toMatchObject({ baseXp: 100, xpRange: { min: 0, max: 250 } });
     page.form.difficulty.set('ADVANCED');
     expect(page.rulesContext().baseXp).toBe(500);
   });
