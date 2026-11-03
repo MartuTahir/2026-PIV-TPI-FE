@@ -124,6 +124,9 @@ export class StudentHomeComponent {
       .filter(attempt => attempt.detail.status === 'COMPLETED' && attempt.detail.score !== null)
       .slice(0, 3),
   );
+  /** Where each result opens: its own review, so a row never lands in another course. */
+  protected readonly actionOf = myAttemptAction;
+
   private readonly hasAttempts = computed(
     () => this.attempts.hasValue() && this.attempts.value().data.length > 0,
   );
@@ -227,7 +230,7 @@ export class StudentHomeComponent {
   protected readonly latestBadges = computed(() =>
     [...(this.badges.hasValue() ? (this.badges.value()?.earned ?? []) : [])]
       .sort((a, b) => (b.grantedIn ?? '').localeCompare(a.grantedIn ?? ''))
-      .slice(0, 3)
+      .slice(0, 4)
       .map(badge =>
         badgeShowcaseItem(
           this.i18n,
@@ -239,7 +242,7 @@ export class StudentHomeComponent {
       ),
   );
 
-  protected readonly showStreak = computed(() => this.streak() > 0 && this.reminders().length < 3);
+  protected readonly showStreak = computed(() => this.streak() > 0 && this.reminders().length < 4);
   protected readonly hasReminders = computed(
     () => this.reminders().length > 0 || this.showStreak(),
   );

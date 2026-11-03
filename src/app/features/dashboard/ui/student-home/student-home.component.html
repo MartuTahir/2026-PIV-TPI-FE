@@ -196,16 +196,19 @@
         <section aria-labelledby="student-results-heading">
           <div class="head">
             <h2 id="student-results-heading">{{ 'homeSummary.student.resultsTitle' | t }}</h2>
-            <a class="more" routerLink="/attempts">
-              {{ 'homeSummary.student.viewAttempts' | t }}
-              <generic-icon name="arrow-right" [size]="14" />
-            </a>
           </div>
           <ul class="rows">
             @for (attempt of results(); track attempt.detail.attemptId) {
+              @let action = actionOf(attempt);
               <li>
                 <span class="course">
-                  <strong>{{ attempt.title ?? ('homeSummary.student.untitled' | t) }}</strong>
+                  @if (action) {
+                    <a [routerLink]="action.url" [queryParams]="action.queryParams ?? null">
+                      <strong>{{ attempt.title ?? ('homeSummary.student.untitled' | t) }}</strong>
+                    </a>
+                  } @else {
+                    <strong>{{ attempt.title ?? ('homeSummary.student.untitled' | t) }}</strong>
+                  }
                   <small>{{ courseName(attempt.courseId) }}</small>
                 </span>
                 <span class="score">

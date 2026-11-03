@@ -10,7 +10,7 @@ describe('studentReminders', () => {
     expect(studentReminders(base, NOW)).toEqual([]);
   });
 
-  it('puts the blocking survey first and keeps three lines at most', () => {
+  it('puts the blocking survey first and keeps four lines at most', () => {
     const reminders = studentReminders(
       {
         ...base,
@@ -22,7 +22,7 @@ describe('studentReminders', () => {
       },
       NOW,
     );
-    expect(reminders.map(item => item.kind)).toEqual(['survey', 'auction', 'goal']);
+    expect(reminders.map(item => item.kind)).toEqual(['survey', 'auction', 'goal', 'attendance']);
   });
 
   it('ignores what closes too late, what already closed and goals that are not open', () => {

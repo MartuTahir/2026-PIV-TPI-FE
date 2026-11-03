@@ -96,10 +96,12 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* Both columns share the sheet's rows, so the headings of each pair line up across them. */
 .main,
 aside {
   display: grid;
-  align-content: start;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
   gap: var(--space-6);
   min-width: 0;
 }
@@ -225,16 +227,19 @@ h2 {
   display: grid;
 }
 
-.facts a {
+.facts a,
+.rows a {
   color: var(--tpi-text);
   text-decoration: none;
 }
 
-.facts a:hover {
+.facts a:hover,
+.rows a:hover {
   color: var(--tpi-primary);
 }
 
-.facts a:focus-visible {
+.facts a:focus-visible,
+.rows a:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: 2px;
 }
@@ -349,12 +354,12 @@ h2 {
   border-bottom: 0;
 }
 
-/* Short screens drop the last item of each list instead of scrolling; "Ver" links keep the rest. */
+/* Short screens drop the last item of each list instead of scrolling. */
 @media (height <= 820px) {
   .levels li:nth-child(3),
   .rows li:nth-child(3),
-  .facts li:nth-child(3),
-  .shelf li:nth-child(3) {
+  .facts li:nth-child(4),
+  .shelf li:nth-child(4) {
     display: none;
   }
 

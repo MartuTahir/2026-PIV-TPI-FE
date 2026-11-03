@@ -31076,7 +31076,6 @@
       "inProgress": "Tentativas iniciadas",
       "attendanceTitle": "Presença por curso",
       "resultsTitle": "Últimos resultados",
-      "viewAttempts": "Ver minhas tentativas",
       "progressTitle": "Seu progresso",
       "progressPending": "Ainda não há dados de progresso para este curso.",
       "progressMeta": "Nível {{ level }} · {{ xp }} XP",

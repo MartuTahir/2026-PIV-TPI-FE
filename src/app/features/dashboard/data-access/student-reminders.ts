@@ -2,7 +2,7 @@
 const CLOSING_HOURS = 48;
 /** Only a good position is mentioned: the ranking must not discourage on arrival. */
 const TOP_POSITIONS = 3;
-const MAX_REMINDERS = 3;
+const MAX_REMINDERS = 4;
 
 export type ReminderKind = 'survey' | 'auction' | 'goal' | 'attendance' | 'ranking';
 
@@ -35,7 +35,7 @@ function hoursLeft(instant: string | null | undefined, now: number): number | nu
  *
  * @param sources what the home could read
  * @param now current time, in milliseconds
- * @returns three lines at most
+ * @returns four lines at most
  */
 export function studentReminders(sources: ReminderSources, now: number): StudentReminder[] {
   const { courseId, courseName } = sources;
