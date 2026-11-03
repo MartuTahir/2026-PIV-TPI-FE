@@ -84,7 +84,7 @@
 
 .check generic-icon {
   flex: none;
-  margin-top: 0.1rem;
+  margin-top: var(--space-1);
 }
 
 .is-ok generic-icon {
