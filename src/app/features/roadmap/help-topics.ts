@@ -6,13 +6,7 @@ import type { HelpTopic } from '../../core/ui/help-hint/help-hint.models';
  * The evidence behind each text is documented in `help-sources.ts`.
  */
 export const ROADMAP_HELP_TOPICS: Readonly<
-  Record<
-    | 'nodeName'
-    | 'requirementsPicker'
-    | 'combineRequirements'
-    | 'multipleRoadmaps',
-    HelpTopic
-  >
+  Record<'nodeName' | 'requirementsPicker' | 'combineRequirements' | 'multipleRoadmaps', HelpTopic>
 > = {
   nodeName: {
     id: 'nodeName',
